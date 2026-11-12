@@ -19,7 +19,9 @@ use std::{
 };
 
 use game_engine_core::{
-    adt, blp,
+    adt,
+    asset_product::{AssetProduct, AssetTexture},
+    blp,
     footstep_data::FootstepSurface,
     ground_effect_data,
     liquid_data::{
@@ -256,8 +258,9 @@ impl NativeTerrainAssets {
         let tex = parse_tile_textures(&tex_file, wdt.flags, &root)?;
         let obj = parse_tile_objects(&obj_file)?;
         let chunk_surfaces = self.classify_tile_surfaces(&root, tex.as_ref());
-        let textures = self.load_tile_textures(tex.as_ref())?;
-        let liquid_materials = self.read_liquid_materials(wdt.map_id, &mut root)?;
+        let textures = self.load_tile_textures(wdt.source_product, tex.as_ref())?;
+        let liquid_materials =
+            self.read_liquid_materials(wdt.source_product, wdt.map_id, &mut root)?;
         let (wmo_floors, wmo_surfaces, wmo_liquids) = obj
             .as_ref()
             .map(|obj| self.read_wmo_floors(&obj.wmos, (tile_y, tile_x)))
@@ -335,14 +338,14 @@ impl NativeTerrainAssets {
 
     fn load_tile_textures(
         &self,
+        product: AssetProduct,
         tex: Option<&adt::AdtTexData>,
     ) -> Result<BTreeMap<u32, TerrainLayerTextures>, String> {
         match tex {
-            Some(tex) => {
-                self.textures
-                    .borrow_mut()
-                    .load_for_tile(&self.resolver, &self.data_root, tex)
-            }
+            Some(tex) => self
+                .textures
+                .borrow_mut()
+                .load_for_tile(product, &self.data_root, tex),
             None => Ok(BTreeMap::new()),
         }
     }
@@ -350,6 +353,7 @@ impl NativeTerrainAssets {
     /// Resolves each layer's material, then reads LiquidObject vertices in its LVF.
     fn read_liquid_materials(
         &self,
+        product: AssetProduct,
         map_id: u32,
         root: &mut adt::Root,
     ) -> Result<BTreeMap<(u16, u16), Result<Arc<NativeLiquidMaterial>, String>>, String> {
@@ -362,7 +366,7 @@ impl NativeTerrainAssets {
         for layer in layers {
             let key = (layer.liquid_type, layer.liquid_object);
             if !materials.contains_key(&key) {
-                let source = self.liquid_source(map_id);
+                let source = self.liquid_source(map_id, product);
                 let material = match source.resolve(key) {
                     Ok(params) => Ok(Arc::new(source.read_textures(params)?)),
                     Err(error) => Err(error),
@@ -393,12 +397,14 @@ impl NativeTerrainAssets {
         map_id: u32,
         key: (u16, u16),
     ) -> Result<NativeLiquidMaterial, String> {
-        self.liquid_source(map_id).read_material(key)
+        let product = self.map_product(map_id)?;
+        self.liquid_source(map_id, product).read_material(key)
     }
 
-    fn liquid_source(&self, map_id: u32) -> LiquidSource<'_> {
+    fn liquid_source(&self, map_id: u32, product: AssetProduct) -> LiquidSource<'_> {
         LiquidSource {
             map_id,
+            product,
             family: LiquidFamily::Terrain,
             resolver: &self.resolver,
             data_root: &self.data_root,
@@ -546,17 +552,27 @@ impl NativeTerrainAssets {
         Ok(result)
     }
 
+    fn map_catalog(&self) -> Result<&game_engine_core::map_catalog::MapCatalog, String> {
+        self.maps
+            .get_or_init(|| game_engine_core::map_catalog::MapCatalog::read(&self.data_root))
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
     fn map_identity(
         &self,
         directory: &str,
     ) -> Result<&game_engine_core::map_catalog::MapIdentity, String> {
-        let maps = self
-            .maps
-            .get_or_init(|| game_engine_core::map_catalog::MapCatalog::read(&self.data_root))
-            .as_ref()
-            .map_err(Clone::clone)?;
-        maps.by_directory(directory)
+        self.map_catalog()?
+            .by_directory(directory)
             .ok_or_else(|| format!("Map.csv: no Directory {directory}"))
+    }
+
+    fn map_product(&self, map_id: u32) -> Result<AssetProduct, String> {
+        self.map_catalog()?
+            .by_id(map_id)
+            .map(|map| map.source_product)
+            .ok_or_else(|| format!("Map.csv: no ID {map_id}"))
     }
 
     fn read_tile_files(
@@ -674,6 +690,7 @@ fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
 /// the object spawner's for WMO group liquids.
 pub(crate) struct LiquidSource<'a> {
     pub map_id: u32,
+    pub product: AssetProduct,
     pub family: LiquidFamily,
     pub resolver: &'a CascListfileResolver,
     pub data_root: &'a Path,
@@ -722,15 +739,7 @@ impl LiquidSource<'_> {
             .flat_map(|&slot| &params.texture_slots[slot]);
         let globals = params.shader.global_textures().iter().map(|(_, fdid)| fdid);
         for &fdid in sampled.chain(globals).filter(|&&fdid| fdid != 0) {
-            let extension = if fdid == MAGMA_NOISE_FDID {
-                "blob"
-            } else {
-                "blp"
-            };
-            let path = self
-                .data_root
-                .join("textures")
-                .join(format!("{fdid}.{extension}"));
+            let path = self.cache_texture_path(fdid)?;
             if !path.is_file() {
                 return Err(format!(
                     "Forever map {} liquid texture FDID {fdid} missing at {}",
@@ -740,6 +749,26 @@ impl LiquidSource<'_> {
             }
         }
         Ok(())
+    }
+
+    fn cache_texture_path(&self, fdid: u32) -> Result<PathBuf, String> {
+        if fdid == MAGMA_NOISE_FDID {
+            return Ok(self.data_root.join("textures").join(format!("{fdid}.blob")));
+        }
+        let address = crate::assets::creature::cache_wmo_texture(
+            self.data_root,
+            AssetTexture {
+                product: self.product,
+                fdid,
+            },
+        )
+        .map_err(|error| {
+            format!(
+                "Forever map {} liquid texture FDID {fdid}: {error}",
+                self.map_id
+            )
+        })?;
+        Ok(address.dir.join(format!("{fdid}.blp")))
     }
 
     fn resolve(&self, (liquid_type, liquid_object): (u16, u16)) -> Result<LiquidMaterial, String> {
@@ -763,7 +792,7 @@ impl LiquidSource<'_> {
                     .then(|| {
                         self.textures
                             .borrow_mut()
-                            .load_image(self.resolver, self.data_root, fdid)
+                            .load_image(self.product, self.data_root, fdid)
                     })
                     .transpose()?;
                 Ok((fdid, image))
@@ -777,7 +806,7 @@ impl LiquidSource<'_> {
             return self
                 .textures
                 .borrow_mut()
-                .load_image(self.resolver, self.data_root, fdid);
+                .load_image(self.product, self.data_root, fdid);
         }
         let cache = self.data_root.join("textures").join(format!("{fdid}.blob"));
         let path = self.resolver.ensure_cached(fdid, &cache)?.ok_or_else(|| {

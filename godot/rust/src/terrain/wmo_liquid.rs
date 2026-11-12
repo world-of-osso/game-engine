@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use game_engine_core::{liquid_data::MapLiquidCatalog, wmo_liquid};
+use game_engine_core::{asset_product::AssetProduct, liquid_data::MapLiquidCatalog, wmo_liquid};
 use godot::{classes::Node3D, prelude::*};
 use osso_asset_resolver::CascListfileResolver;
 
@@ -23,7 +23,7 @@ use crate::{lighting::TerrainLight, wmo::assets::NativeWmoAsset};
 pub(super) struct WmoLiquids {
     catalog: OnceLock<Result<MapLiquidCatalog, String>>,
     textures: RefCell<TerrainTextureCache>,
-    natives: HashMap<(u32, u16), Result<Arc<NativeLiquidMaterial>, String>>,
+    natives: HashMap<(AssetProduct, u32, u16), Result<Arc<NativeLiquidMaterial>, String>>,
     materials: WaterMaterials,
 }
 
@@ -33,6 +33,7 @@ impl WmoLiquids {
     pub fn add(
         &mut self,
         asset: &NativeWmoAsset,
+        product: AssetProduct,
         map_id: u32,
         node: &mut Gd<Node3D>,
         resolver: &CascListfileResolver,
@@ -49,7 +50,7 @@ impl WmoLiquids {
             };
             let geometry = wmo_liquid::liquid_geometry(liquid, liquid_type);
             let surface = self
-                .native(map_id, liquid_type, resolver, data_root)
+                .native(product, map_id, liquid_type, resolver, data_root)
                 .and_then(|native| {
                     let interior = wmo_liquid::group_interior_lit(header.flags);
                     self.materials
@@ -71,6 +72,7 @@ impl WmoLiquids {
 
     fn native(
         &mut self,
+        product: AssetProduct,
         map_id: u32,
         liquid_type: u16,
         resolver: &CascListfileResolver,
@@ -78,6 +80,7 @@ impl WmoLiquids {
     ) -> Result<Arc<NativeLiquidMaterial>, String> {
         let source = LiquidSource {
             map_id,
+            product,
             family: game_engine_core::liquid_data::LiquidFamily::Wmo,
             resolver,
             data_root,
@@ -85,7 +88,7 @@ impl WmoLiquids {
             catalog: &self.catalog,
         };
         self.natives
-            .entry((map_id, liquid_type))
+            .entry((product, map_id, liquid_type))
             .or_insert_with(|| source.read_material((liquid_type, 0)).map(Arc::new))
             .clone()
     }

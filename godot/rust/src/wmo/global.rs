@@ -47,10 +47,10 @@ impl GlobalWmoScene {
         if matches!(self.state, GlobalWmoState::Spawned | GlobalWmoState::Failed) {
             return self.state;
         }
-        let Some(placed) = terrain
+        let Some((wdt, placed)) = terrain
             .map_wdt
             .as_ref()
-            .and_then(|wdt| wdt.global_wmo.as_ref())
+            .and_then(|wdt| wdt.global_wmo.as_ref().map(|placed| (wdt, placed)))
         else {
             self.state = if terrain.state().global_wmo_present {
                 GlobalWmoState::Pending
@@ -59,18 +59,23 @@ impl GlobalWmoScene {
             };
             return self.state;
         };
-        self.state = self.spawn_global_wmo(parent, placed);
+        self.state = self.spawn_global_wmo(parent, placed, wdt.source_product);
         self.state
     }
 
-    fn spawn_global_wmo(&mut self, parent: &mut Gd<Node3D>, placed: &PlacedWmo) -> GlobalWmoState {
+    fn spawn_global_wmo(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        placed: &PlacedWmo,
+        product: game_engine_core::asset_product::AssetProduct,
+    ) -> GlobalWmoState {
         // A WDT MODF has no MWDS: `$DefaultGlobal` and its doodad set.
         let doodad_sets = [0, placed.placement.doodad_set];
         match crate::wmo::scene::build_wmo_node(
             &placed.asset,
             &self.resolver,
             &self.data_root,
-            None,
+            Some(product),
             &doodad_sets,
             self.light.as_ref(),
         ) {
