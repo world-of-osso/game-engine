@@ -128,6 +128,7 @@ fn read_camera(root: &Path, scene_id: u32) -> Result<ModelSceneCamera, String> {
         let mut initial = ModelSceneCamera {
             id: row.parse("ID")?,
             scene_id,
+            flags: row.parse("Flags")?,
             target: [
                 row.parse("Target_0")?,
                 row.parse("Target_1")?,

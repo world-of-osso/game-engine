@@ -21,6 +21,8 @@ const FRAME_MARGIN: f32 = 0.08;
 /// Uniform model-scene light: ambient fill plus a frontal key light.
 const AMBIENT: Vector3 = Vector3::new(0.55, 0.55, 0.55);
 const DIRECT: Vector3 = Vector3::new(0.65, 0.62, 0.58);
+const DEFAULT_LIGHT_RAYS: Vector3 = Vector3::new(1.0, 0.6, 0.3);
+const PAPERDOLL_MODEL_SCENE_ID: u32 = 595;
 
 #[derive(Default)]
 pub(crate) struct ModelPreview {
@@ -39,6 +41,7 @@ pub(crate) struct Scene {
     root: Gd<Node3D>,
     camera: Gd<Camera3D>,
     model: Option<Gd<Node3D>>,
+    align_light_to_camera: bool,
 }
 
 impl ModelPreview {
@@ -107,7 +110,13 @@ impl GameClient {
         };
         let preview = &mut self.character_frame.preview;
         if preview.scene.is_none() {
-            preview.scene = Some(Scene::new(host));
+            let camera_flags = game_engine_core::model_scene_camera::read_scene_camera_flags(
+                &self.data_root,
+                PAPERDOLL_MODEL_SCENE_ID,
+            )?;
+            let mut scene = Scene::new(host);
+            scene.set_camera_flags(camera_flags);
+            preview.scene = Some(scene);
         }
         self.request_character_model();
         self.attach_character_model()?;
@@ -173,7 +182,6 @@ impl GameClient {
             model.free();
             return Err(error);
         }
-        bind_sheet_light(&model);
         let preview = &mut self.character_frame.preview;
         preview.shown = Some(appearance);
         preview
@@ -206,6 +214,7 @@ impl Scene {
             root,
             camera,
             model: None,
+            align_light_to_camera: true,
         }
     }
 
@@ -238,6 +247,7 @@ impl Scene {
         self.root.add_child(&model);
         self.fit_viewport();
         self.model = Some(model);
+        self.refresh_model_scene_light();
     }
 
     pub(crate) fn set_authored_camera(
@@ -246,6 +256,7 @@ impl Scene {
         yaw_offset: f32,
         zoom_percent: f32,
     ) {
+        self.align_light_to_camera = authored.aligns_light_to_camera();
         let (eye, _, _) = authored.vectors(yaw_offset, zoom_percent);
         let rotation = authored.orientation(yaw_offset);
         let rotation = Basis::from_quaternion(Quaternion::new(
@@ -260,6 +271,7 @@ impl Scene {
         );
         self.camera
             .set_transform(Transform3D::new(basis, Vector3::new(eye.x, eye.y, eye.z)));
+        self.refresh_model_scene_light();
     }
 
     /// PetJournal camera and actor framing are DB2-authored, not paperdoll bounds fitting.
@@ -268,6 +280,9 @@ impl Scene {
         mut model: Gd<Node3D>,
         authored: &game_engine_core::pet_model_scene::PetModelScene,
     ) -> Result<(), String> {
+        self.align_light_to_camera = authored.camera_flags
+            & game_engine_core::model_scene_camera::ALIGN_LIGHT_TO_ORBIT_DELTA
+            != 0;
         let bounds = match pet_actor_bounds(&model) {
             Ok(bounds) => bounds,
             Err(error) => {
@@ -296,6 +311,7 @@ impl Scene {
             )
             .up(Vector3::new(up.x, up.y, up.z))
             .done();
+        self.refresh_model_scene_light();
         Ok(())
     }
 
@@ -337,6 +353,7 @@ impl Scene {
         let center = Vector3::new(0.0, 0.72, 0.0);
         self.camera
             .look_at_from_position(center + Vector3::new(10.0, 0.0, 0.0), center);
+        self.refresh_model_scene_light();
     }
 
     /// Face the model and fit its height into the frame.
@@ -354,6 +371,25 @@ impl Scene {
         let distance = height / 2.0 / (CAMERA_FOV.to_radians() / 2.0).tan() + bounds.size.x / 2.0;
         let eye = center + Vector3::new(distance, 0.0, 0.0);
         self.camera.look_at_from_position(eye, center);
+        self.refresh_model_scene_light();
+    }
+
+    pub(crate) fn set_camera_flags(&mut self, flags: u32) {
+        self.align_light_to_camera =
+            flags & game_engine_core::model_scene_camera::ALIGN_LIGHT_TO_ORBIT_DELTA != 0;
+        self.refresh_model_scene_light();
+    }
+
+    fn refresh_model_scene_light(&self) {
+        let Some(model) = self.model.as_ref() else {
+            return;
+        };
+        let rays = if self.align_light_to_camera {
+            camera_light_direction(self.camera.get_global_transform())
+        } else {
+            DEFAULT_LIGHT_RAYS
+        };
+        bind_preview_light(model, rays);
     }
 }
 
@@ -475,9 +511,8 @@ fn model_viewport() -> (Gd<SubViewport>, Gd<Node3D>, Gd<Camera3D>) {
     (viewport, root, camera)
 }
 
-/// The scene light uniforms of every batch (`TerrainLight::bind_model`'s inputs).
-pub(crate) fn bind_sheet_light(visual: &Gd<Node3D>) {
-    bind_preview_light(visual, Vector3::new(1.0, 0.6, 0.3).normalized());
+fn camera_light_direction(camera_transform: Transform3D) -> Vector3 {
+    (camera_transform.basis * Vector3::new(0.0, 0.0, -1.0)).normalized()
 }
 
 /// Preview fill and a key whose direction is the direction light travels.
@@ -509,6 +544,21 @@ fn bind_preview_batch(mut material: Gd<ShaderMaterial>, rays: Vector3) {
     }
     material.set_shader_parameter("direct", &DIRECT.to_variant());
     material.set_shader_parameter("sun_direction", &rays.to_variant());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::camera_light_direction;
+    use godot::prelude::*;
+
+    #[test]
+    fn model_scene_key_light_travels_toward_the_model_from_the_camera() {
+        let camera_basis =
+            Basis::from_cols(Vector3::new(0.0, 0.0, -1.0), Vector3::UP, Vector3::RIGHT);
+        let camera = Transform3D::new(camera_basis, Vector3::new(5.0, 0.0, 0.0));
+        let rays = camera_light_direction(camera);
+        assert!((rays - Vector3::new(-1.0, 0.0, 0.0)).length() < 0.00001);
+    }
 }
 
 /// Visual slots of a player appearance, for automation.

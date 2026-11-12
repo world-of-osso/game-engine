@@ -155,7 +155,6 @@ impl GameClient {
             match preview.weapon {
                 Some(slot) => {
                     let model = weapon_model(player, slot)?;
-                    bind_sheet_light(&model);
                     preview.scene.replace_item_model(model);
                 }
                 None => {
@@ -168,7 +167,6 @@ impl GameClient {
                         player.free();
                         return Err(format!("Wardrobe {scene_name}: {error}"));
                     }
-                    bind_sheet_light(&player);
                     preview.scene.replace_model(player);
                 }
             }

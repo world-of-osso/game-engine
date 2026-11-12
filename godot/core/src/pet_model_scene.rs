@@ -8,6 +8,8 @@ use serde::Deserialize;
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct PetModelScene {
     pub id: u32,
+    #[serde(default)]
+    pub camera_flags: u32,
     pub target: [f32; 3],
     pub yaw: f32,
     pub pitch: f32,

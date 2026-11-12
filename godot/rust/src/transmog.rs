@@ -2,10 +2,7 @@
 mod collection;
 
 use crate::{
-    GameClient,
-    character_frame::preview::{Scene, bind_sheet_light},
-    frame_error::FrameError,
-    ui::RegistryUi,
+    GameClient, character_frame::preview::Scene, frame_error::FrameError, ui::RegistryUi,
     world_models::UnitAppearance,
 };
 use game_engine_session::SessionScreen;
@@ -451,7 +448,6 @@ impl GameClient {
             model.free();
             return Err(error);
         }
-        bind_sheet_light(&model);
         self.transmog
             .scene
             .as_mut()

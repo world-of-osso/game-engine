@@ -7,10 +7,13 @@ use crate::{
 use glam::{Quat, Vec3};
 use std::path::Path;
 
+pub const ALIGN_LIGHT_TO_ORBIT_DELTA: u32 = 1;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModelSceneCamera {
     pub id: u32,
     pub scene_id: u32,
+    pub flags: u32,
     pub target: [f32; 3],
     pub yaw: f32,
     pub pitch: f32,
@@ -21,6 +24,10 @@ pub struct ModelSceneCamera {
 }
 
 impl ModelSceneCamera {
+    pub fn aligns_light_to_camera(&self) -> bool {
+        self.flags & ALIGN_LIGHT_TO_ORBIT_DELTA != 0
+    }
+
     pub fn zoom_percent(&self) -> f32 {
         if self.min_zoom_distance == self.max_zoom_distance {
             return 0.;
@@ -52,6 +59,17 @@ fn round_decimal(value: f32) -> f32 {
     (value * 10.).round() / 10.
 }
 
+pub fn read_scene_camera_flags(root: &Path, scene_id: u32) -> Result<u32, String> {
+    let mut flags = None;
+    read_db2_rows(&root.join("db2/active/UiModelSceneCamera.csv"), |row| {
+        if row.parse::<u32>("UiModelSceneID")? == scene_id && flags.is_none() {
+            flags = Some(row.parse("Flags")?);
+        }
+        Ok(())
+    })?;
+    flags.ok_or_else(|| format!("UiModelScene {scene_id} has no authored camera"))
+}
+
 /// TranslateDisplayInfo uses the first camera, including a product's `override` tag.
 /// MathUtil.RoundToSignificantDigits(value, 1) rounds decimal places; angles round
 /// in degrees before Model.lua converts them back to radians.
@@ -70,6 +88,7 @@ pub fn read_perks_camera(root: &Path, scene_id: u32) -> Result<ModelSceneCamera,
         camera = Some(ModelSceneCamera {
             id: row.parse("ID")?,
             scene_id,
+            flags: row.parse("Flags")?,
             target: [
                 round_decimal(row.parse("Target_0")?),
                 round_decimal(row.parse("Target_1")?),

@@ -2,7 +2,7 @@
 //! Replies are simulated; independent server tests establish persistence/payment authority.
 use super::Portrait;
 use crate::{
-    character_frame::preview::{Scene, bind_sheet_light},
+    character_frame::preview::Scene,
     character_select::CharacterPreview,
     guild_tabards::{dress_draft_preview, held_button},
     ui::RegistryUi,
@@ -370,7 +370,6 @@ impl GuildTabardFixture {
         };
         let (_, appearance) = self.pending.take().expect("pending tabard fixture");
         let model = loaded?;
-        bind_sheet_light(&model);
         if self.scene.is_none() {
             let host = self
                 .ui

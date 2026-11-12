@@ -1,5 +1,5 @@
 //! Native Retail Pet Journal; account collection messages are authoritative.
-use crate::character_frame::preview::{Scene, bind_sheet_light};
+use crate::character_frame::preview::Scene;
 use crate::world_models::UnitAppearance;
 use crate::{GameClient, frame_error::FrameError, ui::RegistryUi};
 use game_engine_session::SessionScreen;
@@ -137,10 +137,17 @@ impl GameClient {
         }
         icons.retain(|_, fdid| *fdid != 0);
         let path = self.data_root.join("battle-pet-model-scenes.json");
-        let scenes: Vec<game_engine_core::pet_model_scene::PetModelScene> = serde_json::from_slice(
-            &std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?,
-        )
-        .map_err(|error| format!("{}: {error}", path.display()))?;
+        let mut scenes: Vec<game_engine_core::pet_model_scene::PetModelScene> =
+            serde_json::from_slice(
+                &std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?,
+            )
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        for scene in &mut scenes {
+            scene.camera_flags = game_engine_core::model_scene_camera::read_scene_camera_flags(
+                &self.data_root,
+                scene.id,
+            )?;
+        }
         self.pet_journal.model_scenes = scenes.into_iter().map(|scene| (scene.id, scene)).collect();
         self.pet_journal.scene_ids = scene_ids;
         self.pet_journal.view.species_filters = metadata;
@@ -414,7 +421,6 @@ impl GameClient {
         };
         preview.pending_model = None;
         let model = loaded?;
-        bind_sheet_light(&model);
         let authored = self
             .pet_journal
             .model_scenes
