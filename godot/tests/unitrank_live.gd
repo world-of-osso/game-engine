@@ -142,29 +142,79 @@ func camera() -> Camera3D:
 	return root.get_viewport().get_camera_3d()
 
 func enter_world() -> bool:
-	var deadline := Time.get_ticks_msec() + 60000
-	var ui = null
+	var deadline := Time.get_ticks_msec() + 120000
+	var ui: Node = null
+	var card: Control = null
+	var enter: BaseButton = null
+	var card_ready := false
+	var enter_ready := false
+	var first_response_logged := false
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		var state: Dictionary = client.account_state()
+		var account: Dictionary = client.account_state()
+		if not account.reply_received or account.screen != "CharacterSelect" or account.character_count < 1:
+			continue
 		ui = client.get_node_or_null("CharacterSelectUI")
-		if state.reply_received and state.screen == "CharacterSelect" and state.character_count >= 1 and ui != null:
+		if ui == null:
+			continue
+		if not first_response_logged:
+			print("FIXTURE CHARACTER_SELECT_FIRST assets_starting=", account.assets_starting)
+			first_response_logged = true
+		if account.assets_starting:
+			continue
+		card = ui.find_child("CharCard_0", true, false) as Control
+		enter = ui.find_child("EnterWorld", true, false) as BaseButton
+		card_ready = card != null and card.is_visible_in_tree() and card.size.x > 100.0
+		enter_ready = enter != null and enter.is_visible_in_tree() and not enter.disabled and enter.size.x > 100.0
+		if card_ready and enter_ready:
+			print("FIXTURE CHARACTER_SELECT_READY card=", card.get_global_rect(), " enter=", enter.get_global_rect())
 			break
-	if ui == null:
-		fail("No character select: " + str(client.account_state()))
+	if not card_ready or not enter_ready:
+		fail("Character select controls not ready: " + str(client.account_state()))
 		return false
-	await click(ui.find_child("CharCard_0", true, false))
-	var selected = ui.find_child("CharSelectCharacterName", true, false)
-	if selected.text != character:
-		fail("Card 0 is %s, not %s" % [selected.text, character])
+	await wait_frames(15)
+	await click(card)
+	await wait_frames(5)
+	deadline = Time.get_ticks_msec() + 5000
+	var selection: Dictionary = {}
+	var selected_id := 0
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		selection = client.account_state()
+		if selection.selected_character_id != null:
+			selected_id = int(selection.selected_character_id)
+		if selected_id > 0 and selection.selected_character_name == character:
+			break
+	if selected_id <= 0 or selection.selected_character_name != character:
+		fail("Character card did not select %s: %s" % [character, str(selection)])
 		return false
-	await click(ui.find_child("EnterWorld", true, false))
+	print("FIXTURE CHARACTER_SELECTED id=", selection.selected_character_id, " name=", selection.selected_character_name)
+	await click(enter)
+	deadline = Time.get_ticks_msec() + 15000
+	var response: Dictionary = client.account_state()
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		response = client.account_state()
+		if response.screen != "CharacterSelect":
+			break
+	if response.screen == "CharacterSelect":
+		fail("Enter World click was not accepted: " + str(response))
+		return false
+	print("FIXTURE ENTER_WORLD_RESPONSE screen=", response.screen)
 	deadline = Time.get_ticks_msec() + 120000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		var state: Dictionary = client.account_state()
-		if state.screen == "InWorld" and state.local_player_position != null and state.local_server_position != null and state.terrain.pending_count == 0 and not state.terrain.parsed_tiles.is_empty():
-			print("FIXTURE IN_WORLD at ", state.local_player_position)
+		var world: Dictionary = client.account_state()
+		var world_ready := world.screen == "InWorld"
+		world_ready = world_ready and world.local_player_position != null
+		world_ready = world_ready and world.local_server_position != null
+		world_ready = world_ready and world.terrain.pending_count == 0
+		world_ready = world_ready and not world.terrain.parsed_tiles.is_empty()
+		if world_ready:
+			if world.ui_skin != "Forever":
+				fail("In-world skin is not Forever: " + str(world.ui_skin))
+				return false
+			print("FIXTURE IN_WORLD at ", world.local_player_position, " skin=", world.ui_skin)
 			await wait_frames(60)
 			return true
 	fail("Timed out entering the world: " + str(client.account_state()))
