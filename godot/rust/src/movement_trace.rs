@@ -31,7 +31,9 @@ pub(crate) struct PoseDiagnostics {
     pub sequence_id: u16,
     pub sequence_index: usize,
     pub animation_sampling: bool,
+    pub animation_pose_varies: bool,
     pub animation_pose_stale: bool,
+    pub animation_pose_written_this_frame: bool,
     pub animation_pose_write_count: u64,
     pub bone_deviations: Vec<BoneAngularDeviation>,
     pub max_deviation_bone: Option<String>,
@@ -190,7 +192,9 @@ mod tests {
             sequence_id: 7,
             sequence_index: 2,
             animation_sampling: true,
+            animation_pose_varies: false,
             animation_pose_stale: false,
+            animation_pose_written_this_frame: false,
             animation_pose_write_count: 99,
             bone_deviations: vec![
                 BoneAngularDeviation {
@@ -224,7 +228,9 @@ mod tests {
         assert_eq!(pose["sequence_id"], 7);
         assert_eq!(pose["sequence_index"], 2);
         assert_eq!(pose["animation_sampling"], true);
+        assert_eq!(pose["animation_pose_varies"], false);
         assert_eq!(pose["animation_pose_stale"], false);
+        assert_eq!(pose["animation_pose_written_this_frame"], false);
         assert_eq!(pose["animation_pose_write_count"], 99);
         assert_eq!(pose["max_deviation_bone"], "LeftLowerLeg");
         assert_eq!(pose["max_deviation_degrees"], 42.5);

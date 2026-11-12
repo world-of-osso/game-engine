@@ -100,7 +100,9 @@ pub(crate) struct PoseDiagnosticSample {
     pub sequence_index: usize,
     pub sampled_rotations: Vec<Quaternion>,
     pub sampling: bool,
+    pub pose_varies: bool,
     pub pose_stale: bool,
+    pub pose_written_this_frame: bool,
     pub pose_writes: u64,
 }
 
@@ -938,10 +940,12 @@ pub struct WowAnimationPlayer {
     animation: Option<AnimationState>,
     skeleton: Option<Gd<Skeleton3D>>,
     paused: bool,
-    /// Whether advancing writes the sampled pose (NPC animation LOD).
+    /// Whether advancing may sample the pose (NPC animation LOD).
     sampling: bool,
-    /// A pose change was skipped while not sampling.
+    /// Whether playback skipped a pose change while sampling was disabled.
     stale: bool,
+    /// Whether the most recent advance called `write_poses` successfully.
+    pose_written_this_frame: bool,
     /// Some bone track changes over time, or a billboard follows the camera; a static
     /// model keeps its first pose and never processes.
     animates: bool,
@@ -972,6 +976,7 @@ impl INode for WowAnimationPlayer {
             paused: false,
             sampling: true,
             stale: false,
+            pose_written_this_frame: false,
             animates: true,
             billboards: None,
             attachments: None,
@@ -1065,14 +1070,15 @@ impl WowAnimationPlayer {
             participation: std::cell::Cell::new(None),
             written: Vec::new(),
             pose_writes: 0,
+            pose_written_this_frame: false,
         });
         player.set_name("WowAnimationPlayer");
         player.bind_mut().write_poses();
         Ok(player)
     }
 
-    /// Whether this frame does not rewrite the animation's own pose (paused, or frozen by
-    /// the animation LOD), so a client-side pose pass must restore it before solving.
+    /// Whether playback is paused or animation sampling is disabled. An unchanged sampled
+    /// pose is not stale by this definition; check `pose_written_this_frame` for that case.
     pub(crate) fn pose_stale(&self) -> bool {
         self.paused || !self.sampling
     }
@@ -1249,7 +1255,9 @@ impl WowAnimationPlayer {
             sequence_index,
             sampled_rotations: self.written.iter().map(|pose| pose.rotation).collect(),
             sampling: self.samples_poses(),
+            pose_varies: animation.pose_varies(),
             pose_stale: self.pose_stale(),
+            pose_written_this_frame: self.pose_written_this_frame(),
             pose_writes: self.pose_writes(),
         })
     }
@@ -1372,10 +1380,13 @@ impl WowAnimationPlayer {
         self.sampling = sampling;
     }
 
-    /// Whether this frame's advance wrote the bone pose. A pose that was not written is
-    /// still the one the last pose pass left on the skeleton.
+    /// Whether animation sampling is enabled, not whether the last advance wrote a pose.
     pub(crate) fn samples_poses(&self) -> bool {
         self.sampling
+    }
+
+    pub(crate) fn pose_written_this_frame(&self) -> bool {
+        self.pose_written_this_frame
     }
 
     pub(crate) fn seek_fixed_time_ms(&mut self, time_ms: f64) -> Result<(), String> {
@@ -1547,6 +1558,13 @@ impl WowAnimationPlayer {
         );
         trace.set("source", i32::from(animation.source_id));
         trace.set("time_ms", animation.time_ms);
+        trace.set("sequence_index", animation.current as i64);
+        trace.set("sequence_count", animation.sequences.len() as i64);
+        trace.set("pose_varies", animation.pose_varies());
+        trace.set("sampling", self.sampling);
+        trace.set("pose_stale", self.pose_stale());
+        trace.set("pose_written_this_frame", self.pose_written_this_frame);
+        trace.set("pose_writes", self.pose_writes as i64);
         if let Some(transition) = &animation.transition {
             let outgoing = match &transition.outgoing {
                 Outgoing::Sequence { index, .. } => i32::from(animation.sequences[*index].id),
@@ -1640,9 +1658,11 @@ impl WowAnimationPlayer {
 
     #[func]
     pub(crate) fn advance_time_ms(&mut self, delta_ms: f64) -> bool {
+        self.pose_written_this_frame = false;
         if self.paused {
             return true;
         }
+        let pose_writes_before = self.pose_writes;
         let active = self.callbacks_eligible();
         let result = self
             .animation
@@ -1671,6 +1691,7 @@ impl WowAnimationPlayer {
                 return false;
             }
         }
+        self.pose_written_this_frame = self.pose_writes != pose_writes_before;
         true
     }
 
