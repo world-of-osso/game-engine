@@ -41,6 +41,12 @@ pub(crate) struct PoseDiagnostics {
     pub foot_ik: FootSnapshot,
 }
 
+#[derive(Debug)]
+pub(crate) enum PoseDiagnosticOutcome {
+    Available(PoseDiagnostics),
+    Missing(&'static str),
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct Frame {
     pub sequence: u64,
@@ -64,6 +70,7 @@ pub(crate) struct Frame {
     pub grounded: bool,
     pub falling: bool,
     pub pose_diagnostics: Option<PoseDiagnostics>,
+    pub pose_diagnostics_missing: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -84,9 +91,19 @@ impl MovementTrace {
         self.enabled
     }
 
-    pub fn annotate_latest(&mut self, diagnostics: PoseDiagnostics) {
-        if let Some(frame) = self.frames.back_mut() {
-            frame.pose_diagnostics = Some(diagnostics);
+    pub fn annotate_latest(&mut self, outcome: PoseDiagnosticOutcome) {
+        let Some(frame) = self.frames.back_mut() else {
+            return;
+        };
+        match outcome {
+            PoseDiagnosticOutcome::Available(diagnostics) => {
+                frame.pose_diagnostics = Some(diagnostics);
+                frame.pose_diagnostics_missing = None;
+            }
+            PoseDiagnosticOutcome::Missing(reason) => {
+                frame.pose_diagnostics = None;
+                frame.pose_diagnostics_missing = Some(reason);
+            }
         }
     }
 
@@ -157,6 +174,7 @@ mod tests {
             grounded: false,
             falling: true,
             pose_diagnostics: None,
+            pose_diagnostics_missing: None,
         }
     }
 
@@ -187,7 +205,7 @@ mod tests {
         let mut trace = MovementTrace::default();
         trace.start();
         trace.push(movement_frame(10));
-        trace.annotate_latest(PoseDiagnostics {
+        trace.annotate_latest(PoseDiagnosticOutcome::Available(PoseDiagnostics {
             animation_id: 5,
             sequence_id: 7,
             sequence_index: 2,
@@ -220,7 +238,7 @@ mod tests {
                 knee_bend: [0.6, 0.2],
                 knee_rest: [0.1, 0.1],
             },
-        });
+        }));
 
         let frames: serde_json::Value = serde_json::from_str(&trace.json().unwrap()).unwrap();
         let pose = &frames[0]["pose_diagnostics"];
@@ -240,6 +258,27 @@ mod tests {
         assert_eq!(pose["foot_ik"]["root_offset"], 0.2);
         assert_eq!(pose["foot_ik"]["targets"], serde_json::json!([1.2, 1.0]));
         assert_eq!(pose["foot_ik"]["floors"], serde_json::json!([0.8, 0.7]));
+        assert_eq!(
+            frames[0]["pose_diagnostics_missing"],
+            serde_json::Value::Null
+        );
+    }
+
+    #[test]
+    fn trace_reports_why_live_pose_diagnostics_are_missing() {
+        let mut trace = MovementTrace::default();
+        trace.start();
+        trace.push(movement_frame(10));
+        trace.annotate_latest(PoseDiagnosticOutcome::Missing(
+            "local_animation_player_missing",
+        ));
+
+        let frames: serde_json::Value = serde_json::from_str(&trace.json().unwrap()).unwrap();
+        assert_eq!(frames[0]["pose_diagnostics"], serde_json::Value::Null);
+        assert_eq!(
+            frames[0]["pose_diagnostics_missing"],
+            "local_animation_player_missing"
+        );
     }
 
     #[test]

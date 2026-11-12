@@ -886,9 +886,8 @@ impl crate::GameClient {
         if !self.movement_trace.enabled() {
             return Ok(());
         }
-        if let Some(diagnostics) = self.world.local_pose_diagnostics()? {
-            self.movement_trace.annotate_latest(diagnostics);
-        }
+        let diagnostics = self.world.local_pose_diagnostics()?;
+        self.movement_trace.annotate_latest(diagnostics);
         Ok(())
     }
 
@@ -1134,6 +1133,7 @@ impl crate::GameClient {
                 falling: !self.player_movement.grounded
                     && self.player_movement.vertical_velocity < 0.0,
                 pose_diagnostics: None,
+                pose_diagnostics_missing: None,
             });
         }
         player.set_position(Vector3::new(next.x, next.y, next.z));

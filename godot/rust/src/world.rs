@@ -11,7 +11,10 @@ use crate::{
     animation::{ActionPriority, WowAnimationPlayer, lod::AnimationLod},
     assets::{creature::CreatureBuild, uv_animation::WowMaterialAnimation},
     lighting::TerrainLight,
-    movement_trace::{BoneAngularDeviation, PoseDiagnostics, quaternion_angular_deviation_degrees},
+    movement_trace::{
+        BoneAngularDeviation, PoseDiagnosticOutcome, PoseDiagnostics,
+        quaternion_angular_deviation_degrees,
+    },
     particles::{ParticlePools, PlacedParticles, view_basis},
     world_models::{
         BuildStep, UnitAppearance, VisualParts, WorldModels, bind_visual_light, place_items,
@@ -2199,23 +2202,32 @@ impl WorldUnits {
         ))
     }
 
-    /// Compares the last sampled local pose with the final skeleton pose after foot IK.
-    pub(crate) fn local_pose_diagnostics(&self) -> Result<Option<PoseDiagnostics>, String> {
+    /// Compares the sampled local pose with the live skeleton after foot IK.
+    pub(crate) fn local_pose_diagnostics(&self) -> Result<PoseDiagnosticOutcome, String> {
         let Some(id) = self.local_player_id else {
-            return Ok(None);
+            return Ok(PoseDiagnosticOutcome::Missing("local_player_not_selected"));
         };
         let Some(unit) = self.units.get(&id) else {
-            return Ok(None);
+            return Ok(PoseDiagnosticOutcome::Missing("local_player_unit_missing"));
         };
+        if unit.visual.is_none() {
+            return Ok(PoseDiagnosticOutcome::Missing(
+                "local_player_visual_missing",
+            ));
+        }
         let Some(animation) = unit.animation_player() else {
-            return Ok(None);
+            return Ok(PoseDiagnosticOutcome::Missing(
+                "local_animation_player_missing",
+            ));
         };
         let player = animation.bind();
         let Some(sample) = player.pose_diagnostic_sample() else {
-            return Ok(None);
+            return Ok(PoseDiagnosticOutcome::Missing(
+                "local_animation_sample_missing",
+            ));
         };
         let Some(skeleton) = player.skeleton() else {
-            return Ok(None);
+            return Ok(PoseDiagnosticOutcome::Missing("local_skeleton_missing"));
         };
         let bone_count = skeleton.get_bone_count().max(0) as usize;
         if sample.sampled_rotations.len() != bone_count {
@@ -2252,7 +2264,7 @@ impl WorldUnits {
             Some((bone_name, degrees)) => (Some(bone_name.to_owned()), Some(degrees)),
             None => (None, None),
         };
-        Ok(Some(PoseDiagnostics {
+        Ok(PoseDiagnosticOutcome::Available(PoseDiagnostics {
             animation_id: sample.animation_id,
             sequence_id: sample.sequence_id,
             sequence_index: sample.sequence_index,
