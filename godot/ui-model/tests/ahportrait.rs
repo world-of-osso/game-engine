@@ -84,7 +84,11 @@ fn ahportrait_shared_ring_art_and_rect_in_both_skins() {
                 ring,
                 (-13.0, -16.0, region.width / 2.0, region.height / 2.0),
             );
-            assert_eq!(ring.frame_level, 401, "ring above masked portrait");
+            let border = frame(&registry, &format!("{prefix}NineSlice"));
+            assert!(
+                ring.frame_level > border.frame_level,
+                "{skin:?}: portrait ring must draw above its NineSlice border"
+            );
         }
     }
 }
