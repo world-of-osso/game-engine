@@ -3176,6 +3176,7 @@ name = "game-engine-godot"
 version = "0.1.0"
 dependencies = [
  "asset-resolver",
+ "bevy",
  "csv",
  "game-engine-core",
  "game-engine-network",
@@ -3193,6 +3194,7 @@ dependencies = [
  "image 0.25.10",
  "ktx2-rw",
  "libc",
+ "lightyear",
  "md-5",
  "peercred-ipc",
  "png",
