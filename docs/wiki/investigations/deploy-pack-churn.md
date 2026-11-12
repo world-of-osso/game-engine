@@ -22,13 +22,17 @@ VERIFIED, CODE: A publish now validates and seeds from the compressed index name
 
 PROPOSED, RETENTION: Keep the live index plus the previous three indexes: `436d05a0…`, `6b5e3708…`, `72102b64…`, and `c54ed39f…`. INFERRED, INDEX TIMESTAMPS: The R2 index listing showed those as the four newest index objects; the lead confirmed 436d is live and 6b5 was its previous live index. VERIFIED, R2 LISTING: `07cf42a1…` is older than this proposed rollback window.
 
-Before GC, confirm that no deploy is active and no uploaded-but-unpublished index is pending. Keep every pack ID referenced by the four retained indexes. After a read-only planner writes all remote pack basenames outside that union to `target/deploy/pack-gc/unreferenced-pack-ids.txt`, the exact dry-run command is:
+VERIFIED, R2 LISTING (2026-11-12): `packs/` contains 20,446 objects totaling 674,102,279,847 bytes (627.807 GiB). INFERRED: This `packs/` prefix alone exceeding the earlier whole-bucket count/size means those observations differ in time or scope.
+
+VERIFIED, RETAINED INDEXES: The live index and previous three indexes reference 13,880 distinct pack IDs; all 13,880 exist in R2. VERIFIED, DRY RUN: `rclone delete` exited 0 and emitted 6,566 skipped-delete notices for candidate packs totaling 215,942,692,216 bytes (215.943 GB / 201.112 GiB). No remote objects were deleted.
+
+The generated candidate list is `target/deploy/pack-churn-analysis/unreferenced-pack-ids.txt`. After confirming no deploy is active and no unpublished index is pending, the dry-run command is:
 
 ```text
-rclone delete woo-r2:worldofosso-client/packs --files-from-raw target/deploy/pack-gc/unreferenced-pack-ids.txt --dry-run
+rclone delete woo-r2:worldofosso-client/packs --files-from-raw /home/osso/.worktrees/game-engine-s2/target/deploy/pack-churn-analysis/unreferenced-pack-ids.txt --fast-list --dry-run --log-level INFO
 ```
 
-Review the full candidate list and dry-run output before removing `--dry-run`. This command was not run; no remote objects were deleted.
+The destructive command, not run, is the same command without `--dry-run` and `--log-level INFO`. Review the complete candidate list before any deletion.
 
 ## Sources
 

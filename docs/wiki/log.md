@@ -1,6 +1,6 @@
 ## Deploy pack churn — 2026-11-12
 
-VERIFIED, TEST: `scripts/tests/test_launcher_packs.py` passes 10/10 and `scripts/tests/test_mapped_deploy.py` passes 4/4 through `scripts/agent/agent-run`. Commits `90f78e6cd` and `a6f374ac7` add live-index seeding, filtered pack verification, and the required DB2 fixture. The R2 churn evidence, content-change bounds and unexecuted GC proposal are in [[deploy-pack-churn]].
+VERIFIED, TEST: `scripts/tests/test_launcher_packs.py` passes 10/10 and `scripts/tests/test_mapped_deploy.py` passes 4/4 through `scripts/agent/agent-run`. Commits `90f78e6cd` and `a6f374ac7` add live-index seeding, filtered pack verification, and the required DB2 fixture. VERIFIED, R2 DRY RUN: 6,566 pack objects / 215.943 GB are outside the four-index retention union; exit 0, no deletion. Findings and the command are in [[deploy-pack-churn]].
 
 ## Friends/Who snapshot delivery — 2026-11-12
 
