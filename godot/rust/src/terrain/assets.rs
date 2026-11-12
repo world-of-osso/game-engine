@@ -755,6 +755,18 @@ impl LiquidSource<'_> {
         if fdid == MAGMA_NOISE_FDID {
             return Ok(self.data_root.join("textures").join(format!("{fdid}.blob")));
         }
+        let flat_path = self.data_root.join("textures").join(format!("{fdid}.blp"));
+        if !self
+            .data_root
+            .join("cache/model-asset-index.json")
+            .is_file()
+        {
+            return Ok(flat_path);
+        }
+        let index = crate::assets::creature::load_asset_index(self.data_root)?;
+        if index.receipt(self.product, fdid, "blp").is_err() {
+            return Ok(flat_path);
+        }
         let address = crate::assets::creature::cache_wmo_texture(
             self.data_root,
             AssetTexture {
