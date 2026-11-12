@@ -1,6 +1,6 @@
 use super::*;
 use bevy::{
-    app::ScheduleRunnerPlugin,
+    app::{PluginGroup, ScheduleRunnerPlugin},
     prelude::{App, Entity, MinimalPlugins, Query, ResMut, Resource},
     state::app::StatesPlugin,
 };
