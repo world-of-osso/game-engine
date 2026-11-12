@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,68 @@ import player_bundle
 
 
 class MappedDeployTest(unittest.TestCase):
+    def test_pack_upload_and_check_only_include_packs_absent_from_live_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / 'output'
+            output.mkdir()
+            pack_cache = root / 'pack-cache'
+            (pack_cache / 'packs').mkdir(parents=True)
+            (pack_cache / 'indexes').mkdir(parents=True)
+            old_pack = 'a' * 64
+            new_pack = 'b' * 64
+            index_hash = 'c' * 64
+            manifest = {'files': [{'path': 'asset', 'size': 1, 'sha256': 'd' * 64,
+                                   'chunks': [{'pack': old_pack}, {'pack': new_pack}]}]}
+            (output / 'manifest.json').write_text('{}')
+            (pack_cache / 'manifest-v2.json').write_text('{}')
+            (pack_cache / 'manifest-v3.json').write_text(json.dumps({'index': {'sha256': index_hash}}))
+            (pack_cache / 'indexes' / f'{index_hash}.json.gz').write_bytes(b'index')
+            calls = root / 'calls.jsonl'
+            rclone = root / 'rclone'
+            rclone.write_text(f'''#!/usr/bin/env python3
+import json, sys
+with open({str(calls)!r}, 'a') as output:
+    output.write(json.dumps(sys.argv[1:]) + "\\n")
+''')
+            rclone.chmod(0o755)
+
+            mapped_deploy.publish({}, manifest, mapped_deploy.identities(manifest), output,
+                                  pack_cache, 'woo-r2:worldofosso-client', str(rclone),
+                                  live_packs={old_pack})
+
+            pack_upload = output / 'pack-upload.txt'
+            self.assertEqual(pack_upload.read_text(), f'{new_pack}\n')
+            commands = [json.loads(line) for line in calls.read_text().splitlines()]
+            for name in ('copy', 'check'):
+                command = next(args for args in commands if args[0] == name)
+                files_from = command[command.index('--files-from') + 1]
+                self.assertEqual(files_from, str(pack_upload))
+                self.assertEqual(Path(files_from).read_text(), f'{new_pack}\n')
+
+    def test_live_pack_index_checks_root_hash_and_sizes(self):
+        import gzip
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            body = json.dumps({'version': 2, 'format_version': 1, 'files': []}).encode()
+            compressed = gzip.compress(body, mtime=0)
+            root_manifest = {'version': 3, 'index': {
+                'sha256': hashlib.sha256(compressed).hexdigest(),
+                'size': len(compressed), 'uncompressed_size': len(body),
+            }}
+            root_path = root / 'manifest-v3.json'
+            index_path = root / 'index.json.gz'
+            root_path.write_text(json.dumps(root_manifest))
+            index_path.write_bytes(compressed)
+            self.assertEqual(mapped_deploy.read_live_pack_manifest(root_path, index_path),
+                             {'version': 2, 'format_version': 1, 'files': []})
+            root_manifest['index']['size'] += 1
+            root_path.write_text(json.dumps(root_manifest))
+            with self.assertRaisesRegex(ValueError, 'size differs'):
+                mapped_deploy.read_live_pack_manifest(root_path, index_path)
+
     def test_upload_rejects_mutated_source_before_publishing_manifests(self):
         import hashlib
         with tempfile.TemporaryDirectory() as directory:
@@ -50,6 +113,26 @@ else:
             for name in player_bundle.DATA_DIRS:
                 (root / 'data' / name).mkdir(parents=True)
             (root / 'data/cache/model-asset-index.json').write_text('{"version":1,"assets":[]}')
+            with sqlite3.connect(root / 'data/cache/housing.sqlite') as catalog:
+                catalog.execute('CREATE TABLE housing_catalog_build (build_key TEXT)')
+                catalog.execute('INSERT INTO housing_catalog_build VALUES ("fixture")')
+                catalog.execute('CREATE TABLE housing_catalog_record '
+                                '(build_key TEXT, table_name TEXT, record_id INTEGER, fields_json TEXT)')
+            db2_tables = {
+                'UiMap.csv': 'ID,System,Type,ParentUiMapID',
+                'UiMapXMapArt.csv': 'UiMapID,UiMapArtID,PhaseID',
+                'UiMapArt.csv': 'ID,UiMapArtStyleID,HighlightFileDataID',
+                'UiMapArtStyleLayer.csv': 'UiMapArtStyleID,LayerIndex,LayerWidth,LayerHeight,TileWidth,TileHeight',
+                'UiMapArtTile.csv': 'LayerIndex,UiMapArtID,FileDataID,ColIndex,RowIndex',
+                'UiMapAssignment.csv': 'UiMapID,WMOGroupID,MapID',
+                'UiTextureAtlasMember.csv': 'UiTextureAtlasID',
+                'UiTextureAtlas.csv': 'ID,FileDataID,UiTextureAtlasSetID',
+            }
+            for version in ('active', '1.60.1.69913'):
+                table_dir = root / 'data/db2' / version
+                table_dir.mkdir(parents=True)
+                for name, columns in db2_tables.items():
+                    (table_dir / name).write_text(columns + '\n')
             asset = root / 'data/textures/example.blp'
             asset.write_bytes(b'asset')
             windows = root / 'windows'

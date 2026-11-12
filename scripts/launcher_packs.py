@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build immutable launcher packs and a persistent chunk index from a staged bundle."""
+"""Build immutable launcher packs, reusing a published chunk index when available."""
 import argparse
 import gzip
 import hashlib
@@ -18,7 +18,15 @@ HEADER = b'OSSPACK\x01'
 CHUNKER = Path(__file__).resolve().parents[1] / 'target/release/launcher-pack-chunks'
 
 
-def build_packs(source, output, input_manifest=None, source_map=None, source_stats=None):
+def chunk_group(relative):
+    parts = relative.split('/')
+    if parts[0] == 'data' and len(parts) > 2:
+        return '/'.join(parts[:2])
+    return parts[0] if len(parts) > 1 else '_root'
+
+
+def build_packs(source, output, input_manifest=None, source_map=None, source_stats=None,
+                previous_manifest=None):
     source, output = Path(source), Path(output)
     packdir = output / 'packs'
     packdir.mkdir(parents=True, exist_ok=True)
@@ -40,8 +48,23 @@ def build_packs(source, output, input_manifest=None, source_map=None, source_sta
             raise ValueError(f'unsafe staged path: {relative}')
     previous_path = output / 'manifest-v2.json'
     previous = {}
-    if source_stats is not None and previous_path.exists():
-        previous = {entry['path']: entry for entry in json.loads(previous_path.read_text())['files']}
+    if previous_manifest is None and source_stats is not None and previous_path.exists():
+        previous_manifest = json.loads(previous_path.read_text())
+    if previous_manifest is not None:
+        existing.clear()
+        previous = {entry['path']: entry for entry in previous_manifest['files']}
+        published_chunks = {}
+        for entry in previous_manifest['files']:
+            group = chunk_group(entry['path'])
+            for chunk in entry['chunks']:
+                key = f"{group}:{chunk['sha256']}"
+                fields = ('sha256', 'size', 'pack', 'offset', 'pack_size')
+                record = {name: chunk[name] for name in fields}
+                existing_record = published_chunks.get(key)
+                if existing_record is not None and existing_record != record:
+                    raise ValueError(f'conflicting published chunk location: {key}')
+                published_chunks[key] = record
+        existing.update(published_chunks)
     indexed = {}
     needs_index = []
     for relative, expected in paths:
@@ -49,8 +72,7 @@ def build_packs(source, output, input_manifest=None, source_map=None, source_sta
         if source_stats is not None and source_identity(path.stat()) != source_stats[relative]:
             raise ValueError(f'source changed after hashing: {relative}')
         old = previous.get(relative)
-        parts = relative.split('/')
-        group = '/'.join(parts[:2]) if parts[0] == 'data' and len(parts) > 2 else (parts[0] if len(parts) > 1 else '_root')
+        group = chunk_group(relative)
         if (old and expected and old['size'] == expected['size'] and old['sha256'] == expected['sha256']
                 and all(existing.get(f"{group}:{chunk['sha256']}") == chunk for chunk in old['chunks'])):
             indexed[relative] = old
@@ -65,8 +87,7 @@ def build_packs(source, output, input_manifest=None, source_map=None, source_sta
     for relative, expected in paths:
         file = indexed[relative]
         path = Path(source_map[relative]) if source_map is not None else source / relative
-        parts = relative.split('/')
-        group = '/'.join(parts[:2]) if parts[0] == 'data' and len(parts) > 2 else (parts[0] if len(parts) > 1 else '_root')
+        group = chunk_group(relative)
         refs = []
         offset = 0
         for chunk in file['chunks']:

@@ -117,6 +117,46 @@ class PackTests(unittest.TestCase):
                 payload = b''.join((output / 'packs' / chunk['pack']).read_bytes()[chunk['offset']:chunk['offset'] + chunk['size']] for chunk in entry['chunks'])
                 self.assertEqual(payload, (source / entry['path']).read_bytes())
 
+    def test_fresh_build_from_live_index_keeps_unchanged_file_packs(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source/data/textures'
+            source.mkdir(parents=True)
+            first_asset = hashlib.shake_256(b'old-a').digest(20 * 1024 * 1024)
+            stable_asset = hashlib.shake_256(b'stable-b').digest(20 * 1024 * 1024)
+            (source / 'a.blp').write_bytes(first_asset)
+            (source / 'b.blp').write_bytes(stable_asset)
+            baseline = root / 'baseline'
+            before = build_packs(root / 'source', baseline)
+            before_by_path = {entry['path']: entry for entry in before['files']}
+
+            changed_asset = hashlib.shake_256(b'new-a').digest(20 * 1024 * 1024)
+            (source / 'a.blp').write_bytes(changed_asset)
+            first = build_packs(root / 'source', root / 'first', previous_manifest=before)
+            second = build_packs(root / 'source', root / 'second', previous_manifest=before)
+            after_by_path = {entry['path']: entry for entry in first['files']}
+
+            self.assertEqual(first, second)
+            self.assertEqual(after_by_path['data/textures/b.blp'], before_by_path['data/textures/b.blp'])
+            old_packs = {chunk['pack'] for entry in before['files'] for chunk in entry['chunks']}
+            new_packs = {chunk['pack'] for entry in first['files'] for chunk in entry['chunks']}
+            changed_packs = old_packs ^ new_packs
+            changed_file_packs = {
+                chunk['pack']
+                for entry in (before_by_path['data/textures/a.blp'], after_by_path['data/textures/a.blp'])
+                for chunk in entry['chunks']
+            }
+            self.assertTrue(changed_packs)
+            self.assertLessEqual(changed_packs, changed_file_packs)
+            self.assertEqual(
+                {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                 for path in (root / 'first/packs').iterdir()},
+                {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                 for path in (root / 'second/packs').iterdir()},
+            )
+
     def test_old_manifest_still_reconstructs_after_changed_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

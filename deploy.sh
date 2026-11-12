@@ -91,8 +91,24 @@ if [ "$dry_run" = 0 ]; then
         echo "cannot list $DESTINATION; configure the rclone remote (docs/deploy.md)" >&2
         exit 1
     fi
+    if [[ -n "$top" ]] && ! grep -qx manifest-v3.json <<<"$top"; then
+        echo "live manifest-v3 missing from non-empty destination $DESTINATION" >&2
+        exit 1
+    fi
     if grep -qx manifest.json <<<"$top"; then
         rclone copyto "$DESTINATION/manifest.json" "$work/live-manifest.json"
+    fi
+    if grep -qx manifest-v3.json <<<"$top"; then
+        rclone copyto "$DESTINATION/manifest-v3.json" "$work/live-manifest-v3.json"
+        live_index_hash=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["index"]["sha256"])' \
+            "$work/live-manifest-v3.json")
+        if [[ ! "$live_index_hash" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "invalid live manifest-v3 index digest: $live_index_hash" >&2
+            exit 1
+        fi
+        rclone copyto "$DESTINATION/indexes/$live_index_hash.json.gz" "$work/live-pack-index.json.gz"
+        args+=(--live-pack-root "$work/live-manifest-v3.json"
+               --live-pack-index "$work/live-pack-index.json.gz")
     fi
     args+=(--destination "$DESTINATION" --live-manifest "$work/live-manifest.json")
 fi
