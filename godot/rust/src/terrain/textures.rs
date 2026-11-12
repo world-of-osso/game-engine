@@ -378,6 +378,22 @@ mod tests {
     }
 
     #[test]
+    fn published_forever_receipt_for_1119319_differs_from_retail_flat_texture() {
+        const FDID: u32 = 1_119_319;
+        let data_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let mut cache = TerrainTextureCache::default();
+
+        let forever = cache
+            .load_image(AssetProduct::Forever, &data_root, FDID)
+            .expect("published Forever receipt texture");
+        let retail = cache
+            .load_image(AssetProduct::Retail, &data_root, FDID)
+            .expect("Retail flat texture");
+
+        assert_ne!(forever.pixels, retail.pixels);
+    }
+
+    #[test]
     fn invalid_cached_blp_reports_fdid_and_decode_error() {
         let (data_root, _) = fixture();
         let isolated = data_root

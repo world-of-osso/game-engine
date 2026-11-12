@@ -25,6 +25,10 @@ model:wow:305632:blp
 model:wow_classic_beta:579120:m2
 model:wow_classic_beta:579121:skin
 model:wow_classic_beta:579119:blp
+# Published Forever terrain receipt and flat conflict for FDID 1119319.
+cache/model-asset-index-forever-map-wdt-terrain-blp-scoped-r01-20261112.json
+textures/1119319.blp
+model:wow_classic_beta:1119319:blp
 # Native authored-blend Housing storage and mode-button atlas sheets (local CASC).
 textures/6356256.blp
 textures/6653881.blp
