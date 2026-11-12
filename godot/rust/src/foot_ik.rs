@@ -11,6 +11,7 @@ use game_engine_core::foot_ik::{
 };
 use glam::{Quat, Vec3};
 use godot::{classes::Skeleton3D, prelude::*};
+use serde::Serialize;
 use shared::ground::STEP_UP_HEIGHT;
 
 /// A foot above the lower foot by more than this is swinging, not planted.
@@ -33,7 +34,7 @@ pub(crate) struct FootIkState {
 }
 
 /// The last frame's solve values, per foot, in world yards.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, Debug, Serialize)]
 pub(crate) struct FootSnapshot {
     /// Blend weight applied to each foot.
     pub weights: [f32; 2],

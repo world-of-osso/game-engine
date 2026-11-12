@@ -94,6 +94,16 @@ fn wow_vec3(value: [f32; 3]) -> Vector3 {
     Vector3::new(value[0], value[2], -value[1])
 }
 
+pub(crate) struct PoseDiagnosticSample {
+    pub animation_id: u16,
+    pub sequence_id: u16,
+    pub sequence_index: usize,
+    pub sampled_rotations: Vec<Quaternion>,
+    pub sampling: bool,
+    pub pose_stale: bool,
+    pub pose_writes: u64,
+}
+
 #[derive(Clone, Copy)]
 struct BonePose {
     position: Vector3,
@@ -1226,6 +1236,22 @@ impl WowAnimationPlayer {
     pub(crate) fn playback(&self) -> Option<(usize, u32)> {
         let animation = self.animation.as_ref()?;
         Some((animation.current, animation.time_ms as u32))
+    }
+
+    /// The authored local rotations retained before the later foot-IK pose pass.
+    pub(crate) fn pose_diagnostic_sample(&self) -> Option<PoseDiagnosticSample> {
+        let animation = self.animation.as_ref()?;
+        let sequence_index = animation.current;
+        let sequence_id = animation.sequences.get(sequence_index)?.id;
+        Some(PoseDiagnosticSample {
+            animation_id: animation.source_id,
+            sequence_id,
+            sequence_index,
+            sampled_rotations: self.written.iter().map(|pose| pose.rotation).collect(),
+            sampling: self.samples_poses(),
+            pose_stale: self.pose_stale(),
+            pose_writes: self.pose_writes(),
+        })
     }
 
     pub(crate) fn sample_material(

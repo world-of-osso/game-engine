@@ -11,6 +11,7 @@ use crate::{
     animation::{ActionPriority, WowAnimationPlayer, lod::AnimationLod},
     assets::{creature::CreatureBuild, uv_animation::WowMaterialAnimation},
     lighting::TerrainLight,
+    movement_trace::{BoneAngularDeviation, PoseDiagnostics, quaternion_angular_deviation_degrees},
     particles::{ParticlePools, PlacedParticles, view_basis},
     world_models::{
         BuildStep, UnitAppearance, VisualParts, WorldModels, bind_visual_light, place_items,
@@ -30,7 +31,7 @@ use game_engine_core::unit_motion_data::{
 use game_engine_network::replica::{Replica, Unit};
 use glam::{Affine3A, Vec3};
 use godot::{
-    builtin::{Transform3D, Vector3},
+    builtin::{Quaternion, Transform3D, Vector3},
     classes::{Area3D, Engine as GodotEngine, Node3D, Time},
     prelude::*,
 };
@@ -2196,6 +2197,73 @@ impl WorldUnits {
             unit.node.get_global_position(),
             animation.bind().footstep_phase()?,
         ))
+    }
+
+    /// Compares the last sampled local pose with the final skeleton pose after foot IK.
+    pub(crate) fn local_pose_diagnostics(&self) -> Result<Option<PoseDiagnostics>, String> {
+        let Some(id) = self.local_player_id else {
+            return Ok(None);
+        };
+        let Some(unit) = self.units.get(&id) else {
+            return Ok(None);
+        };
+        let Some(animation) = unit.animation_player() else {
+            return Ok(None);
+        };
+        let player = animation.bind();
+        let Some(sample) = player.pose_diagnostic_sample() else {
+            return Ok(None);
+        };
+        let Some(skeleton) = player.skeleton() else {
+            return Ok(None);
+        };
+        let bone_count = skeleton.get_bone_count().max(0) as usize;
+        if sample.sampled_rotations.len() != bone_count {
+            return Err(format!(
+                "local player {id} sampled {} bone rotations for a {bone_count}-bone skeleton",
+                sample.sampled_rotations.len()
+            ));
+        }
+        let components = |rotation: Quaternion| [rotation.x, rotation.y, rotation.z, rotation.w];
+        let bone_deviations: Vec<_> = sample
+            .sampled_rotations
+            .iter()
+            .enumerate()
+            .map(|(bone_index, sampled_rotation)| {
+                let final_rotation = skeleton.get_bone_pose_rotation(bone_index as i32);
+                BoneAngularDeviation {
+                    bone_index,
+                    bone_name: skeleton.get_bone_name(bone_index as i32).to_string(),
+                    degrees: quaternion_angular_deviation_degrees(
+                        components(*sampled_rotation),
+                        components(final_rotation),
+                    ),
+                }
+            })
+            .collect();
+        let maximum = bone_deviations
+            .iter()
+            .filter_map(|bone| {
+                bone.degrees
+                    .map(|degrees| (bone.bone_name.as_str(), degrees))
+            })
+            .max_by(|left, right| left.1.total_cmp(&right.1));
+        let (max_deviation_bone, max_deviation_degrees) = match maximum {
+            Some((bone_name, degrees)) => (Some(bone_name.to_owned()), Some(degrees)),
+            None => (None, None),
+        };
+        Ok(Some(PoseDiagnostics {
+            animation_id: sample.animation_id,
+            sequence_id: sample.sequence_id,
+            sequence_index: sample.sequence_index,
+            animation_sampling: sample.sampling,
+            animation_pose_stale: sample.pose_stale,
+            animation_pose_write_count: sample.pose_writes,
+            bone_deviations,
+            max_deviation_bone,
+            max_deviation_degrees,
+            foot_ik: unit.foot_ik.last,
+        }))
     }
 
     /// Owner snapshots decide local death; remote players use replicated life state.
