@@ -1590,13 +1590,11 @@ impl TerrainObjects {
             rotation,
             position,
         );
+        let map = terrain.map_wdt.as_ref().expect("loaded tile has WDT");
         let liquid_errors = self.liquids.add(
             &spawn.asset,
-            terrain
-                .map_wdt
-                .as_ref()
-                .expect("loaded tile has WDT")
-                .map_id,
+            map.source_product,
+            map.map_id,
             &mut wmo_node.node,
             &self.resolver,
             &self.data_root,

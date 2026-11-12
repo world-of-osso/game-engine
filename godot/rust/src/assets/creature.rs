@@ -301,7 +301,7 @@ pub(crate) fn authored_asset_resolver(
     ))
 }
 
-pub(super) fn load_asset_index(
+pub(crate) fn load_asset_index(
     data_root: &Path,
 ) -> Result<Arc<game_engine_core::model_asset_index::ModelAssetIndex>, String> {
     use game_engine_core::model_asset_index::ModelAssetIndex;
