@@ -12,7 +12,13 @@ use crate::quest_art::{
 use crate::ui::screens::auction_house_frame_component::inset_border;
 use crate::ui::screens::merchant_frame_component::{PanelTab, PanelTabResize, panel_tabs};
 use shared::protocol::GroupRoleSnapshot;
-use ui_toolkit::{rsx, screen::SharedContext, strata::FrameStrata, widget_def::Element};
+use ui_toolkit::{
+    atlas::{ActiveSkin, thread_skin},
+    rsx,
+    screen::SharedContext,
+    strata::FrameStrata,
+    widget_def::Element,
+};
 
 pub const FOLLOWER_LIST: &str = "LFDQueueFrameFollowerScrollBox";
 pub const ROW_HEIGHT: usize = 20;
@@ -21,6 +27,10 @@ const QUEUE_LEFT: f32 = 224.0;
 const FRAME_W: f32 = 563.0;
 const FRAME_H: f32 = 428.0;
 const TABS_LEFT: f32 = 19.0;
+/// Retail `Blizzard_GroupFinder/Mainline/PVEFrame.lua:10` gates ChallengesFrame on
+/// `UnitLevel("player") >= GetMaxLevelForPlayerExpansion()`. Local `MAX_LEVEL=90`:
+/// `../game-server/crates/server-core/src/spell_info/class_data.rs:27`.
+const RETAIL_MAX_PLAYER_LEVEL: u16 = 90;
 
 // LFGRole.lua locks the nested checkbox highlight on enter. Its minimal art is 30×29
 // scaled by 0.7, matching LFGRole.xml's BOTTOMLEFT checkbox anchor.
@@ -49,23 +59,32 @@ pub(super) fn screen(shared: &SharedContext) -> Element {
     children.extend(left_panel());
     children.extend(categories());
     children.extend(queue_panel(shared, &view));
-    children.extend(tabs());
+    children.extend(tabs(&view));
     rsx! { r#frame { name: "PVEFrame", width: FRAME_W, height: FRAME_H, left: 100.0, top: 84.0,
     pos_type: "absolute", strata: FrameStrata::Dialog, mouse_enabled: true, {children} } }
 }
 /// PVEFrame.lua calls SetNumTabs, which reanchors these templates at +3 and sets
 /// maxTabWidth to (frame width - 19) / tab count.
-fn tabs() -> Element {
+fn tabs(view: &View) -> Element {
     let tabs = [
         PanelTab::new("PVEFrameTab1", "Group Finder", "", true),
         PanelTab::new("PVEFrameTab2", "Player vs. Player", "follower:pvp", false),
         PanelTab::new("PVEFrameTab3", "Mythic+ Dungeons", "", false),
     ];
+    let visible_tabs = if thread_skin() != ActiveSkin::Forever
+        || view
+            .player_level
+            .is_some_and(|level| level >= RETAIL_MAX_PLAYER_LEVEL)
+    {
+        &tabs[..]
+    } else {
+        &tabs[..2]
+    };
     panel_tabs(
-        &tabs,
+        visible_tabs,
         (TABS_LEFT, FRAME_H + 30.0 - 32.0),
         PanelTabResize {
-            max_width: Some((FRAME_W - TABS_LEFT) / tabs.len() as f32),
+            max_width: Some((FRAME_W - TABS_LEFT) / visible_tabs.len() as f32),
             ..PanelTabResize::default()
         },
         ui_toolkit::tab_art::TabLayout::Panel,
