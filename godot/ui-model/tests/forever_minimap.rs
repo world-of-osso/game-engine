@@ -143,8 +143,8 @@ fn trees(skin: ActiveSkin) -> String {
     out
 }
 
-/// Preserve the pre-skin non-zoom tree. The old zoom Texture rows were replaced
-/// by real source Buttons; native physical/state projection tests own that contract.
+/// Preserve the non-zoom tree. The launcher uses Retail's additive hover art
+/// (`Blizzard_HelpPlate/Blizzard_HelpPlate.xml:283`); native tests own zoom behavior.
 #[test]
 fn modern_non_zoom_cluster_retains_preskin_contract() {
     let trees = trees(ActiveSkin::Modern);

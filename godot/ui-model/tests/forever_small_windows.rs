@@ -287,6 +287,7 @@ fn small_window_chrome_preserves_modern_and_draws_forever_members() {
     )
     .unwrap();
     set_thread_skin(ActiveSkin::Modern);
+    // MerchantFrame.lua:17 calls PanelTemplates_SetNumTabs; SharedUIPanelTemplates.lua:475-480 anchors tab 2 at +3.
     assert_eq!(modern_trees().as_bytes(), fixture::MODERN_TREES.as_bytes());
     for (corner, hash) in [
         (MetalTopLeft::Portrait, 11935972384330285517),

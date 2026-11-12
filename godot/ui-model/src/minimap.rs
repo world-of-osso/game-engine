@@ -46,7 +46,7 @@ pub const MINIMAP_CLUSTER: &str = "MinimapCluster";
 pub const MINIMAP_DISPLAY: &str = "MinimapDisplay";
 pub const MINIMAP_ARROW: &str = "MinimapPlayerArrow";
 pub const MINIMAP_ZONE_TEXT: &str = "MinimapZoneText";
-/// Minimap.xml:272 `HighlightTexture` uses this file with alphaMode="ADD".
+/// Retail reuses this additive hover art in Blizzard_HelpPlate.xml:283.
 const MINIMAP_LAUNCHER_HIGHLIGHT_FDID: u32 = 136_477;
 pub const MINIMAP_CLOCK_TEXT: &str = "TimeManagerClockTicker";
 pub const MINIMAP_ZOOM_IN: &str = "MinimapZoomIn";

@@ -329,6 +329,8 @@ fn quest_chrome_preserves_modern_and_resolves_forever() {
     if std::env::var_os("PRINT_MODERN_TREES").is_some() {
         println!("<<<MODERN_TREES\n{trees}MODERN_TREES>>>");
     }
+    // Retail SettingsList uses a managed ScrollBox with a content-proportional thumb
+    // (Blizzard_Settings_Shared/Blizzard_SettingsList.xml:48-58; Shared/Scroll/ScrollBar.lua:219-266).
     assert!(trees == fixture::MODERN_TREES, "Modern frame trees changed");
     // Forever draws its own close-button art, not Modern's.
     assert_ne!(
