@@ -586,10 +586,27 @@ fn follower_group_finder_authoritative_match_stops_duplicate_queue_and_preserves
 }
 
 #[test]
+fn follower_group_finder_hides_challenges_tab_below_retail_level_cap_in_forever() {
+    let registry = render(
+        View {
+            visible: true,
+            player_level: Some(10),
+            ..Default::default()
+        },
+        ActiveSkin::Forever,
+    );
+
+    assert!(registry.get_by_name("PVEFrameTab1").is_some());
+    assert!(registry.get_by_name("PVEFrameTab2").is_some());
+    assert!(registry.get_by_name("PVEFrameTab3").is_none());
+}
+
+#[test]
 fn follower_group_finder_panel_tabs_measure_captions_and_follow_set_num_tabs_anchors() {
     let registry = render(
         View {
             visible: true,
+            player_level: Some(90),
             ..Default::default()
         },
         ActiveSkin::Forever,
