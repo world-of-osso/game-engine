@@ -16,7 +16,7 @@ VERIFIED, CHUNK DIGESTS: Current-only packs contain 1,076,845,523 bytes of disti
 
 VERIFIED, CODE: `scripts/launcher_packs.py` starts with an empty chunk index when the local cache has been removed. VERIFIED, CODE: It sorts unseen `group:chunk-sha256` keys and fills sequential 32 MiB packs. INFERRED, CODE + INDEX: Adding new hashes can move pack boundaries, which explains why 638,788 unchanged files moved while only five existing file identities changed.
 
-VERIFIED, CODE: A publish now validates and seeds from the compressed index named by the live v3 root. INFERRED: This preserves published chunk locations when the local cache is cold. VERIFIED, CODE: `pack-upload.txt` contains current pack IDs absent from the live index; both pack copy and verification use this list. VERIFIED, CODE: The `OSSPACK\x01` payload format and launcher manifest protocol are unchanged.
+VERIFIED, CODE: A publish now validates and seeds from the compressed index named by the live v3 root. INFERRED: This preserves published chunk locations when the local cache is cold. VERIFIED, CODE: `pack-upload.txt` contains the 3,235 current pack IDs absent from the live index; both pack copy and verification use this list. VERIFIED, CODE: Rclone skips any listed objects already present in the bucket, so 107.10 GB is the candidate set, not the transfer total. VERIFIED, TEST: Through `agent-run`, `test_launcher_packs.py` passes 10/10 and `test_mapped_deploy.py` passes 4/4. VERIFIED, CODE: The `OSSPACK\x01` payload format and launcher manifest protocol are unchanged.
 
 ## GC proposal (not run)
 

@@ -1,3 +1,7 @@
+## Deploy pack churn — 2026-11-12
+
+VERIFIED, TEST: `scripts/tests/test_launcher_packs.py` passes 10/10 and `scripts/tests/test_mapped_deploy.py` passes 4/4 through `scripts/agent/agent-run`. Commits `90f78e6cd` and `a6f374ac7` add live-index seeding, filtered pack verification, and the required DB2 fixture. The R2 churn evidence, content-change bounds and unexecuted GC proposal are in [[deploy-pack-churn]].
+
 ## Friends/Who snapshot delivery — 2026-11-12
 
 VERIFIED: `NetworkBridge::connect` omitted receive registrations for `FriendsStateUpdate` and `WhoStateUpdate`; the bridge now relays both, and the real-UDP regression test passes 1/1.
