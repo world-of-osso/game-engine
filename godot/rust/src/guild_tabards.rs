@@ -1,12 +1,8 @@
 //! GuildTabardVendor canvas and real local-player draft preview.
 use crate::replicated::UnitFields;
 use crate::{
-    GameClient,
-    account::NpcMessage,
-    character_frame::preview::{Scene, bind_sheet_light},
-    frame_error::FrameError,
-    ui::RegistryUi,
-    world_models::UnitAppearance,
+    GameClient, account::NpcMessage, character_frame::preview::Scene, frame_error::FrameError,
+    ui::RegistryUi, world_models::UnitAppearance,
 };
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::guild_tabards::{GuildTabards as View, calculate_rotation};
@@ -252,7 +248,6 @@ impl GameClient {
             model.free();
             return Err(error);
         }
-        bind_sheet_light(&model);
         self.mount_guild_tabard_scene()?.replace_model(model);
         self.guild_tabards.shown = Some(appearance);
         Ok(())

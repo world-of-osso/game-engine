@@ -1,9 +1,35 @@
-use game_engine_core::model_scene_camera::read_perks_camera;
+use game_engine_core::model_scene_camera::{read_perks_camera, read_scene_camera_flags};
 use glam::Vec3;
 use std::path::PathBuf;
 
 fn data_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
+#[test]
+fn paperdoll_camera_data_aligns_its_scene_light_to_the_camera() {
+    let flags = read_scene_camera_flags(&data_root(), 595).unwrap();
+    assert_eq!(flags, 1);
+    assert!(
+        read_perks_camera(&data_root(), 595)
+            .unwrap()
+            .aligns_light_to_camera()
+    );
+    assert_eq!(
+        read_scene_camera_flags(&data_root(), 33).unwrap()
+            & game_engine_core::model_scene_camera::ALIGN_LIGHT_TO_ORBIT_DELTA,
+        1
+    );
+    assert_eq!(
+        read_scene_camera_flags(&data_root(), 633).unwrap()
+            & game_engine_core::model_scene_camera::ALIGN_LIGHT_TO_ORBIT_DELTA,
+        0
+    );
+    assert!(
+        !read_perks_camera(&data_root(), 633)
+            .unwrap()
+            .aligns_light_to_camera()
+    );
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! Native Adventure Guide host and the existing detached creature renderer.
 use crate::{
     GameClient,
-    character_frame::preview::{Scene, bind_sheet_light, pet_actor_bounds},
+    character_frame::preview::{Scene, pet_actor_bounds},
     frame_error::FrameError,
     ui::RegistryUi,
     unit_portraits::Portrait,
@@ -987,7 +987,6 @@ impl GameClient {
                 return Err(error);
             }
         };
-        bind_sheet_light(&model);
         let scene = self
             .adventure_guide
             .scene

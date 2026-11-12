@@ -1,7 +1,7 @@
 //! Retail HousingModelPreview: receipt-backed isolated model, never a placed instance.
 //! Native framing/drag sensitivity are input tuning, not certified UiModelScene presets.
 use crate::GameClient;
-use crate::character_frame::preview::{Scene, bind_sheet_light};
+use crate::character_frame::preview::Scene;
 use game_engine_core::housing::HousingCatalog;
 use game_engine_ui_housing::housing::{DashboardTab, HousingSurface};
 use godot::classes::{Control, InputEvent, InputEventMouseButton, InputEventMouseMotion, Label};
@@ -146,7 +146,6 @@ fn load_catalog_actor(
     );
     visual.set_rotation(Vector3::from_array(decor.initial_rotation));
     visual.set_scale(Vector3::ONE * decor.initial_scale);
-    bind_sheet_light(&visual);
     let bounds = visual.get_transform() * bounds;
     Ok((visual, bounds))
 }

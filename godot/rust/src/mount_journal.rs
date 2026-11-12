@@ -1,6 +1,6 @@
 //! Native account Mount Journal with an independent creature preview scene.
 use crate::bag_cursor::SpellDrag;
-use crate::character_frame::preview::{Scene, bind_sheet_light};
+use crate::character_frame::preview::Scene;
 use crate::world_models::UnitAppearance;
 use crate::{GameClient, frame_error::FrameError, ui::RegistryUi};
 use game_engine_core::input_bindings_data::InputAction;
@@ -343,7 +343,6 @@ impl GameClient {
         };
         self.mount_journal.pending = None;
         let model = loaded?;
-        bind_sheet_light(&model);
         self.mount_journal
             .scene
             .as_mut()

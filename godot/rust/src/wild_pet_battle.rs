@@ -1,6 +1,6 @@
 //! Native wild PvE battle HUD and a single camera framing the two active pet models.
 use crate::animation::WowAnimationPlayer;
-use crate::character_frame::preview::{Scene, bind_sheet_light, pet_actor_bounds};
+use crate::character_frame::preview::{Scene, pet_actor_bounds};
 use crate::world_models::UnitAppearance;
 use crate::{GameClient, frame_error::FrameError, ui::RegistryUi};
 use game_engine_core::model_scene_actor::{ModelSceneActor, read_scene_actors};
@@ -337,7 +337,6 @@ fn stage_battle_pet(
         model.free();
         return Err(format!("Battle team {team} idle: {error}"));
     }
-    bind_sheet_light(&model);
     model.set_rotation(Vector3::new(
         0.0,
         if team == 0 {

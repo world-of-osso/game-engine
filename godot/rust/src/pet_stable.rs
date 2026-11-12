@@ -1,6 +1,6 @@
 //! Native Retail Stable Master host; authoritative records and existing M2 portrait/model renderers.
 use crate::account::{NpcMessage, StableMessage};
-use crate::character_frame::preview::{Scene, bind_sheet_light};
+use crate::character_frame::preview::Scene;
 use crate::frame_error::{FrameError, SessionError};
 use crate::unit_portraits::Portrait;
 use crate::world_models::UnitAppearance;
@@ -496,7 +496,6 @@ impl GameClient {
                 self.combat_stable.pending_model = None;
                 self.combat_stable.shown_display = Some(display);
                 let model = loaded?;
-                bind_sheet_light(&model);
                 self.combat_stable
                     .scene
                     .as_mut()

@@ -1,9 +1,6 @@
 //! Native Mainline vendor, one detached model scene, and actual server requests.
 use crate::{
-    GameClient,
-    character_frame::preview::{Scene, bind_sheet_light},
-    frame_error::FrameError,
-    ui::RegistryUi,
+    GameClient, character_frame::preview::Scene, frame_error::FrameError, ui::RegistryUi,
     world_models::UnitAppearance,
 };
 use game_engine_core::ui_sound_kits::{TRADING_POST_UI_ITEM_LOCKING, TRADING_POST_UI_ITEM_SELECT};
@@ -721,7 +718,6 @@ impl GameClient {
                 return Err(error);
             }
         }
-        bind_sheet_light(&model);
         let model = if let Some(mount) = &self.trading_post.mount {
             let animation = if mount.is_self_mount() {
                 mount_preview::SELF_MOUNT_ANIMATION
@@ -846,7 +842,6 @@ impl GameClient {
         animation
             .bind_mut()
             .play_clip(mount_preview::RIDER_ANIMATION, true)?;
-        bind_sheet_light(rider);
         let model = group
             .try_get_node_as::<godot::classes::Node3D>("MountActor/NpcVisualRoot")
             .ok_or("Trading Post mount actor missing")?;
