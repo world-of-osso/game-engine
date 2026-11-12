@@ -205,7 +205,7 @@ func enter_world() -> bool:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var world: Dictionary = client.account_state()
-		var world_ready := world.screen == "InWorld"
+		var world_ready: bool = world.screen == "InWorld"
 		world_ready = world_ready and world.local_player_position != null
 		world_ready = world_ready and world.local_server_position != null
 		world_ready = world_ready and world.terrain.pending_count == 0
