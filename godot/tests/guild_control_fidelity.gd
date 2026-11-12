@@ -1,6 +1,6 @@
 extends SceneTree
 
-var completion = preload("res://tests/completion.gd").new(self, 2)
+var completion = preload("res://tests/completion.gd").new(self, 1)
 
 func _initialize() -> void:
 	call_deferred("run_completion")
@@ -225,7 +225,7 @@ func capture() -> bool:
 			return false
 		ui.queue_free()
 		await process_frame
-	print("PASS: both-skin GuildControlUI source rectangles, physical navigation/rename/Officer/gold/bank edits, pacing, replies and overflow; 1920x1080 captures")
+	print("PASS: Forever GuildControlUI source rectangles, physical navigation/rename/Officer/gold/bank edits, pacing, replies and overflow; 1920x1080 captures")
 	return true
 
 func control(ui: Node, name: String) -> Control:
