@@ -72,5 +72,8 @@ libc = "0.2"
 rmp-serde = "1"
 
 [dev-dependencies]
+# The account auth test runs a real loopback Lightyear server.
+bevy = { version = "0.19", default-features = false, features = ["bevy_state"] }
+lightyear = { version = "0.28", features = ["server", "netcode", "replication", "udp"] }
 # `Replica::for_tests` builds replicated units without a server.
 game-engine-network = { path = "../network", features = ["test-util"] }
