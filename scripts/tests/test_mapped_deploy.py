@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -112,6 +113,26 @@ else:
             for name in player_bundle.DATA_DIRS:
                 (root / 'data' / name).mkdir(parents=True)
             (root / 'data/cache/model-asset-index.json').write_text('{"version":1,"assets":[]}')
+            with sqlite3.connect(root / 'data/cache/housing.sqlite') as catalog:
+                catalog.execute('CREATE TABLE housing_catalog_build (build_key TEXT)')
+                catalog.execute('INSERT INTO housing_catalog_build VALUES ("fixture")')
+                catalog.execute('CREATE TABLE housing_catalog_record '
+                                '(build_key TEXT, table_name TEXT, record_id INTEGER, fields_json TEXT)')
+            db2_tables = {
+                'UiMap.csv': 'ID,System,Type,ParentUiMapID',
+                'UiMapXMapArt.csv': 'UiMapID,UiMapArtID,PhaseID',
+                'UiMapArt.csv': 'ID,UiMapArtStyleID,HighlightFileDataID',
+                'UiMapArtStyleLayer.csv': 'UiMapArtStyleID,LayerIndex,LayerWidth,LayerHeight,TileWidth,TileHeight',
+                'UiMapArtTile.csv': 'LayerIndex,UiMapArtID,FileDataID,ColIndex,RowIndex',
+                'UiMapAssignment.csv': 'UiMapID,WMOGroupID,MapID',
+                'UiTextureAtlasMember.csv': 'UiTextureAtlasID',
+                'UiTextureAtlas.csv': 'ID,FileDataID,UiTextureAtlasSetID',
+            }
+            for version in ('active', '1.60.1.69913'):
+                table_dir = root / 'data/db2' / version
+                table_dir.mkdir(parents=True)
+                for name, columns in db2_tables.items():
+                    (table_dir / name).write_text(columns + '\n')
             asset = root / 'data/textures/example.blp'
             asset.write_bytes(b'asset')
             windows = root / 'windows'
