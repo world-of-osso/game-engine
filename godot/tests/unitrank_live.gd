@@ -175,20 +175,23 @@ func enter_world() -> bool:
 	await wait_frames(15)
 	await click(card)
 	await wait_frames(5)
-	deadline = Time.get_ticks_msec() + 5000
-	var selection: Dictionary = {}
-	var selected_id := 0
-	while Time.get_ticks_msec() < deadline:
-		await process_frame
-		selection = client.account_state()
-		if selection.selected_character_id != null:
-			selected_id = int(selection.selected_character_id)
-		if selected_id > 0 and selection.selected_character_name == character:
-			break
-	if selected_id <= 0 or selection.selected_character_name != character:
-		fail("Character card did not select %s: %s" % [character, str(selection)])
+	ui = client.get_node_or_null("CharacterSelectUI")
+	if ui == null:
+		fail("Character select UI disappeared after card click")
 		return false
-	print("FIXTURE CHARACTER_SELECTED id=", selection.selected_character_id, " name=", selection.selected_character_name)
+	var selected_name := ui.find_child("CharSelectCharacterName", true, false) as Label
+	var selected_highlight := ui.find_child("CharCard_0Selected", true, false) as Control
+	if selected_name == null or selected_name.text != character:
+		fail("Character card did not select %s: name=%s" % [character, selected_name.text if selected_name != null else "missing"])
+		return false
+	if selected_highlight == null or not selected_highlight.is_visible_in_tree():
+		fail("Character card selection highlight is not visible")
+		return false
+	print("FIXTURE CHARACTER_SELECTED name=", selected_name.text)
+	enter = ui.find_child("EnterWorld", true, false) as BaseButton
+	if enter == null or not enter.is_visible_in_tree() or enter.disabled:
+		fail("Enter World button is not enabled after character selection")
+		return false
 	await click(enter)
 	deadline = Time.get_ticks_msec() + 15000
 	var response: Dictionary = client.account_state()
@@ -200,7 +203,10 @@ func enter_world() -> bool:
 	if response.screen == "CharacterSelect":
 		fail("Enter World click was not accepted: " + str(response))
 		return false
-	print("FIXTURE ENTER_WORLD_RESPONSE screen=", response.screen)
+	if response.selected_character_id == null or response.selected_character_name != character:
+		fail("Enter World response selected the wrong character: " + str(response))
+		return false
+	print("FIXTURE ENTER_WORLD_RESPONSE screen=", response.screen, " id=", response.selected_character_id)
 	deadline = Time.get_ticks_msec() + 120000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
