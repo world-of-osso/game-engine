@@ -131,23 +131,22 @@ fn rare_elites_get_the_silver_dragon_and_star_normal_units_neither() {
     assert!(frame(&normal, "TargetBossIcon").hidden);
 }
 
-/// FlareUI UnitFrames.lua:354-373 shows classification in the level, not a dragon.
+/// FlareUI UnitFrames.lua:354-373 keeps suffixes; Retail TargetFrame.lua:406-426 adds art.
 #[test]
 fn forever_classification_is_a_level_suffix_without_name_overlap() {
     use ui_toolkit::atlas::ActiveSkin;
-    for (classification, expected) in [
-        (CreatureClassification::Normal, "10"),
-        (CreatureClassification::Elite, "10+"),
-        (CreatureClassification::Rare, "10R"),
-        (CreatureClassification::RareElite, "10R+"),
+    for (classification, expected, dragon_hidden, star_hidden) in [
+        (CreatureClassification::Normal, "10", true, true),
+        (CreatureClassification::Elite, "10+", false, true),
+        (CreatureClassification::Rare, "10R", true, false),
+        (CreatureClassification::RareElite, "10R+", false, false),
     ] {
         let registry = target_frames_in_skin("Ruul Onestone", classification, ActiveSkin::Forever);
-        assert!(
-            registry
-                .get_by_name("TargetBossPortraitFrameTexture")
-                .is_none()
+        assert_eq!(
+            frame(&registry, "TargetBossPortraitFrameTexture").hidden,
+            dragon_hidden
         );
-        assert!(registry.get_by_name("TargetBossIcon").is_none());
+        assert_eq!(frame(&registry, "TargetBossIcon").hidden, star_hidden);
         let level = frame(&registry, "TargetLevelText");
         let Some(WidgetData::FontString(label)) = level.widget_data.as_ref() else {
             panic!("level is not a font string");

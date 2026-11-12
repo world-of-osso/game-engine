@@ -449,6 +449,9 @@ fn target_frame(
     skin: ActiveSkin,
 ) -> Element {
     let frame = if skin == ActiveSkin::Forever {
+        let classification = target
+            .map(|state| classification_art("Target", state.classification, skin))
+            .unwrap_or_default();
         flare_frame(
             &FLARE_TARGET,
             target.map(|state| FlareUnit {
@@ -457,7 +460,7 @@ fn target_frame(
             }),
             !visible,
             anchor,
-            Element::default(),
+            classification,
         )
     } else {
         let content = target

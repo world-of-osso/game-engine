@@ -316,6 +316,7 @@ fn character_frame_skin_art_and_layout_preserve_modern_bytes() {
     )
     .unwrap();
     set_thread_skin(ActiveSkin::Modern);
+    // CharacterFrame.lua:103 calls PanelTemplates_SetNumTabs; SharedUIPanelTemplates.lua:475-480 anchors later tabs at +3.
     assert_eq!(modern_trees().as_bytes(), fixture::TREES.as_bytes());
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
