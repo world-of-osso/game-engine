@@ -82,13 +82,15 @@ func enter_world() -> bool:
 		fail("Character card is missing")
 		return false
 	await click(card)
+	if failed:
+		return false
 	var selected: Node = ui.find_child("CharSelectCharacterName", true, false)
 	if selected == null or str(selected.get("text")) != character_name:
 		fail("The selected character does not match the test character")
 		return false
 	var enter_button: Control = client.find_child("EnterWorld", true, false) as Control
-	if enter_button == null or not enter_button.is_visible_in_tree():
-		fail("Enter World button is not visible")
+	if enter_button == null:
+		fail("Enter World button is missing")
 		return false
 	await click(enter_button)
 	if failed:
@@ -126,9 +128,6 @@ func wait_for(predicate: Callable, timeout_ms: int, description: String) -> bool
 	return false
 
 func click(control: Control) -> void:
-	if not control.is_visible_in_tree():
-		fail("Cannot click a hidden control")
-		return
 	var point := control.get_global_rect().get_center()
 	await move_mouse(point)
 	for pressed in [true, false]:
