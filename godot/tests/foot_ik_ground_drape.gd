@@ -303,6 +303,9 @@ func capture_dazaralor_stair_sink() -> void:
 		return
 	if not await wait_objects():
 		return
+	var reported_support: Dictionary = client.preview_probe_surface(
+		DAZARALOR_REPORTED.x, DAZARALOR_REPORTED.z, DAZARALOR_REPORTED.y + 0.5)
+	print("REPORTED-POSE-SUPPORT " + JSON.stringify(reported_support))
 	var stair := find_nearby_dazaralor_tread()
 	if stair.is_empty():
 		fail("no tread from WMO 18137051 was found near the reported position")
@@ -338,7 +341,7 @@ func capture_dazaralor_stair_sink() -> void:
 func find_nearby_dazaralor_tread() -> Dictionary:
 	var best := {}
 	var best_distance := INF
-	var probe_y := DAZARALOR_REPORTED.y + 10.0
+	var probe_y := DAZARALOR_REPORTED.y + 0.5
 	for x_step in range(-5, 6):
 		for z_step in range(-5, 6):
 			var x := DAZARALOR_REPORTED.x + float(x_step) * 0.2
