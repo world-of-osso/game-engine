@@ -1,5 +1,7 @@
 //! Native world-camera ownership and actual physics rays for the shared follow calculation.
 
+use std::sync::OnceLock;
+
 use game_engine_core::{
     camera_control_data::{CameraState, DEFAULT_CAMERA_FOV_DEGREES},
     camera_follow_data::{CameraPose, follow_camera, keep_in_sight},
@@ -39,7 +41,7 @@ impl WorldCamera {
         }
     }
 
-    pub fn configure(&mut self, options: &CameraOptionsFile) {
+    pub fn configure(&mut self, options: &CameraOptionsFile) -> Result<(), String> {
         self.state.follow_speed = options.follow_speed;
         self.state.zoom_speed = options.zoom_speed;
         self.state.min_distance = options.min_distance;
@@ -52,7 +54,13 @@ impl WorldCamera {
             .state
             .distance
             .clamp(self.state.min_distance, self.state.max_distance);
+        if let Some(distance) = read_diagnostic_camera_distance_yards()? {
+            let distance = distance.clamp(self.state.min_distance, self.state.max_distance);
+            self.state.distance = distance;
+            self.state.target_distance = distance;
+        }
         self.fov_degrees = options.fov_degrees;
+        Ok(())
     }
 
     pub fn apply_input(
@@ -264,4 +272,53 @@ pub(crate) fn frustum(camera: &Gd<Camera3D>) -> Vec<crate::wmo::portals::HalfSpa
             d: plane.d,
         })
         .collect()
+}
+
+const DIAGNOSTIC_CAMERA_DISTANCE_ENV: &str = "GAME_ENGINE_DIAGNOSTIC_CAMERA_DISTANCE_YARDS";
+
+fn read_diagnostic_camera_distance_yards() -> Result<Option<f32>, String> {
+    static DISTANCE: OnceLock<Result<Option<f32>, String>> = OnceLock::new();
+    DISTANCE
+        .get_or_init(|| {
+            let value = match std::env::var(DIAGNOSTIC_CAMERA_DISTANCE_ENV) {
+                Ok(value) => Some(value),
+                Err(std::env::VarError::NotPresent) => None,
+                Err(error) => {
+                    return Err(format!(
+                        "Cannot read {DIAGNOSTIC_CAMERA_DISTANCE_ENV}: {error}"
+                    ));
+                }
+            };
+            parse_diagnostic_camera_distance_yards(value.as_deref())
+        })
+        .clone()
+}
+
+fn parse_diagnostic_camera_distance_yards(value: Option<&str>) -> Result<Option<f32>, String> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let distance = value
+        .parse::<f32>()
+        .map_err(|error| format!("{DIAGNOSTIC_CAMERA_DISTANCE_ENV} must be a number: {error}"))?;
+    if !distance.is_finite() {
+        return Err(format!("{DIAGNOSTIC_CAMERA_DISTANCE_ENV} must be finite"));
+    }
+    Ok(Some(distance))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_diagnostic_camera_distance_yards;
+
+    #[test]
+    fn diagnostic_camera_distance_requires_a_finite_yard_value() {
+        assert_eq!(parse_diagnostic_camera_distance_yards(None), Ok(None));
+        assert_eq!(
+            parse_diagnostic_camera_distance_yards(Some("2.0")),
+            Ok(Some(2.0))
+        );
+        assert!(parse_diagnostic_camera_distance_yards(Some("near")).is_err());
+        assert!(parse_diagnostic_camera_distance_yards(Some("NaN")).is_err());
+    }
 }
