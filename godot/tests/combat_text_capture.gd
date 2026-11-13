@@ -3,7 +3,7 @@ extends SceneTree
 ## Floating combat text proofs, offline in Forever: authored Stormwind ground, a real player
 ## model and the production world-text path (docs/specs/floating-combat-text.md).
 ##
-## CAPTURE_CASE: set | limit | spread | perf
+## CAPTURE_CASE: set | limit | spread | perf | combat-scene
 ##
 ## `preview_combat_text(index, unit, at)` floats one scripted world text of the production
 ## mapping over `at`; `index % 9` is hit, crit, heal, heal crit, Dodge, Absorb, pet melee,
@@ -78,6 +78,8 @@ func run() -> void:
 			await capture_cross_unit()
 		"self":
 			await capture_self()
+		"combat-scene":
+			await capture_combat_scene()
 		"self-before":
 			await capture_self_before()
 		"spread":
@@ -109,6 +111,45 @@ func capture_cross_unit() -> void:
 		retained = retained or label.text == "Dodge"
 	check(retained, "a full unit must not evict another unit's Dodge")
 	check(client.spells_state().combat_text == 8, "two units retain four slots each")
+
+func capture_combat_scene() -> void:
+	var before: Image = await grab()
+	client.preview_combat_text(HIT, 8100, anchor(Vector3(-3.5, 0.0, 0.0)))
+	client.preview_combat_text(CRIT, 8101, anchor(Vector3(-1.2, 0.0, 0.0)))
+	client.preview_combat_text(DODGE, 8102, anchor(Vector3(1.2, 0.0, 0.0)))
+	client.preview_combat_text(HEAL, 8103, anchor(Vector3(3.5, 0.0, 0.0)))
+	var incoming: int = client.preview_incoming_combat_text(0)
+	freeze(0.4)
+
+	var world_labels := text_labels()
+	check(world_labels.size() == 4, "combat scene shows four outgoing world texts")
+	var world_texts: Array[String] = []
+	for label in world_labels:
+		world_texts.append(label.text)
+	for expected in ["1234", "2345", "Dodge", "+700"]:
+		check(world_texts.has(expected), "outgoing scene includes %s" % expected)
+
+	var self_labels := self_text_labels()
+	check(incoming == 1 and self_labels.size() == 1, "combat scene shows incoming self damage")
+	if self_labels.size() == 1:
+		check(self_labels[0].text == "-12,345", "incoming damage uses grouped amount")
+
+	var after: Image = await capture("combat-scene", before)
+	var capture_path := OUT_DIR.path_join(file_prefix + "combat-scene")
+	var before_error: Error = before.save_png(capture_path + "-notext.png")
+	var after_error: Error = after.save_png(capture_path + ".png")
+	check(before_error == OK and after_error == OK, "combat scene saves lossless frames")
+	for label in world_labels:
+		var center := camera.unproject_position(label.global_position)
+		print("WORLD_TEXT text=%s center=%s em_px=%.2f color=%s" % [
+			label.text, center, projected_height(label), label.modulate])
+	for label in self_labels:
+		var center_x: float = label.position.x + label.size.x * 0.5
+		print("SELF_TEXT text=%s center=(%.1f,%.1f) font_px=%d color=%s" % [
+			label.text, center_x, label.position.y, label.get_theme_font_size("font_size"),
+			label.get_theme_color("font_color")])
+	report_text(after, before)
+	report_overlap()
 
 func capture_self_before() -> void:
 	var before: Image = await grab()

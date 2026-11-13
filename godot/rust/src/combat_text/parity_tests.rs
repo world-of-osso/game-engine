@@ -230,6 +230,22 @@ fn incoming_scroll_and_fountain_follow_retail_lua_not_world_rise() {
 }
 
 #[test]
+fn incoming_standard_scroll_distance_scales_with_viewport_height() {
+    let up = Motion {
+        viewport: [1280.0, 720.0],
+        ..motion(1, false)
+    }
+    .frame(0.4);
+    let down = Motion {
+        viewport: [1280.0, 720.0],
+        ..motion(2, false)
+    }
+    .frame(0.4);
+    assert!((up.position[1] - 315.5921).abs() < 0.001);
+    assert!((down.position[1] - 404.4079).abs() < 0.001);
+}
+
+#[test]
 fn incoming_crit_font_and_fade_have_their_own_lifetime() {
     let crit = motion(1, true);
     assert_eq!(crit.frame(0.0).height, 30.0);
