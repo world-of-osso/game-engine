@@ -266,7 +266,7 @@ func test_dazaralor_stair_surface_reacquisition() -> void:
 		fail("captured position is not supported by WMO 18137051 group 21")
 		return
 	var flat: Dictionary = await wait_surface(
-		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.05)
+		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.0)
 	if flat.is_empty():
 		fail("nearby flat surface did not load")
 		return
