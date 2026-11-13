@@ -11,6 +11,7 @@ References:
 
 - [x] C (`ToggleCharacter("PaperDollFrame")`) and `CharacterMicroButton` toggle the frame; Escape closes it with every bag (`CloseAllWindows`). Micro-menu buttons without a native window log "Micro menu <button> is not converted"; Spellbook and Main Menu open theirs.
 - [x] Expanded 540×424 `ButtonFrameTemplate` at the left UI panel slot, toplevel: a press raises it over the bags and merchant, as `toplevel="true"` windows do.
+- [ ] `InsetRight` keeps the Retail `InsetFrameTemplate` border (`NineSliceLayouts.lua:81-91`) in both skins; Forever renders the right and bottom edges over its stats pane without restoring the separately omitted classic PaperDoll inner-border strips.
 - [x] 18 `PaperDollItemSlotButton`s (no Ranged) with empty-slot textures, item icons, quality borders, and the slot on the cursor dimmed. Neck, both fingers and both trinkets consume authoritative equipment snapshots/deltas in both skins through the same tooltip, drag/drop and unequip paths as visual slots; they do not create model appearance entries. Retail ranged weapons remain in the main hand; legacy relic storage does not add a Mainline ranged button.
 - [x] Hover shows the shared native GameTooltip (`tooltip_sources.rs` `paperdoll_tooltip`, `SetInventoryItem`, `ANCHOR_RIGHT`, Shift comparison); an empty slot shows its white slot name; nothing while the cursor holds an item.
 - [x] Equip: drag a bag item onto a slot, click-drop it, or right-click it in the bag (`UseContainerItem` → `EquipItem`). Unequip: drag a slot to a bag slot, or right-click equipped gear to move it to the first free bag slot. Full bags keep it equipped and show "Inventory is full." A wrong slot shows the server's `ERR_WRONG_SLOT` text.
@@ -46,6 +47,12 @@ References:
 - Do not create ranged/ammo slots, pet loyalty/experience, PvP rank, resistance, title/equipment-set, or statistics data; the Currency mode tab is navigation only. Forever keeps the parent frame 631×484 for Currency, as for Character and Reputation. Do not add a missing-texture fallback or change server behavior.
 - VERIFIED (local Forever DB2 export 1.60.1.69913): set-1 atlas rows map `common-sidetab-mask` to BLP FDID 8254784 at 55×60 and `common-sidetab` to 55×60 art. VERIFIED (cached Forever source build 1.60.1.70888): `SidePanelTabButtonMixin` trims button height by5px, sets the 50px icon at offset(-3,0), and stacks visible CharacterFrame tabs at a2px vertical gap. Engine code uses that mask for the live portrait and icon BLPs.
 - Sources: `wowforever/AddOns/Blizzard_UIPanels_Game/Camelot/CharacterFrameConstants.lua:4-7`, `CharacterFrame.xml:394-398,568-602`, `CharacterFrame.lua:49-73,148-203,248-251`, `Blizzard_TokenUI/Camelot/Blizzard_TokenUI.xml:160-180`, `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:309-424`, `SharedUIPanelTemplates.xml:1009-1050`; Forever atlas rows: `data/db2/1.60.1.69913/UiTextureAtlas.csv`, `UiTextureAtlasMember.csv`, `UiTextureAtlasElement.csv`; verified icon mapping: `/home/osso/.worktrees/logs/resolver-wowf/sidetab-icons.csv`. `PaperDollFrame.xml:67-70,431-470,607-647,773-857`, `PaperDollFrame.lua:1880`. Concrete Modern/Forever region contracts and the authentic Modern tree capture live in `godot/ui-model/tests/forever_character_frame.rs` and `tests/fixtures/modern_character_trees.rs`.
+
+## Tests asserting this spec
+
+- `godot/ui-model/tests/forever_character_frame.rs`: CharacterFrame art and layout in both skins.
+- `godot/ui-model/tests/fixtures/modern_character_trees.rs`: preserved Modern registry tree.
+- `godot/tests/character_frame_inset_border.gd`: rendered Forever right/bottom inset pixels at 1920×1080.
 
 ## Known gaps (current cycle)
 

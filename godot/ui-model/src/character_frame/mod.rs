@@ -622,6 +622,7 @@ fn paperdoll_frame(view: &CharacterFrameView) -> Element {
         &view.enhancements,
     ));
     children.extend(slots(&view.slots));
+    children.extend(art::inset_right_border());
     children
 }
 
