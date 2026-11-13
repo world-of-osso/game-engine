@@ -10,7 +10,7 @@ User-approved2026-10-11: Retail Mainline Collections→Mounts in both skins; For
 - [ ] Render the Retail spell-150544 icon button in the Mount Journal; drag it to an action-bar slot, retain that slot after relog, and summon an owned usable favorite when activated.
 - [x] Summon through normal spell/riding/area rules; dismount cancels the real aura. Random favourites use owned usable candidates, never fabricated display mounting; combat/unowned requests refuse.
 - [x] Import every local MountXDisplay appearance root into a new cache preserving all prior profiles/choices/geosets/coverage; reject conflicting rows/replacement. Extract missing assets from local CASC only.
-- [x] Both skins show the same Mainline703×606 shell/tab/list layout and a rotating authentic3D preview; native item learning, right-click favourite, summon/dismount/random, and alternate-character persistence must pass the privateUDP5901 fixture.
+- [ ] Both skins show the same Mainline703×606 shell/tab/list layout and a rotating authentic3D preview; the initial preview yaw matches Retail's authored mount-scene camera before user rotation. Native item learning, right-click favourite, summon/dismount/random, and alternate-character persistence must pass the private-UDP fixture.
 - [x] Selected and hovered MountListButtonTemplate art uses the XML's default alpha blending, not additive whitening. Uncollected entries stay selectable with disabled-colour names; missing ownership does not disable the whole row (Blizzard_MountCollection.xml:128,183; Lua361–391).
 - [x] Right-click Mount/Dismount and Favorite entries use the shared Retail menu compositor at the cursor (MenuUtil.CreateContextMenu), fit rendered labels and preserve authoritative enabled states. RightInset contains the full-size ModelScene and ShadowOverlayTemplate; the authored MountDisplay YesMountsTex remains its backdrop (Blizzard_MountCollection.xml:443-466), never a substitute for the model.
 
@@ -39,7 +39,7 @@ User-approved2026-10-11: Retail Mainline Collections→Mounts in both skins; For
 ## Tests asserting this spec
 
 - `godot/ui-model/tests/mount_journal.rs`; `godot/ui-collections/tests/mount_journal.rs` — authored icon source, frame geometry and button art.
-- `godot/tests/mount_journal_live.gd`, `mount_auction_live.gd`; the live fixture asserts random-mount drag, action-bar activation, native favourite/mount/random and alternate-character persistence.
+- `godot/tests/mount_journal_live.gd`, `mount_auction_live.gd`; the live fixture asserts the authored initial preview yaw, random-mount drag, action-bar activation, native favourite/mount/random and alternate-character persistence.
 - Server `crates/server-combat/src/class_progression_tests.rs` — action-bar storage and relog restoration.
 - `scripts/test_import_mount_appearance.py`.
 - Server `mount_journal_tests.rs`, `item_use_tests.rs`, `item_templates_tests.rs`, `persistence_mounts.rs`, `collection_tests.rs`.
