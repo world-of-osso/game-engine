@@ -203,5 +203,6 @@ Evidence: `data/diagnostics/talentwire-2026-10-09/` contains complete RED/GREEN 
 
 ## See Also
 
+- [[talent-initial-atlas]] — Initial-spec atlas root cause and both-skin/live proof.
 - [[talents-ui]] — shared PlayerSpellsFrame presentation.
 - [[godot-conversion]] — native renderer and runtime ownership.

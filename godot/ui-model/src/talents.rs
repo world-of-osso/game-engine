@@ -249,12 +249,24 @@ impl TalentView {
     }
 }
 
+pub fn is_initial_specialization(catalog: &SpellCatalogData, spec: u32) -> Result<bool, String> {
+    catalog
+        .tabs
+        .specs
+        .get(&spec)
+        .map(|specialization| specialization.initial)
+        .ok_or_else(|| format!("Unknown specialization {spec}"))
+}
+
 pub fn load_talent_view(
     data: &Path,
     class: u32,
     spec: u32,
     catalog: &SpellCatalogData,
 ) -> Result<TalentView, String> {
+    if is_initial_specialization(catalog, spec)? {
+        return Err(format!("Initial specialization {spec} has no talent tree"));
+    }
     let (graph, rules) =
         load_talent_page_and_rules(&data.join("db2").join(SPELL_DB2_BUILD), class, spec)?;
     let mut view = TalentView {
