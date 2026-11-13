@@ -148,8 +148,28 @@ func wait_for_world_reset(
 	disconnect_started_at: int,
 ) -> bool:
 	var deadline := Time.get_ticks_msec() + timeout_ms
+	var disconnect_deadline := disconnect_started_at + DISCONNECT_DEADLINE_MS
+	var disconnect_dialog_seen := false
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
+		if not disconnect_dialog_seen:
+			var text := disconnect_dialog_text(client)
+			if text != null:
+				var elapsed := Time.get_ticks_msec() - disconnect_started_at
+				if elapsed > DISCONNECT_DEADLINE_MS:
+					fail("Disconnect dialog appeared after the netcode deadline: %d ms" % elapsed)
+					return false
+				if client.account_state().ui_skin != "Forever":
+					fail("Disconnect dialog is not using the Forever UI skin")
+					return false
+				print("DISCONNECT_ELAPSED_MS %d (netcode timeout %d ms)" % [elapsed, NETCODE_TIMEOUT_MS])
+				print("FIXTURE DISCONNECT_DIALOG")
+				disconnect_dialog_seen = true
+				if OS.get_environment("GODOT_TEST_VISUAL") == "1" and not await capture_disconnect_dialog(client):
+					return false
+			elif Time.get_ticks_msec() >= disconnect_deadline:
+				fail("Disconnect dialog did not appear within %d ms: %s" % [DISCONNECT_DEADLINE_MS, str(client.account_state())])
+				return false
 		var state: Dictionary = client.account_state()
 		if state.get("screen") == "Login":
 			fail("Ordinary transport loss returned to Login rather than automatic reconnect: " + str(state))
@@ -169,11 +189,8 @@ func wait_for_world_reset(
 		if state.get("gameplay_input_allowed") != false or state.selected_character_name != NAME:
 			fail("Reconnect lost selected character or accepted gameplay input: " + str(state))
 			return false
-		if not await wait_for_disconnect_dialog(client, disconnect_started_at):
-			return false
-		print("FIXTURE DISCONNECT_DIALOG")
-		if OS.get_environment("GODOT_TEST_VISUAL") == "1" and not await capture_disconnect_dialog(client):
-			return false
+		if not disconnect_dialog_seen:
+			continue
 		for frame in range(120):
 			if first_water.node_ref.get_ref() == null and first_water.material_ref.get_ref() == null:
 				break
@@ -185,38 +202,20 @@ func wait_for_world_reset(
 	fail("No automatic reconnect phase/world reset after ordinary UDP timeout (missing phase key means old DLL): " + str(client.account_state()))
 	return false
 
-func wait_for_disconnect_dialog(client: Node, disconnect_started_at: int) -> bool:
-	print("DISCONNECT_DIALOG_WAIT_STARTED_MS %d" % (Time.get_ticks_msec() - disconnect_started_at))
-	var deadline := disconnect_started_at + DISCONNECT_DEADLINE_MS
-	while Time.get_ticks_msec() < deadline:
-		await process_frame
-		var text := client.find_child("StaticPopup1Text", true, false) as Label
-		var accept := client.find_child("StaticPopup1Button1", true, false) as Control
-		if text == null or not text.is_visible_in_tree() or text.text != DISCONNECTED_MESSAGE:
-			continue
-		if accept == null or not accept.is_visible_in_tree():
-			continue
-		var skin_error: String = client.preview_world_skin(true)
-		if skin_error != "" or client.account_state().ui_skin != "Forever":
-			fail("Disconnect dialog capture requires the Forever UI skin: " + skin_error)
-			return false
-		await process_frame
-		var elapsed := Time.get_ticks_msec() - disconnect_started_at
-		print("DISCONNECT_ELAPSED_MS %d (netcode timeout %d ms)" % [elapsed, NETCODE_TIMEOUT_MS])
-		if elapsed > DISCONNECT_DEADLINE_MS:
-			fail("Disconnect dialog appeared after the netcode deadline: %d ms" % elapsed)
-			return false
-		return true
-	var popup_status := "missing UI"
+func disconnect_dialog_text(client: Node) -> Label:
 	var popup_ui := client.get_node_or_null("StaticPopupUI")
-	if popup_ui != null:
-		var popup_text := popup_ui.find_child("StaticPopup1Text", true, false) as Label
-		if popup_text == null:
-			popup_status = "missing text"
-		else:
-			popup_status = "visible=%s text=%s" % [str(popup_text.is_visible_in_tree()), popup_text.text]
-	fail("Disconnect dialog did not appear within %d ms: %s; %s" % [DISCONNECT_DEADLINE_MS, popup_status, str(client.account_state())])
-	return false
+	if popup_ui == null:
+		return null
+	var popup := popup_ui.find_child("StaticPopup1", true, false) as Control
+	var text := popup_ui.find_child("StaticPopup1Text", true, false) as Label
+	var accept := popup_ui.find_child("StaticPopup1Button1", true, false) as Control
+	if popup == null or text == null or accept == null:
+		return null
+	if not popup.is_visible_in_tree() or not text.is_visible_in_tree() or text.text != DISCONNECTED_MESSAGE:
+		return null
+	if not accept.is_visible_in_tree():
+		return null
+	return text
 
 func capture_disconnect_dialog(client: Node) -> bool:
 	var directory := OS.get_environment("GODOT_TEST_SCREENSHOT_DIR")
