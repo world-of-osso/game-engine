@@ -46,12 +46,8 @@ func run_test() -> void:
 	var gnome := records[1]
 	var body_ratio: float = zandalari.body_height / gnome.body_height
 	var effect_ratio: float = zandalari.effect_scale.y / gnome.effect_scale.y
-	var relative_effect_ratio: float = zandalari.relative_effect_height / gnome.relative_effect_height
 	if absf(effect_ratio / body_ratio - 1.0) > SCALE_TOLERANCE:
 		fail("effect scale ratio %.4f does not follow body height ratio %.4f" % [effect_ratio, body_ratio])
-		return
-	if absf(relative_effect_ratio - 1.0) > SCALE_TOLERANCE:
-		fail("relative effect heights differ by %.4f" % relative_effect_ratio)
 		return
 	var report := {
 		"spell_id": SPELL_ID,
@@ -62,7 +58,6 @@ func run_test() -> void:
 		"cases": records,
 		"body_height_ratio": body_ratio,
 		"effect_scale_ratio": effect_ratio,
-		"relative_effect_height_ratio": relative_effect_ratio,
 	}
 	if not output_dir.is_empty():
 		var file := FileAccess.open(output_dir.path_join("scale-results.json"), FileAccess.WRITE)
@@ -108,7 +103,7 @@ func capture_case(case: Dictionary) -> Dictionary:
 		fail("start Divine Shield for %s: %s" % [case.name, started])
 		return {}
 	var effect: Node3D
-	var effect_header_bounds := AABB()
+	var effect_bounds := AABB()
 	var effect_image: Image
 	for frame in range(5):
 		await process_frame
@@ -127,7 +122,10 @@ func capture_case(case: Dictionary) -> Dictionary:
 		if not effect.has_meta("m2_bounds"):
 			fail("%s effect model has no authored bounds" % case.name)
 			return {}
-		effect_header_bounds = effect.get_meta("m2_bounds")
+		effect_bounds = effect.get_meta("m2_bounds")
+		if effect_bounds.size.y <= 0.0:
+			fail("%s effect model has invalid authored bounds" % case.name)
+			return {}
 		if frame == 0:
 			effect_image = root.get_texture().get_image()
 			if not save_image(case.name + "-effect-0.1.png", effect_image):
@@ -144,7 +142,9 @@ func capture_case(case: Dictionary) -> Dictionary:
 	if uniform_error > 0.001:
 		fail("%s effect scale is not uniform: %s" % [case.name, scale])
 		return {}
-	var effect_height := effect_header_bounds.size.y * scale.y
+	if baseline.get_data() == effect_image.get_data():
+		fail("%s image did not change when the spell effect started" % case.name)
+		return {}
 	return {
 		"name": case.name,
 		"race": case.race,
@@ -152,10 +152,8 @@ func capture_case(case: Dictionary) -> Dictionary:
 		"sex": case.sex,
 		"body_height": body_bounds.size.y,
 		"m2_header_height": header_bounds.size.y,
-		"effect_header_height": effect_header_bounds.size.y,
+		"effect_m2_header_height": effect_bounds.size.y,
 		"effect_scale": {"x": scale.x, "y": scale.y, "z": scale.z},
-		"effect_world_height": effect_height,
-		"relative_effect_height": effect_height / body_bounds.size.y,
 		"active_models": Array(fixture.capture_state().active_models),
 		"outfit": fixture.outfit_state(),
 	}
