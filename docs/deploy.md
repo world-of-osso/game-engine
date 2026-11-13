@@ -1,6 +1,6 @@
 # Deploying the client
 
-`./deploy.sh` builds the combined Linux/Windows x86_64 Godot player manifests and publishes them to the public R2 bucket behind `files.worldofosso.com`. `./deploy.sh --dry-run` builds the local manifests and packs without accessing the live bucket.
+`./deploy.sh` builds the combined Linux/Windows x86_64 Godot player manifests and publishes them to the public R2 bucket behind `files.worldofosso.com`. `./deploy.sh --dry-run` builds the local manifests and packs and never writes the bucket. Both modes read the live `manifest-v3.json` and its index to seed the pack build, so a dry run builds only the packs the publish would upload.
 
 ## Build
 
