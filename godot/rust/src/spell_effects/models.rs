@@ -121,7 +121,7 @@ impl SpellEffects {
                     model.model_fdid
                 )
             })?;
-        let owner_scale = owner_model_scale(world, pending.owner);
+        let owner_scale = owner_model_scale(world, pending.owner)?;
         self.effects_root(world)?;
         let (mut node, particles) = self.build_effect(effect, model.model_fdid, &parent)?;
         node.set_transform(kit_model_transform(model, owner_scale));
