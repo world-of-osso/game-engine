@@ -3,6 +3,7 @@ extends SceneTree
 const CAPTURE_SIZE := Vector2i(1920, 1080)
 const RIGHT_PANE_OFFSET := Vector2i(398, 20)
 const RIGHT_PANE_SIZE := Vector2i(233, 464)
+const INSET_BOTTOM_OVERHANG := 1 # NineSliceLayouts.lua positions its 3px edge at y+height-2.
 const MIN_VISIBLE_EDGE_PIXELS := 48
 
 func _initialize() -> void:
@@ -46,9 +47,13 @@ func capture() -> void:
 	var pane := Rect2i(pane_position, RIGHT_PANE_SIZE)
 	var right_rect := control_rect(right_edge)
 	var bottom_rect := control_rect(bottom_edge)
-	if not pane.encloses(right_rect) or not pane.encloses(bottom_rect):
+	var source_edge_bounds := Rect2i(
+		pane.position,
+		pane.size + Vector2i(0, INSET_BOTTOM_OVERHANG)
+	)
+	if not pane.encloses(right_rect) or not source_edge_bounds.encloses(bottom_rect):
 		ui.free()
-		fail("InsetFrameTemplate edges are outside the CharacterFrame stats pane")
+		fail("InsetFrameTemplate edges are outside the source pane bounds")
 		return
 
 	right_edge.hide()
