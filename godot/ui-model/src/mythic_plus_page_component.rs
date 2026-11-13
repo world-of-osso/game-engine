@@ -20,7 +20,7 @@ const DUNGEON_GAP: f32 = 2.0;
 const KEYSTONE_ICON: u32 = 4_352_494;
 
 pub(crate) fn challenges_frame(view: &View) -> Element {
-    let mut children = vec![rsx! {
+    let mut children = rsx! {
         r#frame {
             name: "ChallengesFrameInset",
             width: 555.0,
@@ -30,7 +30,7 @@ pub(crate) fn challenges_frame(view: &View) -> Element {
             pos_type: "absolute",
             {inset_border("ChallengesFrameInsetBorder", (0.0, 0.0, 555.0, 404.0))}
         }
-    }];
+    };
     children.extend(rune_background());
     children.extend(rsx! {
         r#frame {
