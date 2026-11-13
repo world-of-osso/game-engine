@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use game_engine_core::client_options_data::{MAX_UI_SCALE, MIN_UI_SCALE};
 use game_engine_ui_model::bags_bar_component::BagBarState;
 use game_engine_ui_model::buff_frame_component::{
     BUFF_FRAME, BuffFrameState, DEBUFF_FRAME, buff_frame_screen,
@@ -15,8 +16,10 @@ use game_engine_ui_model::chat_frame_component::{
     CHAT_FLARE_SKIN, CHAT_FRAME, ChatFrameView, chat_frame_screen,
 };
 use game_engine_ui_model::compact_unit_frame_component::{CompactUnitView, UnitStatus};
-use game_engine_ui_model::damage_meter_component::{DAMAGE_METER_ROOT, damage_meter_screen};
-use game_engine_ui_model::damage_meter_data::DamageMeterView;
+use game_engine_ui_model::damage_meter_component::{
+    DAMAGE_METER_ROOT, damage_meter_row_name, damage_meter_screen,
+};
+use game_engine_ui_model::damage_meter_data::{DamageMeterRow, DamageMeterView};
 use game_engine_ui_model::group_frames_component::{
     GroupFramesState, PARTY_FRAME, RAID_FRAME, group_frames_screen,
 };
@@ -53,6 +56,8 @@ use crate::ui::layout::compute_layout_with_intrinsics;
 
 /// A 16:9 viewport whose UIParent canvas is 1366×768 UI units (scale 2).
 const VIEWPORT: (f32, f32) = (2732.0, 1536.0);
+/// `ClientOptions` default, checked with both configured scale limits.
+const DEFAULT_USER_UI_SCALE: f32 = 1.0;
 
 fn model<T: 'static>(state: T, build: fn(&SharedContext) -> Element) -> RegistryModel {
     set_data_root();
@@ -180,6 +185,88 @@ fn hud() -> Vec<RegistryModel> {
     ]
 }
 
+fn five_member_party() -> GroupFramesState {
+    GroupFramesState {
+        party: (0..5)
+            .map(|index| {
+                let name = if index == 0 {
+                    "Player".to_owned()
+                } else {
+                    format!("Follower{index}")
+                };
+                member(&name)
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+fn five_member_damage_meter() -> DamageMeterView {
+    DamageMeterView {
+        rows: (0..5)
+            .map(|index| DamageMeterRow {
+                name_text: if index == 0 {
+                    "1. Player".into()
+                } else {
+                    format!("{}. Follower{index}", index + 1)
+                },
+                value_text: format!("{}K (40.0)", 5 - index),
+                fraction: 1.0 - index as f32 * 0.15,
+                color: [0.25, 0.78, 0.92],
+                class_id: 8,
+                spec_icon_fdid: None,
+                is_local_player: index == 0,
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+fn hud_with_five_member_party_and_meter() -> Vec<RegistryModel> {
+    let mut hud = hud();
+    for canvas in &mut hud {
+        if canvas.shared.get::<GroupFramesState>().is_some() {
+            canvas.shared.insert(five_member_party());
+        }
+        if canvas.shared.get::<DamageMeterView>().is_some() {
+            canvas.shared.insert(five_member_damage_meter());
+        }
+    }
+    hud
+}
+
+fn visible_rect(hud: &[RegistryModel], name: &str) -> Option<LayoutRect> {
+    let model = hud
+        .iter()
+        .find(|model| model.registry.get_by_name(name).is_some())?;
+    let id = model.registry.get_by_name(name)?;
+    let mut parent = Some(id);
+    while let Some(parent_id) = parent {
+        let frame = model.registry.get(parent_id)?;
+        if !frame.visible {
+            return None;
+        }
+        parent = frame.parent_id;
+    }
+    let bounds = compute_layout_with_intrinsics(&model.registry, &HashMap::new()).ok()?;
+    bounds.get(&id).cloned()
+}
+
+/// Use the same in-world scale and logical viewport dimensions as RegistryUi.
+fn resize_to_inworld_viewport(
+    hud: &mut [RegistryModel],
+    viewport: [f32; 2],
+    user_scale: f32,
+) -> f32 {
+    let scale = crate::ui_scale::effective_ui_scale(viewport, user_scale, true);
+    let (width, height) = (viewport[0] / scale, viewport[1] / scale);
+    for canvas in hud {
+        canvas.registry = ui_toolkit::registry::FrameRegistry::new(width, height);
+        canvas.registry.ui_scale = scale;
+    }
+    scale
+}
+
 /// Atlas tables and fonts load from the checkout's `data/`.
 fn set_data_root() {
     game_engine_ui_model::paths::set_data_root(
@@ -268,6 +355,7 @@ fn assert_modern(hud: &[RegistryModel]) {
         (467.0, 657.0, 26.0, 28.0),
     );
     assert_modern_edit_mode_systems(hud);
+    assert_eq!(top_left(hud, PARTY_FRAME), (22.0, 147.0));
     // Flush right (user decision 2026-10-05); Retail is TOPRIGHT (-110, -275),
     // Mainline/EditModePresetLayouts.lua:549-554.
     assert_eq!(top_right(hud, TRACKER_FRAME), (1366.0, 275.0));
@@ -278,7 +366,6 @@ fn assert_modern_edit_mode_systems(hud: &[RegistryModel]) {
     assert_eq!(top_right(hud, BUFF_FRAME.0), (1111.0, 10.0));
     assert_eq!(top_right(hud, DEBUFF_FRAME.0), (1096.0, 155.0));
     assert_eq!(top_right(hud, MINIMAP_CLUSTER), (1366.0, 0.0));
-    assert_eq!(top_left(hud, PARTY_FRAME), (22.0, 147.0));
     assert_eq!(top_left(hud, RAID_FRAME), (22.0, 145.0));
 }
 
@@ -451,6 +538,7 @@ fn forever_preset_moves_the_hud_and_modern_restores_it() {
     assert_eq!(meter.x, 1366.0 - minimap.x - minimap.width);
     assert_eq!(meter.y, minimap.y);
     assert_eq!((meter.width, meter.height), (450.0, 214.0));
+    assert_eq!(top_left(&hud, PARTY_FRAME), (22.0, 221.0));
     // User decision 2026-10-06: visible bronze edge corner-flush, input inside it.
     assert_rect(&hud, CHAT_FRAME.0, (-26.0, 563.0, 469.0, 235.0));
     assert_rect(&hud, CHAT_FLARE_SKIN, (-2.0, 556.0, 450.0, 214.0));
@@ -465,6 +553,82 @@ fn forever_preset_moves_the_hud_and_modern_restores_it() {
 
     sync(&mut hud, ActiveSkin::Modern);
     assert_modern(&hud);
+}
+
+#[test]
+fn forever_default_party_and_meter_clear_visible_hud_roots_at_scale_limits() {
+    let other_roots = [
+        "PlayerFrame",
+        "TargetFrame",
+        "TargetOfTargetFrame",
+        "FocusFrame",
+        "PetFrame",
+        "PlayerCastingBarFrame",
+        MAIN_ACTION_BAR.0,
+        "MultiBarBottomLeft",
+        "MultiBarBottomRight",
+        "MultiBarRight",
+        "MultiBarLeft",
+        "MainActionBarLeftEndCap",
+        "MainActionBarRightEndCap",
+        "PetActionBar",
+        MICRO_MENU,
+        "BagsBar",
+        BUFF_FRAME.0,
+        DEBUFF_FRAME.0,
+        MINIMAP_CLUSTER,
+        RAID_FRAME,
+        TRACKER_FRAME,
+        "ExperienceBar",
+        CHAT_FRAME.0,
+        "PartyFrame",
+        DAMAGE_METER_ROOT.0,
+    ];
+
+    for viewport in [[1920.0, 1080.0], [1280.0, 720.0]] {
+        for user_scale in [MIN_UI_SCALE, DEFAULT_USER_UI_SCALE, MAX_UI_SCALE] {
+            let mut hud = hud_with_five_member_party_and_meter();
+            let scale = resize_to_inworld_viewport(&mut hud, viewport, user_scale);
+            sync(&mut hud, ActiveSkin::Forever);
+
+            let party = visible_rect(&hud, PARTY_FRAME).expect("default compact party is shown");
+            let meter = visible_rect(&hud, DAMAGE_METER_ROOT.0).expect("meter is shown");
+            assert_eq!(
+                (party.x, party.y, party.width, party.height),
+                (22.0, 221.0, 98.0, 234.0)
+            );
+            assert_eq!(
+                (meter.x, meter.y, meter.width, meter.height),
+                (0.0, 0.0, 450.0, 214.0)
+            );
+            assert_eq!(party.y - (meter.y + meter.height), 7.0);
+            assert!(!intersects(&party, &meter));
+            assert!((party.y - meter.y - meter.height) * scale > 0.0);
+
+            for index in 0..5 {
+                let member_name = format!("CompactPartyFrameMember{}", index + 1);
+                let member = visible_rect(&hud, &member_name)
+                    .unwrap_or_else(|| panic!("missing compact party member {index}"));
+                assert!(member.x >= party.x && member.y >= party.y);
+                assert!(member.x + member.width <= party.x + party.width);
+                assert!(member.y + member.height <= party.y + party.height);
+                assert!(
+                    !intersects(&member, &meter),
+                    "party member {index} overlaps meter"
+                );
+                assert!(visible_rect(&hud, &damage_meter_row_name(index)).is_some());
+            }
+
+            for name in other_roots {
+                if let Some(other) = visible_rect(&hud, name) {
+                    assert!(
+                        !intersects(&party, &other),
+                        "{viewport:?} uiScale={user_scale}: party {party:?} overlaps {name} {other:?}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]
