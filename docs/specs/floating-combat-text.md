@@ -261,7 +261,7 @@ The 2026-11-08 table is superseded by the [source-line coverage matrix](../wiki/
   start spread.
 - `godot/rust/src/spells.rs` — settled font sizes (64 / 117 / 48: hit, crit, glancing).
 - `godot/rust/src/combat_text/parity_tests.rs` — self message colors/formatting, CVar independence, 720p standard-scroll scaling, scroll/fountain, row stack math, crit curve and fade.
-- `godot/tests/combat_text_capture.gd` — offline both-skin captures for outgoing styles, per-unit eviction and 20 simultaneous self labels; every scene saves a 960×540 JPEG and a no-text frame. Evidence: `/syncthing/AgentShared/2026-11-06/combat-text/`, 2026-11-06:
+- `godot/tests/combat_text_capture.gd` — offline both-skin captures for outgoing styles, per-unit eviction and 20 simultaneous self labels; every scene saves a 960×540 JPEG and a no-text frame. The Forever `combat-scene` case also asserts the hit/crit shadow scale and saves lossless PNG frames. Evidence: `/syncthing/AgentShared/2026-11-06/combat-text/`, 2026-11-06:
 
   | scene | boxes intersecting, master | ours | text pixels (white/green/orange/yellow), ours |
   |---|---|---|---|
@@ -285,6 +285,7 @@ The 2026-11-08 table is superseded by the [source-line coverage matrix](../wiki/
   | `single10` | hit em 10.7 px | hit em 17.9 px, crit 33.3 px |
   | `single30` | hit clamped to the old 7 px floor | hit em 6.0 px, crit 11.0 px, exactly one third of 10 yd |
 - `godot/tests/melee_outcomes_live.gd` — live crit text is 1.833× the plain size (Forever).
+- 2026-11-13 crit-shadow regression and 3× Forever crops: `/syncthing/AgentShared/2026-11-13/combat-text/`; direct Retail-raster comparison is blocked because no Retail combat-text raster exists on this host.
 - 2026-11-13 Forever `combat-scene` PNG and nearest-neighbour 3× crops: `/syncthing/AgentShared/2026-11-13/combat-text/`. Source-derived pixel metrics are in [the parity audit](../wiki/investigations/floating-combat-text-parity.md#2026-11-13-source-metric-capture). Direct Retail-raster comparison is blocked because no Retail combat-text raster exists on this host.
 
 ## Known gaps (current cycle)

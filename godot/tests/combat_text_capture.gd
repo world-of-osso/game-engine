@@ -128,6 +128,18 @@ func capture_combat_scene() -> void:
 		world_texts.append(label.text)
 	for expected in ["1234", "2345", "Dodge", "+700"]:
 		check(world_texts.has(expected), "outgoing scene includes %s" % expected)
+	var hit_shadow_px := measure_shadow_offset_pixels("1234")
+	var crit_shadow_px := measure_shadow_offset_pixels("2345")
+	if hit_shadow_px <= 1.0:
+		fail("normal hit keeps its black font shadow")
+		return
+	check(crit_shadow_px > 2.0, "settled crit keeps its black font shadow")
+	var retail_crit_scale := 0.0275 / 0.015 # cvars.yaml:1606,1618
+	var shadow_scale_ratio := crit_shadow_px / hit_shadow_px
+	check(absf(shadow_scale_ratio - retail_crit_scale) < 0.1,
+		"crit shadow follows the Retail crit-height ratio")
+	print("WORLD_SHADOW hit_px=%.2f crit_px=%.2f ratio=%.2f" % [
+		hit_shadow_px, crit_shadow_px, shadow_scale_ratio])
 
 	var self_labels := self_text_labels()
 	check(incoming == 1 and self_labels.size() == 1, "combat scene shows incoming self damage")
@@ -181,6 +193,21 @@ func capture_self() -> void:
 	var median: float = samples[1]
 	print("SELF_COST_US samples=%s median=%.3f budget=%.1f" % [samples, median, FRAME_BUDGET_US])
 	check(median <= FRAME_BUDGET_US, "twenty self labels stay inside the per-frame budget")
+
+func measure_shadow_offset_pixels(text: String) -> float:
+	var foreground: Label3D = null
+	var shadow: Label3D = null
+	for child in client.get_children():
+		if child is Label3D and child.text == text:
+			if child.has_meta("combat_text_shadow"):
+				shadow = child
+			else:
+				foreground = child
+	if foreground == null or shadow == null:
+		return 0.0
+	var text_center := camera.unproject_position(foreground.global_position)
+	var shadow_center := camera.unproject_position(shadow.global_position)
+	return text_center.distance_to(shadow_center)
 
 func self_text_labels() -> Array:
 	var labels := []
