@@ -991,8 +991,13 @@ mod tests {
         let bytes = std::fs::read(data_root.join("terrain/4334889.adt")).unwrap();
         let objects = game_engine_core::adt::parse_obj(&bytes).unwrap();
         let placement = &objects.wmos[0];
-        let mut asset =
-            crate::wmo::assets::read_placement(&resolver, &data_root, placement).unwrap();
+        let mut asset = crate::wmo::assets::read_placement(
+            &resolver,
+            &data_root,
+            placement,
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap();
         asset.root.portal_refs.clear();
         asset.root.group_infos[0].flags = 0x8;
         asset.root.group_infos[1].flags = 0x10000;
@@ -1028,7 +1033,13 @@ mod tests {
         let bytes = std::fs::read(data_root.join("terrain/4334889.adt")).unwrap();
         let objects = game_engine_core::adt::parse_obj(&bytes).unwrap();
         let placement = &objects.wmos[0];
-        let asset = crate::wmo::assets::read_placement(&resolver, &data_root, placement).unwrap();
+        let asset = crate::wmo::assets::read_placement(
+            &resolver,
+            &data_root,
+            placement,
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap();
         assert_eq!(asset.root_fdid, 4_329_056);
         let portals = WmoPortals::new(&asset);
         let transform = crate::wmo::placement::adt_world_from_local(placement, (33, 32));
@@ -1071,7 +1082,13 @@ mod tests {
         let bytes = std::fs::read(data_root.join("terrain/4334889.adt")).unwrap();
         let objects = game_engine_core::adt::parse_obj(&bytes).unwrap();
         let placement = &objects.wmos[0];
-        let asset = crate::wmo::assets::read_placement(&resolver, &data_root, placement).unwrap();
+        let asset = crate::wmo::assets::read_placement(
+            &resolver,
+            &data_root,
+            placement,
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap();
         assert_eq!(asset.root_fdid, 4_329_056);
         let portals = WmoPortals::new(&asset);
         let transform = crate::wmo::placement::adt_world_from_local(placement, (33, 32));
@@ -1114,7 +1131,13 @@ mod tests {
         let bytes = std::fs::read(data_root.join("terrain/6252664.adt")).unwrap();
         let objects = game_engine_core::adt::parse_obj(&bytes).unwrap();
         let placement = &objects.wmos[0];
-        let asset = crate::wmo::assets::read_placement(&resolver, &data_root, placement).unwrap();
+        let asset = crate::wmo::assets::read_placement(
+            &resolver,
+            &data_root,
+            placement,
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap();
         assert_eq!(asset.root_fdid, 5_356_285);
         let portals = WmoPortals::new(&asset);
         let fog = crate::wmo::assets::wmo_fog_volume(&asset);
@@ -1168,7 +1191,13 @@ mod tests {
             fdid: Some(108_631),
             path: None,
         };
-        let asset = crate::wmo::assets::read_placement(&resolver, &data_root, &placement).unwrap();
+        let asset = crate::wmo::assets::read_placement(
+            &resolver,
+            &data_root,
+            &placement,
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap();
         let fog = crate::wmo::assets::wmo_fog_volume(&asset);
         let portals = WmoPortals::new(&asset);
         let placed = crate::wmo::placement::PlacedWmo::new(placement, asset, None);
@@ -1211,8 +1240,13 @@ mod tests {
         );
         let bytes = std::fs::read(data_root.join("terrain/4334889.adt")).unwrap();
         let objects = game_engine_core::adt::parse_obj(&bytes).unwrap();
-        let asset =
-            crate::wmo::assets::read_placement(&resolver, &data_root, &objects.wmos[0]).unwrap();
+        let asset = crate::wmo::assets::read_placement(
+            &resolver,
+            &data_root,
+            &objects.wmos[0],
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap();
         let portals = WmoPortals::new(&asset);
         let (mut on_side, mut off_side) = (0, 0);
         for group in portals.groups.iter().filter(|group| !group.exterior) {

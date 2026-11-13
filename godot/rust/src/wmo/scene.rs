@@ -918,7 +918,13 @@ mod tests {
 
     fn read_asset(fdid: u32) -> (NativeWmoAsset, CascListfileResolver, PathBuf) {
         let (resolver, data_root) = resolver();
-        let asset = assets::read_placement(&resolver, &data_root, &placement(fdid)).unwrap();
+        let asset = assets::read_placement(
+            &resolver,
+            &data_root,
+            &placement(fdid),
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap();
         (asset, resolver, data_root)
     }
 
