@@ -31,7 +31,7 @@ const MAX_STAIR_FOOT_GAP_YARDS := 0.01
 const MAX_STAIR_FOOT_GAP_PIXELS := 1.0
 const MIN_STAIR_FOOT_NORMAL_DOT := 0.999
 const MAX_STAIR_TORSO_DELTA_YARDS := 0.05
-const MAX_STAIR_LEG_DELTA_YARDS := 0.15
+const MAX_STAIR_LEG_DELTA_BEYOND_TREAD_SPAN_YARDS := 0.02
 
 const DECAY_VISUAL := 173378
 const DECAY_KIT := 230208
@@ -486,6 +486,12 @@ func assert_stair_pose_matches_flat(
 		fail("%s stair torso differs from flat or bind pose: %.3f/%.3f yd" % [
 			view, torso_delta, torso_bind_delta])
 		return false
+	var tread_span := absf(
+		float(stair.feet[0].sampled_surface_y) - float(stair.feet[1].sampled_surface_y))
+	if is_nan(tread_span):
+		fail("%s stair has no complete pair of tread samples" % view)
+		return false
+	var max_leg_delta := tread_span + MAX_STAIR_LEG_DELTA_BEYOND_TREAD_SPAN_YARDS
 	for index in 2:
 		var foot: Dictionary = stair.feet[index]
 		var gap := float(foot.gap_yards)
@@ -503,9 +509,12 @@ func assert_stair_pose_matches_flat(
 			return false
 		var leg_delta := absf(
 			float(foot.pelvis_to_foot_yards) - float(flat.feet[index].pelvis_to_foot_yards))
-		if is_nan(leg_delta) or leg_delta > MAX_STAIR_LEG_DELTA_YARDS:
-			fail("%s stair leg %d differs from flat by %.3f yd" % [view, index, leg_delta])
+		if is_nan(leg_delta) or leg_delta > max_leg_delta:
+			fail("%s stair leg %d differs by %.3f yd (limit %.3f; tread span %.3f)" % [
+				view, index, leg_delta, max_leg_delta, tread_span])
 			return false
+		print("STAIR-LEG %s foot=%d delta=%.3f limit=%.3f tread_span=%.3f" % [
+			view, index, leg_delta, max_leg_delta, tread_span])
 	print("STAIR-ACCEPT %s torso_delta=%.3f bind_delta=%.3f" % [
 		view, torso_delta, torso_bind_delta])
 	return true
