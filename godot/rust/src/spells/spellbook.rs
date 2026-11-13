@@ -431,12 +431,15 @@ impl GameClient {
             .spells
             .spec()
             .ok_or("Talents requires an active specialization")?;
+        let catalog = self
+            .spells
+            .catalog()
+            .ok_or("Talents is waiting for the local spell catalog")?;
+        if game_engine_ui_model::talents::is_initial_specialization(catalog, spec)? {
+            return Ok(None);
+        }
         let key = (player.class_id, spec);
         if !self.spells.talent_views.contains_key(&key) {
-            let catalog = self
-                .spells
-                .catalog()
-                .ok_or("Talents is waiting for the local spell catalog")?;
             let data = game_engine_ui_model::paths::resolve_data_path("");
             let loaded = game_engine_ui_model::talents::load_talent_view(
                 &data,

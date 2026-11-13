@@ -4,7 +4,8 @@ PlayerSpellsFrame displays and edits the existing server talent configuration. M
 
 ## Required behavior
 
-- When the active class/spec is known during Loading, build the talent page with the selected character's saved layout skin below the opaque Loading layer. Render it for one Loading frame, hide it before InWorld, and reuse it on the first Talent open. Do not run the full-page prewarm as an InWorld startup frame. Prewarm adds no more than about2s to Loading; input-to-visible-tree plus first-frame render CPU/GPU stays under100ms, with frame-post-draw wait reported separately; first open adds/removes no UI controls.
+- When the playable active class/spec is known during Loading, build the talent page with the selected character's saved layout skin below the opaque Loading layer. Render it for one Loading frame, hide it before InWorld, and reuse it on the first Talent open. Do not run the full-page prewarm as an InWorld startup frame. Prewarm adds no more than about2s to Loading; input-to-visible-tree plus first-frame render CPU/GPU stays under100ms, with frame-post-draw wait reported separately; first open adds/removes no UI controls.
+- [ ] An active Initial specialization has no talent page or authored background lookup. Show "Talents unlock at level 10" while the character cannot activate a specialization; direct Initial talent-view loads fail explicitly. Missing playable-spec artwork remains an error and never uses fallback art.
 - Map class SkillLine (category 7) through SkillLineXTraitTree variant 0; filter local DB2 nodes/entries by spec visibility, retaining ordered choices, prerequisites and hero trees.
 - Receive `TraitConfigSnapshot` on the owning account. Display committed total ranks (including grants) and server unspent class/spec points. Each new snapshot replaces pending edits, closes the choice flyout and clears errors.
 - Choice icons overlay the full spell images under Retail's complementary octagon masks; never squeeze two rectangular icon halves. The choice flyout is a horizontal row of64px authored large options,5px apart, above its node (BOTTOM to TOP offset−10); selection retains the shared spell tooltip and staged edit flow.
@@ -48,7 +49,7 @@ All paths relative to `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/`:
 
 - `godot/ui-model/tests/talentwire.rs`: snapshots, pending purchase/refund/undo, impossible edits, full commits, failure reasons, replacement snapshots, choice switching, gates and hero availability.
 - `godot/ui-model/tests/talents.rs`: shared elements, pending rank labels, class/spec point counters, Apply/Undo and choice flyout in both skins.
-- `godot/ui-player-spells/tests/talents.rs`: shared native page behavior in both skins and active-skin rebuild of cached talent art.
+- `godot/ui-player-spells/tests/talents.rs`: shared native page behavior in both skins, active-skin rebuild of cached talent art, and Shaman Initial1444 / Elemental262 availability and authored-background behavior.
 - `godot/ui-model/tests/talent_layout.rs`: worst105/257/270, Arms71, all40 main/hero-dialog/active-subtree rects in both skins, header clearance/baseline, outlined spend text, disabled caption and Reset sizing; eligible hero atlas files decode from shipped bytes.
 - `godot/tests/capture_talent_layout.gd` plus `check_talent_layout.py`: one explicit-skin offline batch, actual1920×1080 PNGs/native rects and visible currency/hero/Apply glyph pixels. An authored rect alone does not prove its caption is painted above button art.
 - `godot/network/src/wire_tests.rs`: real UDP commit payload, snapshot/result delivery, and production-ordered login/commit/spec-switch traffic accumulated in one worker batch.

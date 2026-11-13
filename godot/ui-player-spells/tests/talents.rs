@@ -637,3 +637,80 @@ fn talents_pending_ranks_counters_apply_and_choice_elements_match_both_skins() {
         }
     }
 }
+
+#[test]
+fn shaman_initial_spec_shows_unlock_state_and_elemental_background_is_authored() {
+    use game_engine_core::spell_catalog::{SpellCatalogPaths, load_spell_catalog};
+    use ui_toolkit::widgets::texture::TextureSource;
+
+    let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
+    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+
+    assert!(game_engine_ui_model::talents::is_initial_specialization(&catalog, 1444).unwrap());
+    assert!(!game_engine_ui_model::talents::is_initial_specialization(&catalog, 262).unwrap());
+    let initial_error =
+        game_engine_ui_model::talents::load_talent_view(&data, 7, 1444, &catalog).unwrap_err();
+    assert!(initial_error.contains("Initial specialization 1444"));
+    assert!(
+        ui_toolkit::atlas::resolve_region("talents-background-shaman-initial", ActiveSkin::Forever)
+            .is_none()
+    );
+
+    set_thread_skin(ActiveSkin::Forever);
+    let mut state = game_engine_ui_player_spells::spellbook_preview::load_class_preview_state(
+        &data,
+        PlayerSpellsTab::Talents,
+        7,
+        262,
+    )
+    .unwrap();
+    let view = state.talents.as_ref().unwrap();
+    assert_eq!(view.graph.class.name, "Shaman");
+    assert_eq!(view.graph.spec.name, "Elemental");
+
+    state.talents = None;
+    state.can_activate_spec = false;
+    let mut shared = SharedContext::new();
+    shared.insert(state.clone());
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    Screen::new(spellbook_frame_screen).sync(&shared, &mut registry);
+    apply_spellbook_postsetup(&state, &mut registry);
+    let context = registry
+        .get(registry.get_by_name("TalentsContext").unwrap())
+        .unwrap();
+    let Some(WidgetData::FontString(text)) = context.widget_data.as_ref() else {
+        panic!("talent unlock message")
+    };
+    assert_eq!(text.text, "Talents unlock at level 10");
+    assert!(registry.get_by_name("TalentSpecBackground").is_none());
+
+    let state = game_engine_ui_player_spells::spellbook_preview::load_class_preview_state(
+        &data,
+        PlayerSpellsTab::Talents,
+        7,
+        262,
+    )
+    .unwrap();
+    let mut shared = SharedContext::new();
+    shared.insert(state.clone());
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    Screen::new(spellbook_frame_screen).sync(&shared, &mut registry);
+    apply_spellbook_postsetup(&state, &mut registry);
+    let background = registry
+        .get(registry.get_by_name("TalentSpecBackground").unwrap())
+        .unwrap();
+    let Some(WidgetData::Texture(texture)) = background.widget_data.as_ref() else {
+        panic!("Shaman spec background texture")
+    };
+    let region = ui_toolkit::atlas::resolve_region(
+        "talents-background-shaman-elemental",
+        ActiveSkin::Forever,
+    )
+    .unwrap();
+    let ui_toolkit::atlas::AtlasSource::FileDataId(fdid) = region.source else {
+        panic!("Shaman spec background is DB2-backed")
+    };
+    assert_eq!(texture.source, TextureSource::FileDataId(fdid));
+    assert!(data.join(format!("textures/{fdid}.blp")).is_file());
+}

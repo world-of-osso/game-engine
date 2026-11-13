@@ -26,7 +26,11 @@ pub(super) fn talents(state: &SpellbookFrameState, scale: f32) -> Element {
         None => heading(
             "TalentsContext",
             "SystemFont_Large",
-            "Talents require a class and specialization",
+            if state.can_activate_spec {
+                "Choose a playable specialization to view talents"
+            } else {
+                "Talents unlock at level 10"
+            },
             [BOOK_W / 2.0, BOOK_H / 2.0],
             scale,
         ),

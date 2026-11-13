@@ -73,7 +73,9 @@ pub fn load_class_preview_state(
         .specs
         .get(&spec)
         .ok_or_else(|| format!("Unknown preview specialization {spec}"))?;
-    if info.class_id != class || info.initial {
+    if info.class_id != class
+        || game_engine_ui_model::talents::is_initial_specialization(&catalog, spec)?
+    {
         return Err(format!(
             "Preview spec {spec} is not a playable specialization of class {class}"
         ));
