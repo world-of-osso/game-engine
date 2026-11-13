@@ -152,7 +152,10 @@ fn element_trees(skin: ActiveSkin) -> String {
 /// Art skins do not alter Retail's group elements or title visibility.
 #[test]
 fn both_skins_preserve_the_same_party_and_raid_elements() {
-    assert_eq!(element_trees(ActiveSkin::Modern), element_trees(ActiveSkin::Forever));
+    assert_eq!(
+        element_trees(ActiveSkin::Modern),
+        element_trees(ActiveSkin::Forever)
+    );
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let registry = group_frames(skin);
         assert!(!frame(&registry, "CompactPartyFrameTitle").hidden);
