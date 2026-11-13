@@ -257,7 +257,7 @@ UNVERIFIED: the private release-server Forever capture and three nearest-neighbo
 
 ## Floating combat-text parity — 2026-11-13
 
-VERIFIED: Forever source-metric capture includes outgoing hit/crit/Dodge/heal and incoming damage; the Retail-standard self scroll position differs by 0.01 px after the viewport-height correction (`f17ad940d`; parity test 10/10). Six 3× crops and paired lossless frames: `/syncthing/AgentShared/2026-11-13/combat-text/`.
+VERIFIED: Forever source-metric capture includes outgoing hit/crit/Dodge/heal and incoming damage; the Retail-standard self scroll position differs by 0.01 px after the viewport-height correction (`f17ad940d`; parity test 10/10). Six final 3× crops, a pre-fix crit crop and paired lossless frames: `/syncthing/AgentShared/2026-11-13/combat-text/`.
 
 VERIFIED: Crit shadow was computed at spawn scale and did not follow the later pop. Commit `6a8518ceb` fixes the offset; the Forever capture asserts the 1.833 crit ratio and measures 1.85px hit / 3.34px crit shadow offsets. Before/after crit crops are in the same evidence folder.
 
