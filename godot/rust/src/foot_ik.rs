@@ -224,6 +224,7 @@ impl FootIkState {
         if weights[0] <= 0.001 && weights[1] <= 0.001 {
             return;
         }
+        let mut solved_gaps = [None; 2];
         for (index, leg) in rig.legs.iter().enumerate() {
             if weights[index] <= 0.001 {
                 continue;
@@ -250,6 +251,23 @@ impl FootIkState {
                 * Vector3::new(solution.end.x, solution.end.y, solution.end.z);
             self.last.solved[index] = foot.y;
             self.last.knee_bend[index] = knee_flexion(joints[index], solution);
+            if deltas[index].is_some() {
+                solved_gaps[index] = Some(foot.y - target_world.y);
+            }
+        }
+        let correction = -root_offset(solved_gaps, MAX_ROOT_OFFSET);
+        let corrected_offset =
+            (self.root_offset + correction).clamp(-MAX_ROOT_OFFSET, MAX_ROOT_OFFSET);
+        let offset_delta = corrected_offset - self.root_offset;
+        if offset_delta != 0.0 {
+            offset_skeleton(skeleton, offset_delta);
+            self.root_offset = corrected_offset;
+            self.last.root_offset = corrected_offset;
+            for (index, gap) in solved_gaps.iter().enumerate() {
+                if gap.is_some() {
+                    self.last.solved[index] += offset_delta;
+                }
+            }
         }
     }
 
