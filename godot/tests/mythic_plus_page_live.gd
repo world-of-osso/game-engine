@@ -73,7 +73,7 @@ func run_test() -> void:
 		" best_levels=", best_levels,
 		" score=", str(score.get("text")) if score != null else "blank")
 	await capture("01-group-finder-challenges.png")
-	var snapshot := JSON.parse_string(client.challenge_state())
+	var snapshot: Variant = JSON.parse_string(client.challenge_state())
 	var file := FileAccess.open(shots + "state.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify({"account": client.account_state(), "challenge": snapshot,
 		"key": key_label.get("text"), "affix_count": affix_count, "best_levels": best_levels,
