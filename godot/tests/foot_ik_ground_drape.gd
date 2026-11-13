@@ -260,7 +260,9 @@ func test_dazaralor_stair_surface_reacquisition() -> void:
 		return
 	var support: Dictionary = client.preview_probe_surface(
 		DAZARALOR_STAIR.x, DAZARALOR_STAIR.z, DAZARALOR_STAIR.y)
-	print("DAZARALOR-SUPPORT " + JSON.stringify(support))
+	print("DAZARALOR-SUPPORT placement=%d group=%d" % [
+		int(support.get("support_wmo_placement", -1)),
+		int(support.get("support_wmo_group", -1))])
 	if int(support.get("support_wmo_placement", -1)) != 18137051 \
 		or int(support.get("support_wmo_group", -1)) != 21:
 		fail("captured position is not supported by WMO 18137051 group 21")
