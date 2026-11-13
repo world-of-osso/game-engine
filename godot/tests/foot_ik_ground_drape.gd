@@ -26,7 +26,10 @@ const DAZARALOR_FLAT := Vector3(-1116.61, 497.0734, -806.02)
 const DAZARALOR_STAIR := Vector3(-1129.21, 500.2309, -806.02)
 const DAZARALOR_REPORTED := Vector3(-1123.36, 498.18, -806.75)
 const MAX_TARGET_DELTA := 1.6
-const MAX_PELVIS_OFFSET := 0.5
+const MAX_ROOT_OFFSET := 0.5
+const MAX_STAIR_FOOT_GAP_YARDS := 0.08
+const MAX_STAIR_TORSO_DELTA_YARDS := 0.05
+const MAX_STAIR_LEG_DELTA_YARDS := 0.1
 
 const DECAY_VISUAL := 173378
 const DECAY_KIT := 230208
@@ -306,6 +309,9 @@ func capture_dazaralor_stair_sink() -> void:
 	var reported_support: Dictionary = client.preview_probe_surface(
 		DAZARALOR_REPORTED.x, DAZARALOR_REPORTED.z, DAZARALOR_REPORTED.y + 0.5)
 	print("REPORTED-POSE-SUPPORT %s" % str(reported_support))
+	if str(reported_support.get("support_source", "")) != "wmo":
+		fail("reported stair position is not supported by WMO collision")
+		return
 	var stair := find_nearby_dazaralor_tread()
 	if stair.is_empty():
 		print("STAIR-SEARCH no nearby rendered sample; use the reported position")
@@ -325,17 +331,27 @@ func capture_dazaralor_stair_sink() -> void:
 	if not state.has_rig:
 		fail("FDID 1630447 has no detected leg rig")
 		return
-	await capture_dazaralor_view("stairs-back", stair_position, Vector3(0.0, 1.8, -4.2))
-	await capture_dazaralor_view("stairs-front", stair_position, Vector3(0.0, 1.8, 4.2))
+	var back_metrics: Dictionary = await capture_dazaralor_view(
+		"stairs-back", stair_position, Vector3(0.0, 1.8, -4.2))
+	var front_metrics: Dictionary = await capture_dazaralor_view(
+		"stairs-front", stair_position, Vector3(0.0, 1.8, 4.2))
 	var flat: Dictionary = await wait_surface(
 		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.0)
 	if flat.is_empty():
 		fail("nearby flat control has no visible surface")
 		return
+	if int(flat.get("support_wmo_placement", -1)) != 18137051:
+		fail("flat control is not supported by WMO 18137051: " + str(flat))
+		return
 	var flat_position := Vector3(DAZARALOR_FLAT.x, float(flat.surface), DAZARALOR_FLAT.z)
 	client.preview_move_character(0, flat_position, PI)
 	await wait_ms(1200)
-	await capture_dazaralor_view("flat-control", flat_position, Vector3(0.0, 1.8, -4.2))
+	var flat_metrics: Dictionary = await capture_dazaralor_view(
+		"flat-control", flat_position, Vector3(0.0, 1.8, -4.2))
+	if not assert_stair_pose_matches_flat(back_metrics, flat_metrics, "back"):
+		return
+	if not assert_stair_pose_matches_flat(front_metrics, flat_metrics, "front"):
+		return
 	finish()
 
 func find_nearby_dazaralor_tread() -> Dictionary:
@@ -357,11 +373,14 @@ func find_nearby_dazaralor_tread() -> Dictionary:
 				best = {"position": Vector3(x, DAZARALOR_REPORTED.y, z), "probe": probe}
 	return best
 
-func capture_dazaralor_view(name: String, actor_position: Vector3, camera_offset: Vector3) -> void:
+func capture_dazaralor_view(
+	name: String, actor_position: Vector3, camera_offset: Vector3
+) -> Dictionary:
 	place_camera(actor_position + camera_offset, actor_position + Vector3(0.0, 0.95, 0.0))
 	await wait_ms(300)
-	measure_dazaralor_stance(name)
+	var measurements := measure_dazaralor_stance(name)
 	await capture(name, false)
+	return measurements
 
 func measure_dazaralor_stance(label: String) -> Dictionary:
 	var state: Dictionary = client.preview_foot_ik_state().characters[0]
@@ -444,6 +463,34 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 		"feet": feet,
 	}
 
+func assert_stair_pose_matches_flat(
+	stair: Dictionary, flat: Dictionary, view: String
+) -> bool:
+	var torso_delta := absf(
+		float(stair.pelvis_to_head_yards) - float(flat.pelvis_to_head_yards))
+	var torso_bind_delta := absf(
+		float(stair.pelvis_to_head_yards) - float(stair.pelvis_to_head_bind_yards))
+	if is_nan(torso_delta) or is_nan(torso_bind_delta) \
+		or torso_delta > MAX_STAIR_TORSO_DELTA_YARDS \
+		or torso_bind_delta > MAX_STAIR_TORSO_DELTA_YARDS:
+		fail("%s stair torso differs from flat or bind pose: %.3f/%.3f yd" % [
+			view, torso_delta, torso_bind_delta])
+		return false
+	for index in 2:
+		var foot: Dictionary = stair.feet[index]
+		var gap := float(foot.gap_yards)
+		if is_nan(gap) or absf(gap) > MAX_STAIR_FOOT_GAP_YARDS:
+			fail("%s stair foot %d misses its sampled surface by %.3f yd" % [view, index, gap])
+			return false
+		var leg_delta := absf(
+			float(foot.pelvis_to_foot_yards) - float(flat.feet[index].pelvis_to_foot_yards))
+		if is_nan(leg_delta) or leg_delta > MAX_STAIR_LEG_DELTA_YARDS:
+			fail("%s stair leg %d differs from flat by %.3f yd" % [view, index, leg_delta])
+			return false
+	print("STAIR-ACCEPT %s torso_delta=%.3f bind_delta=%.3f" % [
+		view, torso_delta, torso_bind_delta])
+	return true
+
 func bone_ancestors(skeleton: Skeleton3D, bone: int) -> Array[int]:
 	var ancestors: Array[int] = []
 	var current := bone
@@ -469,7 +516,7 @@ func assert_safe_foot_state(state: Dictionary, label: String) -> bool:
 		if delta > MAX_TARGET_DELTA + 0.01:
 			fail(label + ": foot target is more than one step away: " + JSON.stringify(state))
 			return false
-	if absf(float(state.root_offset)) > MAX_PELVIS_OFFSET + 0.01:
+	if absf(float(state.root_offset)) > MAX_ROOT_OFFSET + 0.01:
 		fail(label + ": pelvis offset exceeds half a yard: " + JSON.stringify(state))
 		return false
 	print("FOOTIK-" + label + " " + JSON.stringify(state))

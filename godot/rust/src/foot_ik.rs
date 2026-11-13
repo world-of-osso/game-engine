@@ -6,7 +6,7 @@
 //! and only the difference between the two feet bends a leg.
 
 use game_engine_core::foot_ik::{
-    LegChain, LegJoints, LegRig, LegSolution, MAX_KNEE_EXTRA_BEND, MAX_PELVIS_OFFSET, is_stance,
+    LegChain, LegJoints, LegRig, LegSolution, MAX_KNEE_EXTRA_BEND, MAX_ROOT_OFFSET, is_stance,
     knee_flexion, reuses_ground, root_offset, solve_two_bone,
 };
 use glam::{Quat, Vec3};
@@ -105,9 +105,9 @@ impl FootIkState {
         // twice; this keeps the bone rotations directly writable. The caller restored the
         // sampled pose first when the animation was not rewriting it, so the joints below
         // are the authored pose, with the server position as the world anchor.
-        let model = skeleton.get_global_transform();
-        let world_from_model = model;
-        let model_from_world = model.affine_inverse();
+        let previous_offset = self.root_offset;
+        let mut world_from_model = skeleton.get_global_transform();
+        world_from_model.origin.y -= previous_offset;
         let authored = [
             leg_joints(skeleton, rig.legs[0]),
             leg_joints(skeleton, rig.legs[1]),
@@ -120,7 +120,7 @@ impl FootIkState {
         };
         let lowest = world_end(&joints[0]).y.min(world_end(&joints[1]).y);
         // Targets follow the visible surface; a foot the animation lifted stays lifted.
-        let mut targets = [Vec3::ZERO; 2];
+        let mut target_worlds = [Vec3::ZERO; 2];
         let mut deltas: [Option<f32>; 2] = [None; 2];
         let mut weights = [0.0f32; 2];
         let mut floors = [f32::NAN; 2];
@@ -176,22 +176,24 @@ impl FootIkState {
             if enabled && planted {
                 deltas[index] = Some(smoothed - foot.y);
             }
-            let model_point = model_from_world * Vector3::new(foot.x, smoothed, foot.z);
-            targets[index] = Vec3::new(model_point.x, model_point.y, model_point.z);
+            target_worlds[index] = Vec3::new(foot.x, smoothed, foot.z);
         }
-        // One visual offset for both legs: the lower foot's delta, capped below one yard.
-        // With both feet on one tread the legs keep the animated pose; on two treads only
-        // their difference bends a leg.
-        let wanted_offset = root_offset(deltas, MAX_PELVIS_OFFSET);
+        let wanted_offset = root_offset(deltas, MAX_ROOT_OFFSET);
         self.root_offset += (wanted_offset - self.root_offset) * smoothing(delta, BLEND_SMOOTHING);
-        let offset = self
-            .root_offset
-            .clamp(-MAX_PELVIS_OFFSET, MAX_PELVIS_OFFSET);
-        // The pelvis carries the whole body: raising or lowering it is the visual root
-        // offset, and the leg joints move with it. The target keeps its place on the
-        // surface, so hip and foot rise together and the leg pose is unchanged; only the
-        // difference between the two feet remains to solve.
-        offset_pelvis(skeleton, rig.pelvis, offset, model_from_world_scale);
+        let offset = self.root_offset.clamp(-MAX_ROOT_OFFSET, MAX_ROOT_OFFSET);
+        self.root_offset = offset;
+        let offset_delta = offset - previous_offset;
+        if offset_delta != 0.0 {
+            offset_skeleton(skeleton, offset_delta);
+        }
+        let mut solved_world_from_model = world_from_model;
+        solved_world_from_model.origin.y += offset;
+        let solved_model_from_world = solved_world_from_model.affine_inverse();
+        let world_end_solved = |joints: &LegJoints| {
+            let end = joints.end;
+            let origin = solved_world_from_model * Vector3::new(end.x, end.y, end.z);
+            Vec3::new(origin.x, origin.y, origin.z)
+        };
         joints = [
             leg_joints(skeleton, rig.legs[0]),
             leg_joints(skeleton, rig.legs[1]),
@@ -202,7 +204,10 @@ impl FootIkState {
             animated: [world_end(&authored[0]).y, world_end(&authored[1]).y],
             floors,
             root_offset: offset,
-            solved: [world_end(&joints[0]).y, world_end(&joints[1]).y],
+            solved: [
+                world_end_solved(&joints[0]).y,
+                world_end_solved(&joints[1]).y,
+            ],
             knee_bend: [
                 knee_flexion(authored[0], LegSolution::identity(authored[0])),
                 knee_flexion(authored[1], LegSolution::identity(authored[1])),
@@ -213,9 +218,7 @@ impl FootIkState {
             ],
         };
         for index in 0..2 {
-            let target = world_from_model
-                * Vector3::new(targets[index].x, targets[index].y, targets[index].z);
-            snapshot.targets[index] = target.y;
+            snapshot.targets[index] = target_worlds[index].y;
         }
         self.last = snapshot;
         if weights[0] <= 0.001 && weights[1] <= 0.001 {
@@ -225,9 +228,13 @@ impl FootIkState {
             if weights[index] <= 0.001 {
                 continue;
             }
+            let target_world = target_worlds[index];
+            let target_model = solved_model_from_world
+                * Vector3::new(target_world.x, target_world.y, target_world.z);
+            let target = Vec3::new(target_model.x, target_model.y, target_model.z);
             let solution = solve_two_bone(
                 joints[index],
-                targets[index],
+                target,
                 joints[index].lower,
                 weights[index],
                 MAX_KNEE_EXTRA_BEND,
@@ -239,8 +246,8 @@ impl FootIkState {
                 solution.lower_rotation,
                 weights[index],
             );
-            let foot =
-                world_from_model * Vector3::new(solution.end.x, solution.end.y, solution.end.z);
+            let foot = solved_world_from_model
+                * Vector3::new(solution.end.x, solution.end.y, solution.end.z);
             self.last.solved[index] = foot.y;
             self.last.knee_bend[index] = knee_flexion(joints[index], solution);
         }
@@ -308,20 +315,11 @@ fn leg_joints(skeleton: &Gd<Skeleton3D>, leg: LegChain) -> LegJoints {
     }
 }
 
-/// Raises or lowers the pelvis, and with it every bone the body hangs from, by `offset`
-/// yards along world up. This is the visual root offset: the unit node, its collision and
-/// the server position stay where they are.
-fn offset_pelvis(skeleton: &mut Gd<Skeleton3D>, pelvis: usize, offset: f32, scale: f32) {
-    let parent = skeleton.get_bone_parent(pelvis as i32);
-    if parent < 0 {
-        return;
-    }
-    let parent_global = skeleton.get_bone_global_pose(parent);
-    let local =
-        parent_global.affine_inverse().basis * Vector3::new(0.0, offset / scale.max(1e-4), 0.0);
-    let mut position = skeleton.get_bone_pose_position(pelvis as i32);
-    position += local;
-    skeleton.set_bone_pose_position(pelvis as i32, position);
+/// Moves the visible skeleton along world up without changing the unit's position.
+fn offset_skeleton(skeleton: &mut Gd<Skeleton3D>, offset: f32) {
+    let mut position = skeleton.get_global_position();
+    position.y += offset;
+    skeleton.set_global_position(position);
 }
 
 /// Writes the solved world rotations as local bone poses, blended by `weight`.
