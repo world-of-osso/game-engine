@@ -957,6 +957,8 @@ pub struct WowAnimationPlayer {
     velocity: momentum::VelocityTracker,
     /// The two foot chains found from attachment points 47/48, for client-side foot IK.
     leg_rig: Option<game_engine_core::foot_ik::LegRig>,
+    /// The M2 Head key bone, for pose diagnostics and body measurements.
+    head_bone: Option<usize>,
     /// Attachment participation and the participation epoch it was read at.
     participation: std::cell::Cell<Option<(u64, bool)>>,
     /// The pose last written to each bone; an unchanged component is not written again.
@@ -983,6 +985,7 @@ impl INode for WowAnimationPlayer {
             bounds_sequence: None,
             velocity: Default::default(),
             leg_rig: None,
+            head_bone: None,
             participation: std::cell::Cell::new(None),
             written: Vec::new(),
             pose_writes: 0,
@@ -1067,6 +1070,7 @@ impl WowAnimationPlayer {
             bounds_sequence: None,
             velocity: Default::default(),
             leg_rig: detect_leg_rig(model),
+            head_bone: momentum::key_bone(model, momentum::HEAD),
             participation: std::cell::Cell::new(None),
             written: Vec::new(),
             pose_writes: 0,
@@ -1104,6 +1108,10 @@ impl WowAnimationPlayer {
     /// The leg chains foot IK can solve, when the model defines both feet.
     pub(crate) fn leg_rig(&self) -> Option<game_engine_core::foot_ik::LegRig> {
         self.leg_rig
+    }
+
+    pub(crate) fn head_bone(&self) -> Option<usize> {
+        self.head_bone
     }
 
     /// Kick the momentum sway with the skeleton's horizontal velocity change since the

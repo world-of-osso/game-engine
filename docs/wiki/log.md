@@ -1,6 +1,9 @@
 ## Forever target elite classification — 2026-11-13
 
 VERIFIED: Nov12 commit `a82f0fb70` added Retail classification art to Forever's portraitless FlareUI target. Alive/dead native captures show a fixed misaligned dragon; 1,429 dragon-modified text pixels appear only in the dead capture. The restored suffix-only behavior yields0 such pixels and keeps Modern's Retail portrait anchor byte-identical. Targeted model tests pass4/4; offline fixture, source references and crops are in `/syncthing/AgentShared/2026-11-13/target-elite/`. See [[rare-vignettes-and-classification]].
+## Dazar'alor stair foot IK correction — 2026-11-13
+
+VERIFIED: Whole-skeleton root offsets remove the 0.389 yd pelvis-to-head stretch; the reported stair foot gap falls from 0.126 yd / 12.8 px to 0.051 yd / at most 5.2 px. The offline stair/flat fixture, prior fold regression, 12 core tests and 7 Godot tests pass. The reported stair point is WMO-supported, but its placement ID is unresolved; evidence is under `/syncthing/AgentShared/2026-11-13/stairs-feet/`. See [[godot-stormwind-fps#dazaralor-stair-foot-ik-and-body-proportions-2026-11-13]].
 
 ## Forever inset-frame border layering — 2026-11-13
 
