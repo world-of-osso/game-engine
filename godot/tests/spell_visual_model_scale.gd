@@ -126,10 +126,6 @@ func capture_case(case: Dictionary) -> Dictionary:
 		if effect_bounds.size.y <= 0.0:
 			fail("%s effect model has invalid authored bounds" % case.name)
 			return {}
-		if frame == 0:
-			effect_image = root.get_texture().get_image()
-			if not save_image(case.name + "-effect-0.1.png", effect_image):
-				return {}
 		if frame == 4:
 			effect_image = root.get_texture().get_image()
 			if not save_image(case.name + "-effect-0.5.png", effect_image):
