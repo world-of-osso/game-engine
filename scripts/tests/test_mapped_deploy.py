@@ -23,12 +23,17 @@ class MappedDeployTest(unittest.TestCase):
             old_pack = 'a' * 64
             new_pack = 'b' * 64
             index_hash = 'c' * 64
-            manifest = {'files': [{'path': 'asset', 'size': 1, 'sha256': 'd' * 64,
-                                   'chunks': [{'pack': old_pack}, {'pack': new_pack}]}]}
+            # Real shapes: the file manifest has no chunk refs; the pack index carries them.
+            manifest = {'files': [{'path': 'asset', 'size': 1, 'sha256': 'd' * 64}]}
+            pack_index = {'version': 2, 'format_version': 1,
+                          'files': [{'path': 'asset', 'size': 1, 'sha256': 'd' * 64,
+                                     'chunks': [{'pack': old_pack}, {'pack': new_pack}]}]}
             (output / 'manifest.json').write_text('{}')
             (pack_cache / 'manifest-v2.json').write_text('{}')
             (pack_cache / 'manifest-v3.json').write_text(json.dumps({'index': {'sha256': index_hash}}))
-            (pack_cache / 'indexes' / f'{index_hash}.json.gz').write_bytes(b'index')
+            import gzip
+            (pack_cache / 'indexes' / f'{index_hash}.json.gz').write_bytes(
+                gzip.compress(json.dumps(pack_index).encode()))
             calls = root / 'calls.jsonl'
             rclone = root / 'rclone'
             rclone.write_text(f'''#!/usr/bin/env python3
