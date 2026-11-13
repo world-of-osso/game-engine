@@ -262,3 +262,15 @@ VERIFIED: Forever source-metric capture includes outgoing hit/crit/Dodge/heal an
 VERIFIED: Crit shadow was computed at spawn scale and did not follow the later pop. Commit `6a8518ceb` fixes the offset; the Forever capture asserts the 1.833 crit ratio and measures 1.85px hit / 3.34px crit shadow offsets. Before/after crit crops are in the same evidence folder.
 
 BLOCKED: no Retail combat-text raster exists on this host. UNVERIFIED: guardian-specific world-text color remains unsourced; native gravity, min-alpha and exact random placement remain source-blocked.
+
+## Unit-attached spell-model scale — 2026-11-13
+
+VERIFIED, CODE: Unit-owned kit model scale and offset now multiply by visible body-mesh height / Human male reference height `2.117911`; detached anchors without an owner body keep authored or radius-fitted scale.
+
+VERIFIED, TEST: Active Retail `12.1.5.70448` Divine Shield kit `266453` loads model `1127086`. Zandalari height `3.1011369` maps to scale `1.7570919`; Gnome height `1.5440555` maps to `0.8748557`. Both match `1.2 × body height / 2.117911`, and their scale ratio matches the measured body-height ratio `2.008436`.
+
+VERIFIED, IMAGE: The 0.5 s before/after crops show the translucent bubble around both bodies; no broken mesh seams or obvious pixel defects were visible. The close Zandalari after-frame's outer rays reach the viewport edge, so it does not prove the full outer silhouette is uncropped.
+
+VERIFIED, PIXELS: Eight 720×640 crops were enlarged to 2160×1920 with nearest-neighbour filtering; every output pixel matches its source pixel's 3×3 block. The diff report uses a `0.02` channel threshold and includes animation/background changes, not a spell-only mask.
+
+UNVERIFIED, FOREVER: The Forever Divine Shield spell chain remains unverified because the required local table sections are encrypted. Evidence: `/syncthing/AgentShared/2026-11-13/divine-shield/`. See [[spell-visuals]].

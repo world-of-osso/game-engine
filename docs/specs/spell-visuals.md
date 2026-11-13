@@ -38,10 +38,10 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 
 ## Attached model scale (2026-11-13)
 
-- [ ] Every kit model attached to a unit, including a `None`/unit-origin attachment, multiplies its authored scale and offset by the owner's visible body-mesh height divided by the Human male reference height (`2.117911` model units). The reference is
+- [x] Every kit model attached to a unit, including a `None`/unit-origin attachment, multiplies its authored scale and offset by the owner's visible body-mesh height divided by the Human male reference height (`2.117911` model units). The reference is
   `CreatureModelData.GeoBox_5 - GeoBox_2` for model FDID 1011653 in active and Forever 1.60.1.70205 exports.
-- [ ] Unit-owned kit models scale from the body height even at the root or ground attachment. Detached area-trigger anchors without a caster model keep their authored or radius-fitted scale. This rule is shared by all spell kits and is not spell-specific.
-- [ ] The native real-data fixture compares Zandalari Troll and Gnome body/effect heights and captures both results.
+- [x] Unit-owned kit models scale from the body height even at the root or ground attachment. Detached area-trigger anchors without a caster model keep their authored or radius-fitted scale. This rule is shared by all spell kits and is not spell-specific.
+- [x] The native real-data fixture asserts each scale against authored scale × visible body height / reference height, compares Zandalari Troll and Gnome ratios, and captures both. It uses active Retail spell data; Forever Divine Shield chain parity remains unverified.
 
 ## Owner attachment ordering (2026-10-10)
 
