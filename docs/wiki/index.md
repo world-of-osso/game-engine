@@ -389,7 +389,7 @@
 
 - [Native Mythic Mentor](systems/mythic-mentor.md) — native party Keys panel, authored current-reference summaries/icons, ready-query handshake, shared8h teleport clocks and both-skin private5751 proof; post-fix active-tooltip pixels blocked by local install update.
 
-- [Native Mythic Keystone UI](systems/mythic-plus.md) — Mainline Font, owned-bag slot/start, challenge tracker and completion banner; physical both-skin private proof and explicit numeric/visual boundaries.
+- [Native Mythic Keystone UI](systems/mythic-plus.md) — Mainline Font, owned-bag slot/start, challenge tracker and completion banner; physical both-skin private proof and explicit numeric/visual boundaries; Forever-only Group Finder page with private 3× capture, synthetic best clearly labeled, server score absent, and Retail geometry comparison.
 - [Native follower LFG transport](../specs/follower-dungeons.md) — authoritative205 queue/five roles, both-skin follow/combat/first-boss kill proof; source-empty loot and walked-route gates remain open.
 - [World-quest availability and native tasks](investigations/world-quest-availability.md) — authentic polygons/policy windows, available-pin/minimap navigation, source tracker and automatic settlement;239/244 admitted,5 source gaps. The3c08 controlled settlement checkpoint and new both-skin multi-area/sourceXYZ pin/expiry gate pass; eight inspected continuation PNGs and all scoped checks are recorded in the linked investigation. Measured Deathwing hazard, not zero-health spawn; ordinary-world combat/phasing remains open.
 

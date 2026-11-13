@@ -1,3 +1,11 @@
+## Forever Group Finder Mythic+ page — 2026-11-12
+
+**VERIFIED, LIVE:** The private 127.0.0.1:5997 capture shows the Forever page for throwaway level-90 `PageProof`, a current +2 keystone, two weekly affixes, one +2 season best and an absent server score.
+
+**VERIFIED, TEST FIXTURE:** The displayed season best was inserted by the debug-only seed command. It is synthetic history, not gameplay proof; the run did not change the current keystone.
+
+**VERIFIED, SOURCE GEOMETRY:** The audited Retail frame, WeeklyInfo, affix and dungeon-row layout values match the implementation; the inspected crops show no clipping or overlap in those areas. **UNVERIFIED, PIXEL DIFF:** No Retail raster capture was available for a pixel-by-pixel comparison. Evidence: `/syncthing/AgentShared/2026-11-12/mythic-plus-group-finder/`. See [[mythic-plus]].
+
 ## Friends/Who snapshot delivery — 2026-11-12
 
 VERIFIED: `NetworkBridge::connect` omitted receive registrations for `FriendsStateUpdate` and `WhoStateUpdate`; the bridge now relays both, and the real-UDP regression test passes 1/1.
