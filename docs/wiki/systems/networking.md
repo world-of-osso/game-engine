@@ -182,3 +182,4 @@ Server sends `LoadTerrain { tile_x, tile_y }` messages as player moves. Client `
 - [[terrain]] — terrain streaming (Phase 3 networking dependency)
 - [[lore-knowledge-graph]] — server-side graph authority model
 - [[replicated-unit-noops]] — empty-stage semantic no-op boundaries and suppression fixes
+- [[inworld-disconnect-reconnect]] — Windows in-world disconnect feedback, UDP timeout and recovery proof

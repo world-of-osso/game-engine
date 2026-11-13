@@ -262,3 +262,9 @@ VERIFIED: Forever source-metric capture includes outgoing hit/crit/Dodge/heal an
 VERIFIED: Crit shadow was computed at spawn scale and did not follow the later pop. Commit `6a8518ceb` fixes the offset; the Forever capture asserts the 1.833 crit ratio and measures 1.85px hit / 3.34px crit shadow offsets. Before/after crit crops are in the same evidence folder.
 
 BLOCKED: no Retail combat-text raster exists on this host. UNVERIFIED: guardian-specific world-text color remains unsourced; native gravity, min-alpha and exact random placement remain source-blocked.
+
+## In-world disconnect and reconnect — 2026-11-13
+
+VERIFIED, WINDOWS LOG: nine Bags line-of-sight errors precede Follower Dungeons and repeated Targeting account-connection errors. INFERRED, ROOT CAUSE: local cast validation was classified as a fatal session error; stale gameplay actions then targeted the stopped bridge. The fix keeps those local errors client-scoped, pauses auto-attack/follower actions while gameplay is disabled, and shows the disconnect notice during token reconnect.
+
+VERIFIED, TEST: `game-engine-session` passes42/42; the frame-error classification test passes1/1; the visual owned-UDP reconnect fixture exits0, sees no `Account session failed` lines, and recovers the selected world over a fresh link. The popup appeared10,651ms after silence (10,000ms timeout; lead-approved11,500ms bound). Full and3× captures are under `/syncthing/AgentShared/2026-11-13/disconnect/`. See [[inworld-disconnect-reconnect]].
