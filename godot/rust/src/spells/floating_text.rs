@@ -122,15 +122,18 @@ impl FloatingText {
         // per-frame distance term: the em is the same at every distance and projection
         // divides it by the distance. Close text therefore grows; far text shrinks with no
         // floor (WorldTextMinSize is the minimum *character name* size, not combat text).
-        let pixel = self.em_base * combat_text::height_scale(self.age, self.style)
-            / combat_text::TEXT_FONT_SIZE as f32;
+        let current_height_scale = combat_text::height_scale(self.age, self.style);
+        let pixel = self.em_base * current_height_scale / combat_text::TEXT_FONT_SIZE as f32;
         self.node.set_pixel_size(pixel);
         let alpha = combat_text::fade_alpha(self.age, self.style);
         let mut color = self.node.get_modulate();
         color.a = alpha;
         self.node.set_modulate(color);
         if self.shadow.is_instance_valid() {
-            self.shadow.set_position(position + self.shadow_offset);
+            // Keep the shadow with the live text height (`SystemFont_World`, `Fonts.xml:1060-1073`).
+            let shadow_scale = current_height_scale / combat_text::height_scale(0.0, self.style);
+            self.shadow
+                .set_position(position + self.shadow_offset * shadow_scale);
             self.shadow.set_pixel_size(pixel);
             let mut shadow = self.shadow.get_modulate();
             shadow.a = alpha;
