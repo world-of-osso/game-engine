@@ -1366,9 +1366,20 @@ mod tests {
             None,
             Vec::new(),
         );
-        assert_eq!(labels(&ordinary).last(), Some(&"Leave Party"));
-        assert!(labels(&ordinary).contains(&"Instance Options"));
-        assert!(labels(&ordinary).contains(&"Other Options"));
+        assert_eq!(
+            labels(&ordinary),
+            [
+                "Target Marker Icon",
+                "Set Focus",
+                "Instance Options",
+                "Convert To Raid",
+                "Dungeon Difficulty",
+                "Raid Difficulty",
+                "Other Options",
+                "Set Role",
+                "Leave Party",
+            ]
+        );
         assert_eq!(ordinary[2].kind, MenuElementKind::Title);
         assert_eq!(ordinary[4].kind, MenuElementKind::Submenu);
         assert_eq!(ordinary[6].kind, MenuElementKind::Title);
@@ -1395,7 +1406,18 @@ mod tests {
                 Some(kind),
                 Vec::new(),
             );
-            assert_eq!(labels(&instance).last(), Some(&label));
+            assert_eq!(
+                labels(&instance),
+                [
+                    "Target Marker Icon",
+                    "Set Focus",
+                    "Instance Options",
+                    "Dungeon Difficulty",
+                    "Raid Difficulty",
+                    "Other Options",
+                    label,
+                ]
+            );
             assert!(!labels(&instance).contains(&"Leave Party"));
             assert_eq!(
                 instance.last().map(|item| item.action.as_str()),
