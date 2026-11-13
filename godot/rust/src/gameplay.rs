@@ -31,7 +31,7 @@ use crate::swim::{at_swim_surface, swim_height};
 const FOOT_IK_RANGE: f32 = 45.0;
 const DIAGNOSTIC_DISABLE_LOCAL_FOOT_IK_ENV: &str = "GAME_ENGINE_DIAGNOSTIC_DISABLE_LOCAL_FOOT_IK";
 
-fn local_foot_ik_disabled_for_diagnostics() -> bool {
+fn read_local_foot_ik_diagnostic_disable() -> bool {
     static DISABLED: OnceLock<bool> = OnceLock::new();
     *DISABLED.get_or_init(|| std::env::var_os(DIAGNOSTIC_DISABLE_LOCAL_FOOT_IK_ENV).is_some())
 }
@@ -846,7 +846,7 @@ impl crate::GameClient {
             && !self.player_movement.swimming
             && !self.player_movement.flying
             && !self.death_flow.is_dead()
-            && !local_foot_ik_disabled_for_diagnostics();
+            && !read_local_foot_ik_diagnostic_disable();
         let camera = self
             .world_camera
             .position()
