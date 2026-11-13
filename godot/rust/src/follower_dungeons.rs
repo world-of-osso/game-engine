@@ -4,7 +4,7 @@ use game_engine_core::input_bindings_data::InputAction;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::follower_dungeons::{Action, View, follower_screen};
 use godot::prelude::*;
-use shared::protocol::{LfgStateUpdate, QueryFollowerDungeons, QueryLfgStatus};
+use shared::protocol::{ChallengeRequest, LfgStateUpdate, QueryFollowerDungeons, QueryLfgStatus};
 
 #[derive(Default)]
 pub(crate) struct FollowerDungeonUi {
@@ -98,6 +98,9 @@ impl GameClient {
                         self.toggle_pvp()?;
                     }
                 }
+                Some(Action::MythicPlus) => self
+                    .account
+                    .send_challenge_request(ChallengeRequest::Query)?,
                 None => {}
             }
         }
@@ -119,6 +122,8 @@ impl GameClient {
     fn sync_follower_dungeons(&mut self) -> Result<(), String> {
         let player_level = self.player_level();
         self.follower_dungeons.view.player_level = player_level;
+        self.follower_dungeons.view.challenge = self.account.challenge.clone();
+        self.follower_dungeons.view.mythic_plus = self.account.mythic_plus_page.clone();
         let scale = self.effective_ui_scale();
         let size = self
             .base()

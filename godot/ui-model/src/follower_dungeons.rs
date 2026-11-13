@@ -1,11 +1,28 @@
 //! Retail Mainline PVEFrame / LFDQueueFrame follower mode.
 //! Source: Blizzard_GroupFinder/Mainline/{PVEFrame,LFDFrame,LFGFrame}.xml/.lua.
 pub use crate::follower_dungeons_component::{FOLLOWER_LIST, ROW_HEIGHT};
-use shared::protocol::{FollowerDungeons, GroupRoleSnapshot, LfgStateUpdate, QueueForLfg};
-use ui_toolkit::{screen::SharedContext, widget_def::Element};
+use shared::protocol::{
+    ChallengeSnapshot, FollowerDungeons, GroupRoleSnapshot, LfgStateUpdate, MythicPlusPageSnapshot,
+    QueueForLfg,
+};
+use ui_toolkit::{
+    atlas::{ActiveSkin, thread_skin},
+    screen::SharedContext,
+    widget_def::Element,
+};
 
-/// PVEFrame.lua GroupFinderFrameButton_SetEnabled: disabled category icon/ring gray.
-pub fn apply_follower_postsetup(registry: &mut ui_toolkit::registry::FrameRegistry) {
+/// Retail `PVEFrame.lua` opens `ChallengesFrame` at the character level cap.
+pub const RETAIL_MAX_PLAYER_LEVEL: u16 = 90;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GroupFinderPage {
+    #[default]
+    Finder,
+    MythicPlus,
+}
+
+/// Apply native layering and Retail's disabled-state icon desaturation.
+pub fn apply_follower_postsetup(registry: &mut ui_toolkit::registry::FrameRegistry, view: &View) {
     use ui_toolkit::frame::WidgetData;
     apply_follower_background_layers(registry);
     apply_follower_tab_layers(registry);
@@ -17,6 +34,20 @@ pub fn apply_follower_postsetup(registry: &mut ui_toolkit::registry::FrameRegist
                 && let Some(WidgetData::Texture(texture)) = &mut frame.widget_data
             {
                 texture.desaturated = true;
+            }
+        }
+    }
+    if let Some(snapshot) = &view.mythic_plus {
+        for (index, dungeon) in snapshot.dungeons.iter().enumerate() {
+            let name = format!("ChallengesDungeonIcon{}Icon", index + 1);
+            let Some(id) = registry.get_by_name(&name) else {
+                continue;
+            };
+            let Some(frame) = registry.get_mut(id) else {
+                continue;
+            };
+            if let Some(WidgetData::Texture(texture)) = &mut frame.widget_data {
+                texture.desaturated = dungeon.best.is_none();
             }
         }
     }
@@ -64,6 +95,7 @@ fn apply_follower_background_layers(registry: &mut ui_toolkit::registry::FrameRe
 pub enum Action {
     Queue(QueueForLfg),
     Pvp,
+    MythicPlus,
 }
 
 pub fn localize_error(error: &str) -> String {
@@ -80,6 +112,9 @@ pub fn localize_error(error: &str) -> String {
 pub struct View {
     pub visible: bool,
     pub viewport: [f32; 2],
+    pub page: GroupFinderPage,
+    pub challenge: ChallengeSnapshot,
+    pub mythic_plus: Option<MythicPlusPageSnapshot>,
     pub catalog: Option<FollowerDungeons>,
     pub player_level: Option<u16>,
     pub role: GroupRoleSnapshot,
@@ -97,6 +132,9 @@ impl Default for View {
         Self {
             visible: false,
             viewport: [1280.0, 720.0],
+            page: GroupFinderPage::Finder,
+            challenge: ChallengeSnapshot::default(),
+            mythic_plus: None,
             catalog: None,
             player_level: None,
             role: GroupRoleSnapshot::Damage,
@@ -115,6 +153,17 @@ impl View {
             self.visible = false;
             return Some(Action::Pvp);
         }
+        if action == "follower:main" {
+            self.page = GroupFinderPage::Finder;
+            return None;
+        }
+        if action == "follower:mythic-plus" {
+            if self.can_open_mythic_plus() {
+                self.page = GroupFinderPage::MythicPlus;
+                return Some(Action::MythicPlus);
+            }
+            return None;
+        }
         if self.update_window_controls(action) || self.pending || self.matched() {
             return None;
         }
@@ -132,6 +181,13 @@ impl View {
             dungeon_ids: vec![dungeon],
         }))
     }
+    pub(crate) fn can_open_mythic_plus(&self) -> bool {
+        thread_skin() == ActiveSkin::Forever
+            && self
+                .player_level
+                .is_some_and(|level| level >= RETAIL_MAX_PLAYER_LEVEL)
+    }
+
     fn update_window_controls(&mut self, action: &str) -> bool {
         match action {
             "follower:close" => self.visible = false,

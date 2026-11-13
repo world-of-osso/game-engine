@@ -51,6 +51,7 @@ impl GameClient {
             self.challenge_ui.mentor.free();
             self.challenge_ui = ChallengeUi::default();
             self.account.challenge = Default::default();
+            self.account.mythic_plus_page = None;
             return Ok(());
         }
         self.update_mythic_mentor()?;
