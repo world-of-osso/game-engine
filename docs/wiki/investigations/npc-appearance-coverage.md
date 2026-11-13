@@ -18,6 +18,16 @@ The old importer limited coverage to selected maps. `import_npc_appearance.py --
 
 Receipt census must include authored armor **and server virtual items**. The initial body/choice/armor graph missed Lucifron's weapon texture147868. The separate virtual-equipment pass joins exact `(ItemID, AppearanceModID)` through ItemModifiedAppearance and ItemAppearance, matching server selection; unresolved source items remain recorded, never invented.
 
+## Follower shapeshift form display roots (verified: 2026-11-13)
+
+VERIFIED, local active DB2/cache inventory: `SpellShapeshiftForm.csv` has 33 nonzero form rows and 27 distinct display IDs. The current `npc_appearance.sqlite` covers 6 rows (5 distinct IDs), leaving 27 form rows (22 distinct IDs) without coverage. Every distinct form display exists in active `CreatureDisplayInfo.csv` and `creature_display.sqlite`; every one has `ExtendedDisplayInfoID=0`. Missing IDs: 892, 2281, 16031, 26942, 38633, 55287, 64560, 66094, 93949, 114682, 114683, 114684, 114685, 115602, 115603, 115604, 115605, 115606, 115607, 115608, 124522, 139376.
+
+INFERRED, follower scope: every follower shapeshift display comes from this table because the server loads `spell_shapeshift_form` and resolves a `MOD_SHAPESHIFT` aura's `EffectMiscValue_0` through its form ID. This table is a complete form-display superset, not a per-spec reachability map; the exact mapping of the invisible display115607 unit to a follower spec remains unverified.
+
+VERIFIED, importer fix: `import_npc_appearance.py --world-db` now unions every nonzero form display with the world-spawn roots and reports source-absent form IDs separately. It does not substitute displays. `LocalFormDisplayCoverageTests.test_world_import_covers_every_shapeshift_form_display` reads the local form table and verifies coverage output for all 27 distinct displays; the synthetic world-root test also checks Moonkin115607 and Ghost Wolf55287. These tests prove importer selection and ordinary-display coverage, not native rendering.
+
+VERIFIED, SCOPE: no canonical `data/` cache was modified. UNVERIFIED, RUNTIME: native visual construction with the generated private cache, including the prior115607 failure, remains unproved.
+
 ## Ordinary geoset resolution
 
 `CreatureModelData.CreatureGeosetDataID !=0` declares an ordinary display-selection model. CDI `GeosetIndex` is zero-based while M2 groups begin at100: selected mesh ID is `(index +1)*100 +value`. Preserve base0; disable unselected groups1–8, select explicitly named higher groups and leave unrelated higher groups unchanged. Apply only to this model's batches before attaching armor/virtual items. Ordinary displays still have no fabricated race/sex/class/body profile; missing coverage errors remain strict.
@@ -42,7 +52,8 @@ Unknown-parent encrypted Geoset records127642/127643 remain unassignable. This w
 
 ## Sources
 
-- [NPC rendering contract](../../specs/npc-appearance.md) and [importer](../../specs/npc-appearance-importer.md).
+- [NPC rendering contract](../../specs/npc-appearance.md) and [importer](../../specs/npc-appearance-importer.md) — form-root selection is specified by the importer contract.
+- [Server shapeshift table loader](../../../../game-server/crates/server-combat/src/auras/shapeshift.rs) — loads `spell_shapeshift_form` and maps `MOD_SHAPESHIFT` effects to their display IDs.
 - `godot/core/src/game/creatures/{creature_display_cache,creature_display_data,npc_appearance_data}.rs` and `godot/rust/src/{world_models,assets/creature}.rs` — actual reader/selection boundaries.
 - Local `~/Repos/wow.export/src/js/db/caches/DBCreatures.js:25–63`, `modules/tab_models.js:663–676` — CMD gate, one-based group mapping and ordinary selection. `~/Repos/solarityclient/crates/rendering/src/model/character_component/geoset.rs:64–89` — source group1–8 selection boundary.
 - [Server content contract](../../../../game-server/docs/specs/retail-world-content.md) — modelid/weight/trigger selection and native object scale; TrinityCore a352b1fa ObjectMgr::ChooseDisplayId preserves the selected CreatureModel's display and scale.
@@ -52,3 +63,4 @@ Unknown-parent encrypted Geoset records127642/127643 remain unassignable. This w
 - [[character-rendering]] — character customization stays separate from ordinary model variants.
 - [[offline-asset-closure]] — source authentication is distinct from native rendering and full closure.
 - [[m2-product-shadowing]] — per-product/build asset identities and owner aliases.
+- [[follower-dungeons]] — player-class follower forms and reconnect lifecycle.

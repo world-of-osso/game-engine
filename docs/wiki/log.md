@@ -1,3 +1,11 @@
+## Follower shapeshift model coverage — 2026-11-13
+
+VERIFIED, LOCAL DATA: 33 `SpellShapeshiftForm` rows map to 27 distinct display IDs; 22 IDs lack appearance coverage despite existing in active `CreatureDisplayInfo.csv` and `creature_display.sqlite`. All are ordinary displays with `ExtendedDisplayInfoID=0`.
+
+VERIFIED, IMPORTER: commit `6a4c2d38a1436f7f07d6eb27bb9779de1f9124b6` makes `--world-db` select every nonzero form display and adds a local-data test that verifies coverage output for all 27 IDs. The targeted importer suite passes 15 tests with 3 skipped.
+
+VERIFIED, SCOPE: no canonical cache write occurred. UNVERIFIED, RUNTIME: native model construction with a private rebuilt cache remains pending. See [[npc-appearance-coverage]] and [the importer contract](../specs/npc-appearance-importer.md).
+
 ## Forever inset-frame border layering — 2026-11-13
 
 VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, SCOPE: The inset correction did not change the outer metal frame. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.
