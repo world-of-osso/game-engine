@@ -369,7 +369,13 @@ mod tests {
             fdid: Some(fdid),
             path: None,
         };
-        super::super::assets::read_placement(&resolver, &data_root, &placement).unwrap()
+        super::super::assets::read_placement(
+            &resolver,
+            &data_root,
+            &placement,
+            game_engine_core::asset_product::AssetProduct::Retail,
+        )
+        .unwrap()
     }
 
     fn light_of(asset: &NativeWmoAsset, index: u16) -> (WmoDoodad, DoodadLight) {

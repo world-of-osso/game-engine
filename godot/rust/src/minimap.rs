@@ -11,12 +11,15 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
 
-use game_engine_core::asset_loader::{AssetLoader, Priority};
 use game_engine_core::input_bindings_data::InputAction;
 use game_engine_core::minimap_data::{
     AreaCatalog, FACTION_GROUP_ALLIANCE, FACTION_GROUP_HORDE, MinimapView, TileImage, TileKey,
     VignetteRow, ZonePvp, compose, parse_race_faction_groups, parse_vignettes, sample, tile_path,
     tint_quest_areas, zoom_in, zoom_out,
+};
+use game_engine_core::{
+    asset_loader::{AssetLoader, Priority},
+    asset_product::{AssetProduct, AssetTexture},
 };
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::calendar_data::ACTION_TOGGLE as ACTION_TOGGLE_CALENDAR;
@@ -61,15 +64,15 @@ pub(crate) struct Minimap {
     catalogs: BackgroundLoad<Result<Catalogs, String>>,
     resolver: Option<CascListfileResolver>,
     /// Tiles extracted and decoded on a worker; the composite shows each once it arrives.
-    tile_loader: AssetLoader<(String, TileKey), Option<Tile>>,
-    /// Decoded tiles by map directory and key; None where the install has no tile.
-    tiles: HashMap<(String, TileKey), Option<Tile>>,
+    tile_loader: AssetLoader<(String, AssetProduct, TileKey), Option<Tile>>,
+    /// Decoded tiles by map directory, product and key; None where the install has no tile.
+    tiles: HashMap<(String, AssetProduct, TileKey), Option<Tile>>,
     /// A tile arrived since the composite was drawn.
     tiles_arrived: bool,
     /// Whether each chrome texture FDID is on disk.
     chrome: HashMap<u32, bool>,
-    /// Map and view of the current composite, and its pixels.
-    drawn: Option<(String, MinimapView, Vec<u8>)>,
+    /// Map, product, view and pixels of the current composite.
+    drawn: Option<(String, AssetProduct, MinimapView, Vec<u8>)>,
     /// Quest objective areas (engine `(x, z)` polygons) tinted into the composite, and
     /// the pixels they cover.
     quest_areas: (Vec<Vec<[f32; 2]>>, usize),
@@ -109,7 +112,9 @@ impl Minimap {
             tile_loader: AssetLoader::new(
                 "minimap-tiles",
                 1,
-                move |(map, key): &(String, TileKey)| load_tile(&resolver, &tile_root, map, *key),
+                move |(map, product, key): &(String, AssetProduct, TileKey)| {
+                    load_tile(&resolver, &tile_root, map, *product, *key)
+                },
             ),
             tiles: HashMap::new(),
             tiles_arrived: false,
@@ -165,10 +170,15 @@ impl Minimap {
 
     /// Request the tiles of `keys` on `map`, and keep those that arrived; a tile that
     /// failed to decode is reported and stays empty.
-    fn receive_tiles(&mut self, map: &str, keys: impl IntoIterator<Item = TileKey>) {
+    fn receive_tiles(
+        &mut self,
+        map: &str,
+        product: AssetProduct,
+        keys: impl IntoIterator<Item = TileKey>,
+    ) {
         for key in keys {
             self.tile_loader
-                .request((map.to_owned(), key), Priority::Now);
+                .request((map.to_owned(), product, key), Priority::Now);
         }
         for (slot, tile) in self.tile_loader.poll() {
             let tile = tile.unwrap_or_else(|error| {
@@ -180,8 +190,8 @@ impl Minimap {
         }
     }
 
-    fn tile(&self, map: &str, key: TileKey) -> Option<&Tile> {
-        self.tiles.get(&(map.to_owned(), key))?.as_ref()
+    fn tile(&self, map: &str, product: AssetProduct, key: TileKey) -> Option<&Tile> {
+        self.tiles.get(&(map.to_owned(), product, key))?.as_ref()
     }
 
     /// Copy chrome textures out of local CASC; a missing one is reported, not fatal.
@@ -211,12 +221,26 @@ impl Minimap {
     }
 }
 
+/// Cache and read the minimap BLP from the map's product namespace.
+fn read_minimap_tile_texture(
+    data_root: &std::path::Path,
+    product: AssetProduct,
+    fdid: u32,
+) -> Result<Vec<u8>, String> {
+    let address =
+        crate::assets::creature::cache_wmo_texture(data_root, AssetTexture { product, fdid })?;
+    let path = address.dir.join(format!("{fdid}.blp"));
+    std::fs::read(&path)
+        .map_err(|error| format!("Minimap tile FDID {fdid} {}: {error}", path.display()))
+}
+
 /// Worker: tile `key` of `map` out of local CASC, decoded; `None` for an ocean or
 /// unlisted tile.
 fn load_tile(
     resolver: &CascListfileResolver,
     data_root: &std::path::Path,
     map: &str,
+    product: AssetProduct,
     key: TileKey,
 ) -> Result<Option<Tile>, String> {
     let path = tile_path(map, key);
@@ -236,13 +260,8 @@ fn load_tile(
     let Some(fdid) = fdid else {
         return Ok(None);
     };
-    let cache = data_root.join("textures").join(format!("{fdid}.blp"));
-    let Some(file) = resolver.ensure_cached(fdid, &cache)? else {
-        return Ok(None);
-    };
-    let rgba = std::fs::read(&file)
-        .map_err(|error| error.to_string())
-        .and_then(|bytes| game_engine_core::blp::decode_rgba(&bytes))
+    let bytes = read_minimap_tile_texture(data_root, product, fdid)?;
+    let rgba = game_engine_core::blp::decode_rgba(&bytes)
         .map_err(|error| format!("Minimap tile {path} (FDID {fdid}): {error}"))?;
     Ok(Some(Tile {
         fdid,
@@ -272,21 +291,93 @@ fn load_catalogs(data_root: &std::path::Path) -> Result<Catalogs, String> {
 }
 
 #[cfg(test)]
-mod zephras_tests {
+mod tests {
     use super::*;
+    use md5::Md5;
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+
+    #[test]
+    fn forever_minimap_tiles_read_scoped_bytes_while_retail_reads_flat_bytes() {
+        let product = AssetProduct::Forever;
+        let build_key = "cccccccccccccccccccccccccccccccc";
+        let cases = [
+            (
+                7_199_013,
+                b"Retail minimap tile A".as_slice(),
+                b"Forever minimap tile A".as_slice(),
+            ),
+            (
+                7_199_015,
+                b"Retail minimap tile B".as_slice(),
+                b"Forever minimap tile B".as_slice(),
+            ),
+        ];
+        let data_root = std::env::temp_dir().join(format!(
+            "minimap-product-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        for (fdid, flat_bytes, scoped_bytes) in cases {
+            let flat_path = data_root.join(format!("textures/{fdid}.blp"));
+            let scoped_path = data_root.join(format!(
+                "products/{}/{build_key}/textures/{fdid}.blp",
+                product.as_str(),
+            ));
+            std::fs::create_dir_all(flat_path.parent().unwrap()).unwrap();
+            std::fs::create_dir_all(scoped_path.parent().unwrap()).unwrap();
+            std::fs::write(flat_path, flat_bytes).unwrap();
+            std::fs::write(scoped_path, scoped_bytes).unwrap();
+        }
+
+        let receipts: Vec<_> = cases
+            .iter()
+            .map(|(fdid, _, scoped_bytes)| {
+                json!({
+                    "product": product.as_str(),
+                    "build": "synthetic",
+                    "build_key": build_key,
+                    "fdid": fdid,
+                    "kind": "blp",
+                    "path": format!("products/{}/{build_key}/textures/{fdid}.blp", product.as_str()),
+                    "bytes": scoped_bytes.len(),
+                    "sha256": format!("{:x}", Sha256::digest(scoped_bytes)),
+                    "content_key": format!("{:x}", Md5::digest(scoped_bytes)),
+                })
+            })
+            .collect();
+        std::fs::create_dir_all(data_root.join("cache")).unwrap();
+        std::fs::write(
+            data_root.join("cache/model-asset-index.json"),
+            json!({"version": 1, "assets": receipts}).to_string(),
+        )
+        .unwrap();
+
+        for (fdid, flat_bytes, scoped_bytes) in cases {
+            let retail = read_minimap_tile_texture(&data_root, AssetProduct::Retail, fdid).unwrap();
+            let forever = read_minimap_tile_texture(&data_root, product, fdid).unwrap();
+
+            assert_eq!(retail.as_slice(), flat_bytes);
+            assert_eq!(forever.as_slice(), scoped_bytes);
+        }
+        std::fs::remove_dir_all(data_root).unwrap();
+    }
 
     #[test]
     fn zephras_authored_minimap_tile_decodes_without_a_listfile_name() {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
         let resolver = crate::assets::creature::local_resolver(&root);
-        let tile = load_tile(&resolver, &root, "2991", (28, 24))
+        let tile = load_tile(&resolver, &root, "2991", AssetProduct::Forever, (28, 24))
             .expect("local authored tile must decode")
             .expect("Zephras WDT names the minimap by FDID, not listfile path");
         assert_eq!(tile.fdid, 7199025);
         assert_eq!((tile.image.width, tile.image.height), (512, 512));
         assert!(tile.image.pixels.chunks_exact(4).any(|pixel| pixel[0] > 20));
         assert!(
-            load_tile(&resolver, &root, "2991", (0, 0))
+            load_tile(&resolver, &root, "2991", AssetProduct::Forever, (0, 0))
                 .unwrap()
                 .is_none()
         );
@@ -628,13 +719,15 @@ impl GameClient {
     /// Recomposite when the player moved half a composite pixel, zoomed, or changed map.
     fn minimap_composite(&mut self, position: [f32; 2]) -> Option<(u32, Vec<u8>)> {
         let map = self.terrain.map_name()?.to_owned();
+        let product = self.terrain.map_wdt.as_ref()?.source_product;
         let view = self.minimap.view(position);
-        self.minimap.receive_tiles(&map, view.tiles());
+        self.minimap.receive_tiles(&map, product, view.tiles());
         let pixel_yards = view.diameter / COMPOSITE_PX as f32;
         let areas = self.minimap_quest_areas();
-        if let Some((drawn_map, drawn, _)) = &self.minimap.drawn
+        if let Some((drawn_map, drawn_product, drawn, _)) = &self.minimap.drawn
             && !self.minimap.tiles_arrived
             && *drawn_map == map
+            && *drawn_product == product
             && self.minimap.quest_areas.0 == areas
             && self.minimap.drawn_selection == self.quests.ui.super_tracked
             && drawn.rotation == view.rotation
@@ -648,7 +741,7 @@ impl GameClient {
         let _span = crate::profile::span(|| "minimap.compose".to_owned());
         let minimap = &self.minimap;
         let mut pixels = compose(&view, COMPOSITE_PX, |key| {
-            minimap.tile(&map, key).map(|tile| &tile.image)
+            minimap.tile(&map, product, key).map(|tile| &tile.image)
         });
         let art = self.quests.minimap_blob_art.as_ref()?;
         let selected = self.minimap_selected_areas();
@@ -661,7 +754,7 @@ impl GameClient {
             + tint_quest_areas(&view, COMPOSITE_PX, &mut pixels, &selected, art, true);
         self.minimap.drawn_selection = self.quests.ui.super_tracked;
         self.minimap.quest_areas = (areas, tinted);
-        self.minimap.drawn = Some((map, view, pixels.clone()));
+        self.minimap.drawn = Some((map, product, view, pixels.clone()));
         Some((COMPOSITE_PX, pixels))
     }
 
@@ -894,7 +987,7 @@ impl GameClient {
     /// RGBA of the current composite at map UV `(u, v)` (0..1), for rendered-pixel checks.
     #[func]
     fn minimap_composite_pixel(&self, u: f32, v: f32) -> PackedInt32Array {
-        let Some((_, _, pixels)) = &self.minimap.drawn else {
+        let Some((_, _, _, pixels)) = &self.minimap.drawn else {
             return PackedInt32Array::new();
         };
         let last = COMPOSITE_PX - 1;
@@ -908,7 +1001,7 @@ impl GameClient {
 impl GameClient {
     /// The composite's map, view and tile under the player, and both their centre colours.
     fn describe_minimap_composite(&self, result: &mut VarDictionary) {
-        let Some((map, view, pixels)) = &self.minimap.drawn else {
+        let Some((map, product, view, pixels)) = &self.minimap.drawn else {
             return;
         };
         result.set("map", map.as_str());
@@ -920,7 +1013,7 @@ impl GameClient {
         let tiles = view.tiles();
         let loaded = tiles
             .iter()
-            .filter(|key| self.minimap.tile(map, **key).is_some());
+            .filter(|key| self.minimap.tile(map, *product, **key).is_some());
         result.set("tiles_loaded", loaded.count() as i64);
         result.set("tiles", tiles.len() as i64);
         let Some((key, uv)) = view.tile_uv(view.center) else {
@@ -929,14 +1022,14 @@ impl GameClient {
         result.set("tile", Vector2i::new(key.0 as i32, key.1 as i32));
         result.set("tile_path", tile_path(map, key).as_str());
         result.set("tile_uv", Vector2::new(uv[0], uv[1]));
-        if let Some(tile) = self.minimap.tile(map, key) {
+        if let Some(tile) = self.minimap.tile(map, *product, key) {
             result.set("tile_fdid", i64::from(tile.fdid));
         }
         // The tile texel under the centre composite pixel, sampled directly.
         let half = COMPOSITE_PX / 2;
         let texel = view
             .tile_uv(view.pixel_position(half, half, COMPOSITE_PX))
-            .and_then(|(key, uv)| Some(sample(&self.minimap.tile(map, key)?.image, uv)));
+            .and_then(|(key, uv)| Some(sample(&self.minimap.tile(map, *product, key)?.image, uv)));
         if let Some(texel) = texel {
             result.set("tile_texel", &rgba_array(&texel));
         }

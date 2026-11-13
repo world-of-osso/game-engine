@@ -106,10 +106,10 @@ pub(crate) struct NativeTerrainAssets {
     surface_catalog: OnceLock<Result<SurfaceCatalog, String>>,
     liquids: OnceLock<Result<MapLiquidCatalog, String>>,
     maps: OnceLock<Result<game_engine_core::map_catalog::MapCatalog, String>>,
-    /// Parsed group floors and root-wide material surface, keyed by root FDID.
+    /// Parsed group floors and root-wide material surface, keyed by product and root FDID.
     wmo_groups: RefCell<
         HashMap<
-            u32,
+            (AssetProduct, u32),
             (
                 Vec<Arc<WmoGroupCollision>>,
                 Option<FootstepSurface>,
@@ -208,6 +208,7 @@ impl NativeTerrainAssets {
                     &self.resolver,
                     &self.data_root,
                     &placement,
+                    identity.source_product,
                 )?;
                 placement.fdid = Some(asset.root_fdid);
                 let surface = classify_wmo_surface(&asset.root, &self.resolver);
@@ -263,7 +264,7 @@ impl NativeTerrainAssets {
             self.read_liquid_materials(wdt.source_product, wdt.map_id, &mut root)?;
         let (wmo_floors, wmo_surfaces, wmo_liquids) = obj
             .as_ref()
-            .map(|obj| self.read_wmo_floors(&obj.wmos, (tile_y, tile_x)))
+            .map(|obj| self.read_wmo_floors(&obj.wmos, (tile_y, tile_x), wdt.source_product))
             .unwrap_or_default();
         Ok(NativeTerrainTile {
             root_path,
@@ -487,6 +488,7 @@ impl NativeTerrainAssets {
         &self,
         placements: &[adt::WmoPlacement],
         tile: (u32, u32),
+        product: AssetProduct,
     ) -> (
         Vec<(u32, WmoCollision)>,
         Vec<(WmoSurfaceBounds, FootstepSurface)>,
@@ -496,7 +498,7 @@ impl NativeTerrainAssets {
         let mut surfaces = Vec::new();
         let mut liquids = Vec::new();
         for placement in placements {
-            match self.read_wmo_groups(placement) {
+            match self.read_wmo_groups(placement, product) {
                 Ok((groups, surface, triangles)) => {
                     let collision =
                         crate::wmo::placement::adt_wmo_collision(placement, tile, groups);
@@ -521,6 +523,7 @@ impl NativeTerrainAssets {
     fn read_wmo_groups(
         &self,
         placement: &adt::WmoPlacement,
+        product: AssetProduct,
     ) -> Result<
         (
             Vec<Arc<WmoGroupCollision>>,
@@ -531,11 +534,16 @@ impl NativeTerrainAssets {
     > {
         if let Some(groups) = placement
             .fdid
-            .and_then(|fdid| self.wmo_groups.borrow().get(&fdid).cloned())
+            .and_then(|fdid| self.wmo_groups.borrow().get(&(product, fdid)).cloned())
         {
             return Ok(groups);
         }
-        let asset = crate::wmo::assets::read_placement(&self.resolver, &self.data_root, placement)?;
+        let asset = crate::wmo::assets::read_placement(
+            &self.resolver,
+            &self.data_root,
+            placement,
+            product,
+        )?;
         let groups: Vec<_> = asset
             .groups
             .iter()
@@ -548,7 +556,7 @@ impl NativeTerrainAssets {
         );
         self.wmo_groups
             .borrow_mut()
-            .insert(asset.root_fdid, result.clone());
+            .insert((product, asset.root_fdid), result.clone());
         Ok(result)
     }
 
