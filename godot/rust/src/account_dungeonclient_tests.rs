@@ -336,6 +336,7 @@ fn ready_check_difficulty_accepts_authoritative_instance_and_continent_updates()
             ProtocolMessage::for_tests(shared::protocol::WorldServerInfo {
                 map_id,
                 difficulty_id,
+                leave_kind: None,
             }),
             &mut Vec::new(),
         );
@@ -347,7 +348,8 @@ fn ready_check_difficulty_accepts_authoritative_instance_and_continent_updates()
             account.world_server_info,
             Some(shared::protocol::WorldServerInfo {
                 map_id,
-                difficulty_id
+                difficulty_id,
+                leave_kind: None,
             })
         );
         assert_eq!(
@@ -394,6 +396,20 @@ fn ready_check_difficulty_accepts_authoritative_instance_and_continent_updates()
             .as_deref(),
         Some("25 Player")
     );
+}
+
+#[test]
+fn world_server_info_preserves_delves_leave_menu_context() {
+    let mut account = account();
+    let update = shared::protocol::WorldServerInfo {
+        map_id: 2664,
+        difficulty_id: 0,
+        leave_kind: Some(shared::protocol::InstanceLeaveKind::Delve),
+    };
+    account
+        .dispatch_message(ProtocolMessage::for_tests(update), &mut Vec::new())
+        .unwrap();
+    assert_eq!(account.world_server_info, Some(update));
 }
 
 #[test]

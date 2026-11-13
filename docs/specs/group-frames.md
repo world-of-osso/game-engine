@@ -96,14 +96,11 @@ References (under `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/`):
 - [x] Targeted native HUD layout tests: 31 passed. Offline native previews at 1920×1080 draw both named members and player under Forever/Modern, assert non-overlap, and retain PNGs at `/syncthing/AgentShared/2026-10-09/raidoverlap/{forever,modern}.png`. Evidence/logs: `data/diagnostics/raidoverlap-2026-10-09/`. No new live-network or full HUD-editor acceptance claim.
 
 ### Menus (Retail `UnitPopup`)
-- [x] Self (player frame or own group frame): "Set Role: Tank/Healer/Damage/None", then for the leader:
-  - "Convert To Raid" (`CONVERT_TO_RAID`) in a party;
-  - "Convert To Party" in a raid of at most 5;
-  - "Ready Check".
-  - Then "Leave Party" (`PARTY_LEAVE`).
-- [x] Another player who is not in the group: "Invite" when ungrouped or leader.
-- [x] Another member, leader only: "Promote to Leader" (`PARTY_PROMOTE`), "Uninvite" (`PARTY_UNINVITE`) and the role entries.
-- [x] Group frames also offer Target and Inspect when the member's unit is replicated.
+- [ ] `SELF` follows Retail order: Target Marker Icon submenu, Set Focus, Instance Options (supported conversions and difficulty submenus), then Other Options (Set Role submenu and the available leave action). Do not add Ready Check to this menu.
+- [ ] `PARTY` follows Retail order and sections: marker submenu and focus, Interact, supported Promote/Compare Achievements/Trade actions, then Other Options with the Set Role submenu and Uninvite. Keep target-dependent actions disabled or absent when the member is offline or has no replicated unit.
+- [ ] `PLAYER` keeps the supported marker/focus entries, Interact section, Invite when allowed, Compare Achievements and Trade. `TARGET` exposes only marker and focus actions; `FOCUS` uses Clear Focus.
+- [ ] Target Marker Icon follows the shared [Raid Target Icons contract](raid-target-icons.md): Retail order, icon art and a nested submenu. Section headings and dividers follow the source lists; omit unsupported rows.
+- [ ] Self-menu leave uses `Leave Instance Group` for supported LFG/follower dungeons and `Leave Delve` for grouped Delves; ordinary groups use `Leave Party`, never both in one menu.
 
 ### Leadership and conversion
 - [x] Native assistant assignment/revocation and leader/assistant ready-check/countdown permissions are server-authoritative; raid members cannot initiate either.

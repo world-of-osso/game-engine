@@ -4,6 +4,9 @@ use shared::protocol::*;
 
 #[derive(Resource, Default)]
 struct Requests(Vec<QueryAchievementCatalog>);
+
+#[derive(Resource, Default)]
+struct LeaveInstanceRequests(Vec<LeaveInstance>);
 fn install(app: &mut App) {
     app.init_resource::<Requests>();
     app.add_systems(
@@ -115,14 +118,17 @@ fn ready_check_difficulty_wire_preserves_instance_then_continent_updates() {
         WorldServerInfo {
             map_id: 631,
             difficulty_id: 3,
+            leave_kind: None,
         },
         WorldServerInfo {
             map_id: 0,
             difficulty_id: 0,
+            leave_kind: None,
         },
         WorldServerInfo {
             map_id: 631,
             difficulty_id: 5,
+            leave_kind: None,
         },
     ];
     {
@@ -149,6 +155,54 @@ fn ready_check_difficulty_wire_preserves_instance_then_continent_updates() {
         thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(received, updates);
+}
+
+#[test]
+fn client_leave_instance_request_arrives_on_instance_channel() {
+    let (mut server, address) = crate::wire_tests::start_fixture_server_with(|app| {
+        app.init_resource::<LeaveInstanceRequests>().add_systems(
+            Update,
+            |mut receivers: Query<&mut MessageReceiver<LeaveInstance>>,
+             mut requests: ResMut<LeaveInstanceRequests>| {
+                for mut receiver in &mut receivers {
+                    requests.0.extend(receiver.receive());
+                }
+            },
+        );
+    });
+    let mut bridge = NetworkBridge::connect(address, 6313507).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        assert!(Instant::now() < deadline, "leave connection timeout");
+        server.update();
+        if bridge
+            .drain_events()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, Event::Connected))
+        {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    bridge
+        .send::<_, InstanceChannel>(LeaveInstance)
+        .expect("send instance-leave request");
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while server
+        .world()
+        .resource::<LeaveInstanceRequests>()
+        .0
+        .is_empty()
+        && Instant::now() < deadline
+    {
+        server.update();
+        thread::sleep(Duration::from_millis(5));
+    }
+    let requests = server.world().resource::<LeaveInstanceRequests>().0.clone();
+    bridge.stop().expect("stop leave client");
+    assert_eq!(requests.as_slice(), &[LeaveInstance]);
 }
 
 fn flush_server(server: &mut App) {

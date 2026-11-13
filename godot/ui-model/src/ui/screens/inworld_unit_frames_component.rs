@@ -8,7 +8,9 @@ use crate::faction_reaction::Reaction;
 use crate::hud_layout::{HudAnchor, hud_layout};
 use crate::status_text_data::StatusBarText;
 use crate::ui::screens::menu_primitives::{
-    ContextMenu, ContextMenuItem, context_menu, menu_height_for_items,
+    ContextMenuItem, DescribedMenuElement, MENU_INSET, MENU_ROW_HEIGHT, MenuElementKind,
+    context_menu_description_height, context_menu_description_row_height,
+    context_menu_description_with_visibility, menu_element,
 };
 use crate::ui::strata::FrameStrata;
 use crate::unit_frame_style::styled_frame;
@@ -60,7 +62,8 @@ use personal_resource_display::PersonalResourceDisplayState;
 
 pub const ACTION_UNIT_MENU_SET_FOCUS: &str = "unit_menu_set_focus";
 pub const ACTION_UNIT_MENU_CLEAR_FOCUS: &str = "unit_menu_clear_focus";
-pub const ACTION_UNIT_MENU_CLOSE: &str = "unit_menu_close";
+pub const ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX: &str = "unit_menu_open_submenu:";
+pub const ACTION_UNIT_MENU_LEAVE_INSTANCE: &str = "unit_menu_leave_instance";
 pub const ACTION_UNIT_MENU_INSPECT: &str = "unit_menu_inspect";
 /// `UnitPopupTradeButtonMixin`.
 pub const ACTION_UNIT_MENU_TRADE: &str = "unit_menu_trade";
@@ -72,15 +75,15 @@ pub const DIFFICULTY_MENU_W: f32 = 120.0;
 const DIFFICULTY_ROW_H: f32 = 20.0;
 const DIFFICULTY_MENU_TOP: f32 = 28.0;
 pub const UNIT_MENU_W: f32 = 140.0;
-const UNIT_MENU_CLOSE: ContextMenuItem<'static> = ContextMenuItem {
-    name: "UnitFrameContextMenuClose",
-    label: "Close",
-    action: ACTION_UNIT_MENU_CLOSE,
-};
+const TARGET_MARKER_MENU_W: f32 = 160.0;
 
-/// Menu height with `items` entries before Close.
-pub fn unit_menu_height(items: usize) -> f32 {
-    menu_height_for_items(items + 1)
+pub fn unit_menu_height(title: &str, items: &[UnitMenuItem]) -> f32 {
+    let mut kinds = Vec::with_capacity(items.len() + 2);
+    if !title.is_empty() {
+        kinds.extend([MenuElementKind::Title, MenuElementKind::Divider]);
+    }
+    kinds.extend(items.iter().map(|item| item.kind));
+    context_menu_description_height(&kinds)
 }
 
 /// The menu's focus entry: `UnitPopupMenuFocus` (opened from FocusFrame) lists
@@ -92,11 +95,7 @@ pub fn focus_menu_item(from_focus_frame: bool) -> UnitMenuItem {
     } else {
         ("SetFocus", "Set Focus", ACTION_UNIT_MENU_SET_FOCUS)
     };
-    UnitMenuItem {
-        name: format!("UnitFrameContextMenu{name}"),
-        label: label.into(),
-        action: action.into(),
-    }
+    UnitMenuItem::button(format!("UnitFrameContextMenu{name}"), label, action)
 }
 
 #[derive(Clone)]
@@ -224,9 +223,9 @@ pub struct UnitFrameMenuState {
     pub title: String,
     pub x: f32,
     pub y: f32,
-    /// The entries before Close: the focus entry, player-unit entries (`UnitPopup` Invite /
-    /// Promote / Leave … then Trade) and the raid target icons.
-    pub player_items: Vec<UnitMenuItem>,
+    /// Retail-ordered rows, including section headings and submenu entries.
+    pub items: Vec<UnitMenuItem>,
+    pub open_submenu: Option<String>,
     /// The Dungeon Difficulty submenu, open beside the menu.
     pub difficulty_menu: Option<DifficultyMenuState>,
     pub raid_difficulty_menu: Option<DifficultyMenuState>,
@@ -261,6 +260,57 @@ pub struct UnitMenuItem {
     pub name: String,
     pub label: String,
     pub action: String,
+    pub enabled: bool,
+    pub kind: MenuElementKind,
+    pub children: Vec<UnitMenuItem>,
+    pub icon_index: Option<u8>,
+}
+
+impl UnitMenuItem {
+    pub fn button(
+        name: impl Into<String>,
+        label: impl Into<String>,
+        action: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            enabled: true,
+            kind: MenuElementKind::Button,
+            children: Vec::new(),
+            icon_index: None,
+        }
+    }
+
+    pub fn submenu(
+        name: impl Into<String>,
+        label: impl Into<String>,
+        action: impl Into<String>,
+        children: Vec<UnitMenuItem>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            enabled: true,
+            kind: MenuElementKind::Submenu,
+            children,
+            icon_index: None,
+        }
+    }
+
+    pub fn title(name: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: String::new(),
+            enabled: true,
+            kind: MenuElementKind::Title,
+            children: Vec::new(),
+            icon_index: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -375,6 +425,7 @@ pub fn inworld_unit_frames_screen(ctx: &SharedContext) -> Element {
             {boss_frames(&state.bosses, skin)}
             {personal_resource_display::frame(state.personal_resource.as_ref())}
             {unit_frame_menu(&state.menu)}
+            {unit_frame_submenu(&state.menu)}
             {difficulty_menu(state.menu.difficulty_menu.as_ref())}
             {raid_difficulty_menu(state.menu.raid_difficulty_menu.as_ref())}
         }
@@ -974,27 +1025,123 @@ fn small_level_and_power(spec: &SmallFrameSpec, unit: &SmallUnitFrameState, scal
 }
 
 fn unit_frame_menu(state: &UnitFrameMenuState) -> Element {
-    let mut items: Vec<ContextMenuItem<'_>> = state
-        .player_items
+    let mut entries: Vec<DescribedMenuElement<'_>> = Vec::with_capacity(state.items.len() + 2);
+    if !state.title.is_empty() {
+        entries.extend([
+            (
+                ContextMenuItem {
+                    name: "UnitFrameContextMenuTitle",
+                    label: &state.title,
+                    action: "",
+                },
+                MenuElementKind::Title,
+                true,
+            ),
+            (
+                ContextMenuItem {
+                    name: "UnitFrameContextMenuDivider",
+                    label: "",
+                    action: "",
+                },
+                MenuElementKind::Divider,
+                true,
+            ),
+        ]);
+    }
+    entries.extend(state.items.iter().map(|item| {
+        (
+            ContextMenuItem {
+                name: &item.name,
+                label: &item.label,
+                action: &item.action,
+            },
+            item.kind,
+            item.enabled,
+        )
+    }));
+    context_menu_description_with_visibility(
+        "UnitFrameContextMenu",
+        (state.x, state.y),
+        UNIT_MENU_W,
+        !state.visible,
+        &entries,
+    )
+}
+
+fn unit_frame_submenu(state: &UnitFrameMenuState) -> Element {
+    let Some(key) = state.open_submenu.as_deref() else {
+        return Vec::new();
+    };
+    let action = format!("{}{key}", ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX);
+    let Some((parent_index, parent)) = state
+        .items
         .iter()
-        .map(|item| ContextMenuItem {
-            name: &item.name,
-            label: &item.label,
-            action: &item.action,
+        .enumerate()
+        .find(|(_, item)| item.action == action)
+    else {
+        return Vec::new();
+    };
+    let entries: Vec<DescribedMenuElement<'_>> = parent
+        .children
+        .iter()
+        .map(|item| {
+            (
+                ContextMenuItem {
+                    name: &item.name,
+                    label: &item.label,
+                    action: &item.action,
+                },
+                item.kind,
+                item.enabled,
+            )
         })
         .collect();
-    items.push(UNIT_MENU_CLOSE);
-    context_menu(ContextMenu {
-        frame_name: "UnitFrameContextMenu",
-        title_name: "UnitFrameContextMenuTitle",
-        divider_name: "UnitFrameContextMenuDivider",
-        hidden: !state.visible,
-        title: state.title.as_str(),
-        width: UNIT_MENU_W,
-        x: state.x,
-        y: state.y,
-        items: &items,
-    })
+    let submenu_x = state.x + UNIT_MENU_W;
+    let title_height = if state.title.is_empty() {
+        0.0
+    } else {
+        context_menu_description_row_height(MenuElementKind::Title)
+            + context_menu_description_row_height(MenuElementKind::Divider)
+    };
+    let preceding_height: f32 = state
+        .items
+        .iter()
+        .take(parent_index)
+        .map(|item| context_menu_description_row_height(item.kind))
+        .sum();
+    let submenu_y = state.y + MENU_INSET + title_height + preceding_height;
+    let has_marker_icons = parent
+        .children
+        .iter()
+        .any(|item| item.icon_index.is_some_and(|index| index > 0));
+    let minimum_width = if has_marker_icons {
+        TARGET_MARKER_MENU_W
+    } else {
+        UNIT_MENU_W
+    };
+    let frame_name = format!("UnitFrameContextMenuSubmenu{key}");
+    let mut submenu = context_menu_description_with_visibility(
+        &frame_name,
+        (submenu_x, submenu_y),
+        minimum_width,
+        false,
+        &entries,
+    );
+    for (row, item) in parent.children.iter().enumerate() {
+        let Some(index) = item.icon_index.filter(|index| *index > 0) else {
+            continue;
+        };
+        let [left, right, top, bottom] = raid_target_tex_coords(index);
+        let coords = format!("{left},{right},{top},{bottom}");
+        submenu.extend(rsx! { texture {
+            name: {dyn_name(format!("{frame_name}MarkerIcon{index}"))},
+            width: 16.0, height: 16.0, texture_fdid: RAID_TARGET_ICONS_FDID,
+            tex_coords: {coords.as_str()}, pos_type: "absolute",
+            left: {submenu_x + minimum_width - 24.0},
+            top: {submenu_y + MENU_INSET + row as f32 * MENU_ROW_HEIGHT + 2.0},
+        } });
+    }
+    submenu
 }
 
 /// The rows the Dungeon Difficulty submenu always has (Normal, Heroic, Mythic), so they

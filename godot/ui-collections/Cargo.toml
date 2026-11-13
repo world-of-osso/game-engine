@@ -22,5 +22,5 @@ game-engine-ui-model = { path = "../ui-model" }
 # The moved pet-journal snapshot already derives Deserialize; retain base's serde features.
 serde = { version = "1", features = ["derive"] }
 # Authoritative wardrobe/Trading Post snapshots keep existing wire type identity.
-shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "cff29ac9376428fb298647d3899787a3d4033c6f" }
+shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "53f903a025cecde723936198365f9f2d6f0230b9" }
 ui-toolkit = { package = "ui-toolkit-core", path = "../../../ui-toolkit/core" }

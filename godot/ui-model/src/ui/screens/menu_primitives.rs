@@ -6,8 +6,8 @@ use crate::ui::strata::FrameStrata;
 use std::fmt;
 use ui_toolkit::{rsx, widget_def::Element, widgets::font_string::GameFont};
 
-const ROW_HEIGHT: f32 = 20.0;
-const MENU_INSET: f32 = 8.0;
+pub const MENU_ROW_HEIGHT: f32 = 20.0;
+pub const MENU_INSET: f32 = 8.0;
 const WOW_STYLE1_TEXT_LEFT: f32 = 8.0;
 const WOW_STYLE1_TEXT_TOP: f32 = 8.0;
 const WOW_STYLE1_TEXT_HEIGHT: f32 = 10.0;
@@ -375,7 +375,7 @@ fn menu_element_contents(
     contents.extend(label(
         format!("{}Text", item.name),
         item.label,
-        (inset, 0.0, width - inset, ROW_HEIGHT),
+        (inset, 0.0, width - inset, MENU_ROW_HEIGHT),
         (12.0, color, "LEFT"),
     ));
     if kind == MenuElementKind::Submenu {
@@ -423,20 +423,39 @@ fn menu_tick(name: &str, kind: MenuElementKind) -> (f32, Element) {
 /// Menu description elements: item, template kind, enabled state.
 pub type DescribedMenuElement<'a> = (ContextMenuItem<'a>, MenuElementKind, bool);
 
-fn description_row_height(kind: MenuElementKind) -> f32 {
+pub fn context_menu_description_row_height(kind: MenuElementKind) -> f32 {
     match kind {
         MenuElementKind::Spacer => SPACER_HEIGHT,
         MenuElementKind::Divider => DIVIDER_HEIGHT,
-        _ => ROW_HEIGHT,
+        _ => MENU_ROW_HEIGHT,
     }
+}
+
+pub fn context_menu_description_height(kinds: &[MenuElementKind]) -> f32 {
+    MENU_INSET
+        + MENU_BOTTOM
+        + kinds
+            .iter()
+            .map(|&kind| context_menu_description_row_height(kind))
+            .sum::<f32>()
 }
 
 /// DropdownButton.lua minimum owner width; Menu.lua content-fit compositor;
 /// MenuTemplates.CreateSpacer defaults to10. No synthetic title/divider is inserted.
 pub fn context_menu_description(
     name: &str,
+    position: (f32, f32),
+    minimum_width: f32,
+    entries: &[DescribedMenuElement<'_>],
+) -> Element {
+    context_menu_description_with_visibility(name, position, minimum_width, false, entries)
+}
+
+pub fn context_menu_description_with_visibility(
+    name: &str,
     (x, y): (f32, f32),
     minimum_width: f32,
+    hidden: bool,
     entries: &[DescribedMenuElement<'_>],
 ) -> Element {
     use ui_toolkit::{text_measure::measure_text, widgets::font_string::GameFont};
@@ -461,17 +480,13 @@ pub fn context_menu_description(
         })
         .fold(0., f32::max);
     let width = minimum_width.max(content_width.ceil() + MENU_INSET * 2.);
-    let height = MENU_INSET
-        + MENU_BOTTOM
-        + entries
-            .iter()
-            .map(|(_, kind, _)| description_row_height(*kind))
-            .sum::<f32>();
+    let kinds: Vec<MenuElementKind> = entries.iter().map(|(_, kind, _)| *kind).collect();
+    let height = context_menu_description_height(&kinds);
     let mut contents =
         crate::selection_list::menu_background(format!("{name}Background"), (width, height));
     let mut top = MENU_INSET;
     for (item, kind, enabled) in entries {
-        let row_height = description_row_height(*kind);
+        let row_height = context_menu_description_row_height(*kind);
         contents.extend(menu_element(
             *item,
             *kind,
@@ -481,7 +496,7 @@ pub fn context_menu_description(
         top += row_height;
     }
     // Menu.lua:2080–2094: ordinary menu proxies use FULLSCREEN_DIALOG.
-    rsx! { r#frame { name:{DynName(name.into())},width,height,left:x,top:y,pos_type:"absolute",strata:FrameStrata::FullscreenDialog,frame_level:60.0,{contents} } }
+    rsx! { r#frame { name:{DynName(name.into())},width,height,left:x,top:y,hidden,pos_type:"absolute",strata:FrameStrata::FullscreenDialog,frame_level:60.0,{contents} } }
 }
 
 pub fn menu_height_for_items(item_count: usize) -> f32 {
@@ -489,13 +504,13 @@ pub fn menu_height_for_items(item_count: usize) -> f32 {
 }
 fn heading_height(has_heading: bool) -> f32 {
     if has_heading {
-        ROW_HEIGHT + DIVIDER_HEIGHT
+        MENU_ROW_HEIGHT + DIVIDER_HEIGHT
     } else {
         0.0
     }
 }
 fn menu_height(item_count: usize, has_heading: bool) -> f32 {
-    MENU_INSET + heading_height(has_heading) + item_count as f32 * ROW_HEIGHT + MENU_BOTTOM
+    MENU_INSET + heading_height(has_heading) + item_count as f32 * MENU_ROW_HEIGHT + MENU_BOTTOM
 }
 
 /// MenuTemplates/MenuVariants title, divider and20px entry layout.
@@ -511,9 +526,9 @@ pub fn menu_row_rect_with_heading(
 ) -> (f32, f32, f32, f32) {
     (
         MENU_INSET,
-        MENU_INSET + heading_height(has_heading) + index as f32 * ROW_HEIGHT,
+        MENU_INSET + heading_height(has_heading) + index as f32 * MENU_ROW_HEIGHT,
         width - 2.0 * MENU_INSET,
-        ROW_HEIGHT,
+        MENU_ROW_HEIGHT,
     )
 }
 
@@ -559,7 +574,7 @@ fn context_menu_heading(props: ContextMenu<'_>) -> Element {
     let mut heading = label(
         props.title_name.into(),
         props.title,
-        (MENU_INSET, MENU_INSET, props.width - 16.0, ROW_HEIGHT),
+        (MENU_INSET, MENU_INSET, props.width - 16.0, MENU_ROW_HEIGHT),
         (12.0, GOLD, "LEFT"),
     );
     heading.extend(texture(
@@ -567,7 +582,7 @@ fn context_menu_heading(props: ContextMenu<'_>) -> Element {
         MENU_DIVIDER,
         (
             MENU_INSET,
-            MENU_INSET + ROW_HEIGHT,
+            MENU_INSET + MENU_ROW_HEIGHT,
             props.width - 16.0,
             DIVIDER_HEIGHT,
         ),
