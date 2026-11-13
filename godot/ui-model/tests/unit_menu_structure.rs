@@ -82,7 +82,7 @@ fn unit_menu_renders_retail_heading_submenu_and_marker_icons_in_both_skins() {
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let registry = registry(skin);
         assert!(!frame(&registry, "UnitFrameContextMenu").hidden);
-        assert!(!frame(&registry, "UnitFrameContextMenuSubmenuTargetMarkers").hidden);
+        assert!(!frame(&registry, "UnitFrameContextMenuSubmenutarget_markers").hidden);
         assert!(registry.get_by_name("UnitFrameContextMenuClose").is_none());
 
         let Some(WidgetData::FontString(title)) =
@@ -110,7 +110,7 @@ fn unit_menu_renders_retail_heading_submenu_and_marker_icons_in_both_skins() {
         assert_eq!(marker.onclick.as_deref(), Some("unit_menu_raid_target:8"));
         assert!(
             registry
-                .get_by_name("UnitFrameContextMenuSubmenuTargetMarkersMarkerIcon8")
+                .get_by_name("UnitFrameContextMenuSubmenutarget_markersMarkerIcon8")
                 .is_some()
         );
     }
