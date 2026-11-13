@@ -237,6 +237,9 @@ impl GameClient {
             let rig = player.leg_rig();
             entry.set("has_rig", rig.is_some());
             entry.set("clip", i64::from(player.action_id()));
+            if let Some(head_bone) = player.head_bone() {
+                entry.set("head_bone", head_bone as i64);
+            }
             if let Some(rig) = rig {
                 entry.set("pelvis_bone", rig.pelvis as i64);
                 entry.set(
