@@ -105,11 +105,11 @@ func wait_until(condition: Callable, label: String, timeout_ms: int) -> bool:
 	fail("timeout: " + label)
 	return false
 
-func load_world(point: Vector3) -> bool:
+func load_world(point: Vector3, directory: String = "Azeroth") -> bool:
 	client.preview_set_focus(point)
-	var error: String = client.preview_world_map("Azeroth", point)
+	var error: String = client.preview_world_map(directory, point)
 	if error != "":
-		fail("map Azeroth: " + error)
+		fail("map " + directory + ": " + error)
 		return false
 	if not await wait_until(
 		func():
@@ -253,7 +253,7 @@ func stair_camera(feet: Vector3) -> void:
 	place_camera(feet + Vector3(0.0, 1.0, 4.5), feet + Vector3(0.0, 0.45, 0.0))
 
 func test_dazaralor_stair_surface_reacquisition() -> void:
-	if not await load_world(DAZARALOR_STAIR):
+	if not await load_world(DAZARALOR_STAIR, "Zandalar"):
 		return
 	client.preview_set_focus(DAZARALOR_STAIR)
 	if not await wait_objects():
