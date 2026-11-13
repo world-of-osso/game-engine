@@ -53,6 +53,8 @@ use crate::ui::layout::compute_layout_with_intrinsics;
 
 /// A 16:9 viewport whose UIParent canvas is 1366×768 UI units (scale 2).
 const VIEWPORT: (f32, f32) = (2732.0, 1536.0);
+/// `ClientOptions` default, checked with both configured scale limits.
+const DEFAULT_USER_UI_SCALE: f32 = 1.0;
 
 fn model<T: 'static>(state: T, build: fn(&SharedContext) -> Element) -> RegistryModel {
     set_data_root();
@@ -574,7 +576,7 @@ fn forever_default_party_and_meter_clear_visible_hud_roots_at_scale_limits() {
     ];
 
     for viewport in [[1920.0, 1080.0], [1280.0, 720.0]] {
-        for user_scale in [MIN_UI_SCALE, MAX_UI_SCALE] {
+        for user_scale in [MIN_UI_SCALE, DEFAULT_USER_UI_SCALE, MAX_UI_SCALE] {
             let mut hud = hud_with_five_member_party_and_meter();
             let scale = resize_to_inworld_viewport(&mut hud, viewport, user_scale);
             sync(&mut hud, ActiveSkin::Forever);
