@@ -37,6 +37,16 @@ This page compares the outgoing world text and incoming `Blizzard_CombatText` pa
 - Captures passed: both `set` cases drew nine colored world texts; both `cross-unit` cases retained unit 6000's Dodge while unit 6001 filled four slots; both `self` cases drew nine styles and admitted no more than 20 labels. Twenty self labels advanced at 12.468 µs/frame in Forever and 20.518 µs/frame in Modern (three 2000-iteration samples, median; 100 µs budget).
 - The self-label CanvasLayer/theme is created only when messages arrive. Animation updates only position, scale and alpha; no per-frame theme/material/tree rebuild occurs.
 
+### 2026-11-13 source-metric capture
+
+**VERIFIED:** Retail scales the self-frame scroll endpoints with viewport height (`CombatText.lua:498-502`) and interpolates them over `MessageScrollSpeed` (`CombatTextUtil.lua:3-6`; `CombatTextConstants.lua:4`).
+
+**INFERRED:** At 1280×720, Retail's source values put a standard message at y=315.592 px after 0.4 s. The old engine output was y=312.6 px, 2.99 px too high. Commit `f17ad940d` scales the travel by viewport height; the final Forever capture reads y=315.6 px, 0.01 px from the source-derived position. The regression test is `incoming_standard_scroll_distance_scales_with_viewport_height`.
+
+**VERIFIED:** The Forever capture contains a hit, crit, Dodge, heal and incoming damage; the paired frame reports zero overlaps. Six 3× nearest-neighbour crops and lossless source frames are in `/syncthing/AgentShared/2026-11-13/combat-text/`; `REPORT.md` records glyph bounds, RGB values and source-derived pixel deltas.
+
+**BLOCKED:** No Retail combat-text raster exists on this host, so there is no direct image-to-image Retail comparison. **UNVERIFIED:** guardian-specific color remains absent from the cached `Blizzard_CombatText` files searched; this does not establish that no guardian rule exists elsewhere. `BreakUpLargeNumbers` is the sourced self-frame grouping rule (`CombatText.lua:141-146,158-182`); it does not establish suffix abbreviation for world text.
+
 ## Sources
 
 - Cached Retail sources: `/home/osso/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/Blizzard_CombatText/{Shared,Mainline}`.

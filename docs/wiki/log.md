@@ -254,3 +254,9 @@ VERIFIED, SOURCE: Retail `Mainline/LFGFrame.xml:253–258` assigns the follower 
 VERIFIED, CODE/TEST: commit `ae6af95fa` uses the row's FileDataID and UVs; its targeted UI-model test passes1/1 and asserts locked state, source art, localized reason and blocked selection/queueing.
 
 UNVERIFIED: the private release-server Forever capture and three nearest-neighbour 3× row-crop reviews remain pending. See [[follower-dungeons#server-authoritative-level-eligibility--2026-11-12]].
+
+## Floating combat-text parity — 2026-11-13
+
+VERIFIED: Forever source-metric capture includes outgoing hit/crit/Dodge/heal and incoming damage; the Retail-standard self scroll position differs by 0.01 px after the viewport-height correction (`f17ad940d`; parity test 10/10). Six 3× crops and paired lossless frames: `/syncthing/AgentShared/2026-11-13/combat-text/`.
+
+BLOCKED: no Retail combat-text raster exists on this host. UNVERIFIED: guardian-specific world-text color remains unsourced; native gravity, min-alpha and exact random placement remain source-blocked.

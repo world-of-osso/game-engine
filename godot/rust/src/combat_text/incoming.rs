@@ -271,6 +271,8 @@ fn fountain_position(start_x: f32, start_y: f32, x_dir: f32, time: f32) -> (f32,
     )
 }
 
+/// Retail scales the scroll endpoints by viewport height before interpolation
+/// (`CombatText.lua:498-502`, `CombatTextUtil.lua:3-6`).
 fn standard_position(mode: i32, start_x: f32, start_y: f32, time: f32, scale_y: f32) -> (f32, f32) {
     let direction = if mode == 2 { -1.0 } else { 1.0 };
     (
