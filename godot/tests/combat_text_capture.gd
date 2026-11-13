@@ -130,10 +130,16 @@ func capture_combat_scene() -> void:
 		check(world_texts.has(expected), "outgoing scene includes %s" % expected)
 	var hit_shadow_px := measure_shadow_offset_pixels("1234")
 	var crit_shadow_px := measure_shadow_offset_pixels("2345")
-	check(hit_shadow_px > 1.0, "normal hit keeps its black font shadow")
+	if hit_shadow_px <= 1.0:
+		fail("normal hit keeps its black font shadow")
+		return
 	check(crit_shadow_px > 2.0, "settled crit keeps its black font shadow")
-	check(crit_shadow_px > hit_shadow_px * 1.5, "crit shadow follows the crit height scale")
-	print("WORLD_SHADOW hit_px=%.2f crit_px=%.2f" % [hit_shadow_px, crit_shadow_px])
+	var retail_crit_scale := 0.0275 / 0.015 # cvars.yaml:1606,1618
+	var shadow_scale_ratio := crit_shadow_px / hit_shadow_px
+	check(absf(shadow_scale_ratio - retail_crit_scale) < 0.1,
+		"crit shadow follows the Retail crit-height ratio")
+	print("WORLD_SHADOW hit_px=%.2f crit_px=%.2f ratio=%.2f" % [
+		hit_shadow_px, crit_shadow_px, shadow_scale_ratio])
 
 	var self_labels := self_text_labels()
 	check(incoming == 1 and self_labels.size() == 1, "combat scene shows incoming self damage")
