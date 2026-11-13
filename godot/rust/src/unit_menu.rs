@@ -3,9 +3,7 @@
 //! The original Bevy `rendering/ui/unit_frames.rs` `UnitFrameClick` handled this path.
 //! Menus use Retail ordering, section titles and submenus for supported actions. Target
 //! marker choices are nested under `Target Marker Icon`; a submenu click keeps the root open.
-use game_engine_ui_model::group_state::{
-    GroupMenuEntry, GroupRoleSnapshot, GroupState, group_menu_entries,
-};
+use game_engine_ui_model::group_state::{GroupMenuEntry, GroupState, group_menu_entries};
 use game_engine_ui_model::inworld_unit_frames_component::{
     ACTION_UNIT_MENU_CLEAR_FOCUS, ACTION_UNIT_MENU_LEAVE_INSTANCE,
     ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX, ACTION_UNIT_MENU_SET_FOCUS, ACTION_UNIT_MENU_TRADE,
@@ -16,7 +14,7 @@ use godot::classes::{InputEvent, InputEventMouseButton};
 use godot::global::MouseButton;
 use godot::prelude::*;
 use shared::components::Player;
-use shared::protocol::InstanceLeaveKind;
+use shared::protocol::{GroupRoleSnapshot, InstanceLeaveKind};
 
 use crate::GameClient;
 use crate::frame_error::{FrameError, SessionError};
@@ -63,6 +61,7 @@ pub(crate) struct UnitMenu {
     /// The unit the open menu acts on, and its name when it is a player.
     unit: Option<u64>,
     player: Option<String>,
+    group_member: bool,
     pub state: UnitFrameMenuState,
 }
 
@@ -1124,7 +1123,7 @@ impl GameClient {
         Ok(false)
     }
 
-    fn send_achievement_comparison(&self, menu: &UnitMenu) -> Result<(), SessionError> {
+    fn send_achievement_comparison(&mut self, menu: &UnitMenu) -> Result<(), SessionError> {
         let target = menu
             .unit
             .ok_or_else(|| SessionError("No comparison target selected".into()))?;
