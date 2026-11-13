@@ -1,37 +1,11 @@
 //! Native equivalent of Retail's mail API: localize auction subjects and decode
 //! invoices before MailFrame renders them (Retail MailFrame.lua:554-630).
-use std::collections::HashMap;
-use std::sync::OnceLock;
-
 use shared::protocol::MailHeader;
 
 use crate::mail_frame_component::AuctionInvoiceView;
-use crate::spell_catalog::csv_records::CsvTable;
-
-static STRINGS: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 pub fn text(tag: &str) -> &'static str {
-    let strings = STRINGS.get_or_init(load_retail_strings);
-    strings
-        .get(tag)
-        .unwrap_or_else(|| panic!("Retail GlobalStrings missing {tag}"))
-}
-
-fn load_retail_strings() -> HashMap<String, String> {
-    let path = crate::paths::resolve_data_path("db2/active/GlobalStrings.csv");
-    let table = CsvTable::read(&path).expect("read Retail GlobalStrings for auction mail");
-    let tag = table
-        .column("BaseTag")
-        .expect("GlobalStrings BaseTag column");
-    let value = table
-        .column("TagText_lang")
-        .expect("GlobalStrings TagText_lang column");
-    table
-        .records()
-        // GlobalStrings stores quotation marks as backslash-quote; these are
-        // display quotes, not literal backslashes in localized UI text.
-        .map(|row| (row[tag].to_string(), row[value].replace("\\\"", "\"")))
-        .collect()
+    crate::global_strings::require(tag)
 }
 
 /// Player mail is literal text; auction mail carries a GlobalStrings tag and item name.

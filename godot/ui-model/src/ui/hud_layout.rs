@@ -18,7 +18,7 @@ use ui_toolkit::screen::SharedContext;
 use Point::*;
 
 use crate::main_action_bar_component::{BAR_BOTTOM, BUTTON_PADDING, BUTTON_SIZE};
-use crate::minimap::FOREVER_CLUSTER_SIZE;
+use crate::minimap::{FOREVER_CLUSTER_SIZE, MINIMAP_INFO_BAR_GAP, MINIMAP_INFO_BAR_HEIGHT};
 use crate::ui::screens::inworld_unit_frames_component::{
     PET_FRAME_H, PET_FRAME_W, SMALL_FRAME_GAP, TOT_H, TOT_W, UNIT_FRAME_H, UNIT_FRAME_W,
 };
@@ -347,13 +347,12 @@ const FOREVER_ACTION_BAR_3: ActionBarLayout = forever_bar(
 /// being the visible line of the 300-wide header art. The frame here is the cluster border.
 pub const FOREVER_TRACKER_SCALE: f32 = FOREVER_CLUSTER_SIZE / 288.0;
 
-/// Screen units between the minimap's bottom and the tracker's header art: FlareUI's
-/// minimap `FRAME_PAD` (Modules/Minimap.lua:33), the cluster's own border-to-map inset.
-const FOREVER_TRACKER_GAP: f32 = 8.0;
+/// Footer height and two gaps keep the tracker header below the Forever info bar.
+const FOREVER_TRACKER_GAP: f32 = MINIMAP_INFO_BAR_HEIGHT + 2.0 * MINIMAP_INFO_BAR_GAP;
 
 /// User choice (PLAN.md), not FlareUI, which keeps Mainline's TOPRIGHT (-110, -275):
-/// the tracker sits directly under the minimap, its header line spanning the minimap's
-/// width. Offsets are in tracker units because `SetScale` scales them too.
+/// the tracker sits directly under the minimap info bar, its header line spanning the
+/// minimap's width. Offsets are in tracker units because `SetScale` scales them too.
 const fn forever_tracker_anchor(minimap: HudAnchor) -> HudAnchor {
     let (art_left, art_top, art_width, _) = HEADER_ART;
     let line_right_past_frame = art_left + art_width - HEADER_LINE_FADE - TRACKER_W;

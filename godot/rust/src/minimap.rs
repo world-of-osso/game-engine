@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use game_engine_core::input_bindings_data::InputAction;
 use game_engine_core::minimap_data::{
@@ -32,8 +33,11 @@ use game_engine_ui_model::minimap::{
     minimap_click_position, minimap_ping_request, minimap_ping_view, minimap_texture_fdids,
     target_minimap_blip, tracking_minimap_blips,
 };
+use game_engine_ui_model::minimap_info_bar::{
+    MinimapInfoBarLabels, MinimapInfoBarState, refresh_due as info_bar_refresh_due,
+};
 use game_engine_ui_model::world_map_view_data::arrow_rotation;
-use godot::classes::{InputEvent, InputEventMouseButton, InputEventMouseMotion, Time};
+use godot::classes::{Engine, InputEvent, InputEventMouseButton, InputEventMouseMotion, Time};
 use godot::global::MouseButton;
 use godot::prelude::*;
 use osso_asset_resolver::CascListfileResolver;
@@ -78,6 +82,9 @@ pub(crate) struct Minimap {
     quest_areas: (Vec<Vec<[f32; 2]>>, usize),
     /// The latest ping, the local player's or a member's, until it expires.
     ping: Option<MinimapPingMark>,
+    info_bar_labels: MinimapInfoBarLabels,
+    info_bar: MinimapInfoBarState,
+    info_bar_last_sample: Option<Instant>,
 }
 
 struct Catalogs {
@@ -122,6 +129,9 @@ impl Minimap {
             drawn: None,
             quest_areas: (Vec::new(), 0),
             ping: None,
+            info_bar_labels: MinimapInfoBarLabels::localized(),
+            info_bar: MinimapInfoBarState::default(),
+            info_bar_last_sample: None,
         }
     }
 
@@ -821,8 +831,13 @@ impl GameClient {
         drop(span);
         let composite = self.minimap_composite(position);
         let tracking_open = state.tracking.open;
+        let info_bar_changed = self.refresh_minimap_info_bar();
         if let Some(mut ui) = self.minimap.ui.clone() {
             ui.bind_mut().set_minimap(state, composite)?;
+            if info_bar_changed {
+                ui.bind_mut()
+                    .set_minimap_info_bar(&self.minimap.info_bar.text)?;
+            }
             if tracking_open {
                 self.raise_above_layer(&ui)?;
             }
@@ -833,13 +848,37 @@ impl GameClient {
         self.base_mut().add_child(&ui);
         ui.bind_mut().set_ui_scale(self.effective_ui_scale())?;
         let shown = ui.bind_mut().show_minimap(state.clone());
-        let shown = shown.and_then(|()| ui.bind_mut().set_minimap(state, composite));
+        let shown = shown
+            .and_then(|()| ui.bind_mut().set_minimap(state, composite))
+            .and_then(|()| {
+                ui.bind_mut()
+                    .set_minimap_info_bar(&self.minimap.info_bar.text)
+            });
         if let Err(error) = shown {
             ui.free();
             return Err(error);
         }
         self.minimap.ui = Some(ui);
         Ok(())
+    }
+
+    fn refresh_minimap_info_bar(&mut self) -> bool {
+        let now = Instant::now();
+        if !info_bar_refresh_due(self.minimap.info_bar_last_sample, now) {
+            return false;
+        }
+
+        let fps = Engine::singleton().get_frames_per_second();
+        let round_trip_time = self.account.measured_round_trip_time();
+        let inventory = &self.merchant.session.inventory;
+        let labels = &self.minimap.info_bar_labels;
+        let next = MinimapInfoBarState::from_sources(inventory, fps, round_trip_time, labels);
+        self.minimap.info_bar_last_sample = Some(now);
+        if self.minimap.info_bar == next {
+            return false;
+        }
+        self.minimap.info_bar = next;
+        true
     }
 
     /// The map in physical pixels: centre and half its side (the radius of a round map).

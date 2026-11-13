@@ -4,6 +4,11 @@ VERIFIED: Nov12 commit `a82f0fb70` added Retail classification art to Forever's 
 ## Dazar'alor stair foot IK correction — 2026-11-13
 
 VERIFIED: Whole-skeleton root offsets remove the 0.389 yd pelvis-to-head stretch; the reported stair foot gap falls from 0.126 yd / 12.8 px to 0.051 yd / at most 5.2 px. The offline stair/flat fixture, prior fold regression, 12 core tests and 7 Godot tests pass. The reported stair point is WMO-supported, but its placement ID is unresolved; evidence is under `/syncthing/AgentShared/2026-11-13/stairs-feet/`. See [[godot-stormwind-fps#dazaralor-stair-foot-ik-and-body-proportions-2026-11-13]].
+## Minimap equipment and network footer — 2026-11-13
+
+VERIFIED: The localized footer is a child of `MinimapCluster`, samples inventory, engine FPS and measured Lightyear RTT at 1 Hz, and has behavioral coverage for data, labels, formatting, colors, unknown values and mover placement. Targeted UI-model minimap integration tests pass 34/34; native minimap/layout tests pass 10/10; measured RTT source test passes 1/1. Forever map/footer/tracker geometry has an explicit no-overlap test at 1366×768 and 1920×1080, with tracker width and horizontal alignment preserved.
+
+UNVERIFIED: The live rebuild-guard run and requested Forever pixel capture/crop remain pending. See [minimap info footer](systems/minimap.md#equipment-and-network-info-footer) and the [feature contract](../specs/minimap.md#minimap-information-footer-2026-11-13).
 
 ## Forever inset-frame border layering — 2026-11-13
 

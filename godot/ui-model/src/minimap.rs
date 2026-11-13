@@ -49,6 +49,8 @@ pub const MINIMAP_ZONE_TEXT: &str = "MinimapZoneText";
 /// Retail reuses this additive hover art in Blizzard_HelpPlate.xml:283.
 const MINIMAP_LAUNCHER_HIGHLIGHT_FDID: u32 = 136_477;
 pub const MINIMAP_CLOCK_TEXT: &str = "TimeManagerClockTicker";
+pub const MINIMAP_INFO_BAR: &str = "MinimapInfoBar";
+pub const MINIMAP_INFO_BAR_TEXT: &str = "MinimapInfoBarText";
 pub const MINIMAP_ZOOM_IN: &str = "MinimapZoomIn";
 pub const MINIMAP_ZOOM_OUT: &str = "MinimapZoomOut";
 /// Name prefixes of quest-giver and vignette blips, followed by the unit.
@@ -85,6 +87,15 @@ const BORDER_TOP: f32 = 4.0;
 /// Engine-drawn player arrow (`Interface\Minimap\MinimapArrow`) and blip size.
 const ARROW_SIZE: f32 = 32.0;
 const BLIP_SIZE: f32 = 16.0;
+pub const MINIMAP_INFO_BAR_HEIGHT: f32 = 18.0;
+pub const MINIMAP_INFO_BAR_GAP: f32 = 2.0;
+const INFO_BAR_BORDER_WIDTH: f32 = 1.0;
+const INFO_BAR_TEXT_INSET: f32 = 4.0;
+const MODERN_FRAME_WIDTH: f32 = 215.0;
+const MODERN_FRAME_HEIGHT: f32 = 226.0;
+const INFO_BAR_BORDER_COLOR: &str = "0.43,0.34,0.25,1.0";
+const INFO_BAR_BACKGROUND_COLOR: &str = "0.06,0.05,0.05,1.0";
+const INFO_BAR_LABEL_COLOR: &str = "0.69,0.66,0.62,1.0";
 
 /// Cluster geometry of a skin, in cluster-local UI units.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -424,13 +435,16 @@ pub fn minimap_cluster_screen(ctx: &SharedContext) -> Element {
     });
     children.extend(launcher_button(style.cluster_size, skin));
     children.extend(tracking::menu(&state.tracking));
+    children.extend(minimap_info_bar(skin, &style));
     let size = style.cluster_size;
-    let at = hud_layout(ctx).minimap.place((size, size));
+    let [_, _, _, info_bar_bottom] = minimap_info_bar_rect(skin, &style);
+    let cluster_height = size.max(info_bar_bottom);
+    let at = hud_layout(ctx).minimap.place((size, cluster_height));
     rsx! {
         r#frame {
             name: {DynName(MINIMAP_CLUSTER.into())},
             width: size,
-            height: size,
+            height: cluster_height,
             strata: FrameStrata::Low,
             pos_type: "absolute",
             left: {at.left.as_str()},
@@ -440,6 +454,65 @@ pub fn minimap_cluster_screen(ctx: &SharedContext) -> Element {
             margin_left: {at.margin_left},
             margin_top: {at.margin_top},
             {children}
+        }
+    }
+}
+
+fn minimap_info_bar(skin: ActiveSkin, style: &ClusterStyle) -> Element {
+    let [left, top, width, _] = minimap_info_bar_rect(skin, style);
+    let inner_width = width - 2.0 * INFO_BAR_BORDER_WIDTH;
+    let inner_height = MINIMAP_INFO_BAR_HEIGHT - 2.0 * INFO_BAR_BORDER_WIDTH;
+    let text_left = INFO_BAR_TEXT_INSET - INFO_BAR_BORDER_WIDTH;
+    let text_width = width - 2.0 * INFO_BAR_TEXT_INSET;
+    rsx! {
+        r#frame {
+            name: {DynName(MINIMAP_INFO_BAR.into())},
+            width,
+            height: MINIMAP_INFO_BAR_HEIGHT,
+            background_color: INFO_BAR_BORDER_COLOR,
+            pos_type: "absolute",
+            left,
+            top,
+            r#frame {
+                name: "MinimapInfoBarBackground",
+                width: inner_width,
+                height: inner_height,
+                background_color: INFO_BAR_BACKGROUND_COLOR,
+                pos_type: "absolute",
+                left: INFO_BAR_BORDER_WIDTH,
+                top: INFO_BAR_BORDER_WIDTH,
+                fontstring {
+                    name: {DynName(MINIMAP_INFO_BAR_TEXT.into())},
+                    width: text_width,
+                    height: inner_height,
+                    text: "",
+                    font: GameFont::FrizQuadrata,
+                    font_size: 9.0,
+                    font_color: INFO_BAR_LABEL_COLOR,
+                    shadow_color: SHADOW,
+                    shadow_offset: "1,1",
+                    justify_h: "CENTER",
+                    justify_v: "MIDDLE",
+                    pos_type: "absolute",
+                    left: text_left,
+                    top: 0.0,
+                }
+            }
+        }
+    }
+}
+
+fn minimap_info_bar_rect(skin: ActiveSkin, style: &ClusterStyle) -> [f32; 4] {
+    match skin {
+        ActiveSkin::Modern => {
+            let left = (style.cluster_size - MODERN_FRAME_WIDTH) / 2.0;
+            let top = style.cluster_size / 2.0 + MODERN_FRAME_HEIGHT / 2.0 + MINIMAP_INFO_BAR_GAP;
+            [left, top, MODERN_FRAME_WIDTH, MINIMAP_INFO_BAR_HEIGHT + top]
+        }
+        ActiveSkin::Forever => {
+            let [left, _] = style.map_origin;
+            let top = style.cluster_size + MINIMAP_INFO_BAR_GAP;
+            [left, top, style.map_size, top + MINIMAP_INFO_BAR_HEIGHT]
         }
     }
 }
