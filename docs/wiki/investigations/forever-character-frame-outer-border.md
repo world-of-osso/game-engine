@@ -28,7 +28,6 @@ UNVERIFIED: The user-supplied Windows screenshot's exact capture build. Its file
 - [`quest_art.rs`](../../../godot/ui-model/src/ui/screens/quest_art.rs) — PortraitFrame NineSlice construction.
 - [`panel_style_data.rs`](../../../godot/ui-model/src/ui/panel_style_data.rs) — Forever PortraitFrame outsets.
 - [`character-frame.md`](../../specs/character-frame.md) — CharacterFrame contract.
-- [Windows PROD installation record](../../../data/diagnostics/fps-windows-prod-2026-11-12/charselect-confirmation.json) — installed revision and runtime hash check.
 
 ## See Also
 
