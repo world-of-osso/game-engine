@@ -125,11 +125,7 @@ func wait_for(predicate: Callable, timeout_ms: int, description: String) -> bool
 
 func click(control: Control) -> void:
 	var point := control.get_global_rect().get_center()
-	var motion := InputEventMouseMotion.new()
-	motion.position = point
-	motion.global_position = point
-	root.push_input(motion, true)
-	await process_frame
+	await move_mouse(point)
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = point
@@ -138,6 +134,19 @@ func click(control: Control) -> void:
 		event.pressed = pressed
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 		root.push_input(event, true)
+		await process_frame
+	await wait_frames(3)
+
+func move_mouse(point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input(motion, true)
+	Input.warp_mouse(point)
+	await wait_frames(2)
+
+func wait_frames(count: int) -> void:
+	for frame in range(count):
 		await process_frame
 
 func press(code: Key) -> void:
@@ -153,9 +162,14 @@ func fail(message: String) -> void:
 	failed = true
 	var spec := 0
 	var open := false
+	var screen := "unavailable"
+	var skin := "unavailable"
 	if is_instance_valid(client):
 		var state: Dictionary = client.spells_state()
+		var account: Dictionary = client.account_state()
 		spec = int(state.get("spec", 0))
 		open = bool(state.get("spellbook_open", false))
-	push_error("Talents live fixture: %s; spec=%d spellbook_open=%s" % [message, spec, open])
+		screen = str(account.get("screen", ""))
+		skin = str(account.get("ui_skin", ""))
+	push_error("Talents live fixture: %s; screen=%s spec=%d skin=%s spellbook_open=%s" % [message, screen, spec, skin, open])
 	quit(1)
