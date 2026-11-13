@@ -4,6 +4,7 @@
 
 use std::fmt;
 
+use ui_toolkit::atlas::{ActiveSkin, thread_skin};
 use ui_toolkit::rsx;
 use ui_toolkit::strata::DrawLayer;
 use ui_toolkit::text_measure::measure_text;
@@ -223,7 +224,7 @@ pub(super) fn three_slice(
     )
 }
 
-/// `InsetFrameTemplate` edges render above sibling artwork in flattened registry screens.
+/// Forever's flattened screens keep `InsetFrameTemplate` edges above sibling artwork.
 pub fn inset_border(prefix: &str, rect: (f32, f32, f32, f32)) -> Element {
     use ui_toolkit::art_layout::{BorderLayout, BorderSpec, border_art};
     let (x, y, width, height) = rect;
@@ -231,16 +232,18 @@ pub fn inset_border(prefix: &str, rect: (f32, f32, f32, f32)) -> Element {
         prefix,
         BorderSpec::new(BorderLayout::Inset, [x, y, width, height]),
     );
-    for part in &mut parts {
-        let WidgetChild::Widget(widget) = part else {
-            unreachable!("InsetFrameTemplate emits texture parts")
-        };
-        let draw_layer = widget
-            .attrs
-            .iter_mut()
-            .find(|attribute| attribute.effective_name() == "draw_layer")
-            .unwrap_or_else(|| panic!("{prefix} border texture has no draw layer"));
-        draw_layer.value = AttrValue::Dynamic(DrawLayer::Overlay.as_str().to_owned());
+    if thread_skin() == ActiveSkin::Forever {
+        for part in &mut parts {
+            let WidgetChild::Widget(widget) = part else {
+                unreachable!("InsetFrameTemplate emits texture parts")
+            };
+            let draw_layer = widget
+                .attrs
+                .iter_mut()
+                .find(|attribute| attribute.effective_name() == "draw_layer")
+                .unwrap_or_else(|| panic!("{prefix} border texture has no draw layer"));
+            draw_layer.value = AttrValue::Dynamic(DrawLayer::Overlay.as_str().to_owned());
+        }
     }
     parts
 }
