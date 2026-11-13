@@ -88,7 +88,7 @@ func enter_world() -> bool:
 	if selected == null or str(selected.get("text")) != character_name:
 		fail("The selected character does not match the test character")
 		return false
-	var enter_button: Control = client.find_child("EnterWorld", true, false) as Control
+	var enter_button: Control = ui.find_child("EnterWorld", true, false) as Control
 	if enter_button == null:
 		fail("Enter World button is missing")
 		return false
