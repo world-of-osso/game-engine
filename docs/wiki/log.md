@@ -1,3 +1,9 @@
+## Forever Glue click SoundKits — 2026-11-13
+
+VERIFIED: Cached Forever FrameXML maps Enter World to kit 809, Create to 813, Delete/realm changes to 810, Back to 812, navigation to 778, realm Okay/Cancel to 805/807, and default buttons to 856. The click path now uses the authored kit descriptor; no synthesized fallback remains.
+
+VERIFIED, ASSET BYTES: Five Oggs match active `wowf` 1.60.1.70938 content keys; the lead-publisher dry-run passes with no writes. INFERRED, ROW PROVENANCE: Selected kits come from readable `SoundKit`/`SoundKitEntry` sections; full-file hashes do not match because 105/560 encrypted rows remain unavailable. See [[forever-glue-click-sounds]].
+
 ## Forever inset-frame border layering — 2026-11-13
 
 VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, SCOPE: The inset correction did not change the outer metal frame. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.

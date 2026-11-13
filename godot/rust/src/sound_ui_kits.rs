@@ -1,7 +1,10 @@
 //! Interface sound kits (`PlaySound(SOUNDKIT.*)`) on one non-positional player.
 use std::{collections::HashMap, path::Path};
 
-use game_engine_core::{client_options_data::SoundOptionsFile, ui_sound_kits::ui_sound_kit};
+use game_engine_core::{
+    client_options_data::SoundOptionsFile,
+    ui_sound_kits::{UiSoundKit, ui_sound_kit},
+};
 use godot::{
     classes::{AudioStream, AudioStreamPlayer, Node},
     prelude::*,
@@ -46,6 +49,15 @@ impl UiKits {
         settings: &SoundOptionsFile,
     ) -> Result<(), String> {
         let kit = ui_sound_kit(id).ok_or_else(|| format!("UI sound kit {id} is not listed"))?;
+        self.play_resolved(data_root, kit, settings)
+    }
+
+    pub fn play_resolved(
+        &mut self,
+        data_root: &Path,
+        kit: &UiSoundKit,
+        settings: &SoundOptionsFile,
+    ) -> Result<(), String> {
         self.play_kit(&data_root.join("sounds/ui"), kit, settings)
     }
 

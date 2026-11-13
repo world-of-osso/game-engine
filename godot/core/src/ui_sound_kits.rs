@@ -1,6 +1,6 @@
 //! Interface sound kits that native frames play (`PlaySound(SOUNDKIT.*)`), with their
-//! `SoundKit.VolumeFloat` and `SoundKitEntry` files cached from Retail
-//! (`SoundKitConstants.lua` names). Files are local Ogg copies at `sounds/ui/{fdid}.ogg`.
+//! `SoundKit.VolumeFloat` and `SoundKitEntry` files. Retail kits and Forever Glue kits use
+//! separate rows. Files are local Ogg copies at `sounds/ui/{fdid}.ogg`.
 
 /// `SOUNDKIT.IG_CHARACTER_INFO_OPEN`.
 pub const IG_CHARACTER_INFO_OPEN: u32 = 839;
@@ -10,6 +10,25 @@ pub const IG_CHARACTER_INFO_CLOSE: u32 = 840;
 pub const IG_MAINMENU_OPTION_CHECKBOX_ON: u32 = 856;
 /// `SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF`.
 pub const IG_MAINMENU_OPTION_CHECKBOX_OFF: u32 = 857;
+
+/// Forever 1.60.1.70938 Glue SoundKitConstants IDs.
+pub const FOREVER_GLUE_TITLE_OPTIONS: u32 = 778;
+pub const FOREVER_GLUE_TITLE_OPTION_OK: u32 = 798;
+pub const FOREVER_GLUE_TITLE_OPTION_EXIT: u32 = 799;
+pub const FOREVER_GLUE_REALM_OK: u32 = 805;
+pub const FOREVER_GLUE_REALM_CANCEL: u32 = 807;
+pub const FOREVER_GLUE_ENTER_WORLD: u32 = 809;
+pub const FOREVER_GLUE_DELETE_CHARACTER: u32 = 810;
+pub const FOREVER_GLUE_ACCOUNT_OPTIONS: u32 = 811;
+pub const FOREVER_GLUE_EXIT: u32 = 812;
+pub const FOREVER_GLUE_CREATE_NEW: u32 = 813;
+pub const FOREVER_GLUE_CHARACTER_CLASS: u32 = 814;
+pub const FOREVER_GLUE_CHARACTER_LOOK: u32 = 817;
+pub const FOREVER_GLUE_CREATE_CHARACTER: u32 = 818;
+pub const FOREVER_GLUE_CREATE_CANCEL: u32 = 819;
+pub const FOREVER_GLUE_DEFAULT_BUTTON: u32 = 856;
+pub const FOREVER_GLUE_ROTATE_CHARACTER: u32 = 861;
+
 /// `SOUNDKIT.ITEM_REPAIR`.
 pub const ITEM_REPAIR: u32 = 7994;
 /// Cached Mainline SoundKitConstants.lua RAID_BOSS_EMOTE_WARNING.
@@ -148,6 +167,97 @@ const KITS: &[UiSoundKit] = &[
     },
 ];
 
+// The active wowf 1.60.1.70938 root resolves these table FIDs, while their WDC5
+// headers identify wowstatic_1_60_1_70399. Only readable sections are mapped; the
+// zero-filled extraction does not match either full-file content key. The 105
+// SoundKit rows and 560 SoundKitEntry rows in encrypted sections remain unavailable.
+const FOREVER_GLUE_KITS: &[UiSoundKit] = &[
+    UiSoundKit {
+        id: FOREVER_GLUE_TITLE_OPTIONS,
+        volume: 0.398_107_17,
+        files: &[6_698_549],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_TITLE_OPTION_OK,
+        volume: 0.75,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_TITLE_OPTION_EXIT,
+        volume: 0.75,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_REALM_OK,
+        volume: 0.75,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_REALM_CANCEL,
+        volume: 0.75,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_ENTER_WORLD,
+        volume: 0.501_187_2,
+        files: &[6_698_545],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_DELETE_CHARACTER,
+        volume: 0.316_227_76,
+        files: &[6_698_565],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_ACCOUNT_OPTIONS,
+        volume: 0.75,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_EXIT,
+        volume: 0.316_227_76,
+        files: &[6_698_565],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_CREATE_NEW,
+        volume: 0.316_227_76,
+        files: &[6_698_565],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_CHARACTER_CLASS,
+        volume: 0.75,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_CHARACTER_LOOK,
+        volume: 0.75,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_CREATE_CHARACTER,
+        volume: 0.749_894_2,
+        files: &[567_522],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_CREATE_CANCEL,
+        volume: 0.316_227_76,
+        files: &[6_698_565],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_DEFAULT_BUTTON,
+        volume: 0.5,
+        files: &[567_407],
+    },
+    UiSoundKit {
+        id: FOREVER_GLUE_ROTATE_CHARACTER,
+        volume: 0.5,
+        files: &[567_407],
+    },
+];
+
+pub fn forever_glue_ui_sound_kit(id: u32) -> Option<&'static UiSoundKit> {
+    FOREVER_GLUE_KITS.iter().find(|kit| kit.id == id)
+}
+
 pub fn ui_sound_kit(id: u32) -> Option<&'static UiSoundKit> {
     KITS.iter().find(|kit| kit.id == id)
 }
@@ -183,6 +293,34 @@ mod tests {
             let kit = ui_sound_kit(id).expect("Retail Expert submode sound kit");
             assert_eq!((kit.volume, kit.file(0)), (0.125_892_53, 6_838_456));
             assert_eq!(kit.file(1), 6_838_456);
+        }
+    }
+
+    #[test]
+    fn forever_glue_kits_keep_the_readable_table_rows() {
+        let rows = [
+            (778, 0.398_107_17, 6_698_549),
+            (798, 0.75, 567_407),
+            (799, 0.75, 567_407),
+            (805, 0.75, 567_407),
+            (807, 0.75, 567_407),
+            (809, 0.501_187_2, 6_698_545),
+            (810, 0.316_227_76, 6_698_565),
+            (811, 0.75, 567_407),
+            (812, 0.316_227_76, 6_698_565),
+            (813, 0.316_227_76, 6_698_565),
+            (814, 0.75, 567_407),
+            (817, 0.75, 567_407),
+            (818, 0.749_894_2, 567_522),
+            (819, 0.316_227_76, 6_698_565),
+            (856, 0.5, 567_407),
+            (861, 0.5, 567_407),
+        ];
+        for (id, volume, fdid) in rows {
+            let kit = forever_glue_ui_sound_kit(id).expect("Forever Glue SoundKit row");
+            assert_eq!(kit.id, id);
+            assert!((kit.volume - volume).abs() < f32::EPSILON);
+            assert_eq!(kit.file(0), fdid);
         }
     }
 

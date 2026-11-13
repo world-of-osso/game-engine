@@ -46,11 +46,18 @@ func run():
     root.push_input(release, true)
     await process_frame
     ui.sync_input()
+    var enter_sounds: PackedInt32Array = ui.pop_ui_sound_kits()
+    if enter_sounds.size() != 1 or enter_sounds[0] != 809:
+        fail("Enter World pointer press did not emit SoundKit 809: " + str(enter_sounds), ui)
+        return
     if ui.pop_action() != "enter_world":
         fail("Viewport Enter World click did not route authored action", ui)
         return
     var back = canvas.find_child("BackToLogin", true, false)
     back.emit_signal("pressed")
+    if ui.pop_ui_sound_kits().size() != 0:
+        fail("Programmatic Back action emitted a pointer SoundKit", ui)
+        return
     if ui.pop_action() != "back":
         fail("Authored Back action not routed", ui)
         return

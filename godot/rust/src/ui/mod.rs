@@ -100,6 +100,9 @@ mod template_font_preview;
 mod toy_cooldown;
 mod toybox_preview;
 pub(crate) mod ui_parent;
+#[cfg(test)]
+#[path = "ui_sound_click_tests.rs"]
+mod ui_sound_click_tests;
 
 use std::collections::VecDeque;
 
@@ -168,7 +171,7 @@ pub struct RegistryUi {
     alt_clicks: VecDeque<(String, bool, bool)>,
     /// Cursor-item input with its arrival stamp; `None` for canvases without item slots.
     bag_inputs: Option<VecDeque<(u64, crate::bag_cursor::BagInput)>>,
-    pointer_clicks: u32,
+    pointer_click_sounds: VecDeque<game_engine_core::ui_sound_kits::UiSoundKit>,
     /// Retail `toplevel`: a press inside raises this canvas over the other windows.
     toplevel: bool,
     /// Arrival stamp of the latest press inside a toplevel canvas, until the host raises it.
@@ -228,6 +231,52 @@ enum ScreenPostsetup {
     PetActionBar,
     PortraitParty,
     FollowerDungeons,
+}
+
+fn forever_glue_click_kit(screen: ScreenPostsetup, frame_name: Option<&str>, action: &str) -> u32 {
+    use game_engine_core::ui_sound_kits as kits;
+
+    match frame_name {
+        Some("EnterWorld") => return kits::FOREVER_GLUE_ENTER_WORLD,
+        Some("CreateChar") => return kits::FOREVER_GLUE_CREATE_NEW,
+        Some("DeleteChar") => return kits::FOREVER_GLUE_DELETE_CHARACTER,
+        Some("BackToLogin") => return kits::FOREVER_GLUE_EXIT,
+        Some("CharSelectMenuTab" | "CharSelectRealmsTab" | "CharSelectCampsitesTab") => {
+            return kits::FOREVER_GLUE_TITLE_OPTIONS;
+        }
+        Some("CharCreateButton") => return kits::FOREVER_GLUE_CREATE_CHARACTER,
+        Some("CharCreateBack") => return kits::FOREVER_GLUE_CREATE_CANCEL,
+        _ => {}
+    }
+
+    match action {
+        "enter_world" => kits::FOREVER_GLUE_ENTER_WORLD,
+        "create_toggle" => kits::FOREVER_GLUE_CREATE_NEW,
+        "delete_char" => kits::FOREVER_GLUE_DELETE_CHARACTER,
+        "confirm_delete_char" => kits::FOREVER_GLUE_TITLE_OPTION_OK,
+        "cancel_delete_char" => kits::FOREVER_GLUE_TITLE_OPTION_EXIT,
+        "menu" | "campsite_toggle" => kits::FOREVER_GLUE_TITLE_OPTIONS,
+        "account_options" | "tech_support" | "manage_account" => kits::FOREVER_GLUE_ACCOUNT_OPTIONS,
+        "change_realm" => kits::FOREVER_GLUE_DELETE_CHARACTER,
+        "create_confirm" => kits::FOREVER_GLUE_CREATE_CHARACTER,
+        "next_mode" => kits::FOREVER_GLUE_CREATE_NEW,
+        "randomize_name" => kits::FOREVER_GLUE_CHARACTER_LOOK,
+        "back" if matches!(screen, ScreenPostsetup::CharacterCreate) => {
+            kits::FOREVER_GLUE_CREATE_CANCEL
+        }
+        "back" => kits::FOREVER_GLUE_EXIT,
+        "realm_list_ok" => kits::FOREVER_GLUE_REALM_OK,
+        "realm_list_cancel" => kits::FOREVER_GLUE_REALM_CANCEL,
+        "rotate_character" => kits::FOREVER_GLUE_ROTATE_CHARACTER,
+        action
+            if action.starts_with("select_char:")
+                || action.starts_with("select_race:")
+                || action.starts_with("select_class:") =>
+        {
+            kits::FOREVER_GLUE_CHARACTER_CLASS
+        }
+        _ => kits::FOREVER_GLUE_DEFAULT_BUTTON,
+    }
 }
 
 fn search_for_clear_action(action: &str) -> Option<&'static str> {
@@ -672,25 +721,41 @@ impl RegistryModel {
         })
     }
 
-    fn pointer_click_eligible(&self, mut id: u64) -> bool {
+    fn pointer_click_sound_kit(
+        &self,
+        mut id: u64,
+    ) -> Option<game_engine_core::ui_sound_kits::UiSoundKit> {
+        // Glue uses Forever product rows even when the screen draws the Modern skin.
+        let forever_glue = matches!(
+            self.postsetup,
+            ScreenPostsetup::Login
+                | ScreenPostsetup::CharacterSelect
+                | ScreenPostsetup::CharacterCreate
+        );
         loop {
-            let Some(frame) = self.registry.get(id) else {
-                return false;
-            };
+            let frame = self.registry.get(id)?;
             if frame.widget_data.as_ref().is_some_and(|data| {
                 matches!(data, WidgetData::Button(button)
                     if !button.enabled || button.state == ButtonState::Disabled)
             }) {
-                return false;
+                return None;
             }
-            if let Some(action) = &frame.onclick {
-                // Expert submodes play their authored kit on click release, not a generic press cue.
-                return !action.starts_with("housing:precision:");
+            if let Some(action) = frame.onclick.as_deref() {
+                // Expert submodes play their authored kit on click release, not on press.
+                if action.starts_with("housing:precision:") {
+                    return None;
+                }
+                let kit = if forever_glue {
+                    let id = forever_glue_click_kit(self.postsetup, frame.name.as_deref(), action);
+                    game_engine_core::ui_sound_kits::forever_glue_ui_sound_kit(id)
+                } else {
+                    game_engine_core::ui_sound_kits::ui_sound_kit(
+                        game_engine_core::ui_sound_kits::IG_MAINMENU_OPTION_CHECKBOX_ON,
+                    )
+                };
+                return kit.copied();
             }
-            let Some(parent) = frame.parent_id else {
-                return false;
-            };
-            id = parent;
+            id = frame.parent_id?;
         }
     }
 
@@ -1164,7 +1229,7 @@ impl ICanvasLayer for RegistryUi {
             actions: VecDeque::new(),
             alt_clicks: VecDeque::new(),
             bag_inputs: None,
-            pointer_clicks: 0,
+            pointer_click_sounds: VecDeque::new(),
             toplevel: false,
             raise_request: None,
             slider_events: VecDeque::new(),
@@ -3405,8 +3470,8 @@ impl RegistryUi {
                 }
             }
             UiInput::PointerDown(id) => {
-                if model.pointer_click_eligible(id) {
-                    self.pointer_clicks += 1;
+                if let Some(sound) = model.pointer_click_sound_kit(id) {
+                    self.pointer_click_sounds.push_back(sound);
                 }
             }
             UiInput::CancelEdit(id) if matches!(model.postsetup, ScreenPostsetup::Guild) => {
@@ -3529,7 +3594,9 @@ impl RegistryUi {
         Ok(())
     }
 
-    pub fn sync_pointer_clicks(&mut self) -> Result<u32, String> {
+    pub fn sync_pointer_clicks(
+        &mut self,
+    ) -> Result<Vec<game_engine_core::ui_sound_kits::UiSoundKit>, String> {
         if self
             .projection
             .as_ref()
@@ -3540,14 +3607,18 @@ impl RegistryUi {
                 return Err(error.to_string());
             }
         }
-        Ok(self.pop_ui_clicks())
+        Ok(self.pointer_click_sounds.drain(..).collect())
     }
 
+    /// Pop pointer SoundKit IDs for native UI behavior fixtures.
     #[func]
-    pub fn pop_ui_clicks(&mut self) -> u32 {
-        let clicks = self.pointer_clicks;
-        self.pointer_clicks = 0;
-        clicks
+    pub fn pop_ui_sound_kits(&mut self) -> PackedInt32Array {
+        let ids: Vec<i32> = self
+            .pointer_click_sounds
+            .drain(..)
+            .map(|kit| kit.id as i32)
+            .collect();
+        PackedInt32Array::from(ids.as_slice())
     }
 
     /// Read-only action lookup for pointer fixtures; input still travels through Godot.
