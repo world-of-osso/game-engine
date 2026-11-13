@@ -5,6 +5,7 @@
 //! visible skeleton takes one vertical offset so the lower planted foot reaches its surface,
 //! and only the difference between the two feet bends a leg.
 
+use crate::terrain::objects::VisibleSurfaceSample;
 use game_engine_core::foot_ik::{
     LegChain, LegJoints, LegRig, LegSolution, MAX_KNEE_EXTRA_BEND, MAX_ROOT_OFFSET, is_stance,
     knee_flexion, reuses_ground, root_offset, solve_two_bone,
@@ -59,6 +60,7 @@ pub(crate) struct FootSnapshot {
 struct FootGround {
     target: f32,
     floor: Option<f32>,
+    normal: Option<Vec3>,
 }
 
 /// The last ground query, including its position when no surface was found.
@@ -98,7 +100,7 @@ impl FootIkState {
         query_ground: bool,
         ground_epoch: u64,
         floor_at: &dyn Fn(f32, f32) -> Option<f32>,
-        surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<f32>,
+        surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<VisibleSurfaceSample>,
     ) {
         // All joint math stays in skeleton (model) space. The skeleton's own placement can
         // be rotated and scaled, so a world-space solve would have to undo that orientation
@@ -112,6 +114,9 @@ impl FootIkState {
             leg_joints(skeleton, rig.legs[0]),
             leg_joints(skeleton, rig.legs[1]),
         ];
+        let foot_rest_rotations = rig
+            .legs
+            .map(|leg| bone_global_rest_rotation(skeleton, leg.end));
         let mut joints = authored;
         let world_end = |joints: &LegJoints| {
             let end = joints.end;
@@ -121,6 +126,7 @@ impl FootIkState {
         let lowest = world_end(&joints[0]).y.min(world_end(&joints[1]).y);
         // Targets follow the visible surface; a foot the animation lifted stays lifted.
         let mut target_worlds = [Vec3::ZERO; 2];
+        let mut target_normals = [None; 2];
         let mut deltas: [Option<f32>; 2] = [None; 2];
         let mut weights = [0.0f32; 2];
         let mut floors = [f32::NAN; 2];
@@ -134,8 +140,12 @@ impl FootIkState {
                 reuses_ground_sample(state.sample, (foot.x, foot.z), ground_epoch, query_ground);
             if !reuse {
                 let floor = floor_at(foot.x, foot.z);
-                let ground = surface_target(foot, ankle, surface_at)
-                    .map(|target| FootGround { target, floor });
+                let ground =
+                    surface_target(foot, ankle, surface_at).map(|(target, normal)| FootGround {
+                        target,
+                        floor,
+                        normal,
+                    });
                 state.sample = Some(FootSample {
                     x: foot.x,
                     z: foot.z,
@@ -147,6 +157,7 @@ impl FootIkState {
             let desired = ground
                 .map(|sample| sample.target)
                 .filter(|target| target_is_within_step(*target, foot.y));
+            target_normals[index] = desired.and_then(|_| ground.and_then(|sample| sample.normal));
             floors[index] = ground.and_then(|sample| sample.floor).unwrap_or(f32::NAN);
             let smoothed = match desired {
                 Some(target) => {
@@ -224,7 +235,6 @@ impl FootIkState {
         if weights[0] <= 0.001 && weights[1] <= 0.001 {
             return;
         }
-        let mut solved_gaps = [None; 2];
         for (index, leg) in rig.legs.iter().enumerate() {
             if weights[index] <= 0.001 {
                 continue;
@@ -240,43 +250,33 @@ impl FootIkState {
                 weights[index],
                 MAX_KNEE_EXTRA_BEND,
             );
+            let target_normal = target_normals[index].map(|normal| {
+                let normal =
+                    solved_model_from_world.basis * Vector3::new(normal.x, normal.y, normal.z);
+                Vec3::new(normal.x, normal.y, normal.z).normalize_or_zero()
+            });
             apply_leg(
                 skeleton,
                 *leg,
                 solution.upper_rotation,
                 solution.lower_rotation,
+                foot_rest_rotations[index],
+                target_normal,
                 weights[index],
             );
             let foot = solved_world_from_model
                 * Vector3::new(solution.end.x, solution.end.y, solution.end.z);
             self.last.solved[index] = foot.y;
             self.last.knee_bend[index] = knee_flexion(joints[index], solution);
-            if deltas[index].is_some() {
-                solved_gaps[index] = Some(foot.y - target_world.y);
-            }
-        }
-        let correction = -root_offset(solved_gaps, MAX_ROOT_OFFSET);
-        let corrected_offset =
-            (self.root_offset + correction).clamp(-MAX_ROOT_OFFSET, MAX_ROOT_OFFSET);
-        let offset_delta = corrected_offset - self.root_offset;
-        if offset_delta != 0.0 {
-            offset_skeleton(skeleton, offset_delta);
-            self.root_offset = corrected_offset;
-            self.last.root_offset = corrected_offset;
-            for (index, gap) in solved_gaps.iter().enumerate() {
-                if gap.is_some() {
-                    self.last.solved[index] += offset_delta;
-                }
-            }
         }
     }
 
     /// Returns each foot's last sampled query point and target-pivot height for fixtures.
-    pub(crate) fn sampled_ground(&self) -> [Option<(f32, f32, f32)>; 2] {
+    pub(crate) fn sampled_ground(&self) -> [Option<(f32, f32, f32, Option<Vec3>)>; 2] {
         std::array::from_fn(|index| {
             let sample = self.legs[index].sample?;
             let ground = sample.ground?;
-            Some((sample.x, sample.z, ground.target))
+            Some((sample.x, sample.z, ground.target, ground.normal))
         })
     }
 }
@@ -312,13 +312,13 @@ fn smoothing(delta: f32, time_constant: f32) -> f32 {
 fn surface_target(
     foot: Vec3,
     ankle: f32,
-    surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<f32>,
-) -> Option<f32> {
+    surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<VisibleSurfaceSample>,
+) -> Option<(f32, Option<Vec3>)> {
     let surface_floor = foot.y - ankle - STEP_UP_HEIGHT;
     let surface_ceiling = foot.y - ankle + STEP_UP_HEIGHT;
     let surface = surface_at(foot.x, foot.z, surface_ceiling, surface_floor)?;
-    let target = surface + ankle;
-    target_is_within_step(target, foot.y).then_some(target)
+    let target = surface.height + ankle;
+    target_is_within_step(target, foot.y).then_some((target, surface.normal))
 }
 
 fn leg_joints(skeleton: &Gd<Skeleton3D>, leg: LegChain) -> LegJoints {
@@ -340,26 +340,23 @@ fn offset_skeleton(skeleton: &mut Gd<Skeleton3D>, offset: f32) {
     skeleton.set_global_position(position);
 }
 
-/// Writes the solved world rotations as local bone poses, blended by `weight`.
+/// Writes the solved leg and foot rotations as local bone poses, blended by `weight`.
 fn apply_leg(
     skeleton: &mut Gd<Skeleton3D>,
     leg: LegChain,
     upper_rotation: Quat,
     lower_rotation: Quat,
+    foot_rest_rotation: Quat,
+    target_normal: Option<Vec3>,
     weight: f32,
 ) {
-    let global_rotation = |index: usize| {
-        let basis = skeleton.get_bone_global_pose(index as i32).basis;
-        let quaternion = basis.get_quaternion();
-        Quat::from_xyzw(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
-    };
     let parent = skeleton.get_bone_parent(leg.upper as i32);
     if parent < 0 {
         return;
     }
-    let parent_rotation = global_rotation(parent as usize);
-    let upper = global_rotation(leg.upper);
-    let lower = global_rotation(leg.lower);
+    let parent_rotation = bone_global_rotation(skeleton, parent as usize);
+    let upper = bone_global_rotation(skeleton, leg.upper);
+    let lower = bone_global_rotation(skeleton, leg.lower);
     let wanted_upper = upper_rotation * upper;
     let wanted_lower = lower_rotation * lower;
     set_bone_rotation(
@@ -372,6 +369,48 @@ fn apply_leg(
         skeleton,
         leg.lower,
         wanted_upper.inverse() * wanted_lower,
+        weight,
+    );
+    if let Some(normal) = target_normal {
+        apply_foot_normal(skeleton, leg.end, foot_rest_rotation, normal, weight);
+    }
+}
+
+fn bone_global_rotation(skeleton: &Gd<Skeleton3D>, bone: usize) -> Quat {
+    let quaternion = skeleton
+        .get_bone_global_pose(bone as i32)
+        .basis
+        .get_quaternion();
+    Quat::from_xyzw(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
+}
+
+fn bone_global_rest_rotation(skeleton: &Gd<Skeleton3D>, bone: usize) -> Quat {
+    let quaternion = skeleton
+        .get_bone_global_rest(bone as i32)
+        .basis
+        .get_quaternion();
+    Quat::from_xyzw(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
+}
+
+fn apply_foot_normal(
+    skeleton: &mut Gd<Skeleton3D>,
+    foot: usize,
+    foot_rest_rotation: Quat,
+    target_normal: Vec3,
+    weight: f32,
+) {
+    let rest_normal = foot_rest_rotation * Vec3::Y;
+    let alignment = Quat::from_rotation_arc(rest_normal, target_normal);
+    let wanted_global = alignment * foot_rest_rotation;
+    let parent = skeleton.get_bone_parent(foot as i32);
+    if parent < 0 {
+        return;
+    }
+    let parent_rotation = bone_global_rotation(skeleton, parent as usize);
+    set_bone_rotation(
+        skeleton,
+        foot,
+        parent_rotation.inverse() * wanted_global,
         weight,
     );
 }
@@ -390,7 +429,8 @@ fn set_bone_rotation(skeleton: &mut Gd<Skeleton3D>, bone: usize, wanted: Quat, w
 #[cfg(test)]
 mod tests {
     use super::{
-        FootSample, STEP_UP_HEIGHT, reuses_ground_sample, surface_target, target_is_within_step,
+        FootSample, STEP_UP_HEIGHT, VisibleSurfaceSample, reuses_ground_sample, surface_target,
+        target_is_within_step,
     };
     use glam::Vec3;
 
@@ -404,17 +444,22 @@ mod tests {
         let foot = Vec3::new(-1129.21, 500.45, -806.02);
         let ankle = 0.22;
         let mut queried = None;
+        let normal = Vec3::new(0.0, 0.8, 0.6);
         let mut surface_at = |x, z, ceiling, floor| {
             queried = Some((x, z, floor, ceiling));
-            Some(500.23)
+            Some(VisibleSurfaceSample {
+                height: 500.23,
+                normal: Some(normal),
+            })
         };
-        let target = surface_target(foot, ankle, &mut surface_at).unwrap();
+        let (target, sampled_normal) = surface_target(foot, ankle, &mut surface_at).unwrap();
         let (x, z, floor, ceiling) = queried.unwrap();
         assert_eq!((x, z), (foot.x, foot.z));
         assert!((floor - (foot.y - ankle - STEP_UP_HEIGHT)).abs() < 1e-5);
         assert!((ceiling - (foot.y - ankle + STEP_UP_HEIGHT)).abs() < 1e-5);
         assert!((target - (500.23 + ankle)).abs() < 1e-5);
         assert!((target - foot.y).abs() <= STEP_UP_HEIGHT);
+        assert_eq!(sampled_normal, Some(normal));
     }
 
     #[test]
@@ -426,7 +471,12 @@ mod tests {
     #[test]
     fn lower_platform_outside_the_animated_foot_window_is_rejected() {
         let foot = Vec3::new(-1129.21, 500.45, -806.02);
-        let mut surface_at = |_, _, _, _| Some(497.293);
+        let mut surface_at = |_, _, _, _| {
+            Some(VisibleSurfaceSample {
+                height: 497.293,
+                normal: Some(Vec3::Y),
+            })
+        };
         assert_eq!(surface_target(foot, 0.22, &mut surface_at), None);
     }
 

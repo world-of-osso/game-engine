@@ -253,13 +253,24 @@ impl GameClient {
             }
         }
         let mut samples = PackedVector3Array::new();
+        let mut normals = PackedVector3Array::new();
         for sample in character.foot_ik.sampled_ground() {
-            samples.push(sample.map_or(
-                Vector3::new(f32::NAN, f32::NAN, f32::NAN),
-                |(x, z, target)| Vector3::new(x, target, z),
-            ));
+            let missing = Vector3::new(f32::NAN, f32::NAN, f32::NAN);
+            match sample {
+                Some((x, z, target, normal)) => {
+                    samples.push(Vector3::new(x, target, z));
+                    normals.push(
+                        normal.map_or(missing, |normal| Vector3::new(normal.x, normal.y, normal.z)),
+                    );
+                }
+                None => {
+                    samples.push(missing);
+                    normals.push(missing);
+                }
+            }
         }
         entry.set("ground_samples", &samples);
+        entry.set("ground_normals", &normals);
     }
 
     /// Shows kit `kit` of `visual` at `position` through the production spell-effect path.
@@ -357,7 +368,7 @@ impl GameClient {
                     .max_by(f32::total_cmp)
             };
             let mut surface_at = |x: f32, z: f32, ceiling: f32, floor: f32| {
-                self.world_objects.visible_surface(
+                self.world_objects.visible_surface_sample(
                     self.terrain.height_at(x, z),
                     x,
                     z,

@@ -27,7 +27,9 @@ const DAZARALOR_STAIR := Vector3(-1129.21, 500.2309, -806.02)
 const DAZARALOR_REPORTED := Vector3(-1123.36, 498.18, -806.75)
 const MAX_TARGET_DELTA := 1.6
 const MAX_ROOT_OFFSET := 0.5
-const MAX_STAIR_FOOT_GAP_YARDS := 0.08
+const MAX_STAIR_FOOT_GAP_YARDS := 0.01
+const MAX_STAIR_FOOT_GAP_PIXELS := 1.0
+const MIN_STAIR_FOOT_NORMAL_DOT := 0.999
 const MAX_STAIR_TORSO_DELTA_YARDS := 0.05
 const MAX_STAIR_LEG_DELTA_YARDS := 0.15
 
@@ -412,6 +414,12 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 		var foot := world_bone_position(skeleton, foot_bone, false)
 		var foot_rest := world_bone_position(skeleton, foot_bone, true)
 		var sample: Vector3 = state.ground_samples[index]
+		var sample_normal: Vector3 = state.ground_normals[index]
+		var foot_basis := (skeleton.global_transform.basis \
+			* skeleton.get_bone_global_pose(foot_bone).basis).orthonormalized()
+		var foot_normal_dot := NAN
+		if not is_nan(sample_normal.x) and not is_nan(sample_normal.y) and not is_nan(sample_normal.z):
+			foot_normal_dot = foot_basis.y.normalized().dot(sample_normal.normalized())
 		var offset := float(state.foot_bind_heights[index]) * skeleton.global_transform.basis.get_scale().y
 		if is_nan(sample.y):
 			for height in [0.5, 1.0, 2.0, 4.0]:
@@ -429,6 +437,7 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 			"sampled_surface_y": sample.y - offset if not is_nan(sample.y) else NAN,
 			"gap_yards": foot.y - sample.y if not is_nan(sample.y) else NAN,
 			"gap_pixels": NAN,
+			"foot_normal_dot": foot_normal_dot,
 		}
 		if not is_nan(sample.y):
 			var support: Dictionary = client.preview_probe_surface(
@@ -445,10 +454,11 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 					Vector3(sample.x, float(measurement.sampled_surface_y), sample.z))
 				measurement.gap_pixels = absf(sole_pixel.y - surface_pixel.y)
 		feet.append(measurement)
-		print("FOOT-SENSOR %s index=%d bone=%d point=%s sole_y=%.3f surface_y=%.3f gap_yards=%.3f gap_pixels=%.1f pelvis_to_foot=%.3f bind=%.3f" % [
+		print("FOOT-SENSOR %s index=%d bone=%d point=%s sole_y=%.3f surface_y=%.3f gap_yards=%.3f gap_pixels=%.1f normal_dot=%.4f pelvis_to_foot=%.3f bind=%.3f" % [
 			label, index, foot_bone, sample,
 			float(measurement.foot_sole_y), float(measurement.sampled_surface_y),
 			float(measurement.gap_yards), float(measurement.gap_pixels),
+			float(measurement.foot_normal_dot),
 			float(measurement.pelvis_to_foot_yards),
 			float(measurement.pelvis_to_foot_bind_yards)])
 	print("BODY-SENSOR %s pelvis=%d parent=%d head=%d parent=%d pelvis_is_head_ancestor=%s pelvis_local_y=%.3f/%.3f head_local_y=%.3f/%.3f pelvis_to_head=%.3f bind=%.3f delta=%.3f root_offset=%.3f" % [
@@ -481,6 +491,15 @@ func assert_stair_pose_matches_flat(
 		var gap := float(foot.gap_yards)
 		if is_nan(gap) or absf(gap) > MAX_STAIR_FOOT_GAP_YARDS:
 			fail("%s stair foot %d misses its sampled surface by %.3f yd" % [view, index, gap])
+			return false
+		var gap_pixels := float(foot.gap_pixels)
+		if is_nan(gap_pixels) or gap_pixels > MAX_STAIR_FOOT_GAP_PIXELS:
+			fail("%s stair foot %d is %.2f px from its tread" % [view, index, gap_pixels])
+			return false
+		var normal_dot := float(foot.foot_normal_dot)
+		if is_nan(normal_dot) or normal_dot < MIN_STAIR_FOOT_NORMAL_DOT:
+			fail("%s stair foot %d is not aligned with its tread normal (dot %.4f)" % [
+				view, index, normal_dot])
 			return false
 		var leg_delta := absf(
 			float(foot.pelvis_to_foot_yards) - float(flat.feet[index].pelvis_to_foot_yards))
