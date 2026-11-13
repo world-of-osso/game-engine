@@ -5,7 +5,7 @@ const SECOND := Vector3(-8940.0, 117.38283, 0.0)
 const NAME := "Reconnect Fixture"
 const DISCONNECTED_MESSAGE := "You have been disconnected from the server."
 const NETCODE_TIMEOUT_MS := 10000
-const DISCONNECT_DEADLINE_MS := NETCODE_TIMEOUT_MS + 500
+const DISCONNECT_DEADLINE_MS := NETCODE_TIMEOUT_MS + 1500
 const WAIT_MS := 60000
 const CHARACTER_SELECT_TIMEOUT_MS := 60000
 

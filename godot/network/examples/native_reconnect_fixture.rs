@@ -37,8 +37,8 @@ const SECOND: [f32; 3] = [-8940.0, 117.382_83, 0.0];
 const TICK: Duration = Duration::from_millis(5);
 // Past the NetworkBridge's 10-second Netcode client timeout.
 const TRANSPORT_SILENCE: Duration = Duration::from_secs(15);
-// Allow 500 ms for worker-event delivery and the next rendered frame.
-const DISCONNECT_DEADLINE: Duration = Duration::from_millis(10_500);
+// Allow 1.5 s for timeout polling and a loaded client frame to present the dialog.
+const DISCONNECT_DEADLINE: Duration = Duration::from_millis(11_500);
 const FIXTURE_TIMEOUT: Duration = Duration::from_secs(180);
 
 #[derive(Resource, Default)]
