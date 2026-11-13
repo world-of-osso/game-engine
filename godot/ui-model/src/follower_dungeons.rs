@@ -37,21 +37,28 @@ pub fn apply_follower_postsetup(registry: &mut ui_toolkit::registry::FrameRegist
             }
         }
     }
-    if let Some(snapshot) = &view.mythic_plus {
-        for (index, dungeon) in snapshot.dungeons.iter().enumerate() {
-            let name = format!("ChallengesDungeonIcon{}Icon", index + 1);
-            let Some(id) = registry.get_by_name(&name) else {
-                continue;
-            };
-            let Some(frame) = registry.get_mut(id) else {
-                continue;
-            };
-            if let Some(WidgetData::Texture(texture)) = &mut frame.widget_data {
-                texture.desaturated = dungeon.best.is_none();
-            }
+    apply_challenges_postsetup(registry, view);
+}
+
+fn apply_challenges_postsetup(registry: &mut ui_toolkit::registry::FrameRegistry, view: &View) {
+    use ui_toolkit::frame::WidgetData;
+    let Some(snapshot) = &view.mythic_plus else {
+        return;
+    };
+    for (index, dungeon) in snapshot.dungeons.iter().enumerate() {
+        let name = format!("ChallengesDungeonIcon{}Icon", index + 1);
+        let Some(id) = registry.get_by_name(&name) else {
+            continue;
+        };
+        let Some(frame) = registry.get_mut(id) else {
+            continue;
+        };
+        if let Some(WidgetData::Texture(texture)) = &mut frame.widget_data {
+            texture.desaturated = dungeon.best.is_none();
         }
     }
 }
+
 /// PanelTabButtonTemplate places caps in BACKGROUND, below every overlapping tab label.
 fn apply_follower_tab_layers(registry: &mut ui_toolkit::registry::FrameRegistry) {
     for index in 1..=3 {
@@ -153,16 +160,8 @@ impl View {
             self.visible = false;
             return Some(Action::Pvp);
         }
-        if action == "follower:main" {
-            self.page = GroupFinderPage::Finder;
-            return None;
-        }
-        if action == "follower:mythic-plus" {
-            if self.can_open_mythic_plus() {
-                self.page = GroupFinderPage::MythicPlus;
-                return Some(Action::MythicPlus);
-            }
-            return None;
+        if matches!(action, "follower:main" | "follower:mythic-plus") {
+            return self.select_page(action);
         }
         if self.update_window_controls(action) || self.pending || self.matched() {
             return None;
@@ -181,6 +180,20 @@ impl View {
             dungeon_ids: vec![dungeon],
         }))
     }
+    fn select_page(&mut self, action: &str) -> Option<Action> {
+        match action {
+            "follower:main" => {
+                self.page = GroupFinderPage::Finder;
+                None
+            }
+            "follower:mythic-plus" if self.can_open_mythic_plus() => {
+                self.page = GroupFinderPage::MythicPlus;
+                Some(Action::MythicPlus)
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn can_open_mythic_plus(&self) -> bool {
         thread_skin() == ActiveSkin::Forever
             && self

@@ -43,28 +43,39 @@ pub(super) fn screen(shared: &SharedContext) -> Element {
         "Group Finder"
     };
     let mut children = window_chrome("PVEFrame", (FRAME_W, FRAME_H), title, "follower:close");
-    if challenges {
-        children.extend(crate::bank_art::texture(
-            "PVEFramePortrait".into(),
-            236_393,
-            (-5.0, -7.0, 62.0, 62.0),
-            WHITE,
-        ));
-        children.extend(crate::mythic_plus_page_component::challenges_frame(&view));
+    children.extend(if challenges {
+        challenges_page_content(&view)
     } else {
-        children.extend(named_atlas_texture(
-            "PVEFramePortrait".into(),
-            "groupfinder-eye-frame",
-            (-5.0, -7.0, 62.0, 62.0),
-        ));
-        children.extend(left_panel());
-        children.extend(categories());
-        children.extend(queue_panel(shared, &view));
-    }
+        group_finder_content(shared, &view)
+    });
     children.extend(tabs(&view));
     rsx! { r#frame { name: "PVEFrame", width: FRAME_W, height: FRAME_H, left: 100.0, top: 84.0,
     pos_type: "absolute", strata: FrameStrata::Dialog, mouse_enabled: true, {children} } }
 }
+
+fn challenges_page_content(view: &View) -> Element {
+    let mut children = crate::bank_art::texture(
+        "PVEFramePortrait".into(),
+        236_393,
+        (-5.0, -7.0, 62.0, 62.0),
+        WHITE,
+    );
+    children.extend(crate::mythic_plus_page_component::challenges_frame(view));
+    children
+}
+
+fn group_finder_content(shared: &SharedContext, view: &View) -> Element {
+    let mut children = named_atlas_texture(
+        "PVEFramePortrait".into(),
+        "groupfinder-eye-frame",
+        (-5.0, -7.0, 62.0, 62.0),
+    );
+    children.extend(left_panel());
+    children.extend(categories());
+    children.extend(queue_panel(shared, view));
+    children
+}
+
 /// PVEFrame.lua calls SetNumTabs, which reanchors these templates at +3 and sets
 /// maxTabWidth to (frame width - 19) / tab count.
 fn tabs(view: &View) -> Element {

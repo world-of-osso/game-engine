@@ -20,56 +20,7 @@ const DUNGEON_GAP: f32 = 2.0;
 const KEYSTONE_ICON: u32 = 4_352_494;
 
 pub(crate) fn challenges_frame(view: &View) -> Element {
-    let mut children = rsx! {
-        r#frame {
-            name: "ChallengesFrameInset",
-            width: 555.0,
-            height: 404.0,
-            left: 4.0,
-            top: 20.0,
-            pos_type: "absolute",
-            {inset_border("ChallengesFrameInsetBorder", (0.0, 0.0, 555.0, 404.0))}
-        }
-    };
-    children.extend(rune_background());
-    children.extend(rsx! {
-        r#frame {
-            name: "ChallengesFrameWeeklyInfo",
-            width: CONTENT_WIDTH,
-            height: 392.0,
-            left: CONTENT_LEFT,
-            top: CONTENT_TOP,
-            pos_type: "absolute",
-        }
-    });
-    children.extend(label(
-        "ChallengesThisWeekLabel".into(),
-        "THIS WEEK",
-        (
-            CONTENT_LEFT,
-            WEEKLY_LABEL_TOP,
-            CONTENT_WIDTH,
-            WEEKLY_LABEL_HEIGHT,
-        ),
-        (20.0, WHITE, "CENTER"),
-    ));
-
-    if let Some(snapshot) = &view.mythic_plus {
-        if let Some(error) = &snapshot.error {
-            children.extend(label(
-                "ChallengesPageError".into(),
-                error,
-                (CONTENT_LEFT + 16.0, 180.0, CONTENT_WIDTH - 32.0, 42.0),
-                (14.0, "1.0,0.2,0.2,1.0", "CENTER"),
-            ));
-        } else {
-            children.extend(affix_icons(snapshot));
-            children.extend(current_keystone(view, snapshot));
-            children.extend(overall_score(snapshot));
-            children.extend(dungeon_icons(snapshot));
-        }
-    }
-
+    let children = challenges_content(view);
     rsx! {
         r#frame {
             name: "ChallengesFrame",
@@ -84,7 +35,83 @@ pub(crate) fn challenges_frame(view: &View) -> Element {
     }
 }
 
+fn challenges_content(view: &View) -> Element {
+    let mut children = challenges_inset();
+    children.extend(rune_background());
+    children.extend(weekly_info());
+    children.extend(weekly_label());
+    children.extend(snapshot_content(view));
+    children
+}
+
+fn challenges_inset() -> Element {
+    rsx! {
+        r#frame {
+            name: "ChallengesFrameInset",
+            width: 555.0,
+            height: 404.0,
+            left: 4.0,
+            top: 20.0,
+            pos_type: "absolute",
+            {inset_border("ChallengesFrameInsetBorder", (0.0, 0.0, 555.0, 404.0))}
+        }
+    }
+}
+
+fn weekly_info() -> Element {
+    rsx! {
+        r#frame {
+            name: "ChallengesFrameWeeklyInfo",
+            width: CONTENT_WIDTH,
+            height: 392.0,
+            left: CONTENT_LEFT,
+            top: CONTENT_TOP,
+            pos_type: "absolute",
+        }
+    }
+}
+
+fn weekly_label() -> Element {
+    label(
+        "ChallengesThisWeekLabel".into(),
+        "THIS WEEK",
+        (
+            CONTENT_LEFT,
+            WEEKLY_LABEL_TOP,
+            CONTENT_WIDTH,
+            WEEKLY_LABEL_HEIGHT,
+        ),
+        (20.0, WHITE, "CENTER"),
+    )
+}
+
+fn snapshot_content(view: &View) -> Element {
+    let Some(snapshot) = &view.mythic_plus else {
+        return Vec::new();
+    };
+    if let Some(error) = &snapshot.error {
+        return label(
+            "ChallengesPageError".into(),
+            error,
+            (CONTENT_LEFT + 16.0, 180.0, CONTENT_WIDTH - 32.0, 42.0),
+            (14.0, "1.0,0.2,0.2,1.0", "CENTER"),
+        );
+    }
+    let mut children = affix_icons(snapshot);
+    children.extend(current_keystone(view, snapshot));
+    children.extend(overall_score(snapshot));
+    children.extend(dungeon_icons(snapshot));
+    children
+}
+
 fn rune_background() -> Element {
+    let mut textures = rune_base();
+    textures.extend(large_runes());
+    textures.extend(small_runes());
+    textures
+}
+
+fn rune_base() -> Element {
     rsx! {
         texture {
             name: "ChallengesRuneBG",
@@ -97,6 +124,11 @@ fn rune_background() -> Element {
             draw_layer: "BACKGROUND",
             pos_type: "absolute",
         }
+    }
+}
+
+fn large_runes() -> Element {
+    rsx! {
         texture {
             name: "ChallengesRunesLarge",
             texture_atlas: "ChallengeMode-Runes-Large",
@@ -108,6 +140,11 @@ fn rune_background() -> Element {
             draw_layer: "BACKGROUND",
             pos_type: "absolute",
         }
+    }
+}
+
+fn small_runes() -> Element {
+    rsx! {
         texture {
             name: "ChallengesRunesSmall",
             texture_atlas: "ChallengeMode-Runes-Small",
@@ -132,34 +169,38 @@ fn affix_icons(snapshot: &MythicPlusPageSnapshot) -> Element {
         .enumerate()
         .flat_map(|(index, affix)| {
             let left = first_left + index as f32 * (AFFIX_SIZE + AFFIX_GAP);
-            let name = format!("ChallengesAffix{}", index + 1);
-            let mut art = texture(
-                format!("{name}Portrait"),
-                affix.icon_file_data_id,
-                (1.0, 1.0, 50.0, 50.0),
-                WHITE,
-            );
-            art.extend(named_atlas_texture(
-                format!("{name}Border"),
-                "ChallengeMode-AffixRing-Lg",
-                (0.0, 0.0, AFFIX_SIZE, AFFIX_SIZE),
-            ));
-            rsx! {
-                button {
-                    name: {DynName(name)},
-                    width: AFFIX_SIZE,
-                    height: AFFIX_SIZE,
-                    left,
-                    top: AFFIX_TOP,
-                    pos_type: "absolute",
-                    button_default_skin: false,
-                    tooltip_title: {affix.name.as_str()},
-                    tooltip_anchor: "ANCHOR_RIGHT",
-                    {art}
-                }
-            }
+            affix_icon(affix, index, left)
         })
         .collect()
+}
+
+fn affix_icon(affix: &shared::protocol::MythicPlusAffix, index: usize, left: f32) -> Element {
+    let name = format!("ChallengesAffix{}", index + 1);
+    let mut art = texture(
+        format!("{name}Portrait"),
+        affix.icon_file_data_id,
+        (1.0, 1.0, 50.0, 50.0),
+        WHITE,
+    );
+    art.extend(named_atlas_texture(
+        format!("{name}Border"),
+        "ChallengeMode-AffixRing-Lg",
+        (0.0, 0.0, AFFIX_SIZE, AFFIX_SIZE),
+    ));
+    rsx! {
+        button {
+            name: {DynName(name)},
+            width: AFFIX_SIZE,
+            height: AFFIX_SIZE,
+            left,
+            top: AFFIX_TOP,
+            pos_type: "absolute",
+            button_default_skin: false,
+            tooltip_title: {affix.name.as_str()},
+            tooltip_anchor: "ANCHOR_RIGHT",
+            {art}
+        }
+    }
 }
 
 fn current_keystone(view: &View, snapshot: &MythicPlusPageSnapshot) -> Element {
@@ -254,6 +295,26 @@ fn dungeon_icon(
     size: f32,
 ) -> Element {
     let name = format!("ChallengesDungeonIcon{}", index + 1);
+    let art = dungeon_icon_art(dungeon, &name, size);
+    let tooltip_text = dungeon.best.as_ref().map(|best| best_run_tooltip(best));
+    rsx! {
+        button {
+            name: {DynName(name)},
+            width: size,
+            height: size,
+            left,
+            top,
+            pos_type: "absolute",
+            button_default_skin: false,
+            tooltip_title: {dungeon.name.as_str()},
+            tooltip_text: {tooltip_text.as_deref().unwrap_or("")},
+            tooltip_anchor: "ANCHOR_RIGHT",
+            {art}
+        }
+    }
+}
+
+fn dungeon_icon_art(dungeon: &MythicPlusSeasonDungeon, name: &str, size: f32) -> Element {
     let mut art = texture(
         format!("{name}Icon"),
         dungeon.icon_file_data_id,
@@ -273,22 +334,7 @@ fn dungeon_icon(
             (20.0, WHITE, "CENTER"),
         ));
     }
-    let tooltip_text = dungeon.best.as_ref().map(|best| best_run_tooltip(best));
-    rsx! {
-        button {
-            name: {DynName(name)},
-            width: size,
-            height: size,
-            left,
-            top,
-            pos_type: "absolute",
-            button_default_skin: false,
-            tooltip_title: {dungeon.name.as_str()},
-            tooltip_text: {tooltip_text.as_deref().unwrap_or("")},
-            tooltip_anchor: "ANCHOR_RIGHT",
-            {art}
-        }
-    }
+    art
 }
 
 fn best_run_tooltip(best: &shared::protocol::MythicPlusBestRun) -> String {
