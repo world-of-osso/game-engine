@@ -172,7 +172,7 @@ func wait_for_world_reset(
 		if not await wait_for_disconnect_dialog(client, disconnect_started_at):
 			return false
 		print("FIXTURE DISCONNECT_DIALOG")
-		if OS.get_environment("GODOT_TEST_VISUAL") == "1" and not capture_disconnect_dialog(client):
+		if OS.get_environment("GODOT_TEST_VISUAL") == "1" and not await capture_disconnect_dialog(client):
 			return false
 		for frame in range(120):
 			if first_water.node_ref.get_ref() == null and first_water.material_ref.get_ref() == null:
