@@ -55,6 +55,7 @@ impl WorldCamera {
             .distance
             .clamp(self.state.min_distance, self.state.max_distance);
         if let Some(distance) = read_diagnostic_camera_distance_yards()? {
+            self.state.min_distance = self.state.min_distance.min(distance);
             let distance = distance.clamp(self.state.min_distance, self.state.max_distance);
             self.state.distance = distance;
             self.state.target_distance = distance;
@@ -301,8 +302,10 @@ fn parse_diagnostic_camera_distance_yards(value: Option<&str>) -> Result<Option<
     let distance = value
         .parse::<f32>()
         .map_err(|error| format!("{DIAGNOSTIC_CAMERA_DISTANCE_ENV} must be a number: {error}"))?;
-    if !distance.is_finite() {
-        return Err(format!("{DIAGNOSTIC_CAMERA_DISTANCE_ENV} must be finite"));
+    if !distance.is_finite() || distance <= 0.0 {
+        return Err(format!(
+            "{DIAGNOSTIC_CAMERA_DISTANCE_ENV} must be finite and greater than zero"
+        ));
     }
     Ok(Some(distance))
 }
@@ -320,5 +323,6 @@ mod tests {
         );
         assert!(parse_diagnostic_camera_distance_yards(Some("near")).is_err());
         assert!(parse_diagnostic_camera_distance_yards(Some("NaN")).is_err());
+        assert!(parse_diagnostic_camera_distance_yards(Some("0")).is_err());
     }
 }
