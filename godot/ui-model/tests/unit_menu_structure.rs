@@ -95,9 +95,11 @@ fn unit_menu_renders_retail_heading_submenu_and_marker_icons_in_both_skins() {
             &frame(&registry, "UnitFrameContextMenuDivider").widget_data,
             Some(WidgetData::Texture(_))
         ));
-        assert!(registry
-            .get_by_name("UnitFrameContextMenuRaidTargetIconSubmenuArrow")
-            .is_some());
+        assert!(
+            registry
+                .get_by_name("UnitFrameContextMenuRaidTargetIconSubmenuArrow")
+                .is_some()
+        );
 
         let skull = frame(&registry, "UnitFrameContextMenuRaidTarget8Text");
         let Some(WidgetData::FontString(skull)) = &skull.widget_data else {
@@ -106,8 +108,10 @@ fn unit_menu_renders_retail_heading_submenu_and_marker_icons_in_both_skins() {
         assert_eq!(skull.text, "Skull");
         let marker = frame(&registry, "UnitFrameContextMenuRaidTarget8");
         assert_eq!(marker.onclick.as_deref(), Some("unit_menu_raid_target:8"));
-        assert!(registry
-            .get_by_name("UnitFrameContextMenuSubmenuTargetMarkersMarkerIcon8")
-            .is_some());
+        assert!(
+            registry
+                .get_by_name("UnitFrameContextMenuSubmenuTargetMarkersMarkerIcon8")
+                .is_some()
+        );
     }
 }
