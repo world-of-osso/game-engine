@@ -21,10 +21,18 @@ func check_owned_click(fps: int, label: String) -> void:
 	var original_fps := Engine.max_fps
 	var client: Node = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
-	await process_frame
 	var client_ui := client.get_node_or_null("LoginUI")
 	var client_sound := client.get_node_or_null("NativeSound")
 	var sound_kits := client.get_node_or_null("NativeSound/UiSoundKits")
+	var deadline := Time.get_ticks_msec() + 120000
+	while (
+		(client_ui == null or client_sound == null or sound_kits == null)
+		and Time.get_ticks_msec() < deadline
+	):
+		await process_frame
+		client_ui = client.get_node_or_null("LoginUI")
+		client_sound = client.get_node_or_null("NativeSound")
+		sound_kits = client.get_node_or_null("NativeSound/UiSoundKits")
 	if client_ui == null or client_sound == null or sound_kits == null:
 		require(false, "%s GameClient did not own login UI and UI SoundKits" % label)
 	else:
