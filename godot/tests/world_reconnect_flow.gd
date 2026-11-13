@@ -186,6 +186,7 @@ func wait_for_world_reset(
 	return false
 
 func wait_for_disconnect_dialog(client: Node, disconnect_started_at: int) -> bool:
+	print("DISCONNECT_DIALOG_WAIT_STARTED_MS %d" % (Time.get_ticks_msec() - disconnect_started_at))
 	var deadline := disconnect_started_at + DISCONNECT_DEADLINE_MS
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
@@ -206,7 +207,15 @@ func wait_for_disconnect_dialog(client: Node, disconnect_started_at: int) -> boo
 			fail("Disconnect dialog appeared after the netcode deadline: %d ms" % elapsed)
 			return false
 		return true
-	fail("Disconnect dialog did not appear within %d ms: %s" % [DISCONNECT_DEADLINE_MS, str(client.account_state())])
+	var popup_status := "missing UI"
+	var popup_ui := client.get_node_or_null("StaticPopupUI")
+	if popup_ui != null:
+		var popup_text := popup_ui.find_child("StaticPopup1Text", true, false) as Label
+		if popup_text == null:
+			popup_status = "missing text"
+		else:
+			popup_status = "visible=%s text=%s" % [str(popup_text.is_visible_in_tree()), popup_text.text]
+	fail("Disconnect dialog did not appear within %d ms: %s; %s" % [DISCONNECT_DEADLINE_MS, popup_status, str(client.account_state())])
 	return false
 
 func capture_disconnect_dialog(client: Node) -> bool:
