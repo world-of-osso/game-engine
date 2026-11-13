@@ -541,11 +541,11 @@ func test_foot_ik_pose_stability() -> void:
 	print("POSE-STABILITY sequence=%d index=%d frames=%d+%d max=%.2f->%.2f drift=%.2f bone=%s foot=%s" % [
 		trace.sequence, static_sequence.index, first_frames, later_frames,
 		settled.degrees, largest_deviation(later).degrees, growth,
-		skeleton.get_bone_name(growth_index).to_string() if growth_index >= 0 else "none",
+		str(skeleton.get_bone_name(growth_index)) if growth_index >= 0 else "none",
 		JSON.stringify(client.preview_foot_ik_state().characters[0])])
 	if growth > 0.5:
 		fail("post-IK local bone rotation drifted %.2f degrees on %s" % [
-			growth, skeleton.get_bone_name(growth_index).to_string()])
+			growth, str(skeleton.get_bone_name(growth_index))])
 		return
 	finish()
 
