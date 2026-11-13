@@ -1445,6 +1445,37 @@ mod tests {
 
     /// Retail `TARGET` lists Set Focus; `FOCUS`, opened from FocusFrame, Clear Focus.
     #[test]
+    fn party_menu_hides_unit_actions_and_disables_interactions_offline() {
+        let mut group = party();
+        group
+            .members
+            .iter_mut()
+            .find(|member| member.name == "Bob")
+            .unwrap()
+            .online = false;
+        let items = menu_items(
+            UnitMenuContext::PartyMember,
+            &group,
+            "Ann",
+            Some("Bob"),
+            false,
+            None,
+            Vec::new(),
+        );
+        assert!(!labels(&items).contains(&"Target Marker Icon"));
+        assert!(!labels(&items).contains(&"Set Focus"));
+        assert!(!labels(&items).contains(&"Compare Achievements"));
+        for label in ["Promote to Leader", "Trade"] {
+            let item = items.iter().find(|item| item.label == label).unwrap();
+            assert!(
+                !item.enabled,
+                "{label} must be disabled for an offline member"
+            );
+        }
+        assert!(labels(&items).contains(&"Uninvite"));
+    }
+
+    #[test]
     fn clear_focus_is_offered_only_on_the_focus_units_menu() {
         let targets = [
             UnitFrameClickTarget {
