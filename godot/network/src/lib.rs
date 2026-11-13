@@ -261,6 +261,7 @@ impl NetworkBridge {
             .receive::<InstanceInfo>()
             .receive::<protocol::DungeonProgress>()
             .receive::<protocol::ChallengeSnapshot>()
+            .receive::<protocol::MythicPlusPageSnapshot>()
             .receive_adventure_guide()
             .receive::<protocol::RenownSnapshot>()
             .receive::<protocol::TradingPostSnapshot>()
