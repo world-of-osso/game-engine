@@ -1443,7 +1443,6 @@ mod tests {
         );
     }
 
-    /// Retail `TARGET` lists Set Focus; `FOCUS`, opened from FocusFrame, Clear Focus.
     #[test]
     fn party_menu_hides_unit_actions_and_disables_interactions_offline() {
         let mut group = party();
@@ -1475,6 +1474,7 @@ mod tests {
         assert!(labels(&items).contains(&"Uninvite"));
     }
 
+    /// Retail `TARGET` lists Set Focus; `FOCUS`, opened from FocusFrame, Clear Focus.
     #[test]
     fn clear_focus_is_offered_only_on_the_focus_units_menu() {
         let targets = [
