@@ -240,13 +240,14 @@ impl Motion {
 
     fn position(self, age: f32) -> [f32; 2] {
         let time = age / SCROLL_SECONDS;
-        let start_y = self.start[1] * self.viewport[1] / REFERENCE_VIEWPORT_HEIGHT;
+        let scale_y = self.viewport[1] / REFERENCE_VIEWPORT_HEIGHT;
+        let start_y = self.start[1] * scale_y;
         let (x, y) = if self.crit {
             (self.start[0], start_y)
         } else if self.mode != 1 && self.mode != 2 {
             fountain_position(self.start[0], start_y, self.x_dir, time)
         } else {
-            standard_position(self.mode, self.start[0], start_y, time)
+            standard_position(self.mode, self.start[0], start_y, time, scale_y)
         };
         [self.viewport[0] * 0.5 + x, self.viewport[1] - y]
     }
@@ -270,9 +271,12 @@ fn fountain_position(start_x: f32, start_y: f32, x_dir: f32, time: f32) -> (f32,
     )
 }
 
-fn standard_position(mode: i32, start_x: f32, start_y: f32, time: f32) -> (f32, f32) {
+fn standard_position(mode: i32, start_x: f32, start_y: f32, time: f32, scale_y: f32) -> (f32, f32) {
     let direction = if mode == 2 { -1.0 } else { 1.0 };
-    (start_x, start_y + direction * SCROLL_DISTANCE * time)
+    (
+        start_x,
+        start_y + direction * SCROLL_DISTANCE * scale_y * time,
+    )
 }
 
 fn crit_height(age: f32, crit: bool) -> f32 {
