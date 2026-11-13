@@ -10,8 +10,12 @@ const VISUAL_ID := 46834
 const KIT_ID := 266453
 const SPELL_ID := 642
 const MODEL_ID := 1127086
+# Authored Scale from active SpellVisualKitModelAttach for KIT_ID.
+const AUTHORED_MODEL_SCALE := 1.2
+const REFERENCE_PLAYER_MODEL_HEIGHT := 2.117911
 const WAIT_FRAMES := 5400
 const SCALE_TOLERANCE := 0.01
+const NORMALIZATION_TOLERANCE := 0.001
 
 var camera: Camera3D
 var fixture: Node3D
@@ -138,6 +142,10 @@ func capture_case(case: Dictionary) -> Dictionary:
 	if uniform_error > 0.001:
 		fail("%s effect scale is not uniform: %s" % [case.name, scale])
 		return {}
+	var expected_scale := AUTHORED_MODEL_SCALE * body_bounds.size.y / REFERENCE_PLAYER_MODEL_HEIGHT
+	if absf(scale.y - expected_scale) > NORMALIZATION_TOLERANCE:
+		fail("%s effect scale %.4f does not match Human-normalized scale %.4f" % [case.name, scale.y, expected_scale])
+		return {}
 	if baseline.get_data() == effect_image.get_data():
 		fail("%s image did not change when the spell effect started" % case.name)
 		return {}
@@ -150,6 +158,7 @@ func capture_case(case: Dictionary) -> Dictionary:
 		"m2_header_height": header_bounds.size.y,
 		"effect_m2_header_height": effect_bounds.size.y,
 		"effect_scale": {"x": scale.x, "y": scale.y, "z": scale.z},
+		"expected_effect_scale": expected_scale,
 		"active_models": Array(fixture.capture_state().active_models),
 		"outfit": fixture.outfit_state(),
 	}
