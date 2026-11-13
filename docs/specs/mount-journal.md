@@ -52,7 +52,7 @@ World entry receives one complete catalog. Learning, favourites and mount-state 
 
 ## Known gaps (current cycle)
 
-- [ ] Forever default-yaw acceptance: compare three nearest-neighbour crops against a Retail Mount Journal capture and list pixel defects. The 417 local Retail screenshots contain no visible Mount Journal capture.
+- [ ] Pixel-level Retail comparison (three 3× crops and per-defect pixel deltas) remains unverified: no Mount Journal capture appears in the 417 local Retail screenshots. Source-geometry parity is verified; do not claim pixel parity.
 - [x] Reliable live account-change/dismount feedback and both-skin vendor/AH acquisition acceptance.
 - [x] Final integration/check/fmt/protocol gate (2026-10-12, after merging master53c6e7a8f/server99f61aec/protocola429549).
 - Detached previews need a verified Retail model receipt. Canonical receipts initially cover509 of1,971 MountXDisplay mounts (120 of686 model FDIDs). The2026-10-12 local-CASC candidate stages all1,971 mount chains,566 new M2 receipts and their dependencies under the existing [product-isolated publication](product-isolated-model-assets.md) contract; canonical publication remains lead-owned. [Staging and native census boundaries](../wiki/systems/mounts.md#mount-asset-closure-staging--2026-10-12) distinguish authored asset completeness from absent Mount metadata and renderer acceptance.
