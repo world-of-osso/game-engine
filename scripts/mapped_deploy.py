@@ -84,7 +84,12 @@ def publish(sources, manifest, live, output, pack_cache, destination, rclone='rc
     headers = ['--header-upload', 'Cache-Control: no-cache']
     subprocess.run([rclone, 'copyto', str(output / 'manifest.json'),
                     f'{destination}/manifest.json', *headers], check=True)
-    pack_upload = sorted(pack_ids(manifest) - set(live_packs or ()))
+    # The file manifest has no chunk refs; the new pack index in the pack cache does.
+    revision = json.loads((pack_cache / 'manifest-v3.json').read_text())
+    index = pack_cache / 'indexes' / f"{revision['index']['sha256']}.json.gz"
+    with gzip.open(index, 'rb') as source:
+        pack_manifest = json.loads(source.read())
+    pack_upload = sorted(pack_ids(pack_manifest) - set(live_packs or ()))
     pack_upload_path = output / 'pack-upload.txt'
     pack_upload_path.write_text(''.join(f'{name}\n' for name in pack_upload))
     if pack_upload:
@@ -96,8 +101,6 @@ def publish(sources, manifest, live, output, pack_cache, destination, rclone='rc
         subprocess.run([rclone, 'check', str(pack_cache / 'packs'), f'{destination}/packs',
                         '--files-from', str(pack_upload_path), '--one-way', '--size-only',
                         '--checkers', '16', '--low-level-retries', '20'], check=True)
-    revision = json.loads((pack_cache / 'manifest-v3.json').read_text())
-    index = pack_cache / 'indexes' / f"{revision['index']['sha256']}.json.gz"
     subprocess.run([rclone, 'copyto', str(index),
                     f"{destination}/indexes/{index.name}", '--immutable'], check=True)
     subprocess.run([rclone, 'copyto', str(pack_cache / 'manifest-v2.json'),
