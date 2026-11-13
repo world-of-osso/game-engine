@@ -10,7 +10,7 @@ use crate::status_text_data::StatusBarText;
 use crate::ui::screens::menu_primitives::{
     ContextMenuItem, DescribedMenuElement, MENU_INSET, MENU_ROW_HEIGHT, MenuElementKind,
     context_menu_description_height, context_menu_description_row_height,
-    context_menu_description_with_visibility, menu_element,
+    context_menu_description_with_visibility,
 };
 use crate::ui::strata::FrameStrata;
 use crate::unit_frame_style::styled_frame;
@@ -1098,10 +1098,10 @@ fn unit_frame_submenu(state: &UnitFrameMenuState) -> Element {
     submenu
 }
 
-fn unit_menu_submenu_parent(
-    state: &UnitFrameMenuState,
+fn unit_menu_submenu_parent<'a>(
+    state: &'a UnitFrameMenuState,
     key: &str,
-) -> Option<(usize, &UnitMenuItem)> {
+) -> Option<(usize, &'a UnitMenuItem)> {
     let action = format!("{}{key}", ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX);
     state
         .items
