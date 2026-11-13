@@ -24,6 +24,10 @@ Current UI uses `rsx!` WidgetDef authoring, `SharedContext` generation tracking,
 
 Nine-slice borders (`Common-Input-Border.blp`, 128×32, `edge_size: 12.0`) are set after the first `screen.sync()` because rsx! attrs don't cover all frame properties.
 
+## Forever InsetFrameTemplate layer mapping
+
+VERIFIED: Forever's flattened screens draw shared inset edges on `OVERLAY` above sibling artwork, while Modern retains the source `BORDER` layer. See [[forever-inset-frame-border-layering]] for the CharacterFrame root cause and pixel proof.
+
 ## Shared native selection rows (2026-10-12)
 
 [`selection_list.rs`](../../../godot/ui-model/src/selection_list.rs) authors selectable hit targets without UIPanelButton chrome. Each list draws the hover and selected art of the Retail template it copies (generic search rows: `search-highlight`/`search-select`; specific battlegrounds: `PvPMegaQueue` crops; PvP categories: `bluemenu-main`; dropdowns: quest-title highlight with radio/checkbox ticks; journals, auction, transmog, guild and profession rows: their own source highlights); the [spec template table](../../specs/selection-lists.md#templates) is the source of truth. Hover art sits on the HIGHLIGHT layer. Specialized rows retain their authored icons, subtext and selected art. Atlas resolution chooses authored Forever members for the same names; structure stays Retail. [Audit and exclusions](../../specs/selection-lists.md) distinguish implemented rows from absent arena/rated/LFG lists and real action buttons.

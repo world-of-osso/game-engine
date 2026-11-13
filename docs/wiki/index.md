@@ -1,3 +1,4 @@
+- [Forever inset-frame border layering](investigations/forever-inset-frame-border-layering.md) — VERIFIED: Forever inset edges render above sibling artwork; Modern keeps its original layer. Pixel-toggle and Retail source-art evidence; a separate outer-metal defect remains UNVERIFIED.
 - [Initial talent atlas handling](investigations/talent-initial-atlas.md) — VERIFIED: level-1 Shaman shows the unlock message without a background; VERIFIED: level-10 Elemental renders authored Forever FDID 4631381. INFERRED: the level-1 active spec is Initial 1444.
 - [Deploy pack churn](investigations/deploy-pack-churn.md) — R2 index deltas, digest-sorted pack-boundary cause, unchanged-file movement, cache-independent reuse, filtered upload verification, and a read-only GC dry run.
 - [Native Calendar panel](systems/calendar-panel.md) — Forever-only CalendarFrame, server-snapshot filtering, dark other-month dates, full year label, and fresh private 3× proof with no world bleed.

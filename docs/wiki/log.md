@@ -1,3 +1,7 @@
+## Forever inset-frame border layering — 2026-11-13
+
+VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, OUTER FRAME: The outer metal frame was not changed. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.
+
 ## Installed Windows PROD FPS remeasurement — 2026-11-13
 
 VERIFIED, WINDOWS PROD: Installed build `b1a8cb0ea` measured the Stormwind indoor and Trade District views at 338/336 FPS median and 269.5/261.4 FPS per-frame 1% low; both exceed 120 FPS.

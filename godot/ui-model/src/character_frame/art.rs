@@ -218,6 +218,17 @@ fn forever_pane_backgrounds(class_id: u8) -> Element {
     children
 }
 
+/// Forever's `InsetRight` uses the shared `InsetFrameTemplate`; Modern keeps its captured tree.
+pub(super) fn inset_right_border() -> Element {
+    if thread_skin() == ActiveSkin::Modern {
+        return Element::default();
+    }
+    crate::auction_house_frame_component::inset_border(
+        "CharacterFrameInsetRightBorder",
+        FOREVER_RIGHT_PANE,
+    )
+}
+
 /// Forever's panes off the paper doll. Camelot keeps the frame 631 wide on every tab
 /// (`UpdateSize` takes only the right-pane collapse setting, Camelot/CharacterFrame.lua:
 /// 260-263) and keeps `RightPaneHost` shown (`RefreshRightPane`, :306-309) for the tab's
