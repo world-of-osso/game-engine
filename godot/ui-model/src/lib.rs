@@ -79,6 +79,7 @@ pub mod guild_tabards;
 pub mod healer_ground_ring;
 pub mod menu_template_art;
 pub mod mythic_mentor;
+pub(crate) mod mythic_plus_page_component;
 pub mod navigation_bar;
 pub mod professions;
 pub mod professions_catalog;

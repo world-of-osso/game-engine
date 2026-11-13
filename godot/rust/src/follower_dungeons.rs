@@ -4,7 +4,7 @@ use game_engine_core::input_bindings_data::InputAction;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::follower_dungeons::{Action, View, follower_screen};
 use godot::prelude::*;
-use shared::protocol::{LfgStateUpdate, QueryFollowerDungeons, QueryLfgStatus};
+use shared::protocol::{ChallengeRequest, LfgStateUpdate, QueryFollowerDungeons, QueryLfgStatus};
 
 #[derive(Default)]
 pub(crate) struct FollowerDungeonUi {
@@ -98,6 +98,9 @@ impl GameClient {
                         self.toggle_pvp()?;
                     }
                 }
+                Some(Action::MythicPlus) => self
+                    .account
+                    .send_challenge_request(ChallengeRequest::Query)?,
                 None => {}
             }
         }
@@ -117,9 +120,22 @@ impl GameClient {
         Ok(())
     }
     fn sync_follower_dungeons(&mut self) -> Result<(), String> {
-        let player_level = self.player_level();
-        self.follower_dungeons.view.player_level = player_level;
         let scale = self.effective_ui_scale();
+        let view = self.refresh_follower_dungeon_view(scale)?;
+        self.extract_art(&crate::quests::screen_texture_fdids(
+            view.clone(),
+            follower_screen,
+        ));
+        if let Some(ui) = &mut self.follower_dungeons.ui {
+            ui.bind_mut().set_ui_scale(scale)?;
+            return ui.bind_mut().set_state(view);
+        }
+        self.spawn_follower_dungeon_ui(scale, view)
+    }
+    fn refresh_follower_dungeon_view(&mut self, scale: f32) -> Result<View, String> {
+        self.follower_dungeons.view.player_level = self.player_level();
+        self.follower_dungeons.view.challenge = self.account.challenge.clone();
+        self.follower_dungeons.view.mythic_plus = self.account.mythic_plus_page.clone();
         let size = self
             .base()
             .get_viewport()
@@ -139,16 +155,7 @@ impl GameClient {
         if !leader_available {
             self.follower_dungeons.view.volunteer_leader = false;
         }
-        let view = self.follower_dungeons.view.clone();
-        self.extract_art(&crate::quests::screen_texture_fdids(
-            view.clone(),
-            follower_screen,
-        ));
-        if let Some(ui) = &mut self.follower_dungeons.ui {
-            ui.bind_mut().set_ui_scale(scale)?;
-            return ui.bind_mut().set_state(view);
-        }
-        self.spawn_follower_dungeon_ui(scale, view)
+        Ok(self.follower_dungeons.view.clone())
     }
     fn spawn_follower_dungeon_ui(&mut self, scale: f32, view: View) -> Result<(), String> {
         let mut ui = RegistryUi::new_alloc();

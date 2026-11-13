@@ -13,6 +13,13 @@ Evidence: `/home/osso/.worktrees/logs/talents-page-panic-2026-11-12/`. See [[tal
 ## Deploy pack churn — 2026-11-12
 
 VERIFIED, TEST: `scripts/tests/test_launcher_packs.py` passes 10/10 and `scripts/tests/test_mapped_deploy.py` passes 4/4 through `scripts/agent/agent-run`. Commits `90f78e6cd` and `a6f374ac7` add live-index seeding, filtered pack verification, and the required DB2 fixture. VERIFIED, R2 DRY RUN: 6,566 pack objects / 215.943 GB are outside the four-index retention union; exit 0, no deletion. Findings and the command are in [[deploy-pack-churn]].
+## Forever Group Finder Mythic+ page — 2026-11-12
+
+**VERIFIED, LIVE:** The private 127.0.0.1:5997 capture shows the Forever page for throwaway level-90 `PageProof`, a current +2 keystone, two weekly affixes, one +2 season best and an absent server score.
+
+**VERIFIED, TEST FIXTURE:** The displayed season best was inserted by the debug-only seed command. It is synthetic history, not gameplay proof; the run did not change the current keystone.
+
+**VERIFIED, SOURCE GEOMETRY:** The audited Retail frame, WeeklyInfo, affix and dungeon-row layout values match the implementation; the inspected crops show no clipping or overlap in those areas. **UNVERIFIED, PIXEL DIFF:** No Retail raster capture was available for a pixel-by-pixel comparison. Evidence: `/syncthing/AgentShared/2026-11-12/mythic-plus-group-finder/`. See [[mythic-plus]].
 
 ## Friends/Who snapshot delivery — 2026-11-12
 

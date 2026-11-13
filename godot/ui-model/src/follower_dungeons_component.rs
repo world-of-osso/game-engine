@@ -1,6 +1,6 @@
 //! LFDFrame.xml: follower roles, type dropdown, explanation, ScrollBox and Find Group.
 use crate::bank_art::{WHITE, label, texture};
-use crate::follower_dungeons::{View, localize_error};
+use crate::follower_dungeons::{GroupFinderPage, View, localize_error};
 use crate::menu_primitives::{
     ContextMenu, ContextMenuItem, DropdownButton, DropdownState, MenuElementKind,
     context_menu_with_rows, dropdown_button_with_state, menu_element, menu_row_rect_with_heading,
@@ -12,13 +12,7 @@ use crate::quest_art::{
 use crate::ui::screens::auction_house_frame_component::inset_border;
 use crate::ui::screens::merchant_frame_component::{PanelTab, PanelTabResize, panel_tabs};
 use shared::protocol::GroupRoleSnapshot;
-use ui_toolkit::{
-    atlas::{ActiveSkin, thread_skin},
-    rsx,
-    screen::SharedContext,
-    strata::FrameStrata,
-    widget_def::Element,
-};
+use ui_toolkit::{rsx, screen::SharedContext, strata::FrameStrata, widget_def::Element};
 
 pub const FOLLOWER_LIST: &str = "LFDQueueFrameFollowerScrollBox";
 pub const ROW_HEIGHT: usize = 20;
@@ -27,11 +21,6 @@ const QUEUE_LEFT: f32 = 224.0;
 const FRAME_W: f32 = 563.0;
 const FRAME_H: f32 = 428.0;
 const TABS_LEFT: f32 = 19.0;
-/// Retail `Blizzard_GroupFinder/Mainline/PVEFrame.lua:10` gates ChallengesFrame on
-/// `UnitLevel("player") >= GetMaxLevelForPlayerExpansion()`. Local `MAX_LEVEL=90`:
-/// `../game-server/crates/server-core/src/spell_info/class_data.rs:27`.
-const RETAIL_MAX_PLAYER_LEVEL: u16 = 90;
-
 // LFGRole.lua locks the nested checkbox highlight on enter. Its minimal art is 30×29
 // scaled by 0.7, matching LFGRole.xml's BOTTOMLEFT checkbox anchor.
 const ROLE_CHECKBOX_HIGHLIGHT_SIZE: &str = "21,20.3";
@@ -45,37 +34,68 @@ pub(super) fn screen(shared: &SharedContext) -> Element {
     if !view.visible {
         return vec![];
     }
-    let mut children = window_chrome(
-        "PVEFrame",
-        (FRAME_W, FRAME_H),
-        "Group Finder",
-        "follower:close",
-    );
-    children.extend(named_atlas_texture(
-        "PVEFramePortrait".into(),
-        "groupfinder-eye-frame",
-        (-5.0, -7.0, 62.0, 62.0),
-    ));
-    children.extend(left_panel());
-    children.extend(categories());
-    children.extend(queue_panel(shared, &view));
+    let challenges = view.page == GroupFinderPage::MythicPlus && view.can_open_mythic_plus();
+    let title = if challenges {
+        view.mythic_plus
+            .as_ref()
+            .map_or("Challenges", |snapshot| snapshot.season_name.as_str())
+    } else {
+        "Group Finder"
+    };
+    let mut children = window_chrome("PVEFrame", (FRAME_W, FRAME_H), title, "follower:close");
+    children.extend(if challenges {
+        challenges_page_content(&view)
+    } else {
+        group_finder_content(shared, &view)
+    });
     children.extend(tabs(&view));
     rsx! { r#frame { name: "PVEFrame", width: FRAME_W, height: FRAME_H, left: 100.0, top: 84.0,
     pos_type: "absolute", strata: FrameStrata::Dialog, mouse_enabled: true, {children} } }
 }
+
+fn challenges_page_content(view: &View) -> Element {
+    let mut children = crate::bank_art::texture(
+        "PVEFramePortrait".into(),
+        236_393,
+        (-5.0, -7.0, 62.0, 62.0),
+        WHITE,
+    );
+    children.extend(crate::mythic_plus_page_component::challenges_frame(view));
+    children
+}
+
+fn group_finder_content(shared: &SharedContext, view: &View) -> Element {
+    let mut children = named_atlas_texture(
+        "PVEFramePortrait".into(),
+        "groupfinder-eye-frame",
+        (-5.0, -7.0, 62.0, 62.0),
+    );
+    children.extend(left_panel());
+    children.extend(categories());
+    children.extend(queue_panel(shared, view));
+    children
+}
+
 /// PVEFrame.lua calls SetNumTabs, which reanchors these templates at +3 and sets
 /// maxTabWidth to (frame width - 19) / tab count.
 fn tabs(view: &View) -> Element {
+    let show_challenges = view.can_open_mythic_plus();
     let tabs = [
-        PanelTab::new("PVEFrameTab1", "Group Finder", "", true),
+        PanelTab::new(
+            "PVEFrameTab1",
+            "Group Finder",
+            "follower:main",
+            !show_challenges,
+        ),
         PanelTab::new("PVEFrameTab2", "Player vs. Player", "follower:pvp", false),
-        PanelTab::new("PVEFrameTab3", "Mythic+ Dungeons", "", false),
+        PanelTab::new(
+            "PVEFrameTab3",
+            "Mythic+ Dungeons",
+            "follower:mythic-plus",
+            show_challenges && view.page == GroupFinderPage::MythicPlus,
+        ),
     ];
-    let visible_tabs = if thread_skin() != ActiveSkin::Forever
-        || view
-            .player_level
-            .is_some_and(|level| level >= RETAIL_MAX_PLAYER_LEVEL)
-    {
+    let visible_tabs = if show_challenges {
         &tabs[..]
     } else {
         &tabs[..2]

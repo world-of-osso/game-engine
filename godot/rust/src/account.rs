@@ -163,6 +163,7 @@ pub struct Account {
     pub raid_difficulty: Option<shared::protocol::RaidDifficultySet>,
     pub dungeon_objectives: game_engine_ui_model::dungeon_progress::DungeonObjectives,
     pub challenge: shared::protocol::ChallengeSnapshot,
+    pub mythic_plus_page: Option<shared::protocol::MythicPlusPageSnapshot>,
     pub adventure_guide: Option<std::sync::Arc<shared::protocol::AdventureGuideSnapshot>>,
     pub trading_post: Option<std::sync::Arc<shared::protocol::TradingPostSnapshot>>,
     /// Actual completion results since the vendor view last drained an account update.
@@ -427,6 +428,7 @@ impl Account {
             raid_difficulty: None,
             dungeon_objectives: Default::default(),
             challenge: Default::default(),
+            mythic_plus_page: None,
             adventure_guide: None,
             trading_post: None,
             trading_post_replies: Vec::new(),
@@ -2126,6 +2128,7 @@ impl Account {
             || message.is::<InstanceInfo>()
             || message.is::<shared::protocol::DungeonProgress>()
             || message.is::<shared::protocol::ChallengeSnapshot>()
+            || message.is::<shared::protocol::MythicPlusPageSnapshot>()
             || message.is::<shared::protocol::AdventureGuideSnapshot>()
             || message.is::<shared::protocol::AdventureGuideClock>()
             || message.is::<shared::protocol::TradingPostSnapshot>()
@@ -2213,6 +2216,10 @@ impl Account {
         }
         if message.is::<shared::protocol::ChallengeSnapshot>() {
             self.challenge = decode(message)?;
+            return Ok(());
+        }
+        if message.is::<shared::protocol::MythicPlusPageSnapshot>() {
+            self.mythic_plus_page = Some(decode(message)?);
             return Ok(());
         }
         if message.is::<shared::protocol::ScenarioProgress>() {

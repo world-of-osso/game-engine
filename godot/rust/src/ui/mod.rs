@@ -542,8 +542,14 @@ impl RegistryModel {
                 self.icon_masks.apply(&mut self.registry);
             }
             ScreenPostsetup::FollowerDungeons => {
+                let view = self
+                    .shared
+                    .get::<game_engine_ui_model::follower_dungeons::View>()
+                    .cloned()
+                    .unwrap_or_default();
                 game_engine_ui_model::follower_dungeons::apply_follower_postsetup(
                     &mut self.registry,
+                    &view,
                 );
                 self.icon_masks.apply(&mut self.registry);
             }

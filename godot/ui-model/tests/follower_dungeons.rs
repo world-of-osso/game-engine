@@ -1,4 +1,4 @@
-use game_engine_ui_model::follower_dungeons::{Action, View, follower_screen};
+use game_engine_ui_model::follower_dungeons::{Action, GroupFinderPage, View, follower_screen};
 use game_engine_ui_model::game_tooltip::GameTooltip;
 use shared::protocol::*;
 use ui_toolkit::{
@@ -42,10 +42,10 @@ fn render(view: View, skin: ActiveSkin) -> FrameRegistry {
     set_thread_skin(skin);
     let mut shared = SharedContext::new();
     shared.insert(skin);
-    shared.insert(view);
+    shared.insert(view.clone());
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
     Screen::new(follower_screen).sync(&shared, &mut registry);
-    game_engine_ui_model::follower_dungeons::apply_follower_postsetup(&mut registry);
+    game_engine_ui_model::follower_dungeons::apply_follower_postsetup(&mut registry, &view);
     registry
 }
 fn hovered_tooltip(registry: &FrameRegistry, id: u64) -> Option<GameTooltip> {
@@ -652,4 +652,186 @@ fn follower_group_finder_panel_tabs_measure_captions_and_follow_set_num_tabs_anc
         assert!(text_left + text_width <= width);
         previous = Some((left, width));
     }
+}
+
+fn challenges_page(score: Option<u32>) -> View {
+    let dungeons = [
+        (588, 2_993, "Altar of Fangs", 7_956_176),
+        (399, 2_521, "Ruby Life Pools", 4_746_639),
+        (250, 1_877, "Temple of Sethraliss", 2_178_734),
+        (249, 1_762, "Kings' Rest", 2_178_730),
+        (584, 2_859, "The Blinding Vale", 7_478_534),
+        (585, 2_923, "Voidscar Arena", 7_479_112),
+        (586, 2_825, "Den of Nalorakk", 7_478_536),
+        (587, 2_813, "Murder Row", 7_467_179),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(
+        |(index, (challenge_id, map_id, name, icon_file_data_id))| MythicPlusSeasonDungeon {
+            challenge_id,
+            map_id,
+            name: name.into(),
+            icon_file_data_id,
+            best: (index == 0).then_some(MythicPlusBestRun {
+                level: 8,
+                elapsed_ms: 1_465_000,
+                time_limit_ms: 1_800_000,
+            }),
+        },
+    )
+    .collect();
+    View {
+        visible: true,
+        player_level: Some(90),
+        page: GroupFinderPage::MythicPlus,
+        challenge: ChallengeSnapshot {
+            keys: vec![KeystoneInfo {
+                item_guid: 42,
+                item_id: 180_653,
+                challenge_id: 588,
+                level: 8,
+                affixes: vec![148, 10],
+            }],
+            ..Default::default()
+        },
+        mythic_plus: Some(MythicPlusPageSnapshot {
+            season_id: 120,
+            season_name: "Midnight Season 2".into(),
+            weekly_affixes: vec![
+                MythicPlusAffix {
+                    id: 148,
+                    name: "Xal'atath's Bargain: Ascendant".into(),
+                    icon_file_data_id: 5_976_939,
+                },
+                MythicPlusAffix {
+                    id: 10,
+                    name: "Fortified".into(),
+                    icon_file_data_id: 463_829,
+                },
+            ],
+            dungeons,
+            overall_score: score,
+            error: None,
+        }),
+        ..Default::default()
+    }
+}
+
+fn test_frame<'a>(registry: &'a FrameRegistry, name: &str) -> &'a ui_toolkit::frame::Frame {
+    registry
+        .get(registry.get_by_name(name).expect(name))
+        .expect(name)
+}
+
+fn label_text(registry: &FrameRegistry, name: &str) -> String {
+    let frame = test_frame(registry, name);
+    let Some(WidgetData::FontString(label)) = &frame.widget_data else {
+        panic!("{name} must be a FontString")
+    };
+    label.text.clone()
+}
+
+#[test]
+fn group_finder_challenges_tab_is_forever_only_and_level_gated() {
+    for (skin, level, opens) in [
+        (ActiveSkin::Forever, 89, false),
+        (ActiveSkin::Forever, 90, true),
+        (ActiveSkin::Modern, 90, false),
+    ] {
+        set_thread_skin(skin);
+        let mut view = View {
+            visible: true,
+            player_level: Some(level),
+            ..Default::default()
+        };
+        assert_eq!(
+            view.action("follower:mythic-plus"),
+            opens.then_some(Action::MythicPlus),
+            "{skin:?} level {level}"
+        );
+        let registry = render(view, skin);
+        assert_eq!(
+            registry.get_by_name("PVEFrameTab3").is_some(),
+            skin == ActiveSkin::Forever && level >= 90
+        );
+    }
+}
+
+#[test]
+fn forever_challenges_page_renders_server_affixes_keystone_bests_and_optional_score() {
+    let view = challenges_page(None);
+    let registry = render(view, ActiveSkin::Forever);
+
+    assert!(registry.get_by_name("ChallengesFrame").is_some());
+    assert!(registry.get_by_name("LFDParentFrame").is_none());
+    assert_eq!(
+        label_text(&registry, "ChallengesCurrentKeystoneLevel"),
+        "Current Keystone +8"
+    );
+    assert_eq!(
+        label_text(&registry, "ChallengesCurrentKeystoneDungeon"),
+        "Altar of Fangs"
+    );
+    assert_eq!(
+        label_text(&registry, "ChallengesDungeonIcon1HighestLevel"),
+        "8"
+    );
+    assert_eq!(label_text(&registry, "ChallengesSeasonBest"), "SEASON BEST");
+    assert_eq!(
+        label_text(&registry, "PVEFrameTitleText"),
+        "Midnight Season 2"
+    );
+    assert!(registry.get_by_name("ChallengesDungeonScore").is_none());
+    assert!(registry.get_by_name("ChallengesAffix2").is_some());
+    assert!(registry.get_by_name("ChallengesAffix3").is_none());
+    assert!(registry.get_by_name("ChallengesDungeonIcon8").is_some());
+
+    let large_rune = test_frame(&registry, "ChallengesRunesLarge");
+    assert_eq!(
+        (large_rune.width.value(), large_rune.height.value()),
+        (196.0, 196.0)
+    );
+    assert_eq!(large_rune.position.left, Val::Px(83.0));
+    assert_eq!(large_rune.position.top, Val::Px(60.0));
+    let small_rune = test_frame(&registry, "ChallengesRunesSmall");
+    assert_eq!(
+        (small_rune.width.value(), small_rune.height.value()),
+        (125.0, 125.0)
+    );
+    assert_eq!(small_rune.position.left, Val::Px(117.5));
+    assert_eq!(small_rune.position.top, Val::Px(95.5));
+    let affix = test_frame(&registry, "ChallengesAffix1");
+    assert_eq!(affix.position.left, Val::Px(224.0));
+    assert_eq!(affix.position.top, Val::Px(67.0));
+
+    let icon = test_frame(&registry, "ChallengesDungeonIcon1");
+    assert_eq!((icon.width.value(), icon.height.value()), (66.75, 66.75));
+    assert_eq!(icon.position.left, Val::Px(6.5));
+    assert_eq!(icon.position.top, Val::Px(356.25));
+    assert!(matches!(
+        &test_frame(&registry, "ChallengesDungeonIcon1Icon").widget_data,
+        Some(WidgetData::Texture(texture)) if !texture.desaturated
+    ));
+    assert!(matches!(
+        &test_frame(&registry, "ChallengesDungeonIcon2Icon").widget_data,
+        Some(WidgetData::Texture(texture)) if texture.desaturated
+    ));
+
+    let (_, binding) = tooltip_owner(
+        &registry,
+        registry.get_by_name("ChallengesDungeonIcon1").unwrap(),
+    )
+    .expect("season best has a tooltip");
+    assert_eq!(binding.title.as_deref(), Some("Altar of Fangs"));
+    assert_eq!(binding.text.as_deref(), Some("Best Run: +8 — 24:25"));
+    let (_, affix) = tooltip_owner(&registry, registry.get_by_name("ChallengesAffix1").unwrap())
+        .expect("weekly affix has a tooltip");
+    assert_eq!(
+        affix.title.as_deref(),
+        Some("Xal'atath's Bargain: Ascendant")
+    );
+
+    let zero = render(challenges_page(Some(0)), ActiveSkin::Forever);
+    assert_eq!(label_text(&zero, "ChallengesDungeonScore"), "0");
 }
