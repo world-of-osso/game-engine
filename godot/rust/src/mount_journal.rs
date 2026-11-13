@@ -12,7 +12,10 @@ use game_engine_ui_collections::mount_journal::{
 use game_engine_ui_model::merchant::Click;
 use godot::prelude::*;
 
-#[derive(Default)]
+// Mount scene 4's camera yaw is 2.61999989 rad (150.1°); the preview camera is front-on.
+const RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS: f32 = 2.619_999_89;
+const DEFAULT_PREVIEW_YAW: f32 = std::f32::consts::PI - RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS;
+
 pub(crate) struct MountJournal {
     pub view: MountJournalView,
     ui: Option<Gd<RegistryUi>>,
@@ -22,6 +25,20 @@ pub(crate) struct MountJournal {
     yaw: f32,
     dragging: bool,
 }
+impl Default for MountJournal {
+    fn default() -> Self {
+        Self {
+            view: MountJournalView::default(),
+            ui: None,
+            scene: None,
+            pending: None,
+            display: None,
+            yaw: DEFAULT_PREVIEW_YAW,
+            dragging: false,
+        }
+    }
+}
+
 impl MountJournal {
     pub(crate) fn preview_ready(&self) -> bool {
         self.display.is_some()
@@ -284,7 +301,7 @@ impl GameClient {
             scene.free();
         }
         self.mount_journal.display = None;
-        self.mount_journal.yaw = 0.0;
+        self.mount_journal.yaw = DEFAULT_PREVIEW_YAW;
     }
     fn sync_mount_preview(&mut self) -> Result<(), String> {
         let display = self

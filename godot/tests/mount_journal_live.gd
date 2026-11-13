@@ -1,11 +1,12 @@
 extends SceneTree
-# Native input and read-only observations against owned private UDP5901 only.
+# Native input and read-only observations against an owned private loopback server only.
 const MOUNT_ID := 18
 const ITEM_ID := 5655
 const SPELL_ID := 6648
 const RANDOM_FAVORITE_SPELL_ID := 150544
 const RANDOM_FAVORITE_ACTION_BAR_INDEX := 8
 const RANDOM_FAVORITE_ACTION_BAR_BUTTON := "ActionButton9"
+const RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS := 2.61999989
 var client: Node
 var shots := OS.get_environment("MOUNT_SHOTS")
 var skin := OS.get_environment("MOUNT_SKIN")
@@ -19,13 +20,14 @@ func _initialize() -> void:
 func run_fixture() -> void:
 	root.size = Vector2i(1280, 720)
 	var account := OS.get_environment("MOUNT_ACCOUNT")
-	if OS.get_environment("GODOT_TEST_SERVER") != "127.0.0.1:5901" or not account.begins_with("fb_mount_") or shots.is_empty() or receipts.is_empty():
-		fail("Explicit private5901, fb_mount_* and evidence paths required")
+	var server := OS.get_environment("GODOT_TEST_SERVER")
+	if not server.begins_with("127.0.0.1:") or not account.begins_with("fb_mount_") or shots.is_empty() or receipts.is_empty():
+		fail("Explicit private loopback server, fb_mount_* and evidence paths required")
 		return
 	client = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
 	if not await wait_until(func(): return not client.account_state().assets_starting, "asset startup", 180000): return
-	var error: String = client.connect_account("127.0.0.1:5901", account, "fbtest", false)
+	var error: String = client.connect_account(server, account, "fbtest", false)
 	if error != "": fail(error); return
 	var character_index := OS.get_environment("MOUNT_CHARACTER_INDEX")
 	var character_card := "CharCard_" + character_index
@@ -59,6 +61,8 @@ func run_fixture() -> void:
 	await click("MountJournalSearchBox")
 	await type_text("Chestnut Mare")
 	if not await wait_until(func(): return int(client.mount_journal_state().selected) == MOUNT_ID and client.mount_journal_state().preview_ready, "authentic mount preview", 120000): return
+	var initial_yaw := float(client.mount_journal_state().yaw)
+	if abs(initial_yaw - (PI - RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS)) > 0.001: fail("Mount preview did not start at Retail's authored camera angle: " + str(initial_yaw)); return
 	await capture("relog-collected" if relog else "uncollected")
 	if relog:
 		if learned().is_empty() or not learned().favourite: fail("Account mount/favourite did not survive character change: " + str(client.mount_journal_state())); return
