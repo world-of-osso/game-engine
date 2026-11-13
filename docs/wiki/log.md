@@ -1,3 +1,15 @@
+## Initial talent atlas — 2026-11-13
+
+VERIFIED, ROOT CAUSE: The Shaman Initial1444 row has no authored `talents-background-shaman-initial`; `page_contents` passed that key to the fail-fast atlas resolver and panicked. Both local Retail and Forever atlas tables lack the Initial member; the playable Shaman backgrounds exist.
+
+VERIFIED, FIX: Initial specs now produce no talent view and show the level-10 unlock message; direct Initial loads fail explicitly. Missing playable art still has no fallback.
+
+VERIFIED, TEST: The focused Shaman Initial 1444/Elemental 262 integration test passes 1/1. VERIFIED, FOREVER LIVE: normal in-world startup shows the locked Initial state with no background, then activates Elemental 262 at level 10 and renders authored FDID 4631381.
+
+INFERRED, LEVEL-1 SPEC: The live character's active spec was Initial 1444 based on server `resolve_spec` and the DB2 row; the UI IPC does not expose the numeric spec ID. VERIFIED, ENVIRONMENT: The first live attempt exposed a stale private-server protocol binary; rebuilding that private binary against the client-matched shared-protocol commit removed the mismatch.
+
+Evidence: `/home/osso/.worktrees/logs/talents-page-panic-2026-11-12/`. See [[talent-initial-atlas]] and [[talents]].
+
 ## Deploy pack churn — 2026-11-12
 
 VERIFIED, TEST: `scripts/tests/test_launcher_packs.py` passes 10/10 and `scripts/tests/test_mapped_deploy.py` passes 4/4 through `scripts/agent/agent-run`. Commits `90f78e6cd` and `a6f374ac7` add live-index seeding, filtered pack verification, and the required DB2 fixture. VERIFIED, R2 DRY RUN: 6,566 pack objects / 215.943 GB are outside the four-index retention union; exit 0, no deletion. Findings and the command are in [[deploy-pack-churn]].
