@@ -107,7 +107,7 @@ func capture_target_state(state: Dictionary) -> bool:
 		return fail("Could not save 3x nearest-neighbour crop for " + stem)
 
 	var dragon_rect := "none" if dragon == null else str(dragon.get_global_rect())
-	var line := "%s skin=%s dead=%s frame=%s dragon=%s retail_dragon_pixels_over_text=%d full=%s crop=%s" % [
+	var line := "%s skin=%s dead=%s frame=%s dragon=%s dragon_pixels_over_text=%d full=%s crop=%s" % [
 		phase, state.skin, state.dead, frame_rect, dragon_rect, defects, full_path, crop_path,
 	]
 	print(line)
