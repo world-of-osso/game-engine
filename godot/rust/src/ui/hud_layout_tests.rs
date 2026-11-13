@@ -29,7 +29,10 @@ use game_engine_ui_model::main_action_bar_component::{
     ActionBar, MAIN_ACTION_BAR, MainActionBarState, main_action_bar_screen,
 };
 use game_engine_ui_model::micro_menu::{MICRO_MENU, MicroMenuView, micro_menu_screen};
-use game_engine_ui_model::minimap::{MINIMAP_CLUSTER, MinimapClusterState, minimap_cluster_screen};
+use game_engine_ui_model::minimap::{
+    FOREVER_CLUSTER_SIZE, MINIMAP_CLUSTER, MINIMAP_DISPLAY, MINIMAP_INFO_BAR, MINIMAP_INFO_BAR_GAP,
+    MINIMAP_INFO_BAR_HEIGHT, MinimapClusterState, minimap_cluster_screen,
+};
 use game_engine_ui_model::objective_tracker_component::{
     ObjectiveLine, ObjectiveLineStyle, ObjectiveTrackerState, TRACKER_FRAME, TrackedQuest,
     objective_tracker_screen,
@@ -201,6 +204,13 @@ fn rect(hud: &[RegistryModel], name: &str) -> LayoutRect {
         .unwrap_or_else(|| panic!("no canvas draws {name}"));
     let bounds = compute_layout_with_intrinsics(&model.registry, &HashMap::new()).unwrap();
     bounds[&model.registry.get_by_name(name).unwrap()].clone()
+}
+
+fn rects_overlap(left: &LayoutRect, right: &LayoutRect) -> bool {
+    left.x < right.x + right.width
+        && right.x < left.x + left.width
+        && left.y < right.y + right.height
+        && right.y < left.y + left.height
 }
 
 fn top_left(hud: &[RegistryModel], name: &str) -> (f32, f32) {
@@ -541,7 +551,7 @@ fn launcher_clears_buff_area_on_default_1920x1080_canvas() {
 fn minimapgaps_forever_badge_preserves_approved_corner_placements() {
     let mut canvases = default_canvas_hud();
     sync(&mut canvases, ActiveSkin::Forever);
-    assert_rect(&canvases, MINIMAP_CLUSTER, (1660.0, 0.0, 260.0, 260.0));
+    assert_rect(&canvases, MINIMAP_CLUSTER, (1660.0, 0.0, 260.0, 280.0));
     assert_rect(
         &canvases,
         "MinimapLauncherButton",
@@ -651,7 +661,7 @@ fn forever_tracker_matches_minimap_width_and_modern_restores_geometry() {
     // FlareUI Modules/Minimap.lua:371-379,401-406: SetScale(frame outer width / 288), the
     // 288 visible pixels of the 300-pixel header line; here 260 / 288. SetScale also scales
     // the TOPRIGHT offsets, so the header line's right end meets the minimap's: frame right
-    // edge 1366 - 14 * 260/288, top 268 + 4 * 260/288.
+    // edge 1366 - 14 * 260/288, top 282 + 4 * 260/288.
     let actual = [
         tracker.x,
         tracker.y,
@@ -659,7 +669,7 @@ fn forever_tracker_matches_minimap_width_and_modern_restores_geometry() {
         tracker.height,
         header.width,
     ];
-    let expected = [1118.6389, 271.61111, 234.72223, 28.88889, 270.83334];
+    let expected = [1118.6389, 285.61111, 234.72223, 28.88889, 270.83334];
     for (actual, expected) in actual.into_iter().zip(expected) {
         assert!((actual - expected).abs() < 0.001, "{actual} != {expected}");
     }
@@ -690,20 +700,41 @@ fn forevertracker_header_line_sits_under_minimap_at_both_resolutions() {
         let modern_header = rect(&canvases, "ObjectiveTrackerFrameHeaderBackground");
 
         sync(&mut canvases, ActiveSkin::Forever);
+        let minimap = rect(&canvases, MINIMAP_DISPLAY);
+        let info_bar = rect(&canvases, MINIMAP_INFO_BAR);
+        let tracker_header = rect(&canvases, "ObjectiveTrackerFrameHeaderBackground");
+        let tracker = rect(&canvases, TRACKER_FRAME);
+        assert!(
+            !rects_overlap(&minimap, &info_bar),
+            "Forever footer overlaps minimap: {minimap:?} {info_bar:?}"
+        );
+        assert!(
+            info_bar.y >= minimap.y + minimap.height,
+            "Forever footer is not beneath minimap: {minimap:?} {info_bar:?}"
+        );
+        assert!(
+            !rects_overlap(&info_bar, &tracker_header),
+            "Forever footer overlaps tracker header: {info_bar:?} {tracker_header:?}"
+        );
+        assert!(
+            !rects_overlap(&info_bar, &tracker),
+            "Forever footer overlaps tracker: {info_bar:?} {tracker:?}"
+        );
         assert_rect(
             &canvases,
             MINIMAP_CLUSTER,
-            (width - 260.0, 0.0, 260.0, 260.0),
+            (width - 260.0, 0.0, 260.0, 280.0),
         );
-        // Header art top 8 below the minimap's bottom (260), its visible line spanning the
-        // minimap's 260 columns exactly; the frame starts 4 tracker units below the art and
-        // ends 14 tracker units left of the line's right end.
+        // The tracker header starts two units below the info-bar footer and spans the
+        // minimap's 260 columns; the frame starts 4 tracker units below the art.
+        let footer_bottom = FOREVER_CLUSTER_SIZE + MINIMAP_INFO_BAR_GAP + MINIMAP_INFO_BAR_HEIGHT;
+        let tracker_header_top = footer_bottom + MINIMAP_INFO_BAR_GAP;
         assert_edges(
             &canvases,
             "ObjectiveTrackerFrameHeaderBackground",
             (
                 width - 260.0 - 6.0 * scale,
-                268.0,
+                tracker_header_top,
                 300.0 * scale,
                 40.0 * scale,
             ),
@@ -714,7 +745,7 @@ fn forevertracker_header_line_sits_under_minimap_at_both_resolutions() {
             TRACKER_FRAME,
             (
                 width - 14.0 * scale - 260.0 * scale,
-                268.0 + 4.0 * scale,
+                tracker_header_top + 4.0 * scale,
                 260.0 * scale,
                 32.0 * scale,
             ),
@@ -727,11 +758,7 @@ fn forevertracker_header_line_sits_under_minimap_at_both_resolutions() {
             (line_right - (map.x + map.width)).abs() <= tolerance,
             "{line_right}"
         );
-        assert!(
-            (art.y - (map.y + map.height) - 8.0).abs() <= tolerance,
-            "{}",
-            art.y
-        );
+        assert!((art.y - tracker_header_top).abs() <= tolerance, "{}", art.y);
 
         sync(&mut canvases, ActiveSkin::Modern);
         assert_rect(

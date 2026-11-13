@@ -19,6 +19,8 @@ pub mod input_bindings_data;
 pub mod ipc_wire;
 #[path = "ui/js_automation.rs"]
 pub mod js_automation;
+#[cfg(test)]
+mod link_rtt_tests;
 #[cfg(feature = "test-util")]
 pub mod meetingstones_fixture;
 #[path = "movement_control.rs"]
@@ -42,6 +44,7 @@ use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{
         Arc,
+        atomic::{AtomicU64, Ordering},
         mpsc::{self, Receiver, Sender, TryRecvError},
     },
     thread::{self, JoinHandle},
@@ -84,6 +87,7 @@ const CLIENT_TIMEOUT_SECS: i32 = 10;
 pub const HANDSHAKE_TIMEOUT_REASON: &str = "Failed to connect: the server did not answer.";
 const NETWORK_HZ: u128 = 60;
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
+const LINK_RTT_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 const SIMULATION_INTERVAL: Duration = Duration::from_millis(50);
 type WorkerCommand = Box<dyn FnOnce(&mut World) + Send>;
 
@@ -222,6 +226,7 @@ pub struct NetworkBridge {
     commands: Sender<Command>,
     events: Receiver<Event>,
     worker: Option<JoinHandle<Result<(), String>>>,
+    round_trip_time_nanos: Arc<AtomicU64>,
 }
 
 impl NetworkBridge {
@@ -389,15 +394,33 @@ impl NetworkBridge {
     ) -> Result<Self, String> {
         let (commands, incoming) = mpsc::channel();
         let (outgoing, events) = mpsc::channel();
+        let round_trip_time_nanos = Arc::new(AtomicU64::new(0));
+        let worker_rtt = Arc::clone(&round_trip_time_nanos);
         let worker = thread::Builder::new()
             .name("godot-network-60hz".into())
-            .spawn(move || run_worker(incoming, outgoing, server_addr, client_id, relays))
+            .spawn(move || {
+                run_worker(
+                    incoming,
+                    outgoing,
+                    server_addr,
+                    client_id,
+                    relays,
+                    worker_rtt,
+                )
+            })
             .map_err(|error| format!("failed to spawn network worker: {error}"))?;
         Ok(Self {
             commands,
             events,
             worker: Some(worker),
+            round_trip_time_nanos,
         })
+    }
+
+    /// Lightyear's measured ping estimate, or `None` until a nonzero RTT sample exists.
+    pub fn round_trip_time(&self) -> Option<Duration> {
+        let nanos = self.round_trip_time_nanos.load(Ordering::Relaxed);
+        (nanos > 0).then(|| Duration::from_nanos(nanos))
     }
 
     /// Sends an owned registered `shared` message on its registered protocol channel.
@@ -487,6 +510,7 @@ fn run_worker(
     server_addr: SocketAddr,
     client_id: u64,
     relays: Vec<fn(&mut App, Sender<Event>)>,
+    round_trip_time_nanos: Arc<AtomicU64>,
 ) -> Result<(), String> {
     battleground_trace::configure()?;
     let mut app = client_app();
@@ -503,8 +527,16 @@ fn run_worker(
         .send(Event::ReplicationStarted(schema))
         .map_err(|_| "host event receiver closed")?;
     let started = Instant::now();
+    let mut last_rtt_sample = started;
     while apply_commands(app.world_mut(), &commands)? {
         app.update();
+        let now = Instant::now();
+        if now.saturating_duration_since(last_rtt_sample) >= LINK_RTT_SAMPLE_INTERVAL {
+            let nanos = read_link_rtt(app.world_mut())
+                .map_or(0, |rtt| rtt.as_nanos().min(u128::from(u64::MAX)) as u64);
+            round_trip_time_nanos.store(nanos, Ordering::Relaxed);
+            last_rtt_sample = now;
+        }
         if let Some(exit) = app.should_exit() {
             return match exit {
                 AppExit::Success => Ok(()),
@@ -514,6 +546,16 @@ fn run_worker(
         thread::sleep(next_tick_delay(started.elapsed()));
     }
     Ok(())
+}
+
+/// `TimelineSyncPlugin`'s PingPlugin updates `Link.stats.rtt` from measured pong samples.
+fn read_link_rtt(world: &mut World) -> Option<Duration> {
+    let mut links = world.query::<&network::Link>();
+    links
+        .iter(world)
+        .next()
+        .map(|link| link.stats.rtt)
+        .filter(|rtt| !rtt.is_zero())
 }
 
 /// Lightyear client with replicon's receive side replaced by `replica`: lightyear's backend

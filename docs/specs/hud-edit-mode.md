@@ -14,7 +14,7 @@ Edit Mode" and open decision 1 (layouts account-wide, active layout per characte
 - [x] Dragged top-left snaps to the 8-unit grid, then screen edges within 8 units, then clamps. Saved anchors/offsets are logical UI units.
 - [x] Existing account layouts and per-character active layout carry mover placements alongside skin/settings; presets remain immutable. Manager supports the Retail LayoutDropdown, New/Rename naming dialogs, Delete, Revert, Save, Exit and Reset Selected (remove placement; Save persists reset).
 - [x] Projection starts from authored rectangles on every sync and translates descendants without mutating authored anchors. Removing offsets restores current preset geometry; UI-scale changes recompute bounds.
-- [x] Modern/Forever share the mover registry and manager. Compact party defaults, Options > HUD Layout party settings, tracker and chat defaults remain unchanged.
+- [x] Modern/Forever share the mover registry and manager. Compact party defaults, Options > HUD Layout party settings, chat defaults and tracker width/right alignment remain unchanged; the Forever tracker follows the new MinimapCluster footer ([minimap contract](minimap.md#minimap-information-footer)).
 - [x] Ten targeted behavioral tests pass (enter/exit, drag, clamp/snap, saved round-trip, reset, scale, unchanged defaults, every registered root, previews and native selection/panel art).
 - [x] Both offline captures inspected; private UDP 5322 live mouse drag of two frames, Save, Escape and normal logout/login persistence inspected; owned runtime cleaned up.
 - [x] Bars 2–5 follow edit mode. Bars 2/3 use the production screen; bars 4/5 are empty editor-only previews, not new gameplay consumers.
@@ -292,3 +292,8 @@ The unit-frame reference fixtures prove geometry/text with populated ToT/focus s
 
 - Forever chat selection and saved drag positions follow the rendered bronze skin rectangle, not the larger offset ChatFrame1 canvas. Translate the canvas and descendants together; keep the documented bottom-left preset and input inset unchanged. Modern chat retains its native canvas bounds.
 - Idle selections remain unlabelled; hover shows “Click to edit”, selection shows the system name (Retail `Shared/EditModeSystemTemplates.lua:3193-3195,3248-3261`).
+
+## Minimap footer integration (2026-11-13)
+
+- [x] The information footer is a `MinimapCluster` child, so HUD Edit Mode moves it with the minimap; mover bounds include the footer.
+- [x] Per user authorization on 2026-11-13, the Forever objective tracker sits below the footer with its width and horizontal alignment preserved. The actual map display, footer, tracker header and tracker body do not overlap at 1366×768 or 1920×1080; `godot/rust/src/ui/hud_layout_tests.rs` asserts these rectangles.

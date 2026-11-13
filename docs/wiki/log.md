@@ -1,3 +1,9 @@
+## Minimap equipment and network footer — 2026-11-13
+
+VERIFIED: The localized footer is a child of `MinimapCluster`, samples inventory, engine FPS and measured Lightyear RTT at 1 Hz, and has behavioral coverage for data, labels, formatting, colors, unknown values and mover placement. Targeted UI-model minimap integration tests pass 34/34; native minimap/layout tests pass 10/10; measured RTT source test passes 1/1. Forever map/footer/tracker geometry has an explicit no-overlap test at 1366×768 and 1920×1080, with tracker width and horizontal alignment preserved.
+
+UNVERIFIED: The live rebuild-guard run and requested Forever pixel capture/crop remain pending. See [minimap info footer](systems/minimap.md#equipment-and-network-info-footer) and the [feature contract](../specs/minimap.md#minimap-information-footer-2026-11-13).
+
 ## Forever inset-frame border layering — 2026-11-13
 
 VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, SCOPE: The inset correction did not change the outer metal frame. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.

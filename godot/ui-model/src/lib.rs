@@ -235,6 +235,7 @@ pub mod bank;
 pub mod bank_data;
 #[path = "ui/screens/bank_frame_component.rs"]
 pub mod bank_frame_component;
+pub mod global_strings;
 pub mod guild_bank;
 #[path = "ui/screens/guild_bank_frame_component.rs"]
 pub mod guild_bank_frame_component;
@@ -336,6 +337,7 @@ pub mod hud_edit;
 pub mod hud_edit_component;
 pub mod hud_edit_elements;
 pub mod minimap;
+pub mod minimap_info_bar;
 #[path = "ui/screens/objective_tracker_component.rs"]
 pub mod objective_tracker_component;
 #[path = "ui/screens/stack_split_frame_component.rs"]
