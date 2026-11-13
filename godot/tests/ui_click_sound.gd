@@ -57,7 +57,9 @@ func check_owned_click(fps: int, label: String) -> void:
 			for frame in range(3):
 				await process_frame
 				if not players.is_empty():
-					break
+					var latest_player: AudioStreamPlayer = players.back()
+					if latest_player.playing or completions[0] == 1:
+						break
 			var player: AudioStreamPlayer = players.back() if not players.is_empty() else null
 			var loaded_ogg := false
 			var gain_matches := false
