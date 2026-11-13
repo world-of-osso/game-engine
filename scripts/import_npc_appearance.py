@@ -439,6 +439,15 @@ def referenced_world_displays(path):
     return {int(row[0]) for row in rows}
 
 
+def referenced_shapeshift_displays(path):
+    """All nonzero form models, including forms absent from world spawn roots."""
+    return {
+        int(row["CreatureDisplayID"])
+        for row in read_csv(path)
+        if int(row["CreatureDisplayID"])
+    }
+
+
 def import_files(args):
     if args.pet_catalog:
         catalog = json.loads(args.pet_catalog.read_text())
@@ -467,8 +476,14 @@ def import_files(args):
         displays[display] = int(row["ExtendedDisplayInfoID"])
     world_displays = referenced_world_displays(args.world_db) if args.world_db else None
     world_missing = sorted(world_displays - displays.keys()) if world_displays is not None else []
+    shapeshift_displays = (
+        referenced_shapeshift_displays(args.data_dir / "SpellShapeshiftForm.csv")
+        if world_displays is not None
+        else set()
+    )
+    shapeshift_missing = sorted(shapeshift_displays - displays.keys())
     if world_displays is not None:
-        selected = world_displays & displays.keys()
+        selected = (world_displays | shapeshift_displays) & displays.keys()
         if args.display_id:
             selected &= set(args.display_id)
         displays = {display: displays[display] for display in sorted(selected)}
@@ -504,6 +519,8 @@ def import_files(args):
         "output": str(args.output.resolve()),
         "world_reference_count": len(world_displays) if world_displays is not None else None,
         "world_displays_absent_from_source": world_missing,
+        "shapeshift_form_display_count": len(shapeshift_displays),
+        "shapeshift_form_displays_absent_from_source": shapeshift_missing,
         "decoded_records": {kind: len(records) for kind, records in decoded.items()},
         "skipped_sections": skipped,
         "counts": dict(
