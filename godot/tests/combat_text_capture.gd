@@ -144,7 +144,7 @@ func capture_combat_scene() -> void:
 		print("WORLD_TEXT text=%s center=%s em_px=%.2f color=%s" % [
 			label.text, center, projected_height(label), label.modulate])
 	for label in self_labels:
-		var center_x := label.position.x + label.size.x * 0.5
+		var center_x: float = label.position.x + label.size.x * 0.5
 		print("SELF_TEXT text=%s center=(%.1f,%.1f) font_px=%d color=%s" % [
 			label.text, center_x, label.position.y, label.get_theme_font_size("font_size"),
 			label.get_theme_color("font_color")])
