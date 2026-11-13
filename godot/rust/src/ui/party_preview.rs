@@ -68,7 +68,7 @@ fn party_meter_layout_screen(_ctx: &SharedContext) -> ui_toolkit::widget_def::El
                 role: GroupRoleSnapshot::None,
                 status: UnitStatus::Online,
                 in_range: true,
-                selected: index == 0,
+                selected: false,
                 ready: None,
                 debuffs: Vec::new(),
             })
