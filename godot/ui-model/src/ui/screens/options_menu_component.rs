@@ -848,22 +848,38 @@ fn sync_category_button_art(registry: &mut ui_toolkit::registry::FrameRegistry) 
         })
         .collect();
     for (state_name, hovered) in categories {
-        let selected = registry
-            .get_by_name(&format!("{state_name}Selected"))
-            .and_then(|id| registry.get(id))
-            .is_some_and(|frame| !frame.hidden);
-        for (suffix, visible) in [("Selected", selected), ("Hover", hovered && !selected)] {
-            if let Some(id) = registry.get_by_name(&format!("{state_name}{suffix}")) {
-                registry.set_hidden(id, !visible);
-            }
-        }
-        let color = if selected || hovered {
-            highlight_color
-        } else {
-            normal_color
-        };
-        set_category_label_color(registry, &state_name, color);
+        sync_category_button_state(
+            registry,
+            &state_name,
+            hovered,
+            normal_color,
+            highlight_color,
+        );
     }
+}
+
+fn sync_category_button_state(
+    registry: &mut ui_toolkit::registry::FrameRegistry,
+    state_name: &str,
+    hovered: bool,
+    normal_color: [f32; 4],
+    highlight_color: [f32; 4],
+) {
+    let selected = registry
+        .get_by_name(&format!("{state_name}Selected"))
+        .and_then(|id| registry.get(id))
+        .is_some_and(|frame| !frame.hidden);
+    for (suffix, visible) in [("Selected", selected), ("Hover", hovered && !selected)] {
+        if let Some(id) = registry.get_by_name(&format!("{state_name}{suffix}")) {
+            registry.set_hidden(id, !visible);
+        }
+    }
+    let color = if selected || hovered {
+        highlight_color
+    } else {
+        normal_color
+    };
+    set_category_label_color(registry, state_name, color);
 }
 
 fn sync_keybinding_button_art(registry: &mut ui_toolkit::registry::FrameRegistry) {
