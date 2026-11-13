@@ -1,3 +1,7 @@
+## Dazar'alor stair foot IK correction — 2026-11-13
+
+VERIFIED: Whole-skeleton root offsets remove the 0.389 yd pelvis-to-head stretch; the reported stair foot gap falls from 0.126 yd / 12.8 px to 0.051 yd / at most 5.2 px. The offline stair/flat fixture, prior fold regression, 12 core tests and 7 Godot tests pass. The reported stair point is WMO-supported, but its placement ID is unresolved; evidence is under `/syncthing/AgentShared/2026-11-13/stairs-feet/`. See [[godot-stormwind-fps#dazaralor-stair-foot-ik-and-body-proportions-2026-11-13]].
+
 ## Forever inset-frame border layering — 2026-11-13
 
 VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, SCOPE: The inset correction did not change the outer metal frame. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.

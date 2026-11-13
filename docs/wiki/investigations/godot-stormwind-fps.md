@@ -276,6 +276,18 @@ No visual change: the scenery receipt records every spawned placement's in-tree 
 
 Evidence: `data/diagnostics/fps-regressions-2026-11-06/culling/` (`summary.json`, `a*.{log,png,receipt.json,maps}`, `b*.{log,png,receipt.json,maps}`, `compare.py`, `run-client.sh`), the foot IK fixture captures in `data/diagnostics/fps-regressions-2026-11-06/foot-ik/`, and the 960 px Forever captures in `/syncthing/AgentShared/2026-11-06/fps-regressions/`. The Windows re-measurement of the gate is the lead's.
 
+## Dazar'alor stair foot IK and body proportions (2026-11-13)
+
+VERIFIED, ROOT CAUSE: At the reported Forever preview pose on map 1642, the foot-chain pelvis (bone 2) is not an ancestor of the M2 Head bone (bone 40). The old -0.397 yd pelvis-branch offset moved the pelvis but not the head, making pelvis-to-head length 1.281 yd instead of the 0.891 yd bind length.
+
+VERIFIED, FIX: The solver now averages planted-foot height deltas, applies the visual root offset to the whole skeleton, solves legs in the corrected space, then refines that offset from the solved foot gaps. The unit node, collision capsule and server position stay unchanged.
+
+VERIFIED, MEASUREMENTS: Before the fix, one stair foot was 0.126 yd below its sampled surface (11.6 px in the back view and 12.8 px in the front view); the other foot was on the surface. After the fix, the gaps are -0.051 yd and +0.051 yd (4.6–5.2 px), within the fixture's 0.08 yd limit. Pelvis-to-head length is 0.885 yd after the fix, 0.006 yd from bind and equal to the flat control. The stair pelvis-to-foot lengths differ from flat by 0.143 yd and 0.022 yd; the first is 0.007 yd inside the fixture's 0.15 yd limit.
+
+VERIFIED, TEST: The offline `footik_stairs_sink` fixture passes for both stair camera views and the flat control. The prior `footik_dazaralor` fold regression also passes. Targeted Rust tests pass: 12 core and 7 Godot tests. The stair point reports WMO support, but its placement/group IDs are unresolved; the flat control reports placement 18137051 group 12, and the prior fold pose reports placement 18137051 group 21. Do not claim the reported point's exact placement ID from these results.
+
+Evidence: before/after full captures, three 3× nearest-neighbour crops and numeric measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet/`.
+
 ## Render thread and WMO draws (2026-11-06)
 
 The Windows receipt for `71621ba9d` (84.1 FPS) spent about 7 ms per frame outside every
@@ -476,6 +488,7 @@ Evidence: `data/diagnostics/fps-120-close-2026-11-06/profile/occ-*`, `occimpl-*`
 - `src/rendering/camera/culling.rs`: the original doodad, WMO and portal culling. Its 200/2,000/400 yd distances cite no source (commit `f475000f`), so they were not used.
 - `src/rendering/model/animation/lod.rs`: the original NPC LOD thresholds.
 - `~/Repos/solarityclient/crates/runtime/src/application/m2_spatial.rs`: build 12340 scenery size classes and radii.
+- [core foot IK](../../../godot/core/src/foot_ik.rs), [Godot foot IK](../../../godot/rust/src/foot_ik.rs), and [stair regression fixture](../../../godot/tests/foot_ik_ground_drape.gd): root-offset behavior and Dazar'alor measurements.
 - [solarityclient-performance-comparison](solarityclient-performance-comparison.md): earlier notes on scenery distance fade and cull by size class.
 
 ## See Also
