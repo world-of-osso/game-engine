@@ -647,6 +647,7 @@ fn shaman_initial_spec_shows_unlock_state_and_elemental_background_is_authored()
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
     let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
 
+    assert_eq!(catalog.tabs.specs[&1444].class_id, 7);
     assert!(game_engine_ui_model::talents::is_initial_specialization(&catalog, 1444).unwrap());
     assert!(!game_engine_ui_model::talents::is_initial_specialization(&catalog, 262).unwrap());
     let initial_error =
