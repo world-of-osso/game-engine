@@ -175,8 +175,20 @@ impl GameClient {
         };
         let mut state = VarDictionary::new();
         state.set("terrain", self.terrain.height_at(x, z).unwrap_or(f32::NAN));
-        let floor = ground.collision_floor(glam::Vec3::new(x, near, z));
+        let point = glam::Vec3::new(x, near, z);
+        let floor = ground.collision_floor(point);
         state.set("floor", floor.unwrap_or(f32::NAN));
+        if let Some(support) = ground.trace_support(point) {
+            state.set("support_source", support.source);
+            state.set(
+                "support_wmo_placement",
+                support.wmo_placement.map(i64::from).unwrap_or(-1),
+            );
+            state.set(
+                "support_wmo_group",
+                support.wmo_group.map(|group| group as i64).unwrap_or(-1),
+            );
+        }
         let surface = floor.and_then(|floor| {
             self.world_objects.visible_surface(
                 self.terrain.height_at(x, z),

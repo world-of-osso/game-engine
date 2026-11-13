@@ -1,10 +1,11 @@
 extends SceneTree
 
-# v3 proofs: foot IK on a real Stormwind staircase (collision ramp under render treads)
-# and Death and Decay draping on flat ground, a raised surface edge, steps, and behind a
-# wall. Offline: no server, real authored map, real player model, real spell kit.
+# v4 proofs: foot IK on real Stormwind and Dazar'alor stairs, plus Death and Decay draping
+# on flat ground, a raised surface edge, steps, and behind a wall. Offline: no server, real
+# authored map, real player model, real spell kit.
 #
-# CAPTURE_CASE: footik | drape_flat | drape_rug | drape_steps | drape_wall
+# CAPTURE_CASE: footik | footik_pose_stability | footik_dazaralor
+#   | drape_flat | drape_rug | drape_steps | drape_wall
 #
 # Headless frames run far faster than real time, so every wait is a wall-clock wait.
 
@@ -21,6 +22,10 @@ const RUG := Vector3(-8550.4, 108.76, -720.9)
 # The foot of the cliff under the ledge: seen from above the ledge, the wall hides the
 # far half of the effect.
 const WALL_FOOT := Vector3(-8559.0, 99.6, -770.0)
+const DAZARALOR_FLAT := Vector3(-1116.61, 497.0734, -806.02)
+const DAZARALOR_STAIR := Vector3(-1129.21, 500.2309, -806.02)
+const MAX_TARGET_DELTA := 1.6
+const MAX_PELVIS_OFFSET := 0.5
 
 const DECAY_VISUAL := 173378
 const DECAY_KIT := 230208
@@ -57,6 +62,10 @@ func run() -> void:
 		return
 	if case == "footik":
 		await capture_foot_ik()
+	elif case == "footik_pose_stability":
+		await test_foot_ik_pose_stability()
+	elif case == "footik_dazaralor":
+		await test_dazaralor_stair_surface_reacquisition()
 	elif case == "drape_flat":
 		await capture_drape("flat", FLAT_GROUND)
 	elif case == "drape_rug":
@@ -96,11 +105,11 @@ func wait_until(condition: Callable, label: String, timeout_ms: int) -> bool:
 	fail("timeout: " + label)
 	return false
 
-func load_world(point: Vector3) -> bool:
+func load_world(point: Vector3, directory: String = "Azeroth") -> bool:
 	client.preview_set_focus(point)
-	var error: String = client.preview_world_map("Azeroth", point)
+	var error: String = client.preview_world_map(directory, point)
 	if error != "":
-		fail("map Azeroth: " + error)
+		fail("map " + directory + ": " + error)
 		return false
 	if not await wait_until(
 		func():
@@ -243,6 +252,67 @@ func print_stance(tag: String) -> void:
 func stair_camera(feet: Vector3) -> void:
 	place_camera(feet + Vector3(0.0, 1.0, 4.5), feet + Vector3(0.0, 0.45, 0.0))
 
+func test_dazaralor_stair_surface_reacquisition() -> void:
+	if not await load_world(DAZARALOR_STAIR, "Zandalar"):
+		return
+	client.preview_set_focus(DAZARALOR_STAIR)
+	if not await wait_objects():
+		return
+	var support: Dictionary = client.preview_probe_surface(
+		DAZARALOR_STAIR.x, DAZARALOR_STAIR.z, DAZARALOR_STAIR.y)
+	print("DAZARALOR-SUPPORT placement=%d group=%d" % [
+		int(support.get("support_wmo_placement", -1)),
+		int(support.get("support_wmo_group", -1))])
+	if int(support.get("support_wmo_placement", -1)) != 18137051 \
+		or int(support.get("support_wmo_group", -1)) != 21:
+		fail("captured position is not supported by WMO 18137051 group 21")
+		return
+	var flat: Dictionary = await wait_surface(
+		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.0)
+	if flat.is_empty():
+		fail("nearby flat surface did not load")
+		return
+	var error: String = client.preview_character(
+		31, 2, 0, Vector3(DAZARALOR_FLAT.x, flat.floor, DAZARALOR_FLAT.z), PI)
+	if error != "":
+		fail("Zandalari male model: " + error)
+		return
+	client.preview_character_clip(0, 0, 0.0)
+	client.preview_pause_character(0, true)
+	client.preview_foot_ik_enabled(true)
+	await wait_ms(500)
+	var flat_state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not assert_safe_foot_state(flat_state, "flat seed"):
+		return
+	client.preview_move_character(0, DAZARALOR_STAIR, PI)
+	await process_frame
+	var first_stair_state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not assert_safe_foot_state(first_stair_state, "first stair frame"):
+		return
+	await wait_ms(600)
+	var stair_state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not assert_safe_foot_state(stair_state, "stair after settling"):
+		return
+	finish()
+
+func assert_safe_foot_state(state: Dictionary, label: String) -> bool:
+	if not state.has_rig:
+		fail(label + ": FDID 1630447 has no detected leg rig")
+		return false
+	if maxf(state.weights[0], state.weights[1]) < 0.5:
+		fail(label + ": no foot has a valid surface target: " + JSON.stringify(state))
+		return false
+	for index in 2:
+		var delta := absf(float(state.targets[index]) - float(state.animated[index]))
+		if delta > MAX_TARGET_DELTA + 0.01:
+			fail(label + ": foot target is more than one step away: " + JSON.stringify(state))
+			return false
+	if absf(float(state.root_offset)) > MAX_PELVIS_OFFSET + 0.01:
+		fail(label + ": pelvis offset exceeds half a yard: " + JSON.stringify(state))
+		return false
+	print("FOOTIK-" + label + " " + JSON.stringify(state))
+	return true
+
 func capture_foot_ik() -> void:
 	if not await load_world(STAIR_BOTTOM):
 		return
@@ -338,6 +408,147 @@ func capture_foot_ik() -> void:
 		if closed:
 			return
 		client.preview_pause_character(0, false)
+	finish()
+
+func sample_local_rotations(skeleton: Skeleton3D) -> Array:
+	var rotations: Array = []
+	for index in skeleton.get_bone_count():
+		rotations.append(skeleton.get_bone_pose_rotation(index))
+	return rotations
+
+func bone_deviations(sampled: Array, skeleton: Skeleton3D) -> PackedFloat32Array:
+	var deviations := PackedFloat32Array()
+	for index in mini(sampled.size(), skeleton.get_bone_count()):
+		var from: Quaternion = sampled[index]
+		var to: Quaternion = skeleton.get_bone_pose_rotation(index)
+		var cosine := absf(from.normalized().dot(to.normalized()))
+		deviations.append(rad_to_deg(2.0 * acos(clampf(cosine, 0.0, 1.0))))
+	return deviations
+
+func largest_deviation(deviations: PackedFloat32Array) -> Dictionary:
+	var largest_index := -1
+	var largest_degrees := 0.0
+	for index in deviations.size():
+		if deviations[index] > largest_degrees:
+			largest_index = index
+			largest_degrees = deviations[index]
+	return {"index": largest_index, "degrees": largest_degrees}
+
+func process_frames_for(milliseconds: int) -> int:
+	var deadline := Time.get_ticks_msec() + milliseconds
+	var frames := 0
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		frames += 1
+	return frames
+
+func select_static_dead_sequence(animation: Node) -> Dictionary:
+	var initial: Dictionary = animation.call("animation_trace")
+	for index in mini(int(initial.get("sequence_count", 0)), 32):
+		if not animation.call("play_sequence", index, true):
+			continue
+		var deadline := Time.get_ticks_msec() + 500
+		while Time.get_ticks_msec() < deadline:
+			await process_frame
+			var state: Dictionary = animation.call("animation_trace")
+			if int(state.get("sequence", -1)) == 6 \
+				and int(state.get("sequence_index", -1)) == index \
+				and bool(state.get("sampling", false)) \
+				and not bool(state.get("pose_varies", true)) \
+				and not bool(state.get("pose_written_this_frame", true)):
+				return {"index": index, "state": state}
+	return {}
+
+func test_foot_ik_pose_stability() -> void:
+	if not await load_world(STAIR_BOTTOM):
+		return
+	client.preview_set_focus(STAIR_BOTTOM)
+	if not await wait_objects():
+		return
+	var spot: Dictionary = await wait_surface(STAIR_BOTTOM.x, STAIR_BOTTOM.z, 120.0, 0.2)
+	if spot.is_empty():
+		fail("no stair surface at the static-pose capture point")
+		return
+	var floor_y: float = spot.floor
+	var tread: float = spot.surface
+	var error: String = client.preview_character(
+		1, 2, 0, Vector3(STAIR_BOTTOM.x, floor_y, STAIR_BOTTOM.z), PI)
+	if error != "":
+		fail("character: " + error)
+		return
+	client.preview_foot_ik_enabled(false)
+	var character: Node = client.get_node("PreviewCharacter0")
+	var animation: Node = character.get_node("M2Animation")
+	var static_sequence: Dictionary = await select_static_dead_sequence(animation)
+	if static_sequence.is_empty():
+		fail("the real human-male model has no sampled, non-varying Dead sequence")
+		return
+	var trace: Dictionary = animation.call("animation_trace")
+	var writes: int = int(trace.pose_writes)
+	for _frame in 8:
+		await process_frame
+		trace = animation.call("animation_trace")
+		if trace.pose_varies or not trace.sampling or trace.pose_written_this_frame \
+			or int(trace.pose_writes) != writes:
+			fail("Dead sequence did not hold a sampled pose without animation writes: " \
+				+ JSON.stringify(trace))
+			return
+	var state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not state.has_rig:
+		fail("the human-male test model has no foot rig")
+		return
+	var feet: float = (state.animated[0] + state.animated[1]) * 0.5
+	var node_y: float = floor_y + (tread - 0.35) - feet
+	client.preview_move_character(0, Vector3(STAIR_BOTTOM.x, node_y, STAIR_BOTTOM.z), PI)
+	await process_frames_for(250)
+	state = client.preview_foot_ik_state().characters[0]
+	trace = animation.call("animation_trace")
+	if trace.pose_varies or not trace.sampling or trace.pose_written_this_frame:
+		fail("moving the preview changed the held animation state: " + JSON.stringify(trace))
+		return
+	var skeleton: Skeleton3D
+	for candidate in character.find_children("*", "Skeleton3D", true, false):
+		if candidate.get_bone_count() > 0:
+			skeleton = candidate as Skeleton3D
+			break
+	if skeleton == null:
+		fail("preview player model has no Skeleton3D")
+		return
+	var sampled: Array = sample_local_rotations(skeleton)
+	client.preview_foot_ik_enabled(true)
+	var first_frames: int = await process_frames_for(1500)
+	var first: PackedFloat32Array = bone_deviations(sampled, skeleton)
+	var first_state: Dictionary = client.preview_foot_ik_state().characters[0]
+	trace = animation.call("animation_trace")
+	if absf(first_state.root_offset) < 0.05 \
+		or absf(first_state.targets[0] - first_state.targets[1]) < 0.1 \
+		or maxf(first_state.weights[0], first_state.weights[1]) < 0.5 \
+		or trace.pose_varies or not trace.sampling or trace.pose_written_this_frame:
+		fail("stair IK did not reach the intended sampled dead pose: state=" \
+			+ JSON.stringify(first_state) + " animation=" + JSON.stringify(trace))
+		return
+	var settled: Dictionary = largest_deviation(first)
+	if settled.index < 0 or settled.degrees < 1.0:
+		fail("stair IK did not change a leg rotation: " + JSON.stringify(settled))
+		return
+	var later_frames: int = await process_frames_for(1500)
+	var later: PackedFloat32Array = bone_deviations(sampled, skeleton)
+	var growth := 0.0
+	var growth_index := -1
+	for index in mini(first.size(), later.size()):
+		var change := absf(later[index] - first[index])
+		if change > growth:
+			growth = change
+			growth_index = index
+	print("POSE-STABILITY sequence=%d index=%d frames=%d+%d max=%.2f->%.2f drift=%.2f bone=%s foot=%s" % [
+		trace.sequence, static_sequence.index, first_frames, later_frames,
+		settled.degrees, largest_deviation(later).degrees, growth,
+		str(skeleton.get_bone_name(growth_index)) if growth_index >= 0 else "none",
+		JSON.stringify(client.preview_foot_ik_state().characters[0])])
+	if growth > 0.5:
+		fail("post-IK local bone rotation drifted %.2f degrees on %s" % [
+			growth, str(skeleton.get_bone_name(growth_index))])
+		return
 	finish()
 
 # The collision floor and visible surface under a column, searched from a few heights

@@ -6,11 +6,12 @@
 //! and only the difference between the two feet bends a leg.
 
 use game_engine_core::foot_ik::{
-    LegChain, LegJoints, LegRig, LegSolution, MAX_KNEE_EXTRA_BEND, is_stance, knee_flexion,
-    reuses_ground, root_offset, solve_two_bone,
+    LegChain, LegJoints, LegRig, LegSolution, MAX_KNEE_EXTRA_BEND, MAX_PELVIS_OFFSET, is_stance,
+    knee_flexion, reuses_ground, root_offset, solve_two_bone,
 };
 use glam::{Quat, Vec3};
 use godot::{classes::Skeleton3D, prelude::*};
+use serde::Serialize;
 use shared::ground::STEP_UP_HEIGHT;
 
 /// A foot above the lower foot by more than this is swinging, not planted.
@@ -33,7 +34,7 @@ pub(crate) struct FootIkState {
 }
 
 /// The last frame's solve values, per foot, in world yards.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, Debug, Serialize)]
 pub(crate) struct FootSnapshot {
     /// Blend weight applied to each foot.
     pub weights: [f32; 2],
@@ -53,41 +54,39 @@ pub(crate) struct FootSnapshot {
     pub knee_rest: [f32; 2],
 }
 
-/// The ground under one foot as the last full query found it: where the foot was, the
-/// height the foot settles toward and the collision floor it was measured from.
+/// A visible surface under one foot and the collision floor at the same point, if any.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct FootGround {
+    target: f32,
+    floor: Option<f32>,
+}
+
+/// The last ground query, including its position when no surface was found.
+#[derive(Debug, Clone, Copy)]
+struct FootSample {
     x: f32,
     z: f32,
-    target: f32,
-    floor: f32,
+    epoch: u64,
+    ground: Option<FootGround>,
 }
 
 #[derive(Default)]
 struct LegState {
     weight: f32,
     ground: Option<f32>,
-    /// The last full ground query, reused while the foot stands on it unchanged.
-    sample: Option<FootGround>,
-    /// Whether `sample` is this pose's result: a foot that found no ground still counts as
-    /// sampled, so it is not asked again while its epoch holds.
-    sampled: bool,
-    /// The ground epoch `sample` was read from.
-    epoch: u64,
+    sample: Option<FootSample>,
 }
 
 impl FootIkState {
     /// Applies this frame's foot IK to `skeleton`.
     ///
     /// `enabled` is false while airborne, swimming or flying; the solve then fades out and
-    /// the authored pose returns without a snap. `floor_at(x, z)` gives the collision floor
-    /// and `surface_at(x, z, ceiling, floor)` the highest visible render surface.
+    /// the authored pose returns without a snap. `floor_at(x, z)` records point collision
+    /// support; `surface_at(x, z, ceiling, floor)` queries the visible render surface.
     ///
-    /// `query_ground` false reuses the ground each foot last found instead of asking again:
-    /// a distant unit redraws its solve from the same surface while the queries it would
-    /// spend are not worth a pixel. The solve, the blend and the pelvis offset run
-    /// unchanged, so the pose never pops. A foot also reuses its own sample while it has
-    /// not moved and `ground_epoch` still names the terrain and scenery it was read from.
+    /// `query_ground` false reuses each foot's last query until its distance stride is due.
+    /// A miss still stores the queried position, so movement triggers a fresh query when
+    /// that stride is due. A changed `ground_epoch` always asks again.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn apply(
         &mut self,
@@ -129,42 +128,46 @@ impl FootIkState {
             let foot = world_end(&joints[index]);
             let ankle = leg.end_height * model_from_world_scale;
             let state = &mut self.legs[index];
-            // A foot that has not moved over the same world keeps the ground it found,
-            // whether or not the caller would have asked this frame. One that did move
-            // asks only when its distance stride is due, which is what a distant foot
-            // saves; an unsampled foot or a changed world always asks.
-            let moved = state
-                .sample
-                .is_some_and(|sample| !reuses_ground((sample.x, sample.z), (foot.x, foot.z)));
-            let reuse = state.sampled && state.epoch == ground_epoch && !(moved && query_ground);
+            // Retain the last query position even when it found no surface. Otherwise a
+            // failed query cannot notice that the foot moved onto a new tread.
+            let reuse =
+                reuses_ground_sample(state.sample, (foot.x, foot.z), ground_epoch, query_ground);
             if !reuse {
-                state.sample = surface_target(foot.x, foot.z, ankle, floor_at, surface_at).map(
-                    |(target, floor)| FootGround {
-                        x: foot.x,
-                        z: foot.z,
-                        target,
-                        floor,
-                    },
-                );
-                state.sampled = true;
-                state.epoch = ground_epoch;
+                let floor = floor_at(foot.x, foot.z);
+                let ground = surface_target(foot, ankle, surface_at)
+                    .map(|target| FootGround { target, floor });
+                state.sample = Some(FootSample {
+                    x: foot.x,
+                    z: foot.z,
+                    epoch: ground_epoch,
+                    ground,
+                });
             }
-            let (desired, floor) = match state.sample {
-                Some(sample) => (Some(sample.target), sample.floor),
-                None => (None, f32::NAN),
-            };
-            floors[index] = floor;
-            let smoothed = match (state.ground, desired) {
-                (Some(previous), Some(next)) => {
-                    let next =
-                        previous + (next - previous).clamp(-MAX_TARGET_STEP, MAX_TARGET_STEP);
-                    previous + (next - previous) * smoothing(delta, GROUND_SMOOTHING)
+            let ground = state.sample.and_then(|sample| sample.ground);
+            let desired = ground
+                .map(|sample| sample.target)
+                .filter(|target| target_is_within_step(*target, foot.y));
+            floors[index] = ground.and_then(|sample| sample.floor).unwrap_or(f32::NAN);
+            let smoothed = match desired {
+                Some(target) => {
+                    let previous = state
+                        .ground
+                        .filter(|previous| target_is_within_step(*previous, foot.y))
+                        .unwrap_or(target);
+                    let limited =
+                        previous + (target - previous).clamp(-MAX_TARGET_STEP, MAX_TARGET_STEP);
+                    let smoothed =
+                        previous + (limited - previous) * smoothing(delta, GROUND_SMOOTHING);
+                    state.ground = Some(smoothed);
+                    smoothed
                 }
-                (_, Some(next)) => next,
-                (previous, None) => previous.unwrap_or(foot.y),
+                None => {
+                    state.ground = None;
+                    foot.y
+                }
             };
-            state.ground = Some(smoothed);
-            let planted = is_stance(foot.y, lowest, STANCE_LIFT) || smoothed > foot.y + 0.01;
+            let planted = desired.is_some()
+                && (is_stance(foot.y, lowest, STANCE_LIFT) || smoothed > foot.y + 0.01);
             let want = if enabled && planted { 1.0 } else { 0.0 };
             state.weight += (want - state.weight) * smoothing(delta, BLEND_SMOOTHING);
             weights[index] = state.weight;
@@ -176,12 +179,14 @@ impl FootIkState {
             let model_point = model_from_world * Vector3::new(foot.x, smoothed, foot.z);
             targets[index] = Vec3::new(model_point.x, model_point.y, model_point.z);
         }
-        // One visual offset for both legs: the lower foot's delta, clamped to one step. With
-        // both feet on one tread the legs keep the animated pose; on two treads only their
-        // difference bends a leg.
-        let wanted_offset = root_offset(deltas, STEP_UP_HEIGHT);
+        // One visual offset for both legs: the lower foot's delta, capped below one yard.
+        // With both feet on one tread the legs keep the animated pose; on two treads only
+        // their difference bends a leg.
+        let wanted_offset = root_offset(deltas, MAX_PELVIS_OFFSET);
         self.root_offset += (wanted_offset - self.root_offset) * smoothing(delta, BLEND_SMOOTHING);
-        let offset = self.root_offset.clamp(-STEP_UP_HEIGHT, STEP_UP_HEIGHT);
+        let offset = self
+            .root_offset
+            .clamp(-MAX_PELVIS_OFFSET, MAX_PELVIS_OFFSET);
         // The pelvis carries the whole body: raising or lowering it is the visual root
         // offset, and the leg joints move with it. The target keeps its place on the
         // surface, so hip and foot rise together and the leg pose is unchanged; only the
@@ -242,6 +247,23 @@ impl FootIkState {
     }
 }
 
+fn reuses_ground_sample(
+    sample: Option<FootSample>,
+    foot: (f32, f32),
+    ground_epoch: u64,
+    query_ground: bool,
+) -> bool {
+    sample.is_some_and(|sample| {
+        sample.epoch == ground_epoch && (!query_ground || reuses_ground((sample.x, sample.z), foot))
+    })
+}
+
+fn target_is_within_step(target: f32, foot_y: f32) -> bool {
+    let lowest = foot_y - STEP_UP_HEIGHT;
+    let highest = foot_y + STEP_UP_HEIGHT;
+    (lowest..=highest).contains(&target)
+}
+
 fn smoothing(delta: f32, time_constant: f32) -> f32 {
     if time_constant <= 0.0 {
         return 1.0;
@@ -249,22 +271,20 @@ fn smoothing(delta: f32, time_constant: f32) -> f32 {
     1.0 - (-delta.max(0.0) / time_constant).exp()
 }
 
-/// The world height a foot pivot should reach, with the collision floor it was measured
-/// from: the visible surface plus the bind-pose foot height, or `None` when the client has
-/// no render geometry there yet.
+/// The visible-surface target inside one step above or below the animated foot pivot.
+///
+/// The point collision query can miss a WMO tread that movement finds through its body
+/// footprint probes. Search the rendered surface around the animated foot instead.
 fn surface_target(
-    x: f32,
-    z: f32,
+    foot: Vec3,
     ankle: f32,
-    floor_at: &dyn Fn(f32, f32) -> Option<f32>,
     surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<f32>,
-) -> Option<(f32, f32)> {
-    let floor = floor_at(x, z)?;
-    let ceiling = floor + STEP_UP_HEIGHT;
-    let surface = surface_at(x, z, ceiling, floor)?;
+) -> Option<f32> {
+    let surface_floor = foot.y - ankle - STEP_UP_HEIGHT;
+    let surface_ceiling = foot.y - ankle + STEP_UP_HEIGHT;
+    let surface = surface_at(foot.x, foot.z, surface_ceiling, surface_floor)?;
     let target = surface + ankle;
-    // A surface more than a step under the animated foot is a fall, not a step.
-    (target >= floor - 0.05 && target <= ceiling + ankle).then_some((target, floor))
+    target_is_within_step(target, foot.y).then_some(target)
 }
 
 fn leg_joints(skeleton: &Gd<Skeleton3D>, leg: LegChain) -> LegJoints {
@@ -344,18 +364,81 @@ fn set_bone_rotation(skeleton: &mut Gd<Skeleton3D>, bone: usize, wanted: Quat, w
 
 #[cfg(test)]
 mod tests {
+    use super::{
+        FootSample, STEP_UP_HEIGHT, reuses_ground_sample, surface_target, target_is_within_step,
+    };
+    use glam::Vec3;
+
     fn model(fdid: u32) -> game_engine_core::m2::Model {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/models");
         crate::assets::read_model_file(&root.join(format!("{fdid}.m2"))).expect("model")
+    }
+
+    #[test]
+    fn visible_stair_surface_is_queried_around_the_animated_foot() {
+        let foot = Vec3::new(-1129.21, 500.45, -806.02);
+        let ankle = 0.22;
+        let mut queried = None;
+        let mut surface_at = |x, z, ceiling, floor| {
+            queried = Some((x, z, floor, ceiling));
+            Some(500.23)
+        };
+        let target = surface_target(foot, ankle, &mut surface_at).unwrap();
+        let (x, z, floor, ceiling) = queried.unwrap();
+        assert_eq!((x, z), (foot.x, foot.z));
+        assert!((floor - (foot.y - ankle - STEP_UP_HEIGHT)).abs() < 1e-5);
+        assert!((ceiling - (foot.y - ankle + STEP_UP_HEIGHT)).abs() < 1e-5);
+        assert!((target - (500.23 + ankle)).abs() < 1e-5);
+        assert!((target - foot.y).abs() <= STEP_UP_HEIGHT);
+    }
+
+    #[test]
+    fn cached_surface_target_is_rejected_after_the_foot_moves_outside_one_step() {
+        assert!(target_is_within_step(500.23, 500.45));
+        assert!(!target_is_within_step(497.513, 500.45));
+    }
+
+    #[test]
+    fn lower_platform_outside_the_animated_foot_window_is_rejected() {
+        let foot = Vec3::new(-1129.21, 500.45, -806.02);
+        let mut surface_at = |_, _, _, _| Some(497.293);
+        assert_eq!(surface_target(foot, 0.22, &mut surface_at), None);
+    }
+
+    #[test]
+    fn failed_ground_query_retries_after_the_foot_moves() {
+        let failed = FootSample {
+            x: -1116.61,
+            z: -806.02,
+            epoch: 7,
+            ground: None,
+        };
+        assert!(!reuses_ground_sample(
+            Some(failed),
+            (-1129.21, -806.02),
+            7,
+            true
+        ));
+        assert!(reuses_ground_sample(
+            Some(failed),
+            (-1116.6096, -806.0203),
+            7,
+            true
+        ));
+        assert!(!reuses_ground_sample(
+            Some(failed),
+            (-1116.61, -806.02),
+            8,
+            false
+        ));
     }
 
     /// Real playable bodies expose both feet through attachment 47/48 and a thigh/knee/foot
     /// chain that descends to the sole.
     #[test]
     fn real_character_models_expose_two_leg_chains() {
-        // Human female, human male HD (attachments in the .skel), vrykul male: three
-        // different skeletons.
-        for fdid in [119_563u32, 1_011_653, 122_815] {
+        // Human female, human male HD, vrykul male, and Zandalari male.
+        for fdid in [119_563u32, 1_011_653, 122_815, 1_630_447] {
             let rig = crate::animation::detect_leg_rig(&model(fdid))
                 .unwrap_or_else(|| panic!("{fdid} has no leg rig"));
             assert_ne!(rig.legs[0].end, rig.legs[1].end, "{fdid}");

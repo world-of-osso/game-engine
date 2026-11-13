@@ -1,5 +1,7 @@
 //! Native local movement state around the shared binding decisions.
 
+use std::sync::OnceLock;
+
 use game_engine_core::{
     input_bindings_data::{BindingMouseButton, InputAction, InputBindingsData, InputState},
     movement_animation_data::direction_to_anim_id,
@@ -27,6 +29,12 @@ use crate::swim::{at_swim_surface, swim_height};
 
 /// Only units this close to the camera pay for foot IK queries.
 const FOOT_IK_RANGE: f32 = 45.0;
+const DIAGNOSTIC_DISABLE_LOCAL_FOOT_IK_ENV: &str = "GAME_ENGINE_DIAGNOSTIC_DISABLE_LOCAL_FOOT_IK";
+
+fn read_local_foot_ik_diagnostic_disable() -> bool {
+    static DISABLED: OnceLock<bool> = OnceLock::new();
+    *DISABLED.get_or_init(|| std::env::var_os(DIAGNOSTIC_DISABLE_LOCAL_FOOT_IK_ENV).is_some())
+}
 
 /// The longest movement step. A slower frame moves in several, so the walls, slope, step
 /// and ground rules apply along its whole path as at 60 frames a second; one long step
@@ -837,7 +845,8 @@ impl crate::GameClient {
         let enabled = self.player_movement.grounded
             && !self.player_movement.swimming
             && !self.player_movement.flying
-            && !self.death_flow.is_dead();
+            && !self.death_flow.is_dead()
+            && !read_local_foot_ik_diagnostic_disable();
         let camera = self
             .world_camera
             .position()
@@ -883,6 +892,11 @@ impl crate::GameClient {
             &mut self.world_objects,
             &collision_floor,
         );
+        if !self.movement_trace.enabled() {
+            return Ok(());
+        }
+        let diagnostics = self.world.local_pose_diagnostics()?;
+        self.movement_trace.annotate_latest(diagnostics);
         Ok(())
     }
 
@@ -944,7 +958,7 @@ impl crate::GameClient {
         let input = self.physical_input.gameplay_state(keyboard);
         let [delta_x, delta_y] = self.physical_input.motion();
         let options = &self.client_options.camera;
-        self.world_camera.configure(options);
+        self.world_camera.configure(options)?;
         let yaw = self.world_camera.apply_input(
             facing,
             &self.client_options.bindings,
@@ -1127,6 +1141,8 @@ impl crate::GameClient {
                 grounded: self.player_movement.grounded,
                 falling: !self.player_movement.grounded
                     && self.player_movement.vertical_velocity < 0.0,
+                pose_diagnostics: None,
+                pose_diagnostics_missing: None,
             });
         }
         player.set_position(Vector3::new(next.x, next.y, next.z));

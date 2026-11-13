@@ -70,6 +70,7 @@ The client answers these from its live state (`godot/rust/src/ipc/dev.rs`, `worl
 - [x] `camera set`: the original angle validation and reply; the live camera follows the new orbit.
 - [x] `movement forward|stop`: the original duration/heading validation; forward steps along the heading for the duration, manual movement input or a modal cancels it, stop reports one stop input.
 - [x] `movement trace-start` starts a bounded 2048-frame diagnostic history; `movement trace` reads it as JSON without changing movement. Each predicted frame records time, positions, before/after ground height and source, WMO placement/group when applicable, vertical velocity, grounded and falling state.
+- [ ] Each trace frame records live local-player animation IDs, sequence state, per-bone local-rotation differences from the sampled pre-IK pose, the maximum deviation, and the FootSnapshot. When the sample is unavailable, `pose_diagnostics_missing` identifies the missing local-player, visual, animation, or skeleton link. This diagnostic path must work in release builds.
 - [x] `hover --x/--y|--npc`: pointer motion through the root window at the point or the nearest named NPC in front of the camera (1 yd above its origin), driving hover tooltips; outside the window or no such NPC is an error.
 - [x] `group roster|status`, `group invite|uninvite`, `emote`, `spell cast|stop`: preserve the original submission texts (not connected is the original error; a spell target defaults to the current target, `none` or a server entity).
 - [ ] Native `spell cast` controller parity: source implementation routes explicit IDs or unambiguous natively known names through the same casting controller as input, including effective-spell resolution and client-only auto-attack initiation, rather than a raw-intent alternate path. Scoped Rust/native gates remain pending. Auto Attack6603 emits the normal attack request, not a fake spell cast. Non-world/input-disabled state, absent named-spell metadata and ambiguous/unlearned names fail explicitly. Submission acknowledges a native action, not server admission or cast success; explicit targets do not select another unit.
@@ -99,6 +100,7 @@ The client answers these from its live state (`godot/rust/src/ipc/dev.rs`, `worl
 - `game_engine_core::scene_snapshot` — MAIN-owned shared original JSON types and file writer; schema unchanged.
 - `godot/rust/src/assets/mod.rs` — MAIN-owned `M2_SOURCE_META` loader-input metadata on real M2 roots.
 - `godot/rust/src/ipc/ui_tree.rs` — mounted registry traversal and original UI dump text/filter behavior.
+- `godot/rust/src/movement_trace.rs`, `godot/rust/src/animation/mod.rs`, `godot/rust/src/foot_ik.rs`, `godot/rust/src/world.rs` and `godot/rust/src/gameplay.rs` — bounded movement samples with local post-IK pose diagnostics.
 - `game_engine_network::ipc_wire` — MAIN-owned export of the single original wire definitions, not a native protocol copy.
 - `godot/rust/src/lib.rs` and `godot/rust/Cargo.toml` — MAIN-owned lifecycle hooks, registration and dependencies.
 - `src/bin/game-engine-cli/`, `src/ipc/mod.rs`, `src/dump.rs`, `src/ipc/plugin/scene.rs` — original public CLI and legacy diagnostic contracts. Shared wire definitions are extracted to `godot/network/src/ipc/wire.rs`; root API re-exports remain compatible.
@@ -117,6 +119,7 @@ MAIN-observed pre-implementation RED: `/tmp/claude/native-ipc-third-runtime-red.
 Export RED at `d1981968`, October 1, 2026: `/tmp/claude/native-export-scene-first-red-runtime.log` records READY PID635186; retained `data/diagnostics/native-ipc-635183/export-scene.stderr` records public CLI `ExportScene` unported failure (parent exit1). Depot `330ww90wlr0`; the existing six diagnostic requests passed before RED. This is missing consumer behavior, not setup failure. New export implementation has no compile/runtime GREEN or full semantic acceptance yet.
 
 - `native_input_fixture dev-ipc` + `godot/tests/world_dev_ipc_flow.gd` — public CLI against the live client: exact status/map replies, vendor tooltip on `hover --npc`, cleared on a sky point, camera forward after `camera set`, eastward `PlayerInput`s, 7 yd and one stop for `movement forward --seconds 1 --yaw-degrees 90`, `movement stop` ending a 30 s run, and the error replies.
+- `game_engine_godot::movement_trace` tests — quaternion angular differences and serialized per-bone/foot-IK trace diagnostics.
 
 ## Known gaps (current cycle)
 

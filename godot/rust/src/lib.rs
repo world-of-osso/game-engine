@@ -3769,7 +3769,7 @@ impl GameClient {
             return Ok(());
         };
         let mut parent = self.to_gd().upcast::<Node3D>();
-        self.world_camera.configure(&self.client_options.camera);
+        self.world_camera.configure(&self.client_options.camera)?;
         self.world_camera
             .sync(&mut parent, &player, delta, self.world.local_player_epoch())
     }
