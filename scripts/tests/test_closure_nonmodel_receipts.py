@@ -199,7 +199,12 @@ class NonModelReceiptTests(unittest.TestCase):
             build="1.60.1.70938",
         )
         graph = self.graph("wowf")
-        graph.add(6698545, "ogg", "Forever SoundKit 809")
+        graph.add(
+            6698545,
+            "ogg",
+            "Forever SoundKit 809",
+            alias="sounds/ui/6698545.ogg",
+        )
         sound = graph.run()["assets"][0]
         self.assertEqual(sound["identity_status"], "verified_receipt")
         self.assertEqual(sound["source_product"], "wowf")
