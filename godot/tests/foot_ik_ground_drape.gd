@@ -379,6 +379,11 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 	var head := world_bone_position(skeleton, head_bone, false)
 	var pelvis_rest := world_bone_position(skeleton, pelvis_bone, true)
 	var head_rest := world_bone_position(skeleton, head_bone, true)
+	var pelvis_local := skeleton.get_bone_global_pose(pelvis_bone).origin
+	var head_local := skeleton.get_bone_global_pose(head_bone).origin
+	var pelvis_rest_local := skeleton.get_bone_global_rest(pelvis_bone).origin
+	var head_rest_local := skeleton.get_bone_global_rest(head_bone).origin
+	var head_ancestors := bone_ancestors(skeleton, head_bone)
 	var torso_length := pelvis.distance_to(head)
 	var torso_bind_length := pelvis_rest.distance_to(head_rest)
 	var feet: Array[Dictionary] = []
@@ -405,12 +410,20 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 			"gap_yards": foot.y - sample.y if not is_nan(sample.y) else NAN,
 			"gap_pixels": NAN,
 		}
-		if not is_nan(sample.y) and camera != null:
-			var sole_pixel := camera.unproject_position(
-				Vector3(sample.x, float(measurement.foot_sole_y), sample.z))
-			var surface_pixel := camera.unproject_position(
-				Vector3(sample.x, float(measurement.sampled_surface_y), sample.z))
-			measurement.gap_pixels = absf(sole_pixel.y - surface_pixel.y)
+		if not is_nan(sample.y):
+			var support: Dictionary = client.preview_probe_surface(
+				sample.x, sample.z, sample.y + 0.5)
+			print("FOOT-SUPPORT %s index=%d floor=%s surface=%s source=%s placement=%s group=%s" % [
+				label, index, str(support.get("floor")), str(support.get("surface")),
+				str(support.get("support_source")),
+				str(support.get("support_wmo_placement")),
+				str(support.get("support_wmo_group"))])
+			if camera != null:
+				var sole_pixel := camera.unproject_position(
+					Vector3(sample.x, float(measurement.foot_sole_y), sample.z))
+				var surface_pixel := camera.unproject_position(
+					Vector3(sample.x, float(measurement.sampled_surface_y), sample.z))
+				measurement.gap_pixels = absf(sole_pixel.y - surface_pixel.y)
 		feet.append(measurement)
 		print("FOOT-SENSOR %s index=%d bone=%d point=%s sole_y=%.3f surface_y=%.3f gap_yards=%.3f gap_pixels=%.1f pelvis_to_foot=%.3f bind=%.3f" % [
 			label, index, foot_bone, sample,
@@ -418,14 +431,25 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 			float(measurement.gap_yards), float(measurement.gap_pixels),
 			float(measurement.pelvis_to_foot_yards),
 			float(measurement.pelvis_to_foot_bind_yards)])
-	print("BODY-SENSOR %s pelvis_to_head=%.3f bind=%.3f delta=%.3f root_offset=%.3f" % [
-		label, torso_length, torso_bind_length, torso_length - torso_bind_length,
+	print("BODY-SENSOR %s pelvis=%d parent=%d head=%d parent=%d pelvis_is_head_ancestor=%s pelvis_local_y=%.3f/%.3f head_local_y=%.3f/%.3f pelvis_to_head=%.3f bind=%.3f delta=%.3f root_offset=%.3f" % [
+		label, pelvis_bone, skeleton.get_bone_parent(pelvis_bone), head_bone,
+		skeleton.get_bone_parent(head_bone), head_ancestors.has(pelvis_bone),
+		pelvis_local.y, pelvis_rest_local.y, head_local.y, head_rest_local.y,
+		torso_length, torso_bind_length, torso_length - torso_bind_length,
 		float(state.root_offset)])
 	return {
 		"pelvis_to_head_yards": torso_length,
 		"pelvis_to_head_bind_yards": torso_bind_length,
 		"feet": feet,
 	}
+
+func bone_ancestors(skeleton: Skeleton3D, bone: int) -> Array[int]:
+	var ancestors: Array[int] = []
+	var current := bone
+	while current >= 0:
+		ancestors.append(current)
+		current = skeleton.get_bone_parent(current)
+	return ancestors
 
 func world_bone_position(skeleton: Skeleton3D, bone: int, bind_pose: bool) -> Vector3:
 	var pose: Transform3D = skeleton.get_bone_global_rest(bone) if bind_pose \
