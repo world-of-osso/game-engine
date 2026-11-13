@@ -217,9 +217,29 @@ impl GameClient {
                 .try_get_node_as::<WowAnimationPlayer>("M2Animation")
             {
                 let player = animation.bind();
-                entry.set("has_rig", player.leg_rig().is_some());
+                let rig = player.leg_rig();
+                entry.set("has_rig", rig.is_some());
                 entry.set("clip", i64::from(player.action_id()));
+                if let Some(rig) = rig {
+                    entry.set("pelvis_bone", rig.pelvis as i64);
+                    entry.set(
+                        "foot_bones",
+                        &PackedInt32Array::from(rig.legs.map(|leg| leg.end as i32)),
+                    );
+                    entry.set(
+                        "foot_bind_heights",
+                        &PackedFloat32Array::from(rig.legs.map(|leg| leg.end_height)),
+                    );
+                }
             }
+            let mut ground_samples = PackedVector3Array::new();
+            for sample in character.foot_ik.sampled_ground() {
+                ground_samples.push(sample.map_or(
+                    Vector3::new(f32::NAN, f32::NAN, f32::NAN),
+                    |(x, z, target)| Vector3::new(x, target, z),
+                ));
+            }
+            entry.set("ground_samples", &ground_samples);
             let last = character.foot_ik.last;
             entry.set("weights", &PackedFloat32Array::from(last.weights));
             entry.set("targets", &PackedFloat32Array::from(last.targets));

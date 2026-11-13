@@ -245,6 +245,15 @@ impl FootIkState {
             self.last.knee_bend[index] = knee_flexion(joints[index], solution);
         }
     }
+
+    /// Returns each foot's last sampled query point and target-pivot height for fixtures.
+    pub(crate) fn sampled_ground(&self) -> [Option<(f32, f32, f32)>; 2] {
+        std::array::from_fn(|index| {
+            let sample = self.legs[index].sample?;
+            let ground = sample.ground?;
+            Some((sample.x, sample.z, ground.target))
+        })
+    }
 }
 
 fn reuses_ground_sample(
