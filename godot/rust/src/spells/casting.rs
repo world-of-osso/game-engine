@@ -1,6 +1,6 @@
 //! Cast requests, failures and replicated HUD cast bars.
 
-use crate::frame_error::{FrameError, SessionError, report_once};
+use crate::frame_error::{FrameError, report_once};
 use crate::nameplate_casts::{PlateCasts, casting_bar_state, player_casting_bar_state};
 use crate::{GameClient, ui::RegistryUi};
 use game_engine_session::SessionScreen;
@@ -12,7 +12,7 @@ use shared::components::PowerType;
 use shared::protocol::CastFailed;
 
 impl GameClient {
-    pub(crate) fn cast_spell(&mut self, spell_id: u32) -> Result<(), SessionError> {
+    pub(crate) fn cast_spell(&mut self, spell_id: u32) -> Result<(), FrameError> {
         self.cast_spell_on_target(spell_id, self.targeting_target())
     }
 
@@ -20,7 +20,7 @@ impl GameClient {
         &mut self,
         spell_id: u32,
         target: Option<u64>,
-    ) -> Result<(), SessionError> {
+    ) -> Result<(), FrameError> {
         let spell_id = if spell_id == game_engine_core::assisted_combat::SINGLE_BUTTON_ASSISTANT {
             match self.spells.cooldowns.recommendation {
                 game_engine_core::cooldown_assist::Recommendation::Spell(id) => id,
@@ -43,7 +43,8 @@ impl GameClient {
             return Ok(());
         }
         if self.riding_mount_of(spell_id) {
-            return self.account.send_cancel_mount_aura();
+            self.account.send_cancel_mount_aura()?;
+            return Ok(());
         }
         let name = self
             .spells
@@ -73,7 +74,7 @@ impl GameClient {
         if self.auto_attack_on_cast(spell_id, target)? {
             return Ok(());
         }
-        let witness = self.cast_witness(target).map_err(SessionError)?;
+        let witness = self.cast_witness(target)?;
         self.account.send_cast(spell_id, &name, target, witness)?;
         self.spells.sent.push(spell_id);
         Ok(())

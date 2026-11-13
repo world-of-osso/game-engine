@@ -12,7 +12,6 @@ use std::collections::HashMap;
 
 use game_engine_core::spell_catalog::SpellAutoAttack;
 use game_engine_network::replica::Replica;
-use game_engine_session::SessionScreen;
 use shared::components::{Health, Player, UnitFlags};
 use shared::faction_reaction::{FactionTemplateEntry, Unit, can_attack};
 use shared::protocol::{AttackStart, AttackStopped, SpellGo};
@@ -215,7 +214,7 @@ impl GameClient {
 
     /// Per frame, after selection input: the auto-attack follows a new selection.
     pub(super) fn follow_selection_with_auto_attack(&mut self) -> Result<(), SessionError> {
-        if self.account.session.screen != SessionScreen::InWorld {
+        if !self.account.session.gameplay_input_allowed() {
             self.auto_attack.victim = None;
             return Ok(());
         }

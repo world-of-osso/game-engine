@@ -3,6 +3,9 @@ extends SceneTree
 const FIRST := Vector3(-8949.0, 112.87991, 0.0)
 const SECOND := Vector3(-8940.0, 117.38283, 0.0)
 const NAME := "Reconnect Fixture"
+const DISCONNECTED_MESSAGE := "You have been disconnected from the server."
+const NETCODE_TIMEOUT_MS := 10000
+const DISCONNECT_DEADLINE_MS := NETCODE_TIMEOUT_MS + 500
 const WAIT_MS := 60000
 const CHARACTER_SELECT_TIMEOUT_MS := 60000
 
@@ -33,6 +36,10 @@ func run_test() -> void:
 	await click_control(enter)
 	if not await wait_for_world(client, FIRST, WAIT_MS):
 		return
+	var skin_error: String = client.preview_world_skin(true)
+	if skin_error != "" or client.account_state().ui_skin != "Forever":
+		fail("Reconnect fixture requires the Forever UI skin: " + skin_error)
+		return
 	var first_terrain = client.get_node_or_null("WorldTerrain")
 	var first_player = client.get_node_or_null("WorldUnits/" + NAME)
 	if first_terrain == null or first_player == null:
@@ -43,8 +50,9 @@ func run_test() -> void:
 	var first_water := water_identity(client)
 	if first_water.is_empty():
 		return
+	var disconnect_started_at := Time.get_ticks_msec()
 	print("FIXTURE INITIAL_READY")
-	if not await wait_for_world_reset(client, first_water, 90000):
+	if not await wait_for_world_reset(client, first_water, WAIT_MS, disconnect_started_at):
 		return
 	print("FIXTURE WORLD_RESET")
 	if not await wait_for_terrain_refresh(client, WAIT_MS):
@@ -81,6 +89,10 @@ func run_test() -> void:
 		print("PASS: RECONNECT_WATER_PIXELS")
 	if client.get_node("LoadingUI").visible:
 		fail("Loading screen remained visible after reconnect")
+		return
+	var disconnect_text := client.find_child("StaticPopup1Text", true, false) as Label
+	if disconnect_text != null and disconnect_text.is_visible_in_tree():
+		fail("Disconnect dialog remained visible after reconnect")
 		return
 	print("FIXTURE RECONNECTED")
 	client.free()
@@ -129,7 +141,12 @@ func wait_for_water_clock(client: Node) -> bool:
 	fail("Refreshed Water did not advance with shared material clock")
 	return false
 
-func wait_for_world_reset(client: Node, first_water: Dictionary, timeout_ms: int) -> bool:
+func wait_for_world_reset(
+	client: Node,
+	first_water: Dictionary,
+	timeout_ms: int,
+	disconnect_started_at: int,
+) -> bool:
 	var deadline := Time.get_ticks_msec() + timeout_ms
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
@@ -149,6 +166,14 @@ func wait_for_world_reset(client: Node, first_water: Dictionary, timeout_ms: int
 		if client.get_node_or_null("WorldTerrain/Tile32_48/Water") != null:
 			fail("Reconnect retained old authored Water in scene tree")
 			return false
+		if state.get("gameplay_input_allowed") != false or state.selected_character_name != NAME:
+			fail("Reconnect lost selected character or accepted gameplay input: " + str(state))
+			return false
+		if not await wait_for_disconnect_dialog(client, disconnect_started_at):
+			return false
+		print("FIXTURE DISCONNECT_DIALOG")
+		if OS.get_environment("GODOT_TEST_VISUAL") == "1" and not capture_disconnect_dialog(client):
+			return false
 		for frame in range(120):
 			if first_water.node_ref.get_ref() == null and first_water.material_ref.get_ref() == null:
 				break
@@ -156,12 +181,61 @@ func wait_for_world_reset(client: Node, first_water: Dictionary, timeout_ms: int
 		if first_water.node_ref.get_ref() != null or first_water.material_ref.get_ref() != null:
 			fail("World reset retained old Water node or cached shader material")
 			return false
-		if state.get("gameplay_input_allowed") != false or state.selected_character_name != NAME:
-			fail("Reconnect lost selected character or accepted gameplay input: " + str(state))
-			return false
 		return true
 	fail("No automatic reconnect phase/world reset after ordinary UDP timeout (missing phase key means old DLL): " + str(client.account_state()))
 	return false
+
+func wait_for_disconnect_dialog(client: Node, disconnect_started_at: int) -> bool:
+	var deadline := disconnect_started_at + DISCONNECT_DEADLINE_MS
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var text := client.find_child("StaticPopup1Text", true, false) as Label
+		var accept := client.find_child("StaticPopup1Button1", true, false) as Control
+		if text == null or not text.is_visible_in_tree() or text.text != DISCONNECTED_MESSAGE:
+			continue
+		if accept == null or not accept.is_visible_in_tree():
+			continue
+		var skin_error: String = client.preview_world_skin(true)
+		if skin_error != "" or client.account_state().ui_skin != "Forever":
+			fail("Disconnect dialog capture requires the Forever UI skin: " + skin_error)
+			return false
+		await process_frame
+		var elapsed := Time.get_ticks_msec() - disconnect_started_at
+		print("DISCONNECT_ELAPSED_MS %d (netcode timeout %d ms)" % [elapsed, NETCODE_TIMEOUT_MS])
+		if elapsed > DISCONNECT_DEADLINE_MS:
+			fail("Disconnect dialog appeared after the netcode deadline: %d ms" % elapsed)
+			return false
+		return true
+	fail("Disconnect dialog did not appear within %d ms: %s" % [DISCONNECT_DEADLINE_MS, str(client.account_state())])
+	return false
+
+func capture_disconnect_dialog(client: Node) -> bool:
+	var directory := OS.get_environment("GODOT_TEST_SCREENSHOT_DIR")
+	if directory.is_empty() or not DirAccess.dir_exists_absolute(directory):
+		fail("Visual reconnect fixture requires an existing GODOT_TEST_SCREENSHOT_DIR")
+		return false
+	await RenderingServer.frame_post_draw
+	var image: Image = root.get_texture().get_image()
+	if image.get_size() != Vector2i(1920, 1080):
+		fail("Disconnect dialog capture must be 1920x1080, got " + str(image.get_size()))
+		return false
+	var popup := client.find_child("StaticPopup1", true, false) as Control
+	if popup == null or not popup.is_visible_in_tree():
+		fail("Visible StaticPopup1 missing from disconnect capture")
+		return false
+	var bounds := Rect2i(popup.get_global_rect().grow(12.0))
+	var crop := image.get_region(bounds)
+	if crop == null or crop.is_empty():
+		fail("Disconnect dialog crop is empty: " + str(bounds))
+		return false
+	crop.resize(crop.get_width() * 3, crop.get_height() * 3, Image.INTERPOLATE_NEAREST)
+	var full_path := directory.path_join("disconnect-dialog.png")
+	var crop_path := directory.path_join("disconnect-dialog-3x.png")
+	if image.save_png(full_path) != OK or crop.save_png(crop_path) != OK:
+		fail("Could not save disconnect dialog captures: " + full_path + " and " + crop_path)
+		return false
+	print("DISCONNECT_DIALOG_CAPTURED full=" + full_path + " crop=" + crop_path + " bounds=" + str(bounds))
+	return true
 
 func wait_for_terrain_refresh(client: Node, timeout_ms: int) -> bool:
 	var deadline := Time.get_ticks_msec() + timeout_ms

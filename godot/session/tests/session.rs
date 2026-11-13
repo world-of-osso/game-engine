@@ -606,7 +606,10 @@ fn every_connection_loss_on_login_shows_feedback_even_when_unchanged() {
     let mut session = Session::default();
     for _ in 0..2 {
         let effects = session.receive_disconnected_with_reason(Some("timed out"));
-        assert_eq!(session.feedback.as_deref(), Some("Connection lost."));
+        assert_eq!(
+            session.feedback.as_deref(),
+            Some("You have been disconnected from the server.")
+        );
         assert!(matches!(effects.as_slice(), [SessionEffect::ShowFeedback]));
     }
 }
@@ -679,6 +682,10 @@ fn world_disconnect_preserves_name_auto_entry_and_inworld_screen() {
         assert_eq!(session.reconnect_phase, ReconnectPhase::PendingConnect);
         assert_eq!(session.screen, SessionScreen::InWorld);
         assert_eq!(session.selected_character_name.as_deref(), Some("Elara"));
+        assert_eq!(
+            session.feedback.as_deref(),
+            Some("You have been disconnected from the server.")
+        );
         assert!(
             effects
                 .iter()
@@ -745,6 +752,7 @@ fn world_reconnect_finishes_only_after_terrain_refresh_and_local_player() {
     assert!(session.finish_reconnect(true));
     assert_eq!(session.reconnect_phase, ReconnectPhase::Inactive);
     assert!(!session.terrain_refresh_seen);
+    assert!(session.feedback.is_none());
     assert!(session.gameplay_input_allowed());
 }
 
@@ -814,5 +822,8 @@ fn a_connect_failure_during_world_reconnect_keeps_reconnecting() {
         .receive_connect_failed("Failed to connect: the server did not answer within 5 seconds.");
     assert_eq!(session.reconnect_phase, ReconnectPhase::PendingConnect);
     assert_eq!(session.screen, SessionScreen::InWorld);
-    assert_eq!(session.feedback, None);
+    assert_eq!(
+        session.feedback.as_deref(),
+        Some("You have been disconnected from the server.")
+    );
 }
