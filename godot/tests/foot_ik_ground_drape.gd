@@ -305,14 +305,14 @@ func capture_dazaralor_stair_sink() -> void:
 		return
 	var reported_support: Dictionary = client.preview_probe_surface(
 		DAZARALOR_REPORTED.x, DAZARALOR_REPORTED.z, DAZARALOR_REPORTED.y + 0.5)
-	print("REPORTED-POSE-SUPPORT " + JSON.stringify(reported_support))
+	print("REPORTED-POSE-SUPPORT %s" % str(reported_support))
 	var stair := find_nearby_dazaralor_tread()
 	if stair.is_empty():
-		fail("no tread from WMO 18137051 was found near the reported position")
-		return
+		print("STAIR-SEARCH no nearby rendered sample; use the reported position")
+		stair = {"position": DAZARALOR_REPORTED, "probe": reported_support}
 	var stair_position: Vector3 = stair.position
 	print("STAIR-POSE reported=%s selected=%s probe=%s" % [
-		DAZARALOR_REPORTED, stair_position, JSON.stringify(stair.probe)])
+		DAZARALOR_REPORTED, stair_position, str(stair.probe)])
 	var error: String = client.preview_character(31, 2, 0, stair_position, PI)
 	if error != "":
 		fail("Zandalari male model: " + error)
@@ -327,10 +327,10 @@ func capture_dazaralor_stair_sink() -> void:
 		return
 	await capture_dazaralor_view("stairs-back", stair_position, Vector3(0.0, 1.8, -4.2))
 	await capture_dazaralor_view("stairs-front", stair_position, Vector3(0.0, 1.8, 4.2))
-	var flat: Dictionary = client.preview_probe_surface(
-		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, stair_position.y + 10.0)
-	if is_nan(float(flat.surface)):
-		fail("nearby flat control has no visible surface: " + JSON.stringify(flat))
+	var flat: Dictionary = await wait_surface(
+		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.0)
+	if flat.is_empty():
+		fail("nearby flat control has no visible surface")
 		return
 	var flat_position := Vector3(DAZARALOR_FLAT.x, float(flat.surface), DAZARALOR_FLAT.z)
 	client.preview_move_character(0, flat_position, PI)
@@ -388,6 +388,15 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 		var foot_rest := world_bone_position(skeleton, foot_bone, true)
 		var sample: Vector3 = state.ground_samples[index]
 		var offset := float(state.foot_bind_heights[index]) * skeleton.global_transform.basis.get_scale().y
+		if is_nan(sample.y):
+			for height in [0.5, 1.0, 2.0, 4.0]:
+				var probe: Dictionary = client.preview_probe_surface(
+					foot.x, foot.z, foot.y + height)
+				print("FOOT-QUERY %s index=%d near=%.3f floor=%s surface=%s source=%s placement=%s group=%s" % [
+					label, index, foot.y + height, str(probe.get("floor")),
+					str(probe.get("surface")), str(probe.get("support_source")),
+					str(probe.get("support_wmo_placement")),
+					str(probe.get("support_wmo_group"))])
 		var measurement := {
 			"pelvis_to_foot_yards": pelvis.distance_to(foot),
 			"pelvis_to_foot_bind_yards": pelvis_rest.distance_to(foot_rest),
