@@ -964,7 +964,7 @@ impl GameClient {
         false
     }
 
-    /// The menu's button clicks; the menu closes after any entry.
+    /// The menu's button clicks; submenu actions update the open state, selections close it.
     pub(super) fn poll_unit_menu_actions(&mut self) -> Result<(), FrameError> {
         let Some(mut ui) = self.targeting.frame_ui().cloned() else {
             return Ok(());

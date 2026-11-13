@@ -76,6 +76,9 @@ const DIFFICULTY_ROW_H: f32 = 20.0;
 const DIFFICULTY_MENU_TOP: f32 = 28.0;
 pub const UNIT_MENU_W: f32 = 140.0;
 const TARGET_MARKER_MENU_W: f32 = 160.0;
+const TARGET_MARKER_ICON_SIZE: f32 = 16.0;
+const TARGET_MARKER_ICON_RIGHT_INSET: f32 = 24.0;
+const TARGET_MARKER_ICON_TOP_INSET: f32 = 2.0;
 
 pub fn unit_menu_height(title: &str, items: &[UnitMenuItem]) -> f32 {
     let mut kinds = Vec::with_capacity(items.len() + 2);
@@ -1072,16 +1075,43 @@ fn unit_frame_submenu(state: &UnitFrameMenuState) -> Element {
     let Some(key) = state.open_submenu.as_deref() else {
         return Vec::new();
     };
+    let Some((parent_index, parent)) = unit_menu_submenu_parent(state, key) else {
+        return Vec::new();
+    };
+    let position = unit_menu_submenu_position(state, parent_index);
+    let minimum_width = unit_menu_submenu_width(parent);
+    let frame_name = format!("UnitFrameContextMenuSubmenu{key}");
+    let entries = unit_menu_submenu_entries(parent);
+    let mut submenu = context_menu_description_with_visibility(
+        &frame_name,
+        position,
+        minimum_width,
+        false,
+        &entries,
+    );
+    submenu.extend(unit_menu_marker_icons(
+        parent,
+        &frame_name,
+        position,
+        minimum_width,
+    ));
+    submenu
+}
+
+fn unit_menu_submenu_parent(
+    state: &UnitFrameMenuState,
+    key: &str,
+) -> Option<(usize, &UnitMenuItem)> {
     let action = format!("{}{key}", ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX);
-    let Some((parent_index, parent)) = state
+    state
         .items
         .iter()
         .enumerate()
         .find(|(_, item)| item.action == action)
-    else {
-        return Vec::new();
-    };
-    let entries: Vec<DescribedMenuElement<'_>> = parent
+}
+
+fn unit_menu_submenu_entries(parent: &UnitMenuItem) -> Vec<DescribedMenuElement<'_>> {
+    parent
         .children
         .iter()
         .map(|item| {
@@ -1095,8 +1125,10 @@ fn unit_frame_submenu(state: &UnitFrameMenuState) -> Element {
                 item.enabled,
             )
         })
-        .collect();
-    let submenu_x = state.x + UNIT_MENU_W;
+        .collect()
+}
+
+fn unit_menu_submenu_position(state: &UnitFrameMenuState, parent_index: usize) -> (f32, f32) {
     let title_height = if state.title.is_empty() {
         0.0
     } else {
@@ -1109,39 +1141,49 @@ fn unit_frame_submenu(state: &UnitFrameMenuState) -> Element {
         .take(parent_index)
         .map(|item| context_menu_description_row_height(item.kind))
         .sum();
-    let submenu_y = state.y + MENU_INSET + title_height + preceding_height;
+    (
+        state.x + UNIT_MENU_W,
+        state.y + MENU_INSET + title_height + preceding_height,
+    )
+}
+
+fn unit_menu_submenu_width(parent: &UnitMenuItem) -> f32 {
     let has_marker_icons = parent
         .children
         .iter()
         .any(|item| item.icon_index.is_some_and(|index| index > 0));
-    let minimum_width = if has_marker_icons {
+    if has_marker_icons {
         TARGET_MARKER_MENU_W
     } else {
         UNIT_MENU_W
-    };
-    let frame_name = format!("UnitFrameContextMenuSubmenu{key}");
-    let mut submenu = context_menu_description_with_visibility(
-        &frame_name,
-        (submenu_x, submenu_y),
-        minimum_width,
-        false,
-        &entries,
-    );
-    for (row, item) in parent.children.iter().enumerate() {
-        let Some(index) = item.icon_index.filter(|index| *index > 0) else {
-            continue;
-        };
-        let [left, right, top, bottom] = raid_target_tex_coords(index);
-        let coords = format!("{left},{right},{top},{bottom}");
-        submenu.extend(rsx! { texture {
-            name: {dyn_name(format!("{frame_name}MarkerIcon{index}"))},
-            width: 16.0, height: 16.0, texture_fdid: RAID_TARGET_ICONS_FDID,
-            tex_coords: {coords.as_str()}, pos_type: "absolute",
-            left: {submenu_x + minimum_width - 24.0},
-            top: {submenu_y + MENU_INSET + row as f32 * MENU_ROW_HEIGHT + 2.0},
-        } });
     }
-    submenu
+}
+
+fn unit_menu_marker_icons(
+    parent: &UnitMenuItem,
+    frame_name: &str,
+    (submenu_x, submenu_y): (f32, f32),
+    minimum_width: f32,
+) -> Element {
+    parent
+        .children
+        .iter()
+        .enumerate()
+        .filter_map(|(row, item)| {
+            let index = item.icon_index.filter(|index| *index > 0)?;
+            let [left, right, top, bottom] = raid_target_tex_coords(index);
+            let coords = format!("{left},{right},{top},{bottom}");
+            Some(rsx! { texture {
+                name: {dyn_name(format!("{frame_name}MarkerIcon{index}"))},
+                width: TARGET_MARKER_ICON_SIZE, height: TARGET_MARKER_ICON_SIZE,
+                texture_fdid: RAID_TARGET_ICONS_FDID,
+                tex_coords: {coords.as_str()}, pos_type: "absolute",
+                left: {submenu_x + minimum_width - TARGET_MARKER_ICON_RIGHT_INSET},
+                top: {submenu_y + MENU_INSET + row as f32 * MENU_ROW_HEIGHT + TARGET_MARKER_ICON_TOP_INSET},
+            } })
+        })
+        .flatten()
+        .collect()
 }
 
 /// The rows the Dungeon Difficulty submenu always has (Normal, Heroic, Mythic), so they

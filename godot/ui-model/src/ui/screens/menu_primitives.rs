@@ -458,6 +458,15 @@ pub fn context_menu_description_with_visibility(
     hidden: bool,
     entries: &[DescribedMenuElement<'_>],
 ) -> Element {
+    let width = context_menu_description_width(minimum_width, entries);
+    let kinds = entries.iter().map(|(_, kind, _)| *kind).collect::<Vec<_>>();
+    let height = context_menu_description_height(&kinds);
+    let contents = context_menu_description_rows(name, width, height, entries);
+    // Menu.lua:2080–2094: ordinary menu proxies use FULLSCREEN_DIALOG.
+    rsx! { r#frame { name:{DynName(name.into())},width,height,left:x,top:y,hidden,pos_type:"absolute",strata:FrameStrata::FullscreenDialog,frame_level:60.0,{contents} } }
+}
+
+fn context_menu_description_width(minimum_width: f32, entries: &[DescribedMenuElement<'_>]) -> f32 {
     use ui_toolkit::{text_measure::measure_text, widgets::font_string::GameFont};
     let content_width = entries
         .iter()
@@ -479,9 +488,15 @@ pub fn context_menu_description_with_visibility(
             label_width + tick_width + arrow_width
         })
         .fold(0., f32::max);
-    let width = minimum_width.max(content_width.ceil() + MENU_INSET * 2.);
-    let kinds: Vec<MenuElementKind> = entries.iter().map(|(_, kind, _)| *kind).collect();
-    let height = context_menu_description_height(&kinds);
+    minimum_width.max(content_width.ceil() + MENU_INSET * 2.)
+}
+
+fn context_menu_description_rows(
+    name: &str,
+    width: f32,
+    height: f32,
+    entries: &[DescribedMenuElement<'_>],
+) -> Element {
     let mut contents =
         crate::selection_list::menu_background(format!("{name}Background"), (width, height));
     let mut top = MENU_INSET;
@@ -495,8 +510,7 @@ pub fn context_menu_description_with_visibility(
         ));
         top += row_height;
     }
-    // Menu.lua:2080–2094: ordinary menu proxies use FULLSCREEN_DIALOG.
-    rsx! { r#frame { name:{DynName(name.into())},width,height,left:x,top:y,hidden,pos_type:"absolute",strata:FrameStrata::FullscreenDialog,frame_level:60.0,{contents} } }
+    contents
 }
 
 pub fn menu_height_for_items(item_count: usize) -> f32 {
