@@ -99,7 +99,7 @@ mod tests {
             if fail_session {
                 Err(SessionError("No active account connection".into()))?;
             }
-            Err(format!("Read cursor {}: missing", 4_675_621))?
+            Err("LOS: the unit has no display".to_owned())?
         }
         assert_eq!(
             step(true),
@@ -109,7 +109,7 @@ mod tests {
         );
         assert_eq!(
             step(false),
-            Err(FrameError::Client("Read cursor 4675621: missing".into()))
+            Err(FrameError::Client("LOS: the unit has no display".into()))
         );
     }
 }
