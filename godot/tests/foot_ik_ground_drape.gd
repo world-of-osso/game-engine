@@ -365,6 +365,7 @@ func capture_dazaralor_view(name: String, actor_position: Vector3, camera_offset
 
 func measure_dazaralor_stance(label: String) -> Dictionary:
 	var state: Dictionary = client.preview_foot_ik_state().characters[0]
+	print("FOOT-IK-STATE %s %s" % [label, str(state)])
 	var actor := client.find_child("PreviewCharacter0", true, false) as Node3D
 	var skeleton := actor.find_child("Skeleton3D", true, false) as Skeleton3D if actor != null else null
 	if skeleton == null:
