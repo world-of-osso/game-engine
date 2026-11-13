@@ -1,3 +1,7 @@
+## Forever target elite classification — 2026-11-13
+
+VERIFIED: Nov12 commit `a82f0fb70` added Retail classification art to Forever's portraitless FlareUI target. Alive/dead native captures show a fixed misaligned dragon; 1,429 dragon-modified text pixels appear only in the dead capture. The restored suffix-only behavior yields0 such pixels and keeps Modern's Retail portrait anchor byte-identical. Targeted model tests pass4/4; offline fixture, source references and crops are in `/syncthing/AgentShared/2026-11-13/target-elite/`. See [[rare-vignettes-and-classification]].
+
 ## Forever inset-frame border layering — 2026-11-13
 
 VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, SCOPE: The inset correction did not change the outer metal frame. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.
