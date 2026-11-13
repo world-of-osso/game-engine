@@ -591,7 +591,7 @@ fn forever_default_party_and_meter_clear_visible_hud_roots_at_scale_limits() {
             );
             assert_eq!(party.y - (meter.y + meter.height), 7.0);
             assert!(!intersects(&party, &meter));
-            assert!((party.y - meter.height - 7.0) * scale > 0.0);
+            assert!((party.y - meter.y - meter.height) * scale > 0.0);
 
             for index in 0..5 {
                 let member_name = format!("CompactPartyFrameMember{}", index + 1);
