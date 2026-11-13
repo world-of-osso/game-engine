@@ -477,7 +477,9 @@ def import_files(args):
     world_displays = referenced_world_displays(args.world_db) if args.world_db else None
     world_missing = sorted(world_displays - displays.keys()) if world_displays is not None else []
     shapeshift_displays = (
-        referenced_shapeshift_displays(args.data_dir / "SpellShapeshiftForm.csv")
+        referenced_shapeshift_displays(
+            args.data_dir / "db2/active/SpellShapeshiftForm.csv"
+        )
         if world_displays is not None
         else set()
     )

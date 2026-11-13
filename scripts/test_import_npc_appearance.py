@@ -333,7 +333,9 @@ class ImportTests(unittest.TestCase):
                 "ID,ExtendedDisplayInfoID\n"
                 "22132,0\n4203,0\n13031,0\n21774,0\n115607,0\n55287,0\n"
             )
-            (root / "SpellShapeshiftForm.csv").write_text(
+            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
+            forms_path.parent.mkdir(parents=True)
+            forms_path.write_text(
                 "ID,Name_lang,CreatureDisplayID\n"
                 "31,Moonkin Form,115607\n"
                 "16,Ghost Wolf,55287\n"
@@ -468,7 +470,9 @@ class LocalFormDisplayCoverageTests(unittest.TestCase):
                 output.write("ID,ExtendedDisplayInfoID\n")
                 for display in sorted(form_displays):
                     output.write(f"{display},0\n")
-            (root / "SpellShapeshiftForm.csv").write_bytes(form_path.read_bytes())
+            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
+            forms_path.parent.mkdir(parents=True)
+            forms_path.write_bytes(form_path.read_bytes())
             (root / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n"
             )
