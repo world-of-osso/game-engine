@@ -59,7 +59,7 @@ func check_owned_click(fps: int, label: String) -> void:
 			var after_state: Dictionary = client.merchant_state()
 			var after_kits: Array = after_state.get("ui_sounds", [])
 			var kit_emitted := after_kits.count(856) == before_kits.count(856) + 1
-			var played := player != null and (player.playing or completions[0] == 1)
+			var played: bool = player != null and (player.playing or completions[0] == 1)
 			require(kit_emitted and loaded_ogg and gain_matches and played, "%s GameClient click must play Forever default SoundKit 856 from Ogg 567407 at authored volume" % label)
 			pointer(login_button.get_global_rect().get_center(), MOUSE_BUTTON_LEFT, false)
 			await process_frame
