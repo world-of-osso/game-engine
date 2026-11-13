@@ -44,6 +44,15 @@ assert not (generated / 'runtime/editor').exists()
             cargo = tools / 'cargo'
             cargo.write_text('#!/usr/bin/python3\n')
             cargo.chmod(0o755)
+            # A dry run may list the live bucket (to seed packs) but must never write to it.
+            rclone_log = root / 'rclone-calls'
+            rclone = tools / 'rclone'
+            rclone.write_text(f'''#!/usr/bin/python3
+import sys
+open({str(rclone_log)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')
+sys.exit(0 if sys.argv[1] == 'lsf' else 3)
+''')
+            rclone.chmod(0o755)
             version = '4.7.2-pr123946-pr123546-pr123391-matlist-bonepose-present-audiobus'
             cache = root / 'cache/game-engine/godot' / version
             cache.mkdir(parents=True)
@@ -63,6 +72,8 @@ Path(sys.argv[sys.argv.index('--path') + 1], 'editor-ran').write_text('yes')
                        PATH=str(tools) + os.pathsep + os.environ['PATH'])
             result = subprocess.run([str(root / 'deploy.sh'), '--dry-run'], env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
+            calls = rclone_log.read_text().splitlines()
+            self.assertTrue(calls and all(call.startswith('lsf ') for call in calls), calls)
 
     def test_builder_installs_checked_release_template(self):
         with tempfile.TemporaryDirectory() as directory:
