@@ -511,7 +511,7 @@ fn owner_model_scale(world: &WorldUnits, owner: EffectOwner) -> Result<Option<f3
     };
     let height = model_mesh_height(&root)?;
     let height = match (owner, height) {
-        (EffectOwner::Unit(unit), Some(height)) => height,
+        (EffectOwner::Unit(_), Some(height)) => height,
         (EffectOwner::Unit(unit), None) => {
             return Err(format!(
                 "Unit {unit} has no visible body mesh for an attached spell effect"
