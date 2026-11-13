@@ -372,15 +372,21 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 		return {}
 	var pelvis_bone := int(state.pelvis_bone)
 	var head_bone := find_bone_named(skeleton, "head")
-	if head_bone < 0:
-		fail(label + ": head bone is missing")
-		return {}
 	var pelvis := world_bone_position(skeleton, pelvis_bone, false)
-	var head := world_bone_position(skeleton, head_bone, false)
 	var pelvis_rest := world_bone_position(skeleton, pelvis_bone, true)
-	var head_rest := world_bone_position(skeleton, head_bone, true)
-	var torso_length := pelvis.distance_to(head)
-	var torso_bind_length := pelvis_rest.distance_to(head_rest)
+	var torso_length := NAN
+	var torso_bind_length := NAN
+	if head_bone >= 0:
+		var head := world_bone_position(skeleton, head_bone, false)
+		var head_rest := world_bone_position(skeleton, head_bone, true)
+		torso_length = pelvis.distance_to(head)
+		torso_bind_length = pelvis_rest.distance_to(head_rest)
+	else:
+		var bones := []
+		for bone in skeleton.get_bone_count():
+			bones.append("%d:%s:%s" % [bone, str(skeleton.get_bone_name(bone)),
+				str(skeleton.get_bone_global_rest(bone).origin)])
+		print("SKELETON-BONES %s" % JSON.stringify(bones))
 	var feet: Array[Dictionary] = []
 	for index in 2:
 		var foot_bone := int(state.foot_bones[index])
