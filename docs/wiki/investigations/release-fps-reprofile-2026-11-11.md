@@ -1,6 +1,35 @@
 # Release FPS reprofile — 2026-11-11
 
-VERIFIED: This reprofile measures a standard Stormwind idle pose and a Ruby Life Pools out-of-combat pose with the pinned release client at 1920×1080. The profiles rank main-thread system medians. A named render-function ranking and a valid same-pose FPS A/B are not available.
+VERIFIED: The 2026-11-11 pinned-release profile measures a standard Stormwind idle pose and a Ruby Life Pools out-of-combat pose at 1920×1080 and ranks main-thread system medians; it does not provide a named render-function ranking or a controlled same-pose FPS A/B.
+
+VERIFIED: The separate installed Windows PROD remeasurement from 2026-11-13 records two Stormwind views above 120 FPS; its single-build samples do not establish a code A/B.
+
+## Installed Windows PROD sample — 2026-11-13
+
+VERIFIED: Installed engine build `b1a8cb0ea` ran at 1920×1080 on an NVIDIA GeForce RTX 4070 Ti with VSync off; one 60-second focused `Performance` IPC sample and one approximately 60-second per-frame timing segment were collected at each pose.
+
+| View | Performance FPS p50 | 1 Hz sample p1* | Performance frame-time p50/p99 | Per-frame p50/p95/p99 | Per-frame 1% low** |
+|---|---:|---:|---:|---:|---:|
+| Stormwind indoor | 338 | 299 | 3.022/3.521 ms | 2.939/3.360/3.711 ms | 269.5 FPS |
+| Trade District outdoor | 336 | 302 | 3.120/3.912 ms | 2.917/3.427/3.825 ms | 261.4 FPS |
+
+*VERIFIED: The 1 Hz p1 is the minimum of 60 one-second FPS readings, not a per-frame 1% low; the per-frame 1% low is `1000 / p99_frame_time_ms` from 20,219 indoor and 20,270 outdoor frames.
+
+VERIFIED: Both medians and both per-frame 1% lows exceed the 120 FPS target; no A/B or code change was needed for this measurement.
+
+VERIFIED: The reported main/render thread CPU times were 2.657/2.484 ms indoors and 2.779/2.615 ms outdoors, with 0.189–0.495 ms reported thread waits; last-frame render CPU/GPU monitors were 2.132/1.745 ms indoors and 1.665/2.028 ms outdoors.
+
+INFERRED: These timings point to a CPU-side limit rather than a clear GPU limit, but the GPU monitor is a last-frame value and no GPU-utilization trace was collected.
+
+VERIFIED, HISTORIC RECEIPT: The user-approved Windows receipt for build `d2a27ea97` reports 112.9 FPS median p50 and 91.8 FPS median 1% low across nine 300-frame segments on the same GPU, resolution, and VSync setting.
+
+INFERRED: The current values are higher, but build, sample duration, and sampling method differ, and the historic receipt lists host load as unknown; this is not a controlled A/B or evidence for attributing the delta to a specific change.
+
+VERIFIED, CLEANUP: The client and measurement tasks were closed/removed, all seven saved auth/layout file hashes match their baseline, and the installed runtime, extension, and manifest hashes match the readiness-stage values.
+
+VERIFIED, HARNESS LIMIT: Both `run-status.json` files record `exit_code: null` despite an end timestamp; the fixture completion markers, 60 IPC readings per pose, Ready task state, and empty Godot process list establish collection completion, but not a numeric process exit code.
+
+VERIFIED: The detailed results and raw evidence are under `data/diagnostics/fps-windows-prod-2026-11-12/analysis.md` and its `runs/indoor60-r2/` and `runs/outdoor60-r2/` directories.
 
 ## Poses and frame results
 
@@ -56,6 +85,8 @@ VERIFIED: The debug and release extension builds exited successfully, `cargo fmt
 - `data/diagnostics/fps-reprofile-f4d96c3be-2026-11-11/ruby-party-release.perf.data.report.txt` — limited `perf` report.
 - `data/diagnostics/fps-reprofile-f4d96c3be-2026-11-11/drape-before-dump.log`, `drape-after-extended.log`, `drape-before-dump-extended/`, and `drape-after-dump-extended/` — field timings and output bytes.
 - `data/diagnostics/fps-reprofile-f4d96c3be-2026-11-11/ab-stormwind-before-fixed-segments/` and `ab-stormwind-after-fixed-segments/` — fixed-pose exploratory pair.
+- `data/diagnostics/fps-windows-prod-2026-11-12/analysis.md`, `runs/indoor60-r2/`, and `runs/outdoor60-r2/` — current installed Windows PROD samples, per-frame timings, and screenshots.
+- `data/diagnostics/windows-release-flow-2026-11-05/FPS-RECEIPT-2026-11-06.md` — user-approved historical Windows FPS receipt.
 - [Render-surface cache](../../../godot/rust/src/render_surface.rs), [M2 mesh builder](../../../godot/rust/src/assets/mod.rs), and [WMO mesh builder](../../../godot/rust/src/wmo/scene.rs).
 
 ## See Also

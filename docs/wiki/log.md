@@ -1,3 +1,17 @@
+## Installed Windows PROD FPS remeasurement — 2026-11-13
+
+VERIFIED, WINDOWS PROD: Installed build `b1a8cb0ea` measured the Stormwind indoor and Trade District views at 338/336 FPS median and 269.5/261.4 FPS per-frame 1% low; both exceed 120 FPS.
+
+VERIFIED: The 1 Hz `Performance` p1 values were 299/302 FPS, each the minimum of 60 one-second readings; raw samples and screenshots are under `data/diagnostics/fps-windows-prod-2026-11-12/`.
+
+INFERRED, CPU/GPU: Main/render thread CPU times were 2.657/2.484 ms indoors and 2.779/2.615 ms outdoors, while the last-frame GPU monitor was 1.745/2.028 ms; this points to CPU-side work but does not prove hardware saturation.
+
+VERIFIED, CLEANUP: All seven saved auth/layout hashes match, runtime/extension/manifest hashes are unchanged, the one-time token is absent, and no Godot process or measurement task remains.
+
+VERIFIED, HARNESS LIMIT: Both wrapper status files record `exit_code: null` even though the fixture completion markers and all 60 readings are present.
+
+See [[release-fps-reprofile-2026-11-11]].
+
 ## Initial talent atlas — 2026-11-13
 
 VERIFIED, ROOT CAUSE: The Shaman Initial1444 row has no authored `talents-background-shaman-initial`; `page_contents` passed that key to the fail-fast atlas resolver and panicked. Both local Retail and Forever atlas tables lack the Initial member; the playable Shaman backgrounds exist.
