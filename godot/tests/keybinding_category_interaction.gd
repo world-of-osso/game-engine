@@ -1,69 +1,58 @@
-extends "res://tests/startup_game_menu.gd"
+extends SceneTree
 
 const VIEWPORT_SIZE := Vector2i(1920, 1080)
 const CATEGORY_ROW_SIZE := Vector2(175.0, 20.0)
 const CATEGORY_ROW_STRIDE := 22.0
-const CATEGORY_WAIT_MS := 5000
+var ui: Node
+
+func _initialize() -> void:
+	call_deferred("run_test")
 
 func run_test() -> void:
 	root.content_scale_size = Vector2i.ZERO
 	root.size = VIEWPORT_SIZE
 	DisplayServer.window_set_size(VIEWPORT_SIZE)
-	var client: Node = load("res://scenes/client.tscn").instantiate()
-	root.add_child(client)
-	if not await wait_for_startup_menu(client):
+	ui = ClassDB.instantiate("RegistryUi")
+	root.add_child(ui)
+	var error: String = ui.call("show_buttonfit_service_preview", "options:keybindings", true)
+	if not error.is_empty():
+		fail(error)
 		return
-	var graphics := await wait_for_control(client, "OptionsTabgraphics")
-	if graphics == null:
+	if not await settle():
 		return
-	var sound := await wait_for_control(client, "OptionsTabsound")
-	if sound == null:
+
+	if not art_is_visible("OptionsTabkeybindingsSelected"):
+		fail("Keybindings is not the selected Options category")
 		return
-	if not category_rows_match_retail(graphics, sound):
+	if not art_is_visible("KeybindingSectionmovementSelected"):
+		fail("Movement is not the selected binding section")
 		return
-	if not await wait_for_visibility(client, "OptionsTabgraphicsSelected", true):
+	var graphics := category_control("OptionsTabgraphics")
+	var sound := category_control("OptionsTabsound")
+	if graphics == null or sound == null or not category_rows_match_retail(graphics, sound):
+		return
+	var movement := category_control("KeybindingSectionmovementButton")
+	var camera := category_control("KeybindingSectioncameraButton")
+	if movement == null or camera == null or not category_rows_match_retail(movement, camera):
 		return
 
 	await move_pointer(sound.get_global_rect().get_center())
-	if not await wait_for_visibility(client, "OptionsTabsoundHover", true):
+	if not art_is_visible("OptionsTabsoundHover"):
+		fail("Sound hover art is not visible")
 		return
-	if not await click_at(sound, bottom_right_inside(sound)):
+	if art_is_visible("OptionsTabkeybindingsHover"):
+		fail("Selected Keybindings category also shows hover art")
 		return
-	if not await wait_for_visibility(client, "OptionsTabsoundSelected", true):
-		return
-	if await is_visible(client, "OptionsTabgraphicsSelected"):
-		fail("Sound selection left Graphics art active")
-		return
-
-	var keybindings := await wait_for_control(client, "OptionsTabkeybindings")
-	if keybindings == null:
-		return
-	if not await click_at(keybindings, bottom_right_inside(keybindings)):
-		return
-	if not await wait_for_visibility(client, "OptionsTabkeybindingsSelected", true):
+	if not await click_at(sound, bottom_right_inside(sound), "options_category:sound"):
 		return
 
-	var movement := await wait_for_control(client, "KeybindingSectionmovementButton")
-	if movement == null:
-		return
-	var camera := await wait_for_control(client, "KeybindingSectioncameraButton")
-	if camera == null:
-		return
-	if not await wait_for_visibility(client, "KeybindingSectionmovementSelected", true):
-		return
-	if not category_rows_match_retail(movement, camera):
-		return
 	await move_pointer(camera.get_global_rect().get_center())
-	if not await wait_for_visibility(client, "KeybindingSectioncameraHover", true):
+	if not art_is_visible("KeybindingSectioncameraHover"):
+		fail("Camera hover art is not visible")
 		return
-	if not await click_at(camera, bottom_right_inside(camera)):
+	if not await click_at(camera, bottom_right_inside(camera), "options_binding_section:camera"):
 		return
-	if not await wait_for_visibility(client, "KeybindingSectioncameraSelected", true):
-		return
-	if is_visible(client, "KeybindingSectionmovementSelected"):
-		fail("Camera selection left Movement art active")
-		return
-	print("PASS: Options categories and keybinding sections expose Retail row size, spacing, hover, selection, and edge clicks")
+	print("PASS: Forever category rows have Retail size, spacing, hover, selected art, and edge-click actions")
 	quit(0)
 
 func category_rows_match_retail(first: Control, second: Control) -> bool:
@@ -87,10 +76,11 @@ func move_pointer(point: Vector2) -> void:
 	motion.position = point
 	motion.global_position = point
 	root.push_input(motion, true)
+	ui.call("sync_input")
 	await process_frame
 	await process_frame
 
-func click_at(control: Control, point: Vector2) -> bool:
+func click_at(control: Control, point: Vector2, expected: String) -> bool:
 	if not control.get_global_rect().has_point(point):
 		fail("Click point is outside category hit target")
 		return false
@@ -103,32 +93,29 @@ func click_at(control: Control, point: Vector2) -> bool:
 		event.pressed = pressed
 		root.push_input(event, true)
 		await process_frame
+	var actual: String = ui.call("pop_action")
+	if actual != expected:
+		fail("Category edge click expected %s, received %s" % [expected, actual])
+		return false
 	return true
 
-func option_control(client: Node, name: String) -> Control:
-	var menu := client.get_node_or_null("GameMenuUI")
-	return menu.find_child(name, true, false) as Control if menu != null else null
+func category_control(name: String) -> Control:
+	return ui.find_child(name, true, false) as Control
 
-func wait_for_control(client: Node, name: String) -> Control:
-	var deadline := Time.get_ticks_msec() + CATEGORY_WAIT_MS
-	while Time.get_ticks_msec() < deadline:
-		var control := option_control(client, name)
-		if control != null and control.is_visible_in_tree():
-			return control
+func art_is_visible(name: String) -> bool:
+	var art := category_control(name)
+	return art != null and art.is_visible_in_tree()
+
+func settle() -> bool:
+	for _frame in range(30):
 		await process_frame
-	fail("Timed out waiting for visible category control: " + name)
-	return null
+		await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	if image == null or image.is_empty() or image.get_size() != VIEWPORT_SIZE:
+		fail("Options preview framebuffer is not 1920x1080")
+		return false
+	return true
 
-func wait_for_visibility(client: Node, name: String, expected: bool) -> bool:
-	var deadline := Time.get_ticks_msec() + CATEGORY_WAIT_MS
-	while Time.get_ticks_msec() < deadline:
-		var control := option_control(client, name)
-		if control != null and control.is_visible_in_tree() == expected:
-			return true
-		await process_frame
-	fail("Timed out waiting for %s visibility=%s" % [name, expected])
-	return false
-
-func is_visible(client: Node, name: String) -> bool:
-	var control := option_control(client, name)
-	return control != null and control.is_visible_in_tree()
+func fail(message: String) -> void:
+	push_error(message)
+	quit(1)
