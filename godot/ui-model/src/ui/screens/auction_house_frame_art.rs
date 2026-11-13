@@ -5,8 +5,9 @@
 use std::fmt;
 
 use ui_toolkit::rsx;
+use ui_toolkit::strata::DrawLayer;
 use ui_toolkit::text_measure::measure_text;
-use ui_toolkit::widget_def::Element;
+use ui_toolkit::widget_def::{AttrValue, Element, WidgetChild};
 use ui_toolkit::widgets::font_string::GameFont;
 
 pub(super) struct DynName(pub String);
@@ -222,14 +223,26 @@ pub(super) fn three_slice(
     )
 }
 
-/// `InsetFrameTemplate` NineSlice border around `rect`.
+/// `InsetFrameTemplate` edges render above sibling artwork in flattened registry screens.
 pub fn inset_border(prefix: &str, rect: (f32, f32, f32, f32)) -> Element {
     use ui_toolkit::art_layout::{BorderLayout, BorderSpec, border_art};
     let (x, y, width, height) = rect;
-    border_art(
+    let mut parts = border_art(
         prefix,
         BorderSpec::new(BorderLayout::Inset, [x, y, width, height]),
-    )
+    );
+    for part in &mut parts {
+        let WidgetChild::Widget(widget) = part else {
+            unreachable!("InsetFrameTemplate emits texture parts")
+        };
+        let draw_layer = widget
+            .attrs
+            .iter_mut()
+            .find(|attribute| attribute.effective_name() == "draw_layer")
+            .unwrap_or_else(|| panic!("{prefix} border texture has no draw layer"));
+        draw_layer.value = AttrValue::Dynamic(DrawLayer::Overlay.as_str().to_owned());
+    }
+    parts
 }
 
 /// `PriceFontWhite` (ArialNarrow 14) used by `MoneyDenominationDisplayTemplate`.

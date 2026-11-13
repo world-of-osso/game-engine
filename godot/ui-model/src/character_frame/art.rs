@@ -218,16 +218,15 @@ fn forever_pane_backgrounds(class_id: u8) -> Element {
     children
 }
 
-/// Retail `InsetRight` (`InsetFrameTemplate`); Camelot's right pane uses the same inset.
+/// Forever's `InsetRight` uses the shared `InsetFrameTemplate`; Modern keeps its captured tree.
 pub(super) fn inset_right_border() -> Element {
-    let rect = match thread_skin() {
-        ActiveSkin::Modern => {
-            let (left, top, right, bottom) = INSET_RIGHT;
-            (left, top, right - left, bottom - top)
-        }
-        ActiveSkin::Forever => FOREVER_RIGHT_PANE,
-    };
-    crate::auction_house_frame_component::inset_border("CharacterFrameInsetRightBorder", rect)
+    if thread_skin() == ActiveSkin::Modern {
+        return Element::default();
+    }
+    crate::auction_house_frame_component::inset_border(
+        "CharacterFrameInsetRightBorder",
+        FOREVER_RIGHT_PANE,
+    )
 }
 
 /// Forever's panes off the paper doll. Camelot keeps the frame 631 wide on every tab
