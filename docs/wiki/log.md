@@ -1,3 +1,7 @@
+## Dazar'alor per-foot stair contact — 2026-11-13
+
+VERIFIED: The release fixture now plants both feet on their own sampled treads at 0.000 yd / 0.0 px, aligns both foot normals, and keeps pelvis-to-head at 0.885 yd. The step-aware leg gate records the 0.269 yd upper-foot change against a 0.279 yd tread span plus 0.02 yd. The fold fixture passes; 12 core foot-IK, 7 Godot foot-IK and 10 render-surface tests pass. Captures, 3× crops and per-foot yard/pixel measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. See [[godot-stormwind-fps#per-foot-stair-contact-follow-up-2026-11-13]].
+
 ## Dazar'alor stair foot IK correction — 2026-11-13
 
 VERIFIED: Whole-skeleton root offsets remove the 0.389 yd pelvis-to-head stretch; the reported stair foot gap falls from 0.126 yd / 12.8 px to 0.051 yd / at most 5.2 px. The offline stair/flat fixture, prior fold regression, 12 core tests and 7 Godot tests pass. The reported stair point is WMO-supported, but its placement ID is unresolved; evidence is under `/syncthing/AgentShared/2026-11-13/stairs-feet/`. See [[godot-stormwind-fps#dazaralor-stair-foot-ik-and-body-proportions-2026-11-13]].

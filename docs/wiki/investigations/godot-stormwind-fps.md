@@ -278,15 +278,23 @@ Evidence: `data/diagnostics/fps-regressions-2026-11-06/culling/` (`summary.json`
 
 ## Dazar'alor stair foot IK and body proportions (2026-11-13)
 
-VERIFIED, ROOT CAUSE: At the reported Forever preview pose on map 1642, the foot-chain pelvis (bone 2) is not an ancestor of the M2 Head bone (bone 40). The old -0.397 yd pelvis-branch offset moved the pelvis but not the head, making pelvis-to-head length 1.281 yd instead of the 0.891 yd bind length.
+VERIFIED, FIRST-FIX ROOT CAUSE: At the reported Forever preview pose on map 1642, the foot-chain pelvis (bone 2) is not an ancestor of the M2 Head bone (bone 40). The old -0.397 yd pelvis-branch offset moved the pelvis but not the head, making pelvis-to-head length 1.281 yd instead of the 0.891 yd bind length.
 
-VERIFIED, FIX: The solver now averages planted-foot height deltas, applies the visual root offset to the whole skeleton, solves legs in the corrected space, then refines that offset from the solved foot gaps. The unit node, collision capsule and server position stay unchanged.
+VERIFIED, FIRST FIX (`886e6b5c1`): The solver moved the visual skeleton root, solved both legs and refined the shared offset from average foot gaps. The unit node, collision capsule and server position stayed unchanged.
 
-VERIFIED, MEASUREMENTS: Before the fix, one stair foot was 0.126 yd below its sampled surface (11.6 px in the back view and 12.8 px in the front view); the other foot was on the surface. After the fix, the gaps are -0.051 yd and +0.051 yd (4.6–5.2 px), within the fixture's 0.08 yd limit. Pelvis-to-head length is 0.885 yd after the fix, 0.006 yd from bind and equal to the flat control. The stair pelvis-to-foot lengths differ from flat by 0.143 yd and 0.022 yd; the first is 0.007 yd inside the fixture's 0.15 yd limit.
+VERIFIED, FIRST-FIX MEASUREMENTS: The initial gap was -0.126 yd / 11.6 px back and 12.8 px front. The first correction reduced it to -0.051 yd and +0.051 yd (4.6–5.2 px); pelvis-to-head remained 0.885 yd. The pelvis-to-foot changes from flat were 0.143 yd and 0.022 yd, with the larger only 0.007 yd inside the original 0.15 yd fixture gate.
 
-VERIFIED, TEST: The offline `footik_stairs_sink` fixture passes for both stair camera views and the flat control. The prior `footik_dazaralor` fold regression also passes. Targeted Rust tests pass: 12 core and 7 Godot tests. The stair point reports WMO support, but its placement/group IDs are unresolved; the flat control reports placement 18137051 group 12, and the prior fold pose reports placement 18137051 group 21. Do not claim the reported point's exact placement ID from these results.
+### Per-foot stair contact follow-up (2026-11-13)
 
-Evidence: before/after full captures, three 3× nearest-neighbour crops and numeric measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet/`.
+VERIFIED, ROOT CAUSE: The first correction averaged planted-foot height deltas and then applied one shared post-solve correction. At the reported pose, the two targets are 0.279 yd apart; the result left opposite gaps of -0.051 yd and +0.051 yd. The upper-tread leg also reached the 30-degree extra-bend cap while the other leg was nearly straight. The visible-surface query returned height only, so IK did not have the tread normal for the ankle/foot pose.
+
+VERIFIED, FIX: The shared skeleton offset now follows the larger planted-foot drop. Each leg keeps its own target; the solver no longer moves the whole skeleton to average residual gaps. Render-surface queries now return geometric normals, and the foot bone aligns to each sampled normal. The extra-knee-bend limit is 50 degrees. The visual skeleton still moves as a whole, so the torso keeps its original length.
+
+VERIFIED, MEASUREMENTS: In the release capture, both stair feet have 0.000 yd and 0.0 px gaps in both views; both foot normals have dot 1.000 with their tread normals. The pelvis-to-head distance is 0.885 yd, equal to flat and 0.006 yd below the 0.891 yd bind length. The tread span is 0.279 yd; the upper-foot pelvis-to-foot change is 0.269 yd and the lower-foot change is 0.000 yd. The fixture allows the tread span plus 0.02 yd and keeps the leg-length difference visible in its log. The upper knee uses 48.3 degrees of its 50-degree extra-bend limit.
+
+VERIFIED, TEST: `footik_stairs_sink` and the prior `footik_dazaralor` fold regression pass on the release extension. Targeted tests pass: 12 core foot-IK tests, 7 Godot foot-IK tests and 10 render-surface tests. The reported stair point remains WMO-supported with unresolved placement/group IDs; do not infer an exact placement from the neighboring flat-control placement.
+
+Evidence: before/after 1280×720 captures, front/back/flat 3× crops and per-foot yard/pixel measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. Sources: [Godot foot IK](../../../godot/rust/src/foot_ik.rs), [render-surface query](../../../godot/core/src/render_surface.rs), [stairs fixture](../../../godot/tests/foot_ik_ground_drape.gd).
 
 ## Render thread and WMO draws (2026-11-06)
 
