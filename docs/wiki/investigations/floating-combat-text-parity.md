@@ -45,6 +45,8 @@ This page compares the outgoing world text and incoming `Blizzard_CombatText` pa
 
 **VERIFIED:** The Forever capture contains a hit, crit, Dodge, heal and incoming damage; the paired frame reports zero overlaps. Six 3× nearest-neighbour crops and lossless source frames are in `/syncthing/AgentShared/2026-11-13/combat-text/`; `REPORT.md` records glyph bounds, RGB values and source-derived pixel deltas.
 
+**VERIFIED:** Retail defines a black shadow on `SystemFont_World` (`Fonts.xml:1060-1073`), and `CombatTextFont` inherits it (`GameFontStyles.xml:147-149`). The engine used the same font for foreground and shadow labels, but froze the shadow offset computed with the crit's spawn scale (`height_scale(0)=0.1`) while `FloatingText::advance` grew the text to its settled size. Commit `6a8518ceb` scales the offset with the live height ramp. The final Forever capture measured 1.85px for a hit and 3.34px for a crit; the fixture asserts the ratio against the CVar height pair. The before/after crit crops are in `/syncthing/AgentShared/2026-11-13/combat-text/`.
+
 **BLOCKED:** No Retail combat-text raster exists on this host, so there is no direct image-to-image Retail comparison. **UNVERIFIED:** guardian-specific color remains absent from the cached `Blizzard_CombatText` files searched; this does not establish that no guardian rule exists elsewhere. `BreakUpLargeNumbers` is the sourced self-frame grouping rule (`CombatText.lua:141-146,158-182`); it does not establish suffix abbreviation for world text.
 
 ## Sources
