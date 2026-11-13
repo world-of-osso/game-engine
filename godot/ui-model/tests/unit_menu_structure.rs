@@ -86,7 +86,7 @@ fn unit_menu_renders_retail_heading_submenu_and_marker_icons_in_both_skins() {
         assert!(registry.get_by_name("UnitFrameContextMenuClose").is_none());
 
         let Some(WidgetData::FontString(title)) =
-            &frame(&registry, "UnitFrameContextMenuTitle").widget_data
+            &frame(&registry, "UnitFrameContextMenuTitleText").widget_data
         else {
             panic!("unit name heading is missing");
         };
