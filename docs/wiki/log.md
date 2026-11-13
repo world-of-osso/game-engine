@@ -1,6 +1,14 @@
 ## Forever inset-frame border layering — 2026-11-13
 
-VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, OUTER FRAME: The outer metal frame was not changed. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.
+VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, SCOPE: The inset correction did not change the outer metal frame. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.
+
+## Forever CharacterFrame outer PortraitFrame border — 2026-11-13
+
+VERIFIED: The populated Forever 1920×1080 capture shows a level-10 Human Paladin with the `Holy Paladin` class line, Armor 53, and Stamina 555. The outer PortraitFrame NineSlice bounds match the Forever `[13,16,2,8]` outsets; hiding it changes 4,499 right-edge and 8,140 bottom-edge pixels.
+
+VERIFIED: Commit `10589f7f126de096dd86dccea5c9aa26ec33ac0c` keeps the Forever CharacterFrame at its full layout size on every tab. It is an ancestor of current master `167d3165563fb4bf8faa42fcab67553dbac3bcbc` and installed build `b1a8cb0ea031b6860eb48c95c5f308518e424583`; the installed-build record confirms the revision and unchanged hashes.
+
+INFERRED: The full-width correction resolves the reported tab-dependent outer-edge sizing case. The user screenshot's exact build is unknown; its file mtime predates `10589` but is not capture metadata. Evidence: `/syncthing/AgentShared/2026-11-13/character-frame/populated-holy-paladin/`. See [[forever-character-frame-outer-border]].
 
 ## Installed Windows PROD FPS remeasurement — 2026-11-13
 

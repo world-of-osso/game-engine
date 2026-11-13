@@ -26,7 +26,7 @@ Nine-slice borders (`Common-Input-Border.blp`, 128×32, `edge_size: 12.0`) are s
 
 ## Forever InsetFrameTemplate layer mapping
 
-VERIFIED: Forever's flattened screens draw shared inset edges on `OVERLAY` above sibling artwork, while Modern retains the source `BORDER` layer. See [[forever-inset-frame-border-layering]] for the CharacterFrame root cause and pixel proof.
+VERIFIED: Forever's flattened screens draw shared inset edges on `OVERLAY` above sibling artwork, while Modern retains the source `BORDER` layer. See [[forever-inset-frame-border-layering]] for the inset root cause and pixel proof. The populated CharacterFrame's separate outer PortraitFrame NineSlice proof is in [[forever-character-frame-outer-border]].
 
 ## Shared native selection rows (2026-10-12)
 

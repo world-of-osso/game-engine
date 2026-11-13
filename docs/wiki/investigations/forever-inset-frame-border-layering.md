@@ -26,9 +26,9 @@ VERIFIED, MODERN: `game-engine-ui-model --test integration` passes 747 tests, in
 
 VERIFIED, REFERENCE: Local Retail build `12.1.5.70448` and Forever build `1.60.1.69913` map the same `InsetFrameTemplate` atlas members to BLP sheets 1723831, 1723832 and 1723833. The source-art crop and before/after 3× nearest-neighbour images are in `/syncthing/AgentShared/2026-11-13/character-frame/`.
 
-VERIFIED, OUTER FRAME SCOPE: The separate outer metal bottom band changed 0/3,876 pixels between the baseline and final capture; this correction does not change the outer metal frame.
+VERIFIED, SCOPE: The inset-layer correction did not change the outer metal frame. Its earlier empty-preview bottom-band comparison changed 0/3,876 pixels; that was not populated live verification.
 
-UNVERIFIED: Whether the user screenshot also shows a separate defect in the outer metal frame. The reproduced and fixed defect is the stats-pane inset border.
+VERIFIED, OUTER FRAME: A separate populated 1920×1080 Forever capture shows the outer right and bottom metal edges. The current-master proof, deployed fix commit, and screenshot build limitation are recorded in [[forever-character-frame-outer-border]].
 
 ## Sources
 
@@ -43,3 +43,4 @@ UNVERIFIED: Whether the user screenshot also shows a separate defect in the oute
 ## See Also
 
 - [[ui-system]] — shared registry draw layers and art helpers.
+- [[forever-character-frame-outer-border]] — populated live proof for the separate PortraitFrame NineSlice edges.
