@@ -2,7 +2,20 @@ extends SceneTree
 
 # Native offline proof through WorldModels, not direct unqualified M2 loading.
 # GAME_ENGINE_ASSET_MODE=extracted-only; MODEL_ISOLATION_SHOTS=absolute PNG directory.
-const DISPLAYS := {139403: [1100087, "wow_classic_beta"], 139409: [1100258, "wow_classic_beta"], 21774: [126278, "wow"]}
+const DISPLAYS := {
+	143516: [7478494, "wow_classic_beta"],
+	138170: [7478494, "wow_classic_beta"],
+	136970: [7478494, "wow_classic_beta"],
+	136981: [7478487, "wow_classic_beta"],
+	136967: [1100087, "wow_classic_beta"],
+	137339: [7478494, "wow_classic_beta"],
+	138156: [7478494, "wow_classic_beta"],
+	139403: [1100087, "wow_classic_beta"],
+	139409: [1100258, "wow_classic_beta"],
+	139694: [7478494, "wow_classic_beta"],
+	136974: [7478487, "wow_classic_beta"],
+	21774: [126278, "wow"],
+}
 var loader: WowAssetLoader
 var stage: Node3D
 var camera: Camera3D
