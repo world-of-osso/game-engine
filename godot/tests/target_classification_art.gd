@@ -117,23 +117,26 @@ func capture_target_state(state: Dictionary) -> bool:
 	return true
 
 func text_region(ui: Node) -> Rect2i:
-	var controls := []
+	var combined := Rect2()
+	var has_rect := false
 	for name in ["TargetHealthBarText", "TargetName", "TargetLevelText"]:
 		var control := ui.find_child(name, true, false) as Control
-		if control != null and control.is_visible_in_tree():
-			controls.append(control.get_global_rect())
-	if controls.is_empty():
+		if control == null or not control.is_visible_in_tree():
+			continue
+		var current: Rect2 = control.get_global_rect()
+		if has_rect:
+			combined = combined.merge(current)
+		else:
+			combined = current
+			has_rect = true
+	if not has_rect:
 		return Rect2i()
-	var left := controls[0].position.x
-	var top := controls[0].position.y
-	var right := controls[0].end.x
-	var bottom := controls[0].end.y
-	for rect in controls.slice(1):
-		left = minf(left, rect.position.x)
-		top = minf(top, rect.position.y)
-		right = maxf(right, rect.end.x)
-		bottom = maxf(bottom, rect.end.y)
-	return Rect2i(roundi(left), roundi(top), ceili(right - left), ceili(bottom - top))
+	return Rect2i(
+		roundi(combined.position.x),
+		roundi(combined.position.y),
+		ceili(combined.size.x),
+		ceili(combined.size.y)
+	)
 
 func changed_pixels(first: Image, second: Image, region: Rect2i) -> int:
 	var bounds := region.intersection(Rect2i(Vector2i.ZERO, first.get_size()))
