@@ -1,11 +1,31 @@
 extends SceneTree
 
+var client: Node
+var ui: Node
+var original_config: String
+var config_dir: String
+
 func _initialize():
     call_deferred("run")
 
 func run():
     root.size = Vector2i(1280, 720)
-    var ui = ClassDB.instantiate("RegistryUi")
+    original_config = OS.get_environment("XDG_CONFIG_HOME")
+    config_dir = OS.get_cache_dir().path_join("game-engine-charselect-%d" % OS.get_process_id())
+    var options_dir := config_dir.path_join("world-of-osso")
+    if DirAccess.make_dir_recursive_absolute(options_dir) != OK:
+        fail("Cannot create isolated UI options directory", null)
+        return
+    OS.set_environment("XDG_CONFIG_HOME", config_dir)
+    # GameClient sets the shared atlas data root before this standalone RegistryUi.
+    client = load("res://scenes/client.tscn").instantiate()
+    root.add_child(client)
+    await process_frame
+    var login_ui := client.get_node_or_null("LoginUI")
+    if login_ui != null:
+        login_ui.queue_free()
+        await process_frame
+    ui = ClassDB.instantiate("RegistryUi")
     root.add_child(ui)
     if not ui.has_method("show_character_select"):
         fail("RegistryUi cannot project authored character selection", ui)
@@ -61,11 +81,29 @@ func run():
     if ui.pop_action() != "back":
         fail("Authored Back action not routed", ui)
         return
-    ui.free()
+    cleanup()
     print("PASS: authored empty character selection and Back action")
     quit(0)
 
-func fail(message, ui):
+func cleanup() -> void:
+    if is_instance_valid(ui):
+        ui.free()
+    if is_instance_valid(client):
+        client.free()
+    if original_config.is_empty():
+        OS.unset_environment("XDG_CONFIG_HOME")
+    else:
+        OS.set_environment("XDG_CONFIG_HOME", original_config)
+    var options_dir := config_dir.path_join("world-of-osso")
+    var options_path := options_dir.path_join("options_settings.ron")
+    if FileAccess.file_exists(options_path):
+        DirAccess.remove_absolute(options_path)
+    if DirAccess.dir_exists_absolute(options_dir):
+        DirAccess.remove_absolute(options_dir)
+    if DirAccess.dir_exists_absolute(config_dir):
+        DirAccess.remove_absolute(config_dir)
+
+func fail(message, _ui):
     printerr(message)
-    ui.free()
+    cleanup()
     quit(1)
