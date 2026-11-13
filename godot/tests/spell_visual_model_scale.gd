@@ -108,7 +108,7 @@ func capture_case(case: Dictionary) -> Dictionary:
 		fail("start Divine Shield for %s: %s" % [case.name, started])
 		return {}
 	var effect: Node3D
-	var effect_mesh_bounds := AABB()
+	var effect_header_bounds := AABB()
 	var effect_image: Image
 	for frame in range(5):
 		await process_frame
@@ -124,10 +124,10 @@ func capture_case(case: Dictionary) -> Dictionary:
 		if not state.active_models.has(MODEL_ID):
 			fail("%s effect model %d is not active: %s" % [case.name, MODEL_ID, state])
 			return {}
-		effect_mesh_bounds = visible_mesh_bounds(effect)
-		if effect_mesh_bounds.size.y <= 0.0:
-			fail("%s effect model has no visible mesh height" % case.name)
+		if not effect.has_meta("m2_bounds"):
+			fail("%s effect model has no authored bounds" % case.name)
 			return {}
+		effect_header_bounds = effect.get_meta("m2_bounds")
 		if frame == 0:
 			effect_image = root.get_texture().get_image()
 			if not save_image(case.name + "-effect-0.1.png", effect_image):
@@ -144,7 +144,7 @@ func capture_case(case: Dictionary) -> Dictionary:
 	if uniform_error > 0.001:
 		fail("%s effect scale is not uniform: %s" % [case.name, scale])
 		return {}
-	var effect_height := effect_mesh_bounds.size.y * scale.y
+	var effect_height := effect_header_bounds.size.y * scale.y
 	return {
 		"name": case.name,
 		"race": case.race,
@@ -152,7 +152,7 @@ func capture_case(case: Dictionary) -> Dictionary:
 		"sex": case.sex,
 		"body_height": body_bounds.size.y,
 		"m2_header_height": header_bounds.size.y,
-		"effect_mesh_height": effect_mesh_bounds.size.y,
+		"effect_header_height": effect_header_bounds.size.y,
 		"effect_scale": {"x": scale.x, "y": scale.y, "z": scale.z},
 		"effect_world_height": effect_height,
 		"relative_effect_height": effect_height / body_bounds.size.y,
