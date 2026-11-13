@@ -1,10 +1,11 @@
 extends SceneTree
 
-# v3 proofs: foot IK on a real Stormwind staircase (collision ramp under render treads)
-# and Death and Decay draping on flat ground, a raised surface edge, steps, and behind a
-# wall. Offline: no server, real authored map, real player model, real spell kit.
+# v4 proofs: foot IK on real Stormwind and Dazar'alor stairs, plus Death and Decay draping
+# on flat ground, a raised surface edge, steps, and behind a wall. Offline: no server, real
+# authored map, real player model, real spell kit.
 #
-# CAPTURE_CASE: footik | footik_pose_stability | drape_flat | drape_rug | drape_steps | drape_wall
+# CAPTURE_CASE: footik | footik_pose_stability | footik_dazaralor
+#   | drape_flat | drape_rug | drape_steps | drape_wall
 #
 # Headless frames run far faster than real time, so every wait is a wall-clock wait.
 
@@ -21,6 +22,10 @@ const RUG := Vector3(-8550.4, 108.76, -720.9)
 # The foot of the cliff under the ledge: seen from above the ledge, the wall hides the
 # far half of the effect.
 const WALL_FOOT := Vector3(-8559.0, 99.6, -770.0)
+const DAZARALOR_FLAT := Vector3(-1116.61, 497.0734, -806.02)
+const DAZARALOR_STAIR := Vector3(-1129.21, 500.2309, -806.02)
+const MAX_TARGET_DELTA := 1.6
+const MAX_PELVIS_OFFSET := 0.5
 
 const DECAY_VISUAL := 173378
 const DECAY_KIT := 230208
@@ -59,6 +64,8 @@ func run() -> void:
 		await capture_foot_ik()
 	elif case == "footik_pose_stability":
 		await test_foot_ik_pose_stability()
+	elif case == "footik_dazaralor":
+		await test_dazaralor_stair_surface_reacquisition()
 	elif case == "drape_flat":
 		await capture_drape("flat", FLAT_GROUND)
 	elif case == "drape_rug":
@@ -244,6 +251,65 @@ func print_stance(tag: String) -> void:
 # Side-on, waist-height, 4.5 yd from the legs, framing the feet and two treads.
 func stair_camera(feet: Vector3) -> void:
 	place_camera(feet + Vector3(0.0, 1.0, 4.5), feet + Vector3(0.0, 0.45, 0.0))
+
+func test_dazaralor_stair_surface_reacquisition() -> void:
+	if not await load_world(DAZARALOR_STAIR):
+		return
+	client.preview_set_focus(DAZARALOR_STAIR)
+	if not await wait_objects():
+		return
+	var support: Dictionary = client.preview_probe_surface(
+		DAZARALOR_STAIR.x, DAZARALOR_STAIR.z, DAZARALOR_STAIR.y)
+	print("DAZARALOR-SUPPORT " + JSON.stringify(support))
+	if int(support.get("support_wmo_placement", -1)) != 18137051 \
+		or int(support.get("support_wmo_group", -1)) != 21:
+		fail("captured position is not supported by WMO 18137051 group 21")
+		return
+	var flat: Dictionary = await wait_surface(
+		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.05)
+	if flat.is_empty():
+		fail("nearby flat surface did not load")
+		return
+	var error: String = client.preview_character(
+		31, 2, 0, Vector3(DAZARALOR_FLAT.x, flat.floor, DAZARALOR_FLAT.z), PI)
+	if error != "":
+		fail("Zandalari male model: " + error)
+		return
+	client.preview_character_clip(0, 0, 0.0)
+	client.preview_pause_character(0, true)
+	client.preview_foot_ik_enabled(true)
+	await wait_ms(500)
+	var flat_state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not assert_safe_foot_state(flat_state, "flat seed"):
+		return
+	client.preview_move_character(0, DAZARALOR_STAIR, PI)
+	await process_frame
+	var first_stair_state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not assert_safe_foot_state(first_stair_state, "first stair frame"):
+		return
+	await wait_ms(600)
+	var stair_state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not assert_safe_foot_state(stair_state, "stair after settling"):
+		return
+	finish()
+
+func assert_safe_foot_state(state: Dictionary, label: String) -> bool:
+	if not state.has_rig:
+		fail(label + ": FDID 1630447 has no detected leg rig")
+		return false
+	if maxf(state.weights[0], state.weights[1]) < 0.5:
+		fail(label + ": no foot has a valid surface target: " + JSON.stringify(state))
+		return false
+	for index in 2:
+		var delta := absf(float(state.targets[index]) - float(state.animated[index]))
+		if delta > MAX_TARGET_DELTA + 0.01:
+			fail(label + ": foot target is more than one step away: " + JSON.stringify(state))
+			return false
+	if absf(float(state.root_offset)) > MAX_PELVIS_OFFSET + 0.01:
+		fail(label + ": pelvis offset exceeds half a yard: " + JSON.stringify(state))
+		return false
+	print("FOOTIK-" + label + " " + JSON.stringify(state))
+	return true
 
 func capture_foot_ik() -> void:
 	if not await load_world(STAIR_BOTTOM):

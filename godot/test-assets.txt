@@ -1,4 +1,6 @@
 # data/-relative files uploaded for `scripts/engine-build.py --test`; see docs/remote-builds.md.
+# Zandalari male rig detection (FDID 1630447).
+models/1630447.m2
 # Nether Drake ribbon dependency regression.
 models/125168.m2
 models/12516800.skin
