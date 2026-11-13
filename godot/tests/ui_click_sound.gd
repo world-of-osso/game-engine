@@ -69,6 +69,24 @@ func check_owned_click(fps: int, label: String) -> void:
 
 func run_test() -> void:
 	root.size = Vector2i(1280, 720)
+	var original_config := OS.get_environment("XDG_CONFIG_HOME")
+	var config_dir := OS.get_cache_dir().path_join("game-engine-ui-click-%d" % OS.get_process_id())
+	var options_dir := config_dir.path_join("world-of-osso")
+	if DirAccess.make_dir_recursive_absolute(options_dir) != OK:
+		require(false, "Cannot create isolated UI click options directory")
+		quit(1)
+		return
+	var options_path := options_dir.path_join("options_settings.ron")
+	var options := FileAccess.open(options_path, FileAccess.WRITE)
+	if options == null:
+		require(false, "Cannot write isolated UI click options")
+		remove_isolated_options(original_config, options_path, options_dir, config_dir)
+		quit(1)
+		return
+	options.store_string("(graphics:(uiScale:1.25),sound:(master_volume:1.0,ambient_volume:0.3,effects_volume:0.8,music_volume:0.45,music_enabled:true,muted:false))")
+	options.close()
+	OS.set_environment("XDG_CONFIG_HOME", config_dir)
+	await check_owned_click(0, "default FPS")
 	var ui: Node = ClassDB.instantiate("RegistryUi")
 	root.add_child(ui)
 	require(ui.show_login() == "", "login projection failed")
@@ -76,6 +94,7 @@ func run_test() -> void:
 	var username := ui.find_child("UsernameInput", true, false) as LineEdit
 	if connect == null or username == null:
 		require(false, "native click fixture nodes missing")
+		remove_isolated_options(original_config, options_path, options_dir, config_dir)
 		quit(1)
 		return
 	var pos := connect.get_global_rect().get_center()
@@ -138,31 +157,20 @@ func run_test() -> void:
 	roster_ui.queue_free()
 	await process_frame
 
-	var original_config := OS.get_environment("XDG_CONFIG_HOME")
-	var config_dir := OS.get_cache_dir().path_join("game-engine-ui-click-%d" % OS.get_process_id())
-	var options_dir := config_dir.path_join("world-of-osso")
-	if DirAccess.make_dir_recursive_absolute(options_dir) != OK:
-		require(false, "Cannot create isolated UI click options directory")
-		quit(1)
-		return
-	var options_path := options_dir.path_join("options_settings.ron")
-	var options := FileAccess.open(options_path, FileAccess.WRITE)
-	if options == null:
-		require(false, "Cannot write isolated UI click options")
-		quit(1)
-		return
-	options.store_string("(graphics:(uiScale:1.25),sound:(master_volume:1.0,ambient_volume:0.3,effects_volume:0.8,music_volume:0.45,music_enabled:true,muted:false))")
-	options.close()
-	OS.set_environment("XDG_CONFIG_HOME", config_dir)
-	await check_owned_click(0, "default FPS")
 	await check_owned_click(5, "5 FPS")
+	remove_isolated_options(original_config, options_path, options_dir, config_dir)
+	if failures == 0:
+		print("PASS: native pointer SoundKit routing, Ogg resolution, authored volume and eligibility")
+	quit(1 if failures else 0)
+
+func remove_isolated_options(original_config: String, options_path: String, options_dir: String, config_dir: String) -> void:
 	if original_config.is_empty():
 		OS.unset_environment("XDG_CONFIG_HOME")
 	else:
 		OS.set_environment("XDG_CONFIG_HOME", original_config)
-	DirAccess.remove_absolute(options_path)
-	DirAccess.remove_absolute(options_dir)
-	DirAccess.remove_absolute(config_dir)
-	if failures == 0:
-		print("PASS: native pointer SoundKit routing, Ogg resolution, authored volume and eligibility")
-	quit(1 if failures else 0)
+	if FileAccess.file_exists(options_path):
+		DirAccess.remove_absolute(options_path)
+	if DirAccess.dir_exists_absolute(options_dir):
+		DirAccess.remove_absolute(options_dir)
+	if DirAccess.dir_exists_absolute(config_dir):
+		DirAccess.remove_absolute(config_dir)
