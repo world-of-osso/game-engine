@@ -28,8 +28,8 @@ class NonModelReceiptTests(unittest.TestCase):
         path.write_bytes(raw)
         return path
 
-    def graph(self):
-        graph = ReceiptClosure(self.data, {}, "wow", "fixture")
+    def graph(self, product="wow"):
+        graph = ReceiptClosure(self.data, {}, product, "fixture")
         graph.seeds = {}
         return graph
 
@@ -186,6 +186,29 @@ class NonModelReceiptTests(unittest.TestCase):
         self.assertEqual(sound["identity_status"], "verified_receipt")
         self.assertEqual(sound["source_product"], "wow")
         self.assertFalse((self.data / "cache/model-asset-index.json").exists())
+
+    def test_wowf_sound_receipt_uses_its_actual_build_without_widening_model_scope(self):
+        raw = b"OggSForeverSoundKit809"
+        self.put("sounds/ui/6698545.ogg", raw)
+        self.receipt(
+            "sounds/ui/6698545.ogg",
+            6698545,
+            "ogg",
+            raw,
+            product="wowf",
+            build="1.60.1.70938",
+        )
+        graph = self.graph("wowf")
+        graph.add(6698545, "ogg", "Forever SoundKit 809")
+        sound = graph.run()["assets"][0]
+        self.assertEqual(sound["identity_status"], "verified_receipt")
+        self.assertEqual(sound["source_product"], "wowf")
+        self.assertEqual(sound["actual_build"], "1.60.1.70938")
+        self.assertEqual(sound["file_receipt_build_keys"], ["a" * 32])
+        self.assertEqual(sound["present_files"][0]["path"], "sounds/ui/6698545.ogg")
+
+        with self.assertRaisesRegex(ValueError, "Unsupported requested product wowf"):
+            self.graph("wowf").add(42, "m2", "not a flat sound")
 
     def test_other_product_sound_receipt_cannot_authenticate_same_flat_bytes(self):
         raw = b"OggSsamebytes"

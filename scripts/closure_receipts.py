@@ -84,14 +84,18 @@ class ReceiptClosure(RawByteGraph):
         product = self.adding_product or (
             parent["requested_product"] if parent else self.product
         )
-        if product not in PRODUCTS:
-            raise ValueError(f"Unsupported requested product {product}")
         # WMO/ADT children have no model resolver: their textures stay flat.
         scoped = bool(
             not self.adding_flat
             and kind in MODEL_KINDS
             and (not parent or parent["receipt_selected"] or kind == "m2")
         )
+        if product not in PRODUCTS and not (
+            product == "wowf"
+            and not scoped
+            and kind in {"ogg", "mp3", "wav", "audio"}
+        ):
+            raise ValueError(f"Unsupported requested product {product}")
         receipt = self.receipts.get((product, int(fdid), kind)) if scoped else None
         build_key = (
             parent["asset_build_key"]
