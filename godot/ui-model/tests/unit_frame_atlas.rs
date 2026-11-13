@@ -355,10 +355,11 @@ fn bossframes_compact_art_resolves_under_both_skins_and_flare_roots_keep_their_s
     ] {
         assert!(forever.get_by_name(name).is_none(), "{name} drawn");
     }
-    let dragon = drawn_crop(
-        &forever,
-        "TargetBossPortraitFrameTexture",
-        ActiveSkin::Forever,
+    // FlareUI's portraitless target bar shows classification as a level suffix, not the dragon.
+    assert!(
+        forever
+            .get_by_name("TargetBossPortraitFrameTexture")
+            .is_none(),
+        "Forever target bar draws the elite dragon"
     );
-    assert_eq!(dragon.0, AtlasSource::FileDataId(8_244_541));
 }
