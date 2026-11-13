@@ -8,7 +8,7 @@ use super::options_menu_sections;
 use crate::input_bindings::{BindingSection, InputAction};
 use crate::ui::anchor::FrameName;
 use crate::ui::strata::FrameStrata;
-use crate::ui::widgets::font_string::{FontColor, JustifyH};
+use crate::ui::widgets::font_string::JustifyH;
 use game_engine_core::ui_layout_data::{LayoutSettings, LayoutSkin, SYSTEM_PRESETS};
 
 #[path = "options_menu_header.rs"]
