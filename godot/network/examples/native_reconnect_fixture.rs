@@ -37,6 +37,8 @@ const SECOND: [f32; 3] = [-8940.0, 117.382_83, 0.0];
 const TICK: Duration = Duration::from_millis(5);
 // Past the NetworkBridge's 10-second Netcode client timeout.
 const TRANSPORT_SILENCE: Duration = Duration::from_secs(15);
+// Allow 1.5 s for timeout polling and a loaded client frame to present the dialog.
+const DISCONNECT_DEADLINE: Duration = Duration::from_millis(11_500);
 const FIXTURE_TIMEOUT: Duration = Duration::from_secs(180);
 
 #[derive(Resource, Default)]
@@ -116,7 +118,9 @@ fn start_server() -> (App, SocketAddr) {
     (app, address)
 }
 
-fn launch_godot(address: SocketAddr) -> (FixtureChild, Receiver<String>, thread::JoinHandle<()>) {
+fn launch_godot(
+    address: SocketAddr,
+) -> (FixtureChild, Receiver<String>, Vec<thread::JoinHandle<()>>) {
     let binary = std::env::var("GODOT_BIN").expect("GODOT_BIN must name the fixture executable");
     let project = fixture_support::checkout_root_from_executable("native_reconnect_fixture")
         .unwrap_or_else(|error| panic!("{error}"))
@@ -137,21 +141,32 @@ fn launch_godot(address: SocketAddr) -> (FixtureChild, Receiver<String>, thread:
             ])
             .env("GODOT_TEST_SERVER", address.to_string())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit()),
+            .stderr(Stdio::piped()),
     )
     .expect("start native Godot fixture process");
     let output = child.stdout.take().expect("read Godot stdout");
+    let errors = child.stderr.take().expect("read Godot stderr");
     let (sender, receiver) = mpsc::channel();
-    let reader = thread::spawn(move || {
+    let error_sender = sender.clone();
+    let stdout_reader = thread::spawn(move || {
         for line in BufReader::new(output).lines() {
-            let line = line.expect("read Godot fixture output");
+            let line = line.expect("read Godot fixture stdout");
             println!("godot: {line}");
             if sender.send(line).is_err() {
                 return;
             }
         }
     });
-    (child, receiver, reader)
+    let stderr_reader = thread::spawn(move || {
+        for line in BufReader::new(errors).lines() {
+            let line = line.expect("read Godot fixture stderr");
+            println!("godot stderr: {line}");
+            if error_sender.send(format!("GODOT_STDERR: {line}")).is_err() {
+                return;
+            }
+        }
+    });
+    (child, receiver, vec![stdout_reader, stderr_reader])
 }
 
 struct Progress {
@@ -161,6 +176,7 @@ struct Progress {
     first_player: Option<Entity>,
     second_player: Option<Entity>,
     silence_until: Option<Instant>,
+    silence_started: Option<Instant>,
 }
 
 impl Progress {
@@ -172,6 +188,7 @@ impl Progress {
             first_player: None,
             second_player: None,
             silence_until: None,
+            silence_started: None,
         }
     }
 
@@ -296,10 +313,28 @@ impl Progress {
             (0, "FIXTURE INITIAL_READY") if self.first_player.is_some() => {
                 // Pause this owned server's updates: the client receives no transport packets,
                 // times out normally, then reconnects when this same server resumes.
-                self.silence_until = Some(Instant::now() + TRANSPORT_SILENCE);
+                let now = Instant::now();
+                self.silence_started = Some(now);
+                self.silence_until = Some(now + TRANSPORT_SILENCE);
                 self.phase = 1;
             }
-            (1, "FIXTURE WORLD_RESET") => self.phase = 2,
+            (1, "FIXTURE DISCONNECT_DIALOG") => {
+                let elapsed = self
+                    .silence_started
+                    .ok_or("missing transport-silence start time")?
+                    .elapsed();
+                if elapsed > DISCONNECT_DEADLINE {
+                    return Err(format!(
+                        "disconnect dialog took {elapsed:?}, beyond the {DISCONNECT_DEADLINE:?} deadline"
+                    ));
+                }
+                println!("PASS: disconnect dialog appeared after UDP loss in {elapsed:?}");
+            }
+            (1, "FIXTURE WORLD_RESET") => {
+                println!("PASS: client cleared its world after UDP loss");
+                self.phase = 2;
+            }
+            (2, "FIXTURE DISCONNECT_DIALOG") => {}
             (3, "FIXTURE TERRAIN_REFRESHED") => {
                 let player = self.second_player.ok_or("missing reconnect player")?;
                 app.world_mut()
@@ -341,18 +376,21 @@ fn poll_child(
     app: &mut App,
     child: &mut Child,
     lines: &Receiver<String>,
-    reader: &mut Option<thread::JoinHandle<()>>,
+    readers: &mut Option<Vec<thread::JoinHandle<()>>>,
     progress: &mut Progress,
 ) -> Result<bool, String> {
     let status = child.try_wait().map_err(|error| error.to_string())?;
     if status.is_some() {
-        reader
-            .take()
-            .expect("fixture stdout reader")
-            .join()
-            .map_err(|_| "Godot stdout reader panicked")?;
+        for reader in readers.take().expect("fixture output readers") {
+            reader.join().map_err(|_| "Godot output reader panicked")?;
+        }
     }
     for line in lines.try_iter() {
+        if line.contains("Account session failed in ") {
+            return Err(format!(
+                "Godot reported a per-frame session failure: {line}"
+            ));
+        }
         progress.receive_line(app, line.trim())?;
     }
     if let Some(status) = status {
@@ -374,14 +412,14 @@ fn run_fixture(
     app: &mut App,
     child: &mut Child,
     lines: Receiver<String>,
-    reader: thread::JoinHandle<()>,
+    readers: Vec<thread::JoinHandle<()>>,
 ) -> Result<(), String> {
     let mut progress = Progress::new();
     let deadline = Instant::now() + FIXTURE_TIMEOUT;
-    let mut reader = Some(reader);
+    let mut readers = Some(readers);
     while Instant::now() < deadline {
         update_server(app, &mut progress)?;
-        if poll_child(app, child, &lines, &mut reader, &mut progress)? {
+        if poll_child(app, child, &lines, &mut readers, &mut progress)? {
             return Ok(());
         }
         thread::sleep(TICK);
@@ -395,8 +433,8 @@ fn run_fixture(
 fn main() {
     let (mut app, address) = start_server();
     println!("FIXTURE ENDPOINT {address}");
-    let (mut child, lines, reader) = launch_godot(address);
-    let result = run_fixture(&mut app, &mut child, lines, reader);
+    let (mut child, lines, readers) = launch_godot(address);
+    let result = run_fixture(&mut app, &mut child, lines, readers);
     if let Err(error) = result {
         panic!("native reconnect fixture: {error}");
     }

@@ -1875,6 +1875,43 @@ impl RegistryUi {
         Ok(())
     }
 
+    /// Update the minimap's summary text without rebuilding its screen tree.
+    pub fn set_minimap_info_bar(&mut self, text: &str) -> Result<(), String> {
+        let model = self.model.as_mut().ok_or("Minimap UI is not initialized")?;
+        let frame_name = game_engine_ui_model::minimap::MINIMAP_INFO_BAR_TEXT;
+        let frame_id = model
+            .registry
+            .get_by_name(frame_name)
+            .ok_or("Minimap info-bar text frame missing")?;
+        let current = model
+            .registry
+            .get(frame_id)
+            .and_then(|frame| frame.widget_data.as_ref())
+            .and_then(|data| match data {
+                ui_toolkit::frame::WidgetData::FontString(text) => Some(text.text.as_str()),
+                _ => None,
+            })
+            .ok_or("Minimap info-bar frame is not a font string")?;
+        if current == text {
+            return Ok(());
+        }
+
+        let frame = model
+            .registry
+            .get_mut(frame_id)
+            .ok_or("Minimap info-bar text frame disappeared")?;
+        let Some(ui_toolkit::frame::WidgetData::FontString(font_string)) =
+            frame.widget_data.as_mut()
+        else {
+            return Err("Minimap info-bar frame is not a font string".into());
+        };
+        font_string.text = text.to_owned();
+        self.projection
+            .as_mut()
+            .ok_or("Native projection not initialized")?
+            .sync(&mut model.registry)
+    }
+
     /// Initialize a dedicated RegistryUi instance for the objective tracker.
     pub fn show_objective_tracker(&mut self, state: ObjectiveTrackerState) -> Result<(), String> {
         self.show_viewport_screen(state, objective_tracker_screen, ScreenPostsetup::None)

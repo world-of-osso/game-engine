@@ -3,6 +3,17 @@
 VERIFIED: Cached Forever FrameXML maps Enter World to kit 809, Create to 813, Delete/realm changes to 810, Back to 812, navigation to 778, realm Okay/Cancel to 805/807, and default buttons to 856. The click path now uses the authored kit descriptor; no synthesized fallback remains.
 
 VERIFIED, ASSET BYTES: Five Oggs match active `wowf` 1.60.1.70938 content keys; the lead-publisher dry-run passes with no writes. INFERRED, ROW PROVENANCE: Selected kits come from readable `SoundKit`/`SoundKitEntry` sections; full-file hashes do not match because 105/560 encrypted rows remain unavailable. See [[forever-glue-click-sounds]].
+## Forever target elite classification — 2026-11-13
+
+VERIFIED: Nov12 commit `a82f0fb70` added Retail classification art to Forever's portraitless FlareUI target. Alive/dead native captures show a fixed misaligned dragon; 1,429 dragon-modified text pixels appear only in the dead capture. The restored suffix-only behavior yields0 such pixels and keeps Modern's Retail portrait anchor byte-identical. Targeted model tests pass4/4; offline fixture, source references and crops are in `/syncthing/AgentShared/2026-11-13/target-elite/`. See [[rare-vignettes-and-classification]].
+## Dazar'alor stair foot IK correction — 2026-11-13
+
+VERIFIED: Whole-skeleton root offsets remove the 0.389 yd pelvis-to-head stretch; the reported stair foot gap falls from 0.126 yd / 12.8 px to 0.051 yd / at most 5.2 px. The offline stair/flat fixture, prior fold regression, 12 core tests and 7 Godot tests pass. The reported stair point is WMO-supported, but its placement ID is unresolved; evidence is under `/syncthing/AgentShared/2026-11-13/stairs-feet/`. See [[godot-stormwind-fps#dazaralor-stair-foot-ik-and-body-proportions-2026-11-13]].
+## Minimap equipment and network footer — 2026-11-13
+
+VERIFIED: The localized footer is a child of `MinimapCluster`, samples inventory, engine FPS and measured Lightyear RTT at 1 Hz, and has behavioral coverage for data, labels, formatting, colors, unknown values and mover placement. Targeted UI-model minimap integration tests pass 34/34; native minimap/layout tests pass 10/10; measured RTT source test passes 1/1. Forever map/footer/tracker geometry has an explicit no-overlap test at 1366×768 and 1920×1080, with tracker width and horizontal alignment preserved.
+
+UNVERIFIED: The live rebuild-guard run and requested Forever pixel capture/crop remain pending. See [minimap info footer](systems/minimap.md#equipment-and-network-info-footer) and the [feature contract](../specs/minimap.md#minimap-information-footer-2026-11-13).
 
 ## Forever inset-frame border layering — 2026-11-13
 
@@ -268,3 +279,20 @@ VERIFIED: Forever source-metric capture includes outgoing hit/crit/Dodge/heal an
 VERIFIED: Crit shadow was computed at spawn scale and did not follow the later pop. Commit `6a8518ceb` fixes the offset; the Forever capture asserts the 1.833 crit ratio and measures 1.85px hit / 3.34px crit shadow offsets. Before/after crit crops are in the same evidence folder.
 
 BLOCKED: no Retail combat-text raster exists on this host. UNVERIFIED: guardian-specific world-text color remains unsourced; native gravity, min-alpha and exact random placement remain source-blocked.
+
+## In-world disconnect and reconnect — 2026-11-13
+
+VERIFIED, WINDOWS LOG: nine Bags line-of-sight errors precede Follower Dungeons and repeated Targeting account-connection errors. INFERRED, ROOT CAUSE: local cast validation was classified as a fatal session error; stale gameplay actions then targeted the stopped bridge. The fix keeps those local errors client-scoped, pauses auto-attack/follower actions while gameplay is disabled, and shows the disconnect notice during token reconnect.
+
+VERIFIED, TEST: `game-engine-session` passes42/42; the frame-error classification test passes1/1; the visual owned-UDP reconnect fixture exits0, sees no `Account session failed` lines, and recovers the selected world over a fresh link. The popup appeared10,651ms after silence (10,000ms timeout; lead-approved11,500ms bound). Full and3× captures are under `/syncthing/AgentShared/2026-11-13/disconnect/`. See [[inworld-disconnect-reconnect]].
+## Unit-attached spell-model scale — 2026-11-13
+
+VERIFIED, CODE: Unit-owned kit model scale and offset now multiply by visible body-mesh height / Human male reference height `2.117911`; detached anchors without an owner body keep authored or radius-fitted scale.
+
+VERIFIED, TEST: Active Retail `12.1.5.70448` Divine Shield kit `266453` loads model `1127086`. Zandalari height `3.1011369` maps to scale `1.7570919`; Gnome height `1.5440555` maps to `0.8748557`. Both match `1.2 × body height / 2.117911`, and their scale ratio matches the measured body-height ratio `2.008436`.
+
+VERIFIED, IMAGE: The 0.5 s before/after crops show the translucent bubble around both bodies; no broken mesh seams or obvious pixel defects were visible. The close Zandalari after-frame's outer rays reach the viewport edge, so it does not prove the full outer silhouette is uncropped.
+
+VERIFIED, PIXELS: Eight 720×640 crops were enlarged to 2160×1920 with nearest-neighbour filtering; every output pixel matches its source pixel's 3×3 block. The diff report uses a `0.02` channel threshold and includes animation/background changes, not a spell-only mask.
+
+UNVERIFIED, FOREVER: The Forever Divine Shield spell chain remains unverified because the required local table sections are encrypted. Evidence: `/syncthing/AgentShared/2026-11-13/divine-shield/`. See [[spell-visuals]].

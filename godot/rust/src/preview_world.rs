@@ -212,14 +212,7 @@ impl GameClient {
             let mut entry = VarDictionary::new();
             entry.set("index", index as i64);
             entry.set("position", character.node.get_global_transform().origin);
-            if let Some(animation) = character
-                .node
-                .try_get_node_as::<WowAnimationPlayer>("M2Animation")
-            {
-                let player = animation.bind();
-                entry.set("has_rig", player.leg_rig().is_some());
-                entry.set("clip", i64::from(player.action_id()));
-            }
+            Self::add_preview_foot_diagnostics(&mut entry, character);
             let last = character.foot_ik.last;
             entry.set("weights", &PackedFloat32Array::from(last.weights));
             entry.set("targets", &PackedFloat32Array::from(last.targets));
@@ -233,6 +226,40 @@ impl GameClient {
         }
         state.set("characters", &characters);
         state
+    }
+
+    fn add_preview_foot_diagnostics(entry: &mut VarDictionary, character: &PreviewCharacter) {
+        if let Some(animation) = character
+            .node
+            .try_get_node_as::<WowAnimationPlayer>("M2Animation")
+        {
+            let player = animation.bind();
+            let rig = player.leg_rig();
+            entry.set("has_rig", rig.is_some());
+            entry.set("clip", i64::from(player.action_id()));
+            if let Some(head_bone) = player.head_bone() {
+                entry.set("head_bone", head_bone as i64);
+            }
+            if let Some(rig) = rig {
+                entry.set("pelvis_bone", rig.pelvis as i64);
+                entry.set(
+                    "foot_bones",
+                    &PackedInt32Array::from(rig.legs.map(|leg| leg.end as i32)),
+                );
+                entry.set(
+                    "foot_bind_heights",
+                    &PackedFloat32Array::from(rig.legs.map(|leg| leg.end_height)),
+                );
+            }
+        }
+        let mut samples = PackedVector3Array::new();
+        for sample in character.foot_ik.sampled_ground() {
+            samples.push(sample.map_or(
+                Vector3::new(f32::NAN, f32::NAN, f32::NAN),
+                |(x, z, target)| Vector3::new(x, target, z),
+            ));
+        }
+        entry.set("ground_samples", &samples);
     }
 
     /// Shows kit `kit` of `visual` at `position` through the production spell-effect path.

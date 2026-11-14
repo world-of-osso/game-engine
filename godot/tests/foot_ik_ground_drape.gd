@@ -4,7 +4,7 @@ extends SceneTree
 # on flat ground, a raised surface edge, steps, and behind a wall. Offline: no server, real
 # authored map, real player model, real spell kit.
 #
-# CAPTURE_CASE: footik | footik_pose_stability | footik_dazaralor
+# CAPTURE_CASE: footik | footik_pose_stability | footik_dazaralor | footik_stairs_sink
 #   | drape_flat | drape_rug | drape_steps | drape_wall
 #
 # Headless frames run far faster than real time, so every wait is a wall-clock wait.
@@ -24,8 +24,12 @@ const RUG := Vector3(-8550.4, 108.76, -720.9)
 const WALL_FOOT := Vector3(-8559.0, 99.6, -770.0)
 const DAZARALOR_FLAT := Vector3(-1116.61, 497.0734, -806.02)
 const DAZARALOR_STAIR := Vector3(-1129.21, 500.2309, -806.02)
+const DAZARALOR_REPORTED := Vector3(-1123.36, 498.18, -806.75)
 const MAX_TARGET_DELTA := 1.6
-const MAX_PELVIS_OFFSET := 0.5
+const MAX_ROOT_OFFSET := 0.5
+const MAX_STAIR_FOOT_GAP_YARDS := 0.08
+const MAX_STAIR_TORSO_DELTA_YARDS := 0.05
+const MAX_STAIR_LEG_DELTA_YARDS := 0.15
 
 const DECAY_VISUAL := 173378
 const DECAY_KIT := 230208
@@ -66,6 +70,8 @@ func run() -> void:
 		await test_foot_ik_pose_stability()
 	elif case == "footik_dazaralor":
 		await test_dazaralor_stair_surface_reacquisition()
+	elif case == "footik_stairs_sink":
+		await capture_dazaralor_stair_sink()
 	elif case == "drape_flat":
 		await capture_drape("flat", FLAT_GROUND)
 	elif case == "drape_rug":
@@ -295,6 +301,209 @@ func test_dazaralor_stair_surface_reacquisition() -> void:
 		return
 	finish()
 
+func capture_dazaralor_stair_sink() -> void:
+	if not await load_world(DAZARALOR_REPORTED, "Zandalar"):
+		return
+	if not await wait_objects():
+		return
+	var reported_support: Dictionary = client.preview_probe_surface(
+		DAZARALOR_REPORTED.x, DAZARALOR_REPORTED.z, DAZARALOR_REPORTED.y + 0.5)
+	print("REPORTED-POSE-SUPPORT %s" % str(reported_support))
+	if str(reported_support.get("support_source", "")) != "wmo":
+		fail("reported stair position is not supported by WMO collision")
+		return
+	var stair := find_nearby_dazaralor_tread()
+	if stair.is_empty():
+		print("STAIR-SEARCH no nearby rendered sample; use the reported position")
+		stair = {"position": DAZARALOR_REPORTED, "probe": reported_support}
+	var stair_position: Vector3 = stair.position
+	print("STAIR-POSE reported=%s selected=%s probe=%s" % [
+		DAZARALOR_REPORTED, stair_position, str(stair.probe)])
+	var error: String = client.preview_character(31, 2, 0, stair_position, PI)
+	if error != "":
+		fail("Zandalari male model: " + error)
+		return
+	client.preview_character_clip(0, 0, 0.0)
+	client.preview_pause_character(0, true)
+	client.preview_foot_ik_enabled(true)
+	await wait_ms(1500)
+	var state: Dictionary = client.preview_foot_ik_state().characters[0]
+	if not state.has_rig:
+		fail("FDID 1630447 has no detected leg rig")
+		return
+	var back_metrics: Dictionary = await capture_dazaralor_view(
+		"stairs-back", stair_position, Vector3(0.0, 1.8, -4.2))
+	var front_metrics: Dictionary = await capture_dazaralor_view(
+		"stairs-front", stair_position, Vector3(0.0, 1.8, 4.2))
+	var flat: Dictionary = await wait_surface(
+		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.0)
+	if flat.is_empty():
+		fail("nearby flat control has no visible surface")
+		return
+	if int(flat.get("support_wmo_placement", -1)) != 18137051:
+		fail("flat control is not supported by WMO 18137051: " + str(flat))
+		return
+	var flat_position := Vector3(DAZARALOR_FLAT.x, float(flat.surface), DAZARALOR_FLAT.z)
+	client.preview_move_character(0, flat_position, PI)
+	await wait_ms(1200)
+	var flat_metrics: Dictionary = await capture_dazaralor_view(
+		"flat-control", flat_position, Vector3(0.0, 1.8, -4.2))
+	if not assert_stair_pose_matches_flat(back_metrics, flat_metrics, "back"):
+		return
+	if not assert_stair_pose_matches_flat(front_metrics, flat_metrics, "front"):
+		return
+	finish()
+
+func find_nearby_dazaralor_tread() -> Dictionary:
+	var best := {}
+	var best_distance := INF
+	var probe_y := DAZARALOR_REPORTED.y + 0.5
+	for x_step in range(-5, 6):
+		for z_step in range(-5, 6):
+			var x := DAZARALOR_REPORTED.x + float(x_step) * 0.2
+			var z := DAZARALOR_REPORTED.z + float(z_step) * 0.2
+			var probe: Dictionary = client.preview_probe_surface(x, z, probe_y)
+			if int(probe.get("support_wmo_placement", -1)) != 18137051 \
+				or is_nan(float(probe.get("surface", NAN))):
+				continue
+			var distance := Vector2(x - DAZARALOR_REPORTED.x,
+				z - DAZARALOR_REPORTED.z).length_squared()
+			if distance < best_distance:
+				best_distance = distance
+				best = {"position": Vector3(x, DAZARALOR_REPORTED.y, z), "probe": probe}
+	return best
+
+func capture_dazaralor_view(
+	name: String, actor_position: Vector3, camera_offset: Vector3
+) -> Dictionary:
+	place_camera(actor_position + camera_offset, actor_position + Vector3(0.0, 0.95, 0.0))
+	await wait_ms(300)
+	var measurements := measure_dazaralor_stance(name)
+	await capture(name, false)
+	return measurements
+
+func measure_dazaralor_stance(label: String) -> Dictionary:
+	var state: Dictionary = client.preview_foot_ik_state().characters[0]
+	print("FOOT-IK-STATE %s %s" % [label, str(state)])
+	var actor := client.find_child("PreviewCharacter0", true, false) as Node3D
+	var skeleton := actor.find_child("Skeleton3D", true, false) as Skeleton3D if actor != null else null
+	if skeleton == null:
+		fail(label + ": preview skeleton is missing")
+		return {}
+	var pelvis_bone := int(state.pelvis_bone)
+	var head_bone := int(state.get("head_bone", -1))
+	if head_bone < 0:
+		fail(label + ": Zandalari model has no M2 Head key bone")
+		return {}
+	var pelvis := world_bone_position(skeleton, pelvis_bone, false)
+	var head := world_bone_position(skeleton, head_bone, false)
+	var pelvis_rest := world_bone_position(skeleton, pelvis_bone, true)
+	var head_rest := world_bone_position(skeleton, head_bone, true)
+	var pelvis_local := skeleton.get_bone_global_pose(pelvis_bone).origin
+	var head_local := skeleton.get_bone_global_pose(head_bone).origin
+	var pelvis_rest_local := skeleton.get_bone_global_rest(pelvis_bone).origin
+	var head_rest_local := skeleton.get_bone_global_rest(head_bone).origin
+	var head_ancestors := bone_ancestors(skeleton, head_bone)
+	var torso_length := pelvis.distance_to(head)
+	var torso_bind_length := pelvis_rest.distance_to(head_rest)
+	var feet: Array[Dictionary] = []
+	for index in 2:
+		var foot_bone := int(state.foot_bones[index])
+		var foot := world_bone_position(skeleton, foot_bone, false)
+		var foot_rest := world_bone_position(skeleton, foot_bone, true)
+		var sample: Vector3 = state.ground_samples[index]
+		var offset := float(state.foot_bind_heights[index]) * skeleton.global_transform.basis.get_scale().y
+		if is_nan(sample.y):
+			for height in [0.5, 1.0, 2.0, 4.0]:
+				var probe: Dictionary = client.preview_probe_surface(
+					foot.x, foot.z, foot.y + height)
+				print("FOOT-QUERY %s index=%d near=%.3f floor=%s surface=%s source=%s placement=%s group=%s" % [
+					label, index, foot.y + height, str(probe.get("floor")),
+					str(probe.get("surface")), str(probe.get("support_source")),
+					str(probe.get("support_wmo_placement")),
+					str(probe.get("support_wmo_group"))])
+		var measurement := {
+			"pelvis_to_foot_yards": pelvis.distance_to(foot),
+			"pelvis_to_foot_bind_yards": pelvis_rest.distance_to(foot_rest),
+			"foot_sole_y": foot.y - offset,
+			"sampled_surface_y": sample.y - offset if not is_nan(sample.y) else NAN,
+			"gap_yards": foot.y - sample.y if not is_nan(sample.y) else NAN,
+			"gap_pixels": NAN,
+		}
+		if not is_nan(sample.y):
+			var support: Dictionary = client.preview_probe_surface(
+				sample.x, sample.z, sample.y + 0.5)
+			print("FOOT-SUPPORT %s index=%d floor=%s surface=%s source=%s placement=%s group=%s" % [
+				label, index, str(support.get("floor")), str(support.get("surface")),
+				str(support.get("support_source")),
+				str(support.get("support_wmo_placement")),
+				str(support.get("support_wmo_group"))])
+			if camera != null:
+				var sole_pixel := camera.unproject_position(
+					Vector3(sample.x, float(measurement.foot_sole_y), sample.z))
+				var surface_pixel := camera.unproject_position(
+					Vector3(sample.x, float(measurement.sampled_surface_y), sample.z))
+				measurement.gap_pixels = absf(sole_pixel.y - surface_pixel.y)
+		feet.append(measurement)
+		print("FOOT-SENSOR %s index=%d bone=%d point=%s sole_y=%.3f surface_y=%.3f gap_yards=%.3f gap_pixels=%.1f pelvis_to_foot=%.3f bind=%.3f" % [
+			label, index, foot_bone, sample,
+			float(measurement.foot_sole_y), float(measurement.sampled_surface_y),
+			float(measurement.gap_yards), float(measurement.gap_pixels),
+			float(measurement.pelvis_to_foot_yards),
+			float(measurement.pelvis_to_foot_bind_yards)])
+	print("BODY-SENSOR %s pelvis=%d parent=%d head=%d parent=%d pelvis_is_head_ancestor=%s pelvis_local_y=%.3f/%.3f head_local_y=%.3f/%.3f pelvis_to_head=%.3f bind=%.3f delta=%.3f root_offset=%.3f" % [
+		label, pelvis_bone, skeleton.get_bone_parent(pelvis_bone), head_bone,
+		skeleton.get_bone_parent(head_bone), head_ancestors.has(pelvis_bone),
+		pelvis_local.y, pelvis_rest_local.y, head_local.y, head_rest_local.y,
+		torso_length, torso_bind_length, torso_length - torso_bind_length,
+		float(state.root_offset)])
+	return {
+		"pelvis_to_head_yards": torso_length,
+		"pelvis_to_head_bind_yards": torso_bind_length,
+		"feet": feet,
+	}
+
+func assert_stair_pose_matches_flat(
+	stair: Dictionary, flat: Dictionary, view: String
+) -> bool:
+	var torso_delta := absf(
+		float(stair.pelvis_to_head_yards) - float(flat.pelvis_to_head_yards))
+	var torso_bind_delta := absf(
+		float(stair.pelvis_to_head_yards) - float(stair.pelvis_to_head_bind_yards))
+	if is_nan(torso_delta) or is_nan(torso_bind_delta) \
+		or torso_delta > MAX_STAIR_TORSO_DELTA_YARDS \
+		or torso_bind_delta > MAX_STAIR_TORSO_DELTA_YARDS:
+		fail("%s stair torso differs from flat or bind pose: %.3f/%.3f yd" % [
+			view, torso_delta, torso_bind_delta])
+		return false
+	for index in 2:
+		var foot: Dictionary = stair.feet[index]
+		var gap := float(foot.gap_yards)
+		if is_nan(gap) or absf(gap) > MAX_STAIR_FOOT_GAP_YARDS:
+			fail("%s stair foot %d misses its sampled surface by %.3f yd" % [view, index, gap])
+			return false
+		var leg_delta := absf(
+			float(foot.pelvis_to_foot_yards) - float(flat.feet[index].pelvis_to_foot_yards))
+		if is_nan(leg_delta) or leg_delta > MAX_STAIR_LEG_DELTA_YARDS:
+			fail("%s stair leg %d differs from flat by %.3f yd" % [view, index, leg_delta])
+			return false
+	print("STAIR-ACCEPT %s torso_delta=%.3f bind_delta=%.3f" % [
+		view, torso_delta, torso_bind_delta])
+	return true
+
+func bone_ancestors(skeleton: Skeleton3D, bone: int) -> Array[int]:
+	var ancestors: Array[int] = []
+	var current := bone
+	while current >= 0:
+		ancestors.append(current)
+		current = skeleton.get_bone_parent(current)
+	return ancestors
+
+func world_bone_position(skeleton: Skeleton3D, bone: int, bind_pose: bool) -> Vector3:
+	var pose: Transform3D = skeleton.get_bone_global_rest(bone) if bind_pose \
+		else skeleton.get_bone_global_pose(bone)
+	return skeleton.global_transform * pose.origin
+
 func assert_safe_foot_state(state: Dictionary, label: String) -> bool:
 	if not state.has_rig:
 		fail(label + ": FDID 1630447 has no detected leg rig")
@@ -307,7 +516,7 @@ func assert_safe_foot_state(state: Dictionary, label: String) -> bool:
 		if delta > MAX_TARGET_DELTA + 0.01:
 			fail(label + ": foot target is more than one step away: " + JSON.stringify(state))
 			return false
-	if absf(float(state.root_offset)) > MAX_PELVIS_OFFSET + 0.01:
+	if absf(float(state.root_offset)) > MAX_ROOT_OFFSET + 0.01:
 		fail(label + ": pelvis offset exceeds half a yard: " + JSON.stringify(state))
 		return false
 	print("FOOTIK-" + label + " " + JSON.stringify(state))

@@ -18,7 +18,7 @@ use ui_toolkit::screen::SharedContext;
 use Point::*;
 
 use crate::main_action_bar_component::{BAR_BOTTOM, BUTTON_PADDING, BUTTON_SIZE};
-use crate::minimap::FOREVER_CLUSTER_SIZE;
+use crate::minimap::{FOREVER_CLUSTER_SIZE, MINIMAP_INFO_BAR_GAP, MINIMAP_INFO_BAR_HEIGHT};
 use crate::ui::screens::inworld_unit_frames_component::{
     PET_FRAME_H, PET_FRAME_W, SMALL_FRAME_GAP, TOT_H, TOT_W, UNIT_FRAME_H, UNIT_FRAME_W,
 };
@@ -347,13 +347,12 @@ const FOREVER_ACTION_BAR_3: ActionBarLayout = forever_bar(
 /// being the visible line of the 300-wide header art. The frame here is the cluster border.
 pub const FOREVER_TRACKER_SCALE: f32 = FOREVER_CLUSTER_SIZE / 288.0;
 
-/// Screen units between the minimap's bottom and the tracker's header art: FlareUI's
-/// minimap `FRAME_PAD` (Modules/Minimap.lua:33), the cluster's own border-to-map inset.
-const FOREVER_TRACKER_GAP: f32 = 8.0;
+/// Footer height and two gaps keep the tracker header below the Forever info bar.
+const FOREVER_TRACKER_GAP: f32 = MINIMAP_INFO_BAR_HEIGHT + 2.0 * MINIMAP_INFO_BAR_GAP;
 
 /// User choice (PLAN.md), not FlareUI, which keeps Mainline's TOPRIGHT (-110, -275):
-/// the tracker sits directly under the minimap, its header line spanning the minimap's
-/// width. Offsets are in tracker units because `SetScale` scales them too.
+/// the tracker sits directly under the minimap info bar, its header line spanning the
+/// minimap's width. Offsets are in tracker units because `SetScale` scales them too.
 const fn forever_tracker_anchor(minimap: HudAnchor) -> HudAnchor {
     let (art_left, art_top, art_width, _) = HEADER_ART;
     let line_right_past_frame = art_left + art_width - HEADER_LINE_FADE - TRACKER_W;
@@ -366,10 +365,22 @@ const fn forever_tracker_anchor(minimap: HudAnchor) -> HudAnchor {
     )
 }
 
-/// Chat messages: Mainline/EditModePresetLayouts.lua:490-503, Camelot constants:66.
-/// FlareUI Chat.lua:1515-1520 adds padding 10 and header 24; DamageMeter.lua:1150-1159
-/// matches that skin's size; meter placement follows the user's top-left choice.
-pub const FOREVER_CHAT_PANEL_SIZE: (f32, f32) = (450.0, 214.0);
+/// FlareUI DamageMeter.lua:1150-1159 sets this window to 450×214.
+pub const FOREVER_DAMAGE_METER_SIZE: (f32, f32) = (450.0, 214.0);
+
+/// Retail places Party at manager TOPRIGHT + (0,-7), resolving to UIParent (22,147)
+/// (`Mainline/EditModePresetLayouts.lua:274-295`; manager collapse at
+/// `Blizzard_CompactRaidFrameManager.lua:333-339`, size/initial anchor in its XML:112-115).
+/// DamageMeter is TOPLEFT at (0,0) (`Mainline/EditModePresetLayouts.lua:859-879`) and its
+/// primary window fills the 400×200 template (`DamageMeter.xml:3-14`, `DamageMeter.lua:311-319`).
+/// Forever's 450×214 panel conflicts with Retail's party y=147; keep the meter top-left and
+/// preserve Modern's 7-unit gap by moving only Forever's party below the larger panel.
+const FOREVER_PARTY: HudAnchor = anchor(
+    TopLeft,
+    TopLeft,
+    MODERN.party.x,
+    MODERN.party.y + MODERN.damage_meter_size.1 - FOREVER_DAMAGE_METER_SIZE.1,
+);
 
 /// Forever loads the shared Mainline preset file with Camelot constants
 /// (`Blizzard_EditMode.toc:9`); FlareUI/reference overrides chat and meter geometry.
@@ -404,10 +415,11 @@ pub const FOREVER: HudLayout = HudLayout {
         -FOREVER_MAIN_ACTION_BAR.size(FOREVER_ACTION_BUTTON_SCALE).0 / 2.0 + 30.0,
         forever_bar_top(&FOREVER_ACTION_BAR_3) + 4.0,
     ),
-    // User choice 2026-10-05: inherit Modern's top-left meter anchor, matching the
-    // inherited minimap's mirrored margins. Saved custom placements remain untouched.
+    // The compact party keeps the Retail x anchor; leave a 7-unit gap below the meter.
+    party: FOREVER_PARTY,
+    // User choice 2026-10-05: keep the top-left meter anchor. Saved placements are unchanged.
     damage_meter: MODERN.damage_meter,
-    damage_meter_size: FOREVER_CHAT_PANEL_SIZE,
+    damage_meter_size: FOREVER_DAMAGE_METER_SIZE,
     // User decision 2026-10-06: visible chat border touches the bottom-left corner.
     // The skin begins 24 right of the canvas and ends 28 above its bottom; its
     // tooltip-border line is 2 units inside that rectangle.

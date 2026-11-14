@@ -151,16 +151,26 @@ fn modern_non_zoom_cluster_retains_preskin_contract() {
     if std::env::var_os("PRINT_MODERN_TREES").is_some() {
         println!("<<<MODERN_TREES\n{trees}MODERN_TREES>>>");
     }
-    let without_zoom = |tree: &str| -> Vec<String> {
+    let original_cluster = |tree: &str| -> Vec<String> {
         tree.lines()
             .filter(|line| {
                 !line.contains("Some(\"MinimapZoomIn\")")
                     && !line.contains("Some(\"MinimapZoomOut\")")
+                    && !line.contains("Some(\"MinimapInfoBar")
             })
-            .map(str::to_owned)
+            .map(|line| {
+                if line.starts_with("Some(\"MinimapCluster\")") {
+                    line.replace("h=Fixed(261.0)", "h=Fixed(256.0)")
+                } else {
+                    line.to_owned()
+                }
+            })
             .collect()
     };
-    assert_eq!(without_zoom(&trees), without_zoom(fixture::MODERN_TREES));
+    assert_eq!(
+        original_cluster(&trees),
+        original_cluster(fixture::MODERN_TREES)
+    );
 }
 
 // ---- Forever ----
@@ -211,13 +221,14 @@ fn assert_rect(registry: &FrameRegistry, name: &str, expected: (f32, f32, f32, f
     assert!(close, "{name}: {actual:?} != {expected:?}");
 }
 
-/// FlareUI Modules/Minimap.lua:32-34,301-304: 244 map centred in a 260 cluster.
+/// FlareUI Modules/Minimap.lua:32-34,301-304: 244 map in the 260 cluster;
+/// the HUD mover frame extends below it to include the info bar.
 #[test]
-fn forever_cluster_is_a_square_244_map_in_a_260_cluster() {
+fn forever_cluster_keeps_its_square_map_and_includes_the_info_bar_in_its_mover() {
     let registry = build(ActiveSkin::Forever, busy_state());
     let cluster = frame(&registry, MINIMAP_CLUSTER);
     assert_eq!(cluster.width, Dimension::Fixed(260.0));
-    assert_eq!(cluster.height, Dimension::Fixed(260.0));
+    assert_eq!(cluster.height, Dimension::Fixed(280.0));
     assert_rect(&registry, MINIMAP_DISPLAY, (8.0, 30.0, 244.0, 222.0));
     let style = cluster_style(ActiveSkin::Forever);
     assert_eq!(style.mask, MapMask::Square);

@@ -11,8 +11,10 @@
 //!   `$CSL`/`$CSR`/`$CST` release event (wowdev.wiki/M2 Events), at once when the clip
 //!   has none, and flies attachment to attachment at `SpellMisc.Speed` yd/s (TrinityCore
 //!   `Spell.cpp`: `dist / m_spellInfo->Speed`).
-//! - A kit model sits on its M2 attachment (`None`: the unit's origin), offset and
-//!   scaled as authored, after its `StartDelay`. One-shot kits last their model clip;
+//! - A kit model sits on its M2 attachment (`None`: the unit's origin), offset and scaled
+//!   by the caster body's visible mesh height relative to the Human male reference height.
+//!   Detached area-trigger anchors without a caster body keep their authored or radius-fitted
+//!   scale. One-shot kits last their model clip;
 //!   held kits last until their end event.
 //! - Kit models and sounds load off the main thread (`SpellAssets`). One still loading
 //!   when its kit starts appears on arrival at the point of its timeline the kit has

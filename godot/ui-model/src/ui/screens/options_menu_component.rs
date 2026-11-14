@@ -8,7 +8,7 @@ use super::options_menu_sections;
 use crate::input_bindings::{BindingSection, InputAction};
 use crate::ui::anchor::FrameName;
 use crate::ui::strata::FrameStrata;
-use crate::ui::widgets::font_string::{FontColor, JustifyH};
+use crate::ui::widgets::font_string::JustifyH;
 use game_engine_core::ui_layout_data::{LayoutSettings, LayoutSkin, SYSTEM_PRESETS};
 
 #[path = "options_menu_header.rs"]
@@ -50,8 +50,17 @@ const OPTIONS_CONTENT_INSET_X: f32 = 15.0;
 const OPTIONS_CONTENT_INSET_TOP: f32 = 54.0;
 const OPTIONS_CONTENT_INSET_BOTTOM: f32 = 18.0;
 const OPTIONS_FOOTER_RIGHT_INSET: f32 = 16.0;
-const TAB_ROW_W: f32 = 175.0;
-const TAB_ROW_H: f32 = 20.0;
+pub(super) const TAB_ROW_W: f32 = 175.0;
+pub(super) const TAB_ROW_H: f32 = 20.0;
+pub(super) const TAB_ROW_GAP: f32 = 2.0;
+const OPTIONS_TAB_HEIGHT: f32 = 602.0;
+const TAB_LABEL_W: f32 = 139.0;
+const TAB_LABEL_LEFT: f32 = 36.0;
+const TAB_LABEL_TOP: f32 = -1.0;
+const TAB_ACTIVE_ATLAS: &str = "Options_List_Active";
+const TAB_HOVER_ATLAS: &str = "Options_List_Hover";
+const TAB_NORMAL_FONT: &str = "GameFontNormal";
+const TAB_HIGHLIGHT_FONT: &str = "GameFontHighlight";
 
 pub const ACTION_OPTIONS_APPLY: &str = "options_apply";
 pub const ACTION_OPTIONS_CLOSE: &str = "options_close";
@@ -410,14 +419,30 @@ fn build_body(
 fn build_tabs(model: &OptionsViewModel) -> Element {
     let categories = visible_options_categories(model);
     let count = categories.len();
-    let config = format!("{count},30,20,602");
+    let row_stride = TAB_ROW_H + TAB_ROW_GAP;
+    let visible_rows = (OPTIONS_TAB_HEIGHT / row_stride).floor() as usize;
+    let config = format!("{count},{visible_rows},{row_stride},{OPTIONS_TAB_HEIGHT}");
     let buttons: Element = categories
         .into_iter()
-        .flat_map(|category| tab_button(category, model.category == category))
+        .flat_map(|category| {
+            let name = format!("OptionsTab{}", category.key());
+            settings_category_button(
+                &name,
+                category.title(),
+                cat_action(category),
+                model.category == category,
+            )
+        })
         .collect();
-    rsx! { r#frame { name: OPTIONS_TAB_PANEL, width: OPTIONS_TAB_W, height: 602.0, scroll_list:config,
-        r#frame { name: OPTIONS_TAB_INNER, width: TAB_ROW_W, height: 602.0, layout: "flex-column", gap: 0.0, {buttons} }
+    rsx! { r#frame { name: OPTIONS_TAB_PANEL, width: OPTIONS_TAB_W, height: OPTIONS_TAB_HEIGHT, scroll_list:config,
+        r#frame { name: OPTIONS_TAB_INNER, width: TAB_ROW_W, height: OPTIONS_TAB_HEIGHT, layout: "flex-column", gap: TAB_ROW_GAP, {buttons} }
     } }
+}
+
+pub(super) fn category_list_rows_height(row_count: usize) -> f32 {
+    let rows = row_count as f32;
+    let gaps = row_count.saturating_sub(1) as f32;
+    rows * TAB_ROW_H + gaps * TAB_ROW_GAP
 }
 /// SettingsPanel category-set and Settings search apply to row text as well as headings.
 pub fn visible_options_categories(model: &OptionsViewModel) -> Vec<OptionsCategory> {
@@ -438,21 +463,34 @@ pub fn visible_options_categories(model: &OptionsViewModel) -> Vec<OptionsCatego
         .collect()
 }
 
-fn tab_button(category: OptionsCategory, selected: bool) -> Element {
-    let action = cat_action(category);
-    let name = DynName(format!("OptionsTab{}", category.key()));
-    let hide = !selected;
-    let background = ui_toolkit::atlas::get_region("Options_List_Active")
-        .expect("Settings category selected atlas");
-    rsx! { button { name: {&name}, width: TAB_ROW_W, height: TAB_ROW_H, onclick: action, button_default_skin: false,
-        texture { name: DynName(format!("{}Selected",name.0)), texture_atlas: "Options_List_Active", hidden: hide,
-            width: background.width, height: background.height, pos_type: "absolute", left: "50%", top: "50%", translate_x: "-50%", translate_y: "-50%", }
-        texture { name: DynName(format!("{}Hover",name.0)), texture_atlas: "Options_List_Hover", hidden: true,
-            width: background.width, height: background.height, pos_type: "absolute", left: "50%", top: "50%", translate_x: "-50%", translate_y: "-50%", }
-        fontstring { name: DynName(format!("{}Label",name.0)), text: category.title(), font_size: 12.0,
-            font_color: {if selected { FontColor::new(1.0,1.0,1.0,1.0) } else { FontColor::new(1.0,0.82,0.0,1.0) }},
-            width: 139.0, height: TAB_ROW_H, justify_h: JustifyH::Left,
-            pos_type: "absolute", left: 36.0, top: -1.0, frame_level: 100.0, }
+pub(super) fn settings_category_button(
+    button_name: &str,
+    label: &str,
+    action: String,
+    selected: bool,
+) -> Element {
+    let state_name = button_name.strip_suffix("Button").unwrap_or(button_name);
+    let hide_selected = !selected;
+    let font_object = if selected {
+        TAB_HIGHLIGHT_FONT
+    } else {
+        TAB_NORMAL_FONT
+    };
+    let active_art =
+        ui_toolkit::atlas::get_region(TAB_ACTIVE_ATLAS).expect("Settings category active atlas");
+    let hover_art =
+        ui_toolkit::atlas::get_region(TAB_HOVER_ATLAS).expect("Settings category hover atlas");
+    rsx! { button { name: {DynName(button_name.to_owned())}, width: TAB_ROW_W, height: TAB_ROW_H,
+        onclick: action, button_default_skin: false,
+        texture { name: DynName(format!("{state_name}Selected")), texture_atlas: TAB_ACTIVE_ATLAS,
+            hidden: hide_selected, width: active_art.width, height: active_art.height,
+            pos_type: "absolute", left: "50%", top: "50%", translate_x: "-50%", translate_y: "-50%", }
+        texture { name: DynName(format!("{state_name}Hover")), texture_atlas: TAB_HOVER_ATLAS,
+            hidden: true, width: hover_art.width, height: hover_art.height,
+            pos_type: "absolute", left: "50%", top: "50%", translate_x: "-50%", translate_y: "-50%", }
+        fontstring { name: DynName(format!("{state_name}Label")), text: label, font_object,
+            width: TAB_LABEL_W, height: TAB_ROW_H, justify_h: JustifyH::Left,
+            pos_type: "absolute", left: TAB_LABEL_LEFT, top: TAB_LABEL_TOP, frame_level: 100.0, }
     } }
 }
 fn settings_chrome() -> Element {
@@ -753,30 +791,99 @@ fn small_button(name: &str, text: &str, action: &str, width: f32, hidden: bool) 
     }
 }
 
+fn category_state_name(button_name: &str) -> Option<String> {
+    if button_name.starts_with("OptionsTab") {
+        return Some(button_name.to_owned());
+    }
+    let section = button_name
+        .strip_prefix("KeybindingSection")?
+        .strip_suffix("Button")?;
+    Some(format!("KeybindingSection{section}"))
+}
+
+fn set_category_label_color(
+    registry: &mut ui_toolkit::registry::FrameRegistry,
+    state_name: &str,
+    color: [f32; 4],
+) {
+    use ui_toolkit::frame::WidgetData;
+    let Some(label_id) = registry.get_by_name(&format!("{state_name}Label")) else {
+        return;
+    };
+    let current_color = registry.get(label_id).and_then(|frame| {
+        let Some(WidgetData::FontString(label)) = frame.widget_data.as_ref() else {
+            return None;
+        };
+        Some(label.color)
+    });
+    if current_color == Some(color) {
+        return;
+    }
+    let Some(frame) = registry.get_mut(label_id) else {
+        return;
+    };
+    if let Some(WidgetData::FontString(label)) = frame.widget_data.as_mut() {
+        label.color = color;
+    }
+}
+
 pub fn sync_options_art(registry: &mut ui_toolkit::registry::FrameRegistry) {
-    use ui_toolkit::{frame::WidgetData, widgets::button::ButtonState};
+    sync_category_button_art(registry);
+    sync_keybinding_button_art(registry);
+}
+
+fn sync_category_button_art(registry: &mut ui_toolkit::registry::FrameRegistry) {
+    use ui_toolkit::frame::WidgetData;
+    let normal_color = ui_toolkit::font_object::resolve_font_object(TAB_NORMAL_FONT).color;
+    let highlight_color = ui_toolkit::font_object::resolve_font_object(TAB_HIGHLIGHT_FONT).color;
     let categories: Vec<_> = registry
         .frames_iter()
         .filter_map(|frame| {
-            let name = frame.name.as_deref()?;
-            if !name.starts_with("OptionsTab") {
-                return None;
-            }
+            let button_name = frame.name.as_deref()?;
+            let state_name = category_state_name(button_name)?;
             let Some(WidgetData::Button(button)) = frame.widget_data.as_ref() else {
                 return None;
             };
-            Some((name.to_owned(), button.hovered))
+            Some((state_name, button.hovered))
         })
         .collect();
-    for (name, hovered) in categories {
-        let selected = registry
-            .get_by_name(&format!("{name}Selected"))
-            .and_then(|id| registry.get(id))
-            .is_some_and(|frame| !frame.hidden);
-        if let Some(id) = registry.get_by_name(&format!("{name}Hover")) {
-            registry.set_hidden(id, !hovered || selected);
+    for (state_name, hovered) in categories {
+        sync_category_button_state(
+            registry,
+            &state_name,
+            hovered,
+            normal_color,
+            highlight_color,
+        );
+    }
+}
+
+fn sync_category_button_state(
+    registry: &mut ui_toolkit::registry::FrameRegistry,
+    state_name: &str,
+    hovered: bool,
+    normal_color: [f32; 4],
+    highlight_color: [f32; 4],
+) {
+    let selected = registry
+        .get_by_name(&format!("{state_name}Selected"))
+        .and_then(|id| registry.get(id))
+        .is_some_and(|frame| !frame.hidden);
+    for (suffix, visible) in [("Selected", selected), ("Hover", hovered && !selected)] {
+        if let Some(id) = registry.get_by_name(&format!("{state_name}{suffix}")) {
+            registry.set_hidden(id, !visible);
         }
     }
+    let color = if selected || hovered {
+        highlight_color
+    } else {
+        normal_color
+    };
+    set_category_label_color(registry, state_name, color);
+}
+
+fn sync_keybinding_button_art(registry: &mut ui_toolkit::registry::FrameRegistry) {
+    use ui_toolkit::{frame::WidgetData, widgets::button::ButtonState};
     let bindings: Vec<_> = registry
         .frames_iter()
         .filter_map(|frame| {

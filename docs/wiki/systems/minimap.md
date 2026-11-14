@@ -41,6 +41,16 @@ The host keeps the set of NPCs it has queried. It sends one `QuestGiverStatusQue
 
 [Quest map objectives](quest-map-objectives.md) owns client-local/server POI geometry, blue fill and selected rim art, numbered icons, super-tracking and completion updates. Its proof ledger includes both-skin private real-quest minimap captures.
 
+## Equipment and network info footer
+
+VERIFIED by `godot/ui-model/tests/minimap_info_bar.rs`, `godot/network/src/link_rtt_tests.rs` and `godot/rust/src/ui/hud_layout_tests.rs`: the footer displays the lowest valid equipped-item durability percentage, total free bag slots, engine FPS and measured Lightyear RTT. The host samples once per second and writes the text frame only when the formatted row changes; unavailable FPS/RTT render `--`. Labels use the active `GlobalStrings` table (`HUD_EDIT_MODE_DURABILITY_FRAME_LABEL`, `HUD_EDIT_MODE_BAGS_LABEL`, `SETTINGS_FMT_FPS`, `MILLISECONDS_ABBR`).
+
+The footer's client-chosen colours are durability blue at 80–100%, yellow at 30–79%, red below 30%; bag count pink above zero and red at zero; FPS green at 60+, yellow at 30–59 and red below 30; RTT green through 100 ms, yellow through 200 ms and red above 200 ms. These thresholds are not claims of Retail colour parity.
+
+The footer is a child of `MinimapCluster`, and the HUD mover bounds include it without changing the map dimensions or top-right anchor. Forever's tracker now sits below the footer with its width and right alignment retained; the map display, footer, tracker header and frame do not overlap at 1366×768 or 1920×1080. This tracker adjustment was explicitly authorized on 2026-11-13. Modern retains its original tracker geometry.
+
+Sources: `godot/ui-model/src/minimap_info_bar.rs` (formatting, thresholds, cadence), `godot/rust/src/minimap.rs` (engine FPS and host update), and `godot/network/src/lib.rs` (`Link.stats.rtt`).
+
 ## Member, target and service tracking blips
 
 `godot/ui-model/src/minimap_units.rs` projects the account's `GroupState.live` positions, not replica-interest positions, so out-of-interest online members still have direction arrows. Roster class selects the shared class palette; character ID names the member frame. The target instead requires a current replicated `Position`. Separate prefixes allow its overlay to coexist with the same member's dot. Modern clamps along a circle; Forever clamps along its usable square, below the opaque header. Registry rotation is counter-clockwise; north-pointing group art uses `-atan2(right, -down)` before the Godot projection negates it.
@@ -51,11 +61,13 @@ The host keeps the set of NPCs it has queried. It sends one `QuestGiverStatusQue
 
 - [Minimap contract](../../specs/minimap.md) — cached FrameXML and pinned DB2 art references, behavioral tests and private live proof.
 - `godot/{rust,ui-model}/src/minimap.rs`, `godot/ui-model/src/{minimap_units,minimap_tracking}.rs` — host projection, rendering and local selection.
+- [Minimap info footer](../../specs/minimap.md#minimap-information-footer-2026-11-13) — localized inventory, FPS and measured-RTT row; [HUD mover contract](../../specs/hud-edit-mode.md#minimap-footer-integration-2026-11-13) owns the Forever tracker no-overlap adjustment.
 - `shared-protocol/src/protocol/{group_messages,interaction_messages,tooltip_messages}.rs` — group positions, service flags and query-only creature type.
 
 ## See Also
 
 - [[calendar-panel]] — Forever-only date-button entry point and native CalendarFrame.
+- [[native-hud-edit-mode]] — The minimap info footer follows the movable MinimapCluster, and the Forever tracker clears it.
 
 ## Gotchas
 

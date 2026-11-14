@@ -2796,6 +2796,14 @@ impl GameClient {
 
     fn show_session_feedback(&mut self) -> Result<(), String> {
         let status = self.account.session.feedback.clone().unwrap_or_default();
+        let reconnecting_in_world = self.account.session.screen == SessionScreen::InWorld
+            && self.account.session.reconnect_phase
+                != game_engine_session::ReconnectPhase::Inactive;
+        if reconnecting_in_world && !status.is_empty() {
+            self.show_disconnected_popup(&status);
+            return Ok(());
+        }
+        self.hide_disconnected_popup();
         self.update_login_status(
             &status,
             false,
@@ -3095,9 +3103,13 @@ impl GameClient {
             .select_local_player(self.account.session.selected_character_name.as_deref());
         self.world
             .update_visibility(&self.replica, self.world_minutes);
-        self.account
+        if self
+            .account
             .session
-            .finish_reconnect(self.world.local_player_node().is_some());
+            .finish_reconnect(self.world.local_player_node().is_some())
+        {
+            self.hide_disconnected_popup();
+        }
         Ok(())
     }
 
