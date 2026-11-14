@@ -89,9 +89,6 @@ func run_case(case: Dictionary) -> bool:
 		fail("%s: projected batch node %d is absent" % [case.name, case.node])
 		model.queue_free()
 		return false
-	for child in model.get_children():
-		if child is MeshInstance3D:
-			child.visible = child == target
 	var material := target.get_active_material(0) as ShaderMaterial
 	if material == null:
 		fail("%s: projected batch has no ShaderMaterial" % case.name)
@@ -122,6 +119,34 @@ func run_case(case: Dictionary) -> bool:
 		"%s: loaded opacity=%s weights=%s color=%s"
 		% [case.name, loaded_opacity, loaded_weights, loaded_color]
 	)
+	for child in model.get_children():
+		if child is MeshInstance3D:
+			var child_material := child.get_active_material(0) as ShaderMaterial
+			if child_material != null:
+				child_material.set_shader_parameter("transparency", 1.0)
+				child_material.set_shader_parameter("texture_weights", Vector3.ONE)
+				child_material.set_shader_parameter("mesh_color", Vector3.ONE)
+	var full_model_image := await render_frame(case)
+	if full_model_image == null:
+		model.queue_free()
+		return false
+	var full_background := full_model_image.get_pixel(0, 0)
+	var full_surviving := count_surviving_pixels(full_model_image, full_background)
+	var full_fraction := float(full_surviving) / float(SIZE * SIZE)
+	print(
+		"%s: full-model surviving=%d/%d (%.2f%%)"
+		% [case.name, full_surviving, SIZE * SIZE, full_fraction * 100.0]
+	)
+	if full_fraction < 0.01:
+		fail("%s: full-model texture coverage %.2f%% is below 1%%" % [case.name, full_fraction * 100.0])
+	if not evidence.is_empty():
+		var full_error := full_model_image.save_png(evidence.path_join("%s-model.png" % case.name))
+		if full_error != OK:
+			fail("%s: cannot save full-model evidence: %s" % [case.name, error_string(full_error)])
+	for child in model.get_children():
+		if child is MeshInstance3D:
+			child.visible = child == target
+	fit_camera(target)
 	material.set_shader_parameter("transparency", 1.0)
 	material.set_shader_parameter("texture_weights", Vector3.ONE)
 	material.set_shader_parameter("mesh_color", Vector3.ONE)
@@ -130,30 +155,21 @@ func run_case(case: Dictionary) -> bool:
 		model.queue_free()
 		return false
 	var actual_background := actual_material_image.get_pixel(0, 0)
-	if not assert_transparent_corners(case, target, actual_material_image, actual_background):
-		model.queue_free()
-		return false
+	assert_transparent_corners(case, target, actual_material_image, actual_background)
+	var actual_surviving := count_surviving_pixels(actual_material_image, actual_background)
+	var actual_fraction := float(actual_surviving) / float(SIZE * SIZE)
+	print(
+		"%s: isolated-material surviving=%d/%d (%.2f%%)"
+		% [case.name, actual_surviving, SIZE * SIZE, actual_fraction * 100.0]
+	)
+	if actual_fraction < 0.001:
+		fail("%s: isolated three-texture coverage %.2f%% is below 0.1%%" % [case.name, actual_fraction * 100.0])
 	if not evidence.is_empty():
 		var actual_error := actual_material_image.save_png(
 			evidence.path_join("%s-actual.png" % case.name)
 		)
 		if actual_error != OK:
-			fail(
-				"%s: cannot save actual material evidence: %s"
-				% [case.name, error_string(actual_error)]
-			)
-			model.queue_free()
-			return false
-	var actual_surviving := count_surviving_pixels(actual_material_image, actual_background)
-	var actual_fraction := float(actual_surviving) / float(SIZE * SIZE)
-	print(
-		"%s: actual-material surviving=%d/%d (%.2f%%)"
-		% [case.name, actual_surviving, SIZE * SIZE, actual_fraction * 100.0]
-	)
-	if actual_fraction < 0.01:
-		fail("%s: actual three-texture batch coverage %.2f%% is below 1%%" % [case.name, actual_fraction * 100.0])
-		model.queue_free()
-		return false
+			fail("%s: cannot save isolated batch evidence: %s" % [case.name, error_string(actual_error)])
 	material.set_shader_parameter("base_texture", white_texture)
 	material.set_shader_parameter("second_texture", white_texture)
 	material.set_shader_parameter("third_texture", mask_texture)

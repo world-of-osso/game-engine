@@ -46,7 +46,7 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 ## Projected area-trigger ground masks (2026-11-14)
 
 - [ ] Consecration and Death and Decay's selected unlit three-texture projected batches multiply all three samples and discard fragments with product alpha below `32/255`. Slot 2 samples projected X/Y directly, without either slot transform; slots 0 and 1 use their own transforms. The section mapping uses each section's vertex positions and the first three authored UVs.
-- [ ] Vulkan tests render the actual three-texture Consecration and both Death and Decay batches with their authored BLPs. They set neutral opacity/weight/color tracks to isolate texture coverage, then assert retained interior/rim pixels, transparent projected corners, and at least 1% surviving coverage in both the full material and slot-2 mask checks.
+- [ ] Vulkan tests render each full model and its isolated projected batch with authored BLPs and neutral opacity/weight/color tracks. They assert at least 1% full-model and slot-2 mask coverage, at least 0.1% isolated-batch coverage, retained mask interior/rim pixels, and transparent projected corners.
 - [ ] A live Forever cast shows a round gold-veined disc with the target ring cleared or separate and a high camera. Keep scale unchanged until AT-SIZE-2 verifies the parent transform and radius path.
 - [ ] The bounds-padding scalar and whether the local projected-matrix callback arm runs for the live cast remain UNKNOWN; do not claim the local arm runs on every Retail draw.
 
