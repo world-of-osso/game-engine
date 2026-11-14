@@ -296,3 +296,7 @@ VERIFIED, IMAGE: The 0.5 s before/after crops show the translucent bubble around
 VERIFIED, PIXELS: Eight 720×640 crops were enlarged to 2160×1920 with nearest-neighbour filtering; every output pixel matches its source pixel's 3×3 block. The diff report uses a `0.02` channel threshold and includes animation/background changes, not a spell-only mask.
 
 UNVERIFIED, FOREVER: The Forever Divine Shield spell chain remains unverified because the required local table sections are encrypted. Evidence: `/syncthing/AgentShared/2026-11-13/divine-shield/`. See [[spell-visuals]].
+
+## Disconnect dialog art timing — 2026-11-13
+
+VERIFIED, LIVE: the suspected missing redraw is not present. All 16 live `RegistryUi` hosts report `is_processing() == true`, and the popup's frames redraw one frame after projection (`DIAG_WAITING` at frame 2032, `DIAG_REDRAW` at 2033, from temporary instrumentation that was reverted). The first capture landed in that bare frame. A new behavioural test, `godot/tests/ui_arrival_redraw.gd`, draws a late texture in 2 ms and fails with processing off. The capture now waits for the art. The after capture is `/syncthing/AgentShared/2026-11-13/disconnect/haiku-after-frame-3x.png`. See [[inworld-disconnect-reconnect]].
