@@ -48,7 +48,8 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 - [x] Consecration batch 0 uses weight track 0 for mesh opacity; the near-0.4 track is not that opacity input. Signed colour-alpha and texture-weight keys use the 1/32767 scale. Material blend 7 maps to GX blend 13; sampler flag 4 gives transparent BORDER on slots 0 and 2, and flag 3 wraps slot 1. Fixed-function state is still conditional on the Retail pass.
 - [x] Behavioral tests cover the selected full weight track, animated colour alpha, transparent BORDER sampling, projected texture transforms, and round slot-2 masks with transparent corners. These local Vulkan tests are not live shape acceptance.
 - [ ] A live Forever top-down capture shows a round, mostly filled gold-veined disc at Retail scale, with the target cleared. Repeat the check for Death and Decay.
-- [ ] The live pixel permutation and complete colour/fog output remain UNKNOWN. The supplied permutation 7 uses product alpha as a discard input, not as its base output alpha; do not treat the diagnostic output as final logic. Projected-Z upload and AreaTrigger shape/curve behavior also remain UNKNOWN.
+- [x] VERIFIED (Retail 12.1.5.70688 selection tables and supplied DX50 work copy; historical asset build UNKNOWN): the 16-bit pixel request value selects that directory index in bundle 2977230. Entries 2, 3, 6 and 7 contain 0, 1, 0 and 1 three-alpha discard instructions. Do not deduplicate entries by shared program body.
+- [ ] UNKNOWN (Retail 12.1.5.70688 default draw and static acceptance): the default batch-0 pixel position, complete colour/fog output and volume producer remain unresolved. Entry 7 uses product alpha as a discard input, not as its base output alpha; do not apply its discard or output-alpha behavior to the other entries. Keep diagnostic output unpromoted. Projected-Z upload and AreaTrigger shape/curve behavior also remain UNKNOWN.
 
 ## Owner attachment ordering (2026-10-10)
 
