@@ -292,10 +292,13 @@ void fragment() {
 			// AT-DRAW-4 verifies Consecration batch 0 (flags 132, blend 7) selects
 			// bundle 2977230 entry 2 on the feature-level-11+ route; that program has no discard.
 			// Keep this production path free of a three-alpha cutoff. DnD selection and the
-			// colour/fog/volume equation remain diagnostic.
+			// fog/volume terms remain underived.
+			// AT-DRAW-2 §4 (this family's permutation 7): RGB is 4P L with P = T0 T1 T2, and the
+			// unlit vertex program's L is half the uploaded colour, so 4P L = 2P meshColor. The
+			// entry-2 output alpha is not derived; coverage takes the same 4P scaling (port choice).
 			vec4 product = tex * tex2 * tex3;
-			diffuse = mesh.rgb * product.rgb;
-			discard_alpha = product.a;
+			diffuse = 2.0 * product.rgb * mesh.rgb;
+			discard_alpha = 4.0 * product.a;
 			can_discard = false;
 			break;
 		}
@@ -315,12 +318,15 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	// ALPHA starts at the instance's fade, 1 - GeometryInstance3D.transparency: the retail
 	// scenery distance fade of a placement, without a per-placement material write.
-	ALPHA *= color.a;
 	// GxBlend_BlendAdd (13) blends ONE / ONE_MINUS_SRC_ALPHA, like the ribbon shader: without
 	// premultiplying here a texel whose alpha is 0 still adds its full colour, which fills a
-	// billboard's soft corners and draws a hard-edged square. The opaque variants replace both
-	// lines: any ALPHA reference moves a material into Godot's transparent pass.
-	premultiplied = gx_blend == 13 ? ALPHA : 1.0;
+	// billboard's soft corners and draws a hard-edged square. A projected ground batch
+	// premultiplies by its draw alpha h only, never by the texture product (AT-DRAW-2 §4).
+	// The opaque variants replace the ALPHA lines: any ALPHA reference moves a material into
+	// Godot's transparent pass.
+	float premultiply_alpha = projected_ground_batch ? mesh.a : color.a;
+	premultiplied = gx_blend == 13 ? ALPHA * premultiply_alpha : 1.0;
+	ALPHA *= color.a;
 	authored_color = color.rgb;
 	authored_specular = specular * mesh.rgb;
 	camera_position = CAMERA_POSITION_WORLD;

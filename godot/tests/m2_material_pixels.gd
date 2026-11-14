@@ -40,7 +40,8 @@ func radial_mask() -> ImageTexture:
 		for x in MASK_SIZE:
 			var offset := Vector2((x + 0.5) / MASK_SIZE, (y + 0.5) / MASK_SIZE) - Vector2(0.5, 0.5)
 			var alpha := 1.0 if offset.length_squared() <= MASK_RADIUS_SQUARED else 0.0
-			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+			# Like mask 1248079, whose colour is black wherever its alpha is zero.
+			image.set_pixel(x, y, Color(alpha, alpha, alpha, alpha))
 	return ImageTexture.create_from_image(image)
 
 func projected_quad_mesh() -> ArrayMesh:
@@ -207,26 +208,40 @@ func assert_projected_ground_mask() -> bool:
 	if not await assert_pixel_at("projected slot 2 ignores slot 1 transform", SIZE / 2, SIZE / 2, Color.WHITE):
 		return false
 	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
-	material.set_shader_parameter("base_texture", stripe(Color.RED, Color.GREEN))
+	# Stripes below half intensity stay unsaturated under the 2P colour gain.
+	var dim_red := Color(0.4, 0.0, 0.0)
+	var dim_green := Color(0.0, 0.4, 0.0)
+	material.set_shader_parameter("base_texture", stripe(dim_red, dim_green))
 	material.set_shader_parameter("texture_matrix_1", offset_matrix(Vector2(0.25, 0.0)))
 	material.set_shader_parameter("third_texture", texture_color(Color.WHITE))
-	if not await assert_pixel("projected slot 0 uses its transform", Color.GREEN):
+	if not await assert_pixel("projected slot 0 uses its transform", Color(0.0, 0.8, 0.0)):
 		return false
 	material.set_shader_parameter("base_texture", texture_color(Color.WHITE))
-	material.set_shader_parameter("second_texture", stripe(Color.RED, Color.GREEN))
+	material.set_shader_parameter("second_texture", stripe(dim_red, dim_green))
 	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
 	material.set_shader_parameter("texture_matrix_2", offset_matrix(Vector2(0.25, 0.0)))
-	if not await assert_pixel("projected slot 1 uses its transform", Color.GREEN):
+	if not await assert_pixel("projected slot 1 uses its transform", Color(0.0, 0.8, 0.0)):
 		return false
 	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
 	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
 	material.set_shader_parameter("third_texture", radial_mask())
-	material.set_shader_parameter("base_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
+	# AT-DRAW-2 §4: RGB is 4P times the unlit vertex colour (half the mesh colour), premultiplied
+	# by the draw alpha h only. P = 0.5 * 1.0 * 0.6 = 0.3 with alpha 0.125, so RGB is 0.6 and the
+	# coverage 4 * 0.125. This raw shader keeps Godot's blend_mix, which multiplies by that
+	# coverage once more; premultiplying by the product alpha as well would give 0.6 * 0.125^2.
+	material.set_shader_parameter("base_texture", texture_color(Color(0.5, 0.5, 0.5, 0.5)))
 	material.set_shader_parameter("second_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
-	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
+	material.set_shader_parameter("third_texture", texture_color(Color(0.6, 0.6, 0.6, 0.5)))
 	if not await assert_pixel(
-		"projected product alpha below the former cutoff remains visible",
-		over_black(Color.WHITE, 0.015625)
+		"projected colour is 2P times the mesh colour, not dimmed by texture alpha",
+		over_black(Color(0.6, 0.6, 0.6), 0.5)
+	):
+		return false
+	# h = 0.5 premultiplies RGB and scales the coverage to 0.25.
+	material.set_shader_parameter("transparency", 0.5)
+	if not await assert_pixel(
+		"projected colour is premultiplied by the draw alpha",
+		over_black(Color(0.6, 0.6, 0.6), 0.125)
 	):
 		return false
 	material.set_shader_parameter("transparency", 0.0)
@@ -242,7 +257,7 @@ func assert_projected_ground_mask() -> bool:
 	material.set_shader_parameter("projected_ground_batch", false)
 	material.set_shader_parameter("projected_uv_row_1", Vector4.ZERO)
 	material.set_shader_parameter("projected_uv_row_2", Vector4.ZERO)
-	print("PASS: projected ground mask keeps transparent corners and sub-threshold alpha")
+	print("PASS: projected ground mask keeps transparent corners and draw-alpha premultiplication")
 	return true
 
 func run_cases() -> void:

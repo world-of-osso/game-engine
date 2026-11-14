@@ -852,7 +852,7 @@ fn replace_alpha(variant: &str, alpha: &str) -> Result<String, String> {
 
 /// An opaque combiner's alpha output and a premultiply that reads no ALPHA.
 fn replace_opaque_alpha(variant: &str, alpha: &str) -> Result<String, String> {
-    const PREMULTIPLIED: &str = "premultiplied = gx_blend == 13 ? ALPHA : 1.0;";
+    const PREMULTIPLIED: &str = "premultiplied = gx_blend == 13 ? ALPHA * premultiply_alpha : 1.0;";
     if variant.matches(PREMULTIPLIED).count() != 1 {
         return Err("Expected one M2 premultiply".into());
     }
