@@ -288,12 +288,12 @@ fn follower_group_finder_list_uses_retail_background_and_checkbox_art() {
         assert_eq!(paper.parent_id, Some(queue_id));
         assert_eq!(
             (
-                paper.position.left.value(),
-                paper.position.top.value(),
+                paper.position.left,
+                paper.position.top,
                 paper.width.value(),
                 paper.height.value(),
             ),
-            (6.0, 146.0, 512.0, 256.0)
+            (Val::Px(6.0), Val::Px(146.0), 512.0, 256.0)
         );
         assert_eq!(paper.draw_layer, ui_toolkit::strata::DrawLayer::Border);
         let Some(WidgetData::Texture(paper_texture)) = &paper.widget_data else {
@@ -324,12 +324,12 @@ fn follower_group_finder_list_uses_retail_background_and_checkbox_art() {
         let checkbox = registry.get(checkbox_id).unwrap();
         assert_eq!(
             (
-                checkbox.position.left.value(),
-                checkbox.position.top.value(),
+                checkbox.position.left,
+                checkbox.position.top,
                 checkbox.width.value(),
                 checkbox.height.value(),
             ),
-            (21.0, 0.0, 20.0, 20.0)
+            (Val::Px(21.0), Val::Px(0.0), 20.0, 20.0)
         );
         let Some(WidgetData::Button(checkbox_data)) = &checkbox.widget_data else {
             panic!("dungeon checkbox control")
