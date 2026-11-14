@@ -1044,10 +1044,18 @@ pub(crate) fn detect_leg_rig(model: &m2::Model) -> Option<game_engine_core::foot
         ],
     )?;
     let weighted_bones = skin_weighted_bones(model);
-    for leg in &mut rig.legs {
-        leg.sole_bone = nearest_weighted_foot_bone(&parents, &weighted_bones, leg.end, leg.lower);
-    }
+    attach_skin_weighted_sole_bones(&parents, &weighted_bones, &mut rig);
     Some(rig)
+}
+
+fn attach_skin_weighted_sole_bones(
+    parents: &[i16],
+    weighted_bones: &[bool],
+    rig: &mut game_engine_core::foot_ik::LegRig,
+) {
+    for leg in &mut rig.legs {
+        leg.sole_bone = nearest_weighted_foot_bone(parents, weighted_bones, leg.end, leg.lower);
+    }
 }
 
 fn skin_weighted_bones(model: &m2::Model) -> Vec<bool> {
