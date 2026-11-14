@@ -6,6 +6,7 @@ const NAME := "Reconnect Fixture"
 const DISCONNECTED_MESSAGE := "You have been disconnected from the server."
 const NETCODE_TIMEOUT_MS := 10000
 const DISCONNECT_DEADLINE_MS := NETCODE_TIMEOUT_MS + 1500
+const DIALOG_ART_WAIT_FRAMES := 120
 const WAIT_MS := 60000
 const CHARACTER_SELECT_TIMEOUT_MS := 60000
 
@@ -223,6 +224,16 @@ func capture_disconnect_dialog(client: Node) -> bool:
 		fail("Visual reconnect fixture requires an existing GODOT_TEST_SCREENSHOT_DIR")
 		return false
 	await RenderingServer.frame_post_draw
+	# The dialog's border and backdrop art arrives after the text is first projected: the frame
+	# that projects it is drawn bare, so wait until every part of both frames holds its art.
+	var art_frames := 0
+	while not dialog_art_drawn(client) and art_frames < DIALOG_ART_WAIT_FRAMES:
+		await process_frame
+		art_frames += 1
+	if not dialog_art_drawn(client):
+		fail("Disconnect dialog border/backdrop art not drawn after %d frames" % art_frames)
+		return false
+	await RenderingServer.frame_post_draw
 	var image: Image = root.get_texture().get_image()
 	if image.get_size() != Vector2i(1920, 1080):
 		fail("Disconnect dialog capture must be 1920x1080, got " + str(image.get_size()))
@@ -244,6 +255,26 @@ func capture_disconnect_dialog(client: Node) -> bool:
 		return false
 	print("DISCONNECT_DIALOG_CAPTURED full=" + full_path + " crop=" + crop_path + " bounds=" + str(bounds))
 	return true
+
+## Whether StaticPopup1Border and StaticPopup1Background are present and every texture part under them has art.
+func dialog_art_drawn(client: Node) -> bool:
+	for name in ["StaticPopup1Border", "StaticPopup1Background"]:
+		var frame := client.find_child(name, true, false)
+		if frame == null or texture_parts(frame) == 0 or untextured_parts(frame) > 0:
+			return false
+	return true
+
+func texture_parts(node: Node) -> int:
+	var count := 1 if node is TextureRect else 0
+	for child in node.get_children():
+		count += texture_parts(child)
+	return count
+
+func untextured_parts(node: Node) -> int:
+	var count := 1 if node is TextureRect and node.texture == null else 0
+	for child in node.get_children():
+		count += untextured_parts(child)
+	return count
 
 func wait_for_terrain_refresh(client: Node, timeout_ms: int) -> bool:
 	var deadline := Time.get_ticks_msec() + timeout_ms
