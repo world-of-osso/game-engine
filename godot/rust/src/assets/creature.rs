@@ -509,14 +509,21 @@ pub(crate) fn decode_unpublished_textures(
             .filter(|address| !published.contains(address))
             .collect()
     };
-    fresh.into_iter().map(decode_texture_file).collect()
+    let resolver = super::model_asset_resolver_for_asset_root(data_root)?;
+    fresh
+        .into_iter()
+        .map(|address| decode_texture_file(&resolver, address))
+        .collect()
 }
 
-fn decode_texture_file(address: TextureAddress) -> Result<(TextureAddress, blp::GpuImage), String> {
-    let file = super::dependent_asset_path(
-        &address.dir.join(format!("{}.blp", address.fdid)),
+fn decode_texture_file(
+    resolver: &CascListfileResolver,
+    address: TextureAddress,
+) -> Result<(TextureAddress, blp::GpuImage), String> {
+    let file = cache_required(
+        resolver,
         address.fdid,
-        "blp",
+        &address.dir.join(format!("{}.blp", address.fdid)),
     )?;
     let io = crate::profile::span(|| "phase.asset_io.blp".to_owned());
     let bytes = fs::read(&file)

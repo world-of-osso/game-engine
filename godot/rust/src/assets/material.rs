@@ -159,6 +159,7 @@ pub(crate) fn compile_pipeline(pipeline: Pipeline) -> Result<(), String> {
 
 /// The material of `batch`, which binds `binding`.
 pub(super) fn load_material(
+    resolver: &osso_asset_resolver::CascListfileResolver,
     tracks: &MaterialTracks,
     batch: &ResolvedBatch,
     binding: &BatchBinding,
@@ -197,11 +198,11 @@ pub(super) fn load_material(
         let texture = match (slot, replacement) {
             (_, Some(texture)) => Some(texture.clone()),
             (0, None) => fdid
-                .map(|fdid| base_texture(fdid, &batch.overlays, &texture_dir, missing))
+                .map(|fdid| base_texture(fdid, &batch.overlays, &texture_dir, resolver, missing))
                 .transpose()?
                 .flatten(),
             _ => fdid
-                .map(|fdid| shared_texture(fdid, &texture_dir, missing))
+                .map(|fdid| shared_texture_with_resolver(fdid, &texture_dir, resolver, missing))
                 .transpose()?
                 .flatten(),
         };
@@ -849,16 +850,21 @@ fn with_render_mode(source: &str, pipeline: Pipeline, fading: bool) -> Result<St
 }
 
 /// Texture `fdid` in `dir`, or in its owning product build when `dir` is published.
-fn texture_path(fdid: u32, dir: &Path) -> Result<PathBuf, String> {
-    super::dependent_asset_path(&dir.join(format!("{fdid}.blp")), fdid, "blp")
+fn texture_path(
+    fdid: u32,
+    dir: &Path,
+    resolver: &osso_asset_resolver::CascListfileResolver,
+) -> Result<PathBuf, String> {
+    super::creature::cache_required(resolver, fdid, &dir.join(format!("{fdid}.blp")))
 }
 
 pub(crate) fn load_texture(
     fdid: u32,
     dir: &Path,
+    resolver: &osso_asset_resolver::CascListfileResolver,
     missing: &mut PackedInt32Array,
 ) -> Result<Option<DecodedTexture>, String> {
-    let path = texture_path(fdid, dir)?;
+    let path = texture_path(fdid, dir, resolver)?;
     let Some(bytes) = read_texture_file(fdid, &path, |fdid| missing.push(fdid as i32))? else {
         return Ok(None);
     };
@@ -871,10 +877,11 @@ fn base_texture(
     fdid: u32,
     overlays: &[TextureOverlay],
     dir: &Path,
+    resolver: &osso_asset_resolver::CascListfileResolver,
     missing: &mut PackedInt32Array,
 ) -> Result<Option<Gd<ImageTexture>>, String> {
     if overlays.is_empty() {
-        return shared_texture(fdid, dir, missing);
+        return shared_texture_with_resolver(fdid, dir, resolver, missing);
     }
     let key = TextureKey {
         overlays: overlays.to_vec(),
@@ -884,11 +891,11 @@ fn base_texture(
         return Ok(Some(texture));
     }
     let _span = crate::profile::span(|| format!("material.base_texture {fdid}"));
-    let Some((mut pixels, width, height)) = load_texture(fdid, dir, missing)? else {
+    let Some((mut pixels, width, height)) = load_texture(fdid, dir, resolver, missing)? else {
         return Ok(None);
     };
     let missing_before = missing.len();
-    compose_overlays(&mut pixels, width, &key, missing)?;
+    compose_overlays(&mut pixels, width, &key, resolver, missing)?;
     let texture = texture_from_rgba(&pixels, width, height)?;
     // A composite missing a layer is reported again to every model that uses it.
     if missing.len() == missing_before {
@@ -903,13 +910,24 @@ pub(crate) fn shared_texture(
     dir: &Path,
     missing: &mut PackedInt32Array,
 ) -> Result<Option<Gd<ImageTexture>>, String> {
+    let asset_root = dir.parent().ok_or("Texture directory has no asset root")?;
+    let resolver = super::model_asset_resolver_for_asset_root(asset_root)?;
+    shared_texture_with_resolver(fdid, dir, &resolver, missing)
+}
+
+fn shared_texture_with_resolver(
+    fdid: u32,
+    dir: &Path,
+    resolver: &osso_asset_resolver::CascListfileResolver,
+    missing: &mut PackedInt32Array,
+) -> Result<Option<Gd<ImageTexture>>, String> {
     let key = TextureKey::plain(fdid, dir);
     if let Some(texture) = TEXTURES.with_borrow(|textures| textures.get(&key).cloned()) {
         return Ok(Some(texture));
     }
     let _span = crate::profile::span(|| format!("material.shared_texture {fdid}"));
     let io = crate::profile::span(|| "phase.asset_io.blp_main".to_owned());
-    let path = texture_path(fdid, dir)?;
+    let path = texture_path(fdid, dir, resolver)?;
     let Some(bytes) = read_texture_file(fdid, &path, |fdid| missing.push(fdid as i32))? else {
         return Ok(None);
     };
@@ -947,7 +965,9 @@ pub(crate) fn insert_shared_texture(
     }
     let mut texture =
         texture_from_gpu_image(image).map_err(|error| format!("Texture {fdid}: {error}"))?;
-    let asset_path = super::dependent_asset_path(&dir.join(format!("{fdid}.blp")), fdid, "blp")?
+    let asset_root = dir.parent().ok_or("Texture directory has no asset root")?;
+    let resolver = super::model_asset_resolver_for_asset_root(asset_root)?;
+    let asset_path = texture_path(fdid, dir, &resolver)?
         .to_string_lossy()
         .into_owned();
     texture.set_meta("asset_path", &asset_path.to_variant());
@@ -980,10 +1000,11 @@ fn compose_overlays(
     pixels: &mut [u8],
     width: u32,
     key: &TextureKey,
+    resolver: &osso_asset_resolver::CascListfileResolver,
     missing: &mut PackedInt32Array,
 ) -> Result<(), String> {
     for overlay in &key.overlays {
-        if let Some((bytes, w, h)) = load_texture(overlay.fdid, &key.dir, missing)? {
+        if let Some((bytes, w, h)) = load_texture(overlay.fdid, &key.dir, resolver, missing)? {
             m2_texture_composite_data::composite_overlay_pixels(
                 pixels,
                 width,

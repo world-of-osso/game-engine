@@ -201,3 +201,88 @@ fn model_reader_uses_resolved_skin_after_historical_owner_miss() {
     fs::remove_dir_all(&root).unwrap();
     assert!(output.status.success(), "{stdout}{stderr}");
 }
+
+#[test]
+fn model_texture_reader_uses_resolved_blp_after_historical_owner_miss() {
+    const OWNER_KEY: &str = "88d5e8ef05ec5a8446cdec93d142d7c6";
+    const TEXTURE_FDID: u32 = 5165038;
+
+    if let Some(root) = std::env::var_os("M2_TEXTURE_SOURCE_CHILD") {
+        let root = PathBuf::from(root);
+        osso_asset_resolver::configure_runtime_mode_from_env().unwrap();
+        let asset_root = AssetIdentity::new("wow", OWNER_KEY)
+            .unwrap()
+            .asset_root(&root);
+        let texture_dir = asset_root.join("textures");
+        let stale_texture = texture_dir.join(format!("{TEXTURE_FDID}.blp"));
+        assert!(!stale_texture.exists());
+
+        let resolver = super::super::model_asset_resolver_for_asset_root(&asset_root).unwrap();
+        let mut missing = godot::builtin::PackedInt32Array::new();
+        let (pixels, width, height) = super::super::material::load_texture(
+            TEXTURE_FDID,
+            &texture_dir,
+            &resolver,
+            &mut missing,
+        )
+        .unwrap()
+        .expect("authored texture decoded");
+        assert!(width > 0 && height > 0);
+        assert!(!pixels.is_empty());
+        assert!(missing.is_empty());
+
+        let install = osso_asset_resolver::wow_install_path().expect("local WoW install");
+        let active = super::read_active_build(install, AssetProduct::Retail).unwrap();
+        assert_ne!(active.key, OWNER_KEY);
+        let active_texture = AssetIdentity::new("wow", &active.key)
+            .unwrap()
+            .asset_path(&root, &format!("textures/{TEXTURE_FDID}.blp"));
+        assert!(active_texture.is_file(), "{}", active_texture.display());
+        assert!(!stale_texture.exists());
+        let bytes = fs::read(active_texture).unwrap();
+        assert_eq!(
+            hex(&Md5::digest(&bytes)),
+            active_root_content_key(TEXTURE_FDID)
+        );
+        return;
+    }
+
+    let install = osso_asset_resolver::wow_install_path()
+        .expect("local WoW install")
+        .to_owned();
+    let root = std::env::temp_dir().join(format!("model-reader-texture-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("cache")).unwrap();
+    let texture = serde_json::json!({
+        "product": "wow", "build": "70448", "build_key": OWNER_KEY,
+        "fdid": TEXTURE_FDID, "kind": "blp",
+        "path": format!("products/wow/{OWNER_KEY}/textures/{TEXTURE_FDID}.blp"),
+        "bytes": 1, "sha256": "a".repeat(64), "content_key": "b".repeat(32),
+    });
+    fs::write(
+        root.join("cache/model-asset-index.json"),
+        serde_json::json!({ "version": 1, "assets": [texture] }).to_string(),
+    )
+    .unwrap();
+    let stale_texture = AssetIdentity::new("wow", OWNER_KEY)
+        .unwrap()
+        .asset_path(&root, &format!("textures/{TEXTURE_FDID}.blp"));
+    assert!(!stale_texture.exists());
+
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "assets::client_receipts::tests::model_texture_reader_uses_resolved_blp_after_historical_owner_miss",
+            "--nocapture",
+        ])
+        .env("GAME_ENGINE_ASSET_MODE", "local-casc")
+        .env("WOW_INSTALL_PATH", install)
+        .env("ASSET_RESOLVER_CACHE_DIR", root.join("resolver-cache"))
+        .env("M2_TEXTURE_SOURCE_CHILD", &root)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    fs::remove_dir_all(&root).unwrap();
+    assert!(output.status.success(), "{stdout}{stderr}");
+}

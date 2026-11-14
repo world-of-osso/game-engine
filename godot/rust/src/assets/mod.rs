@@ -427,14 +427,20 @@ fn warn_unsupported_parent_once(model_path: &Path) {
 }
 
 fn model_asset_resolver(model_path: &Path) -> Result<CascListfileResolver, String> {
-    let data_root = model_path
+    let asset_root = model_path
         .parent()
         .and_then(Path::parent)
         .ok_or("Model path has no asset root")?;
+    model_asset_resolver_for_asset_root(asset_root)
+}
+
+pub(super) fn model_asset_resolver_for_asset_root(
+    asset_root: &Path,
+) -> Result<CascListfileResolver, String> {
     let mut config = AssetResolverConfig::new()
-        .with_data_root(data_root)
-        .with_shared_data_root(data_root);
-    if let Some((root, identity)) = published_model_identity(data_root)? {
+        .with_data_root(asset_root)
+        .with_shared_data_root(asset_root);
+    if let Some((root, identity)) = published_model_identity(asset_root)? {
         config = config
             .with_data_root(&root)
             .with_shared_data_root(&root)
@@ -657,6 +663,7 @@ pub(super) fn build_model_filtered_with_textures(
     for (batch_index, batch) in resolved.iter().enumerate() {
         if let Some(loaded) = load_batch(
             model,
+            &resolver,
             &tracks,
             batch,
             skin_texture_fdids,
@@ -795,6 +802,7 @@ struct SharedMaterial {
 
 fn load_batch(
     model: &m2::Model,
+    resolver: &CascListfileResolver,
     tracks: &game_engine_core::m2_material::MaterialTracks,
     batch: &game_engine_core::m2_batch_data::ResolvedBatch,
     skin_texture_fdids: &[u32],
@@ -831,6 +839,7 @@ fn load_batch(
             let _span =
                 crate::profile::span(|| format!("model.load_material {}", batch.submesh_index));
             let material = material::load_material(
+                resolver,
                 tracks,
                 batch,
                 &binding,
