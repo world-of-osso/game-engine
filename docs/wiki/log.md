@@ -1,3 +1,7 @@
+## Consecration projected ground-mask evidence — 2026-11-14
+
+VERIFIED, DECOMP: Retail 12.1.5.70688 selects `Projected_Unlit_Three_Texture` for Consecration batch 0 and Death and Decay batches 0/1; the inspected pixel payload samples and multiplies three textures, then discards combined alpha below 0.1254902. VERIFIED, ASSET: their slot-2 textures have transparent corners. INFERRED: slot 2 supplies the round contour when that projected shader and coordinate mapping are active. The authored-UV mapping remains an INFERRED local interim; the matrix producer and live square-output cause remain UNKNOWN. Earlier claims that slot 2 is unused and authored UVs are Retail's projected coordinates are superseded. Evidence: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SHAPE-consecration-dnd.md`; see [[spell-visuals#projected-ground-quads-corrected-retail-evidence-2026-11-14]].
+
 ## RegistryUi menu child strata and RaidTarget art (2026-11-13)
 
 VERIFIED, SOURCE: Local Retail anchors a 16px RaidTarget texture RIGHT, the label to its LEFT, and keeps an empty None slot. VERIFIED, TEST: The focused menu module passes9/9 and the target-marker producer test passes1/1. VERIFIED, LIVE: The final Forever 3× submenu crop and SHA-256 are recorded in [[menu-primitives#raidtarget-row-art-and-child-strata-2026-11-13]]; cross-host ordering evidence is in [[registry-ui-host-layer-order]].
