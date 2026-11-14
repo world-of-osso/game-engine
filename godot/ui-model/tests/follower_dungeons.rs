@@ -270,6 +270,118 @@ fn follower_group_finder_preserves_native_paper_and_disabled_category_art_in_bot
 }
 
 #[test]
+fn follower_group_finder_list_uses_retail_background_and_checkbox_art() {
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        let mut view = View {
+            visible: true,
+            ..Default::default()
+        };
+        view.receive_catalog(catalog());
+        view.selected = Some(2436);
+        let mut registry = render(view, skin);
+
+        let queue_id = registry.get_by_name("LFDQueueFrame").expect("queue frame");
+        let paper_id = registry
+            .get_by_name("LFDQueueFrameBackground")
+            .expect("Retail queue paper");
+        let paper = registry.get(paper_id).unwrap();
+        assert_eq!(paper.parent_id, Some(queue_id));
+        assert_eq!(
+            (
+                paper.left.value(),
+                paper.top.value(),
+                paper.width.value(),
+                paper.height.value(),
+            ),
+            (6.0, 146.0, 512.0, 256.0)
+        );
+        assert_eq!(paper.draw_layer, ui_toolkit::strata::DrawLayer::Border);
+        let Some(WidgetData::Texture(paper_texture)) = &paper.widget_data else {
+            panic!("queue paper texture")
+        };
+        assert_eq!(paper_texture.source, TextureSource::FileDataId(337_492));
+
+        let inset_id = registry
+            .get_by_name("LFDParentFrameInset")
+            .expect("Retail inset frame");
+        let inset_bg = registry
+            .get(registry.get_by_name("LFDParentFrameInsetBg").unwrap())
+            .unwrap();
+        assert_eq!(inset_bg.parent_id, Some(inset_id));
+        assert_eq!(
+            inset_bg.draw_layer,
+            ui_toolkit::strata::DrawLayer::Background
+        );
+        let Some(WidgetData::Texture(inset_texture)) = &inset_bg.widget_data else {
+            panic!("inset background texture")
+        };
+        assert_eq!(inset_texture.source, TextureSource::FileDataId(374_154));
+        assert!(inset_texture.horiz_tile && inset_texture.vert_tile);
+
+        let checkbox_id = registry
+            .get_by_name("LFDQueueFrameFollowerDungeon2436CheckBox")
+            .expect("dungeon checkbox art");
+        let checkbox = registry.get(checkbox_id).unwrap();
+        assert_eq!(
+            (
+                checkbox.left.value(),
+                checkbox.top.value(),
+                checkbox.width.value(),
+                checkbox.height.value(),
+            ),
+            (21.0, 0.0, 20.0, 20.0)
+        );
+        let Some(WidgetData::Button(checkbox_data)) = &checkbox.widget_data else {
+            panic!("dungeon checkbox control")
+        };
+        assert!(checkbox_data.checked);
+        assert_eq!(
+            checkbox_data.normal_texture.as_ref().unwrap().source,
+            TextureSource::FileDataId(130_755)
+        );
+        assert_eq!(
+            checkbox_data.pushed_texture.as_ref().unwrap().source,
+            TextureSource::FileDataId(130_752)
+        );
+        let highlight = checkbox_data.highlight_texture.as_ref().unwrap();
+        assert_eq!(highlight.source, TextureSource::FileDataId(130_753));
+        assert_eq!(highlight.blend_mode, BlendMode::Additive);
+        assert_eq!(
+            checkbox_data.checked_texture.as_ref().unwrap().source,
+            TextureSource::FileDataId(130_751)
+        );
+        assert_eq!(
+            checkbox_data
+                .disabled_checked_texture
+                .as_ref()
+                .unwrap()
+                .source,
+            TextureSource::FileDataId(130_750)
+        );
+        assert_eq!(
+            button(&registry, "LFDQueueFrameFollowerDungeon2436CheckBox")
+                .1
+                .as_deref(),
+            Some("follower:select:2436")
+        );
+        let Some(WidgetData::Button(checkbox)) = registry
+            .get_mut(checkbox_id)
+            .and_then(|frame| frame.widget_data.as_mut())
+        else {
+            panic!("dungeon checkbox control")
+        };
+        checkbox.hovered = true;
+        let Some(WidgetData::Button(checkbox)) = &registry.get(checkbox_id).unwrap().widget_data
+        else {
+            panic!("dungeon checkbox control")
+        };
+        let hover = checkbox.highlight_region().expect("checkbox hover art");
+        assert_eq!(hover.source, TextureSource::FileDataId(130_753));
+        assert_eq!(hover.blend_mode, BlendMode::Additive);
+    }
+}
+
+#[test]
 fn follower_group_finder_type_menu_is_a_checked_radio_without_invented_heading() {
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let registry = render(

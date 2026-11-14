@@ -28,6 +28,12 @@ const ROLE_CHECKBOX_HIGHLIGHT_OFFSET: &str = "-17,16.65";
 const RETAIL_DUNGEON_LOCK_ICON_FDID: u32 = 340_023;
 const RETAIL_DUNGEON_LOCK_ICON_TEX_COORDS: &str = "0,0.71875,0,0.875";
 const RETAIL_DUNGEON_LOCK_ICON_RECT: (f32, f32, f32, f32) = (25.0, 3.0, 12.0, 14.0);
+const RETAIL_DUNGEON_CHECKBOX_UP_FDID: u32 = 130_755;
+const RETAIL_DUNGEON_CHECKBOX_PRESSED_FDID: u32 = 130_752;
+const RETAIL_DUNGEON_CHECKBOX_HIGHLIGHT_FDID: u32 = 130_753;
+const RETAIL_DUNGEON_CHECKBOX_CHECK_FDID: u32 = 130_751;
+const RETAIL_DUNGEON_CHECKBOX_DISABLED_CHECK_FDID: u32 = 130_750;
+const RETAIL_DUNGEON_CHECKBOX_RECT: (f32, f32, f32, f32) = (21.0, 0.0, 20.0, 20.0);
 
 #[derive(Clone, Copy)]
 struct RoleButtonSpec {
@@ -346,29 +352,31 @@ fn queue_panel(shared: &SharedContext, view: &View) -> Element {
     rsx! { r#frame { name: "LFDParentFrame", width: 338.0, height: 428.0,
     left: QUEUE_LEFT, top: 0.0, pos_type: "absolute", {children} } }
 }
-/// LFDFrame.xml:512x256 BOTTOMLEFT6,26; clip by Inset TOPLEFT4,-60/BOTTOMRIGHT-6,26.
+/// LFDFrame.xml: role backdrop, tiled InsetFrameTemplate, and queue paper at BOTTOMLEFT6,26.
 fn queue_background() -> Element {
-    let paper = texture(
-        "LFDQueueFrameBackground".into(),
-        337_492,
-        (2.0, 86.0, 512.0, 256.0),
-        WHITE,
+    let mut art = rsx! { texture {
+        name: "LFDParentFrameRoleBackground", texture_fdid: 517_165,
+        width: 512.0, height: 128.0, left: 2.0, top: 25.0,
+        pos_type: "absolute", draw_layer: "BACKGROUND",
+    } };
+    let inset_background = rsx! { texture {
+        name: "LFDParentFrameInsetBg", texture_fdid: 374_154,
+        width: 328.0, height: 342.0, left: 0.0, top: 0.0,
+        pos_type: "absolute", draw_layer: "BACKGROUND", horiz_tile: true, vert_tile: true,
+    } };
+    art.extend(
+        rsx! { r#frame { name: "LFDParentFrameInset", width: 328.0, height: 342.0,
+        left: 4.0, top: 60.0, pos_type: "absolute", {inset_background} } },
     );
-    let mut contents = texture(
-        "LFDParentFrameInsetBg".into(),
-        374_154,
-        (0.0, 0.0, 328.0, 342.0),
-        WHITE,
+    let paper = rsx! { texture {
+        name: "LFDQueueFrameBackground", texture_fdid: 337_492,
+        width: 512.0, height: 256.0, left: 6.0, top: 146.0,
+        pos_type: "absolute", draw_layer: "BORDER",
+    } };
+    art.extend(
+        rsx! { r#frame { name: "LFDQueueFrame", width: 338.0, height: 428.0,
+        left: 0.0, top: 0.0, pos_type: "absolute", {paper} } },
     );
-    contents.extend(paper);
-    let mut art = rsx! { r#frame { name: "LFDParentFrameInset", width: 328.0, height: 342.0,
-    left: 4.0, top: 60.0, pos_type: "absolute", {contents} } };
-    art.extend(texture(
-        "LFDParentFrameRoleBackground".into(),
-        517_165,
-        (2.0, 25.0, 512.0, 128.0),
-        WHITE,
-    ));
     art.extend(inset_border(
         "LFDParentFrameInsetBorder",
         (4.0, 60.0, 328.0, 342.0),
@@ -554,11 +562,12 @@ fn dungeon_row(view: &View, id: u32, title: &str, index: usize) -> Element {
     let top = index as f32 * ROW_HEIGHT as f32;
     let lock_reason = view.level_lock_key(id).map(localize_error);
     let enabled = view.can_select(id);
-    let mut art = build_dungeon_row_icon(&name, id, view, lock_reason.is_some());
+    let action = format!("follower:select:{id}");
+    let mut art = build_dungeon_row_icon(&name, id, view, lock_reason.is_some(), enabled, &action);
     art.extend(build_dungeon_row_label(&name, title, enabled));
     crate::selection_list::build_row_with_disabled_tooltip(
         name,
-        &format!("follower:select:{id}"),
+        &action,
         enabled,
         (0.0, top, 295.0, ROW_HEIGHT as f32),
         (&crate::selection_list::AUTHORED, view.selected == Some(id)),
@@ -567,26 +576,31 @@ fn dungeon_row(view: &View, id: u32, title: &str, index: usize) -> Element {
     )
 }
 
-fn build_dungeon_row_icon(name: &str, id: u32, view: &View, locked: bool) -> Element {
-    let mut art = if locked {
-        build_retail_dungeon_lock_icon(name)
-    } else {
-        texture(
-            format!("{name}CheckBox"),
-            130_755,
-            (15.0, 0.0, 20.0, 20.0),
-            "1,1,1,1",
-        )
-    };
-    if !locked && view.selected == Some(id) {
-        art.extend(texture(
-            format!("{name}Check"),
-            130_751,
-            (15.0, 0.0, 20.0, 20.0),
-            "1,1,1,1",
-        ));
+fn build_dungeon_row_icon(
+    name: &str,
+    id: u32,
+    view: &View,
+    locked: bool,
+    enabled: bool,
+    action: &str,
+) -> Element {
+    if locked {
+        return build_retail_dungeon_lock_icon(name);
     }
-    art
+    let (left, top, width, height) = RETAIL_DUNGEON_CHECKBOX_RECT;
+    let disabled = !enabled;
+    let action = if enabled { action } else { "" };
+    rsx! { button {
+        name: {DynName(format!("{name}CheckBox"))},
+        width, height, left, top, pos_type: "absolute", button_default_skin: false,
+        button_checked: {view.selected == Some(id)}, onclick: action, disabled,
+        button_fdid_up: RETAIL_DUNGEON_CHECKBOX_UP_FDID,
+        button_fdid_pressed: RETAIL_DUNGEON_CHECKBOX_PRESSED_FDID,
+        button_fdid_highlight: RETAIL_DUNGEON_CHECKBOX_HIGHLIGHT_FDID,
+        button_highlight_blend_mode: "ADD",
+        button_fdid_checked: RETAIL_DUNGEON_CHECKBOX_CHECK_FDID,
+        button_fdid_disabled_checked: RETAIL_DUNGEON_CHECKBOX_DISABLED_CHECK_FDID,
+    } }
 }
 
 fn build_retail_dungeon_lock_icon(name: &str) -> Element {
