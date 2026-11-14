@@ -47,6 +47,13 @@ struct RoleButtonSpec {
     left: f32,
 }
 
+#[derive(Clone, Copy)]
+struct RoleButtonState {
+    disabled: bool,
+    checked: bool,
+    atlas: &'static str,
+}
+
 const ROLE_BUTTONS: [RoleButtonSpec; 4] = [
     RoleButtonSpec {
         key: "Tank",
@@ -391,17 +398,39 @@ fn roles(view: &View) -> Element {
 }
 fn role_style_button(view: &View, spec: RoleButtonSpec) -> Element {
     let name = format!("LFDQueueFrameRoleButton{}", spec.key);
+    let state = role_button_state(view, spec);
+    let art = role_button_art(&name, spec, state);
+    let description = crate::auction_mail::text(spec.tooltip);
+    rsx! { button { name: {DynName(name)}, width: 48.0, height: 48.0, left: {spec.left},
+    top: 46.0, pos_type: "absolute", button_default_skin: false,
+    button_atlas_highlight: "checkbox-minimal", button_highlight_blend_mode: "ADD",
+    button_highlight_size: ROLE_CHECKBOX_HIGHLIGHT_SIZE,
+    button_highlight_offset: ROLE_CHECKBOX_HIGHLIGHT_OFFSET,
+    tooltip_title: {description}, tooltip_anchor: "ANCHOR_RIGHT",
+    disabled_tooltip: {description}, disabled_tooltip_color: "1,1,1,1",
+    onclick: {spec.action}, disabled: {state.disabled}, {art} } }
+}
+fn role_button_state(view: &View, spec: RoleButtonSpec) -> RoleButtonState {
     let disabled = match spec.role {
         Some(_) => view.pending || view.matched(),
         None => !view.leader_available || view.pending || view.matched(),
     };
-    let checked = spec.role.is_some_and(|role| view.role == role)
-        || (spec.role.is_none() && view.volunteer_leader);
+    let checked = match spec.role {
+        Some(role) => view.role == role,
+        None => view.volunteer_leader,
+    };
     let atlas = if disabled {
         spec.disabled_atlas.unwrap_or(spec.atlas)
     } else {
         spec.atlas
     };
+    RoleButtonState {
+        disabled,
+        checked,
+        atlas,
+    }
+}
+fn role_button_art(name: &str, spec: RoleButtonSpec, state: RoleButtonState) -> Element {
     let mut art = Element::new();
     if spec.background {
         art.extend(
@@ -412,21 +441,13 @@ fn role_style_button(view: &View, spec: RoleButtonSpec) -> Element {
     }
     art.extend(named_atlas_texture(
         format!("{name}Icon"),
-        atlas,
+        state.atlas,
         (0.0, 0.0, 48.0, 48.0),
     ));
-    if spec.role.is_some() || !disabled {
-        art.extend(role_checkbox(&name, checked));
+    if spec.role.is_some() || !state.disabled {
+        art.extend(role_checkbox(name, state.checked));
     }
-    let description = crate::auction_mail::text(spec.tooltip);
-    rsx! { button { name: {DynName(name)}, width: 48.0, height: 48.0, left: {spec.left},
-    top: 46.0, pos_type: "absolute", button_default_skin: false,
-    button_atlas_highlight: "checkbox-minimal", button_highlight_blend_mode: "ADD",
-    button_highlight_size: ROLE_CHECKBOX_HIGHLIGHT_SIZE,
-    button_highlight_offset: ROLE_CHECKBOX_HIGHLIGHT_OFFSET,
-    tooltip_title: {description}, tooltip_anchor: "ANCHOR_RIGHT",
-    disabled_tooltip: {description}, disabled_tooltip_color: "1,1,1,1",
-    onclick: {spec.action}, disabled, {art} } }
+    art
 }
 fn role_checkbox(name: &str, checked: bool) -> Element {
     let mut art = named_atlas_texture(
