@@ -671,7 +671,34 @@ fn area_triggers_hold_display_kits_and_replay_the_burst() {
         .map(|kit| kit.kit_id)
         .collect();
     assert_eq!(decay.first(), Some(&243682), "held disc first: {decay:?}");
-    assert!(decay.contains(&230208), "burst still replayed: {decay:?}");
+    assert!(decay.contains(&243681), "burst still replayed: {decay:?}");
+}
+
+/// A trigger shows one `SpellXSpellVisual` variant, the unconditioned one: the tier-set
+/// Consecration (134795) and Contamination Death and Decay (173378) restyle the same
+/// ground model, so merging variants drew each disc twice.
+#[test]
+fn area_triggers_show_one_visual_variant() {
+    let catalog = catalog();
+    let cases: [(u32, &[u32], &[u32], u32); 2] = [
+        (26573, &[59234, 59536], &[187938, 189337], 1248077),
+        (43265, &[243682, 243680, 243681], &[230208], 1522961),
+    ];
+    for (spell, unconditioned, conditional, disc) in cases {
+        let kits = catalog.area_trigger_kits(spell);
+        let ids: Vec<u32> = kits.iter().map(|kit| kit.kit_id).collect();
+        assert_eq!(ids, unconditioned, "spell {spell}");
+        assert!(
+            !conditional.iter().any(|kit| ids.contains(kit)),
+            "spell {spell}: {ids:?}"
+        );
+        let discs = kits
+            .iter()
+            .flat_map(|kit| &kit.models)
+            .filter(|model| model.model_fdid == disc)
+            .count();
+        assert_eq!(discs, 1, "spell {spell} draws its ground model once");
+    }
 }
 
 #[test]

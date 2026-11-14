@@ -752,8 +752,8 @@ impl SpellVisualCatalog {
     }
 
     /// Whether the row is a display-state kit. Retail's area triggers show these for the
-    /// trigger's lifetime: they are the held ground look (Consecration's 59234/187938,
-    /// Death and Decay's 243682), not the cast burst.
+    /// trigger's lifetime: they are the held ground look (Consecration's 59234, Death and
+    /// Decay's 243682), not the cast burst.
     fn shows_while_held(row: &EventRow) -> bool {
         matches!(
             (row.start, row.end),
@@ -761,44 +761,46 @@ impl SpellVisualCatalog {
         )
     }
 
-    /// Every `SpellVisual` a spell can show, in priority order, ignoring caster
-    /// conditions: an area trigger's position is known but not always the caster that
-    /// would satisfy each variant's `PlayerCondition`.
-    pub fn visuals_for_spell(&self, spell_id: u32) -> Vec<u32> {
-        let mut ids: Vec<u32> = self
-            .spells
-            .get(&spell_id)
-            .map(|choices| choices.iter().map(|choice| choice.visual_id).collect())
-            .unwrap_or_default();
-        ids.sort_unstable();
-        ids.dedup();
-        ids
+    /// The one `SpellVisual` an area trigger shows. Retail picks a single `SpellXSpellVisual`
+    /// row per cast; the trigger replica carries no caster, so this is the highest-priority
+    /// open-world row without a caster condition, Retail's choice for a caster that fails
+    /// every variant's `PlayerCondition`. The conditional variants restyle the same ground
+    /// art (Consecration's 10.2 tier-set 134795, Death and Decay's Contamination 173378), so
+    /// adding them would draw a second disc.
+    fn area_trigger_visual(&self, spell_id: u32) -> Option<u32> {
+        self.spells
+            .get(&spell_id)?
+            .iter()
+            .filter(|choice| {
+                choice.difficulty == 0 && !choice.other_condition && choice.caster_condition == 0
+            })
+            .max_by_key(|choice| choice.priority)
+            .map(|choice| choice.visual_id)
     }
 
     /// Kits an area trigger shows for a spell: first the display kits, which are held for
-    /// the trigger's whole lifetime, then the one-shots that start it. Every visual variant
-    /// contributes (a conditional visual holds the ground art: Death and Decay's disc is in
-    /// 173378, not in the unconditioned 169120), de-duplicated by kit id.
+    /// the trigger's whole lifetime, then the one-shots that start it.
     pub fn area_trigger_kits(&self, spell_id: u32) -> Vec<VisualKit> {
+        let Some(row) = self
+            .area_trigger_visual(spell_id)
+            .and_then(|visual| self.visuals.get(&visual))
+        else {
+            return Vec::new();
+        };
         let mut kits: Vec<VisualKit> = Vec::new();
         for held in [true, false] {
-            for visual in self.visuals_for_spell(spell_id) {
-                let Some(row) = self.visuals.get(&visual) else {
-                    continue;
+            for event in &row.events {
+                let shows = if held {
+                    Self::shows_while_held(event)
+                } else {
+                    replays_kit(event.start, event.end)
                 };
-                for event in &row.events {
-                    let shows = if held {
-                        Self::shows_while_held(event)
-                    } else {
-                        replays_kit(event.start, event.end)
-                    };
-                    if !shows || event.kit_id == 0 {
-                        continue;
-                    }
-                    let kit = self.resolve_kit(event.kit_id, event.target, event.end);
-                    if !kits.iter().any(|known| known.kit_id == kit.kit_id) {
-                        kits.push(kit);
-                    }
+                if !shows || event.kit_id == 0 {
+                    continue;
+                }
+                let kit = self.resolve_kit(event.kit_id, event.target, event.end);
+                if !kits.iter().any(|known| known.kit_id == kit.kit_id) {
+                    kits.push(kit);
                 }
             }
         }

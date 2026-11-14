@@ -381,14 +381,22 @@ the trigger holds for its whole lifetime:
 
 | Spell | Display kit | Cast/burst kits | Effect model / `EffectRadius` field |
 |---|---|---|---|
-| Death and Decay 43265 | 243682 | 243680, 243681, 230208 | 36976 (1522961, field 0) |
-| Consecration 26573 | 59234 / 187938 | 59536 / 189337 | 34171 (1248077, field 8) |
+| Death and Decay 43265 | 243682 | 243680, 243681 | 36976 (1522961, field 0) |
+| Consecration 26573 | 59234 | 59536 | 34171 (1248077, field 8) |
 | Flamestrike 2120 | none authored | 265776, 265781 | 27593/27921 (1387770, 1387771) |
 
 Consequences, all measured in the offline preview:
 
 - Replaying only the burst kits (`end` = 13) is what made Consecration invisible: its burst
-  kits 59536/189337 are small hand-scale models, and its golden circle is 59234/187938.
+  kit 59536 is a small hand-scale model, and its golden circle is 59234.
+- **One visual variant (2026-11-14):** Retail picks one `SpellXSpellVisual` row per cast. The
+  trigger replica carries no caster, so `area_trigger_kits` shows the highest-priority
+  unconditioned row (Consecration 49838, Death and Decay 169120). The conditional rows restyle
+  the same disc: Consecration 134795 (kits 187938/189337, `PlayerCondition` 114442: Protection
+  10.2 2pc or Sanctification x5) and Death and Decay 173378 (kit 230208, condition 148698:
+  Contamination aura). Merging every variant drew 1248077 twice and 1522961 twice, at scale
+  1.5 (attach 588913 x EffectName 36976) and 2.25 (AT-SIZE-3's attach 570339 x EffectName 29394,
+  which is the Contamination variant's chain).
 - DB2 events 9/10 must decode to `DisplayStart`/`DisplayEnd`; they are real
   `SpellVisualEvent` rows, not client-only states. A cached catalog built before that
   decode keeps the old `Other(9)` values, so the cache format has to move with it.
