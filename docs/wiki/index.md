@@ -603,7 +603,7 @@ Architecture decisions and feature designs.
 - [Native compile speed](investigations/native-compile-speed.md) — cross-slot KTX cache, host-profile unification, actual linker/job defaults, registry-cache experiment and unmet every-slot seconds target.
 
 - [Rare vignettes and classification](investigations/rare-vignettes-and-classification.md) — server-side vignette assignment versus rank, wrong name joins, local CASC limits, VERIFIED: suffix-only Forever target classification, Modern portrait anchors and dead-target dragon pixel proof; Brack fixture-centre diagnosis and captured rare targets.
-- [M2 product shadowing](investigations/m2-product-shadowing.md) — source-qualified runtime wiring, frozen actual-build provenance and native extracted-only acceptance4/4 with CASC tripwire0; VERIFIED 2026-11-11: the lead-published third GameObject receipt fragment covers M2s 166432 and 1697838, and the final map-1860 run passed with zero receipt errors and zero CASC diagnostics.
+- [M2 product shadowing](investigations/m2-product-shadowing.md) — source-qualified runtime wiring, frozen actual-build provenance and native extracted-only acceptance4/4 with CASC tripwire0; VERIFIED 2026-11-11: the final map-1860 run passed with zero receipt errors; VERIFIED 2026-11-13: a follower-form run exposed stale SFID path re-resolution after local-CASC extraction, now covered by a passing regression, but final visual proof remains open.
 
 
 - [cage-capture-resolution](investigations/cage-capture-resolution.md) — headless output constrained 1920×1080 requests to 1280×720; capture-only output override, six inspected spellbook pages, and missing specialization assets.

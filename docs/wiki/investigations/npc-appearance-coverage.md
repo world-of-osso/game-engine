@@ -34,6 +34,10 @@ VERIFIED, PRIVATE NATIVE (2026-11-13): a real client LFG request returned Ruby L
 
 VERIFIED, VISUAL LIMIT: `private-client/reconnected-screen.webp` shows a bright white patch in the follower cluster. The capture does not prove correct textures or final visual fidelity. The same client log reports a separate missing equipment display657078 while preparing display102888; that issue is outside this form-coverage change and remains open.
 
+VERIFIED, PRIVATE ATTEMPT9: Display115607 was requested again, but the visual did not attach. The client extracted skin5165062 under active build `bc493ecb2898766c0f8947a99b4b3d65`, then `read_model_file` tried missing historical receipt build `88d5e8ef05ec5a8446cdec93d142d7c6`; see [the M2 companion-path investigation](m2-product-shadowing.md#m2-companion-paths-after-local-casc-misses-2026-11-13).
+
+VERIFIED, REGRESSION: Commit `8f6c265dd` makes M2 parsing read the path returned by owner-qualified acquisition. The local-CASC stale-owner test passes1/1 and verifies the skin against the active root. UNVERIFIED: The rebuilt client has not yet proved visual fidelity; no qualifying3× crop exists.
+
 ### Safe private cache rebuild
 
 VERIFIED, PRIVATE REBUILD: import only the 27 nonzero form display IDs to a new file outside `data/`, then merge that file into a second new private output. The full-world import-with-base attempt failed on conflicting appearances row `(35961,)`; filter to the form IDs, then merge the import result. The tested merge helper reads the base cache read-only, adds only uncovered display rows, refuses an existing output and does not promote any cache.

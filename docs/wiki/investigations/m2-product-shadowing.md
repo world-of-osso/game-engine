@@ -109,6 +109,14 @@ VERIFIED: Commit `d4bb12bf0f204a5ad4391c3369a6173d1645e8ec` passed the extracted
 
 VERIFIED: After the run, the private server stopped, all 23 temporary index links were removed, the slot cache and product link were restored, and no private UDP listener remained. The canonical base index hash and all third-fragment payloads were unchanged by this lane; this lane did not write canonical data. Full evidence: `/home/osso/.worktrees/charcreate-receipts/agent-assets/live/gameobject-final-live-proof.json`.
 
+## M2 companion paths after local-CASC misses (2026-11-13)
+
+VERIFIED, PRIVATE ATTEMPT9: The follower request selected form display115607/model5154480. The log records skin FDID5165062 extracted to private active-build path `products/wow/bc493ecb2898766c0f8947a99b4b3d65/models/5165062.skin`, then `read_model_file` failed on the missing historical receipt path `products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/5165062.skin`; `visual_attached=false`. This separates the failed read path from CASC asset availability.
+
+VERIFIED, FIX: `read_model_file` now uses `cache_required` for SFID skins and SKID/parent skeletons, then reads the exact path returned. It keeps owner receipt selection; when a local-CASC miss moves the file to the active build, the parser uses that active path. The regression `model_reader_uses_resolved_skin_after_historical_owner_miss` passes1/1 and checks parsed geometry plus the skin's active-root MD5.
+
+UNVERIFIED, LIVE VISUAL: The extension rebuild, private client rerun, form appearance and requested3× crop remain pending. Attempt9 is failure evidence, not visual proof.
+
 ## Sources
 
 - [GameObject loader and resolver test](../../../godot/rust/src/game_objects.rs), [receipt-aware resolver](../../../godot/rust/src/assets/creature.rs), and [receipt index](../../../godot/core/src/model_asset_index.rs)
@@ -117,7 +125,7 @@ VERIFIED: After the run, the private server stopped, all 23 temporary index link
 - [Loader](../../../godot/rust/src/assets/creature.rs), [worker](../../../godot/rust/src/world_models.rs), [display row](../../../godot/core/src/game/creatures/creature_display_data.rs)
 - Sibling `asset-resolver/src/casc_resolver.rs` lines303–324 and473–516; `src/paths.rs::casc_cache_path`; `src/lib.rs::CascListfileResolver`.
 - [Executable regression](../../../godot/rust/tests/resolver_product_shadowing.rs)
-- [Nested parser regression](../../../godot/rust/src/assets/model_parser_isolation_tests.rs), [source-aware compositor](../../../godot/rust/src/assets/player.rs) and [authored native fixture](../../../godot/tests/model_product_isolation.gd)
+- [Nested parser regression](../../../godot/rust/src/assets/model_parser_isolation_tests.rs), [local-CASC companion regression](../../../godot/rust/src/assets/client_receipts_tests.rs), [source-aware compositor](../../../godot/rust/src/assets/player.rs) and [authored native fixture](../../../godot/tests/model_product_isolation.gd)
 
 ## See Also
 

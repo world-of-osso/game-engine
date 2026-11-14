@@ -1,3 +1,9 @@
+## Follower form M2 companion path — 2026-11-13
+
+VERIFIED, ROOT CAUSE: Attempt9 requested display115607; skin5165062 was extracted to private active build `bc493ecb2898766c0f8947a99b4b3d65`, but `read_model_file` reopened the missing published-owner path under `88d5e8ef05ec5a8446cdec93d142d7c6` and failed before attachment.
+
+VERIFIED, FIX/TEST: Commit `8f6c265dd` reads the resolved SFID/SKID companion paths. The local-CASC stale-owner regression passes1/1 and verifies model geometry plus the skin's active-root content key. UNVERIFIED: extension rebuild and native visual/crop proof remain pending; the failed attempt9 screenshot is not visual evidence. See [[m2-product-shadowing]] and [[npc-appearance-coverage]].
+
 ## Follower shapeshift model coverage — 2026-11-13
 
 VERIFIED, LOCAL DATA: 33 `SpellShapeshiftForm` rows map to 27 distinct ordinary display IDs; 22 IDs lacked appearance coverage. VERIFIED, IMPORTER: the targeted suite passes 15 tests with 3 skipped, and the server profile inventory covers all 39 native level-90 profiles. Direct learned form effects occur in Balance102, Feral103, Guardian104, Restoration105, and Shaman specs262–264; this does not identify the exact spec of the earlier failed queue unit.
