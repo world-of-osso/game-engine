@@ -2,7 +2,7 @@
 //! coverage, next to what our shader does with the same binding.
 use game_engine_core::blp;
 use game_engine_core::m2;
-use game_engine_core::m2_material::{BatchBinding, MaterialTracks, batch_binding};
+use game_engine_core::m2_material::{self, BatchBinding, MaterialTracks, batch_binding};
 
 fn model(fdid: u32) -> m2::Model {
     let read = |name: String| {
