@@ -36,7 +36,15 @@ VERIFIED, VISUAL LIMIT: `private-client/reconnected-screen.webp` shows a bright 
 
 VERIFIED, PRIVATE ATTEMPT9: Display115607 was requested again, but the visual did not attach. The client extracted skin5165062 under active build `bc493ecb2898766c0f8947a99b4b3d65`, then `read_model_file` tried missing historical receipt build `88d5e8ef05ec5a8446cdec93d142d7c6`; see [the M2 companion-path investigation](m2-product-shadowing.md#m2-companion-paths-after-local-casc-misses-2026-11-13).
 
-VERIFIED, REGRESSION: Commit `8f6c265dd` makes M2 parsing read the path returned by owner-qualified acquisition. The local-CASC stale-owner test passes1/1 and verifies the skin against the active root. UNVERIFIED: The rebuilt client has not yet proved visual fidelity; no qualifying3× crop exists.
+VERIFIED, REGRESSION: Commit `8f6c265dd` makes M2 parsing read the path returned by owner-qualified acquisition. The local-CASC stale-owner test passes1/1 and verifies the skin against the active root.
+
+VERIFIED, PRIVATE ATTEMPT14: A DPS Ruby Life Pools queue selected Balance102 and requested display115607. Its M2 texture5165038 was extracted under active build `bc493ecb2898766c0f8947a99b4b3d65`, then read from missing historical build `88d5e8ef05ec5a8446cdec93d142d7c6`; `visual_attached=false`.
+
+VERIFIED, REGRESSION: Commits `663061e5e` and `af5229a99` make the worker decoder and M2 material reader consume the path returned by `cache_required`. The local-CASC stale-owner BLP test passes1/1 and verifies its active-root MD5.
+
+VERIFIED, PRIVATE ATTEMPT85: DPS queue selection `[66,257,62,102]` requested display115607 after the texture fix. Template construction then failed with model5154480 reported not parsed and `visual_attached=false`.
+
+INFERRED, TEMPLATE CACHE CAUSE: the template looked up the body's M2 by root path in process-wide `MODELS`, while `TemplateSource` already owned its parsed `Arc<CachedModel>`; map changes clear the process cache. A direct retained-model lookup and a focused regression are implemented, but verification is pending. The requested3× crop remains open.
 
 ### Safe private cache rebuild
 

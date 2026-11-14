@@ -2,7 +2,15 @@
 
 VERIFIED, ROOT CAUSE: Attempt9 requested display115607; skin5165062 was extracted to private active build `bc493ecb2898766c0f8947a99b4b3d65`, but `read_model_file` reopened the missing published-owner path under `88d5e8ef05ec5a8446cdec93d142d7c6` and failed before attachment.
 
-VERIFIED, FIX/TEST: Commit `8f6c265dd` reads the resolved SFID/SKID companion paths. The local-CASC stale-owner regression passes1/1 and verifies model geometry plus the skin's active-root content key. UNVERIFIED: extension rebuild and native visual/crop proof remain pending; the failed attempt9 screenshot is not visual evidence. See [[m2-product-shadowing]] and [[npc-appearance-coverage]].
+VERIFIED, FIX/TEST: Commit `8f6c265dd` reads the resolved SFID/SKID companion paths. The local-CASC stale-owner regression passes1/1 and verifies model geometry plus the skin's active-root content key; the native extension rebuild passes.
+
+VERIFIED, ATTEMPT14: DPS queue selection `[104,264,102,62]` requested display115607. Skin loading passed, then M2 texture5165038 was extracted under active build `bc493…` but the material loader read the missing historical `88d5…` path; the target did not attach.
+
+VERIFIED, FIX/TEST: Commits `663061e5e` and `af5229a99` route worker and material texture reads through the path returned by `cache_required`. The stale-owner BLP regression passes1/1 and verifies the active-root MD5.
+
+VERIFIED, ATTEMPT85: DPS queue selection `[66,257,62,102]` requested display115607 without the earlier TXID read error, but template construction failed because model5154480 was not found in `MODELS`; no visual attached.
+
+INFERRED, FOLLOW-UP: `TemplateSource` owns the parsed model while template creation re-queries the process cache that map changes clear. The template now uses the retained Arc for its exact model path, with a focused cache-miss regression pending verification. The live crop remains open. See [[m2-product-shadowing]] and [[npc-appearance-coverage]].
 
 ## Follower shapeshift model coverage — 2026-11-13
 

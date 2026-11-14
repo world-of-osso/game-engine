@@ -132,7 +132,7 @@ impl CreatureTemplate {
         built: &Gd<Node3D>,
     ) -> Result<Self, String> {
         let span = crate::profile::span(|| "template.take_rust_nodes".to_owned());
-        let (nodes, detached) = take_rust_nodes(built)?;
+        let (nodes, detached) = take_rust_nodes(built, &source.model)?;
         drop(span);
         // Packing saves the nodes `built` owns; they own nothing again afterwards.
         let span = crate::profile::span(|| "template.take_parts".to_owned());
@@ -275,7 +275,11 @@ impl CreatureTemplate {
         }
         drop(span);
         let _span = crate::profile::span(|| "template.rust_nodes".to_owned());
-        if let Err(error) = self.nodes.iter().try_for_each(|node| node.attach(&visual)) {
+        if let Err(error) = self
+            .nodes
+            .iter()
+            .try_for_each(|node| node.attach(&visual, &self.source.model))
+        {
             visual.free();
             return Err(error);
         }
@@ -480,6 +484,7 @@ fn set_owner(root: &Gd<Node3D>, owner: Option<Gd<Node>>) {
 /// sequences only become shared (`WowMaterialAnimation::share_global_materials`).
 fn take_rust_nodes(
     built: &Gd<Node3D>,
+    source_model: &Arc<CachedModel>,
 ) -> Result<(Vec<RustNode>, Vec<(Gd<Node>, Gd<Node>, i32)>), String> {
     let mut nodes = Vec::new();
     let mut found = Vec::new();
@@ -501,7 +506,7 @@ fn take_rust_nodes(
             .get_parent()
             .ok_or("Creature visual Rust node has no parent")?;
         let root = built.get_path_to(&parent);
-        model_of(built, &root)?;
+        model_of(built, &root, source_model)?;
         let index = original.get_index();
         if let Ok(mut animation) = original.clone().try_cast::<WowMaterialAnimation>() {
             let shared = animation.bind_mut().share_global_materials();
@@ -551,7 +556,7 @@ impl RustNode {
         }
     }
 
-    fn attach(&self, visual: &Gd<Node3D>) -> Result<(), String> {
+    fn attach(&self, visual: &Gd<Node3D>, source_model: &Arc<CachedModel>) -> Result<(), String> {
         let _span = crate::profile::span(|| {
             match self {
                 Self::Animation { .. } => "template.animation",
@@ -563,7 +568,7 @@ impl RustNode {
         let mut root = visual
             .get_node_or_null(self.root())
             .ok_or_else(|| format!("Creature template lost model root {}", self.root()))?;
-        let model = model_of(visual, self.root())?;
+        let model = model_of(visual, self.root(), source_model)?;
         match self {
             Self::Animation { name, skeleton, .. } => {
                 let skeleton = visual
@@ -609,12 +614,52 @@ impl RustNode {
 }
 
 /// The parsed model of the model root at `root` under `visual` (`M2_SOURCE_META`).
-fn model_of(visual: &Gd<Node3D>, root: &NodePath) -> Result<Arc<CachedModel>, String> {
+fn model_of(
+    visual: &Gd<Node3D>,
+    root: &NodePath,
+    source_model: &Arc<CachedModel>,
+) -> Result<Arc<CachedModel>, String> {
     let node = visual
         .get_node_or_null(root)
         .ok_or_else(|| format!("Creature template lost model root {root}"))?;
     let source = node.get_meta(M2_SOURCE_META).to::<GString>().to_string();
-    model_at(Path::new(&source)).ok_or_else(|| format!("Model {source} is not parsed"))
+    model_for_template_root(Path::new(&source), source_model)
+}
+
+fn model_for_template_root(
+    path: &Path,
+    source_model: &Arc<CachedModel>,
+) -> Result<Arc<CachedModel>, String> {
+    if path == source_model.path.as_path() {
+        return Ok(Arc::clone(source_model));
+    }
+    model_at(path).ok_or_else(|| format!("Model {} is not parsed", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn template_uses_retained_model_when_global_lookup_misses() {
+        let models = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/models");
+        let fixture_path = models.join("6339134.m2");
+        let path = models.join("template-cache-miss-6339134.m2");
+        let model = game_engine_core::m2::parse_model(
+            &std::fs::read(&fixture_path).expect("model fixture"),
+            &std::fs::read(models.join("6339702.skin")).expect("skin fixture"),
+        )
+        .expect("parse model fixture");
+        let source_model = Arc::new(CachedModel {
+            path: path.clone(),
+            model,
+        });
+
+        assert!(model_at(&path).is_none());
+        let resolved = model_for_template_root(&path, &source_model).expect("retained model");
+
+        assert!(Arc::ptr_eq(&resolved, &source_model));
+    }
 }
 
 /// Binds `copy` instead of `material` on every batch under `visual`.

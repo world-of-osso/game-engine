@@ -115,7 +115,17 @@ VERIFIED, PRIVATE ATTEMPT9: The follower request selected form display115607/mod
 
 VERIFIED, FIX: `read_model_file` now uses `cache_required` for SFID skins and SKID/parent skeletons, then reads the exact path returned. It keeps owner receipt selection; when a local-CASC miss moves the file to the active build, the parser uses that active path. The regression `model_reader_uses_resolved_skin_after_historical_owner_miss` passes1/1 and checks parsed geometry plus the skin's active-root MD5.
 
-UNVERIFIED, LIVE VISUAL: The extension rebuild, private client rerun, form appearance and requested3× crop remain pending. Attempt9 is failure evidence, not visual proof.
+VERIFIED, PRIVATE ATTEMPT14: A real DPS Ruby Life Pools queue selected follower specs `[104,264,102,62]`; the client requested Balance-form display115607/model5154480. The M2 skin path now passed, but the form visual did not attach: the log records texture FDID5165038 extracted to `products/wow/bc493ecb2898766c0f8947a99b4b3d65/textures/5165038.blp`, followed by a read error at the missing historical path `products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/textures/5165038.blp` and `visual_attached=false`.
+
+VERIFIED, SOURCE BOUNDARY: `assets/material.rs::texture_path` and the worker texture decoder re-resolved M2 texture FDIDs through `dependent_asset_path`; attempt14 shows the acquisition path and later read path differ.
+
+VERIFIED, FIX/TEST: Commits `663061e5e` and `af5229a99` make the worker decoder and M2 material reader use `cache_required` and its returned path. `model_texture_decode_uses_active_blp_after_historical_owner_miss` passes1/1 and verifies the extracted BLP against the active Retail root MD5.
+
+VERIFIED, PRIVATE ATTEMPT85: a later DPS queue selected `[66,257,62,102]` and requested display115607. The texture5165038 read error did not recur, but template creation failed because model5154480 was reported not parsed from the active build path; `visual_attached=false`.
+
+INFERRED, TEMPLATE CACHE CAUSE: the model root stores `M2_SOURCE_META`, and `CreatureTemplate::model_of` re-queried that path in process-wide `MODELS`. The same `TemplateSource` already retains the parsed `Arc<CachedModel>`. Map changes clear `MODELS`; the live log does not record the exact clear timing.
+
+UNVERIFIED, FOLLOW-UP: template root lookup now uses the retained parsed model for its exact source path. A focused cache-miss regression was added; test and rebuild are pending. The post-fix live attachment and requested3× crop remain open.
 
 ## Sources
 
