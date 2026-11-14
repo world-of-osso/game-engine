@@ -46,9 +46,10 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 ## Projected area-trigger ground masks (2026-11-14)
 
 - [ ] Consecration and Death and Decay's selected unlit three-texture projected batches multiply all three samples and discard fragments with product alpha below `32/255`. Slot 2 samples projected X/Y directly, without either slot transform; slots 0 and 1 use their own transforms. The section mapping uses each section's vertex positions and the first three authored UVs.
-- [ ] Vulkan tests render the actual Consecration and both Death and Decay projected batches with their authored slot-2 BLPs and neutral opacity/weight/color tracks. They assert retained interior/rim pixels, transparent projected corners, and at least 1% surviving mask coverage; full-model/isolated-texture images are diagnostic artifacts, not acceptance criteria.
-- [ ] A live Forever cast shows a round gold-veined disc with the target ring cleared or separate and a high camera. Keep scale unchanged until AT-SIZE-2 verifies the parent transform and radius path.
-- [ ] The bounds-padding scalar and whether the local projected-matrix callback arm runs for the live cast remain UNKNOWN; do not claim the local arm runs on every Retail draw.
+- [x] Vulkan mask diagnostics load the actual Consecration and both Death and Decay batches and their authored slot-2 BLPs. The mask-only render asserts retained interior/rim pixels, transparent projected corners, and at least 1% changed-pixel coverage. This assertion uses a CPU-decoded BLP image; GPU mip and full-material renders are diagnostics, not shape acceptance.
+- [ ] A live Forever cast shows a visible round gold-veined disc with the target ring clear or separate and a high camera. Keep scale unchanged until this shape gate passes.
+- [ ] After the shape gate passes, remove only the unsupported `trigger_radius / EffectRadius` scale factor per AT-SIZE-3. Preserve the verified creation, attachment, clamp, and transform-order factors. Keep live `k`, `X`, `B`, parent transform, and AreaTrigger shape/curve behavior UNKNOWN.
+- [ ] The exact live projected-Z input/upload and Retail draw-state/blend mapping remain UNKNOWN. Do not treat Consecration's 0.40000612 slot-1 texture weight as the projected-Z weight or apply it to discard alpha without evidence.
 
 ## Owner attachment ordering (2026-10-10)
 
@@ -78,15 +79,16 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.
 - `godot/tests/spell_visual_model_scale.gd` — real-data Zandalari/Gnome attached-model scale behavior and optional image capture.
 - `godot/core/tests/disc_batches.rs` — projected section-coordinate reconstruction and real mask assets.
-- `godot/tests/m2_material_pixels.gd` / `godot/tests/projected_ground_mask_pixels.gd` — shader slot transforms and Vulkan pixels from the real projected batches and masks.
+- `godot/tests/m2_material_pixels.gd` / `godot/tests/projected_ground_mask_pixels.gd` — shader slot transforms and Vulkan pixels from the real projected batches and masks; full-material and live-disc acceptance remain separate.
 
 At `82ad03641`, the native/core specialization filter passed (three feature tests plus one existing icon test), then all nine `game-engine-core --test spell_visual` tests passed. Wrong Fury kit was reproduced before the fix. Changed-file rustfmt and whitespace checks passed; no compiler warnings in either GREEN log. Logs: `/tmp/claude/specvisuals.full.log` and `/tmp/claude/specvisuals-regression.full.log`. Tests assert state-to-DB2 selection, not rendered casts; event/prefetch wiring is source-audited and compiled.
 
 ## Known gaps (current cycle)
 
 - [ ] Remote-player/NPC specialization is not replicated. Specialization-conditioned selection remains approximate for those casters.
-- [ ] The local renderer reconstructs section UV coordinates from section positions and authored UVs. The Retail padding scalar and the active live callback arm remain UNKNOWN.
-- [ ] Exact area-trigger size parity and live Forever projected-ground parity remain unverified; the earlier live capture showed only the target ring.
+- [ ] The local renderer reconstructs section UV coordinates from section positions and authored UVs. The Retail padding scalar and active live callback arm remain UNKNOWN.
+- [ ] The latest private scene dump showed the live AreaTrigger anchor and displayed `SpellEffect1248077` batches, but the reviewed 3× crop showed no round disc. The material/rendering cause and live projected-ground parity remain unresolved.
+- [ ] Exact area-trigger size parity remains unverified; AT-SIZE-3 does not establish the `trigger_radius / EffectRadius` factor as a final mesh scale.
 - [ ] Live cast/rendered-image parity for both specs and Retail's fresh-login timing are unverified. Existing `godot/tests/spellcast_anim.gd` requires a live test server; no offline specialization capture path was found.
 
 ## Out of scope

@@ -12,8 +12,7 @@ impl SpellVisualCatalog {
     pub(super) fn read_effect_names(&mut self, dir: &Path) -> Result<(), String> {
         let names = Table::read(dir, "SpellVisualEffectName")?;
         let name_ints = names.ints(["ID", "ModelFileDataID"])?;
-        // Builds before 12.1.5 do not author an effect radius; their ground art is drawn at
-        // its natural size.
+        // Exports without EffectRadius store zero; local model-scale code skips its radius ratio.
         let radii = if names.has_column("EffectRadius") {
             names.floats(["EffectRadius"])?
         } else {

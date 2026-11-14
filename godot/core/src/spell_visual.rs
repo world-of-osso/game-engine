@@ -269,8 +269,8 @@ pub struct KitModel {
     pub scale: f32,
     /// SpellVisualEffectName.Alpha, applied to both meshes and particles.
     pub alpha: f32,
-    /// The effect's authored ground radius in yards, `0.0` when unset; an area trigger
-    /// scales the art by its own radius over this one.
+    /// Parsed `EffectRadius` field; the inspected evidence does not establish it as a
+    /// shape radius or the final area-trigger scale denominator.
     pub effect_radius: f32,
     /// Seconds after the kit starts before the model appears.
     pub start_delay: f32,
@@ -372,8 +372,8 @@ struct EffectName {
     model_fdid: u32,
     scale: f32,
     alpha: f32,
-    /// The effect's authored ground radius in yards, `0.0` when it has none. A trigger fits
-    /// this art to the radius it reports (`SpellVisualEffectName.EffectRadius`).
+    /// Parsed `SpellVisualEffectName.EffectRadius` field. Its area-trigger shape and final
+    /// scale semantics remain unverified.
     effect_radius: f32,
 }
 

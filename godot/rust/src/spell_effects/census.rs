@@ -28,7 +28,8 @@ impl SpellEffects {
         Ok(Some(kit))
     }
 
-    /// `trigger_radius`: set for an area trigger, which fits the art to its own radius.
+    /// `trigger_radius`: set for an area trigger and forwarded to the provisional local
+    /// `EffectRadius` ratio; it is not a verified final scale.
     pub(crate) fn census_start(
         &mut self,
         kit: &VisualKit,

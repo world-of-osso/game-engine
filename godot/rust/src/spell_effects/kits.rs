@@ -152,8 +152,8 @@ impl SpellEffects {
         self.queue_owned_models(kit, EffectOwner::Unit(unit), lifetime, spell_id, None);
     }
 
-    /// `trigger_radius`: an area trigger fits each model to the radius the server reports,
-    /// using the effect's authored ground radius (`SpellVisualEffectName.EffectRadius`).
+    /// `trigger_radius` is the replicated AreaTrigger value. The current ratio against
+    /// `EffectRadius` is provisional; AT-SIZE-3 does not establish it as final mesh scale.
     pub(super) fn queue_owned_models(
         &mut self,
         kit: &VisualKit,

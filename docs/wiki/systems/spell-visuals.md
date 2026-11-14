@@ -379,10 +379,10 @@ A replicated `SpellAreaTrigger` carries the persistent ground art, not the cast 
 is authored as a **display kit** (`SpellVisualEvent` `StartEvent` 9 -> `EndEvent` 10), which
 the trigger holds for its whole lifetime:
 
-| Spell | Display kit | Cast/burst kits | Effect (model, authored radius) |
+| Spell | Display kit | Cast/burst kits | Effect model / `EffectRadius` field |
 |---|---|---|---|
-| Death and Decay 43265 | 243682 | 243680, 243681, 230208 | 36976 (1522961, no radius) |
-| Consecration 26573 | 59234 / 187938 | 59536 / 189337 | 34171 (1248077, `EffectRadius` 8) |
+| Death and Decay 43265 | 243682 | 243680, 243681, 230208 | 36976 (1522961, field 0) |
+| Consecration 26573 | 59234 / 187938 | 59536 / 189337 | 34171 (1248077, field 8) |
 | Flamestrike 2120 | none authored | 265776, 265781 | 27593/27921 (1387770, 1387771) |
 
 Consequences, all measured in the offline preview:
@@ -392,10 +392,7 @@ Consequences, all measured in the offline preview:
 - DB2 events 9/10 must decode to `DisplayStart`/`DisplayEnd`; they are real
   `SpellVisualEvent` rows, not client-only states. A cached catalog built before that
   decode keeps the old `Other(9)` values, so the cache format has to move with it.
-- Scale: `SpellVisualEffectName.EffectRadius` is the effect's authored ground radius in
-  yards (absent before 12.1.5). A trigger fits the art by `trigger radius / EffectRadius`;
-  effects without one keep their authored size (Death and Decay's held disc is 11.8 yd
-  across, Consecration's circle 19.4 yd, Flamestrike 17.9 yd).
+- **VERIFIED, AT-SIZE-3:** `EffectRadius` is stored separately from the creation scalar and allowed-scale range. The export gives field values 8 for Consecration and 0 for Death and Decay; the native effect updater floors the stored field at zero. The inspected chain verifies creation scalars 1/3, attachment factors 1/0.75, allowed ranges 0.5–1.5/1.5–4.5, and transform order, but not a shape radius or the local `trigger_radius / EffectRadius` mesh-scale factor. That ratio remains unsupported and parked until the live shape gate passes. Exact live `k`, `X`, `B`, parent transform, and AreaTrigger shape/curve behavior remain **UNKNOWN**. Evidence: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SIZE-3-consecration-dnd.md`.
 - The held kits are drape candidates like any other kit model, so they bend onto treads and
   carpets through `drape_ground_effects`; the drape log reports their batch span, discarded
   and steep triangle counts.
@@ -443,15 +440,15 @@ supply Retail's projected coordinates, and no shader alpha cut exists are supers
    the inspected coordinate behavior; it does not prove that Retail takes the local-builder callback
    arm on every draw. The renderer keeps projected batches out of the shared-material path because
    each section has its own coordinate rows.
-8. **UNVERIFIED, TEST:** `projected_ground_mask_pixels.gd` is intended to render actual Consecration
-   and Death and Decay batches with their BLP masks in Vulkan. It checks retained center/rim pixels,
-   transparent UV corners, and surviving image coverage. This isolated material test will not prove
-   the live Forever scene.
+8. **VERIFIED, CODE:** The local projected shader multiplies three samples and uses their product alpha for the discard. Its projected case does not use `texture_weights` in the discard and carries projected X/Y only; it has no projected-Z factor. **INFERRED:** If this shader is the inspected Retail payload's implementation, the later projected-Z RGB/alpha modulation is missing locally. The effect-to-payload association is **INFERRED**; the Z-constant upload remains **UNKNOWN**.
+9. **VERIFIED, VULKAN TEST:** `projected_ground_mask_pixels.gd` loads the actual Consecration and both Death and Decay batches and their BLPs. Neutralized slot-2 mask renders pass the projected interior/rim and corner assertions. The loaded Consecration material changes 0.66% of fixture pixels; the normalized full-texture material changes 1.33%. These are RGB-threshold diagnostics, not alpha coverage or live acceptance.
+10. **VERIFIED, ASSET/TEST:** All eight unique projected-slot BLPs are BLP2 compression 2, alphaDepth 8, alphaType 7 (DXT5), with mipmaps. CPU/GPU decoded RGBA differs by at most one level per texel. With `M2MaterialAnimation` frozen before diagnostic overrides, GPU mipmapped and mip-0 mask renders differ by at most 0.07 percentage points on the RGB-threshold metric; no mip-selection defect is established.
+11. **VERIFIED, M2/CODE:** Consecration slot-1 texture weight comes from transparency track 1 and is 0.40000612 in sampled Stand times from 0–10 s. Slot 0 controls the separately sampled mesh opacity. The local projected shader ignores slot-1 weight in its discard; whether Retail applies 0.4 before that cutoff remains **UNKNOWN**.
+12. **VERIFIED, M2/CODE:** Consecration's slot-1 texture matrix is animated: its track changes rotation and translation over sampled Stand times, and `WowMaterialAnimation.process` samples changing tracks each frame. A one-time matrix log is not a static effect constant.
+13. **VERIFIED, CODE:** Local blend 13 uses `blend_premul_alpha`; the shader premultiplies output colour by computed alpha. The inspected Retail draw state does not establish this blend mapping for the effect.
+14. **VERIFIED, PRIVATE LIVE:** Trigger 4294739370 remained replicated for 11.710096 s. During that interval, `dump-scene` showed `AreaTrigger4294739370`, displayed `SpellEffect1248077` batches 0/1, and model bounds about 41.34×35.81×41.34. The reviewed 3× crop at `/syncthing/AgentShared/2026-11-14/consecration-shape/forever-active-trigger-no-disc-3x.png` shows no round disc. Thus the trigger, model, and visible batches exist, but live shape acceptance fails. This does not identify the render-path cause.
 
-**UNKNOWN:** The exact terrain/WMO receiver draw, live callback selection and numeric projected-Z
-inputs, and the cause of the earlier live empty-disc capture. Do not infer them from the M2 quad or the
-mask image alone. Keep spell-scale changes parked until the separate AT-SIZE-2 result verifies its
-transform and radius path.
+**UNKNOWN:** The exact terrain/WMO receiver draw, active Retail callback and projected-Z inputs, hardware blend state, and reason the visible live mesh produces no accepted disc. Do not infer them from the M2 quad or mask image alone. Keep scale changes parked until the live shape gate passes; after that, remove only the unsupported radius ratio per AT-SIZE-3.
 
 
 ## Gaps
@@ -469,8 +466,10 @@ transform and radius path.
 
 ## Sources
 
-- Retail 12.1.5.70688 projected-ground decompilation: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SHAPE-consecration-dnd.md` — batch selection, projected shader payload, slot-2 mask evidence, and unresolved coordinate producer.
-- `godot/core/src/m2_material.rs`, `godot/rust/src/assets/material.rs`, `godot/shaders/m2.gdshader` — local M2 batch binding and material shader.
+- Retail 12.1.5.70688 projected-ground decompilation: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SHAPE-consecration-dnd.md` and `AT-MATRIX-consecration-dnd.md` — shader behavior, coordinate flow, and unresolved upload mapping.
+- Retail 12.1.5.70688 scale decompilation: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SIZE-3-consecration-dnd.md` — verified creation/attachment/clamp/transform order and unknown final scale inputs.
+- `godot/core/src/m2_material.rs`, `godot/core/src/m2_material_transition.rs`, `godot/rust/src/assets/uv_animation.rs`, `godot/rust/src/assets/material.rs`, `godot/shaders/m2.gdshader` — local M2 weights, animated transforms, blend mapping, and shader behavior.
+- Vulkan and private live evidence: `/home/osso/.worktrees/logs/consecration-shape-run-20261114/logs/`; reviewed crops: `/syncthing/AgentShared/2026-11-14/consecration-shape/`.
 - `godot/rust/src/asset_startup.rs`, `godot/rust/src/lib.rs`, `godot/rust/src/startup.rs` — explicit CASC startup worker and readiness/failure gate (`c0165d28`, source audit only)
 - `godot/core/src/spell_visual.rs`, `spell_visual_melee.rs`, `godot/rust/src/spell_effects.rs`, `spell_melee.rs`, `godot/rust/src/spell_assets.rs`, `godot/core/src/asset_loader.rs`, `godot/rust/src/world_combat.rs`, `godot/rust/src/animation/action.rs`
 - `godot/rust/src/spell_effects/models.rs`, `godot/rust/src/world_models.rs`, `godot/tests/spell_visual_model_scale.gd`, [spell-visuals spec](../../specs/spell-visuals.md#attached-model-scale-2026-11-13) — owner mesh measurement, reference-normalized placement and real-data fixture.
