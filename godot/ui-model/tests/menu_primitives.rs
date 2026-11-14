@@ -178,7 +178,9 @@ fn unit_menu_marker_icons_inherit_popup_strata_and_follow_retail_right_alignment
         ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX, InWorldUnitFramesState, UnitFrameMenuState,
         UnitFrameState, UnitMenuItem, inworld_unit_frames_screen,
     };
-    use game_engine_ui_model::menu_primitives::{MENU_RIGHT_ICON_SIZE, MENU_ROW_HEIGHT};
+    use game_engine_ui_model::menu_primitives::{
+        MENU_RIGHT_ICON_SIZE, MENU_ROW_HEIGHT, MenuElementKind,
+    };
     use ui_toolkit::strata::FrameStrata;
 
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {

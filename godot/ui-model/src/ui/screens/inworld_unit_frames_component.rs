@@ -8,8 +8,8 @@ use crate::faction_reaction::Reaction;
 use crate::hud_layout::{HudAnchor, hud_layout};
 use crate::status_text_data::StatusBarText;
 use crate::ui::screens::menu_primitives::{
-    ContextMenuItem, DescribedMenuElement, MENU_INSET, MENU_ROW_HEIGHT, MenuElementKind,
-    MenuRowIcon, context_menu_description_height, context_menu_description_row_height,
+    ContextMenuItem, DescribedMenuElement, MENU_INSET, MenuElementKind, MenuRowIcon,
+    context_menu_description_height, context_menu_description_row_height,
     context_menu_description_with_right_icons, context_menu_description_with_visibility,
 };
 use crate::ui::strata::FrameStrata;
