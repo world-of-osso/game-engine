@@ -861,6 +861,16 @@ fn texture_path(
 pub(crate) fn load_texture(
     fdid: u32,
     dir: &Path,
+    missing: &mut PackedInt32Array,
+) -> Result<Option<DecodedTexture>, String> {
+    let asset_root = dir.parent().ok_or("Texture directory has no asset root")?;
+    let resolver = super::model_asset_resolver_for_asset_root(asset_root)?;
+    load_texture_with_resolver(fdid, dir, &resolver, missing)
+}
+
+fn load_texture_with_resolver(
+    fdid: u32,
+    dir: &Path,
     resolver: &osso_asset_resolver::CascListfileResolver,
     missing: &mut PackedInt32Array,
 ) -> Result<Option<DecodedTexture>, String> {
@@ -891,7 +901,9 @@ fn base_texture(
         return Ok(Some(texture));
     }
     let _span = crate::profile::span(|| format!("material.base_texture {fdid}"));
-    let Some((mut pixels, width, height)) = load_texture(fdid, dir, resolver, missing)? else {
+    let Some((mut pixels, width, height)) =
+        load_texture_with_resolver(fdid, dir, resolver, missing)?
+    else {
         return Ok(None);
     };
     let missing_before = missing.len();
@@ -1004,7 +1016,9 @@ fn compose_overlays(
     missing: &mut PackedInt32Array,
 ) -> Result<(), String> {
     for overlay in &key.overlays {
-        if let Some((bytes, w, h)) = load_texture(overlay.fdid, &key.dir, resolver, missing)? {
+        if let Some((bytes, w, h)) =
+            load_texture_with_resolver(overlay.fdid, &key.dir, resolver, missing)?
+        {
             m2_texture_composite_data::composite_overlay_pixels(
                 pixels,
                 width,

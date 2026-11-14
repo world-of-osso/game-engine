@@ -2,6 +2,7 @@
 //! receipt, extracted-only keeps its error, and bytes that differ from the build's root
 //! are rejected. Needs the active retail install (`osso_asset_resolver::wow_install_path`).
 use std::{
+    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -203,7 +204,7 @@ fn model_reader_uses_resolved_skin_after_historical_owner_miss() {
 }
 
 #[test]
-fn model_texture_reader_uses_resolved_blp_after_historical_owner_miss() {
+fn model_texture_decode_and_read_use_active_blp_after_historical_owner_miss() {
     const OWNER_KEY: &str = "88d5e8ef05ec5a8446cdec93d142d7c6";
     const TEXTURE_FDID: u32 = 5165038;
 
@@ -217,16 +218,21 @@ fn model_texture_reader_uses_resolved_blp_after_historical_owner_miss() {
         let stale_texture = texture_dir.join(format!("{TEXTURE_FDID}.blp"));
         assert!(!stale_texture.exists());
 
-        let resolver = super::super::model_asset_resolver_for_asset_root(&asset_root).unwrap();
-        let mut missing = godot::builtin::PackedInt32Array::new();
-        let (pixels, width, height) = super::super::material::load_texture(
-            TEXTURE_FDID,
-            &texture_dir,
-            &resolver,
-            &mut missing,
+        let decoded = super::super::creature::decode_new_textures(
+            &asset_root,
+            &BTreeSet::from([TEXTURE_FDID]),
         )
-        .unwrap()
-        .expect("authored texture decoded");
+        .unwrap();
+        assert_eq!(decoded.len(), 1);
+        assert_eq!(decoded[0].0.dir, texture_dir);
+        assert_eq!(decoded[0].0.fdid, TEXTURE_FDID);
+        assert!(decoded[0].1.width > 0 && decoded[0].1.height > 0);
+
+        let mut missing = godot::builtin::PackedInt32Array::new();
+        let (pixels, width, height) =
+            super::super::material::load_texture(TEXTURE_FDID, &texture_dir, &mut missing)
+                .unwrap()
+                .expect("authored texture decoded");
         assert!(width > 0 && height > 0);
         assert!(!pixels.is_empty());
         assert!(missing.is_empty());
@@ -272,7 +278,7 @@ fn model_texture_reader_uses_resolved_blp_after_historical_owner_miss() {
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
-            "assets::client_receipts::tests::model_texture_reader_uses_resolved_blp_after_historical_owner_miss",
+            "assets::client_receipts::tests::model_texture_decode_and_read_use_active_blp_after_historical_owner_miss",
             "--nocapture",
         ])
         .env("GAME_ENGINE_ASSET_MODE", "local-casc")

@@ -496,23 +496,77 @@ pub(crate) fn decode_new_textures(
         dir: data_root.join("textures"),
         fdid,
     });
-    decode_unpublished_textures(addresses)
+    let resolver = super::model_asset_resolver_for_asset_root(data_root)?;
+    decode_unpublished_textures_with_resolver(addresses, &resolver)
 }
 
 pub(crate) fn decode_unpublished_textures(
     addresses: impl IntoIterator<Item = TextureAddress>,
 ) -> Result<DecodedTextures, String> {
-    let fresh: Vec<TextureAddress> = {
-        let published = PUBLISHED_TEXTURES.lock().expect("published textures");
-        addresses
-            .into_iter()
-            .filter(|address| !published.contains(address))
-            .collect()
-    };
-    let resolver = super::model_asset_resolver_for_asset_root(data_root)?;
+    let fresh = fresh_texture_addresses(addresses);
+    let asset_roots = fresh
+        .iter()
+        .map(|address| {
+            address.dir.parent().map(Path::to_owned).ok_or_else(|| {
+                format!(
+                    "Texture directory {} has no asset root",
+                    address.dir.display()
+                )
+            })
+        })
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    let resolvers = asset_roots
+        .into_iter()
+        .map(|asset_root| {
+            let resolver = super::model_asset_resolver_for_asset_root(&asset_root)?;
+            Ok((asset_root, resolver))
+        })
+        .collect::<Result<HashMap<_, _>, String>>()?;
+    decode_textures_with_resolvers(fresh, &resolvers)
+}
+
+fn decode_unpublished_textures_with_resolver(
+    addresses: impl IntoIterator<Item = TextureAddress>,
+    resolver: &CascListfileResolver,
+) -> Result<DecodedTextures, String> {
+    let fresh = fresh_texture_addresses(addresses);
     fresh
         .into_iter()
-        .map(|address| decode_texture_file(&resolver, address))
+        .map(|address| decode_texture_file(resolver, address))
+        .collect()
+}
+
+fn fresh_texture_addresses(
+    addresses: impl IntoIterator<Item = TextureAddress>,
+) -> Vec<TextureAddress> {
+    let published = PUBLISHED_TEXTURES.lock().expect("published textures");
+    addresses
+        .into_iter()
+        .filter(|address| !published.contains(address))
+        .collect()
+}
+
+fn decode_textures_with_resolvers(
+    addresses: Vec<TextureAddress>,
+    resolvers: &HashMap<PathBuf, CascListfileResolver>,
+) -> Result<DecodedTextures, String> {
+    addresses
+        .into_iter()
+        .map(|address| {
+            let asset_root = address.dir.parent().ok_or_else(|| {
+                format!(
+                    "Texture directory {} has no asset root",
+                    address.dir.display()
+                )
+            })?;
+            let resolver = resolvers.get(asset_root).ok_or_else(|| {
+                format!(
+                    "No model resolver for texture asset root {}",
+                    asset_root.display()
+                )
+            })?;
+            decode_texture_file(resolver, address)
+        })
         .collect()
 }
 
