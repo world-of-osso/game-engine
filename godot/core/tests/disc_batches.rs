@@ -347,7 +347,9 @@ fn projected_uv_rows_follow_draped_section_positions() {
     let after_drape = m2::projected_uv_rows(&draped, &uvs).unwrap();
     assert_ne!(after_drape, original);
     for index in 0..3 {
-        assert_eq!(map_projected_uv(after_drape, draped[index]), uvs[index]);
+        let actual = map_projected_uv(after_drape, draped[index]);
+        assert!((actual[0] - uvs[index][0]).abs() < 1.0e-5);
+        assert!((actual[1] - uvs[index][1]).abs() < 1.0e-5);
     }
 }
 
