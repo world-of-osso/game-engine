@@ -113,8 +113,8 @@ pub enum ReconnectPhase {
     AwaitingWorld,
 }
 
-/// Login feedback after the connection dropped.
-const CONNECTION_LOST: &str = "Connection lost.";
+/// Retail's disconnect notice for a lost server connection.
+const CONNECTION_LOST: &str = "You have been disconnected from the server.";
 const SAVED_SESSION_EXPIRED: &str = "Saved session expired. Please log in again.";
 
 #[derive(Default)]
@@ -165,6 +165,7 @@ impl Session {
             && local_player_present
         {
             self.clear_reconnect();
+            self.feedback = None;
             return true;
         }
         false
@@ -408,8 +409,7 @@ impl Session {
         self.lose_connection(reason, CONNECTION_LOST)
     }
 
-    /// The transport gave up connecting for `reason`. Handled as any loss, except that a
-    /// return to the login screen shows `reason` instead of "Connection lost.".
+    /// The transport gave up connecting for `reason`; the login screen shows that reason.
     pub fn receive_connect_failed(&mut self, reason: &str) -> Vec<SessionEffect> {
         self.lose_connection(Some(reason), reason)
     }
@@ -489,7 +489,7 @@ impl Session {
         self.reconnect_preselected_name = auto_enter_world
             .then(|| self.selected_character_name.clone())
             .flatten();
-        self.feedback = None;
+        self.feedback = auto_enter_world.then(|| CONNECTION_LOST.to_owned());
     }
 }
 

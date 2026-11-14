@@ -21,6 +21,7 @@ use shared::components::{CharacterVisual, EquipmentAppearance, EquipmentVisualSl
 use crate::{
     animation::WowAnimationPlayer,
     assets::{
+        M2_ABOVE_CHARACTER_META, NAMEPLATE_ANCHOR_META,
         appearance::{NpcAppearances, PreparedNpc},
         creature::{
             CachedModel, CreatureBuild, CreatureGear, CreatureModelParts, FormCustomizationKey,
@@ -271,9 +272,12 @@ impl VisualParts {
 
 /// The catalogs unit visuals read, shared by the main thread and the workers; each
 /// loads once, on a worker at startup, so no frame waits for it.
+const CREATURE_DISPLAY_CACHE_OVERRIDE: &str = "GAME_ENGINE_CREATURE_DISPLAY_CACHE_PATH";
+
 struct VisualCatalogs {
     data_root: PathBuf,
-    /// `cache/creature_display.sqlite`, opened on first use.
+    display_cache_path: PathBuf,
+    /// The creature display cache, opened on first use.
     displays: Mutex<Option<Connection>>,
     appearances: Mutex<NpcAppearances>,
     /// Creature pose and gear rows; an error stays.
@@ -297,11 +301,10 @@ impl VisualCatalogs {
         display_id: u32,
         form_customization: Option<FormCustomizationKey>,
     ) -> Result<CreatureDisplay, String> {
-        let path =
-            game_engine_core::cache_paths::cache_file(&self.data_root, "creature_display.sqlite");
+        let path = &self.display_cache_path;
         let mut displays = self.displays.lock().expect("creature display catalog");
         if displays.is_none() {
-            let connection = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(|error| format!("Cannot open {}: {error}", path.display()))?;
             *displays = Some(connection);
         }
@@ -467,9 +470,13 @@ impl WorldModels {
     }
 
     pub fn new(data_root: PathBuf) -> Self {
+        let display_cache_path = std::env::var_os(CREATURE_DISPLAY_CACHE_OVERRIDE)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| data_root.join("cache/creature_display.sqlite"));
         let catalogs = Arc::new(VisualCatalogs {
             outfit: OutfitData::load(&data_root),
             data_root,
+            display_cache_path,
             displays: Mutex::new(None),
             appearances: Mutex::new(NpcAppearances::default()),
             gear: OnceLock::new(),
@@ -935,6 +942,10 @@ impl WorldModels {
         let catalogs = &self.catalogs;
         let body = parts.model();
         let mut model = build_player_model(&catalogs.data_root, parts)?;
+        if model.has_meta(M2_ABOVE_CHARACTER_META) {
+            let anchor = model.get_meta(M2_ABOVE_CHARACTER_META);
+            model.set_meta(NAMEPLATE_ANCHOR_META, &anchor);
+        }
         if let Err(error) = merge_shown_batches(&model, &body) {
             model.free();
             return Err(error);
@@ -1031,6 +1042,8 @@ fn creature_visual(
     let mut visual = Node3D::new_alloc();
     visual.set_name("NpcVisualRoot");
     visual.set_meta("creature_display_id", &Variant::from(display_id));
+    let model_top = crate::assets::wow_vec3([0.0, 0.0, display.model_top_z_milli as f32 / 1000.0]);
+    visual.set_meta(NAMEPLATE_ANCHOR_META, &model_top.to_variant());
     visual.set_scale(Vector3::ONE * scale.max(0.01));
     visual.set_meta(
         "pet_instance_scale",

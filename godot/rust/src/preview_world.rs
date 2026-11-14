@@ -212,14 +212,7 @@ impl GameClient {
             let mut entry = VarDictionary::new();
             entry.set("index", index as i64);
             entry.set("position", character.node.get_global_transform().origin);
-            if let Some(animation) = character
-                .node
-                .try_get_node_as::<WowAnimationPlayer>("M2Animation")
-            {
-                let player = animation.bind();
-                entry.set("has_rig", player.leg_rig().is_some());
-                entry.set("clip", i64::from(player.action_id()));
-            }
+            Self::add_preview_foot_diagnostics(&mut entry, character);
             let last = character.foot_ik.last;
             entry.set("weights", &PackedFloat32Array::from(last.weights));
             entry.set("targets", &PackedFloat32Array::from(last.targets));
@@ -233,6 +226,60 @@ impl GameClient {
         }
         state.set("characters", &characters);
         state
+    }
+
+    fn add_preview_foot_diagnostics(entry: &mut VarDictionary, character: &PreviewCharacter) {
+        if let Some(animation) = character
+            .node
+            .try_get_node_as::<WowAnimationPlayer>("M2Animation")
+        {
+            let player = animation.bind();
+            let rig = player.leg_rig();
+            entry.set("has_rig", rig.is_some());
+            entry.set("clip", i64::from(player.action_id()));
+            if let Some(head_bone) = player.head_bone() {
+                entry.set("head_bone", head_bone as i64);
+            }
+            if let Some(rig) = rig {
+                entry.set("pelvis_bone", rig.pelvis as i64);
+                entry.set(
+                    "foot_bones",
+                    &PackedInt32Array::from(rig.legs.map(|leg| leg.end as i32)),
+                );
+                entry.set(
+                    "sole_heights",
+                    &PackedFloat32Array::from(
+                        rig.legs.map(|leg| leg.sole_height.unwrap_or(f32::NAN)),
+                    ),
+                );
+                entry.set(
+                    "sole_bones",
+                    &PackedInt32Array::from(
+                        rig.legs
+                            .map(|leg| leg.sole_bone.map_or(-1, |bone| bone as i32)),
+                    ),
+                );
+            }
+        }
+        let mut samples = PackedVector3Array::new();
+        let mut normals = PackedVector3Array::new();
+        for sample in character.foot_ik.sampled_ground() {
+            let missing = Vector3::new(f32::NAN, f32::NAN, f32::NAN);
+            match sample {
+                Some((x, z, target, normal)) => {
+                    samples.push(Vector3::new(x, target, z));
+                    normals.push(
+                        normal.map_or(missing, |normal| Vector3::new(normal.x, normal.y, normal.z)),
+                    );
+                }
+                None => {
+                    samples.push(missing);
+                    normals.push(missing);
+                }
+            }
+        }
+        entry.set("ground_samples", &samples);
+        entry.set("ground_normals", &normals);
     }
 
     /// Shows kit `kit` of `visual` at `position` through the production spell-effect path.
@@ -330,7 +377,7 @@ impl GameClient {
                     .max_by(f32::total_cmp)
             };
             let mut surface_at = |x: f32, z: f32, ceiling: f32, floor: f32| {
-                self.world_objects.visible_surface(
+                self.world_objects.visible_surface_sample(
                     self.terrain.height_at(x, z),
                     x,
                     z,

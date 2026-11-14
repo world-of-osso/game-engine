@@ -16,6 +16,18 @@ Local CASC Creature FDID841631/layout6E14C900 has23,031 readable IDs but none of
 
 The earlier Forever overlay below reused the Retail portrait anchor on a portraitless 240×60 FlareUI bar, placing the dragon over the target name. FlareUI `Modules/UnitFrames.lua:107-108,278-295` hides the Blizzard target frame; `:354-373` shows classification as level suffixes `+`, `R`, or `R+`, with difficulty colour, and no dragon or star. Forever target and focus now use those suffixes. Boss and party renderers do not use the target classification-art helper. Retail's portrait anchor and atlas are not a placement reference for this Forever bar.
 
+## Target-frame classification regression — 2026-11-12 to 2026-11-13
+
+VERIFIED, REGRESSION: Commit `a82f0fb70` was titled `Draw target classification art on Forever` and passed `classification_art` into the Forever target branch. This change intentionally targeted Forever, not Modern; Modern already drew the art from `target_frame_contents`.
+
+VERIFIED, TEMPLATE: The Forever FlareUI target is a portraitless 240×60 bar (`godot/ui-model/src/ui/screens/inworld_unit_frames_flare.rs:1-5,77-84`; FlareUI `Modules/UnitFrames.lua:107-108,278-295,354-373`). Retail Mainline's target template is 232×100 with a portrait and `BossPortraitFrameTexture` anchored TOPRIGHT (`~/.cache/wow-ui-sim/blizzard-ui/wowforever/AddOns/Blizzard_UnitFrame/Mainline/TargetFrame.xml:52-94`; `TargetFrame.lua:422-427`). Reusing that Retail geometry on the FlareUI bar caused the overlap.
+
+VERIFIED, STATE: The pre-fix native 1920×1080 UI fixture placed the Forever dragon at local `(121,8)`, size100×100, in both alive and dead states; the 240×60 frame itself did not move. The text-region pixel diff from hiding the dragon was0 alive and1,429 dead. The Modern dragon remained at `(141,8)`, size80×79, with0 text-region differences alive or dead. INFERRED: the zero-width dead health fill exposes the separately drawn dragon over the name; it does not move the art (`inworld_unit_frames_flare.rs:347-367,397-398`).
+
+VERIFIED, FIX: Forever again passes no classification art to its FlareUI target frame and retains `+`, `R`, and `R+` level suffixes (`inworld_unit_frames_component.rs:445-461`; `inworld_unit_frames_flare.rs:424-428`). Modern continues to draw Retail classification art in `target_frame_contents` (`inworld_unit_frames_component.rs:485-493`).
+
+VERIFIED, PROOF: `target_classification::` passed4/4 through `scripts/engine-build.py`; its state matrix checks Forever's four classifications alive/dead, and Modern's gold/silver dragon or rare star anchors alive/dead. The offline native capture is a synthetic UI state, not Windows PROD target-acquisition proof. Before/after full-frame PNGs and 3× nearest-neighbour crops are under `/syncthing/AgentShared/2026-11-13/target-elite/`; the dead Forever overlap falls from1,429 pixels to0. Modern before/after captures are byte-identical. The pixel count compares the rendered state with a same-state dragon-hidden image; it is not a Retail-atlas-wide diff. See the evidence report in that directory.
+
 ## Earlier Forever target classification gap
 
 Native run1 selected real Ruul2602 on grounded terrain but found no classification controls: `target_frame` returned the Forever frame before calling `classification_art`. The target already carries its full UnitFrameState into `FlareUnit.aura_state`, so its existing overlay can draw the shared classification elements without adding state plumbing or changing non-target frames.
@@ -44,6 +56,7 @@ Evidence: `data/diagnostics/rares2-2026-10-09/{run2.log,run3.log,staging-proof.j
 - Local CASC extracted DB2 and exact atlas/member rows: `data/diagnostics/rares-2026-10-09/` (untracked evidence).
 - `game-server/crates/server/src/{vignettes,world_data,zones}.rs`; imported `game-server/data/world.db`.
 - [HUD preset contract](../../specs/hud-edit-mode.md); `godot/ui-model/src/ui/screens/inworld_unit_frames_{component,flare,art}.rs`.
+- [Classification model tests](../../../godot/ui-model/tests/target_classification.rs) and [native capture fixture](../../../godot/tests/target_classification_art.gd) — alive/dead state coverage and rendered pixel evidence.
 - Primary schemas cached in diagnostics: WoWDBDefs Creature/Vignette definitions and TrinityCore a352b1fa DB2Structure.h/DBCEnums.h.
 
 ## See Also

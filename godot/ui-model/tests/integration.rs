@@ -61,6 +61,7 @@ mod merchant_junk;
 mod merchant_repair;
 mod micro_menu;
 mod minimap_gathering;
+mod minimap_info_bar;
 mod minimap_ping;
 mod minimap_tracking;
 mod minimapblips;
@@ -115,6 +116,8 @@ mod ui_errors;
 mod unit_dead_text;
 mod unit_frame_atlas;
 mod unit_frame_aura_state;
+#[path = "unit_menu_structure.rs"]
+mod unit_menu_structure;
 mod vigor_bar;
 mod window_tiling;
 mod world_map_quest_panel;

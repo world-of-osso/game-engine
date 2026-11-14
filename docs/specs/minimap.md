@@ -9,7 +9,7 @@ Retail sources are in `~/.cache/wow-ui-sim/blizzard-ui`: `Blizzard_Minimap/Mainl
 ## What it must do
 
 ### Frame
-- [x] `MinimapCluster` is 256×256, anchored TOPRIGHT of UIParent at (0, 0) (`EditModePresetLayouts.lua:371-384`, `Minimap.xml:3-9`). The buff area at TOPRIGHT −255 stays free.
+- [x] The original minimap art remains 256×256 Modern and 260×260 Forever, with its TOPRIGHT `(0, 0)` position unchanged (`EditModePresetLayouts.lua:371-384`, `Minimap.xml:3-9`). `MinimapCluster` mover bounds include the footer: 261 units high Modern and 280 Forever; the buff area at TOPRIGHT −255 stays free.
 - [x] Chrome comes from the Retail atlases on `interface/hud/uiminimap.blp`:
   - `ui-hud-minimap-frame`, 215×226, centred on the 198×198 `Minimap` (`Minimap.xml:172-235`);
   - the `BorderTop` 175×16 `UniqueCornersLayout` bar of `ui-hud-minimap-button` (`Minimap.xml:18-27`, `NineSliceLayouts.lua:399-410`);
@@ -17,6 +17,14 @@ Retail sources are in `~/.cache/wow-ui-sim/blizzard-ui`: `Blizzard_Minimap/Mainl
 - [x] Zone text: `GetMinimapZoneText`, the AreaTable name of the area under the player (Northshire Valley). GameFontNormal 12 on the `ZoneTextButton` (`Minimap.xml:28-50`). Its colour follows `Minimap_Update` (`Minimap.lua:183-199`): sanctuary blue, friendly green, hostile red, otherwise gold, from the nearest controlling `FactionGroupMask` in the area's lineage. Clicking the text toggles the world map (`Minimap.lua:129-131`).
 - [x] Clock: the 12-hour `TIMEMANAGER_TICKER_12HOUR` "%d:%02d" ticker, FRIZQT 10 white, on `TimeManagerClockButton` (`Blizzard_TimeManager.xml:178-192`, `GameTime.lua:36-42`).
 - [x] Calendar: `GameTimeFrame` shows `ui-hud-calendar-<day>-up` for the day of the month (`GameTime.xml:3-58`, `GameTime.lua:245-253`).
+
+### Minimap information footer (2026-11-13)
+
+- [x] Show one localized row below the map: lowest equipped-item durability percentage, free bag slots, current engine FPS and measured network RTT. Use active GlobalStrings for Durability, Bags, FPS and milliseconds; labels are grey.
+- [x] Read durability from equipped inventory slots and display the lowest percentage with valid maximum durability; read free slots from `InventoryState::total_free_slots`, FPS from Godot's engine counter and RTT from measured Lightyear `Link.stats.rtt`. Missing FPS/RTT show `--`; do not invent a value.
+- [x] Sample at most once per second and update the text frame only when the rendered row changes. The footer is a child of `MinimapCluster`; HUD Edit Mode moves it with the minimap.
+- [x] Use these footer thresholds: durability 80–100% blue, 30–79% yellow, 0–29% red; bags pink when nonzero and red at zero; FPS green at 60+, yellow at 30–59 and red below 30; RTT green through 100 ms, yellow 101–200 ms and red above 200 ms. These are footer choices, not a claim of Retail color parity.
+- [x] Keep the Forever objective tracker below the footer, with its width and horizontal alignment unchanged. The footer, actual map display and tracker header/body do not overlap at 1366×768 or 1920×1080; this tracker shift was authorized on 2026-11-13.
 
 ### Map
 - [x] The map is north-up with a rotating arrow, as the Modern preset's `RotateMinimap` 0 (`EditModePresetLayouts.lua:374`). Screen up is north and screen right is east.
@@ -89,12 +97,14 @@ Earlier grey-arrow captures are regression evidence, not final acceptance. Rende
 
 - `godot/ui-model/tests/minimap_ping.rs`: a member's ping at WoW (150, −250) draws the ring and the name "Pingtwo" 50 yd north-east in both skins; a click offset round-trips through `MinimapPingRequest`; alpha 1 until 5.0 s, 0.5 at 5.25 s, gone at 5.5 s; off-map pings draw nothing. Server: game-server `group/tests.rs` `minimap_ping_*` (party member receives, sender and non-member don't; invalid and solo pings drop).
 - `godot/core/tests/minimap_data.rs`: Northshire tile key and path; the composite's orientation, missing-tile colour and round mask; the texel under the player; blip offsets and edge; zoom clamps; clock text; zone text and PvP colours; race faction.
-- `godot/ui-model/tests/forever_minimap.rs`: the Modern trees equal the pre-skin fixture; the Forever cluster, map, header texts, border, blips, arrow, zoom buttons and mail rects; a live skin switch. `godot/core/tests/minimap_data.rs` covers the square mask's corners and corner blips.
+- `godot/ui-model/tests/forever_minimap.rs`: the Modern trees equal the pre-skin fixture; the Forever cluster, map, header texts, border, blips, arrow, zoom buttons and mail rects; a live skin switch. `godot/ui-model/tests/minimap_info_bar.rs` covers localized labels, source values, formatting, thresholds, unknown measurements, cadence and child placement; `godot/rust/src/ui/hud_layout_tests.rs` checks map/footer/tracker non-overlap and tracker alignment at 1366×768 and 1920×1080. `godot/core/tests/minimap_data.rs` covers the square mask's corners and corner blips.
 - `godot/rust/src/vignettes_tests.rs`: Doomwalker (Vignette 6520, elite) draws one `VignetteKillElite` blip 50 yd north; a `DontShowOnMinimap` vignette, one past the edge and one without `UnitVignette` draw none. `godot/tests/vignettes_live.gd` (live, private server, Doomwalker forced active): screenshots in `data/diagnostics/vignettes-2026-10-02/`.
 - `godot/tests/world_minimap_quest.gd` (live, private server): the drawn tile is the player's `map32_48`, the composite centre is that tile's texel, and the zone text is "Northshire Valley". The arrow's rotation matches the facing, and the arrow points along W movement. A McBride blip shows. Hover shows the zoom buttons, the wheel zooms in and ZoomOut zooms out. Screenshots are in `data/diagnostics/minimapquest-2026-09-29/`.
 
 ## Implementation inventory
 
 - `godot/core/src/minimap_data.rs`: tile keys and paths, composite, blip offset, zoom, clock, `AreaCatalog` zone text and PvP, `ChrRaces` faction groups.
-- `godot/ui-model/src/minimap.rs`: the `MinimapCluster` rsx screen, atlas crops, and postsetup for the arrow rotation and the dynamic composite.
-- `godot/rust/src/minimap.rs`: the host. It handles tile loading from local CASC, recompositing, quest-giver queries, hover and wheel, actions, and the `minimap_state()` fixture view.
+- `godot/ui-model/src/minimap.rs`: the `MinimapCluster` rsx screen, atlas crops, info footer and postsetup for arrow rotation and the dynamic composite.
+- `godot/ui-model/src/minimap_info_bar.rs`: value sources, localization, thresholds, formatted text and 1 Hz cadence.
+- `godot/rust/src/minimap.rs`: the host. It handles tile loading from local CASC, recompositing, quest-giver queries, hover and wheel, actions, engine FPS and the `minimap_state()` fixture view.
+- `godot/network/src/lib.rs`: exposes measured Link RTT to the host; no synthetic latency source.

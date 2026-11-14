@@ -179,6 +179,7 @@ fn forever_mode_tabs_use_only_discovered_currency_and_the_authored_icon_ids() {
 
 use ui_toolkit::frame::{Dimension, Frame, WidgetData};
 use ui_toolkit::layout_values::Val;
+use ui_toolkit::widgets::font_string::Outline;
 use ui_toolkit::widgets::texture::{TextureData, TextureSource};
 
 fn frame<'a>(registry: &'a FrameRegistry, node: &str) -> &'a Frame {
@@ -373,7 +374,8 @@ fn character_frame_skin_art_and_layout_preserve_modern_bytes() {
             "CharacterFrameInsetRightBorderRightEdge",
             "CharacterModelFrameBackgroundOverlay",
             "CharacterFrameDivider",
-            "CharacterLevelTextBackground",
+            "CharacterFrameTopBackgroundStrip",
+            "CharacterFrameTopBackgroundStripBottomEdge",
         ] {
             art(&registry, node);
         }
@@ -471,6 +473,98 @@ fn character_frame_skin_art_and_layout_preserve_modern_bytes() {
             assert_eq!(texture.vertex_color, [1.0; 4], "{node}");
         }
     }
+    set_thread_skin(ActiveSkin::Modern);
+}
+
+#[test]
+fn forever_level_line_uses_the_top_strip_and_renders_the_full_colored_label() {
+    game_engine_ui_model::paths::set_data_root(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    set_thread_skin(ActiveSkin::Forever);
+
+    let mut data = view(true);
+    data.level = LevelLine {
+        level: "Level 10 ".into(),
+        class_text: "Holy Paladin".into(),
+        class_color: "0.96,0.55,0.73,1.0".into(),
+    };
+    data.race_id = 31;
+    data.class_id = 2;
+    let registry = build(data);
+
+    assert_eq!(
+        pos(&registry, "CharacterFrameTopBackgroundStripHost"),
+        (0.0, 20.0)
+    );
+    assert_eq!(
+        size(&registry, "CharacterFrameTopBackgroundStripHost"),
+        (398.0, 36.0)
+    );
+    assert_eq!(
+        icon_fdid(&registry, "CharacterFrameTopBackgroundStrip"),
+        374_155
+    );
+    let Some(WidgetData::Texture(strip)) =
+        &frame(&registry, "CharacterFrameTopBackgroundStrip").widget_data
+    else {
+        panic!("top strip is not texture art")
+    };
+    assert!(strip.horiz_tile && strip.vert_tile);
+    let Some(WidgetData::Texture(edge)) =
+        &frame(&registry, "CharacterFrameTopBackgroundStripBottomEdge").widget_data
+    else {
+        panic!("top strip edge is not texture art")
+    };
+    assert!(edge.horiz_tile);
+
+    assert_eq!(pos(&registry, "PaperDollLevelInfo"), (89.0, 30.0));
+    assert_eq!(size(&registry, "PaperDollLevelInfo"), (220.0, 20.0));
+    assert_eq!(
+        frame(&registry, "PaperDollLevelInfo").strata,
+        ui_toolkit::strata::FrameStrata::High
+    );
+    assert_eq!(frame(&registry, "PaperDollLevelInfo").frame_level, 520);
+    assert_eq!(pos(&registry, "CharacterModelScene"), (0.0, 56.0));
+    assert_eq!(size(&registry, "CharacterModelScene"), (398.0, 428.0));
+    assert_eq!(
+        rect(&registry, "CharacterModelFrameBackgroundTopLeft"),
+        (0.0, 56.0, 319.0, 299.0)
+    );
+    assert_eq!(
+        rect(&registry, "CharacterModelFrameBackgroundBotRight"),
+        (318.0, 354.0, 80.0, 130.0)
+    );
+    assert_eq!(
+        rect(&registry, "CharacterModelFrameBackgroundOverlay"),
+        (0.0, 56.0, 398.0, 428.0)
+    );
+
+    let Some(WidgetData::FontString(level)) = &frame(&registry, "CharacterLevelText").widget_data
+    else {
+        panic!("level label is not text")
+    };
+    assert_eq!(level.text, "Level 10 ");
+    assert_eq!(level.font_size, 14.0);
+    assert_eq!(level.outline, Outline::Outline);
+    assert_eq!(level.shadow_color, Some([0.0, 0.0, 0.0, 1.0]));
+    assert_eq!(level.shadow_offset, [1.0, -1.0]);
+
+    let Some(WidgetData::FontString(class)) =
+        &frame(&registry, "CharacterLevelTextClass").widget_data
+    else {
+        panic!("class label is not text")
+    };
+    assert_eq!(class.text, "Holy Paladin");
+    assert_eq!(class.color, [0.96, 0.55, 0.73, 1.0]);
+    assert_eq!(class.font_size, 14.0);
+    assert_eq!(class.outline, Outline::Outline);
+    assert!(
+        registry
+            .get_by_name("CharacterLevelTextBackground")
+            .is_none()
+    );
     set_thread_skin(ActiveSkin::Modern);
 }
 

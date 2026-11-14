@@ -1,6 +1,12 @@
 //! ADT `_obj` doodads and WMOs as native nodes (original `terrain_objects.rs`),
 //! spawned in selection order within a per-frame time budget.
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct VisibleSurfaceSample {
+    pub(crate) height: f32,
+    pub(crate) normal: Option<glam::Vec3>,
+}
+
 #[cfg(test)]
 #[path = "object_product_tests.rs"]
 mod product_tests;
@@ -756,7 +762,7 @@ pub(crate) struct TerrainObjects {
     /// Drawn triangles of spawned doodads and WMO batches, for visible-surface queries.
     render_surface: crate::render_surface::RenderSurfaceCache,
     surface_frame: u64,
-    surface_columns: HashMap<(u32, u32, u32), Option<f32>>,
+    surface_columns: HashMap<(u32, u32, u32), Option<VisibleSurfaceSample>>,
     /// Doodad indices by the `(x, z)` cells their world bounds cover, so a column query
     /// tests the doodads over the column instead of all of them.
     surface_cells: HashMap<(i32, i32), Vec<u32>>,
@@ -892,6 +898,19 @@ impl TerrainObjects {
         window: f32,
         frame: u64,
     ) -> Option<f32> {
+        self.visible_surface_sample(terrain_height, x, z, floor, window, frame)
+            .map(|sample| sample.height)
+    }
+
+    pub(crate) fn visible_surface_sample(
+        &mut self,
+        terrain_height: Option<f32>,
+        x: f32,
+        z: f32,
+        floor: f32,
+        window: f32,
+        frame: u64,
+    ) -> Option<VisibleSurfaceSample> {
         if frame != self.surface_frame {
             self.surface_frame = frame;
             self.surface_columns.clear();
@@ -901,14 +920,23 @@ impl TerrainObjects {
             return *cached;
         }
         let ceiling = floor + window;
-        let mut found: Option<f32> = None;
-        let mut consider = |height: f32| {
-            if (floor..=ceiling).contains(&height) {
-                found = Some(found.map_or(height, |high: f32| high.max(height)));
+        let mut found: Option<VisibleSurfaceSample> = None;
+        let mut consider = |sample: VisibleSurfaceSample| {
+            if (floor..=ceiling).contains(&sample.height) {
+                found = Some(found.map_or(sample, |high| {
+                    if sample.height > high.height {
+                        sample
+                    } else {
+                        high
+                    }
+                }));
             }
         };
         if let Some(height) = terrain_height {
-            consider(height);
+            consider(VisibleSurfaceSample {
+                height,
+                normal: None,
+            });
         }
         self.index_surface_cells();
         self.index_surface_wmo_cells();
@@ -934,11 +962,14 @@ impl TerrainObjects {
             }
             let surface = doodad_surfaces[index as usize]
                 .get_or_insert_with(|| render_surface.root_surface(&doodad.node));
-            if let Some(height) = surface
+            if let Some(hit) = surface
                 .as_ref()
-                .and_then(|surface| surface.highest_upward_below(x, z, ceiling, floor))
+                .and_then(|surface| surface.highest_upward_surface(x, z, ceiling, floor))
             {
-                consider(height);
+                consider(VisibleSurfaceSample {
+                    height: hit.height,
+                    normal: Some(hit.normal),
+                });
             }
         }
         for &(placement, group) in surface_wmo_cells.get(&cell).into_iter().flatten() {
@@ -964,11 +995,14 @@ impl TerrainObjects {
                 tested[batch] = query;
                 let surface = surfaces[batch]
                     .get_or_insert_with(|| render_surface.root_surface(&nodes[batch]));
-                if let Some(height) = surface
+                if let Some(hit) = surface
                     .as_ref()
-                    .and_then(|surface| surface.highest_upward_below(x, z, ceiling, floor))
+                    .and_then(|surface| surface.highest_upward_surface(x, z, ceiling, floor))
                 {
-                    consider(height);
+                    consider(VisibleSurfaceSample {
+                        height: hit.height,
+                        normal: Some(hit.normal),
+                    });
                 }
             }
         }

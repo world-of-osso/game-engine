@@ -18,9 +18,10 @@ fn query_display_reads_model_all_skins_and_scale() {
             source_product TEXT NOT NULL,
             pet_instance_scale_milli INTEGER NOT NULL,
             uses_display_geosets INTEGER NOT NULL,
-            model_alpha INTEGER NOT NULL
+            model_alpha INTEGER NOT NULL,
+            model_top_z_milli INTEGER NOT NULL
         );
-        INSERT INTO creature_displays VALUES (42, 1234, 567, 890, 123, 456, 1750, 'wow', 700, 0, 175);",
+        INSERT INTO creature_displays VALUES (42, 1234, 567, 890, 123, 456, 1750, 'wow', 700, 0, 175, 3627);",
     )
     .unwrap();
 
@@ -33,6 +34,7 @@ fn query_display_reads_model_all_skins_and_scale() {
             uses_display_geosets: false,
             skin_fdids: [567, 890, 123, 456],
             scale_milli: 1750,
+            model_top_z_milli: 3627,
             pet_instance_scale_milli: 700,
         })
     );

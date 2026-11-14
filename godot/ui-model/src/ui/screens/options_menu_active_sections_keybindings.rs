@@ -14,17 +14,21 @@ pub(super) fn keybindings_body(bindings: &KeybindingsView) -> OptionsPage {
 }
 
 fn keybinding_section_tabs(active: BindingSection) -> Element {
-    let buttons: Element = BindingSection::ALL.iter().flat_map(|section| {
-        let hide = *section != active;
-        rsx! { button { name: DynName(format!("KeybindingSection{}Button", section.key())), width: 175.0, height: 20.0,
-            onclick: keybinding_section_action(*section), button_default_skin: false,
-            texture { name: DynName(format!("KeybindingSection{}Selected",section.key())), texture_atlas: "Options_List_Active", width: 175.0, height: 20.0, hidden: hide, }
-            fontstring { name: DynName(format!("KeybindingSection{}Label",section.key())), text: section.title(), width: 139.0, height: 20.0,
-                font_size: 12.0, pos_type: "absolute", left: 36.0, top: -1.0, frame_level: 100.0, }
-        } }
-    }).collect();
-    rsx! { r#frame { name: "KeybindingSectionTabs", width: 175.0, height: {BindingSection::ALL.len() as f32 * 20.0},
-    layout: "flex-column", gap: 0.0, {buttons} } }
+    let buttons: Element = BindingSection::ALL
+        .iter()
+        .flat_map(|section| {
+            let button_name = format!("KeybindingSection{}Button", section.key());
+            settings_category_button(
+                &button_name,
+                section.title(),
+                keybinding_section_action(*section),
+                *section == active,
+            )
+        })
+        .collect();
+    let height = category_list_rows_height(BindingSection::ALL.len());
+    rsx! { r#frame { name: "KeybindingSectionTabs", width: TAB_ROW_W, height,
+    layout: "flex-column", gap: TAB_ROW_GAP, {buttons} } }
 }
 
 fn keybinding_output(bindings: &KeybindingsView) -> Element {

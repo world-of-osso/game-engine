@@ -1893,7 +1893,7 @@ impl WorldUnits {
                     .max_by(f32::total_cmp)
             };
             let mut surface_at = |x: f32, z: f32, ceiling: f32, floor: f32| {
-                surfaces.visible_surface(
+                surfaces.visible_surface_sample(
                     terrain.height_at(x, z),
                     x,
                     z,

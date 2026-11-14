@@ -1,4 +1,4 @@
-use crate::rebuild_guard::ThemeOverrides;
+use crate::rebuild_guard::{ThemeOverrides, new_style_box};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -25,6 +25,8 @@ use super::layout;
 use super::parts::{self, ImagePart, TextPart};
 use crate::frame_error::report_once;
 
+#[path = "arrival_redraw_fixture.rs"]
+mod arrival_redraw_fixture;
 #[path = "font_string_markup.rs"]
 mod font_string_markup;
 #[path = "projection_parity_fixture.rs"]
@@ -187,6 +189,8 @@ pub struct UiProjection {
     /// The dynamic texture pixels each frame's parts last drew.
     dynamic_drawn: HashMap<u64, Vec<DynamicTexture>>,
     assisted_elapsed: HashMap<u64, f64>,
+    /// Empty RichTextLabel panel shared across text-only updates.
+    rich_text_empty_style: Gd<StyleBoxEmpty>,
 }
 
 impl UiProjection {
@@ -210,6 +214,7 @@ impl UiProjection {
             z_indices: HashMap::new(),
             dynamic_drawn: HashMap::new(),
             assisted_elapsed: HashMap::new(),
+            rich_text_empty_style: new_style_box::<StyleBoxEmpty>(),
         }
     }
 

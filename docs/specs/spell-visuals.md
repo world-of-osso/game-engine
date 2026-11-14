@@ -36,6 +36,13 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 - [ ] Log and count positioners with unsupported or missing position entries; retain the model's AttachmentID for those cases. Other positioner transforms and state transitions are not implemented.
 - [ ] Prove the native placement and Forever before/after pixels for Champion's Spear and three other census cases.
 
+## Attached model scale (2026-11-13)
+
+- [x] Every kit model attached to a unit, including a `None`/unit-origin attachment, multiplies its authored scale and offset by the owner's visible body-mesh height divided by the Human male reference height (`2.117911` model units). The reference is
+  `CreatureModelData.GeoBox_5 - GeoBox_2` for model FDID 1011653 in active and Forever 1.60.1.70205 exports.
+- [x] Unit-owned kit models scale from the body height even at the root or ground attachment. Detached area-trigger anchors without a caster model keep their authored or radius-fitted scale. This rule is shared by all spell kits and is not spell-specific.
+- [x] The native real-data fixture asserts each scale against authored scale × visible body height / reference height, compares Zandalari Troll and Gnome ratios, and captures both. It uses active Retail spell data; Forever Divine Shield chain parity remains unverified.
+
 ## Owner attachment ordering (2026-10-10)
 
 - An available type2 kit model waits while its target unit's visual request is pending. Readiness requires the authored start delay and owner completion; A resolved -1/unit-origin placement does not require a model.
@@ -60,6 +67,7 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 
 - `godot/core/tests/spell_visual.rs::specialization_slam_picks_arms_and_fury_cast_kits_with_the_same_two_handed_sword`
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.
+- `godot/tests/spell_visual_model_scale.gd` — real-data Zandalari/Gnome attached-model scale behavior and optional image capture.
 
 At `82ad03641`, the native/core specialization filter passed (three feature tests plus one existing icon test), then all nine `game-engine-core --test spell_visual` tests passed. Wrong Fury kit was reproduced before the fix. Changed-file rustfmt and whitespace checks passed; no compiler warnings in either GREEN log. Logs: `/tmp/claude/specvisuals.full.log` and `/tmp/claude/specvisuals-regression.full.log`. Tests assert state-to-DB2 selection, not rendered casts; event/prefetch wiring is source-audited and compiled.
 

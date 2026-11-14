@@ -191,6 +191,16 @@ Baseline binary08c2bc5af/`4fb2d7c4…`; source binary4bae444b1/`4c14594d…`. La
 
 Effective font scaling, intrinsic wrapping, full-popup reference/raster parity and server/invite lifecycle remain gaps. This supplied-state slice does not qualify other popup descriptors or the separate item-confirmation presenter; no gameplay authority or action reducer changed.
 
+### Retail unit menus and instance leave — 2026-11-13
+
+VERIFIED: The native unit-menu builder now orders supported `SELF`, `PARTY`, `PLAYER`, `TARGET`, `FOCUS` and `PET` entries by the local Retail `UnitPopupMenus.lua`/`UnitPopupSharedMenus.lua` lists. It uses section titles and nested `Target Marker Icon` and `Set Role` menus; unsupported actions do not appear as no-op rows.
+
+VERIFIED: A grouped self menu shows `Leave Instance Group` or `Leave Delve` from `WorldServerInfo.leave_kind`, instead of `Leave Party`. The client sends `LeaveInstance` on `InstanceChannel`; server tests cover follower cleanup/return, refusal without party loss, and grouped Delve transfer.
+
+INFERRED: Delve maps use `Map.Flags_2 & 0x100` with Scenario instance type. Local `Map.csv` examples distinguish Fungal Folly 2664 from Warfronts 2111 and a non-Delve dungeon; this mapping is not verified against Retail's `IsPartyWalkIn` API.
+
+VERIFIED, TEST: The UI-model rendered-menu test passes in Modern and Forever (1/1); native menu/context tests pass 9/9; the account leave-context test passes 1/1; the real-UDP leave-request test passes 1/1. Server proof is `server-map-rules` 1/1 and `server-combat` 3/3. VERIFIED, SCOPE: Live capture and pixel parity are not qualified.
+
 ### Data flow
 
 - **Server** (`game-server crates/server/src/group/`):
@@ -221,7 +231,13 @@ Effective font scaling, intrinsic wrapping, full-popup reference/raster parity a
 
 ## Sources
 
-- [group-frames spec](../../specs/group-frames.md) — requirements, Retail citations, the not-implemented list
+- [group-frames spec](../../specs/group-frames.md) — menu requirements and Retail source references
+- [instances spec](../../specs/instances.md) — leave request and server effects
+- [raid-target-icons spec](../../specs/raid-target-icons.md) — marker order and icon art
+- `godot/rust/src/unit_menu.rs`, `godot/ui-model/src/ui/screens/inworld_unit_frames_component.rs`, `godot/network/src/dungeonclient_wire_tests.rs`
+- Sibling game-server: `crates/server-combat/src/maps/transfer.rs`, `crates/server-combat/src/followers/party.rs`, `crates/server-map-rules/src/maps/store.rs`
+- Shared protocol: `src/protocol/instance_messages.rs`
+- Local Retail: `Blizzard_UnitPopup/Standard/UnitPopupMenus.lua`, `Blizzard_UnitPopupShared/UnitPopupSharedMenus.lua`, `Blizzard_UnitPopupShared/UnitPopupSharedButtonMixins.lua`
 
 ## See Also
 

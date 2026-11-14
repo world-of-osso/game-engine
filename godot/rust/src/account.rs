@@ -2,7 +2,7 @@ use std::{
     fs,
     net::ToSocketAddrs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 #[cfg(test)]
@@ -784,6 +784,12 @@ impl Account {
     pub fn send_set_dungeon_difficulty(&self, difficulty_id: u32) -> Result<(), SessionError> {
         self.bridge()?
             .send::<_, InstanceChannel>(SetDungeonDifficulty { difficulty_id })
+            .map_err(SessionError)
+    }
+
+    pub fn send_leave_instance(&self) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, InstanceChannel>(shared::protocol::LeaveInstance)
             .map_err(SessionError)
     }
 
@@ -2769,6 +2775,11 @@ impl Account {
         self.bridge
             .as_ref()
             .ok_or_else(|| "No active account connection".into())
+    }
+
+    pub(crate) fn measured_round_trip_time(&self) -> Option<Duration> {
+        self.link.as_ref().filter(|link| link.connected)?;
+        self.bridge.as_ref()?.round_trip_time()
     }
 
     /// Leave the character's transport, then request a fresh roster with the same account token.
