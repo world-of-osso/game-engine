@@ -227,21 +227,21 @@ func assert_projected_ground_mask() -> bool:
 	material.set_shader_parameter("third_texture", radial_mask())
 	# AT-DRAW-2 §4: RGB is 4P times the unlit vertex colour (half the mesh colour), premultiplied
 	# by the draw alpha h only. P = 0.5 * 1.0 * 0.6 = 0.3 with alpha 0.125, so RGB is 0.6 and the
-	# coverage 4 * 0.125. This raw shader keeps Godot's blend_mix, which multiplies by that
-	# coverage once more; premultiplying by the product alpha as well would give 0.6 * 0.125^2.
+	# coverage 0.125. This raw shader keeps Godot's blend_mix, which multiplies by that coverage
+	# once more; premultiplying by the product alpha as well would give 0.3 * 0.125^2.
 	material.set_shader_parameter("base_texture", texture_color(Color(0.5, 0.5, 0.5, 0.5)))
 	material.set_shader_parameter("second_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
 	material.set_shader_parameter("third_texture", texture_color(Color(0.6, 0.6, 0.6, 0.5)))
 	if not await assert_pixel(
 		"projected colour is 2P times the mesh colour, not dimmed by texture alpha",
-		over_black(Color(0.6, 0.6, 0.6), 0.5)
+		over_black(Color(0.6, 0.6, 0.6), 0.125)
 	):
 		return false
-	# h = 0.5 premultiplies RGB and scales the coverage to 0.25.
+	# h = 0.5 premultiplies RGB and halves the coverage.
 	material.set_shader_parameter("transparency", 0.5)
 	if not await assert_pixel(
 		"projected colour is premultiplied by the draw alpha",
-		over_black(Color(0.6, 0.6, 0.6), 0.125)
+		over_black(Color(0.6, 0.6, 0.6), 0.03125)
 	):
 		return false
 	material.set_shader_parameter("transparency", 0.0)

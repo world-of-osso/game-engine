@@ -295,10 +295,11 @@ void fragment() {
 			// fog/volume terms remain underived.
 			// AT-DRAW-2 §4 (this family's permutation 7): RGB is 4P L with P = T0 T1 T2, and the
 			// unlit vertex program's L is half the uploaded colour, so 4P L = 2P meshColor. The
-			// entry-2 output alpha is not derived; coverage takes the same 4P scaling (port choice).
+			// entry-2 output alpha is not derived; coverage stays the unscaled product alpha (port
+			// choice): a 4P coverage paints dim vein segments as dark cracks, which Retail lacks.
 			vec4 product = tex * tex2 * tex3;
 			diffuse = 2.0 * product.rgb * mesh.rgb;
-			discard_alpha = 4.0 * product.a;
+			discard_alpha = product.a;
 			can_discard = false;
 			break;
 		}
