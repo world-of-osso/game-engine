@@ -8,6 +8,7 @@ use game_engine_ui_model::nameplate_style::NameplateStyle;
 use game_engine_ui_model::options_menu_component::{
     CameraOptionsView, GraphicsOptionsView, HudOptionsView, KeybindingRowView, KeybindingsView,
     LayoutOptionsView, LayoutSystem, OptionsCategory, OptionsViewModel, SoundOptionsView,
+    sync_options_art,
 };
 use game_engine_ui_model::options_menu_data::{
     LayoutAction, SliderField, apply_layout_action, apply_layout_slider, parse_layout_action,
@@ -297,6 +298,32 @@ fn click(registry: &mut FrameRegistry, name: &str) -> String {
     registry.click_frame(id).expect(name)
 }
 
+fn frame_is_visible(registry: &FrameRegistry, name: &str) -> bool {
+    registry
+        .get_by_name(name)
+        .and_then(|id| registry.get(id))
+        .is_some_and(|frame| !frame.hidden)
+}
+
+fn category_label_color(registry: &FrameRegistry, name: &str) -> [f32; 4] {
+    let frame = registry
+        .get(registry.get_by_name(name).expect(name))
+        .expect(name);
+    let Some(WidgetData::FontString(label)) = frame.widget_data.as_ref() else {
+        panic!("{name}: expected font string")
+    };
+    label.color
+}
+
+fn set_button_hovered(registry: &mut FrameRegistry, name: &str, hovered: bool) {
+    let id = registry.get_by_name(name).expect(name);
+    let frame = registry.get_mut(id).expect(name);
+    let Some(WidgetData::Button(button)) = frame.widget_data.as_mut() else {
+        panic!("{name}: expected button")
+    };
+    button.hovered = hovered;
+}
+
 /// The HUD "Layout" dropdown lists the system presets and then the player layouts; the
 /// active one is lit and each other carries the action that selects it.
 #[test]
@@ -574,6 +601,86 @@ fn settings_panel_and_category_rows_match_retail_xml() {
             Some(format!("options_category:{}", category.key()).as_str())
         );
     }
+}
+
+#[test]
+fn settings_category_rows_match_retail_states_and_keep_click_actions() {
+    use ui_toolkit::{
+        atlas::{ActiveSkin, set_thread_skin},
+        font_object::resolve_font_object,
+    };
+
+    set_thread_skin(ActiveSkin::Forever);
+    let normal_color = resolve_font_object("GameFontNormal").color;
+    let highlight_color = resolve_font_object("GameFontHighlight").color;
+    let mut view = model();
+    view.options.category = OptionsCategory::Keybindings;
+    view.options.bindings.section = BindingSection::Movement;
+    let mut menu = GameMenuModel::from_view(1920.0, 1080.0, view);
+    menu.sync();
+    sync_options_art(&mut menu.registry);
+
+    assert!(frame_is_visible(
+        &menu.registry,
+        "OptionsTabkeybindingsSelected"
+    ));
+    assert!(!frame_is_visible(&menu.registry, "OptionsTabsoundSelected"));
+    assert_eq!(
+        category_label_color(&menu.registry, "OptionsTabkeybindingsLabel"),
+        highlight_color
+    );
+    assert_eq!(
+        category_label_color(&menu.registry, "OptionsTabsoundLabel"),
+        normal_color
+    );
+    assert_eq!(
+        click(&mut menu.registry, "OptionsTabsound"),
+        "options_category:sound"
+    );
+
+    set_button_hovered(&mut menu.registry, "OptionsTabsound", true);
+    set_button_hovered(&mut menu.registry, "KeybindingSectioncameraButton", true);
+    sync_options_art(&mut menu.registry);
+    assert!(frame_is_visible(&menu.registry, "OptionsTabsoundHover"));
+    assert!(frame_is_visible(
+        &menu.registry,
+        "KeybindingSectioncameraHover"
+    ));
+    assert_eq!(
+        category_label_color(&menu.registry, "OptionsTabsoundLabel"),
+        highlight_color
+    );
+    assert_eq!(
+        category_label_color(&menu.registry, "KeybindingSectioncameraLabel"),
+        highlight_color
+    );
+    assert!(!frame_is_visible(
+        &menu.registry,
+        "OptionsTabkeybindingsHover"
+    ));
+    assert!(frame_is_visible(
+        &menu.registry,
+        "KeybindingSectionmovementSelected"
+    ));
+    assert_eq!(
+        click(&mut menu.registry, "KeybindingSectioncameraButton"),
+        "options_binding_section:camera"
+    );
+
+    let mut camera_view = model();
+    camera_view.options.category = OptionsCategory::Keybindings;
+    camera_view.options.bindings.section = BindingSection::Camera;
+    let mut camera_menu = GameMenuModel::from_view(1920.0, 1080.0, camera_view);
+    camera_menu.sync();
+    sync_options_art(&mut camera_menu.registry);
+    assert!(frame_is_visible(
+        &camera_menu.registry,
+        "KeybindingSectioncameraSelected"
+    ));
+    assert!(!frame_is_visible(
+        &camera_menu.registry,
+        "KeybindingSectionmovementSelected"
+    ));
 }
 
 #[test]

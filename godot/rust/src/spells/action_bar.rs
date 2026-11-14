@@ -126,21 +126,24 @@ impl GameClient {
         &mut self,
         bar: ActionBar,
         index: usize,
-    ) -> Result<(), SessionError> {
+    ) -> Result<(), FrameError> {
         self.spells.pushed[bar as usize][index] = PUSH_SECS;
         match self.action_slot(self.bar_slot(bar, index)) {
             Some(ActionRef::Spell(spell_id)) => self.activate_spell_action(spell_id),
             Some(ActionRef::Item(item_id)) if self.toybox.model.toy(item_id).is_some() => {
-                self.use_toy(item_id)
+                self.use_toy(item_id).map_err(FrameError::from)
             }
-            Some(ActionRef::Item(item_id)) => self.use_action_item(item_id),
+            Some(ActionRef::Item(item_id)) => {
+                self.use_action_item(item_id).map_err(FrameError::from)
+            }
             _ => Ok(()),
         }
     }
 
-    pub(crate) fn activate_spell_action(&mut self, spell_id: u32) -> Result<(), SessionError> {
+    pub(crate) fn activate_spell_action(&mut self, spell_id: u32) -> Result<(), FrameError> {
         if spell_id == game_engine_ui_collections::mount_journal::RANDOM_FAVORITE_MOUNT_SPELL_ID {
-            self.account.send_random_favourite_mount()
+            self.account.send_random_favourite_mount()?;
+            Ok(())
         } else {
             self.cast_spell(spell_id)
         }

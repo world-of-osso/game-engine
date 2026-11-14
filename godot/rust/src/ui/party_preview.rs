@@ -42,6 +42,65 @@ pub(super) fn state() -> PortraitPartyFrameState {
     }
 }
 
+/// Offline capture of the production party, meter and chat screens; no network state.
+fn party_meter_layout_screen(_ctx: &SharedContext) -> ui_toolkit::widget_def::Element {
+    use game_engine_ui_model::chat_frame_component::{ChatFrameView, chat_frame_screen};
+    use game_engine_ui_model::compact_unit_frame_component::{CompactUnitView, UnitStatus};
+    use game_engine_ui_model::damage_meter_component::damage_meter_screen;
+    use game_engine_ui_model::damage_meter_data::{DamageMeterRow, DamageMeterView};
+    use game_engine_ui_model::group_frames_component::{GroupFramesState, group_frames_screen};
+    use shared::protocol::GroupRoleSnapshot;
+    use ui_toolkit::atlas::ActiveSkin;
+
+    let mut shared = SharedContext::new();
+    shared.insert(ActiveSkin::Forever);
+    shared.insert(GroupFramesState {
+        party: (0..5)
+            .map(|index| CompactUnitView {
+                name: if index == 0 {
+                    "Player".into()
+                } else {
+                    format!("Follower{index}")
+                },
+                class_rgb: [0.25, 0.78, 0.92],
+                health_fraction: Some(1.0 - index as f32 * 0.1),
+                power: None,
+                role: GroupRoleSnapshot::None,
+                status: UnitStatus::Online,
+                in_range: true,
+                selected: false,
+                ready: None,
+                debuffs: Vec::new(),
+            })
+            .collect(),
+        ..Default::default()
+    });
+    shared.insert(DamageMeterView {
+        rows: (0..5)
+            .map(|index| DamageMeterRow {
+                name_text: if index == 0 {
+                    "1. Player".into()
+                } else {
+                    format!("{}. Follower{index}", index + 1)
+                },
+                value_text: format!("{}K (40.0)", 5 - index),
+                fraction: 1.0 - index as f32 * 0.15,
+                color: [0.25, 0.78, 0.92],
+                class_id: 8,
+                spec_icon_fdid: None,
+                is_local_player: index == 0,
+            })
+            .collect(),
+        ..Default::default()
+    });
+    shared.insert(ChatFrameView::default());
+
+    let mut elements = group_frames_screen(&shared);
+    elements.extend(damage_meter_screen(&shared));
+    elements.extend(chat_frame_screen(&shared));
+    elements
+}
+
 /// Production player and group screens with a concrete two-member raid; no editor overlay.
 fn raid_overlap_screen(ctx: &SharedContext) -> ui_toolkit::widget_def::Element {
     use game_engine_ui_model::compact_unit_frame_component::{CompactUnitView, UnitStatus};
@@ -109,6 +168,18 @@ impl RegistryUi {
             ui_toolkit::atlas::set_thread_skin(skin);
             self.set_ui_scale(1.0)?;
             self.show_viewport_screen((), raid_overlap_screen, ScreenPostsetup::None)
+        })();
+        GString::from(result.err().unwrap_or_default().as_str())
+    }
+
+    /// Render party, meter and chat roots with a five-member fixture for layout captures.
+    #[func]
+    pub fn show_forever_party_meter_layout_preview(&mut self) -> GString {
+        let result = (|| {
+            party_preview::load_data_root()?;
+            ui_toolkit::atlas::set_thread_skin(ui_toolkit::atlas::ActiveSkin::Forever);
+            self.set_ui_scale(1.0)?;
+            self.show_viewport_screen((), party_meter_layout_screen, ScreenPostsetup::None)
         })();
         GString::from(result.err().unwrap_or_default().as_str())
     }

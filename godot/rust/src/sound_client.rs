@@ -74,19 +74,18 @@ impl GameClient {
     }
 
     pub(super) fn play_ui_clicks(&mut self) -> Result<(), String> {
-        let mut clicks = 0;
+        let mut clicks = Vec::new();
         self.for_each_registry_ui(|ui| {
-            clicks += ui.bind_mut().sync_pointer_clicks()?;
+            clicks.extend(ui.bind_mut().sync_pointer_clicks()?);
             Ok(())
         })?;
         if let Some(sound) = &mut self.sound {
             let settings = &self.client_options.sound;
-            for _ in 0..clicks {
-                sound.bind_mut().play_ui_click(
-                    settings.master_volume,
-                    settings.effects_volume,
-                    settings.muted,
-                );
+            for kit in clicks {
+                sound
+                    .bind_mut()
+                    .ui_kits
+                    .play_resolved(&self.data_root, &kit, settings)?;
             }
         }
         Ok(())

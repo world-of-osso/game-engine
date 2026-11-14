@@ -40,6 +40,7 @@ use crate::{GameClient, frame_error::FrameError, ui::RegistryUi};
 /// `CompactUnitFrame_UpdateInRange`: members beyond 40 yd fade.
 const GROUP_FRAME_RANGE: f32 = 40.0;
 const PARTY_INVITE_POPUP: &str = "PARTY_INVITE";
+const DISCONNECTED_POPUP: &str = "DISCONNECTED";
 /// Native Dialog canvases (GameMenuUI also uses 10), above map/journal panels.
 const POPUP_LAYER: i32 = 10;
 
@@ -266,6 +267,17 @@ pub(crate) fn invite_popup_spec(inviter: &str) -> PopupSpec {
     }
 }
 
+fn disconnected_popup_spec(text: &str) -> PopupSpec {
+    PopupSpec {
+        key: DISCONNECTED_POPUP.into(),
+        text: text.into(),
+        accept_label: "Okay".into(),
+        cancel_label: None,
+        timeout: None,
+        confirm_text: None,
+    }
+}
+
 /// Show the pending invite's popup, or hide it once the server cancels the invite.
 fn sync_invite_popup(group: &GroupState, popups: &mut PopupStack) {
     match &group.pending_invite {
@@ -307,6 +319,14 @@ fn type_popup_key(
 }
 
 impl GameClient {
+    pub(super) fn show_disconnected_popup(&mut self, text: &str) {
+        self.group_frames.popups.push(disconnected_popup_spec(text));
+    }
+
+    pub(super) fn hide_disconnected_popup(&mut self) {
+        self.group_frames.popups.hide(DISCONNECTED_POPUP);
+    }
+
     /// Popup keyboard ownership precedes chat and gameplay bindings.
     pub(super) fn static_popup_key(&mut self, event: &Gd<godot::classes::InputEvent>) -> bool {
         let Ok(key) = event.clone().try_cast::<godot::classes::InputEventKey>() else {

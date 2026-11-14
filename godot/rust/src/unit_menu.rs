@@ -980,7 +980,7 @@ impl GameClient {
         }
     }
 
-    fn run_unit_menu_action(&mut self, action: &str) -> Result<(), SessionError> {
+    fn run_unit_menu_action(&mut self, action: &str) -> Result<(), FrameError> {
         if self.open_unit_menu_submenu(action) || self.open_difficulty_menu(action) {
             return Ok(());
         }
@@ -1097,7 +1097,7 @@ impl GameClient {
         &mut self,
         menu: &UnitMenu,
         action: &str,
-    ) -> Result<bool, SessionError> {
+    ) -> Result<bool, FrameError> {
         if action == ACTION_UNIT_MENU_LEAVE_INSTANCE {
             self.account.send_leave_instance()?;
             return Ok(true);
@@ -1140,7 +1140,7 @@ impl GameClient {
         &mut self,
         menu: &UnitMenu,
         action: &str,
-    ) -> Result<bool, SessionError> {
+    ) -> Result<bool, FrameError> {
         let Some(unit) = menu.unit else {
             return Ok(false);
         };
@@ -1161,7 +1161,7 @@ impl GameClient {
         menu: &UnitMenu,
         action: &str,
         index: &str,
-    ) -> Result<(), SessionError> {
+    ) -> Result<(), FrameError> {
         let index: u8 = index
             .parse()
             .map_err(|error| SessionError(format!("Raid target entry {action}: {error}")))?;
@@ -1175,20 +1175,18 @@ impl GameClient {
         &mut self,
         action: &str,
         player: String,
-    ) -> Result<(), SessionError> {
+    ) -> Result<(), FrameError> {
         match action {
             ACTION_RIDE_VEHICLE => match self.ride_mount_id(&player) {
-                Some(driver) => self.account.send_board_vehicle(driver),
-                None => Err(SessionError(
-                    "Passenger mount is no longer available".into(),
-                )),
+                Some(driver) => Ok(self.account.send_board_vehicle(driver)?),
+                None => Err(SessionError("Passenger mount is no longer available".into()).into()),
             },
-            ACTION_UNIT_MENU_TRADE => self.initiate_trade(player),
+            ACTION_UNIT_MENU_TRADE => Ok(self.initiate_trade(player)?),
             action => match GroupMenuEntry::from_action(action) {
-                Some(entry) => self.account.send_group(entry.command(&player)),
-                None => Err(SessionError(format!(
-                    "Unit menu action not converted: {action}"
-                ))),
+                Some(entry) => Ok(self.account.send_group(entry.command(&player))?),
+                None => {
+                    Err(SessionError(format!("Unit menu action not converted: {action}")).into())
+                }
             },
         }
     }

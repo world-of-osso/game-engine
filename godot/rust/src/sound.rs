@@ -8,9 +8,6 @@ use game_engine_core::catalog_data::{
     read_ambient_zone_catalog, read_music_zone_catalog, strip_ambient_tracks_from_music_catalog,
 };
 use game_engine_core::client_options_data::SoundOptionsFile;
-use game_engine_core::ui_click_data::{
-    CLICK_SAMPLE_RATE, CLICK_VOLUME_SCALE, generate_button_click_samples,
-};
 use godot::classes::{
     AudioStream, AudioStreamMp3, AudioStreamOggVorbis, AudioStreamPlayer, AudioStreamWav, INode,
     Node,
@@ -129,32 +126,6 @@ fn load_stream(
     Ok(stream)
 }
 
-fn click_stream() -> Gd<AudioStreamWav> {
-    pcm_stream(&generate_button_click_samples(), CLICK_SAMPLE_RATE as u32)
-}
-
-pub(super) fn pcm_stream(samples: &[i16], sample_rate: u32) -> Gd<AudioStreamWav> {
-    let data_size = (samples.len() * 2) as u32;
-    let mut wav = Vec::with_capacity(44 + data_size as usize);
-    wav.extend_from_slice(b"RIFF");
-    wav.extend_from_slice(&(36 + data_size).to_le_bytes());
-    wav.extend_from_slice(b"WAVEfmt ");
-    wav.extend_from_slice(&16_u32.to_le_bytes());
-    wav.extend_from_slice(&1_u16.to_le_bytes());
-    wav.extend_from_slice(&1_u16.to_le_bytes());
-    wav.extend_from_slice(&sample_rate.to_le_bytes());
-    wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
-    wav.extend_from_slice(&2_u16.to_le_bytes());
-    wav.extend_from_slice(&16_u16.to_le_bytes());
-    wav.extend_from_slice(b"data");
-    wav.extend_from_slice(&data_size.to_le_bytes());
-    for sample in samples {
-        wav.extend_from_slice(&sample.to_le_bytes());
-    }
-    AudioStreamWav::load_from_buffer(&PackedByteArray::from(wav.as_slice()))
-        .expect("generated samples are valid mono PCM WAV")
-}
-
 fn is_mp3_frame(bytes: &[u8]) -> bool {
     let Some(&[0xff, header, ..]) = bytes.get(..4) else {
         return false;
@@ -253,7 +224,6 @@ pub struct NativeSound {
     cache: HashMap<usize, Gd<AudioStream>>,
     music: Channel,
     ambient: Channel,
-    effects: Gd<AudioStreamPlayer>,
     footsteps: Footsteps,
     pub(crate) ui_kits: UiKits,
 }
@@ -267,7 +237,6 @@ impl INode for NativeSound {
             cache: HashMap::new(),
             music: Channel::new("Music"),
             ambient: Channel::new("Ambient"),
-            effects: AudioStreamPlayer::new_alloc(),
             footsteps: Footsteps::new(),
             ui_kits: UiKits::new(),
         }
@@ -278,10 +247,6 @@ impl INode for NativeSound {
         let ambient = self.ambient.player.clone();
         self.base_mut().add_child(&music);
         self.base_mut().add_child(&ambient);
-        let mut effects = self.effects.clone();
-        effects.set_name("Effects");
-        self.base_mut().add_child(&effects);
-        self.effects.set_stream(&click_stream());
         let footsteps = self.footsteps.root.clone();
         self.base_mut().add_child(&footsteps);
         let ui_kits = self.ui_kits.root.clone();
@@ -291,8 +256,6 @@ impl INode for NativeSound {
     fn exit_tree(&mut self) {
         self.stop();
         self.ui_kits.stop();
-        self.effects.stop();
-        self.effects.set_stream(Gd::<AudioStream>::null_arg());
         self.music.player.set_stream(Gd::<AudioStream>::null_arg());
         self.ambient
             .player
@@ -323,17 +286,6 @@ impl NativeSound {
                 false
             }
         }
-    }
-
-    #[func]
-    pub fn play_ui_click(&mut self, master: f32, effects: f32, muted: bool) -> bool {
-        self.effects.set_volume_linear(if muted {
-            0.0
-        } else {
-            master * effects * CLICK_VOLUME_SCALE
-        });
-        self.effects.play();
-        true
     }
 
     #[func]

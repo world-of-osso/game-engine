@@ -276,6 +276,30 @@ No visual change: the scenery receipt records every spawned placement's in-tree 
 
 Evidence: `data/diagnostics/fps-regressions-2026-11-06/culling/` (`summary.json`, `a*.{log,png,receipt.json,maps}`, `b*.{log,png,receipt.json,maps}`, `compare.py`, `run-client.sh`), the foot IK fixture captures in `data/diagnostics/fps-regressions-2026-11-06/foot-ik/`, and the 960 px Forever captures in `/syncthing/AgentShared/2026-11-06/fps-regressions/`. The Windows re-measurement of the gate is the lead's.
 
+## Dazar'alor stair foot IK and body proportions (2026-11-13)
+
+VERIFIED, FIRST-FIX ROOT CAUSE: At the reported Forever preview pose on map 1642, the foot-chain pelvis (bone 2) is not an ancestor of the M2 Head bone (bone 40). The old -0.397 yd pelvis-branch offset moved the pelvis but not the head, making pelvis-to-head length 1.281 yd instead of the 0.891 yd bind length.
+
+VERIFIED, FIRST FIX (`886e6b5c1`): The solver moved the visual skeleton root, solved both legs and refined the shared offset from average foot gaps. The unit node, collision capsule and server position stayed unchanged.
+
+VERIFIED, FIRST-FIX MEASUREMENTS: The initial gap was -0.126 yd / 11.6 px back and 12.8 px front. The first correction reduced it to -0.051 yd and +0.051 yd (4.6–5.2 px); pelvis-to-head remained 0.885 yd. The pelvis-to-foot changes from flat were 0.143 yd and 0.022 yd, with the larger only 0.007 yd inside the original 0.15 yd fixture gate.
+
+### Per-foot stair contact follow-up (2026-11-13; corrected)
+
+VERIFIED, RETRACTION: The earlier 0.000 yd / 0.0 px values compared the foot attachment pivot with its target; they did not measure the rendered sole. The earlier claim that those values proved sole contact is withdrawn.
+
+VERIFIED, ROOT CAUSE: M2 attachment bones 178/177 have no skin-weighted vertices; the visible feet are weighted to bones 26/25 and their toe bones. The first normal solve rotated only the unweighted attachment bones, so the actual toes remained pitched and below the tread.
+
+VERIFIED, FIX: The rig now finds each foot's nearest skin-weighted bone and aligns that bone to the sampled tread normal while preserving the attachment endpoint. It derives the attachment target height from the lowest M2 skin vertices in that foot's subtree. Each foot keeps its own rendered-surface sample, and the shared skeleton offset follows the larger required downward correction. The knee cap remains 50 degrees.
+
+VERIFIED, MEASUREMENTS: In the release `footik_stairs_sink` fixture, the skinned toes are 0.0016 yd above their treads (0.15–0.17 px); the heels are 0.0048 yd above (0.43–0.50 px). No toe penetrates the tread, and no heel floats more than 1 px. These values hold in front, back and side views. The sole normals have dot 1.000 with the tread normals. The tread span is 0.279 yd; the upper-foot leg change is 0.269 yd against a 0.299 yd step-aware limit, and the lower-foot change is 0.000 yd. Pelvis-to-head length is 0.885 yd in stair and flat views, 0.006 yd below the 0.891 yd bind length. The shared root offset is -0.383 yd.
+
+VERIFIED, GOOD-STANCE CONTROL: The new back capture has FFmpeg SSIM 1.000000 against `/syncthing/AgentShared/2026-11-13/user/stairs-feet-good.png`; the bent-knee, upright two-tread stance is preserved.
+
+VERIFIED, TEST: `footik_stairs_sink` passes in all three views, and `footik_dazaralor` passes as the fold regression. Targeted tests pass: 12 core foot-IK tests and 7 Godot foot-IK tests. The local release extension build exits 0. The reported stair point remains WMO-supported with unresolved placement/group IDs; do not infer an exact placement from the neighboring flat-control placement.
+
+Evidence: corrected 1280×720 captures, front/back/side 3× sole crops, per-foot yard/pixel measurements and verification logs are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. Sources: [Godot foot IK](../../../godot/rust/src/foot_ik.rs), [M2 model adapter](../../../godot/rust/src/animation/mod.rs), [stairs fixture](../../../godot/tests/foot_ik_ground_drape.gd).
+
 ## Render thread and WMO draws (2026-11-06)
 
 The Windows receipt for `71621ba9d` (84.1 FPS) spent about 7 ms per frame outside every
@@ -476,6 +500,7 @@ Evidence: `data/diagnostics/fps-120-close-2026-11-06/profile/occ-*`, `occimpl-*`
 - `src/rendering/camera/culling.rs`: the original doodad, WMO and portal culling. Its 200/2,000/400 yd distances cite no source (commit `f475000f`), so they were not used.
 - `src/rendering/model/animation/lod.rs`: the original NPC LOD thresholds.
 - `~/Repos/solarityclient/crates/runtime/src/application/m2_spatial.rs`: build 12340 scenery size classes and radii.
+- [core foot IK](../../../godot/core/src/foot_ik.rs), [Godot foot IK](../../../godot/rust/src/foot_ik.rs), and [stair regression fixture](../../../godot/tests/foot_ik_ground_drape.gd): root-offset behavior and Dazar'alor measurements.
 - [solarityclient-performance-comparison](solarityclient-performance-comparison.md): earlier notes on scenery distance fade and cull by size class.
 
 ## See Also

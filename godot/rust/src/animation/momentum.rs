@@ -24,7 +24,7 @@ const REST_RATE: f32 = 1e-3;
 /// ThumbL/ThumbR the elbows are found from, SpineLow and Head.
 const ARMS: [(i32, i32); 2] = [(0, 17), (1, 12)];
 const SPINE_LOW: i32 = 4;
-const HEAD: i32 = 6;
+pub(super) const HEAD: i32 = 6;
 /// Share of the swing each bone takes.
 const SHOULDER_WEIGHT: f32 = 1.0;
 const ELBOW_WEIGHT: f32 = 0.6;
@@ -50,7 +50,7 @@ pub(super) struct MomentumSway {
     pub(super) rate: Vector2,
 }
 
-fn key_bone(model: &m2::Model, key_bone_id: i32) -> Option<usize> {
+pub(super) fn key_bone(model: &m2::Model, key_bone_id: i32) -> Option<usize> {
     model
         .bones
         .iter()

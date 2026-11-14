@@ -117,7 +117,7 @@ impl UiProjection {
         node.change_theme_color_override("default_color", color(data.color));
         node.change_theme_constant_override("line_separation", metrics.spacing_ui as i32);
         node.change_theme_constant_override("paragraph_separation", 0);
-        configure_rich_layout(node, data, frame, rect);
+        configure_rich_layout(node, data, frame, rect, &self.rich_text_empty_style);
         let shadow = data.shadow_color.map(|color| (color, data.shadow_offset));
         let mut control = node.clone().upcast::<Control>();
         apply_text_effects(&mut control, data.outline, shadow);
@@ -130,6 +130,7 @@ fn configure_rich_layout(
     data: &FontStringData,
     frame: &Frame,
     rect: &LayoutRect,
+    empty_style: &Gd<StyleBoxEmpty>,
 ) {
     node.set_horizontal_alignment(horizontal(data.justify_h));
     node.set_vertical_alignment(vertical(data.justify_v));
@@ -152,9 +153,8 @@ fn configure_rich_layout(
         rect.height
     };
     node.set_custom_maximum_size(Vector2::new(width, height));
-    let empty = crate::rebuild_guard::new_style_box::<StyleBoxEmpty>();
-    node.change_theme_stylebox_override("normal", &empty);
-    node.change_theme_stylebox_override("focus", &empty);
+    node.change_theme_stylebox_override("normal", empty_style);
+    node.change_theme_stylebox_override("focus", empty_style);
 }
 
 fn paint_runs(node: &mut Gd<RichTextLabel>, runs: &[TextRun]) {

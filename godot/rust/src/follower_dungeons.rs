@@ -59,8 +59,11 @@ impl GameClient {
         if self.account.session.screen != SessionScreen::InWorld {
             return Ok(());
         }
-        self.dispatch_follower_actions()?;
-        if self.account.session.gameplay_input_allowed() && self.keyboard_free() {
+        let gameplay_input_allowed = self.account.session.gameplay_input_allowed();
+        if gameplay_input_allowed {
+            self.dispatch_follower_actions()?;
+        }
+        if gameplay_input_allowed && self.keyboard_free() {
             let input = self.physical_input.gameplay_state(true);
             let bindings = &self.client_options.bindings;
             let group_finder_pressed = [

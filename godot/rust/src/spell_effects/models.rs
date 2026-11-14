@@ -121,9 +121,10 @@ impl SpellEffects {
                     model.model_fdid
                 )
             })?;
+        let owner_scale = owner_model_scale(world, pending.owner)?;
         self.effects_root(world)?;
         let (mut node, particles) = self.build_effect(effect, model.model_fdid, &parent)?;
-        node.set_transform(kit_model_transform(model));
+        node.set_transform(kit_model_transform(model, owner_scale));
         apply_kit_model_alpha(&mut node, model.alpha);
         let ribbons =
             match PlacedRibbons::place(&effect.model, &node, &self.data_root.join("textures")) {
@@ -494,15 +495,69 @@ pub(super) fn wow_vec3([x, y, z]: [f32; 3]) -> Vector3 {
     Vector3::new(x, z, -y)
 }
 
+/// Human male `CreatureModelData.GeoBox` height (FDID 1011653) from active and Forever
+/// 1.60.1.70205 exports; the authored kit size remains 1x at this body height.
+const REFERENCE_PLAYER_MODEL_HEIGHT: f32 = 2.117_911;
+
+/// Scale unit-owned kits from their owner's visible body meshes. Detached anchors without
+/// a caster model keep their authored or radius-fitted scale.
+fn owner_model_scale(world: &WorldUnits, owner: EffectOwner) -> Result<Option<f32>, String> {
+    let root = match owner {
+        EffectOwner::Unit(unit) => world
+            .unit_model_node(unit)
+            .ok_or_else(|| format!("Unit {unit} has no model for an attached spell effect"))?,
+        EffectOwner::Detached(visual) => Gd::<Node3D>::try_from_instance_id(visual)
+            .map_err(|_| "Detached spell visual owner is unavailable".to_owned())?,
+    };
+    let height = model_mesh_height(&root)?;
+    let height = match (owner, height) {
+        (EffectOwner::Unit(_), Some(height)) => height,
+        (EffectOwner::Unit(unit), None) => {
+            return Err(format!(
+                "Unit {unit} has no visible body mesh for an attached spell effect"
+            ));
+        }
+        (EffectOwner::Detached(_), Some(height)) => height,
+        (EffectOwner::Detached(_), None) => return Ok(None),
+    };
+    Ok(Some(height / REFERENCE_PLAYER_MODEL_HEIGHT))
+}
+
+fn model_mesh_height(root: &Gd<Node3D>) -> Result<Option<f32>, String> {
+    let model = root
+        .try_get_node_as::<Node3D>("NpcModel")
+        .filter(|model| model.has_meta(crate::assets::M2_BOUNDS_META))
+        .or_else(|| {
+            root.try_get_node_as::<Node3D>("PlayerModel")
+                .filter(|model| model.has_meta(crate::assets::M2_BOUNDS_META))
+        })
+        .or_else(|| {
+            root.has_meta(crate::assets::M2_BOUNDS_META)
+                .then(|| root.clone())
+        });
+    let Some(model) = model else {
+        return Ok(None);
+    };
+    let height = crate::world_models::mesh_bounds(&model).size.y;
+    if !height.is_finite() || height <= 0.0 {
+        return Err(format!(
+            "Model {} has invalid visible mesh height {height}",
+            model.get_name()
+        ));
+    }
+    Ok(Some(height))
+}
+
 /// Offset, yaw/pitch/roll and scale of a kit model in its attachment's frame.
-pub(super) fn kit_model_transform(model: &KitModel) -> Transform3D {
+pub(super) fn kit_model_transform(model: &KitModel, owner_scale: Option<f32>) -> Transform3D {
+    let owner_scale = owner_scale.unwrap_or(1.0);
     let rotation = Basis::from_euler(
         EulerOrder::YXZ,
         Vector3::new(model.pitch, model.yaw, model.roll),
     );
     Transform3D::new(
-        rotation.scaled(Vector3::ONE * model.scale),
-        wow_vec3(model.offset),
+        rotation.scaled(Vector3::ONE * (model.scale * owner_scale)),
+        wow_vec3(model.offset) * owner_scale,
     )
 }
 

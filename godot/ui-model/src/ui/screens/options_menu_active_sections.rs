@@ -7,8 +7,9 @@ use ui_toolkit::widgets::slider::{SliderWidget, slider_widget};
 
 use super::options_menu_component::{
     CameraOptionsView, GraphicsOptionsView, HudOptionsView, KeybindingRowView, KeybindingsView,
-    LayoutOptionsView, OptionsPage, SoundOptionsView, keybinding_button_name,
-    keybinding_rebind_action, keybinding_section_action,
+    LayoutOptionsView, OptionsPage, SoundOptionsView, TAB_ROW_GAP, TAB_ROW_W,
+    category_list_rows_height, keybinding_button_name, keybinding_rebind_action,
+    keybinding_section_action, settings_category_button,
 };
 use super::options_menu_sections;
 use crate::input_bindings::BindingSection;

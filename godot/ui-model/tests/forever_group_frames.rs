@@ -139,10 +139,23 @@ fn modern_party_and_raid_trees_are_unchanged() {
     assert_eq!(trees(ActiveSkin::Modern), fixture::MODERN_GROUP_TREES);
 }
 
+/// Element trees without their unindented root lines: each skin's HUD preset places the
+/// roots (Forever's party sits below its larger damage meter), not the art skin.
+fn element_trees(skin: ActiveSkin) -> String {
+    trees(skin)
+        .lines()
+        .filter(|line| line.starts_with(' '))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Art skins do not alter Retail's group elements or title visibility.
 #[test]
 fn both_skins_preserve_the_same_party_and_raid_elements() {
-    assert_eq!(trees(ActiveSkin::Modern), trees(ActiveSkin::Forever));
+    assert_eq!(
+        element_trees(ActiveSkin::Modern),
+        element_trees(ActiveSkin::Forever)
+    );
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let registry = group_frames(skin);
         assert!(!frame(&registry, "CompactPartyFrameTitle").hidden);
