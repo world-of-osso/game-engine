@@ -118,16 +118,6 @@ func run_case(case: Dictionary) -> bool:
 	if not assert_transparent_corners(case, target, actual_material_image, actual_background):
 		model.queue_free()
 		return false
-	var actual_surviving := count_surviving_pixels(actual_material_image, actual_background)
-	var actual_fraction := float(actual_surviving) / float(SIZE * SIZE)
-	print(
-		"%s: actual-material surviving=%d/%d (%.2f%%)"
-		% [case.name, actual_surviving, SIZE * SIZE, actual_fraction * 100.0]
-	)
-	if actual_fraction < 0.01:
-		fail("%s: actual three-texture batch coverage %.2f%% is below 1%%" % [case.name, actual_fraction * 100.0])
-		model.queue_free()
-		return false
 	if not evidence.is_empty():
 		var actual_error := actual_material_image.save_png(
 			evidence.path_join("%s-actual.png" % case.name)
@@ -139,6 +129,16 @@ func run_case(case: Dictionary) -> bool:
 			)
 			model.queue_free()
 			return false
+	var actual_surviving := count_surviving_pixels(actual_material_image, actual_background)
+	var actual_fraction := float(actual_surviving) / float(SIZE * SIZE)
+	print(
+		"%s: actual-material surviving=%d/%d (%.2f%%)"
+		% [case.name, actual_surviving, SIZE * SIZE, actual_fraction * 100.0]
+	)
+	if actual_fraction < 0.01:
+		fail("%s: actual three-texture batch coverage %.2f%% is below 1%%" % [case.name, actual_fraction * 100.0])
+		model.queue_free()
+		return false
 	material.set_shader_parameter("base_texture", white_texture)
 	material.set_shader_parameter("second_texture", white_texture)
 	material.set_shader_parameter("third_texture", mask_texture)
