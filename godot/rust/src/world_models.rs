@@ -261,9 +261,12 @@ impl VisualParts {
 
 /// The catalogs unit visuals read, shared by the main thread and the workers; each
 /// loads once, on a worker at startup, so no frame waits for it.
+const CREATURE_DISPLAY_CACHE_OVERRIDE: &str = "GAME_ENGINE_CREATURE_DISPLAY_CACHE_PATH";
+
 struct VisualCatalogs {
     data_root: PathBuf,
-    /// `cache/creature_display.sqlite`, opened on first use.
+    display_cache_path: PathBuf,
+    /// The creature display cache, opened on first use.
     displays: Mutex<Option<Connection>>,
     appearances: Mutex<NpcAppearances>,
     /// Creature pose and gear rows; an error stays.
@@ -283,10 +286,10 @@ impl VisualCatalogs {
     }
 
     fn query_display(&self, display_id: u32) -> Result<CreatureDisplay, String> {
-        let path = self.data_root.join("cache/creature_display.sqlite");
+        let path = &self.display_cache_path;
         let mut displays = self.displays.lock().expect("creature display catalog");
         if displays.is_none() {
-            let connection = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(|error| format!("Cannot open {}: {error}", path.display()))?;
             *displays = Some(connection);
         }
@@ -445,9 +448,13 @@ impl WorldModels {
     }
 
     pub fn new(data_root: PathBuf) -> Self {
+        let display_cache_path = std::env::var_os(CREATURE_DISPLAY_CACHE_OVERRIDE)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| data_root.join("cache/creature_display.sqlite"));
         let catalogs = Arc::new(VisualCatalogs {
             outfit: OutfitData::load(&data_root),
             data_root,
+            display_cache_path,
             displays: Mutex::new(None),
             appearances: Mutex::new(NpcAppearances::default()),
             gear: OnceLock::new(),
