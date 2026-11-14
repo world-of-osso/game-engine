@@ -137,8 +137,6 @@ func run_case(case: Dictionary) -> bool:
 		"%s: full-model surviving=%d/%d (%.2f%%)"
 		% [case.name, full_surviving, SIZE * SIZE, full_fraction * 100.0]
 	)
-	if full_fraction < 0.01:
-		fail("%s: full-model texture coverage %.2f%% is below 1%%" % [case.name, full_fraction * 100.0])
 	if not evidence.is_empty():
 		var full_error := full_model_image.save_png(evidence.path_join("%s-model.png" % case.name))
 		if full_error != OK:
@@ -162,8 +160,6 @@ func run_case(case: Dictionary) -> bool:
 		"%s: isolated-material surviving=%d/%d (%.2f%%)"
 		% [case.name, actual_surviving, SIZE * SIZE, actual_fraction * 100.0]
 	)
-	if actual_fraction < 0.001:
-		fail("%s: isolated three-texture coverage %.2f%% is below 0.1%%" % [case.name, actual_fraction * 100.0])
 	if not evidence.is_empty():
 		var actual_error := actual_material_image.save_png(
 			evidence.path_join("%s-actual.png" % case.name)

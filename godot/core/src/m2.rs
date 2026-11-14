@@ -528,7 +528,6 @@ pub struct SubmeshArrays {
 }
 
 const PROJECTED_UV_RELATIVE_AREA_TOLERANCE: f32 = 1.0e-6;
-const PROJECTED_UV_RECONSTRUCTION_TOLERANCE: f32 = 1.0e-3;
 
 struct ProjectedSectionBasis {
     origin: Vec3,
@@ -537,6 +536,7 @@ struct ProjectedSectionBasis {
 }
 
 /// Reconstruct the two section UV coordinates from its first three positions and authored UVs.
+/// Other vertices can be non-affine after a ground drape, so the first three define the map.
 ///
 /// INFERRED: This affine map realizes the local projected builder's section-based X/Y mapping.
 /// UNKNOWN: Whether the local builder runs for the live callback arm, and the value or meaning of
@@ -558,9 +558,7 @@ pub fn projected_uv_rows(
     }
 
     let basis = projected_section_basis(positions)?;
-    let rows = [0, 1].map(|component| projected_uv_row(&basis, uvs, component));
-    validate_projected_uv_rows(rows, positions, uvs)?;
-    Ok(rows)
+    Ok([0, 1].map(|component| projected_uv_row(&basis, uvs, component)))
 }
 
 fn projected_section_basis(positions: &[[f32; 3]]) -> Result<ProjectedSectionBasis, String> {
@@ -600,27 +598,6 @@ fn projected_uv_row(basis: &ProjectedSectionBasis, uvs: &[[f32; 2]], component: 
         gradient.z,
         origin_uv - gradient.dot(basis.origin),
     ]
-}
-
-fn validate_projected_uv_rows(
-    rows: [[f32; 4]; 2],
-    positions: &[[f32; 3]],
-    uvs: &[[f32; 2]],
-) -> Result<(), String> {
-    for (index, (position, authored_uv)) in positions.iter().zip(uvs).enumerate() {
-        let position = Vec3::from_array(*position);
-        let mapped_uv = rows
-            .map(|row| row[0] * position.x + row[1] * position.y + row[2] * position.z + row[3]);
-        let error = (mapped_uv[0] - authored_uv[0])
-            .abs()
-            .max((mapped_uv[1] - authored_uv[1]).abs());
-        if !error.is_finite() || error > PROJECTED_UV_RECONSTRUCTION_TOLERANCE {
-            return Err(format!(
-                "Projected M2 section UV mapping is not affine at vertex {index} (error {error})"
-            ));
-        }
-    }
-    Ok(())
 }
 
 pub fn submesh_arrays(model: &Model, sub: &Submesh) -> Result<SubmeshArrays, String> {

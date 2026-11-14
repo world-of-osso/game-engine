@@ -317,8 +317,38 @@ fn projected_uv_rows_reconstruct_rotated_section_uvs() {
     }
     assert!(m2::projected_uv_rows(&positions[..2], &uvs[..2]).is_err());
 
+    let bent_positions = [positions[0], positions[1], positions[2], [12.0, -2.5, 5.0]];
     let non_affine_uvs = [[0.2, 0.7], [1.2, 0.5], [-0.1, 1.7], [3.0, -1.0]];
-    assert!(m2::projected_uv_rows(&positions, &non_affine_uvs).is_err());
+    let rows = m2::projected_uv_rows(&bent_positions, &non_affine_uvs).unwrap();
+    for index in 0..3 {
+        let actual = map_projected_uv(rows, bent_positions[index]);
+        assert!((actual[0] - non_affine_uvs[index][0]).abs() < 1.0e-5);
+        assert!((actual[1] - non_affine_uvs[index][1]).abs() < 1.0e-5);
+    }
+    assert_ne!(map_projected_uv(rows, bent_positions[3]), non_affine_uvs[3]);
+}
+
+#[test]
+fn projected_uv_rows_follow_draped_section_positions() {
+    let positions = [
+        [-1.0, 0.0, 1.0],
+        [1.0, 0.0, 1.0],
+        [-1.0, 0.0, -1.0],
+        [1.0, 0.0, -1.0],
+    ];
+    let uvs = [[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]];
+    let original = m2::projected_uv_rows(&positions, &uvs).unwrap();
+    let draped = [
+        [-1.0, 0.0, 1.0],
+        [1.0, 0.4, 1.0],
+        [-1.0, -0.2, -1.0],
+        [1.0, 0.1, -1.0],
+    ];
+    let after_drape = m2::projected_uv_rows(&draped, &uvs).unwrap();
+    assert_ne!(after_drape, original);
+    for index in 0..3 {
+        assert_eq!(map_projected_uv(after_drape, draped[index]), uvs[index]);
+    }
 }
 
 #[test]
