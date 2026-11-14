@@ -44,7 +44,11 @@ VERIFIED, REGRESSION: Commits `663061e5e` and `af5229a99` make the worker decode
 
 VERIFIED, PRIVATE ATTEMPT85: DPS queue selection `[66,257,62,102]` requested display115607 after the texture fix. Template construction then failed with model5154480 reported not parsed and `visual_attached=false`.
 
-INFERRED, TEMPLATE CACHE CAUSE: the template looked up the body's M2 by root path in process-wide `MODELS`, while `TemplateSource` already owned its parsed `Arc<CachedModel>`; map changes clear the process cache. A direct retained-model lookup and a focused regression are implemented, but verification is pending. The requested3× crop remains open.
+INFERRED, TEMPLATE CACHE CAUSE: the template re-queried the body's M2 path in process-wide `MODELS` although `TemplateSource` still owned the parsed `Arc<CachedModel>`; map changes clear `MODELS`. The exact cache-clear timing is not logged.
+
+VERIFIED, FIX/TEST: commit `93cc4e5b0` uses the retained model for its exact root path. `template_uses_retained_model_when_global_lookup_misses` passes1/1, and the native extension rebuild passes (SHA-256 `71bbae80b3af5841f55fee4eb785c2c01fe9a79e57668a2fc462ec1ee46b1a8a`).
+
+VERIFIED, LIVE/CROP: the reused DPS Ruby Life Pools match selected `[66,257,62,102]`; the display115607 request reports `prepared_result_ok=true visual_attached=true`. The full screenshot and 3× crop are `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-party-attempt87-after-attach.webp` (SHA-256 `441a774678e66f25f7800e26d26d323db6c3ab8c4004002301067dca047f34fc`) and `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-form-115607-attempt87-crop-3x.png` (SHA-256 `96748afacf473c85a8d449b8c390c4158328a60f33622d3dbe386558dc140084`). The crop is source box120×130 scaled3× to360×390.
 
 ### Safe private cache rebuild
 

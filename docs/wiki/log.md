@@ -10,7 +10,9 @@ VERIFIED, FIX/TEST: Commits `663061e5e` and `af5229a99` route worker and materia
 
 VERIFIED, ATTEMPT85: DPS queue selection `[66,257,62,102]` requested display115607 without the earlier TXID read error, but template construction failed because model5154480 was not found in `MODELS`; no visual attached.
 
-INFERRED, FOLLOW-UP: `TemplateSource` owns the parsed model while template creation re-queries the process cache that map changes clear. The template now uses the retained Arc for its exact model path, with a focused cache-miss regression pending verification. The live crop remains open. See [[m2-product-shadowing]] and [[npc-appearance-coverage]].
+INFERRED, FOLLOW-UP: `TemplateSource` owns the parsed model while template creation re-queries the process cache that map changes clear. Commit `93cc4e5b0` uses the retained Arc for its exact model path; the focused cache-miss test passes1/1 and the native extension rebuild passes.
+
+VERIFIED, LIVE/CROP: Reconnecting `Iproofn` restored the same Ruby Life Pools DPS match `[66,257,62,102]`; display115607 reports `prepared_result_ok=true visual_attached=true`. The full screenshot and exact360×390 3× crop are saved under `/syncthing/AgentShared/2026-11-13/follower-forms/`; their SHA-256 values are `441a774678e66f25f7800e26d26d323db6c3ab8c4004002301067dca047f34fc` and `96748afacf473c85a8d449b8c390c4158328a60f33622d3dbe386558dc140084`. See [[m2-product-shadowing]] and [[npc-appearance-coverage]].
 
 ## Follower shapeshift model coverage — 2026-11-13
 

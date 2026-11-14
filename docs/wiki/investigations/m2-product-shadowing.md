@@ -125,7 +125,11 @@ VERIFIED, PRIVATE ATTEMPT85: a later DPS queue selected `[66,257,62,102]` and re
 
 INFERRED, TEMPLATE CACHE CAUSE: the model root stores `M2_SOURCE_META`, and `CreatureTemplate::model_of` re-queried that path in process-wide `MODELS`. The same `TemplateSource` already retains the parsed `Arc<CachedModel>`. Map changes clear `MODELS`; the live log does not record the exact clear timing.
 
-UNVERIFIED, FOLLOW-UP: template root lookup now uses the retained parsed model for its exact source path. A focused cache-miss regression was added; test and rebuild are pending. The post-fix live attachment and requested3× crop remain open.
+VERIFIED, FIX/TEST: commit `93cc4e5b0` uses the retained `TemplateSource.model` when a template root path exactly matches it, both while taking and reattaching Rust nodes. Nonmatching accessory roots keep the existing parsed-cache lookup. The focused `template_uses_retained_model_when_global_lookup_misses` test passes1/1; the native extension rebuild passes with SHA-256 `71bbae80b3af5841f55fee4eb785c2c01fe9a79e57668a2fc462ec1ee46b1a8a`.
+
+VERIFIED, LIVE: Client `Iproofn` reconnected to Ruby Life Pools with the existing DPS match `[66,257,62,102]`. Display115607 reports `prepared_result_ok=true visual_attached=true`; no texture5165038 read error appears. Full capture: `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-party-attempt87-after-attach.webp` (SHA-256 `441a774678e66f25f7800e26d26d323db6c3ab8c4004002301067dca047f34fc`). Exact 3× form crop, from source box `(520,270,120,130)` scaled to360×390: `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-form-115607-attempt87-crop-3x.png` (SHA-256 `96748afacf473c85a8d449b8c390c4158328a60f33622d3dbe386558dc140084`).
+
+VERIFIED, PRIVATE ROOTS: the client data links for `cache`, `products`, `models` and `textures` resolve inside `/home/osso/.worktrees/game-engine-s6/target/follower-form-textures-private`; the saved per-file canonical `data/cache` snapshot matches267/267 files with no added, removed or metadata-changed entries. Private cache root: `/home/osso/.worktrees/game-engine-s6/target/follower-form-textures-private/cache`.
 
 ## Sources
 
