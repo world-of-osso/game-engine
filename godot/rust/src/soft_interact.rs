@@ -230,7 +230,7 @@ impl GameClient {
     /// Per frame after the nameplates: the soft target's icon over its plate, or where the
     /// plate would sit when the unit shows none.
     pub(super) fn sync_soft_interact_icon(&mut self) -> Result<(), FrameError> {
-        let placed = self.soft_icon_placement();
+        let placed = self.soft_icon_placement().map_err(FrameError::Client)?;
         let texture = placed.and_then(|(_, cursor, _)| self.cursor_texture(cursor));
         let (Some((bottom, _, size)), Some(texture)) = (placed, texture) else {
             if let Some(icon) = self.soft_interact.icon.as_mut() {
@@ -247,41 +247,60 @@ impl GameClient {
     }
 
     /// The icon's bottom-centre on screen, its cursor and its size.
-    fn soft_icon_placement(&self) -> Option<(Vector2, ActiveWowCursor, f32)> {
-        let (id, kind) = self.soft_interact.target?;
-        let cursor = soft_target_icon(kind, &self.client_options.hud.soft_target)?;
-        let camera = self.base().get_viewport()?.get_camera_3d()?;
+    fn soft_icon_placement(&self) -> Result<Option<(Vector2, ActiveWowCursor, f32)>, String> {
+        let Some((id, kind)) = self.soft_interact.target else {
+            return Ok(None);
+        };
+        let Some(cursor) = soft_target_icon(kind, &self.client_options.hud.soft_target) else {
+            return Ok(None);
+        };
+        let Some(camera) = self
+            .base()
+            .get_viewport()
+            .and_then(|viewport| viewport.get_camera_3d())
+        else {
+            return Ok(None);
+        };
         let bottom = match kind {
             // The world text icon stands on top of the object's model bounds.
             SoftKind::GameObject(_) => {
-                let anchor = self.game_objects.icon_anchor(id)?;
+                let Some(anchor) = self.game_objects.icon_anchor(id) else {
+                    return Ok(None);
+                };
                 if !camera.is_position_in_frustum(anchor) {
-                    return None;
+                    return Ok(None);
                 }
                 camera.unproject_position(anchor)
             }
-            SoftKind::Unit(_) => self.unit_icon_bottom(&camera, id)?,
+            SoftKind::Unit(_) => {
+                let Some(bottom) = self.unit_icon_bottom(&camera, id)? else {
+                    return Ok(None);
+                };
+                bottom
+            }
         };
-        Some((bottom, cursor, soft_icon_size(kind)))
+        Ok(Some((bottom, cursor, soft_icon_size(kind))))
     }
 
     /// `SoftTargetFrame` on the unit's plate, or at the plate anchor when it shows none.
-    fn unit_icon_bottom(&self, camera: &Gd<Camera3D>, id: u64) -> Option<Vector2> {
-        let anchor = plate_anchor(&self.world.unit_node(id)?);
+    fn unit_icon_bottom(&self, camera: &Gd<Camera3D>, id: u64) -> Result<Option<Vector2>, String> {
+        let Some(unit) = self.world.unit_node(id) else {
+            return Ok(None);
+        };
+        let anchor = plate_anchor(&unit)?;
         if !camera.is_position_in_frustum(anchor) {
-            return None;
+            return Ok(None);
         }
         let point = camera.unproject_position(anchor);
-        Some(
-            match self
-                .nameplates
-                .plate_rects()
-                .find(|(plate, _)| *plate == id)
-            {
-                Some((_, rect)) => Vector2::new(point.x, rect.position.y + ICON_PLATE_OVERLAP),
-                None => point,
-            },
-        )
+        let bottom = match self
+            .nameplates
+            .plate_rects()
+            .find(|(plate, _)| *plate == id)
+        {
+            Some((_, rect)) => Vector2::new(point.x, rect.position.y + ICON_PLATE_OVERLAP),
+            None => point,
+        };
+        Ok(Some(bottom))
     }
 
     pub(super) fn soft_interact_snapshot(&self) -> VarDictionary {
