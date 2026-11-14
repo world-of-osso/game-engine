@@ -4,7 +4,9 @@ VERIFIED, LOCAL DATA: 33 `SpellShapeshiftForm` rows map to 27 distinct display I
 
 VERIFIED, IMPORTER: commit `6a4c2d38a1436f7f07d6eb27bb9779de1f9124b6` makes `--world-db` select every nonzero form display and adds a local-data test that verifies coverage output for all 27 IDs. The targeted importer suite passes 15 tests with 3 skipped.
 
-VERIFIED, SCOPE: no canonical cache write occurred. UNVERIFIED, RUNTIME: native model construction with a private rebuilt cache remains pending. See [[npc-appearance-coverage]] and [the importer contract](../specs/npc-appearance-importer.md).
+VERIFIED, PROFILE: the server inventory test passes for all 39 native level-90 profiles: Druid specs102–105 map to displays115602/115603, with Balance102 also mapping115607; Shaman specs262–264 map to55287; the other32 profiles have no direct learned `MOD_SHAPESHIFT` effect. This mapping does not identify the failed unit from the earlier queue run.
+
+VERIFIED, PRIVATE CACHE: the merged private cache adds 22 coverage rows to30,536 base rows, preserves every base row in all four tables, includes all27 form displays, and passes SQLite integrity. The canonical cache was not written. UNVERIFIED, RUNTIME: native construction with this cache, including115607, remains pending. See [[npc-appearance-coverage]] and [the importer contract](../specs/npc-appearance-importer.md).
 
 ## Forever inset-frame border layering — 2026-11-13
 

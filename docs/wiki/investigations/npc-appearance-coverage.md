@@ -22,11 +22,15 @@ Receipt census must include authored armor **and server virtual items**. The ini
 
 VERIFIED, local active DB2/cache inventory: `SpellShapeshiftForm.csv` has 33 nonzero form rows and 27 distinct display IDs. The current `npc_appearance.sqlite` covers 6 rows (5 distinct IDs), leaving 27 form rows (22 distinct IDs) without coverage. Every distinct form display exists in active `CreatureDisplayInfo.csv` and `creature_display.sqlite`; every one has `ExtendedDisplayInfoID=0`. Missing IDs: 892, 2281, 16031, 26942, 38633, 55287, 64560, 66094, 93949, 114682, 114683, 114684, 114685, 115602, 115603, 115604, 115605, 115606, 115607, 115608, 124522, 139376.
 
-INFERRED, follower scope: every follower shapeshift display comes from this table because the server loads `spell_shapeshift_form` and resolves a `MOD_SHAPESHIFT` aura's `EffectMiscValue_0` through its form ID. This table is a complete form-display superset, not a per-spec reachability map; the exact mapping of the invisible display115607 unit to a follower spec remains unverified.
+VERIFIED (server-combat test `followers::class_profiles::tests::class_follower_profile_shapeshift_displays_are_inventoried`, all 39 native level-90 profiles): direct learned `MOD_SHAPESHIFT` displays are Balance102 `{115602,115603,115607}`, Feral103/Guardian104/Restoration105 `{115602,115603}`, and Elemental262/Enhancement263/Restoration264 `{55287}`. The other 32 profiles have no direct learned form effect. Active form rows name these displays Bear/Dire Bear, Cat, Moonkin and Ghost Wolf. This is direct known-spell reachability, not every triggered or transient transform.
+
+VERIFIED: display115607 appears only in the Balance102 profile inventory. UNVERIFIED: the prior real-queue capture did not record the failed follower's profile, so its exact class/spec remains unknown.
 
 VERIFIED, importer fix: `import_npc_appearance.py --world-db` now unions every nonzero form display with the world-spawn roots and reports source-absent form IDs separately. It does not substitute displays. `LocalFormDisplayCoverageTests.test_world_import_covers_every_shapeshift_form_display` reads the local form table and verifies coverage output for all 27 distinct displays; the synthetic world-root test also checks Moonkin115607 and Ghost Wolf55287. These tests prove importer selection and ordinary-display coverage, not native rendering.
 
-VERIFIED, SCOPE: no canonical `data/` cache was modified. UNVERIFIED, RUNTIME: native visual construction with the generated private cache, including the prior115607 failure, remains unproved.
+VERIFIED, private merge: the selective form import produced coverage rows for all 27 displays. The private merged cache has 30,558 coverage rows versus 30,536 in the base; all base appearance, choice, coverage and geoset rows are exact subsets, with 22 new coverage rows and one geoset row for display124522. SQLite integrity is `ok`; no appearance or choice rows were added. The canonical cache was not changed.
+
+UNVERIFIED, RUNTIME: native visual construction with the private merged cache, including display115607, remains unproved.
 
 ## Ordinary geoset resolution
 
