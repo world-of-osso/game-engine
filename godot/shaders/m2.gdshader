@@ -31,6 +31,7 @@ uniform float transparency = 1.0;
 // texture_count: how many texture slots the batch resolved, which decides whether its third
 // slot takes part in the combiner.
 uniform int texture_count = 1;
+uniform bool projected_ground_batch = false;
 uniform int render_flags = 0;
 uniform int gx_blend = 0;
 // A unit batch: its shadow fades out over the last tenth of the unit shadow radius
@@ -178,6 +179,12 @@ void fragment() {
 		case 16: uv1 = t2; break; // Color_T1_T2_T3
 		default: break; // Diffuse_T1, BW_Diffuse_T1(_T2)
 	}
+	if (projected_ground_batch) {
+		// INFERRED interim mapping: reuse authored UV1 and its texture matrix for all three slots.
+		uv1 = t1;
+		uv2 = t1;
+		uv3 = t1;
+	}
 	vec4 mesh = vec4(mesh_color, transparency) * edge_fade;
 	vec3 w = texture_weights;
 	// Shaders 26 and 28 sample their crossfade layers at the first coordinate.
@@ -189,7 +196,8 @@ void fragment() {
 	vec3 specular = vec3(0.0);
 	float discard_alpha = 1.0;
 	bool can_discard = false;
-	switch (pixel_shader) {
+	int resolved_pixel_shader = projected_ground_batch ? 37 : pixel_shader;
+	switch (resolved_pixel_shader) {
 		case 1: discard_alpha = tex.a; can_discard = true; break; // Combiners_Mod
 		case 2: diffuse *= tex2.rgb; discard_alpha = tex2.a; can_discard = true; break; // Opaque_Mod
 		case 3: diffuse *= tex2.rgb * 2.0; discard_alpha = tex2.a * 2.0; can_discard = true; break; // Opaque_Mod2x
@@ -263,9 +271,17 @@ void fragment() {
 			break;
 		}
 		case 36: diffuse *= tex2.rgb; discard_alpha = tex.a * tex2.a; can_discard = true; break; // Mod_Mod_Depth
+		case 37: { // Projected_Unlit_Three_Texture
+			vec4 product = tex * tex2 * tex3;
+			diffuse = mesh.rgb * product.rgb;
+			discard_alpha = product.a;
+			can_discard = true;
+			break;
+		}
 		default: break; // Combiners_Opaque
 	}
-	if (gx_blend == 1 && can_discard && discard_alpha < 0.501960814) {
+	float alpha_cutoff = projected_ground_batch ? (32.0 / 255.0) : 0.501960814;
+	if (can_discard && (projected_ground_batch || gx_blend == 1) && discard_alpha < alpha_cutoff) {
 		discard;
 	}
 	// The reference's UNORM colour attachment clamps the written alpha and colour.

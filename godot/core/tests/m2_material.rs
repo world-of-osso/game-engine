@@ -67,6 +67,7 @@ fn shield_env_batch_binds_both_textures_clamped() {
         BatchBinding {
             pixel_shader: 12,
             vertex_shader: 3,
+            projected_batch: false,
             textures: vec![Some(1036765), Some(249237)],
             texture_types: vec![0, 0],
             texture_wrap: 0,

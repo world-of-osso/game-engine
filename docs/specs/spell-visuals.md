@@ -43,6 +43,11 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 - [x] Unit-owned kit models scale from the body height even at the root or ground attachment. Detached area-trigger anchors without a caster model keep their authored or radius-fitted scale. This rule is shared by all spell kits and is not spell-specific.
 - [x] The native real-data fixture asserts each scale against authored scale × visible body height / reference height, compares Zandalari Troll and Gnome ratios, and captures both. It uses active Retail spell data; Forever Divine Shield chain parity remains unverified.
 
+## Projected area-trigger ground masks (2026-11-14)
+
+- [ ] Consecration and Death and Decay's selected unlit three-texture projected batches multiply all three samples and discard fragments with product alpha below `32/255`. The slot-2 mask must hide the quad corners and keep its interior or rim visible.
+- [ ] A rendered pixel test asserts that projected-mask corners are discarded, the center is retained, and the cutoff/product behavior matches the selected batch.
+
 ## Owner attachment ordering (2026-10-10)
 
 - An available type2 kit model waits while its target unit's visual request is pending. Readiness requires the authored start delay and owner completion; A resolved -1/unit-origin placement does not require a model.
@@ -58,6 +63,8 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 ## Implementation inventory
 
 - `godot/core/src/spell_visual.rs` — DB2 specialization metadata, condition evaluation and visual/kit selection.
+- `godot/core/src/m2_material.rs` / `godot/rust/src/assets/material.rs` — projected batch selection and texture binding.
+- `godot/shaders/m2.gdshader` — projected three-texture mask sampling and discard.
 - `godot/rust/src/combat_visuals.rs` — account specialization supplied before combat events and frame synchronization.
 - `godot/rust/src/spell_effects.rs` — local specialization identity and prefetch invalidation.
 - `godot/rust/src/spell_effects/casts.rs` — local-only caster context used by visual selection and prefetch.
@@ -68,17 +75,20 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 - `godot/core/tests/spell_visual.rs::specialization_slam_picks_arms_and_fury_cast_kits_with_the_same_two_handed_sword`
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.
 - `godot/tests/spell_visual_model_scale.gd` — real-data Zandalari/Gnome attached-model scale behavior and optional image capture.
+- `godot/core/tests/disc_batches.rs` / `godot/tests/m2_material_pixels.gd` — projected-batch mask assets and rendered pixel behavior.
 
 At `82ad03641`, the native/core specialization filter passed (three feature tests plus one existing icon test), then all nine `game-engine-core --test spell_visual` tests passed. Wrong Fury kit was reproduced before the fix. Changed-file rustfmt and whitespace checks passed; no compiler warnings in either GREEN log. Logs: `/tmp/claude/specvisuals.full.log` and `/tmp/claude/specvisuals-regression.full.log`. Tests assert state-to-DB2 selection, not rendered casts; event/prefetch wiring is source-audited and compiled.
 
 ## Known gaps (current cycle)
 
 - [ ] Remote-player/NPC specialization is not replicated. Specialization-conditioned selection remains approximate for those casters.
+- [ ] Retail's projected coordinate-matrix producer and projected-Z path are not established; authored UV1 is an INFERRED interim mapping only.
+- [ ] Exact area-trigger size parity and live Forever projected-ground parity remain unverified; the private client/server protocol mismatch currently blocks the live capture.
 - [ ] Live cast/rendered-image parity for both specs and Retail's fresh-login timing are unverified. Existing `godot/tests/spellcast_anim.gd` requires a live test server; no offline specialization capture path was found.
 
 ## Out of scope
 
-Shared-protocol/game-server changes, remote specialization replication, unrelated condition types, renderer changes and cache/builder policy changes.
+Shared-protocol/game-server changes, remote specialization replication, unrelated condition types, unrelated renderer redesigns, and cache/builder policy changes.
 
 ## Active70391 sound regression
 

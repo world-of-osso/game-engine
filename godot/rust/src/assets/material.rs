@@ -191,6 +191,7 @@ pub(super) fn load_material(
     // Every slot of a replaceable type takes that type's texture, the second eye slot
     // as much as the first (WebWowViewerCpp getBlpTextureData per texture index).
     let mut bound_slots = 0;
+    let mut bound_texture_slots = [false; 4];
     for (slot, fdid) in binding.textures.iter().enumerate() {
         let replacement = replacements
             .zip(binding.texture_types.get(slot).filter(|kind| **kind != 0))
@@ -209,8 +210,21 @@ pub(super) fn load_material(
         if let Some(texture) = texture {
             material.set_shader_parameter(TEXTURE_SLOTS[slot], &texture.to_variant());
             bound_slots = slot + 1;
+            bound_texture_slots[slot] = true;
         }
     }
+    let projected_ground_batch =
+        binding.projected_batch && binding.textures.len() == 3 && batch.render_flags & 1 != 0;
+    if projected_ground_batch && !bound_texture_slots[..3].iter().all(|bound| *bound) {
+        return Err(format!(
+            "Projected M2 batch {} is missing one of its three textures",
+            batch.source_unit_index
+        ));
+    }
+    material.set_shader_parameter(
+        "projected_ground_batch",
+        &projected_ground_batch.to_variant(),
+    );
     material.set_meta(
         "m2_texture_count",
         &i64::try_from(binding.textures.len())

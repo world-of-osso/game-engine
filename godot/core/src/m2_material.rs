@@ -117,6 +117,8 @@ pub fn gx_blend(blend_mode: u16) -> Result<u8, String> {
 pub struct BatchBinding {
     pub pixel_shader: u8,
     pub vertex_shader: u8,
+    /// M2 texture-unit flags bit 2 requests the projected effect family.
+    pub projected_batch: bool,
     /// Texture of each sampled slot (the first `min(texture_count, 4)`); `None` when a
     /// replaceable slot has no source.
     pub textures: Vec<Option<u32>>,
@@ -224,6 +226,7 @@ pub fn batch_binding(
     Ok(BatchBinding {
         pixel_shader: pixel_shader_id(unit.texture_count, unit.shader_id)?,
         vertex_shader,
+        projected_batch: unit.flags & 0x04 != 0,
         textures,
         texture_types,
         texture_wrap,

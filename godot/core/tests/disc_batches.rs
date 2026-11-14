@@ -237,74 +237,65 @@ fn disc_batches_report_texture_alpha_and_wrap() {
     }
 }
 
-/// Coverage of a masked Mod_Add batch over the quad's texture space: the third slot is the
-/// round footprint the ground effects draw through, so the quad's own square corners must stay
-/// uncovered while the interior keeps a light, partial coverage.
+/// Retail's three projected ground quads select slot 2 as their round alpha mask.
 #[test]
-fn three_texture_add_batches_mask_their_quad_into_a_disc() {
-    let mut masked = 0;
-    let mut interiors: Vec<f32> = Vec::new();
-    for fdid in [1522961u32, 1248077, 1387770, 1387771] {
+fn projected_ground_batches_bind_the_authored_round_masks() {
+    let cases = [
+        (1248077, 0, 1248079),
+        (1522961, 0, 1603903),
+        (1522961, 1, 1612964),
+    ];
+    for (fdid, unit_index, mask_fdid) in cases {
         let model = model(fdid);
+        let unit = &model.batches[unit_index];
+        assert_ne!(
+            unit.flags & 0x04,
+            0,
+            "{fdid} batch {unit_index} is projected"
+        );
+        assert_eq!(
+            unit.texture_count, 3,
+            "{fdid} batch {unit_index} has three slots"
+        );
+        let binding = batch_binding(&model, unit, &[]).unwrap();
+        assert!(
+            binding.projected_batch,
+            "{fdid} batch {unit_index} selects projected rendering"
+        );
+        assert_eq!(binding.textures[2], Some(mask_fdid));
         let resolved =
             m2::resolve_render_batches(&model, &[], true, |fdid| Some(format!("/x/{fdid}.blp")))
                 .unwrap();
-        for batch in resolved {
-            let binding =
-                batch_binding(&model, &model.batches[batch.source_unit_index], &[]).unwrap();
-            if binding.pixel_shader != 8 || binding.textures.len() != 3 {
-                continue;
-            }
-            let mask = binding.textures[2].and_then(sample_alpha);
-            let coverage_at = |u: f32, v: f32| match &mask {
-                Some(mask) => mask(u, v),
-                None => 1.0,
-            };
-            let corners = [
-                coverage_at(0.0, 0.0),
-                coverage_at(1.0, 0.0),
-                coverage_at(0.0, 1.0),
-                coverage_at(1.0, 1.0),
-            ];
-            let interior = coverage_at(0.65, 0.5);
-            let ring = coverage_at(0.86, 0.5);
-            println!(
-                "MASK {fdid} unit {} corners {corners:?} interior {interior:.2} ring {ring:.2}",
-                batch.source_unit_index
-            );
+        let batch = resolved
+            .iter()
+            .find(|batch| batch.source_unit_index == unit_index)
+            .unwrap();
+        assert_ne!(
+            batch.render_flags & 1,
+            0,
+            "{fdid} batch {unit_index} selects unlit material"
+        );
+        let mask = binding.textures[2]
+            .and_then(sample_alpha)
+            .expect("local slot-2 mask");
+        for (u, v) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
             assert!(
-                mask.is_some(),
-                "{fdid} unit {}: the masked batch's third texture is not local",
-                batch.source_unit_index
+                mask(u, v) <= 0.08,
+                "{fdid} batch {unit_index}: corner mask alpha {:.2} is not transparent",
+                mask(u, v)
             );
-            for corner in corners {
-                assert!(
-                    corner <= 0.08,
-                    "{fdid} unit {}: corner mask alpha {corner:.2} leaves the quad's square corner drawn",
-                    batch.source_unit_index
-                );
-            }
-            assert!(
-                interior <= 0.6,
-                "{fdid} unit {}: interior coverage {interior:.2} is not a see-through layer",
-                batch.source_unit_index
-            );
-            assert!(
-                ring > interior,
-                "{fdid} unit {}: the mask peak {ring:.2} is not on the rim band (interior {interior:.2})",
-                batch.source_unit_index
-            );
-            interiors.push(interior);
-            masked += 1;
         }
+        assert!(
+            mask(0.5, 0.5) > 0.0 || mask(0.86, 0.5) > 0.0,
+            "{fdid} batch {unit_index}: slot-2 mask has no visible interior or rim"
+        );
     }
+    let consecration = model(1248077);
     assert!(
-        masked >= 2,
-        "only {masked} three-texture Mod_Add batch was checked"
-    );
-    assert!(
-        interiors.iter().any(|coverage| *coverage > 0.02),
-        "no masked batch keeps any interior coverage, so the disc's inside would be clean"
+        !batch_binding(&consecration, &consecration.batches[1], &[])
+            .unwrap()
+            .projected_batch,
+        "Consecration's two-texture disc batch is not selected by the projected flag"
     );
 }
 
