@@ -350,19 +350,34 @@ pub(crate) fn read_model_file(model_path: &Path) -> Result<m2::Model, String> {
     };
     let model = read(model_path)?;
     let references = m2::parse_asset_references(&model)?;
-    let skin = read(&primary_skin_path(model_path, &references)?)?;
+    let resolver = model_asset_resolver(model_path)?;
+    let skin_fdid = references
+        .skin_fdids
+        .first()
+        .copied()
+        .ok_or_else(|| format!("{}: no primary SFID", model_path.display()))?;
+    let skin_destination = model_path.with_file_name(format!("{skin_fdid}.skin"));
+    let skin_path = creature::cache_required(&resolver, skin_fdid, &skin_destination)?;
+    let skin = read(&skin_path)?;
     let skeleton = references
         .skeleton_fdid
-        .map(|fdid| dependent_asset_path(model_path, fdid, "skel").and_then(|path| read(&path)))
+        .map(|fdid| {
+            let destination = model_path.with_file_name(format!("{fdid}.skel"));
+            let path = creature::cache_required(&resolver, fdid, &destination)?;
+            read(&path)
+        })
         .transpose()?;
     let parent = skeleton
         .as_deref()
         .map(game_engine_core::asset::m2_format::parser::parent_skeleton_fdid)
         .transpose()?
         .flatten()
-        .map(|fdid| dependent_asset_path(model_path, fdid, "skel").and_then(|path| read(&path)))
+        .map(|fdid| {
+            let destination = model_path.with_file_name(format!("{fdid}.skel"));
+            let path = creature::cache_required(&resolver, fdid, &destination)?;
+            read(&path)
+        })
         .transpose()?;
-    let resolver = model_asset_resolver(model_path)?;
     let _parse = crate::profile::span(|| "phase.m2_parse".to_owned());
     let mut animation_error = None;
     let mut load_anim = |fdid| match read_animation_asset(model_path, fdid, &resolver) {
