@@ -1226,17 +1226,25 @@ pub(crate) fn plate_anchor(node: &Gd<Node3D>) -> Result<Vector3, String> {
         .done()
         .and_then(|child| child.try_cast::<Node3D>().ok())
     {
+        if !visual.has_meta("creature_display_id") {
+            return Err("NPC visual is missing its creature display ID".to_owned());
+        }
         let raw_display_id = visual
             .get_meta("creature_display_id")
             .try_to::<i64>()
             .map_err(|error| format!("NPC visual has an invalid display id: {error:?}"))?;
         let display_id = u32::try_from(raw_display_id)
             .map_err(|_| format!("NPC visual has invalid display id {raw_display_id}"))?;
+        if !visual.has_meta(NAMEPLATE_ANCHOR_META) {
+            return Err(format!(
+                "Creature display {display_id} is missing its DB2 model-top anchor"
+            ));
+        }
         let local_anchor = visual
             .get_meta(NAMEPLATE_ANCHOR_META)
             .try_to::<Vector3>()
             .map_err(|_| {
-                format!("Creature display {display_id} is missing its DB2 model-top anchor")
+                format!("Creature display {display_id} has an invalid DB2 model-top anchor")
             })?;
         return Ok(visual.get_global_transform() * local_anchor);
     }
@@ -1247,10 +1255,13 @@ pub(crate) fn plate_anchor(node: &Gd<Node3D>) -> Result<Vector3, String> {
         .done()
         .and_then(|child| child.try_cast::<Node3D>().ok())
     {
+        if !model.has_meta(NAMEPLATE_ANCHOR_META) {
+            return Err("Player model is missing its M2 above-character anchor".to_owned());
+        }
         let local_anchor = model
             .get_meta(NAMEPLATE_ANCHOR_META)
             .try_to::<Vector3>()
-            .map_err(|_| "Player model is missing its M2 above-character anchor".to_owned())?;
+            .map_err(|_| "Player model has an invalid M2 above-character anchor".to_owned())?;
         return Ok(model.get_global_transform() * local_anchor);
     }
 
