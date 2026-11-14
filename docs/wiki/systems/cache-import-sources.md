@@ -1,6 +1,6 @@
 # Client cache import sources
 
-Verified: 2026-10-10. Retail cache imports use `db2/12.1.0.69933`, not unversioned CSV copies. The [contract](../../specs/cache-import-sources.md) owns requirements.
+Verified: 2026-11-13. Retail cache imports use `db2/12.1.0.69933`, not unversioned CSV copies. The [contract](../../specs/cache-import-sources.md) owns requirements.
 
 ## Sources and receipts
 
@@ -8,7 +8,7 @@ Creature displays combine pinned Retail tables with the existing Forever `1.60.1
 
 Freshness compares source paths relative to the data root and source mtimes. Build-qualified keys invalidate old root-source receipts even when timestamps match. Customization additionally records `ChrRaceXChrModel` and `ChrRaces`, which affect imported hair geosets.
 
-Each tool accepts an optional `DATA_DIR`: `cargo run -p game-engine-tools --bin creature_display_cache_import -- <diagnostic-data-root>`. Output remains `<DATA_DIR>/cache/`; no canonical cache needs to be touched for regeneration or comparison.
+Each tool accepts an optional `DATA_DIR`: `cargo run -p game-engine-tools --bin creature_display_cache_import -- <diagnostic-data-root>`. Without an override, output remains `<DATA_DIR>/cache/`. `GAME_ENGINE_CACHE_DIR` stores each data root's cache under a directory named for its basename, so same-named Retail and Forever catalogs do not collide. No canonical cache needs to be touched for regeneration or comparison.
 
 ## Export boundary
 

@@ -12,7 +12,7 @@ use crate::customization_query_data::{CACHE_SCHEMA_VERSION, customization_cache_
 use crate::sqlite_util::is_missing_table_error;
 
 fn cache_path(data_dir: &Path) -> PathBuf {
-    data_dir.join("cache").join(customization_cache_file())
+    crate::cache_paths::cache_file(data_dir, customization_cache_file())
 }
 
 fn required_csv_paths(data_dir: &Path) -> [PathBuf; 9] {
@@ -558,8 +558,8 @@ fn populate_texture_fdids(conn: &Connection, path: &Path) -> Result<(), String> 
     )
 }
 
-/// Builds `<data_dir>/cache/customization-v<N>.sqlite` from the pinned Retail DB2 export,
-/// reusing it when its recorded sources are unchanged.
+/// Import the pinned Retail customization catalog for `data_dir`.
+/// Reuse it when its recorded sources remain unchanged.
 pub fn import_customization_cache(data_dir: &Path) -> Result<PathBuf, String> {
     import_customization_cache_at(data_dir, &cache_path(data_dir))
 }
