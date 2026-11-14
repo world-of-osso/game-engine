@@ -163,7 +163,11 @@ impl FootIkState {
             let desired = ground
                 .map(|sample| sample.target)
                 .filter(|target| target_is_within_step(*target, foot.y));
-            target_normals[index] = desired.and_then(|_| ground.and_then(|sample| sample.normal));
+            target_normals[index] = if desired.is_some() {
+                ground.and_then(|sample| sample.normal)
+            } else {
+                None
+            };
             floors[index] = ground.and_then(|sample| sample.floor).unwrap_or(f32::NAN);
             let smoothed = match desired {
                 Some(target) => {
@@ -256,10 +260,10 @@ impl FootIkState {
                 weights[index],
                 MAX_KNEE_EXTRA_BEND,
             );
-            let target_normal = target_normals[index].map(|normal| {
-                let normal =
-                    solved_model_from_world.basis * Vector3::new(normal.x, normal.y, normal.z);
-                Vec3::new(normal.x, normal.y, normal.z).normalize_or_zero()
+            let target_normal = target_normals[index].map(|world_normal| {
+                let model_normal = solved_model_from_world.basis
+                    * Vector3::new(world_normal.x, world_normal.y, world_normal.z);
+                Vec3::new(model_normal.x, model_normal.y, model_normal.z).normalize_or_zero()
             });
             apply_leg(
                 skeleton,
@@ -553,21 +557,24 @@ mod tests {
                 assert!(leg.sole_height.is_some(), "{fdid} has no sole height");
             }
             if fdid == 1_630_447 {
+                const MIN_SOLE_DEPTH_MODEL_UNITS: f32 = 0.005;
+
                 assert_eq!(rig.legs.map(|leg| leg.sole_bone), [Some(26), Some(25)]);
                 for (leg, expected) in rig.legs.iter().zip([26usize, 25]) {
                     let sole_height = leg.sole_height.expect("skinned sole height");
                     assert!(
-                        sole_height - leg.end_height > 0.005,
+                        sole_height - leg.end_height > MIN_SOLE_DEPTH_MODEL_UNITS,
                         "{fdid} sole height omitted mesh depth"
                     );
+                    let has_weighted_sole_vertex = model.vertices.iter().any(|vertex| {
+                        vertex
+                            .bone_indices
+                            .iter()
+                            .zip(&vertex.bone_weights)
+                            .any(|(&bone, &weight)| usize::from(bone) == expected && weight > 0)
+                    });
                     assert!(
-                        model.vertices.iter().any(|vertex| {
-                            vertex
-                                .bone_indices
-                                .iter()
-                                .zip(&vertex.bone_weights)
-                                .any(|(&bone, &weight)| usize::from(bone) == expected && weight > 0)
-                        }),
+                        has_weighted_sole_vertex,
                         "{fdid} selected an unweighted sole bone {:?}",
                         leg.sole_bone
                     );
