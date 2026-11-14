@@ -261,7 +261,9 @@ impl GameClient {
                     }
                     DrapeOutcome::Draped | DrapeOutcome::NotGround => {}
                     DrapeOutcome::NoSurface => retry = true,
-                    DrapeOutcome::Failed(error) => godot_error!("{error}"),
+                    DrapeOutcome::Failed(error) => {
+                        godot_error!("{error}");
+                    }
                 }
             }
             if retry && candidate.retry() {
@@ -376,7 +378,9 @@ impl GameClient {
                     }
                     DrapeOutcome::Draped | DrapeOutcome::NotGround => {}
                     DrapeOutcome::NoSurface => retry = true,
-                    DrapeOutcome::Failed(error) => godot_error!("{error}"),
+                    DrapeOutcome::Failed(error) => {
+                        godot_error!("{error}");
+                    }
                 }
             }
             flight.candidate.node.set_visible(flight.shown);
