@@ -115,6 +115,16 @@ func run_case(case: Dictionary) -> bool:
 		model.queue_free()
 		return false
 	fit_camera(target)
+	var loaded_opacity = material.get_shader_parameter("transparency")
+	var loaded_weights = material.get_shader_parameter("texture_weights")
+	var loaded_color = material.get_shader_parameter("mesh_color")
+	print(
+		"%s: loaded opacity=%s weights=%s color=%s"
+		% [case.name, loaded_opacity, loaded_weights, loaded_color]
+	)
+	material.set_shader_parameter("transparency", 1.0)
+	material.set_shader_parameter("texture_weights", Vector3.ONE)
+	material.set_shader_parameter("mesh_color", Vector3.ONE)
 	var actual_material_image := await render_frame(case)
 	if actual_material_image == null:
 		model.queue_free()
