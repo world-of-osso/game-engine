@@ -37,8 +37,7 @@ fn emit_node(node: &Gd<Node>, depth: usize, filter: Option<&str>, lines: &mut Ve
         let m2_source = if node.has_meta(crate::assets::M2_SOURCE_META) {
             format!(
                 " m2={}",
-                node.get_meta(crate::assets::M2_SOURCE_META)
-                    .to::<GString>()
+                node.get_meta(crate::assets::M2_SOURCE_META).to::<GString>()
             )
         } else {
             String::new()
