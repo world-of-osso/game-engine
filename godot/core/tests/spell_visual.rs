@@ -700,12 +700,12 @@ fn area_trigger_ground_models_use_effect_name_scale_and_allowed_range() {
         .expect("Death and Decay ground display kit");
     let ground = decay.models.first().expect("Death and Decay ground model");
     assert_eq!(ground.model_fdid, 1522961);
-    assert_eq!(ground.scale, 2.25);
-    assert_eq!(ground.allowed_scale, Some((1.5, 4.5)));
+    assert_eq!(ground.scale, 1.5);
+    assert_eq!(ground.allowed_scale, Some((0.75, 2.25)));
     let mut undersized = ground.clone();
-    undersized.scale = 1.0;
-    assert_eq!(undersized.scale_with_allowed_range(), 1.5);
+    undersized.scale = 0.5;
+    assert_eq!(undersized.scale_with_allowed_range(), 0.75);
     let mut oversized = ground.clone();
-    oversized.scale = 5.0;
-    assert_eq!(oversized.scale_with_allowed_range(), 4.5);
+    oversized.scale = 3.0;
+    assert_eq!(oversized.scale_with_allowed_range(), 2.25);
 }
