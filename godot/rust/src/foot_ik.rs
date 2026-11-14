@@ -114,9 +114,10 @@ impl FootIkState {
             leg_joints(skeleton, rig.legs[0]),
             leg_joints(skeleton, rig.legs[1]),
         ];
-        let foot_rest_rotations = rig
-            .legs
-            .map(|leg| bone_global_rest_rotation(skeleton, leg.end));
+        let foot_rest_rotations = rig.legs.map(|leg| {
+            leg.sole_bone
+                .map(|bone| bone_global_rest_rotation(skeleton, bone))
+        });
         let mut joints = authored;
         let world_end = |joints: &LegJoints| {
             let end = joints.end;
@@ -346,7 +347,7 @@ fn apply_leg(
     leg: LegChain,
     upper_rotation: Quat,
     lower_rotation: Quat,
-    foot_rest_rotation: Quat,
+    foot_rest_rotation: Option<Quat>,
     target_normal: Option<Vec3>,
     weight: f32,
 ) {
@@ -371,8 +372,11 @@ fn apply_leg(
         wanted_upper.inverse() * wanted_lower,
         weight,
     );
-    if let Some(normal) = target_normal {
-        apply_foot_normal(skeleton, leg.end, foot_rest_rotation, normal, weight);
+    if let (Some(sole_bone), Some(rest_rotation), Some(normal)) =
+        (leg.sole_bone, foot_rest_rotation, target_normal)
+    {
+        skeleton.force_update_all_bone_transforms();
+        apply_foot_normal(skeleton, leg.end, sole_bone, rest_rotation, normal, weight);
     }
 }
 
@@ -394,25 +398,45 @@ fn bone_global_rest_rotation(skeleton: &Gd<Skeleton3D>, bone: usize) -> Quat {
 
 fn apply_foot_normal(
     skeleton: &mut Gd<Skeleton3D>,
-    foot: usize,
-    foot_rest_rotation: Quat,
+    end: usize,
+    sole_bone: usize,
+    sole_rest_rotation: Quat,
     target_normal: Vec3,
     weight: f32,
 ) {
-    let rest_normal = foot_rest_rotation * Vec3::Y;
+    let end_position = skeleton.get_bone_global_pose(end as i32).origin;
+    let rest_normal = sole_rest_rotation * Vec3::Y;
     let alignment = Quat::from_rotation_arc(rest_normal, target_normal);
-    let wanted_global = alignment * foot_rest_rotation;
-    let parent = skeleton.get_bone_parent(foot as i32);
+    let wanted_global = alignment * sole_rest_rotation;
+    let parent = skeleton.get_bone_parent(sole_bone as i32);
     if parent < 0 {
         return;
     }
     let parent_rotation = bone_global_rotation(skeleton, parent as usize);
     set_bone_rotation(
         skeleton,
-        foot,
+        sole_bone,
         parent_rotation.inverse() * wanted_global,
         weight,
     );
+    skeleton.force_update_all_bone_transforms();
+    preserve_bone_position(skeleton, end, end_position);
+}
+
+fn preserve_bone_position(skeleton: &mut Gd<Skeleton3D>, bone: usize, target: Vector3) {
+    let parent = skeleton.get_bone_parent(bone as i32);
+    if parent < 0 {
+        return;
+    }
+    let current = skeleton.get_bone_global_pose(bone as i32).origin;
+    let parent_basis = skeleton.get_bone_global_pose(parent).basis;
+    let correction = parent_basis.inverse() * (target - current);
+    if correction.length_squared() <= f32::EPSILON {
+        return;
+    }
+    let position = skeleton.get_bone_pose_position(bone as i32) + correction;
+    skeleton.set_bone_pose_position(bone as i32, position);
+    skeleton.force_update_all_bone_transforms();
 }
 
 fn set_bone_rotation(skeleton: &mut Gd<Skeleton3D>, bone: usize, wanted: Quat, weight: f32) {
@@ -514,12 +538,29 @@ mod tests {
     fn real_character_models_expose_two_leg_chains() {
         // Human female, human male HD, vrykul male, and Zandalari male.
         for fdid in [119_563u32, 1_011_653, 122_815, 1_630_447] {
-            let rig = crate::animation::detect_leg_rig(&model(fdid))
+            let model = model(fdid);
+            let rig = crate::animation::detect_leg_rig(&model)
                 .unwrap_or_else(|| panic!("{fdid} has no leg rig"));
             assert_ne!(rig.legs[0].end, rig.legs[1].end, "{fdid}");
             assert_ne!(rig.legs[0].upper, rig.legs[1].upper, "{fdid}");
             for leg in rig.legs {
                 assert!(leg.end_height >= 0.0, "{fdid} end height");
+            }
+            if fdid == 1_630_447 {
+                assert_eq!(rig.legs.map(|leg| leg.sole_bone), [Some(26), Some(25)]);
+                for (leg, expected) in rig.legs.iter().zip([26usize, 25]) {
+                    assert!(
+                        model.vertices.iter().any(|vertex| {
+                            vertex
+                                .bone_indices
+                                .iter()
+                                .zip(&vertex.bone_weights)
+                                .any(|(&bone, &weight)| usize::from(bone) == expected && weight > 0)
+                        }),
+                        "{fdid} selected an unweighted sole bone {:?}",
+                        leg.sole_bone
+                    );
+                }
             }
         }
     }

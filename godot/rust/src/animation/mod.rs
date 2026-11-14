@@ -1035,14 +1035,51 @@ pub(crate) fn detect_leg_rig(model: &m2::Model) -> Option<game_engine_core::foot
             [pivot.x, pivot.y, pivot.z]
         })
         .collect();
-    game_engine_core::foot_ik::detect_legs(
+    let mut rig = game_engine_core::foot_ik::detect_legs(
         &parents,
         &pivots,
         [
             foot(game_engine_core::foot_ik::FOOT_ATTACHMENTS[0]),
             foot(game_engine_core::foot_ik::FOOT_ATTACHMENTS[1]),
         ],
-    )
+    )?;
+    let weighted_bones = skin_weighted_bones(model);
+    for leg in &mut rig.legs {
+        leg.sole_bone = nearest_weighted_foot_bone(&parents, &weighted_bones, leg.end, leg.lower);
+    }
+    Some(rig)
+}
+
+fn skin_weighted_bones(model: &m2::Model) -> Vec<bool> {
+    let mut weighted = vec![false; model.bones.len()];
+    for vertex in &model.vertices {
+        for (&bone, &weight) in vertex.bone_indices.iter().zip(&vertex.bone_weights) {
+            if weight > 0 {
+                weighted[usize::from(bone)] = true;
+            }
+        }
+    }
+    weighted
+}
+
+fn nearest_weighted_foot_bone(
+    parents: &[i16],
+    weighted_bones: &[bool],
+    end: usize,
+    lower: usize,
+) -> Option<usize> {
+    let mut bone = end;
+    while bone != lower {
+        if weighted_bones.get(bone).copied().unwrap_or(false) {
+            return Some(bone);
+        }
+        let parent = *parents.get(bone)?;
+        if parent < 0 {
+            return None;
+        }
+        bone = parent as usize;
+    }
+    None
 }
 
 impl WowAnimationPlayer {

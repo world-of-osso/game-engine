@@ -27,9 +27,11 @@ const DAZARALOR_STAIR := Vector3(-1129.21, 500.2309, -806.02)
 const DAZARALOR_REPORTED := Vector3(-1123.36, 498.18, -806.75)
 const MAX_TARGET_DELTA := 1.6
 const MAX_ROOT_OFFSET := 0.5
-const MAX_STAIR_FOOT_GAP_YARDS := 0.01
-const MAX_STAIR_FOOT_GAP_PIXELS := 1.0
+const MAX_STAIR_SOLE_GAP_YARDS := 0.01
+const MAX_STAIR_SOLE_GAP_PIXELS := 1.0
 const MIN_STAIR_FOOT_NORMAL_DOT := 0.999
+const MIN_SOLE_SKIN_WEIGHT := 0.25
+const SOLE_REGION_FRACTION := 0.25
 const MAX_STAIR_TORSO_DELTA_YARDS := 0.05
 const MAX_STAIR_LEG_DELTA_BEYOND_TREAD_SPAN_YARDS := 0.02
 
@@ -409,58 +411,45 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 	var torso_length := pelvis.distance_to(head)
 	var torso_bind_length := pelvis_rest.distance_to(head_rest)
 	var feet: Array[Dictionary] = []
+	var model_scale := skeleton.global_transform.basis.get_scale().y
 	for index in 2:
-		var foot_bone := int(state.foot_bones[index])
-		var foot := world_bone_position(skeleton, foot_bone, false)
-		var foot_rest := world_bone_position(skeleton, foot_bone, true)
+		var end_bone := int(state.foot_bones[index])
+		var sole_bone := int(state.sole_bones[index])
+		var foot := world_bone_position(skeleton, end_bone, false)
+		var foot_rest := world_bone_position(skeleton, end_bone, true)
 		var sample: Vector3 = state.ground_samples[index]
 		var sample_normal: Vector3 = state.ground_normals[index]
-		var foot_basis := (skeleton.global_transform.basis \
-			* skeleton.get_bone_global_pose(foot_bone).basis).orthonormalized()
+		if sole_bone < 0:
+			fail("%s foot %d has no skin-weighted sole bone" % [label, index])
+			return {}
+		var sole_basis := (skeleton.global_transform.basis \
+			* skeleton.get_bone_global_pose(sole_bone).basis).orthonormalized()
 		var foot_normal_dot := NAN
 		if not is_nan(sample_normal.x) and not is_nan(sample_normal.y) and not is_nan(sample_normal.z):
-			foot_normal_dot = foot_basis.y.normalized().dot(sample_normal.normalized())
-		var offset := float(state.foot_bind_heights[index]) * skeleton.global_transform.basis.get_scale().y
-		if is_nan(sample.y):
-			for height in [0.5, 1.0, 2.0, 4.0]:
-				var probe: Dictionary = client.preview_probe_surface(
-					foot.x, foot.z, foot.y + height)
-				print("FOOT-QUERY %s index=%d near=%.3f floor=%s surface=%s source=%s placement=%s group=%s" % [
-					label, index, foot.y + height, str(probe.get("floor")),
-					str(probe.get("surface")), str(probe.get("support_source")),
-					str(probe.get("support_wmo_placement")),
-					str(probe.get("support_wmo_group"))])
+			foot_normal_dot = sole_basis.y.normalized().dot(sample_normal.normalized())
+		var offset := float(state.foot_pivot_bind_heights[index]) * model_scale
+		var surface_y := sample.y - offset if not is_nan(sample.y) else NAN
+		var sole_contact := measure_skinned_sole_regions(
+			actor, skeleton, sole_bone, sample, surface_y)
+		if sole_contact.is_empty():
+			fail("%s foot %d has no skinned heel/toe vertices" % [label, index])
+			return {}
 		var measurement := {
 			"pelvis_to_foot_yards": pelvis.distance_to(foot),
 			"pelvis_to_foot_bind_yards": pelvis_rest.distance_to(foot_rest),
-			"foot_sole_y": foot.y - offset,
-			"sampled_surface_y": sample.y - offset if not is_nan(sample.y) else NAN,
-			"gap_yards": foot.y - sample.y if not is_nan(sample.y) else NAN,
-			"gap_pixels": NAN,
+			"sampled_surface_y": surface_y,
+			"end_pivot_gap_yards": foot.y - sample.y if not is_nan(sample.y) else NAN,
 			"foot_normal_dot": foot_normal_dot,
+			"heel": sole_contact.heel,
+			"toe": sole_contact.toe,
 		}
-		if not is_nan(sample.y):
-			var support: Dictionary = client.preview_probe_surface(
-				sample.x, sample.z, sample.y + 0.5)
-			print("FOOT-SUPPORT %s index=%d floor=%s surface=%s source=%s placement=%s group=%s" % [
-				label, index, str(support.get("floor")), str(support.get("surface")),
-				str(support.get("support_source")),
-				str(support.get("support_wmo_placement")),
-				str(support.get("support_wmo_group"))])
-			if camera != null:
-				var sole_pixel := camera.unproject_position(
-					Vector3(sample.x, float(measurement.foot_sole_y), sample.z))
-				var surface_pixel := camera.unproject_position(
-					Vector3(sample.x, float(measurement.sampled_surface_y), sample.z))
-				measurement.gap_pixels = absf(sole_pixel.y - surface_pixel.y)
 		feet.append(measurement)
-		print("FOOT-SENSOR %s index=%d bone=%d point=%s sole_y=%.3f surface_y=%.3f gap_yards=%.3f gap_pixels=%.1f normal_dot=%.4f pelvis_to_foot=%.3f bind=%.3f" % [
-			label, index, foot_bone, sample,
-			float(measurement.foot_sole_y), float(measurement.sampled_surface_y),
-			float(measurement.gap_yards), float(measurement.gap_pixels),
-			float(measurement.foot_normal_dot),
-			float(measurement.pelvis_to_foot_yards),
-			float(measurement.pelvis_to_foot_bind_yards)])
+		print("SOLE-SENSOR %s foot=%d end=%d weighted_bone=%d surface_y=%.4f " % [
+			label, index, end_bone, sole_bone, surface_y],
+			"heel_gap=%.4fyd/%.2fpx toe_gap=%.4fyd/%.2fpx normal_dot=%.4f" % [
+			float(measurement.heel.gap_yards), float(measurement.heel.gap_pixels),
+			float(measurement.toe.gap_yards), float(measurement.toe.gap_pixels),
+			foot_normal_dot])
 	print("BODY-SENSOR %s pelvis=%d parent=%d head=%d parent=%d pelvis_is_head_ancestor=%s pelvis_local_y=%.3f/%.3f head_local_y=%.3f/%.3f pelvis_to_head=%.3f bind=%.3f delta=%.3f root_offset=%.3f" % [
 		label, pelvis_bone, skeleton.get_bone_parent(pelvis_bone), head_bone,
 		skeleton.get_bone_parent(head_bone), head_ancestors.has(pelvis_bone),
@@ -471,6 +460,114 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 		"pelvis_to_head_yards": torso_length,
 		"pelvis_to_head_bind_yards": torso_bind_length,
 		"feet": feet,
+	}
+
+func measure_skinned_sole_regions(
+	actor: Node3D, skeleton: Skeleton3D, sole_bone: int, sample: Vector3, surface_y: float
+) -> Dictionary:
+	if sole_bone < 0 or is_nan(sample.y) or is_nan(surface_y):
+		return {}
+	var points := collect_skinned_sole_vertices(actor, skeleton, sole_bone, sample)
+	if points.is_empty():
+		return {}
+	var min_x := INF
+	var max_x := -INF
+	for point in points:
+		var local: Vector3 = point.local
+		min_x = minf(min_x, local.x)
+		max_x = maxf(max_x, local.x)
+	var span_x := max_x - min_x
+	if span_x <= 0.0:
+		return {}
+	var heel := lowest_sole_vertex(
+		points, min_x, min_x + span_x * SOLE_REGION_FRACTION, surface_y)
+	var toe := lowest_sole_vertex(
+		points, max_x - span_x * SOLE_REGION_FRACTION, max_x, surface_y)
+	if heel.is_empty() or toe.is_empty():
+		return {}
+	return {"heel": heel, "toe": toe}
+
+func collect_skinned_sole_vertices(
+	actor: Node3D, skeleton: Skeleton3D, sole_bone: int, sample: Vector3
+) -> Array[Dictionary]:
+	var subtree := PackedByteArray()
+	subtree.resize(skeleton.get_bone_count())
+	for candidate in skeleton.get_bone_count():
+		var ancestor := candidate
+		while ancestor >= 0:
+			if ancestor == sole_bone:
+				subtree[candidate] = 1
+				break
+			ancestor = skeleton.get_bone_parent(ancestor)
+	var sole_from_skeleton := skeleton.get_bone_global_pose(sole_bone).affine_inverse()
+	var world_from_skeleton := skeleton.global_transform
+	var vertices_out: Array[Dictionary] = []
+	for mesh_node in actor.find_children("*", "MeshInstance3D", true, false):
+		var instance := mesh_node as MeshInstance3D
+		if not instance.is_visible_in_tree() or instance.get_node_or_null(instance.get_skeleton_path()) != skeleton:
+			continue
+		var mesh_resource := instance.mesh
+		var skin := instance.skin
+		if mesh_resource == null or skin == null:
+			continue
+		var palette: Array[Transform3D] = []
+		for bind in skin.get_bind_count():
+			var bone := skin.get_bind_bone(bind)
+			palette.append(skeleton.get_bone_global_pose(bone) * skin.get_bind_pose(bind))
+		for surface_index in mesh_resource.get_surface_count():
+			var arrays: Array = mesh_resource.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			if vertices.is_empty() or bones.is_empty() or weights.is_empty():
+				continue
+			var slots := bones.size() / vertices.size()
+			for vertex_index in vertices.size():
+				var skinned := Vector3.ZERO
+				var sole_weight := 0.0
+				for slot in slots:
+					var influence := vertex_index * slots + slot
+					var weight := weights[influence]
+					var bind_index := bones[influence]
+					if weight <= 0.0 or bind_index < 0 or bind_index >= palette.size():
+					continue
+					var bone := skin.get_bind_bone(bind_index)
+					skinned += (palette[bind_index] * vertices[vertex_index]) * weight
+					if bone >= 0 and bone < subtree.size() and subtree[bone] != 0:
+						sole_weight += weight
+				if sole_weight < MIN_SOLE_SKIN_WEIGHT:
+					continue
+				var sole_local := sole_from_skeleton * skinned
+				if absf(sole_local.x) > 0.75 or absf(sole_local.y) > 0.5 or absf(sole_local.z) > 0.65:
+					continue
+				var world := world_from_skeleton * skinned
+				if Vector2(world.x - sample.x, world.z - sample.z).length() > 0.85:
+					continue
+				vertices_out.append({"world": world, "local": sole_local})
+	return vertices_out
+
+func lowest_sole_vertex(
+	points: Array[Dictionary], min_x: float, max_x: float, surface_y: float
+) -> Dictionary:
+	var lowest: Dictionary = {}
+	for point in points:
+		var local: Vector3 = point.local
+		var world: Vector3 = point.world
+		if local.x < min_x or local.x > max_x:
+			continue
+		if lowest.is_empty() or world.y < float(lowest.world.y):
+			lowest = point
+	if lowest.is_empty():
+		return {}
+	var position: Vector3 = lowest.world
+	var gap_yards := position.y - surface_y
+	var ground_pixel := camera.unproject_position(Vector3(position.x, surface_y, position.z)) if camera != null else Vector2(NAN, NAN)
+	var sole_pixel := camera.unproject_position(position) if camera != null else Vector2(NAN, NAN)
+	return {
+		"position": position,
+		"local_position": lowest.local,
+		"gap_yards": gap_yards,
+		"gap_pixels": absf(sole_pixel.y - ground_pixel.y),
 	}
 
 func assert_stair_pose_matches_flat(
@@ -494,14 +591,18 @@ func assert_stair_pose_matches_flat(
 	var max_leg_delta := tread_span + MAX_STAIR_LEG_DELTA_BEYOND_TREAD_SPAN_YARDS
 	for index in 2:
 		var foot: Dictionary = stair.feet[index]
-		var gap := float(foot.gap_yards)
-		if is_nan(gap) or absf(gap) > MAX_STAIR_FOOT_GAP_YARDS:
-			fail("%s stair foot %d misses its sampled surface by %.3f yd" % [view, index, gap])
-			return false
-		var gap_pixels := float(foot.gap_pixels)
-		if is_nan(gap_pixels) or gap_pixels > MAX_STAIR_FOOT_GAP_PIXELS:
-			fail("%s stair foot %d is %.2f px from its tread" % [view, index, gap_pixels])
-			return false
+		for region_name in ["heel", "toe"]:
+			var region: Dictionary = foot[region_name]
+			var gap_yards := float(region.gap_yards)
+			var gap_pixels := float(region.gap_pixels)
+			if is_nan(gap_yards) or absf(gap_yards) > MAX_STAIR_SOLE_GAP_YARDS:
+				fail("%s stair foot %d %s misses its tread by %.4f yd" % [
+					view, index, region_name, gap_yards])
+				return false
+			if is_nan(gap_pixels) or gap_pixels > MAX_STAIR_SOLE_GAP_PIXELS:
+				fail("%s stair foot %d %s is %.2f px from its tread" % [
+					view, index, region_name, gap_pixels])
+				return false
 		var normal_dot := float(foot.foot_normal_dot)
 		if is_nan(normal_dot) or normal_dot < MIN_STAIR_FOOT_NORMAL_DOT:
 			fail("%s stair foot %d is not aligned with its tread normal (dot %.4f)" % [
