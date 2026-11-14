@@ -594,6 +594,7 @@ Architecture decisions and feature designs.
 
 ## Investigations
 
+- [RegistryUi popup host-layer order](investigations/registry-ui-host-layer-order.md) — VERIFIED: local frame strata could not outrank another CanvasLayer host; focused tests prove popup order above action-bar and compact party-frame layers. The final Target Marker submenu capture remains tied to commit `6cf86c34e`.
 - [Friends/Who snapshot delivery](investigations/friends-who-snapshots.md) — missing native receive relays, real-UDP regression test, two-client verification and saved-instance limits.
 
 - [Profession micro-button unavailable](investigations/profession-micro-button-unavailable.md) — VERIFIED: shipped client action state disabled the button; targeted tests cover empty/learned book rows and button art. UNVERIFIED: live screenshots and NPC/source.

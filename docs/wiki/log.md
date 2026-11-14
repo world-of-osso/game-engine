@@ -307,3 +307,13 @@ UNVERIFIED, FOREVER: The Forever Divine Shield spell chain remains unverified be
 ## Disconnect dialog art timing — 2026-11-13
 
 VERIFIED, LIVE: the suspected missing redraw is not present. All 16 live `RegistryUi` hosts report `is_processing() == true`, and the popup's frames redraw one frame after projection (`DIAG_WAITING` at frame 2032, `DIAG_REDRAW` at 2033, from temporary instrumentation that was reverted). The first capture landed in that bare frame. A new behavioural test, `godot/tests/ui_arrival_redraw.gd`, draws a late texture in 2 ms and fails with processing off. The capture now waits for the art. The after capture is `/syncthing/AgentShared/2026-11-13/disconnect/haiku-after-frame-3x.png`. See [[inworld-disconnect-reconnect]].
+
+## RegistryUi popup host-layer order — 2026-11-13
+
+VERIFIED, CAUSE: Per-host projection order could not outrank a higher CanvasLayer in another `RegistryUi`; shared visible-strata bands now order popup hosts across canvases. `RegistryUi::sync_model` recalculates after state sync.
+
+VERIFIED, TEST: The focused `canvas_layer_order::tests` target passes 3/3, covering fullscreen-dialog order over action-bar/compact party hosts, hidden-popup behavior, tooltip precedence and band boundaries.
+
+VERIFIED, LIVE: The private Forever self menu is visible near the action bar; the current branch's marker entries are inline. The current 3× crop is `/syncthing/AgentShared/2026-11-13/menu-strata/after-current-inline-markers-3x.png`.
+
+BLOCKED, FINAL CAPTURE: The requested Target Marker submenu is absent from this branch. Its final after crop requires commit `6cf86c34e` on local `master`; the current inline crop is not a substitute. See [[registry-ui-host-layer-order]] and [[menu-primitives]].

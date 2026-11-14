@@ -99,3 +99,4 @@ Both-skin full-HD Quest/Mail/Bank/Settings before/after views and two comparison
 
 - [World map](../../specs/world-map.md) — shared navigation consumer.
 - [Selection lists](../../specs/registry-bevy-ui.md) — registry rendering contract.
+- [RegistryUi cross-host order](../investigations/registry-ui-host-layer-order.md) — why popup strata require CanvasLayer ordering across hosts.
