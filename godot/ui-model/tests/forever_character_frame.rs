@@ -528,6 +528,18 @@ fn forever_level_line_uses_the_top_strip_and_renders_the_full_colored_label() {
     assert_eq!(frame(&registry, "PaperDollLevelInfo").frame_level, 520);
     assert_eq!(pos(&registry, "CharacterModelScene"), (0.0, 56.0));
     assert_eq!(size(&registry, "CharacterModelScene"), (398.0, 428.0));
+    assert_eq!(
+        rect(&registry, "CharacterModelFrameBackgroundTopLeft"),
+        (0.0, 56.0, 319.0, 299.0)
+    );
+    assert_eq!(
+        rect(&registry, "CharacterModelFrameBackgroundBotRight"),
+        (318.0, 354.0, 80.0, 130.0)
+    );
+    assert_eq!(
+        rect(&registry, "CharacterModelFrameBackgroundOverlay"),
+        (0.0, 56.0, 398.0, 428.0)
+    );
 
     let Some(WidgetData::FontString(level)) = &frame(&registry, "CharacterLevelText").widget_data
     else {

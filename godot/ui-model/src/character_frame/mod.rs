@@ -748,75 +748,72 @@ fn model_scene_frame() -> Element {
 /// `PaperDollLevelInfo` in the 398×36 top strip at y=-2 and uses
 /// `GameFontNormalMed2Outline` (Camelot/PDF.xml:556-590).
 fn level_text(line: &LevelLine) -> Element {
-    let skin = thread_skin();
-    let (size, center, top, line_height) = match skin {
-        ActiveSkin::Modern => (12.0, FRAME_W / 2.0, 42.0 - 12.0, 24.0),
-        ActiveSkin::Forever => {
-            let (left, top, width, height) = art::FOREVER_LEVEL_INFO;
-            (
-                art::FOREVER_LEVEL_FONT_SIZE,
-                left + width / 2.0,
-                top,
-                height,
-            )
+    match thread_skin() {
+        ActiveSkin::Modern => modern_level_text(line),
+        ActiveSkin::Forever => forever_level_text(line),
+    }
+}
+
+fn modern_level_text(line: &LevelLine) -> Element {
+    let size = 12.0;
+    let line_height = 24.0;
+    let top = 42.0 - size;
+    let (level_width, class_width) = measure_level_parts(line, size);
+    let start = FRAME_W / 2.0 - (level_width + class_width) / 2.0;
+    let mut children = text(
+        "CharacterLevelText".into(),
+        &line.level,
+        (start, top, level_width + 1.0, line_height),
+        (size, NORMAL_FONT_COLOR),
+        "LEFT",
+    );
+    children.extend(text(
+        "CharacterLevelTextClass".into(),
+        &line.class_text,
+        (start + level_width, top, class_width + 1.0, line_height),
+        (size, &line.class_color),
+        "LEFT",
+    ));
+    children
+}
+
+fn forever_level_text(line: &LevelLine) -> Element {
+    let (left, top, width, height) = art::FOREVER_LEVEL_INFO;
+    let size = art::FOREVER_LEVEL_FONT_SIZE;
+    let (level_width, class_width) = measure_level_parts(line, size);
+    let start = (width - level_width - class_width) / 2.0;
+    let mut children = outlined_level_text(
+        "CharacterLevelText",
+        &line.level,
+        (start, 0.0, level_width + 1.0, height),
+        NORMAL_FONT_COLOR,
+    );
+    children.extend(outlined_level_text(
+        "CharacterLevelTextClass",
+        &line.class_text,
+        (start + level_width, 0.0, class_width + 1.0, height),
+        &line.class_color,
+    ));
+    rsx! {
+        r#frame {
+            name: "PaperDollLevelInfo",
+            width,
+            height,
+            strata: FrameStrata::High,
+            frame_level: {art::FOREVER_LEVEL_INFO_FRAME_LEVEL},
+            pos_type: "absolute",
+            left,
+            top,
+            {children}
         }
-    };
+    }
+}
+
+fn measure_level_parts(line: &LevelLine, size: f32) -> (f32, f32) {
     let measure = |text: &str| {
         measure_text(text, GameFont::FrizQuadrata, size).map_or(0.0, |(width, _)| width)
     };
-    let level_width = measure(&line.level);
-    let class_width = measure(&line.class_text);
-    let full_line_width = level_width + class_width;
-
-    match skin {
-        ActiveSkin::Modern => {
-            let start = center - full_line_width / 2.0;
-            let mut children = text(
-                "CharacterLevelText".into(),
-                &line.level,
-                (start, top, level_width + 1.0, line_height),
-                (size, NORMAL_FONT_COLOR),
-                "LEFT",
-            );
-            children.extend(text(
-                "CharacterLevelTextClass".into(),
-                &line.class_text,
-                (start + level_width, top, class_width + 1.0, line_height),
-                (size, &line.class_color),
-                "LEFT",
-            ));
-            children
-        }
-        ActiveSkin::Forever => {
-            let (left, top, width, height) = art::FOREVER_LEVEL_INFO;
-            let start = (width - full_line_width) / 2.0;
-            let mut children = outlined_level_text(
-                "CharacterLevelText",
-                &line.level,
-                (start, 0.0, level_width + 1.0, height),
-                NORMAL_FONT_COLOR,
-            );
-            children.extend(outlined_level_text(
-                "CharacterLevelTextClass",
-                &line.class_text,
-                (start + level_width, 0.0, class_width + 1.0, height),
-                &line.class_color,
-            ));
-            rsx! {
-                r#frame {
-                    name: "PaperDollLevelInfo",
-                    width,
-                    height,
-                    strata: FrameStrata::High,
-                    frame_level: 520.0,
-                    pos_type: "absolute",
-                    left,
-                    top,
-                    {children}
-                }
-            }
-        }
-    }
+    (measure(&line.level), measure(&line.class_text))
 }
 
 fn outlined_level_text(

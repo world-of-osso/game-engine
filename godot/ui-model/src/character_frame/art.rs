@@ -172,7 +172,13 @@ pub(super) fn inset_backgrounds(class_id: u8) -> Element {
 /// `UI-Character-Info-General-BG` (CharacterFrame.xml:407-422).
 const FOREVER_LEFT_PANE: (f32, f32, f32, f32) = (0.0, 20.0, 398.0, 464.0);
 /// Camelot `TopBackgroundStripHost`: tiled rock art spans the left pane's first 36px.
-pub(super) const FOREVER_TOP_BACKGROUND_STRIP: (f32, f32, f32, f32) = (0.0, 20.0, 398.0, 36.0);
+const FOREVER_TOP_BACKGROUND_STRIP_HEIGHT: f32 = 36.0;
+pub(super) const FOREVER_TOP_BACKGROUND_STRIP: (f32, f32, f32, f32) = (
+    FOREVER_LEFT_PANE.0,
+    FOREVER_LEFT_PANE.1,
+    FOREVER_LEFT_PANE.2,
+    FOREVER_TOP_BACKGROUND_STRIP_HEIGHT,
+);
 const FOREVER_LEVEL_INFO_WIDTH: f32 = 220.0;
 const FOREVER_LEVEL_INFO_HEIGHT: f32 = 20.0;
 /// XML y=-2 moves two pixels down in top-left frame coordinates.
@@ -187,6 +193,12 @@ pub(super) const FOREVER_LEVEL_INFO: (f32, f32, f32, f32) = (
     FOREVER_LEVEL_INFO_HEIGHT,
 );
 pub(super) const FOREVER_LEVEL_FONT_SIZE: f32 = 14.0;
+const FOREVER_TOP_BACKGROUND_STRIP_FRAME_LEVEL: f32 = 50.0;
+pub(super) const FOREVER_LEVEL_INFO_FRAME_LEVEL: f32 = 520.0;
+const FOREVER_RACE_BACKDROP_RIGHT_WIDTH: f32 = 80.0;
+const FOREVER_RACE_BACKDROP_BOTTOM_HEIGHT: f32 = 130.0;
+const FOREVER_RACE_BACKDROP_TOP_BOTTOM_INSET: f32 = 129.0;
+const FOREVER_RACE_BACKDROP_QUARTER_OVERLAP: f32 = 1.0;
 /// Camelot `CharacterModelScene` starts at the top strip's bottom (:609-612).
 pub(super) const FOREVER_MODEL: (f32, f32, f32, f32) = (
     FOREVER_LEFT_PANE.0,
@@ -210,44 +222,57 @@ pub(super) fn top_background_strip() -> Element {
     }
 
     let (left, top, width, height) = FOREVER_TOP_BACKGROUND_STRIP;
-    let edge = resolve_art("_UI-Frame-InnerTopTile");
-    let edge_height = edge.size().1;
-    let edge_coords = edge.tex_coords(1.0);
+    let mut children = build_top_background_rock(width, height);
+    children.extend(build_top_background_bottom_edge(width, height));
     rsx! {
         r#frame {
             name: "CharacterFrameTopBackgroundStripHost",
             width,
             height,
-            frame_level: 50.0,
+            frame_level: FOREVER_TOP_BACKGROUND_STRIP_FRAME_LEVEL,
             pos_type: "absolute",
             left,
             top,
-            texture {
-                name: "CharacterFrameTopBackgroundStrip",
-                width,
-                height,
-                texture_fdid: FOREVER_TOP_BACKGROUND_ROCK,
-                horiz_tile: true,
-                vert_tile: true,
-                vertex_color: WHITE,
-                draw_layer: "ARTWORK",
-                pos_type: "absolute",
-                left: 0.0,
-                top: 0.0,
-            }
-            texture {
-                name: "CharacterFrameTopBackgroundStripBottomEdge",
-                width,
-                height: edge_height,
-                texture_fdid: {edge.fdid},
-                tex_coords: {edge_coords.as_str()},
-                horiz_tile: true,
-                vertex_color: WHITE,
-                draw_layer: "ARTWORK",
-                pos_type: "absolute",
-                left: 0.0,
-                top: {height - edge_height},
-            }
+            {children}
+        }
+    }
+}
+
+fn build_top_background_rock(width: f32, height: f32) -> Element {
+    rsx! {
+        texture {
+            name: "CharacterFrameTopBackgroundStrip",
+            width,
+            height,
+            texture_fdid: FOREVER_TOP_BACKGROUND_ROCK,
+            horiz_tile: true,
+            vert_tile: true,
+            vertex_color: WHITE,
+            draw_layer: "ARTWORK",
+            pos_type: "absolute",
+            left: 0.0,
+            top: 0.0,
+        }
+    }
+}
+
+fn build_top_background_bottom_edge(width: f32, height: f32) -> Element {
+    let edge = resolve_art("_UI-Frame-InnerTopTile");
+    let edge_height = edge.size().1;
+    let edge_coords = edge.tex_coords(1.0);
+    rsx! {
+        texture {
+            name: "CharacterFrameTopBackgroundStripBottomEdge",
+            width,
+            height: edge_height,
+            texture_fdid: {edge.fdid},
+            tex_coords: {edge_coords.as_str()},
+            horiz_tile: true,
+            vertex_color: WHITE,
+            draw_layer: "ARTWORK",
+            pos_type: "absolute",
+            left: 0.0,
+            top: {height - edge_height},
         }
     }
 }
@@ -392,32 +417,8 @@ pub(super) fn race_backdrop(race_id: u8) -> Element {
 
 /// Camelot PaperDollFrame.xml:613-647: quarters overlap by one pixel at their seams.
 fn forever_race_backdrop(first: u32) -> Element {
-    let (left, top, width, height) = super::read_character_layout().model;
-    let right_width = 80.0;
-    let right_x = width - right_width;
-    let left_width = right_x + 1.0;
-    let top_height = height - 129.0;
-    let bottom_height = 130.0;
-    let bottom_top = top + height - bottom_height;
-    let quarters = [
-        (
-            (left, top, left_width, top_height),
-            "0.171875,1,0.0392156862745098,1",
-        ),
-        (
-            (left + right_x, top, right_width, top_height),
-            "0,0.296875,0.0392156862745098,1",
-        ),
-        (
-            (left, bottom_top, left_width, bottom_height),
-            "0.171875,1,0,0.62",
-        ),
-        (
-            (left + right_x, bottom_top, right_width, bottom_height),
-            "0,0.296875,0,0.62",
-        ),
-    ];
-    let mut children: Element = quarters
+    let model = super::read_character_layout().model;
+    let mut children: Element = forever_race_backdrop_quarters(model)
         .into_iter()
         .zip(MODEL_BACKGROUND_NAMES)
         .zip(first..)
@@ -426,10 +427,52 @@ fn forever_race_backdrop(first: u32) -> Element {
     children.extend(atlas(
         "CharacterModelFrameBackgroundOverlay".into(),
         &resolve_art("UI-Character-Info-RaceBG-Overlay"),
-        (left, top, width, height),
+        model,
         WHITE,
     ));
     children
+}
+
+fn forever_race_backdrop_quarters(
+    (left, top, width, height): (f32, f32, f32, f32),
+) -> [((f32, f32, f32, f32), &'static str); 4] {
+    let right_x = width - FOREVER_RACE_BACKDROP_RIGHT_WIDTH;
+    let left_width = right_x + FOREVER_RACE_BACKDROP_QUARTER_OVERLAP;
+    let top_height = height - FOREVER_RACE_BACKDROP_TOP_BOTTOM_INSET;
+    let bottom_top = top + height - FOREVER_RACE_BACKDROP_BOTTOM_HEIGHT;
+    [
+        (
+            (left, top, left_width, top_height),
+            "0.171875,1,0.0392156862745098,1",
+        ),
+        (
+            (
+                left + right_x,
+                top,
+                FOREVER_RACE_BACKDROP_RIGHT_WIDTH,
+                top_height,
+            ),
+            "0,0.296875,0.0392156862745098,1",
+        ),
+        (
+            (
+                left,
+                bottom_top,
+                left_width,
+                FOREVER_RACE_BACKDROP_BOTTOM_HEIGHT,
+            ),
+            "0.171875,1,0,0.62",
+        ),
+        (
+            (
+                left + right_x,
+                bottom_top,
+                FOREVER_RACE_BACKDROP_RIGHT_WIDTH,
+                FOREVER_RACE_BACKDROP_BOTTOM_HEIGHT,
+            ),
+            "0,0.296875,0,0.62",
+        ),
+    ]
 }
 
 /// `PaperDollInnerBorder*` corners (`Char-Corner-*`, relative to the Inset).
