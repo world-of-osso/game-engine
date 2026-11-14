@@ -258,7 +258,10 @@ fn modern_unit_frames_and_cast_bar_keep_their_frame_trees() {
             },
         );
         assert!(!frame(&registry, "UnitFrameContextMenu").hidden);
-        assert_eq!(label(&registry, "UnitFrameContextMenuTitleText").text, "Hogger");
+        assert_eq!(
+            label(&registry, "UnitFrameContextMenuTitleText").text,
+            "Hogger"
+        );
         texture_source(&registry, "UnitFrameContextMenuDivider");
     }
 }
