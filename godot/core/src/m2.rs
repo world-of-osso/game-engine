@@ -61,7 +61,7 @@ pub struct Model {
     pub global_sequences: Vec<u32>,
     pub parent_animation: Option<ParentAnimation>,
     pub texture_types: Vec<u32>,
-    /// M2Texture flags (0x1 wrap U, 0x2 wrap V), indexed like `texture_types`.
+    /// Raw M2Texture sampler flags, indexed like `texture_types`.
     pub texture_flags: Vec<u32>,
     pub texture_fdids: Vec<u32>,
     pub texture_lookup: Vec<u16>,

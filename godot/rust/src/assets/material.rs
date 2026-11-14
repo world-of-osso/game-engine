@@ -245,7 +245,10 @@ pub(super) fn load_material(
         "vertex_shader",
         &i32::from(binding.vertex_shader).to_variant(),
     );
-    material.set_shader_parameter("texture_wrap", &(binding.texture_wrap as i32).to_variant());
+    material.set_shader_parameter(
+        "texture_address",
+        &(binding.texture_address as i32).to_variant(),
+    );
     // texture_count: the slots that resolved, so a combiner reads only bound samplers.
     material.set_shader_parameter(
         "texture_count",

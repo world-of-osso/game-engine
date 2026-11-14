@@ -3,7 +3,11 @@ extends SceneTree
 const DATA := "res://../data/"
 const SIZE := 768
 const BACKGROUND := Color(0.0, 0.0, 0.5)
-const MASK_ALPHA_CUTOFF := 32.0 / 255.0
+const ADDRESS_WRAP_UV := 0b011
+const ADDRESS_BORDER := 0b100
+const ADDRESS_BITS_PER_SLOT := 3
+# Selects a visible mask texel for the fixture; the shader does not discard at this threshold.
+const MASK_SAMPLE_MIN_ALPHA := 32.0 / 255.0
 const CORNER_UVS := [Vector2(0.02, 0.02), Vector2(0.98, 0.02), Vector2(0.02, 0.98), Vector2(0.98, 0.98)]
 const CASES := [
 	{"name": "consecration", "fdid": 1248077, "node": 0, "mask": 1248079},
@@ -145,6 +149,9 @@ func run_case(case: Dictionary) -> bool:
 		if child is MeshInstance3D:
 			child.visible = child == target
 	fit_camera(target)
+	if not await assert_border_sampling(case, target, material):
+		model.queue_free()
+		return false
 	material.set_shader_parameter("transparency", 1.0)
 	material.set_shader_parameter("texture_weights", Vector3.ONE)
 	material.set_shader_parameter("mesh_color", Vector3.ONE)
@@ -175,7 +182,7 @@ func run_case(case: Dictionary) -> bool:
 	material.set_shader_parameter("texture_weights", Vector3.ONE)
 	material.set_shader_parameter("transparency", 1.0)
 	material.set_shader_parameter("render_flags", 3)
-	material.set_shader_parameter("gx_blend", 0)
+	material.set_shader_parameter("gx_blend", 13)
 	var image := await render_frame(case)
 	if image == null:
 		model.queue_free()
@@ -218,6 +225,48 @@ func render_frame(case: Dictionary) -> Image:
 		fail("%s: Vulkan pixel readback failed" % case.name)
 		return null
 	return image
+
+func assert_border_sampling(case: Dictionary, target: MeshInstance3D, material: ShaderMaterial) -> bool:
+	var original_override = target.get_surface_override_material(0)
+	var border_material := material.duplicate() as ShaderMaterial
+	if border_material == null:
+		fail("%s: cannot duplicate projected material for border test" % case.name)
+		return false
+	target.set_surface_override_material(0, border_material)
+	border_material.set_shader_parameter("projected_ground_batch", true)
+	border_material.set_shader_parameter("texture_count", 3)
+	border_material.set_shader_parameter("base_texture", white_texture)
+	border_material.set_shader_parameter("second_texture", white_texture)
+	border_material.set_shader_parameter("third_texture", white_texture)
+	border_material.set_shader_parameter("texture_matrix_1", Basis())
+	border_material.set_shader_parameter("texture_matrix_2", Basis())
+	border_material.set_shader_parameter("projected_uv_row_1", Vector4(0.0, 0.0, 0.0, -0.25))
+	border_material.set_shader_parameter("projected_uv_row_2", Vector4(0.0, 0.0, 0.0, 0.5))
+	border_material.set_shader_parameter("mesh_color", Vector3.ONE)
+	border_material.set_shader_parameter("texture_weights", Vector3.ONE)
+	border_material.set_shader_parameter("transparency", 1.0)
+	border_material.set_shader_parameter("render_flags", 3)
+	border_material.set_shader_parameter("gx_blend", 13)
+	var passed := true
+	for border_slot in [0, 2]:
+		var address := 0
+		for slot in range(3):
+			var descriptor := ADDRESS_BORDER if slot == border_slot else ADDRESS_WRAP_UV
+			address |= descriptor << (slot * ADDRESS_BITS_PER_SLOT)
+		border_material.set_shader_parameter("texture_address", address)
+		var image := await render_frame(case)
+		if image == null:
+			passed = false
+			break
+		var changed := count_surviving_pixels(image, image.get_pixel(0, 0))
+		if changed != 0:
+			fail("%s: border slot %d rendered %d pixels for UV outside [0, 1]" % [case.name, border_slot, changed])
+			passed = false
+			break
+	target.set_surface_override_material(0, original_override)
+	if passed:
+		print("%s: transparent BORDER sampling passed for slots 0 and 2 outside [0, 1]" % case.name)
+	return passed
 
 func assert_mapping_is_configured(case: Dictionary, material: ShaderMaterial) -> bool:
 	var first: Vector4 = material.get_shader_parameter("projected_uv_row_1")
@@ -271,7 +320,7 @@ func assert_transparent_corners(case: Dictionary, target: MeshInstance3D, image:
 	for uv in CORNER_UVS:
 		var actual := image_pixel_at_uv(target, image, uv)
 		if color_difference(actual, background) > 0.08:
-			fail("%s: projected UV corner %s was not discarded: %s" % [case.name, uv, actual])
+			fail("%s: projected UV corner %s was not transparent: %s" % [case.name, uv, actual])
 			return false
 	return true
 
@@ -280,7 +329,7 @@ func assert_retained_interior_or_rim(case: Dictionary, target: MeshInstance3D, m
 	var center_uv := Vector2(0.5, 0.5)
 	var center_alpha := mask.get_pixel(int(mask.get_width() / 2), int(mask.get_height() / 2)).a
 	var sample_uv := center_uv
-	if center_alpha < MASK_ALPHA_CUTOFF:
+	if center_alpha < MASK_SAMPLE_MIN_ALPHA:
 		var best_alpha := 0.0
 		for y in range(int(mask.get_height() * 0.05), int(mask.get_height() * 0.95), 2):
 			for x in range(int(mask.get_width() * 0.05), int(mask.get_width() * 0.95), 2):
@@ -292,7 +341,7 @@ func assert_retained_interior_or_rim(case: Dictionary, target: MeshInstance3D, m
 				if alpha > best_alpha:
 					best_alpha = alpha
 					sample_uv = candidate
-		if best_alpha < MASK_ALPHA_CUTOFF:
+		if best_alpha < MASK_SAMPLE_MIN_ALPHA:
 			fail("%s: slot-2 mask has no retained center or rim texel" % case.name)
 			return false
 	var actual := image_pixel_at_uv(target, image, sample_uv)

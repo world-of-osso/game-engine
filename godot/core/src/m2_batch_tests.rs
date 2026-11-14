@@ -304,7 +304,7 @@ fn material_animates_locally_only_on_the_sequence_timeline() {
         projected_batch: false,
         textures: vec![Some(1), Some(2)],
         texture_types: vec![0, 0],
-        texture_wrap: 0,
+        texture_address: 0,
         texture_transforms: [None, Some(transform)],
         texture_weights: [None; 3],
         color: None,

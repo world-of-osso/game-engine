@@ -1,6 +1,9 @@
 shader_type spatial;
 const int PROJECTED_THREE_TEXTURE_PIXEL_SHADER = 37;
-const float PROJECTED_ALPHA_CUTOFF = 32.0 / 255.0;
+const int TEXTURE_ADDRESS_BITS_PER_SLOT = 3;
+const int TEXTURE_ADDRESS_MASK = 7;
+const int TEXTURE_ADDRESS_BORDER = 4;
+const int TEXTURE_ADDRESS_WRAP_MASK = 3;
 // The binder creates source variants for the authored blend, cull and depth state.
 render_mode fog_disabled, specular_disabled, cull_back, blend_mix;
 #include "res://shaders/m2_point_light.gdshaderinc"
@@ -15,9 +18,8 @@ uniform sampler2D base_texture : filter_linear_mipmap_anisotropic, repeat_enable
 uniform sampler2D second_texture : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D third_texture : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D fourth_texture : filter_linear_mipmap_anisotropic, repeat_enable;
-// M2Texture flags of texture slot n at bits 2n (wrap U) and 2n + 1 (wrap V); an axis
-// without its flag clamps to the edge.
-uniform int texture_wrap = 255;
+// Three address bits per slot: wrap U, wrap V, and transparent border on both axes.
+uniform int texture_address = 0;
 // getPixelShaderId / getVertexShaderId (m2Object.cpp).
 uniform int pixel_shader = 0;
 uniform int vertex_shader = 0;
@@ -91,9 +93,14 @@ vec2 transformed(mat3 matrix, vec2 uv) {
 	return (matrix * vec3(uv, 1.0)).xy;
 }
 
-// Clamp-to-edge on axes whose wrap flag is clear; the samplers repeat.
+// BORDER returns transparent black outside [0, 1]; other axes wrap or clamp to edge.
 vec4 sample_slot(sampler2D slot_texture, vec2 uv, int slot) {
-	int wrap = (texture_wrap >> (slot * 2)) & 3;
+	int address = (texture_address >> (slot * TEXTURE_ADDRESS_BITS_PER_SLOT)) & TEXTURE_ADDRESS_MASK;
+	bool border = (address & TEXTURE_ADDRESS_BORDER) != 0;
+	if (border && (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))))) {
+		return vec4(0.0);
+	}
+	int wrap = address & TEXTURE_ADDRESS_WRAP_MASK;
 	if (wrap != 3) {
 		vec2 half_texel = 0.5 / vec2(textureSize(slot_texture, 0));
 		vec2 clamped = clamp(uv, half_texel, 1.0 - half_texel);
@@ -282,16 +289,16 @@ void fragment() {
 		}
 		case 36: diffuse *= tex2.rgb; discard_alpha = tex.a * tex2.a; can_discard = true; break; // Mod_Mod_Depth
 		case PROJECTED_THREE_TEXTURE_PIXEL_SHADER: { // Projected_Unlit_Three_Texture
+			// Payload permutations differ; do not discard until the live permutation is known.
 			vec4 product = tex * tex2 * tex3;
 			diffuse = mesh.rgb * product.rgb;
 			discard_alpha = product.a;
-			can_discard = true;
 			break;
 		}
 		default: break; // Combiners_Opaque
 	}
-	float alpha_cutoff = projected_ground_batch ? PROJECTED_ALPHA_CUTOFF : 0.501960814;
-	bool alpha_test_batch = projected_ground_batch || gx_blend == 1;
+	float alpha_cutoff = 0.501960814;
+	bool alpha_test_batch = gx_blend == 1;
 	if (can_discard && alpha_test_batch && discard_alpha < alpha_cutoff) {
 		discard;
 	}

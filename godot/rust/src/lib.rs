@@ -1234,9 +1234,9 @@ impl GameClient {
                         .unwrap_or(-1),
                 );
                 entry.set(
-                    "texture_wrap",
+                    "texture_address",
                     material
-                        .get_shader_parameter("texture_wrap")
+                        .get_shader_parameter("texture_address")
                         .try_to::<i64>()
                         .unwrap_or(-1),
                 );

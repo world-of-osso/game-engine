@@ -58,6 +58,9 @@ pub const MATERIAL_FLAG_UNLIT: u16 = 0x01;
 const PROJECTED_BATCH_FLAG: u8 = 0x04;
 /// Vertex shader that takes its second texture matrix from slot 2 (Diffuse_T1_Env_T2).
 const VERTEX_T1_ENV_T2: u8 = 11;
+const TEXTURE_ADDRESS_BORDER: u32 = 0b100;
+const TEXTURE_ADDRESS_WRAP_MASK: u32 = 0b011;
+const TEXTURE_ADDRESS_BITS_PER_SLOT: u32 = 3;
 
 fn table_entry(shader_id: u16) -> Result<(u8, u8), String> {
     SHADER_TABLE
@@ -129,8 +132,8 @@ pub struct BatchBinding {
     /// M2Texture type of each sampled slot: 0 a file, else the replaceable type a
     /// character or creature binds there (WebWowViewerCpp `getBlpTextureData`).
     pub texture_types: Vec<u32>,
-    /// M2Texture wrap flags of slot n at bits 2n (U) and 2n + 1 (V).
-    pub texture_wrap: u32,
+    /// Three address bits per slot: wrap U, wrap V, and transparent border on both axes.
+    pub texture_address: u32,
     /// `Model::texture_animations` index of the shader's two texture matrices.
     pub texture_transforms: [Option<usize>; 2],
     /// `Model::transparency_tracks` index of texture weights 0..2.
@@ -171,7 +174,7 @@ fn slot_texture(
             skin_texture_fdids,
         ),
     };
-    Ok((fdid, flags & 3, texture_type))
+    Ok((fdid, flags, texture_type))
 }
 
 /// getTextureMatrixIndexes: texture matrices of the first two texture slots, the second
@@ -220,12 +223,19 @@ pub fn batch_binding(
     let vertex_shader = vertex_shader_id(unit.texture_count, unit.shader_id)?;
     let mut textures = Vec::new();
     let mut texture_types = Vec::new();
-    let mut texture_wrap = 0;
+    let mut texture_address = 0;
     for slot in 0..unit.texture_count.min(4) {
-        let (fdid, wrap, texture_type) = slot_texture(model, unit, slot, skin_texture_fdids)?;
+        let (fdid, texture_flags, texture_type) =
+            slot_texture(model, unit, slot, skin_texture_fdids)?;
         textures.push(fdid);
         texture_types.push(texture_type);
-        texture_wrap |= wrap << (slot * 2);
+        let address = if texture_flags == TEXTURE_ADDRESS_BORDER {
+            TEXTURE_ADDRESS_BORDER
+        } else {
+            texture_flags & TEXTURE_ADDRESS_WRAP_MASK
+        };
+        let shift = u32::from(slot) * TEXTURE_ADDRESS_BITS_PER_SLOT;
+        texture_address |= address << shift;
     }
     Ok(BatchBinding {
         pixel_shader: pixel_shader_id(unit.texture_count, unit.shader_id)?,
@@ -233,7 +243,7 @@ pub fn batch_binding(
         projected_batch: unit.flags & PROJECTED_BATCH_FLAG != 0,
         textures,
         texture_types,
-        texture_wrap,
+        texture_address,
         texture_transforms: texture_transforms(model, unit, vertex_shader),
         texture_weights: texture_weights(model, unit),
         color: usize::try_from(unit.color_index)

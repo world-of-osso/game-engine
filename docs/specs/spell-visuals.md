@@ -43,11 +43,13 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 
 ## Projected area-trigger ground masks (2026-11-14)
 
-- [ ] Consecration and Death and Decay's selected unlit three-texture projected batches multiply all three samples and discard fragments with product alpha below `32/255`. Slot 2 samples projected X/Y directly, without either slot transform; slots 0 and 1 use their own transforms. The section mapping uses each section's vertex positions and the first three authored UVs.
-- [x] Vulkan mask diagnostics load the actual Consecration and both Death and Decay batches and their authored slot-2 BLPs. The mask-only render asserts retained interior/rim pixels, transparent projected corners, and at least 1% changed-pixel coverage. This assertion uses a CPU-decoded BLP image; GPU mip and full-material renders are diagnostics, not shape acceptance.
-- [ ] A live Forever cast shows a visible round gold-veined disc with the target ring clear or separate and a high camera. Keep scale unchanged until this shape gate passes.
-- [ ] After the shape gate passes, remove only the unsupported `trigger_radius / EffectRadius` scale factor per AT-SIZE-3. Preserve the verified creation, attachment, clamp, and transform-order factors. Keep live `k`, `X`, `B`, parent transform, and AreaTrigger shape/curve behavior UNKNOWN.
-- [ ] The exact live projected-Z input/upload and Retail draw-state/blend mapping remain UNKNOWN. Do not treat Consecration's 0.40000612 slot-1 texture weight as the projected-Z weight or apply it to discard alpha without evidence.
+- [ ] Consecration and Death and Decay use their authored three-texture projected batches. Slots 0 and 1 use their texture transforms; slot 2 samples projected X/Y directly. The section mapping uses its vertices and first three authored UVs.
+- [ ] Do not apply the three-alpha product discard unconditionally: the inspected pixel permutations differ, and the live permutation is unknown. Use the product alpha for the blended projected output.
+- [ ] Consecration batch 0 uses weight track 0 for mesh opacity; the near-0.4 track is not that opacity input. Its material blend 7 maps to GX blend 13; the verified ordinary pass uses depth test, no depth writes, and back-face culling. Sampler flag 4 gives transparent border on slots 0 and 2; flag 3 wraps slot 1.
+- [ ] Add behavioral coverage for the selected full weight track and transparent-border sampling. The Vulkan fixture must show a filled round mask with transparent corners; a texture-only pixel count is not shape acceptance.
+- [ ] A live Forever top-down capture shows a round, mostly filled gold-veined disc at Retail scale, with the target cleared. Repeat the check for Death and Decay.
+- [ ] Detached area-trigger ground models use the verified `SpellVisualKitModelAttach.Scale × SpellVisualEffectName.Scale`, clamped to that effect-name row's allowed range. Do not scale by `trigger_radius / EffectRadius`.
+- [ ] The live pixel permutation, complete fog output, projected-Z upload, and AreaTrigger shape/curve behavior remain UNKNOWN; do not invent those inputs.
 
 ## Owner attachment ordering (2026-10-10)
 

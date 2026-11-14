@@ -70,7 +70,7 @@ fn shield_env_batch_binds_both_textures_clamped() {
             projected_batch: false,
             textures: vec![Some(1036765), Some(249237)],
             texture_types: vec![0, 0],
-            texture_wrap: 0,
+            texture_address: 0,
             texture_transforms: [None, None],
             texture_weights: [Some(0), None, None],
             color: None,
@@ -90,10 +90,10 @@ fn avenging_wrath_batches_bind_authored_glows_and_premultiplied_blending() {
         assert_eq!((material.flags, material.blend_mode), (0x15, 7));
         assert_eq!(gx_blend(material.blend_mode), Ok(13));
         let binding = m2_material::batch_binding(&wings, unit, &[0; 3]).unwrap();
-        let (shader, pixel, vertex, textures, wrap) = if index == 0 {
+        let (shader, pixel, vertex, textures, address) = if index == 0 {
             (0x10, 1, 0, vec![Some(2373422)], 0)
         } else {
-            (0x4014, 7, 2, vec![Some(2373423), Some(2373424)], 15)
+            (0x4014, 7, 2, vec![Some(2373423), Some(2373424)], 27)
         };
         assert_eq!(unit.shader_id, shader);
         assert_eq!(
@@ -102,7 +102,7 @@ fn avenging_wrath_batches_bind_authored_glows_and_premultiplied_blending() {
         );
         assert_eq!(binding.textures, textures);
         assert_eq!(binding.texture_types, vec![0; binding.textures.len()]);
-        assert_eq!(binding.texture_wrap, wrap);
+        assert_eq!(binding.texture_address, address);
         assert!(binding.apply_weight);
         if index > 0 {
             let tracks = MaterialTracks::of(&wings);
@@ -295,7 +295,7 @@ fn portal_texture_rotation_turns_about_the_centre_and_loops_stand() {
     let binding = m2_material::batch_binding(&portal, &portal.batches[0], &[0; 3]).unwrap();
     assert_eq!(binding.texture_transforms, [Some(0), None]);
     assert_eq!(binding.textures, vec![Some(1394302)]);
-    assert_eq!(binding.texture_wrap, 3);
+    assert_eq!(binding.texture_address, 3);
     let expected = [
         0.948_707_7,
         -0.316_154_7,
@@ -329,7 +329,7 @@ fn waterfall_single_texture_scrolls_and_loops_stand() {
     let waterfall = model(189958);
     let binding = m2_material::batch_binding(&waterfall, &waterfall.batches[0], &[0; 3]).unwrap();
     assert_eq!((binding.pixel_shader, binding.vertex_shader), (1, 0));
-    assert_eq!(binding.texture_wrap, 3);
+    assert_eq!(binding.texture_address, 3);
     let tracks = MaterialTracks::of(&waterfall);
     for elapsed in [700, 700 + 2634 * 3] {
         let matrix = m2_material::sample_material(&tracks, &binding, tracks.stand_time(elapsed))

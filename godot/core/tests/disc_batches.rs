@@ -2,7 +2,9 @@
 //! coverage, next to what our shader does with the same binding.
 use game_engine_core::blp;
 use game_engine_core::m2;
-use game_engine_core::m2_material::{self, BatchBinding, MaterialTracks, batch_binding};
+use game_engine_core::m2_material::{
+    self, BatchBinding, MaterialTracks, batch_binding, sample_material,
+};
 
 fn model(fdid: u32) -> m2::Model {
     let read = |name: String| {
@@ -188,7 +190,7 @@ fn disc_batches_report_texture_alpha_and_wrap() {
                 model.batches[batch.source_unit_index].flags,
                 binding.pixel_shader,
                 binding.vertex_shader,
-                binding.texture_wrap,
+                binding.texture_address,
                 binding.texture_transforms,
                 binding.texture_weights,
                 binding.color,
@@ -257,6 +259,10 @@ fn projected_ground_batches_bind_the_authored_round_masks() {
             binding.projected_batch,
             "{fdid} batch {unit_index} selects projected rendering"
         );
+        if fdid == 1248077 && unit_index == 0 {
+            let consecration_address = 0b100 | (0b011 << 3) | (0b100 << 6);
+            assert_eq!(binding.texture_address, consecration_address);
+        }
         assert_eq!(binding.textures[2], Some(mask_fdid));
         let resolved =
             m2::resolve_render_batches(&model, &[], true, |fdid| Some(format!("/x/{fdid}.blp")))
@@ -270,6 +276,10 @@ fn projected_ground_batches_bind_the_authored_round_masks() {
             0,
             "{fdid} batch {unit_index} selects unlit material"
         );
+        if fdid == 1248077 && unit_index == 0 {
+            assert_eq!((batch.blend_mode, batch.render_flags), (7, 17));
+            assert_eq!(m2_material::gx_blend(batch.blend_mode), Ok(13));
+        }
         let mask = binding.textures[2]
             .and_then(sample_alpha)
             .expect("local slot-2 mask");
@@ -296,6 +306,21 @@ fn projected_ground_batches_bind_the_authored_round_masks() {
 
 fn map_projected_uv(rows: [[f32; 4]; 2], position: [f32; 3]) -> [f32; 2] {
     rows.map(|row| row[0] * position[0] + row[1] * position[1] + row[2] * position[2] + row[3])
+}
+
+#[test]
+fn consecration_ground_opacity_uses_full_weight_track_zero() {
+    let model = model(1248077);
+    let mut binding = batch_binding(&model, &model.batches[0], &[]).unwrap();
+    assert_eq!(binding.texture_weights[0], Some(0));
+    assert_eq!(binding.texture_weights[1], Some(1));
+    binding.color = None;
+
+    let tracks = MaterialTracks::of(&model);
+    let sample = sample_material(&tracks, &binding, tracks.stand_time(5_000));
+    assert_eq!(sample.texture_weights[0], 1.0);
+    assert!((sample.texture_weights[1] - 0.400_006_1).abs() < 1.0e-6);
+    assert_eq!(sample.opacity, sample.texture_weights[0]);
 }
 
 #[test]

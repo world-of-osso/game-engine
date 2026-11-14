@@ -5,8 +5,8 @@ const SHADER_PATH := "res://shaders/m2.gdshader"
 const TEX := [Color(0.4, 0.3, 0.2, 0.6), Color(0.2, 0.5, 0.7, 0.4), Color(0.9, 0.6, 0.3, 0.7), Color(0.5, 0.5, 0.5, 0.8)]
 const WEIGHTS := Vector3(0.9, 0.6, 0.3)
 const SIZE := 64
+const TEXTURE_ADDRESS_ALL_WRAP := 0x6DB
 const TOLERANCE := 0.018
-const PROJECTED_ALPHA_CUTOFF := 32.0 / 255.0
 const MASK_RADIUS_SQUARED := 0.16
 
 var viewport: SubViewport
@@ -100,7 +100,7 @@ func base_inputs() -> void:
 	material.set_shader_parameter("second_texture", texture_color(TEX[1]))
 	material.set_shader_parameter("third_texture", texture_color(TEX[2]))
 	material.set_shader_parameter("fourth_texture", texture_color(TEX[3]))
-	material.set_shader_parameter("texture_wrap", 255)
+	material.set_shader_parameter("texture_address", TEXTURE_ADDRESS_ALL_WRAP)
 	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
 	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
 	material.set_shader_parameter("texture_weights", Vector3.ONE)
@@ -198,8 +198,8 @@ func assert_projected_ground_mask() -> bool:
 	material.set_shader_parameter("base_texture", texture_color(Color.WHITE))
 	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
 	material.set_shader_parameter("third_texture", radial_mask())
-	material.set_shader_parameter("gx_blend", 0)
-	if not await assert_pixel_at("projected mask discards quad corner", 4, 4, Color.BLACK):
+	material.set_shader_parameter("gx_blend", 13)
+	if not await assert_pixel_at("projected mask keeps quad corners transparent", 4, 4, Color.BLACK):
 		return false
 	if not await assert_pixel_at("projected mask keeps quad centre", SIZE / 2, SIZE / 2, Color.WHITE):
 		return false
@@ -224,21 +224,16 @@ func assert_projected_ground_mask() -> bool:
 	material.set_shader_parameter("base_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
 	material.set_shader_parameter("second_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
 	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
-	if not await assert_pixel("projected shader multiplies three texture alphas", Color.BLACK):
-		return false
-	material.set_shader_parameter("base_texture", texture_color(Color.WHITE))
-	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
-	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, PROJECTED_ALPHA_CUTOFF - 1.0 / 255.0)))
-	if not await assert_pixel("projected alpha below 32/255 is discarded", Color.BLACK):
-		return false
-	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, PROJECTED_ALPHA_CUTOFF)))
-	if not await assert_pixel("projected alpha at 32/255 is retained", Color.WHITE):
+	if not await assert_pixel(
+		"projected product alpha below the former cutoff remains visible",
+		over_black(Color.WHITE, 0.015625)
+	):
 		return false
 	fixture_mesh.mesh = original_mesh
 	material.set_shader_parameter("projected_ground_batch", false)
 	material.set_shader_parameter("projected_uv_row_1", Vector4.ZERO)
 	material.set_shader_parameter("projected_uv_row_2", Vector4.ZERO)
-	print("PASS: projected ground mask discards corners and keeps its center")
+	print("PASS: projected ground mask keeps transparent corners and sub-threshold alpha")
 	return true
 
 func run_cases() -> void:
@@ -294,10 +289,10 @@ func run_cases() -> void:
 	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
 	# Without its wrap flag, U clamps: 0.25 + 1.0 stays on the right texel, not wrapping left.
 	material.set_shader_parameter("texture_matrix_1", offset_matrix(Vector2(1.0, 0.0)))
-	material.set_shader_parameter("texture_wrap", 255 & ~1)
+	material.set_shader_parameter("texture_address", TEXTURE_ADDRESS_ALL_WRAP & ~1)
 	if not await assert_pixel("clamped U holds the edge texel", Color(0.0, 1.0, 0.0)):
 		return
-	material.set_shader_parameter("texture_wrap", 255)
+	material.set_shader_parameter("texture_address", TEXTURE_ADDRESS_ALL_WRAP)
 	if not await assert_pixel("wrapped U repeats", Color(1.0, 0.0, 0.0)):
 		return
 	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
