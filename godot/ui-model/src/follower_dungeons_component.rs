@@ -29,6 +29,61 @@ const RETAIL_DUNGEON_LOCK_ICON_FDID: u32 = 340_023;
 const RETAIL_DUNGEON_LOCK_ICON_TEX_COORDS: &str = "0,0.71875,0,0.875";
 const RETAIL_DUNGEON_LOCK_ICON_RECT: (f32, f32, f32, f32) = (25.0, 3.0, 12.0, 14.0);
 
+#[derive(Clone, Copy)]
+struct RoleButtonSpec {
+    key: &'static str,
+    action: &'static str,
+    role: Option<GroupRoleSnapshot>,
+    atlas: &'static str,
+    disabled_atlas: Option<&'static str>,
+    background: bool,
+    tooltip: &'static str,
+    left: f32,
+}
+
+const ROLE_BUTTONS: [RoleButtonSpec; 4] = [
+    RoleButtonSpec {
+        key: "Tank",
+        action: "follower:role:tank",
+        role: Some(GroupRoleSnapshot::Tank),
+        atlas: "UI-LFG-RoleIcon-Tank",
+        disabled_atlas: None,
+        background: true,
+        tooltip: "ROLE_DESCRIPTION_TANK",
+        left: 50.0,
+    },
+    RoleButtonSpec {
+        key: "Healer",
+        action: "follower:role:healer",
+        role: Some(GroupRoleSnapshot::Healer),
+        atlas: "UI-LFG-RoleIcon-Healer",
+        disabled_atlas: None,
+        background: true,
+        tooltip: "ROLE_DESCRIPTION_HEALER",
+        left: 123.0,
+    },
+    RoleButtonSpec {
+        key: "DPS",
+        action: "follower:role:damage",
+        role: Some(GroupRoleSnapshot::Damage),
+        atlas: "UI-LFG-RoleIcon-DPS",
+        disabled_atlas: None,
+        background: true,
+        tooltip: "ROLE_DESCRIPTION_DAMAGER",
+        left: 194.0,
+    },
+    RoleButtonSpec {
+        key: "Leader",
+        action: "follower:leader",
+        role: None,
+        atlas: "UI-LFG-RoleIcon-Leader",
+        disabled_atlas: Some("UI-LFG-RoleIcon-Leader-Disabled"),
+        background: false,
+        tooltip: "GUIDE_TOOLTIP",
+        left: 274.0,
+    },
+];
+
 pub(super) fn screen(shared: &SharedContext) -> Element {
     let view = shared.get::<View>().cloned().unwrap_or_default();
     if !view.visible {
@@ -321,56 +376,49 @@ fn queue_background() -> Element {
     art
 }
 fn roles(view: &View) -> Element {
-    let mut buttons: Element = [
-        (
-            "Tank",
-            "tank",
-            GroupRoleSnapshot::Tank,
-            "UI-LFG-RoleIcon-Tank",
-            "ROLE_DESCRIPTION_TANK",
-            50.0,
-        ),
-        (
-            "Healer",
-            "healer",
-            GroupRoleSnapshot::Healer,
-            "UI-LFG-RoleIcon-Healer",
-            "ROLE_DESCRIPTION_HEALER",
-            123.0,
-        ),
-        (
-            "DPS",
-            "damage",
-            GroupRoleSnapshot::Damage,
-            "UI-LFG-RoleIcon-DPS",
-            "ROLE_DESCRIPTION_DAMAGER",
-            194.0,
-        ),
-    ]
-    .into_iter()
-    .flat_map(|(name, action, role, atlas, description_tag, left)| {
-        role_button(view, name, action, role, atlas, description_tag, left)
-    })
-    .collect();
-    buttons.extend(leader_button(view));
-    buttons
+    ROLE_BUTTONS
+        .into_iter()
+        .flat_map(|spec| role_style_button(view, spec))
+        .collect()
 }
-/// Leader inherits the base template, not the three combat-role backgrounds.
-fn leader_button(view: &View) -> Element {
-    let name = "LFDQueueFrameRoleButtonLeader";
-    let disabled = !view.leader_available || view.pending || view.matched();
-    let atlas = if disabled {
-        "UI-LFG-RoleIcon-Leader-Disabled"
-    } else {
-        "UI-LFG-RoleIcon-Leader"
+fn role_style_button(view: &View, spec: RoleButtonSpec) -> Element {
+    let name = format!("LFDQueueFrameRoleButton{}", spec.key);
+    let disabled = match spec.role {
+        Some(_) => view.pending || view.matched(),
+        None => !view.leader_available || view.pending || view.matched(),
     };
-    let mut art = named_atlas_texture(format!("{name}Icon"), atlas, (0.0, 0.0, 48.0, 48.0));
-    if !disabled {
-        art.extend(role_checkbox(name, view.volunteer_leader));
+    let checked = spec.role.is_some_and(|role| view.role == role)
+        || (spec.role.is_none() && view.volunteer_leader);
+    let atlas = if disabled {
+        spec.disabled_atlas.unwrap_or(spec.atlas)
+    } else {
+        spec.atlas
+    };
+    let mut art = Element::new();
+    if spec.background {
+        art.extend(
+            rsx! { texture { name: {DynName(format!("{name}Background"))},
+            texture_atlas: {format!("{}-Background", spec.atlas)}, width: 80.0, height: 80.0,
+            left: -16.0, top: -16.0, pos_type: "absolute", draw_layer: "BACKGROUND" } },
+        );
     }
-    rsx! { button { name: "LFDQueueFrameRoleButtonLeader", width: 48.0, height: 48.0,
-    left: 274.0, top: 46.0, pos_type: "absolute", button_default_skin: false,
-    onclick: "follower:leader", disabled, {art} } }
+    art.extend(named_atlas_texture(
+        format!("{name}Icon"),
+        atlas,
+        (0.0, 0.0, 48.0, 48.0),
+    ));
+    if spec.role.is_some() || !disabled {
+        art.extend(role_checkbox(&name, checked));
+    }
+    let description = crate::auction_mail::text(spec.tooltip);
+    rsx! { button { name: {DynName(name)}, width: 48.0, height: 48.0, left: {spec.left},
+    top: 46.0, pos_type: "absolute", button_default_skin: false,
+    button_atlas_highlight: "checkbox-minimal", button_highlight_blend_mode: "ADD",
+    button_highlight_size: ROLE_CHECKBOX_HIGHLIGHT_SIZE,
+    button_highlight_offset: ROLE_CHECKBOX_HIGHLIGHT_OFFSET,
+    tooltip_title: {description}, tooltip_anchor: "ANCHOR_RIGHT",
+    disabled_tooltip: {description}, disabled_tooltip_color: "1,1,1,1",
+    onclick: {spec.action}, disabled, {art} } }
 }
 fn role_checkbox(name: &str, checked: bool) -> Element {
     let mut art = named_atlas_texture(
@@ -386,38 +434,6 @@ fn role_checkbox(name: &str, checked: bool) -> Element {
         ));
     }
     art
-}
-fn role_button(
-    view: &View,
-    key: &str,
-    action: &str,
-    role: GroupRoleSnapshot,
-    atlas: &str,
-    description_tag: &str,
-    left: f32,
-) -> Element {
-    let name = format!("LFDQueueFrameRoleButton{key}");
-    let background = format!("{atlas}-Background");
-    let mut art = rsx! { texture { name: {DynName(format!("{name}Background"))},
-    texture_atlas: background, width: 80.0, height: 80.0, left: -16.0, top: -16.0,
-    pos_type: "absolute", draw_layer: "BACKGROUND" } };
-    art.extend(named_atlas_texture(
-        format!("{name}Icon"),
-        atlas,
-        (0.0, 0.0, 48.0, 48.0),
-    ));
-    art.extend(role_checkbox(&name, view.role == role));
-    let disabled = view.pending || view.matched();
-    let description = crate::auction_mail::text(description_tag);
-    let action = format!("follower:role:{action}");
-    rsx! { button { name: {DynName(name)}, width: 48.0, height: 48.0, left, top: 46.0,
-    pos_type: "absolute", button_default_skin: false,
-    button_atlas_highlight: "checkbox-minimal", button_highlight_blend_mode: "ADD",
-    button_highlight_size: ROLE_CHECKBOX_HIGHLIGHT_SIZE,
-    button_highlight_offset: ROLE_CHECKBOX_HIGHLIGHT_OFFSET,
-    tooltip_title: {description}, tooltip_anchor: "ANCHOR_RIGHT",
-    disabled_tooltip: {description}, disabled_tooltip_color: "1,1,1,1",
-    onclick: action, disabled, {art} } }
 }
 fn dungeon_type(view: &View) -> Element {
     let mut elements = label(

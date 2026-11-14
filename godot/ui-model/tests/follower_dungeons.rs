@@ -129,6 +129,10 @@ fn follower_group_finder_role_hover_shows_checkbox_highlight_and_globalstring_un
             "DPS",
             "Indicates that you are willing to take on the role of dealing damage to enemies.",
         ),
+        (
+            "Leader",
+            "Indicates that you are an experienced player and are comfortable instructing the group in how to overcome the encounters.",
+        ),
     ] {
         let name = format!("LFDQueueFrameRoleButton{role}");
         let id = registry.get_by_name(&name).unwrap();
