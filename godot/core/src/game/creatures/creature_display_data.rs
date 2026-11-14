@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-/// Per-display creature data: M2 model FDID and four DB2 texture variations.
+/// Per-display creature data: M2 model FDID, four texture variations, scale, and DB2 model top.
 /// The first three bind M2 types 11/12/13; the fourth binds type 5.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CreatureDisplay {
@@ -15,6 +15,8 @@ pub struct CreatureDisplay {
     pub skin_fdids: [u32; 4],
     /// CreatureDisplayInfo.CreatureModelScale × CreatureModelData.ModelScale.
     pub scale_milli: u32,
+    /// INFERRED: CreatureModelData.GeoBox_5 is model-top Z, in thousandths of a model unit.
+    pub model_top_z_milli: i32,
     /// Additional CreatureDisplayInfo.PetInstanceScale, applied only to battle instances.
     pub pet_instance_scale_milli: u32,
 }
@@ -25,7 +27,7 @@ pub fn query_display(
     display_id: u32,
 ) -> rusqlite::Result<Option<CreatureDisplay>> {
     let mut stmt = conn.prepare(
-        "SELECT model_fdid, skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3, scale_milli, source_product, pet_instance_scale_milli, uses_display_geosets, model_alpha
+        "SELECT model_fdid, skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3, scale_milli, source_product, pet_instance_scale_milli, uses_display_geosets, model_alpha, model_top_z_milli
          FROM creature_displays WHERE display_id = ?1",
     )?;
     stmt.query_row([display_id], |row| {
@@ -37,6 +39,7 @@ pub fn query_display(
             scale_milli: row.get(5)?,
             source_product: row.get(6)?,
             pet_instance_scale_milli: row.get(7)?,
+            model_top_z_milli: row.get(10)?,
         })
     })
     .optional()

@@ -21,8 +21,7 @@ use godot::{
 use shared::casting::CastState;
 
 use super::{
-    BAR_Y_OFFSET, Health, Nameplates, PlateAura, PlateView, health_text, plate_alpha, reaction,
-    reaction_color,
+    Health, Nameplates, PlateAura, PlateView, health_text, plate_alpha, reaction, reaction_color,
 };
 use crate::GameClient;
 
@@ -34,6 +33,8 @@ const OWNERS: [(f32, &str, f32, bool); 3] = [
 ];
 /// Every owner's maximum health: the "425 K" of the user's nameplate reference.
 const MAX_HEALTH: f32 = 425_000.0;
+/// Offline demo owners have no loaded model; this only places the debug preview.
+const DEMO_ANCHOR_HEIGHT: f32 = 2.5;
 /// The original camera: (0, 2.5, 12) looking at (0, 2.5, 0).
 const EYE: Vector3 = Vector3::new(0.0, 2.5, 12.0);
 const LOOK: Vector3 = Vector3::new(0.0, 2.5, 0.0);
@@ -199,7 +200,8 @@ impl WowNameplateDebug {
             .iter_mut()
             .map(|owner| {
                 advance_demo_cast(&mut owner.cast, delta, paused);
-                let top = owner.node.get_global_position() + Vector3::new(0.0, BAR_Y_OFFSET, 0.0);
+                let top =
+                    owner.node.get_global_position() + Vector3::new(0.0, DEMO_ANCHOR_HEIGHT, 0.0);
                 let view = PlateView {
                     name: owner.name.into(),
                     alpha: plate_alpha(&cvars, selected == Some(owner.id), 1.0, false),

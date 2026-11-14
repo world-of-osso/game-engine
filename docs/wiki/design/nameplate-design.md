@@ -27,7 +27,7 @@ The Godot client implements Retail's CVar-driven visibility, not the target-firs
 - Defaults: plates only for the target and units in combat with the player, enemies (attackable, neutral included) only, within 60 yd of the player. Friendly plates are off, the target's included.
 - "In combat with the player" = replicated `CombatStatus` plus `UnitTarget` == local player. There is no replicated threat list.
 - Occlusion: a camera ray to the pick-box centre against terrain (layer 1) and WMO collision (layer 2) sets alpha 0.4. Doodads have no collision and never occlude.
-- Anchor: body centre 2.5 yd above the unit origin in unit space (Bevy `BAR_Y_OFFSET`). The M2 header box was tried first; it reached 3.5 yd on a goblin and 4.4 yd on a lying soldier, so plates floated.
+- Anchor (2026-11-13): VERIFIED, Retail Lua: `Blizzard_NamePlates.lua` supplies frame width/height through `C_NamePlate.SetNamePlateSize`; VERIFIED, saved Forever decomp: `SetNamePlateSize` stores those two dimensions and resizes plates, with no world-anchor argument. VERIFIED, DB2: display367 maps to model10838 / FDID1934028, `CreatureModelScale=0.850000024`, and `GeoBox_5=3.62660313` in `data/db2/active`. INFERRED: `GeoBox_5` is the maximum WoW-Z point; `wow_vec3` maps WoW Z-up to engine Y-up, and the creature visual transform applies the combined display/model scale. The native NPC path uses that point, not the M2 header box or a fixed-height fallback; a loaded visual missing its point returns an explicit display-ID error. VERIFIED, historical probe: the M2 header AABB reached 3.5 yd on a goblin and 4.4 yd on a lying soldier, so those anchors floated. Player plates use their authored M2 above-character point. UNVERIFIED, RUNTIME: the current-cycle private-server after capture is pending.
 - The fill uses the Bevy skins, desaturated at load and tinted by `FactionTemplate` reaction. Class colours are not applied yet. The native HUD health-bars switch hides frame/fill while retaining a centered label; Accessibility colorblind mode changes player labels to cyan and NPC labels to yellow without changing fill tint. The HUD distance slider now applies alpha 1 through the camera-to-health-body boundary, then `nameplateMinAlpha` beyond it for unselected plates (`72689598a`), not a gradual fade to zero. Selected plates bypass that camera-distance step; CVar viewer-to-unit eligibility remains separate. See [current distance contract](../../specs/nameplate-style.md). Independent verification fresh-runs those authored controls on a replicated enemy NPC, including live health visibility, retained name, NPC label restoration, unchanged fill tint, and independent CVar eligibility (`/tmp/claude/verify-native-nameplate-options.md`). A pure test covers exact player cyan and NPC yellow labels, but live player-label rendering remains unproven: player-vs-player attacks are rejected, friendly-player plates default off, and no authored control enables them (`/tmp/claude/nameplate-player-*.log`).
 - Automation: `nameplate_state()` lists shown plates (alpha, occluded, anchor, rects); `nameplate_rules(id)` returns the rule inputs for any unit.
 
@@ -96,7 +96,16 @@ Cast bars and elite/quest markers come after the base system validates.
 - [`../../../game-server/crates/server/src/cast_presentation.rs`](../../../../game-server/crates/server/src/cast_presentation.rs) — authoritative player cast presentation lifecycle
 
 - [`godot/core/src/rendering/ui/nameplate_visibility_data.rs`](../../../godot/core/src/rendering/ui/nameplate_visibility_data.rs) — Retail CVar visibility and occluded-alpha rules
-- [`godot/rust/src/nameplates.rs`](../../../godot/rust/src/nameplates.rs) — Godot plates, occlusion ray and automation
+- [`godot/rust/src/nameplates.rs`](../../../godot/rust/src/nameplates.rs) — Godot plates, model-anchor resolution, occlusion ray and automation
+- [`godot/rust/src/world_models.rs`](../../../godot/rust/src/world_models.rs) — scaled NPC visual root and DB2 model-top point
+- [`godot/core/src/game/creatures/creature_display_cache.rs`](../../../godot/core/src/game/creatures/creature_display_cache.rs) — DB2 `GeoBox_5` cache import and rebuild
+- [`godot/core/src/game/creatures/creature_display_data.rs`](../../../godot/core/src/game/creatures/creature_display_data.rs) — cached display anchor data
+- [`godot/rust/src/assets/mod.rs`](../../../godot/rust/src/assets/mod.rs) — WoW model-space to Godot-axis adapter
+- `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/Blizzard_NamePlates/Blizzard_NamePlates.lua` — Retail frame-size call sites
+- `/home/osso/Projects/wow-retail-decompile/work/decomp/70707-Forever/src/api/C_NamePlate/C_NamePlate-G001.cpp:892-1025` — saved Forever `SetNamePlateSize` reconstruction
+- [spell-visual height source](../systems/spell-visuals.md#unit-attached-model-scale-2026-11-13) — `CreatureModelData.GeoBox` height fields
+- [`godot/tests/nameplate_anchor.gd`](../../../godot/tests/nameplate_anchor.gd) — small, medium, large and late-loaded anchor behavior
+- [`scripts/test_creature_display_anchor_coverage.py`](../../../scripts/test_creature_display_anchor_coverage.py) — world-spawn cache coverage and the exact Wrath display gap set
 
 ## See Also
 

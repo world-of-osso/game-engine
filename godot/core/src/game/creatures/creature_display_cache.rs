@@ -15,6 +15,7 @@ struct CreatureModelData {
     fdid: u32,
     scale_milli: u32,
     uses_display_geosets: bool,
+    model_top_z_milli: i32,
 }
 
 struct ModelDataColumns {
@@ -22,6 +23,7 @@ struct ModelDataColumns {
     fdid: usize,
     scale: Option<usize>,
     geosets: usize,
+    top_z: usize,
 }
 
 struct DisplayInfoColumns {
@@ -107,9 +109,9 @@ fn cache_is_fresh(
         }
         Err(err) => return Err(format!("prepare source_files query: {err}")),
     };
-    // A cache with the old three-slot schema must be rebuilt even at unchanged mtimes.
+    // A cache without current display fields must rebuild even at unchanged source mtimes.
     if conn
-        .prepare("SELECT d.skin_fdid_3, d.source_product, d.pet_instance_scale_milli, d.uses_display_geosets, d.model_alpha, p.skin_fdid_3 FROM creature_displays d, preferred_skins p LIMIT 0")
+        .prepare("SELECT d.skin_fdid_3, d.source_product, d.pet_instance_scale_milli, d.uses_display_geosets, d.model_alpha, d.model_top_z_milli, p.skin_fdid_3 FROM creature_displays d, preferred_skins p LIMIT 0")
         .is_err()
     {
         return Ok(false);
@@ -195,7 +197,8 @@ fn init_cache_schema(conn: &Connection) -> Result<(), String> {
              pet_instance_scale_milli INTEGER NOT NULL,
              uses_display_geosets INTEGER NOT NULL,
              model_alpha INTEGER NOT NULL CHECK(model_alpha BETWEEN 0 AND 255),
-             source_product TEXT NOT NULL CHECK(source_product IN ('wow', 'wow_classic_beta'))
+             source_product TEXT NOT NULL CHECK(source_product IN ('wow', 'wow_classic_beta')),
+             model_top_z_milli INTEGER NOT NULL
          );
          CREATE INDEX idx_creature_displays_model_fdid
              ON creature_displays(model_fdid);
@@ -274,8 +277,8 @@ fn read_display_columns(
 fn prepare_display_insert(conn: &Connection) -> Result<rusqlite::Statement<'_>, String> {
     conn.prepare(
         "INSERT OR IGNORE INTO creature_displays
-         (display_id, model_fdid, skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3, scale_milli, source_product, pet_instance_scale_milli, uses_display_geosets, model_alpha)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+         (display_id, model_fdid, skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3, scale_milli, source_product, pet_instance_scale_milli, uses_display_geosets, model_alpha, model_top_z_milli)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
     )
     .map_err(|err| format!("prepare creature_displays insert: {err}"))
 }
@@ -306,6 +309,7 @@ fn insert_display_row(
             entry.pet_instance_scale_milli,
             entry.uses_display_geosets,
             entry.model_alpha,
+            entry.model_top_z_milli,
         ))
         .map_err(|err| format!("insert creature display row {display_id}: {err}"))?;
     Ok(())
@@ -327,6 +331,7 @@ fn parse_model_data(
         fdid: header_index(&headers, "FileDataID", path)?,
         scale: Some(header_index(&headers, "ModelScale", path)?),
         geosets: header_index(&headers, "CreatureGeosetDataID", path)?,
+        top_z: header_index(&headers, "GeoBox_5", path)?,
     };
 
     let mut line = String::new();
@@ -362,6 +367,8 @@ fn insert_model_entry(
     let id = crate::csv_util::parse_field::<u32>(&cols, columns.id)?;
     let fdid = crate::csv_util::parse_field::<u32>(&cols, columns.fdid)?;
     let geoset_data_id = crate::csv_util::parse_field::<u32>(&cols, columns.geosets)?;
+    let model_top_z_milli = parse_model_top_z_milli(&cols, columns.top_z)
+        .map_err(|error| format!("CreatureModelData model {id} GeoBox_5: {error}"))?;
     let scale = columns
         .scale
         .and_then(|index| cols.get(index))
@@ -378,6 +385,7 @@ fn insert_model_entry(
             fdid,
             scale_milli,
             uses_display_geosets: geoset_data_id != 0,
+            model_top_z_milli,
         },
     );
     Ok(())
@@ -431,9 +439,20 @@ fn parse_display_entry(
             uses_display_geosets: model.uses_display_geosets,
             skin_fdids,
             scale_milli: combine_scale_milli(display_scale_milli, model.scale_milli),
+            model_top_z_milli: model.model_top_z_milli,
             pet_instance_scale_milli,
         },
     )))
+}
+
+fn parse_model_top_z_milli(cols: &[String], index: usize) -> Result<i32, String> {
+    let z = crate::csv_util::parse_field::<f64>(cols, index)?;
+    let milli = (z * 1000.0).round();
+    if !z.is_finite() || !milli.is_finite() || !(i32::MIN as f64..=i32::MAX as f64).contains(&milli)
+    {
+        return Err(format!("invalid CreatureModelData.GeoBox_5 model top {z}"));
+    }
+    Ok(milli as i32)
 }
 
 fn parse_scale_milli(value: Option<&str>) -> Result<u32, String> {
@@ -482,7 +501,7 @@ mod tests {
             "ID,ModelID,CreatureModelScale,PetInstanceScale,CreatureModelAlpha,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3\n60051,141,1.2,1,175,4559680,0,0,0\n42,141,1,1,255,0,0,0,0\n43,141,1,1,0,0,0,0,0\n").unwrap();
         std::fs::write(
             csv.join("CreatureModelData.csv"),
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n141,4559662,1,768\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n141,4559662,1,768,2.5\n",
         )
         .unwrap();
         let path = import_creature_display_cache(&dir).unwrap();
@@ -496,12 +515,29 @@ mod tests {
         };
         let conn = Connection::open(&path).unwrap();
         assert_eq!(read_alphas(&conn), [255, 0, 175]);
+        let top = crate::creature_display_data::query_display(&conn, 42)
+            .unwrap()
+            .unwrap()
+            .model_top_z_milli;
+        assert_eq!(top, 2500);
         conn.execute("ALTER TABLE creature_displays DROP COLUMN model_alpha", [])
             .unwrap();
+        conn.execute(
+            "ALTER TABLE creature_displays DROP COLUMN model_top_z_milli",
+            [],
+        )
+        .unwrap();
         drop(conn);
         import_creature_display_cache(&dir).unwrap();
         let conn = open_read_only(&path).unwrap();
         assert_eq!(read_alphas(&conn), [255, 0, 175]);
+        assert_eq!(
+            crate::creature_display_data::query_display(&conn, 42)
+                .unwrap()
+                .unwrap()
+                .model_top_z_milli,
+            2500
+        );
         drop(conn);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -526,7 +562,7 @@ mod tests {
             )).unwrap();
             std::fs::write(
                 csv.join("CreatureModelData.csv"),
-                "ID,FileDataID,ModelScale,CreatureGeosetDataID\n141,4559662,1,768\n",
+                "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n141,4559662,1,768,2.5\n",
             )
             .unwrap();
             let error = import_creature_display_cache(&dir).unwrap_err();
@@ -544,7 +580,7 @@ mod tests {
             "ID,ModelID,CreatureModelScale,PetInstanceScale,CreatureModelAlpha,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3\n1105,10253,1,1,255,0,0,0,0\n4213,7369,1.2,1,255,0,0,0,0\n").unwrap();
         std::fs::write(
             csv.join("CreatureModelData.csv"),
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n10253,1661349,1,343\n7369,974343,1,0\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n10253,1661349,1,343,2.5\n7369,974343,1,0,2.5\n",
         )
         .unwrap();
         let path = import_creature_display_cache(&dir).unwrap();
@@ -585,7 +621,7 @@ mod tests {
         std::fs::write(
             dir.join(crate::player_model_data::RETAIL_DB2_DIR)
                 .join("CreatureModelData.csv"),
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n7,1100485,2,0\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n7,1100485,2,0,2.5\n",
         )
         .unwrap();
         let path = import_creature_display_cache(&dir).unwrap();
@@ -626,7 +662,7 @@ mod tests {
         std::fs::write(
             dir.join(crate::player_model_data::RETAIL_DB2_DIR)
                 .join("CreatureModelData.csv"),
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n2780,4236958,1,0\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n2780,4236958,1,0,2.5\n",
         )
         .unwrap();
         let path = import_creature_display_cache(&dir).unwrap();
@@ -679,7 +715,7 @@ mod tests {
         std::fs::write(
             dir.join(crate::player_model_data::RETAIL_DB2_DIR)
                 .join("CreatureModelData.csv"),
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n7,9001,1,0\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n7,9001,1,0,2.5\n",
         )
         .unwrap();
         let cache = import_creature_display_cache(&dir).unwrap();
@@ -714,7 +750,7 @@ mod tests {
         std::fs::write(
             dir.join(crate::player_model_data::RETAIL_DB2_DIR)
                 .join("CreatureModelData.csv"),
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n1,1011653,1.25,0\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n1,1011653,1.25,0,2.5\n",
         )
         .unwrap();
         std::fs::write(
@@ -724,7 +760,7 @@ mod tests {
         .unwrap();
         std::fs::write(
             forever.join("CreatureModelData.csv"),
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n1,7478494,1,0\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n1,7478494,1,0,2.5\n",
         )
         .unwrap();
         let cache = import_creature_display_cache(&dir).unwrap();
@@ -796,7 +832,7 @@ mod tests {
         .unwrap();
         std::fs::write(
             &model_path,
-            "ID,FileDataID,ModelScale,CreatureGeosetDataID\n7,9001,1.25,0\n",
+            "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_5\n7,9001,1.25,0,2.5\n",
         )
         .unwrap();
 
@@ -820,6 +856,7 @@ mod tests {
                 uses_display_geosets: false,
                 skin_fdids: [11, 12, 0, 0],
                 scale_milli: 1250,
+                model_top_z_milli: 2500,
                 pet_instance_scale_milli: 1000,
             }
         );
@@ -892,5 +929,10 @@ mod db2_canonical_tests {
             )
             .unwrap();
         assert_eq!(expected, 1112735);
+        let golem = crate::creature_display_data::query_display(&conn, 367)
+            .unwrap()
+            .unwrap();
+        assert_eq!(golem.model_fdid, 1934028);
+        assert_eq!(golem.model_top_z_milli, 3627);
     }
 }
