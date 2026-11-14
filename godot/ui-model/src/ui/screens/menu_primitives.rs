@@ -342,11 +342,12 @@ pub fn menu_element(
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuRowIcon {
     pub name: String,
+    /// `(texture FDID, [left, right, top, bottom])`; `None` leaves the reserved slot blank.
     pub texture: Option<(u32, [f32; 4])>,
 }
 
 /// `UnitPopupSharedButtonMixins.lua:2440–2452` anchors a 16px texture RIGHT and the label's
-/// right edge to its left; None keeps that slot but clears its texture. Nest art in the button.
+/// right edge to its left; None keeps the slot blank. Nest art in the button.
 pub fn menu_element_with_right_icon(
     item: ContextMenuItem<'_>,
     enabled: bool,
