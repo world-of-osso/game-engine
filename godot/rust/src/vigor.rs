@@ -66,7 +66,7 @@ impl crate::GameClient {
         self.extract_art(&VIGOR_ART_FDIDS);
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("VigorBarUI");
-        ui.set_layer(2);
+        ui.bind_mut().set_canvas_layer_base(2);
         self.base_mut().add_child(&ui);
         let shown = ui.bind_mut().show_vigor_bar(state);
         if let Err(error) = shown {

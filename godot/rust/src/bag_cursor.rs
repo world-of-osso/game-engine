@@ -547,7 +547,7 @@ impl GameClient {
     fn mount_bag_cursor(&mut self, view: CursorView, scale: f32) -> Result<(), String> {
         let mut ui = RegistryUi::new_alloc();
         ui.set_name(CURSOR_UI);
-        ui.set_layer(CURSOR_LAYER);
+        ui.bind_mut().set_canvas_layer_base(CURSOR_LAYER);
         self.base_mut().add_child(&ui);
         let shown = {
             let mut host = ui.bind_mut();

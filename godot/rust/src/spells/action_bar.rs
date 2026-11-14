@@ -298,7 +298,7 @@ impl GameClient {
         self.extract_art(&ACTION_BAR_ART_FDIDS);
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("MainActionBarUI");
-        ui.set_layer(2);
+        ui.bind_mut().set_canvas_layer_base(2);
         self.base_mut().add_child(&ui);
         let shown = ui.bind_mut().show_main_action_bar(state.clone());
         if let Err(error) = shown {

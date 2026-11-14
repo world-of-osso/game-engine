@@ -136,7 +136,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("PetBattleUI");
-        ui.set_layer(7);
+        ui.bind_mut().set_canvas_layer_base(7);
         self.base_mut().add_child(&ui);
         let result = {
             let mut host = ui.bind_mut();

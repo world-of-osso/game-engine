@@ -587,7 +587,7 @@ impl GameClient {
         if self.spells.cooldowns.ui.is_none() {
             let mut ui = RegistryUi::new_alloc();
             ui.set_name("CooldownViewerUI");
-            ui.set_layer(2);
+            ui.bind_mut().set_canvas_layer_base(2);
             self.base_mut().add_child(&ui);
             let shown = ui.bind_mut().show_cooldown_viewer(view.clone());
             if let Err(error) = shown {
@@ -602,7 +602,8 @@ impl GameClient {
             .ui
             .as_mut()
             .expect("viewer mounted above");
-        ui.set_layer(if view.settings.open { 11 } else { 2 });
+        ui.bind_mut()
+            .set_canvas_layer_base(if view.settings.open { 11 } else { 2 });
         let mut host = ui.bind_mut();
         host.set_state(view.clone())?;
         for icon in view.categories.iter().take(3).flatten() {

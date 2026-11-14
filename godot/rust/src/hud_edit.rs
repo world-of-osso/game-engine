@@ -56,7 +56,7 @@ impl GameClient {
         self.hud_editor.status.clear();
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("HudEditUI");
-        ui.set_layer(100);
+        ui.bind_mut().set_canvas_layer_base(100);
         self.base_mut().add_child(&ui);
         ui.bind_mut().set_ui_scale(self.effective_ui_scale())?;
         let initialized = ui.bind_mut().show_hud_edit();

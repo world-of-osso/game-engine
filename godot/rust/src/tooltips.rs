@@ -215,7 +215,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name(TOOLTIP_UI);
-        ui.set_layer(TOOLTIP_LAYER);
+        ui.bind_mut().set_canvas_layer_base(TOOLTIP_LAYER);
         self.base_mut().add_child(&ui);
         let shown = {
             let mut host = ui.bind_mut();

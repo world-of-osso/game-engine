@@ -556,7 +556,7 @@ impl GameClient {
         } else {
             let mut ui =
                 self.attach_group_ui("StaticPopupUI", |ui| ui.show_static_popups(popups))?;
-            ui.set_layer(POPUP_LAYER);
+            ui.bind_mut().set_canvas_layer_base(POPUP_LAYER);
             self.group_frames.popups_ui = Some(ui);
         }
         // StaticPopup.lua:582,880: Dialog strata and Raise on show.

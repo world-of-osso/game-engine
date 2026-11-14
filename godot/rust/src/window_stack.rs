@@ -231,8 +231,7 @@ impl GameClient {
             // (probe: hover stays on the old top canvas after move_child alone).
             // Retire when moving a CanvasLayer re-sorts GUI roots itself.
             let mut ui = ui.clone();
-            let layer = ui.get_layer();
-            ui.set_layer(layer);
+            ui.bind_mut().refresh_canvas_layer_order();
         }
         Ok(())
     }
