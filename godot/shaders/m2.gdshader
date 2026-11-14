@@ -289,10 +289,14 @@ void fragment() {
 		}
 		case 36: diffuse *= tex2.rgb; discard_alpha = tex.a * tex2.a; can_discard = true; break; // Mod_Mod_Depth
 		case PROJECTED_THREE_TEXTURE_PIXEL_SHADER: { // Projected_Unlit_Three_Texture
-			// Payload permutations differ; do not discard until the live permutation is known.
+			// AT-DRAW-4 verifies Consecration batch 0 (flags 132, blend 7) selects
+			// bundle 2977230 entry 2 on the feature-level-11+ route; that program has no discard.
+			// Keep this production path free of a three-alpha cutoff. DnD selection and the
+			// colour/fog/volume equation remain diagnostic.
 			vec4 product = tex * tex2 * tex3;
 			diffuse = mesh.rgb * product.rgb;
 			discard_alpha = product.a;
+			can_discard = false;
 			break;
 		}
 		default: break; // Combiners_Opaque

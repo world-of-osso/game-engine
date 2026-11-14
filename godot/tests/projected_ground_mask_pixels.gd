@@ -8,6 +8,7 @@ const ADDRESS_BORDER := 0b100
 const ADDRESS_BITS_PER_SLOT := 3
 # Selects a visible mask texel for the fixture; the shader does not discard at this threshold.
 const MASK_SAMPLE_MIN_ALPHA := 32.0 / 255.0
+const ENTRY2_LOW_ALPHA_TEXEL := 125.0 / 255.0
 const CORNER_UVS := [Vector2(0.02, 0.02), Vector2(0.98, 0.02), Vector2(0.02, 0.98), Vector2(0.98, 0.98)]
 const CASES := [
 	{"name": "consecration", "fdid": 1248077, "node": 0, "mask": 1248079},
@@ -212,8 +213,45 @@ func run_case(case: Dictionary) -> bool:
 			model.queue_free()
 			return false
 	print("PASS: %s actual slot-2 mask keeps interior/rim, rejects corners, and has measurable coverage" % case.name)
+	if case.fdid == 1248077 and case.node == 0:
+		if not await assert_consecration_entry2_retains_low_alpha(case, target, material):
+			model.queue_free()
+			return false
 	model.queue_free()
 	await process_frame
+	return true
+
+func assert_consecration_entry2_retains_low_alpha(case: Dictionary, target: MeshInstance3D, material: ShaderMaterial) -> bool:
+	if not material.get_shader_parameter("projected_ground_batch") or int(material.get_shader_parameter("gx_blend")) != 13:
+		fail("AT-DRAW-4 Consecration fixture is not using the projected blend-7 path")
+		return false
+	var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	image.fill(Color(1.0, 1.0, 1.0, ENTRY2_LOW_ALPHA_TEXEL))
+	var texture := ImageTexture.create_from_image(image)
+	for slot in ["base_texture", "second_texture", "third_texture"]:
+		material.set_shader_parameter(slot, texture)
+	material.set_shader_parameter("texture_count", 3)
+	material.set_shader_parameter("texture_address", 0x6DB)
+	material.set_shader_parameter("texture_weights", Vector3.ONE)
+	material.set_shader_parameter("mesh_color", Vector3.ONE)
+	material.set_shader_parameter("transparency", 1.0)
+	material.set_shader_parameter("render_flags", 3)
+	material.set_shader_parameter("gx_blend", 13)
+	var rendered := await render_frame(case)
+	if rendered == null:
+		return false
+	var background := rendered.get_pixel(0, 0)
+	var actual := image_pixel_at_uv(target, rendered, Vector2(0.5, 0.5))
+	var product_alpha := ENTRY2_LOW_ALPHA_TEXEL * ENTRY2_LOW_ALPHA_TEXEL * ENTRY2_LOW_ALPHA_TEXEL
+	if product_alpha >= 0.125 or color_difference(actual, background) < 0.08:
+		fail("AT-DRAW-4 entry-2 path discarded or hid low-alpha product %.4f at UV center: %s" % [product_alpha, actual])
+		return false
+	print("PASS: AT-DRAW-4 Consecration entry-2 path retains low-alpha product %.4f" % product_alpha)
+	if not evidence.is_empty():
+		var save_error := rendered.save_png(evidence.path_join("consecration-entry2-low-alpha.png"))
+		if save_error != OK:
+			fail("cannot save AT-DRAW-4 low-alpha evidence: %s" % error_string(save_error))
+			return false
 	return true
 
 func render_frame(case: Dictionary) -> Image:
