@@ -10,9 +10,7 @@ use crate::csv_util::{header_index, parse_csv_line_trimmed as parse_csv_line};
 use crate::sqlite_util::is_missing_table_error;
 
 fn cache_path(data_dir: &Path) -> PathBuf {
-    data_dir
-        .join("cache")
-        .join(char_texture_query_data::char_texture_cache_file())
+    crate::cache_paths::cache_file(data_dir, char_texture_query_data::char_texture_cache_file())
 }
 
 fn source_paths(data_dir: &Path) -> [PathBuf; 4] {

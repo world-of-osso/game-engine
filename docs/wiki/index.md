@@ -349,7 +349,7 @@
 
 - [Shared Retail menu primitives](systems/menu-primitives.md) — source dropdown/filter/reset/menu elements and measured NavBar; native [menu-order](systems/menu-primitives.md#native-menu-order-2026-10-18) and [RaidTarget row-art](systems/menu-primitives.md#raidtarget-row-art-and-child-strata-2026-11-13) proof.
 
-- [Native follower dungeon Group Finder](systems/follower-dungeons.md) — VERIFIED server-sent inclusive bounds lock out-of-range Forever rows with Retail GlobalStrings and block queueing; server-authoritative level eligibility and localized refusals; VERIFIED private level-10 Ruby queue naturally selected Warlock spec266 and kept four followers for 271.258 s. Evidence is linked from the page.
+- [Native follower dungeon Group Finder](systems/follower-dungeons.md) — VERIFIED server-sent inclusive bounds lock out-of-range Forever rows with Retail GlobalStrings and block queueing; server-authoritative level eligibility and localized refusals; VERIFIED private level-10 Ruby queues and a post-grace reconnect that retained the five-member match. Current queue used client IPC, not UI automation.
 
 - [Source-private summons](systems/toy-box.md#source-private-summon-proof-2026-10-12) — real two-peer owner-only UDP repair/public control and both-skin owner sign model/scale/natural expiry; census337 unchanged.
 
@@ -388,7 +388,7 @@
 - [Crafting UI](systems/crafting-ui.md) — both-skin private knowledge spending and cross-character Public/Guild/Personal order/cast/result/commission-mail proof; Retail source art, full committed-rank configurations and owned-GUID server refusal plus native disabled recraft.
 - [Retail achievement categories and filters](systems/dungeon-achievements.md#retail-categories-and-filters--verified-2026-10-11) — requested14 player roots, real DB2 children, separate Guild/Statistics trees, native completion dropdown and both-skin private5899 proof; Guild progress authority remains unavailable.
 
-- [Whole-world NPC appearance coverage](investigations/npc-appearance-coverage.md) — source census, strict world-root imports, ordinary geoset/source-asset recovery, selected server scale and private both-skin named-actor proof; canonical cache publication remains lead-owned.
+- [Whole-world NPC appearance coverage](investigations/npc-appearance-coverage.md) — source census, ordinary geoset/source-asset recovery and named-actor proof; VERIFIED: all 27 form displays are covered, and a private Ruby Life Pools Balance102 run now renders display115607 after the authored-zero-alpha fix; native rendering for the other 26 forms remains unverified.
 
 - [AchievementFrame art](systems/dungeon-achievements.md#achievementframe-art-pass--2026-10-11) — Mainline frame/templates, native category/row scrolling and label-only drafts; both-skin14-stage private proof and XML comparison cards.
 - [Talent-tree third pass](systems/talents.md#third-pass-rendering-and-live-hero-selection--verified2026-10-11) — authored spec backgrounds, real availability/gates/arrows, octagon choices, UIParent hero selection/swap, Forever art and coordinated PvP footer; private three-class both-skin native proof.
@@ -577,7 +577,7 @@ WoW file format specifications as used by the engine.
 
 - [m2-format](formats/m2-format.md) — MD21 chunks, bones, animations, geosets, skin files, 156-byte modern light records, first-key authored camera snapshots, particles, texture types, retail batch shaders, texture transforms and wrap flags
 - [adt-format](formats/adt-format.md) — Split files, MCNK MCVT row/column axes and center-fan topology, texture layers, MDDF/MODF placement
-- [blp-format](formats/blp-format.md) — BLP textures, DXT1/DXT5, BGRA palette normalization, image-blp crate, compositing helpers
+- [blp-format](formats/blp-format.md) — BLP textures, DXT1/DXT5, authored zero-alpha preservation, BGRA palette normalization, image-blp crate, compositing helpers
 - [casc-format](formats/casc-format.md) — Content-addressable storage, FDID lookup chain, archives, TACT encryption
 - [wmo-format](formats/wmo-format.md) — World Map Objects, root + group files, GFID/MODI chunks, corrected local-to-world placement basis, doodad-set rule, MODF 0x80 MWDS sets and MDDI
 - [db2-format](formats/db2-format.md) — DB2 tables, WoWDBDefs schemas, key tables, local-only authored NPC appearance importer; [header-order failures and signed geoset gaps](formats/db2-format.md#installed-csv-column-order-and-signed-selections).
@@ -604,7 +604,7 @@ Architecture decisions and feature designs.
 - [Native compile speed](investigations/native-compile-speed.md) — cross-slot KTX cache, host-profile unification, actual linker/job defaults, registry-cache experiment and unmet every-slot seconds target.
 
 - [Rare vignettes and classification](investigations/rare-vignettes-and-classification.md) — server-side vignette assignment versus rank, wrong name joins, local CASC limits, VERIFIED: suffix-only Forever target classification, Modern portrait anchors and dead-target dragon pixel proof; Brack fixture-centre diagnosis and captured rare targets.
-- [M2 product shadowing](investigations/m2-product-shadowing.md) — source-qualified runtime wiring, frozen actual-build provenance and native extracted-only acceptance4/4 with CASC tripwire0; VERIFIED 2026-11-11: the lead-published third GameObject receipt fragment covers M2s 166432 and 1697838, and the final map-1860 run passed with zero receipt errors and zero CASC diagnostics.
+- [M2 product shadowing](investigations/m2-product-shadowing.md) — source-qualified runtime wiring, frozen actual-build provenance and native extracted-only acceptance4/4 with CASC tripwire0; VERIFIED 2026-11-11: final map-1860 run passed with zero receipt errors; VERIFIED 2026-11-14: stale SFID/TXID and template model-cache misses have regressions; Balance102 display115607 attached in Ruby Life Pools, with full screenshot and 3× crop.
 
 
 - [cage-capture-resolution](investigations/cage-capture-resolution.md) — headless output constrained 1920×1080 requests to 1280×720; capture-only output override, six inspected spellbook pages, and missing specialization assets.
@@ -612,7 +612,7 @@ Architecture decisions and feature designs.
 - [desktop-disk-exhaustion](investigations/desktop-disk-exhaustion.md) — October 6 observed Windows/WSL exhaustion, completed cache pruning and offline VHD compaction; crash causality and sustained GC behavior unproven.
 
 - [Stormwind loading](investigations/stormwind-loading.md) — Spatial entry gate, rendered per-phase instrumentation and loading-only resource slices; retained distant streaming; reconnect/transfer fixtures wait for settled character-select UI.
-- [Follower combat FPS](investigations/follower-combat-fps.md) — VERIFIED: Ruby Life Pools combat performance; timed-aura frame resync and lower-level camera bugs are fixed; particle-quad zero-fill is removed and unchanged-frustum emitter admission has an exact field test. UNVERIFIED: the frustum-cache FPS effect awaits its low-load A/B.
+- [Follower combat FPS](investigations/follower-combat-fps.md) — VERIFIED: Ruby client frame-cost fixes and a private server `cycles:u` profile where the healer-query row rounds from +3.49 percentage points to +0.00 after the change; no stable server tick-cost reduction is established. UNVERIFIED: the frustum-cache FPS effect awaits its low-load A/B.
 - [Stormwind loading](investigations/stormwind-loading.md) — Spatial entry gate, rendered per-phase instrumentation and loading-only resource slices; retained distant streaming.
 
 - [character-preview-double-free](investigations/character-preview-double-free.md) — exact `gd.rs:911` teardown reproduction, preview-before-UI ownership fix, and process/reconnect free-site audit.

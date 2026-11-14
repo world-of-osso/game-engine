@@ -26,6 +26,12 @@ VERIFIED (private server log, UDP5996): after three normal queues without a Warl
 
 VERIFIED (server startup log): Fury spec72 was excluded once at level10 because the Journal source pool had no ItemSpec72-eligible one-handed pair. See the server [follower-data investigation](../../../../game-server-s1/docs/wiki/investigations/follower-data.md#level-10-warlock-native-pet-selection--2026-11-12) for the source and targeted-test evidence.
 
+## Form display and post-grace reconnect — 2026-11-13
+
+VERIFIED, PRIVATE QUEUE: level-10 Zandalari Paladin `FormcovTest` sent a real follower queue request through client IPC and received Ruby Life Pools difficulty205 with roles Damage/Tank/Healer/Damage/Damage for `FormcovTest` and `Follower1`–`Follower4`. UI automation did not click the hidden `LFDMicroButton`; this is queue-admission proof, not UI-click proof.
+
+VERIFIED, POST-GRACE RECONNECT: the client remained disconnected for the five-minute absent-party profile. A fresh client authenticated and `lfg status` still returned `match_found` for Ruby Life Pools with the same five member names and roles; no new queue was submitted. The native client log also records display115607 attached after reconnect. Server tests cover retained follower suspension, expiry, leave cleanup and resume after logout grace. Detailed model/cache evidence is in the [appearance investigation](../investigations/npc-appearance-coverage.md); sampled server CPU attribution is in [follower combat FPS](../investigations/follower-combat-fps.md).
+
 ## Native frames
 
 `follower_dungeons_component.rs` constructs source role icons/checks, follower type dropdown, description,20px checkbox list, MinimalScrollBar and Find Group button. `RegistryUi` supplies actual input, skin resolution and existing HUD parent. `follower_dungeons.rs` hosts the screen, routes actions and catalog/state events, and retains the existing PvP tab. Raid Finder/Premade Groups are not implemented by this slice.
@@ -74,3 +80,5 @@ Initial private appearance snapshot lacked current `uses_display_geosets`; refre
 ## See Also
 
 - [[battlegrounds]] — retained PvP tab and queue behavior.
+- [[npc-appearance-coverage]] — form-display roots and private native attachment proof.
+- [[follower-combat-fps]] — client frame costs and server-side follower CPU attribution.

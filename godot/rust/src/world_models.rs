@@ -9,7 +9,7 @@ use std::{
 
 use game_engine_core::{
     asset_loader::{AssetLoader, Priority},
-    creature_display_data::{CreatureDisplay, query_display},
+    creature_display_data::{CreatureDisplay, query_display, query_display_for_form},
 };
 use godot::{
     classes::{MeshInstance3D, Node3D, ShaderMaterial},
@@ -24,8 +24,8 @@ use crate::{
         M2_ABOVE_CHARACTER_META, NAMEPLATE_ANCHOR_META,
         appearance::{NpcAppearances, PreparedNpc},
         creature::{
-            CachedModel, CreatureBuild, CreatureGear, CreatureModelParts, build_creature_model,
-            insert_decoded_textures, prepare_creature_model,
+            CachedModel, CreatureBuild, CreatureGear, CreatureModelParts, FormCustomizationKey,
+            build_creature_model, insert_decoded_textures, prepare_creature_model,
         },
         creature_template::{CreatureTemplate, TemplateSource},
         equipment::place_equipment,
@@ -92,6 +92,12 @@ pub(crate) enum UnitAppearance {
         display_id: u32,
         items: EquipmentAppearance,
     },
+    ShapeshiftForm {
+        display_id: u32,
+        race: u8,
+        class: u8,
+        items: EquipmentAppearance,
+    },
     Player(
         CharacterVisual,
         EquipmentAppearance,
@@ -103,6 +109,9 @@ impl UnitAppearance {
     pub fn describe_unit(&self, server_id: u64) -> String {
         match self {
             Self::Creature { display_id, .. } => format!("NPC {server_id} display {display_id}"),
+            Self::ShapeshiftForm {
+                display_id, race, ..
+            } => format!("Character {server_id} (race {race}) form display {display_id}"),
             Self::Player(player, _, _) => format!("Character {server_id} (race {})", player.race),
         }
     }
@@ -111,7 +120,7 @@ impl UnitAppearance {
     pub fn player_model(&self) -> Option<(u8, u8)> {
         match self {
             Self::Player(player, _, _) => Some((player.race, player.appearance.sex)),
-            Self::Creature { .. } => None,
+            Self::Creature { .. } | Self::ShapeshiftForm { .. } => None,
         }
     }
 }
@@ -138,6 +147,7 @@ enum VisualRequest {
         display_id: u32,
         items: EquipmentAppearance,
         sheath: SheathState,
+        form_customization: Option<FormCustomizationKey>,
     },
     Player(
         CharacterVisual,
@@ -153,6 +163,7 @@ pub(crate) enum VisualParts {
         /// The replicated virtual items the gear was resolved from (a template's key).
         items: EquipmentAppearance,
         display: CreatureDisplay,
+        form_customization: Option<FormCustomizationKey>,
         npc: Option<PreparedNpc>,
         gear: CreatureGear,
         model: CreatureModelParts,
@@ -285,7 +296,11 @@ impl VisualCatalogs {
             .map_err(Clone::clone)
     }
 
-    fn query_display(&self, display_id: u32) -> Result<CreatureDisplay, String> {
+    fn query_display(
+        &self,
+        display_id: u32,
+        form_customization: Option<FormCustomizationKey>,
+    ) -> Result<CreatureDisplay, String> {
         let path = &self.display_cache_path;
         let mut displays = self.displays.lock().expect("creature display catalog");
         if displays.is_none() {
@@ -294,7 +309,11 @@ impl VisualCatalogs {
             *displays = Some(connection);
         }
         let connection = displays.as_ref().expect("Catalog opened above");
-        query_display(connection, display_id)
+        let queried = match form_customization {
+            Some(form) => query_display_for_form(connection, display_id, form.race, form.class),
+            None => query_display(connection, display_id),
+        };
+        queried
             .map_err(|error| {
                 format!(
                     "Cannot query display {display_id} in {}: {error}",
@@ -315,7 +334,8 @@ impl VisualCatalogs {
                 display_id,
                 items,
                 sheath,
-            } => self.load_creature(display_id, &items, sheath),
+                form_customization,
+            } => self.load_creature(display_id, &items, sheath, form_customization),
             VisualRequest::Player(player, equipment, tabard) => {
                 // The main thread places an arrived visual's weapons from these rows.
                 self.gear()?;
@@ -334,8 +354,9 @@ impl VisualCatalogs {
         display_id: u32,
         items: &EquipmentAppearance,
         sheath: SheathState,
+        form_customization: Option<FormCustomizationKey>,
     ) -> Result<VisualParts, String> {
-        let display = self.query_display(display_id)?;
+        let display = self.query_display(display_id, form_customization)?;
         let armor = self.gear()?.display_armor(display_id)?;
         let mut appearances = self.appearances.lock().expect("NPC appearances");
         let npc = appearances.prepare(
@@ -379,6 +400,7 @@ impl VisualCatalogs {
             display_id,
             items: items.clone(),
             display,
+            form_customization,
             npc,
             gear,
             model,
@@ -498,6 +520,7 @@ impl WorldModels {
             display_id,
             &EquipmentAppearance::default(),
             SheathState::Unarmed,
+            None,
         )?;
         self.build_visual(parts, None)
     }
@@ -510,7 +533,9 @@ impl WorldModels {
         items: &EquipmentAppearance,
         sheath: SheathState,
     ) -> Result<Gd<Node3D>, String> {
-        let parts = self.catalogs.load_creature(display_id, items, sheath)?;
+        let parts = self
+            .catalogs
+            .load_creature(display_id, items, sheath, None)?;
         self.build_world_visual(parts, None, None)
     }
 
@@ -581,9 +606,27 @@ impl WorldModels {
     pub fn request(&mut self, appearance: &UnitAppearance, sheath: SheathState) -> u64 {
         let id = self.next_request;
         self.next_request += 1;
-        if let UnitAppearance::Creature { display_id, items } = appearance
-            && let Some(parts) = self.template_parts(*display_id, items, sheath)
-        {
+        let template_parts = match appearance {
+            UnitAppearance::Creature { display_id, items } => {
+                self.template_parts(*display_id, items, sheath, None)
+            }
+            UnitAppearance::ShapeshiftForm {
+                display_id,
+                race,
+                class,
+                items,
+            } => self.template_parts(
+                *display_id,
+                items,
+                sheath,
+                Some(FormCustomizationKey {
+                    race: *race,
+                    class: *class,
+                }),
+            ),
+            UnitAppearance::Player(..) => None,
+        };
+        if let Some(parts) = template_parts {
             self.template_hits.push((id, parts));
             return id;
         }
@@ -593,6 +636,24 @@ impl WorldModels {
                     display_id: *display_id,
                     items: items.clone(),
                     sheath,
+                    form_customization: None,
+                },
+                Priority::Later,
+            ),
+            UnitAppearance::ShapeshiftForm {
+                display_id,
+                race,
+                class,
+                items,
+            } => (
+                VisualRequest::Creature {
+                    display_id: *display_id,
+                    items: items.clone(),
+                    sheath,
+                    form_customization: Some(FormCustomizationKey {
+                        race: *race,
+                        class: *class,
+                    }),
                 },
                 Priority::Later,
             ),
@@ -630,11 +691,12 @@ impl WorldModels {
         display_id: u32,
         items: &EquipmentAppearance,
         sheath: SheathState,
+        form_customization: Option<FormCustomizationKey>,
     ) -> Option<VisualParts> {
         let templates = self.templates.borrow();
         let source = templates
             .iter()
-            .find(|template| template.made_for(display_id, items))?
+            .find(|template| template.made_for(display_id, items, form_customization))?
             .source();
         let placements = virtual_item_placements(
             self.visual_gear()
@@ -652,6 +714,7 @@ impl WorldModels {
             display_id,
             items: items.clone(),
             display: source.display,
+            form_customization,
             npc: None,
             gear,
             model: CreatureModelParts {
@@ -696,6 +759,7 @@ impl WorldModels {
         let VisualParts::Creature {
             display_id,
             items,
+            form_customization,
             gear,
             ..
         } = &parts
@@ -711,7 +775,7 @@ impl WorldModels {
             .templates
             .borrow_mut()
             .iter_mut()
-            .find(|template| template.matches(display_id, &gear))
+            .find(|template| template.matches(display_id, &gear, *form_customization))
         {
             let _span = crate::profile::span(|| "creature.template_instance".to_owned());
             template.add_key(items);
@@ -758,7 +822,10 @@ impl WorldModels {
     /// is built in parts (`start_build`) before it becomes the template.
     pub fn needs_build(&self, parts: &VisualParts) -> bool {
         let VisualParts::Creature {
-            display_id, gear, ..
+            display_id,
+            form_customization,
+            gear,
+            ..
         } = parts
         else {
             return false;
@@ -767,7 +834,7 @@ impl WorldModels {
             .templates
             .borrow()
             .iter()
-            .any(|template| template.matches(*display_id, gear))
+            .any(|template| template.matches(*display_id, gear, *form_customization))
     }
 
     /// Whether the creature visuals `a` and `b` instantiate one template.
@@ -775,14 +842,22 @@ impl WorldModels {
         match (a, b) {
             (
                 VisualParts::Creature {
-                    display_id, gear, ..
+                    display_id,
+                    form_customization,
+                    gear,
+                    ..
                 },
                 VisualParts::Creature {
                     display_id: other_id,
+                    form_customization: other_form_customization,
                     gear: other_gear,
                     ..
                 },
-            ) => display_id == other_id && CreatureTemplate::same_models(gear, other_gear),
+            ) => {
+                display_id == other_id
+                    && form_customization == other_form_customization
+                    && CreatureTemplate::same_models(gear, other_gear)
+            }
             _ => false,
         }
     }
@@ -916,6 +991,7 @@ fn template_source(parts: &VisualParts) -> Option<(TemplateSource, EquipmentAppe
         display_id,
         items,
         display,
+        form_customization,
         gear,
         model,
         ..
@@ -925,6 +1001,7 @@ fn template_source(parts: &VisualParts) -> Option<(TemplateSource, EquipmentAppe
     };
     let source = TemplateSource {
         display_id: *display_id,
+        form_customization: *form_customization,
         display: *display,
         model: Arc::clone(&model.model),
         gear: gear.clone(),

@@ -149,6 +149,7 @@ mod wmo_surface_data_tests;
 pub mod worker_shutdown;
 pub mod world_time;
 pub use asset::m2_batch_data;
+pub mod cache_paths;
 #[path = "cache_source_mtime.rs"]
 mod cache_source_mtime;
 #[path = "cache_sqlite.rs"]

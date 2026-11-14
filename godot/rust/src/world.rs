@@ -482,8 +482,10 @@ fn unit_appearance(snapshot: Unit, native_display: Option<u32>) -> Option<UnitAp
             .get::<ModelDisplay>()
             .filter(|model| model.display_id != 0 && Some(model.display_id) != native_display)
         {
-            return Some(UnitAppearance::Creature {
+            return Some(UnitAppearance::ShapeshiftForm {
                 display_id: model.display_id,
+                race: player.race,
+                class: player.class,
                 // Player armor and weapons belong to the native humanoid, not its form.
                 items: Default::default(),
             });
@@ -1073,9 +1075,11 @@ fn sync_unit_sheath(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModel
     }
     unit.sheath = Some(sheath);
     let placed = match appearance {
-        UnitAppearance::Creature { items, .. } => models
-            .virtual_item_placements(items, sheath)
-            .and_then(|placements| place_virtual_items(visual, &placements)),
+        UnitAppearance::Creature { items, .. } | UnitAppearance::ShapeshiftForm { items, .. } => {
+            models
+                .virtual_item_placements(items, sheath)
+                .and_then(|placements| place_virtual_items(visual, &placements))
+        }
         UnitAppearance::Player(_, equipment, _) => models
             .player_weapon_placements(equipment, sheath)
             .and_then(|placements| place_items(visual, &placements)),
@@ -2125,7 +2129,8 @@ impl WorldUnits {
     pub fn unit_display(&self, id: u64) -> Option<(Option<u32>, bool, Option<u16>)> {
         let unit = self.units.get(&id)?;
         let display_id = match unit.appearance {
-            Some(UnitAppearance::Creature { display_id, .. }) => Some(display_id),
+            Some(UnitAppearance::Creature { display_id, .. })
+            | Some(UnitAppearance::ShapeshiftForm { display_id, .. }) => Some(display_id),
             _ => None,
         };
         Some((display_id, unit.visual.is_some(), unit.animation))
@@ -2798,6 +2803,8 @@ mod tests {
         );
         replica.insert(follower_id, visual.clone());
         replica.insert(follower_id, equipment.clone());
+        let form_race = visual.race;
+        let form_class = visual.class;
         let native = 57899;
         replica.insert(follower_id, ModelDisplay { display_id: native });
         let expected = Some(UnitAppearance::Player(visual, equipment, None));
@@ -2812,8 +2819,10 @@ mod tests {
         replica.insert(follower_id, ModelDisplay { display_id: 115603 });
         assert_eq!(
             unit_appearance(replica.unit(follower_id).unwrap(), Some(native)),
-            Some(UnitAppearance::Creature {
+            Some(UnitAppearance::ShapeshiftForm {
                 display_id: 115603,
+                race: form_race,
+                class: form_class,
                 items: EquipmentAppearance::default()
             })
         );
@@ -2865,7 +2874,8 @@ mod tests {
             );
             let unit = replica.unit(PLAYER_ID).unwrap();
             let actual = match unit_appearance(unit, Some(native)).expect("player appearance") {
-                UnitAppearance::Creature { display_id, .. } => display_id,
+                UnitAppearance::Creature { display_id, .. }
+                | UnitAppearance::ShapeshiftForm { display_id, .. } => display_id,
                 UnitAppearance::Player(_, _, _) => native,
             };
             assert_eq!(actual, expected);

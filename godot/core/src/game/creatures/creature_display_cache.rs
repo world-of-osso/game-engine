@@ -35,25 +35,55 @@ struct DisplayInfoColumns {
     tex_var: [usize; 4],
 }
 
-/// Builds `<data_dir>/cache/creature_display.sqlite` (display rows and per-model preferred
-/// skins) from the pinned Retail DB2 export plus the Forever overlay, reusing it
-/// when its recorded sources are unchanged.
+struct FormCustomizationData {
+    model_by_display: HashMap<u32, u32>,
+    customization: crate::customization_data::CustomizationDb,
+    textures: crate::char_texture_data::CharTextureData,
+}
+
+/// Builds `<data_dir>/cache/creature_display.sqlite` from Retail display and form
+/// customization data plus the Forever overlay, reusing it when its sources are unchanged.
 pub fn import_creature_display_cache(data_dir: &Path) -> Result<PathBuf, String> {
     let retail = data_dir.join(crate::player_model_data::RETAIL_DB2_DIR);
     let di = retail.join("CreatureDisplayInfo.csv");
     let md = retail.join("CreatureModelData.csv");
-    if !di.exists() || !md.exists() {
-        return Err(format!(
-            "Creature display CSVs not found: {} / {}",
-            di.display(),
-            md.display()
-        ));
+    let spell_forms = retail.join("SpellShapeshiftForm.csv");
+    let chr_models = retail.join("ChrModel.csv");
+    for path in [&di, &md, &spell_forms, &chr_models] {
+        if !path.exists() {
+            return Err(format!(
+                "Creature display source not found: {}",
+                path.display()
+            ));
+        }
     }
+    let form_display_ids = read_form_display_ids(&spell_forms)?;
+    let model_by_display = read_form_model_ids(&chr_models, &form_display_ids)?;
+    let mut source_paths = vec![di.clone(), md.clone(), spell_forms, chr_models];
+    let form_customization = if form_display_ids.is_empty() {
+        None
+    } else {
+        let customization_cache = crate::customization_cache::import_customization_cache(data_dir)?;
+        let texture_cache = crate::char_texture_cache::import_char_texture_cache(data_dir)?;
+        let requirements = retail.join("ChrCustomizationReq.csv");
+        let required_choices = retail.join("ChrCustomizationReqChoice.csv");
+        let customization = crate::npc_appearance_assets::load_retail_customization_db(data_dir)?;
+        let textures = crate::npc_appearance_assets::load_retail_char_texture_data(data_dir)?;
+        source_paths.extend([
+            requirements,
+            required_choices,
+            customization_cache,
+            texture_cache,
+        ]);
+        Some(FormCustomizationData {
+            model_by_display,
+            customization,
+            textures,
+        })
+    };
 
     let cache_path = data_dir.join("cache/creature_display.sqlite");
-
     let forever = data_dir.join(crate::player_model_data::FOREVER_DB2_DIR);
-    let mut source_paths = vec![di.clone(), md.clone()];
     if forever.exists() {
         source_paths.extend([
             forever.join("CreatureDisplayInfo.csv"),
@@ -67,10 +97,48 @@ pub fn import_creature_display_cache(data_dir: &Path) -> Result<PathBuf, String>
             rebuild_cache(conn, &di, &md)?;
             import_forever_display_rows(conn, &forever, &di)?;
             build_preferred_skins(conn)?;
+            if let Some(form_customization) = &form_customization {
+                build_form_skin_variants(conn, &form_display_ids, form_customization)?;
+            }
             record_source_files(conn, data_dir, &source_paths)
         },
     )?;
     Ok(cache_path)
+}
+
+fn read_form_display_ids(path: &Path) -> Result<HashSet<u32>, String> {
+    let mut displays = HashSet::new();
+    crate::csv_util::read_numeric_rows(path, ["CreatureDisplayID"], |[display_id]| {
+        if display_id != 0 {
+            displays.insert(display_id as u32);
+        }
+    })?;
+    Ok(displays)
+}
+
+fn read_form_model_ids(
+    path: &Path,
+    form_display_ids: &HashSet<u32>,
+) -> Result<HashMap<u32, u32>, String> {
+    let mut models = HashMap::new();
+    let mut conflicting = None;
+    crate::csv_util::read_numeric_rows(path, ["ID", "DisplayID"], |[model_id, display_id]| {
+        let display_id = display_id as u32;
+        if form_display_ids.contains(&display_id) {
+            let model_id = model_id as u32;
+            if let Some(previous) = models.insert(display_id, model_id)
+                && previous != model_id
+            {
+                conflicting = Some((display_id, previous, model_id));
+            }
+        }
+    })?;
+    if let Some((display_id, first, second)) = conflicting {
+        return Err(format!(
+            "Retail ChrModel maps form display {display_id} to multiple models {first} and {second}"
+        ));
+    }
+    Ok(models)
 }
 
 fn import_forever_display_rows(
@@ -109,10 +177,13 @@ fn cache_is_fresh(
         }
         Err(err) => return Err(format!("prepare source_files query: {err}")),
     };
-    // A cache without current display fields must rebuild even at unchanged source mtimes.
+    // Rebuild old schemas before querying current display fields, form textures, or the fourth variation.
     if conn
         .prepare("SELECT d.skin_fdid_3, d.source_product, d.pet_instance_scale_milli, d.uses_display_geosets, d.model_alpha, d.model_top_z_milli, p.skin_fdid_3 FROM creature_displays d, preferred_skins p LIMIT 0")
         .is_err()
+        || conn
+            .prepare("SELECT skin_fdid_3 FROM form_skin_variants LIMIT 0")
+            .is_err()
     {
         return Ok(false);
     }
@@ -176,12 +247,131 @@ fn build_preferred_skins(conn: &Connection) -> Result<(), String> {
     .map_err(|err| format!("build preferred_skins: {err}"))
 }
 
+fn build_form_skin_variants(
+    conn: &Connection,
+    form_display_ids: &HashSet<u32>,
+    form_data: &FormCustomizationData,
+) -> Result<(), String> {
+    let races = form_data.customization.playable_races();
+    let class = 11_u8; // Retail druid shapeshift form choices.
+    let mut insert = conn
+        .prepare(
+            "INSERT INTO form_skin_variants
+             (display_id, race_id, class_id, skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )
+        .map_err(|err| format!("prepare form skin insert: {err}"))?;
+    for &display_id in form_display_ids {
+        let Some(display) = crate::creature_display_data::query_display(conn, display_id)
+            .map_err(|err| format!("query form display {display_id}: {err}"))?
+        else {
+            continue;
+        };
+        if display.skin_fdids.iter().any(|fdid| *fdid != 0) {
+            continue;
+        }
+        let Some(&model_id) = form_data.model_by_display.get(&display_id) else {
+            continue;
+        };
+        let layout_id = form_data
+            .customization
+            .layout_by_model
+            .get(&model_id)
+            .copied()
+            .ok_or_else(|| {
+                format!("form display {display_id} has no texture layout for model {model_id}")
+            })?;
+        for &race in &races {
+            let Some(materials) = form_data
+                .customization
+                .default_form_materials(model_id, race, class)?
+            else {
+                continue;
+            };
+            let skin_fdids = form_skin_fdids(
+                &form_data.textures,
+                display_id,
+                model_id,
+                race,
+                class,
+                layout_id,
+                &materials,
+            )?;
+            if skin_fdids == [0; 4] {
+                continue;
+            }
+            insert
+                .execute((
+                    display_id,
+                    race,
+                    class,
+                    skin_fdids[0],
+                    skin_fdids[1],
+                    skin_fdids[2],
+                    skin_fdids[3],
+                ))
+                .map_err(|err| {
+                    format!("insert form texture defaults for display {display_id}: {err}")
+                })?;
+        }
+    }
+    Ok(())
+}
+
+fn form_skin_fdids(
+    textures: &crate::char_texture_data::CharTextureData,
+    display_id: u32,
+    model_id: u32,
+    race: u8,
+    class: u8,
+    layout_id: u32,
+    materials: &[(u16, u32)],
+) -> Result<[u32; 4], String> {
+    let mut skin_fdids = [0; 4];
+    for &(target_id, fdid) in materials {
+        let texture_types: HashSet<_> = textures
+            .layers
+            .iter()
+            .filter(|layer| layer.layout_id == layout_id && layer.target_id == target_id)
+            .map(|layer| layer.texture_type)
+            .collect();
+        if texture_types.len() > 1 {
+            return Err(format!(
+                "form display {display_id} model {model_id} target {target_id} maps to multiple texture types"
+            ));
+        }
+        let Some(&texture_type) = texture_types.iter().next() else {
+            return Err(format!(
+                "form display {display_id} model {model_id} has no texture layer for target {target_id}"
+            ));
+        };
+        let Some(slot) = (match texture_type {
+            11 => Some(0),
+            12 => Some(1),
+            13 => Some(2),
+            5 => Some(3),
+            _ => None,
+        }) else {
+            continue;
+        };
+        if skin_fdids[slot] != 0 && skin_fdids[slot] != fdid {
+            return Err(format!(
+                "form display {display_id} model {model_id} race {race} class {class} has conflicting texture type {texture_type} FDIDs {} and {fdid}",
+                skin_fdids[slot]
+            ));
+        }
+        skin_fdids[slot] = fdid;
+    }
+    Ok(skin_fdids)
+}
+
 fn init_cache_schema(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         "BEGIN;
          DROP TABLE IF EXISTS source_files;
          DROP TABLE IF EXISTS creature_displays;
          DROP TABLE IF EXISTS preferred_skins;
+         DROP TABLE IF EXISTS form_skin_variants;
          CREATE TABLE source_files (
              path TEXT PRIMARY KEY,
              mtime INTEGER NOT NULL
@@ -208,6 +398,16 @@ fn init_cache_schema(conn: &Connection) -> Result<(), String> {
              skin_fdid_1 INTEGER NOT NULL,
              skin_fdid_2 INTEGER NOT NULL,
              skin_fdid_3 INTEGER NOT NULL
+         );
+         CREATE TABLE form_skin_variants (
+             display_id INTEGER NOT NULL,
+             race_id INTEGER NOT NULL,
+             class_id INTEGER NOT NULL,
+             skin_fdid_0 INTEGER NOT NULL,
+             skin_fdid_1 INTEGER NOT NULL,
+             skin_fdid_2 INTEGER NOT NULL,
+             skin_fdid_3 INTEGER NOT NULL,
+             PRIMARY KEY (display_id, race_id, class_id)
          );",
     )
     .map_err(|err| format!("init creature display cache: {err}"))
@@ -492,11 +692,22 @@ mod tests {
     use super::*;
     use crate::cache_sqlite::open_read_only;
 
+    fn write_empty_form_sources(data_dir: &std::path::Path) {
+        let retail = data_dir.join(crate::player_model_data::RETAIL_DB2_DIR);
+        std::fs::write(
+            retail.join("SpellShapeshiftForm.csv"),
+            "ID,CreatureDisplayID\n",
+        )
+        .unwrap();
+        std::fs::write(retail.join("ChrModel.csv"), "ID,DisplayID\n").unwrap();
+    }
+
     #[test]
     fn import_authored_alpha_and_rebuild_older_catalog() {
         let dir = std::env::temp_dir().join(format!("creature-alpha-{}", std::process::id()));
         let csv = dir.join(crate::player_model_data::RETAIL_DB2_DIR);
         std::fs::create_dir_all(&csv).unwrap();
+        write_empty_form_sources(&dir);
         std::fs::write(csv.join("CreatureDisplayInfo.csv"),
             "ID,ModelID,CreatureModelScale,PetInstanceScale,CreatureModelAlpha,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3\n60051,141,1.2,1,175,4559680,0,0,0\n42,141,1,1,255,0,0,0,0\n43,141,1,1,0,0,0,0,0\n").unwrap();
         std::fs::write(
@@ -554,6 +765,7 @@ mod tests {
             ));
             let csv = dir.join(crate::player_model_data::RETAIL_DB2_DIR);
             std::fs::create_dir_all(&csv).unwrap();
+            write_empty_form_sources(&dir);
             let (column, value) = alpha.map_or((String::new(), String::new()), |value| {
                 (",CreatureModelAlpha".to_owned(), format!(",{value}"))
             });
@@ -576,6 +788,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("creature-geoset-gate-{}", std::process::id()));
         let csv = dir.join(crate::player_model_data::RETAIL_DB2_DIR);
         std::fs::create_dir_all(&csv).unwrap();
+        write_empty_form_sources(&dir);
         std::fs::write(csv.join("CreatureDisplayInfo.csv"),
             "ID,ModelID,CreatureModelScale,PetInstanceScale,CreatureModelAlpha,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3\n1105,10253,1,1,255,0,0,0,0\n4213,7369,1.2,1,255,0,0,0,0\n").unwrap();
         std::fs::write(
@@ -616,6 +829,7 @@ mod tests {
     fn import_pet_instance_scale_preserves_world_scale_and_rebuilds_old_cache() {
         let dir = std::env::temp_dir().join(format!("creature-pet-scale-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(crate::player_model_data::RETAIL_DB2_DIR)).unwrap();
+        write_empty_form_sources(&dir);
         std::fs::write(dir.join(crate::player_model_data::RETAIL_DB2_DIR).join("CreatureDisplayInfo.csv"),
             "ID,ModelID,CreatureModelScale,PetInstanceScale,CreatureModelAlpha,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3\n62217,7,0.25,0.7,255,11,12,0,0\n328,7,1,1,255,11,12,0,0\n").unwrap();
         std::fs::write(
@@ -655,6 +869,7 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("creature-fourth-variation-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(crate::player_model_data::RETAIL_DB2_DIR)).unwrap();
+        write_empty_form_sources(&dir);
         std::fs::write(
             dir.join(crate::player_model_data::RETAIL_DB2_DIR).join("CreatureDisplayInfo.csv"),
             "ID,ModelID,CreatureModelScale,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3,PetInstanceScale,CreatureModelAlpha\n35297,2780,3,4237053,4237050,4237060,4237057,1,255\n",
@@ -707,6 +922,7 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("creature-display-alias-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(crate::player_model_data::RETAIL_DB2_DIR)).unwrap();
+        write_empty_form_sources(&dir);
         std::fs::write(
             dir.join(crate::player_model_data::RETAIL_DB2_DIR).join("CreatureDisplayInfo.csv"),
             "ID,ModelID,CreatureModelScale,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3,PetInstanceScale,CreatureModelAlpha\n4,7,1,11,12,0,0,1,255\n",
@@ -740,6 +956,7 @@ mod tests {
         let forever = dir.join("db2/1.60.1.70205");
         std::fs::create_dir_all(&forever).unwrap();
         std::fs::create_dir_all(dir.join(crate::player_model_data::RETAIL_DB2_DIR)).unwrap();
+        write_empty_form_sources(&dir);
         let header = "ID,ModelID,CreatureModelScale,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3,PetInstanceScale,CreatureModelAlpha\n";
         std::fs::write(
             dir.join(crate::player_model_data::RETAIL_DB2_DIR)
@@ -876,6 +1093,129 @@ mod tests {
         assert_eq!(skins, [21, 22, 23, 24]);
 
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod retail_form_texture_tests {
+    use super::import_creature_display_cache;
+    use crate::{
+        cache_sqlite::open_read_only,
+        creature_display_data::{query_display, query_display_for_form},
+    };
+    use std::{
+        collections::HashSet,
+        path::Path,
+        sync::atomic::{AtomicUsize, Ordering},
+    };
+
+    #[test]
+    fn retail_first_choice_textures_resolve_for_all_22_form_displays() {
+        const DISPLAY_IDS: [u32; 22] = [
+            892, 2281, 16031, 26942, 38633, 55287, 64560, 66094, 93949, 114682, 114683, 114684,
+            114685, 115602, 115603, 115604, 115605, 115606, 115607, 115608, 124522, 139376,
+        ];
+        const FORM_SKINS: [(u32, [u32; 4]); 6] = [
+            (115602, [6_218_501, 6_379_972, 0, 0]),
+            (115603, [6_224_369, 6_379_985, 0, 0]),
+            (115604, [6_175_408, 6_379_990, 0, 0]),
+            (115605, [6_116_664, 6_402_048, 0, 0]),
+            (115606, [6_379_960, 6_379_961, 0, 0]),
+            (115607, [5_369_274, 5_369_290, 5_369_278, 5_369_285]),
+        ];
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let private = std::env::temp_dir().join(format!(
+            "creature-form-textures-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let private_active = private.join("db2/active");
+        std::fs::create_dir_all(private.join("cache")).unwrap();
+        std::fs::create_dir_all(private_active.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(
+            source.join("db2/active").canonicalize().unwrap(),
+            &private_active,
+        )
+        .unwrap();
+        for cache_name in ["customization-v5.sqlite", "char_texture-v2.sqlite"] {
+            let source_cache = source.join("cache").join(cache_name);
+            if source_cache.is_file() {
+                std::fs::copy(&source_cache, private.join("cache").join(cache_name)).unwrap();
+            }
+        }
+
+        let cache = import_creature_display_cache(&private).unwrap();
+        let connection = open_read_only(&cache).unwrap();
+        let mut texture_file_ids = HashSet::new();
+        crate::csv_util::read_numeric_rows(
+            &source.join("db2/active/TextureFileData.csv"),
+            ["FileDataID"],
+            |[file_data_id]| {
+                texture_file_ids.insert(file_data_id as u32);
+            },
+        )
+        .unwrap();
+
+        for display_id in DISPLAY_IDS {
+            let direct = query_display(&connection, display_id)
+                .unwrap()
+                .unwrap_or_else(|| panic!("form display {display_id} is not imported"));
+            let resolved = query_display_for_form(&connection, display_id, 86, 11)
+                .unwrap()
+                .unwrap_or_else(|| panic!("form display {display_id} is not imported"));
+            if direct.skin_fdids.iter().any(|fdid| *fdid != 0) {
+                assert_eq!(
+                    resolved.skin_fdids, direct.skin_fdids,
+                    "display {display_id}"
+                );
+            }
+            for (&direct_fdid, &resolved_fdid) in direct.skin_fdids.iter().zip(&resolved.skin_fdids)
+            {
+                if direct_fdid == 0 && resolved_fdid != 0 {
+                    assert!(
+                        texture_file_ids.contains(&resolved_fdid),
+                        "form display {display_id} selected texture {resolved_fdid} without TextureFileData"
+                    );
+                    assert!(
+                        source
+                            .join("textures")
+                            .join(format!("{resolved_fdid}.blp"))
+                            .is_file(),
+                        "form display {display_id} selected unavailable BLP {resolved_fdid}"
+                    );
+                }
+            }
+        }
+
+        assert_eq!(
+            query_display(&connection, 115607)
+                .unwrap()
+                .unwrap()
+                .skin_fdids,
+            [0; 4],
+            "the uncustomized CDI row keeps its authored zero variations"
+        );
+        for (display_id, expected) in FORM_SKINS {
+            assert_eq!(
+                query_display_for_form(&connection, display_id, 86, 11)
+                    .unwrap()
+                    .unwrap()
+                    .skin_fdids,
+                expected,
+                "first authored default for display {display_id}"
+            );
+        }
+        assert_eq!(
+            query_display_for_form(&connection, 115602, 1, 11)
+                .unwrap()
+                .unwrap()
+                .skin_fdids,
+            [0; 4],
+            "race-ineligible form choices do not use another race's materials"
+        );
+        drop(connection);
+        std::fs::remove_dir_all(private).unwrap();
     }
 }
 

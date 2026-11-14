@@ -109,6 +109,28 @@ VERIFIED: Commit `d4bb12bf0f204a5ad4391c3369a6173d1645e8ec` passed the extracted
 
 VERIFIED: After the run, the private server stopped, all 23 temporary index links were removed, the slot cache and product link were restored, and no private UDP listener remained. The canonical base index hash and all third-fragment payloads were unchanged by this lane; this lane did not write canonical data. Full evidence: `/home/osso/.worktrees/charcreate-receipts/agent-assets/live/gameobject-final-live-proof.json`.
 
+## M2 companion paths after local-CASC misses (2026-11-13)
+
+VERIFIED, PRIVATE ATTEMPT9: The follower request selected form display115607/model5154480. The log records skin FDID5165062 extracted to private active-build path `products/wow/bc493ecb2898766c0f8947a99b4b3d65/models/5165062.skin`, then `read_model_file` failed on the missing historical receipt path `products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/5165062.skin`; `visual_attached=false`. This separates the failed read path from CASC asset availability.
+
+VERIFIED, FIX: `read_model_file` now uses `cache_required` for SFID skins and SKID/parent skeletons, then reads the exact path returned. It keeps owner receipt selection; when a local-CASC miss moves the file to the active build, the parser uses that active path. The regression `model_reader_uses_resolved_skin_after_historical_owner_miss` passes1/1 and checks parsed geometry plus the skin's active-root MD5.
+
+VERIFIED, PRIVATE ATTEMPT14: A real DPS Ruby Life Pools queue selected follower specs `[104,264,102,62]`; the client requested Balance-form display115607/model5154480. The M2 skin path now passed, but the form visual did not attach: the log records texture FDID5165038 extracted to `products/wow/bc493ecb2898766c0f8947a99b4b3d65/textures/5165038.blp`, followed by a read error at the missing historical path `products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/textures/5165038.blp` and `visual_attached=false`.
+
+VERIFIED, SOURCE BOUNDARY: `assets/material.rs::texture_path` and the worker texture decoder re-resolved M2 texture FDIDs through `dependent_asset_path`; attempt14 shows the acquisition path and later read path differ.
+
+VERIFIED, FIX/TEST: Commits `663061e5e` and `af5229a99` make the worker decoder and M2 material reader use `cache_required` and its returned path. `model_texture_decode_uses_active_blp_after_historical_owner_miss` passes1/1 and verifies the extracted BLP against the active Retail root MD5.
+
+VERIFIED, PRIVATE ATTEMPT85: a later DPS queue selected `[66,257,62,102]` and requested display115607. The texture5165038 read error did not recur, but template creation failed because model5154480 was reported not parsed from the active build path; `visual_attached=false`.
+
+INFERRED, TEMPLATE CACHE CAUSE: the model root stores `M2_SOURCE_META`, and `CreatureTemplate::model_of` re-queried that path in process-wide `MODELS`. The same `TemplateSource` already retains the parsed `Arc<CachedModel>`. Map changes clear `MODELS`; the live log does not record the exact clear timing.
+
+VERIFIED, FIX/TEST: commit `93cc4e5b0` uses the retained `TemplateSource.model` when a template root path exactly matches it, both while taking and reattaching Rust nodes. Nonmatching accessory roots keep the existing parsed-cache lookup. The focused `template_uses_retained_model_when_global_lookup_misses` test passes1/1; the native extension rebuild passes with SHA-256 `71bbae80b3af5841f55fee4eb785c2c01fe9a79e57668a2fc462ec1ee46b1a8a`.
+
+VERIFIED, LIVE: Client `Iproofn` reconnected to Ruby Life Pools with the existing DPS match `[66,257,62,102]`. Display115607 reports `prepared_result_ok=true visual_attached=true`; no texture5165038 read error appears. Full capture: `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-party-attempt87-after-attach.webp` (SHA-256 `441a774678e66f25f7800e26d26d323db6c3ab8c4004002301067dca047f34fc`). Exact 3× form crop, from source box `(520,270,120,130)` scaled to360×390: `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-form-115607-attempt87-crop-3x.png` (SHA-256 `96748afacf473c85a8d449b8c390c4158328a60f33622d3dbe386558dc140084`).
+
+VERIFIED, PRIVATE ROOTS: the client data links for `cache`, `products`, `models` and `textures` resolve inside `/home/osso/.worktrees/game-engine-s6/target/follower-form-textures-private`; the saved per-file canonical `data/cache` snapshot matches267/267 files with no added, removed or metadata-changed entries. Private cache root: `/home/osso/.worktrees/game-engine-s6/target/follower-form-textures-private/cache`.
+
 ## Sources
 
 - [GameObject loader and resolver test](../../../godot/rust/src/game_objects.rs), [receipt-aware resolver](../../../godot/rust/src/assets/creature.rs), and [receipt index](../../../godot/core/src/model_asset_index.rs)
@@ -117,7 +139,7 @@ VERIFIED: After the run, the private server stopped, all 23 temporary index link
 - [Loader](../../../godot/rust/src/assets/creature.rs), [worker](../../../godot/rust/src/world_models.rs), [display row](../../../godot/core/src/game/creatures/creature_display_data.rs)
 - Sibling `asset-resolver/src/casc_resolver.rs` lines303–324 and473–516; `src/paths.rs::casc_cache_path`; `src/lib.rs::CascListfileResolver`.
 - [Executable regression](../../../godot/rust/tests/resolver_product_shadowing.rs)
-- [Nested parser regression](../../../godot/rust/src/assets/model_parser_isolation_tests.rs), [source-aware compositor](../../../godot/rust/src/assets/player.rs) and [authored native fixture](../../../godot/tests/model_product_isolation.gd)
+- [Nested parser regression](../../../godot/rust/src/assets/model_parser_isolation_tests.rs), [local-CASC companion regression](../../../godot/rust/src/assets/client_receipts_tests.rs), [source-aware compositor](../../../godot/rust/src/assets/player.rs) and [authored native fixture](../../../godot/tests/model_product_isolation.gd)
 
 ## See Also
 

@@ -112,13 +112,21 @@ fn load_forever_npc_customization_db(
 }
 
 fn open_catalog(data_root: &Path, name: &str) -> Result<Connection, String> {
-    let path = data_root.join("cache").join(name);
+    let path = crate::cache_paths::cache_file(data_root, name);
     Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| {
         format!(
             "Cannot open NPC appearance catalog {}: {error}",
             path.display()
         )
     })
+}
+
+pub(crate) fn load_retail_customization_db(data_root: &Path) -> Result<CustomizationDb, String> {
+    read_customization_db(data_root, false)
+}
+
+pub(crate) fn load_retail_char_texture_data(data_root: &Path) -> Result<CharTextureData, String> {
+    read_compositor(data_root)
 }
 
 pub fn load_customization_db(data_root: &Path) -> Result<CustomizationDb, String> {

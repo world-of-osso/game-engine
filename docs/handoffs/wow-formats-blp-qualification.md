@@ -1,10 +1,16 @@
 # BLP qualification — before-only, no extraction approval
 
-Approved scope: inventory current behavior and freeze independent CPU/GPU/icon receipts before proposing a crate/policy split. No production logic, Cargo pins, assets or dependencies change. Server icon behavior must remain unchanged. A fifth crate is not approved.
+## Post-qualification correction — 2026-11-14
 
-## Existing engine contract
+VERIFIED: Commit `0e7e6a5f3` supersedes the pre-fix all-zero DXT3/DXT5 alpha repair described below. Current CPU and GPU paths preserve authored DXT3/DXT5 alpha; `fix_1bit_alpha` applies only to DXT1's 1-bit alpha. The targeted regression test passes1/1 for real DXT5 textures464043 and5369285. The server icon decoder was not changed.
 
-`core/src/blp.rs` exposes `RgbaImage`, `decode_rgba`, `GpuFormat`, `GpuImage`, `decode_gpu`. CPU strips mipmap flags, swaps Raw1 palette BGRA channels, repairs all-zero/one-bit alpha, and handles BC5 separately. GPU retains authored DXT mip data, adjusts truncated level-zero dimensions, repairs zero DXT3/5 alpha, and decompresses alpha-bearing BC1 for Godot's RGB-only compressed upload format. `asset/blp_format.rs` exposes `strip_mipmaps` and `fix_1bit_alpha`; those helpers are re-exported through the existing asset namespace. No behavior moves in this qualification.
+## Qualification scope (historical)
+
+Approved scope for that before-only run: inventory CPU/GPU/icon behavior and freeze independent receipts before proposing a crate/policy split. No production logic, Cargo pins, assets or dependencies changed during that qualification. Server icon behavior remained a constraint. A fifth crate was not approved.
+
+## Engine behavior at qualification time (historical)
+
+At the time of the before-only capture, `core/src/blp.rs` exposed `RgbaImage`, `decode_rgba`, `GpuFormat`, `GpuImage`, and `decode_gpu`. CPU decode stripped mipmap flags, swapped Raw1 palette BGRA channels, and promoted all-zero alpha; GPU upload retained authored DXT blocks but also promoted zero DXT3/5 alpha. That DXT3/5 policy is superseded by the 2026-11-14 correction above. The current `asset/blp_format.rs` helper `fix_1bit_alpha` changes DXT1's authored 1-bit alpha only.
 
 `core/src/blp_tests.rs`:12 tests, of which4 are synthetic BC5 cases and8 authored fixtures (7 present, palette180071 missing). `core/tests/asset_parsing.rs` adds the authored boar+bad-input BLP case. `core/tests/m2_material.rs` also exercises GPU decoding of material-resolved Avenging Wrath textures. NPC/atlas sweep integrations consume RGBA; they are not an exhaustive BLP format oracle.
 

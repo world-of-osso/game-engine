@@ -330,7 +330,16 @@ class ImportTests(unittest.TestCase):
             ]:
                 (root / name).write_bytes(raw)
             (root / "CreatureDisplayInfo.csv").write_text(
-                "ID,ExtendedDisplayInfoID\n22132,0\n4203,0\n13031,0\n21774,0\n"
+                "ID,ExtendedDisplayInfoID\n"
+                "22132,0\n4203,0\n13031,0\n21774,0\n115607,0\n55287,0\n"
+            )
+            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
+            forms_path.parent.mkdir(parents=True)
+            forms_path.write_text(
+                "ID,Name_lang,CreatureDisplayID\n"
+                "31,Moonkin Form,115607\n"
+                "16,Ghost Wolf,55287\n"
+                "99,No Display,0\n"
             )
             (root / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n"
@@ -352,19 +361,33 @@ class ImportTests(unittest.TestCase):
                 """)
             before = world.read_bytes()
             output = root / "result.sqlite"
-            argv = ["--db2-dir", str(root), "--data-dir", str(root),
-                    "--model-cache", str(root / "models.sqlite"),
-                    "--world-db", str(world), "--output", str(output)]
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            argv = [
+                "--db2-dir", str(root),
+                "--data-dir", str(root),
+                "--model-cache", str(root / "models.sqlite"),
+                "--world-db", str(world),
+                "--output", str(output),
+            ]
+            report_output = io.StringIO()
+            with (
+                contextlib.redirect_stdout(report_output),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
                 try:
                     result = self.m.main(argv)
                 except SystemExit as error:
                     result = error.code
             self.assertEqual(result, 0, "world-reference import must succeed")
             self.assertEqual(world.read_bytes(), before, "world DB must remain read-only")
+            report = json.loads(report_output.getvalue())
+            self.assertEqual(report["world_reference_count"], 3)
+            self.assertEqual(report["shapeshift_form_display_count"], 2)
+            self.assertEqual(report["shapeshift_form_displays_absent_from_source"], [])
             self.assertEqual(
-                self.m.read_sqlite(output, "SELECT * FROM display_coverage ORDER BY display_id"),
-                [(4203, 0), (13031, 0), (22132, 0)],
+                self.m.read_sqlite(
+                    output, "SELECT * FROM display_coverage ORDER BY display_id"
+                ),
+                [(4203, 0), (13031, 0), (22132, 0), (55287, 0), (115607, 0)],
             )
 
     def test_zero_selected_hd_material_preserves_absence_without_sd_fallback(self):
@@ -408,6 +431,85 @@ class ImportTests(unittest.TestCase):
         ]:
             with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
                 self.m.join_appearances({7: 17}, extras, {}, {}, paths, textures)
+
+
+ACTIVE_DB2 = Path(__file__).resolve().parents[1] / "data/db2/active"
+
+
+@unittest.skipUnless(
+    (ACTIVE_DB2 / "SpellShapeshiftForm.csv").is_file(),
+    "local active DB2 form data not present",
+)
+class LocalFormDisplayCoverageTests(unittest.TestCase):
+    def test_world_import_covers_every_shapeshift_form_display(self):
+        importer = load_importer()
+        form_path = ACTIVE_DB2 / "SpellShapeshiftForm.csv"
+        displays_path = ACTIVE_DB2 / "CreatureDisplayInfo.csv"
+        form_displays = importer.referenced_shapeshift_displays(form_path)
+        display_info = {
+            int(row["ID"]): int(row["ExtendedDisplayInfoID"])
+            for row in importer.read_csv(displays_path)
+        }
+        self.assertTrue(form_displays)
+        self.assertTrue(form_displays <= display_info.keys())
+        self.assertEqual(
+            {display_info[display] for display in form_displays},
+            {0},
+            "update this fixture if a form display needs authored appearance rows",
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, raw in [
+                ("1264997.db2", fixture()),
+                ("3692043.db2", fixture(0x2F331C33, True)),
+                ("1720141.db2", fixture(0x5E539080, True)),
+            ]:
+                (root / name).write_bytes(raw)
+            with (root / "CreatureDisplayInfo.csv").open("w") as output:
+                output.write("ID,ExtendedDisplayInfoID\n")
+                for display in sorted(form_displays):
+                    output.write(f"{display},0\n")
+            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
+            forms_path.parent.mkdir(parents=True)
+            forms_path.write_bytes(form_path.read_bytes())
+            (root / "TextureFileData.csv").write_text(
+                "FileDataID,UsageType,MaterialResourcesID\n"
+            )
+            (root / "community-listfile.csv").write_text("")
+            with contextlib.closing(sqlite3.connect(root / "models.sqlite")) as db:
+                db.execute("CREATE TABLE creature_displays(display_id, model_fdid)")
+            world = root / "world.sqlite"
+            with contextlib.closing(sqlite3.connect(world)) as db, db:
+                db.executescript(
+                    """
+                    CREATE TABLE content_creature(guid,id1,id2,id3,map,modelid);
+                    CREATE TABLE content_creature_template_model(CreatureID,Idx,CreatureDisplayID);
+                    """
+                )
+            output = root / "appearance.sqlite"
+            report_output = io.StringIO()
+            argv = [
+                "--db2-dir", str(root),
+                "--data-dir", str(root),
+                "--model-cache", str(root / "models.sqlite"),
+                "--world-db", str(world),
+                "--output", str(output),
+            ]
+            with contextlib.redirect_stdout(report_output):
+                self.assertEqual(importer.main(argv), 0)
+            report = json.loads(report_output.getvalue())
+            self.assertEqual(report["shapeshift_form_display_count"], len(form_displays))
+            self.assertEqual(report["shapeshift_form_displays_absent_from_source"], [])
+            coverage = importer.read_sqlite(
+                output,
+                "SELECT display_id, requires_appearance FROM display_coverage "
+                "ORDER BY display_id",
+            )
+            self.assertEqual(
+                coverage,
+                [(display, 0) for display in sorted(form_displays)],
+            )
 
 
 RETAIL_DATA = Path("/syncthing/Sync/Projects/world-of-osso/game-engine/data")

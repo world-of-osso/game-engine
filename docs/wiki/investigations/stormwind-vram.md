@@ -18,7 +18,7 @@ bevy_hanabi 0.19 gives every `EffectAsset` handle its own particle slab. The sla
 
 ## Textures uploaded as RGBA8
 
-M2 batch textures and WMO material textures were decoded to RGBA8 even when nothing was composited onto them. Now a texture with no overlay, second texture or WMO layer uploads block-compressed as authored. The M2 effect repeat textures do too. `load_blp_gpu_material_image` keeps `load_blp_rgba`'s alpha rule: a DXT3/DXT5 BLP whose alpha is zero everywhere uploads opaque (13 local BLPs, for example 464043). Alpha peaking at 1, the other case `fix_1bit_alpha` handles, does not occur in local DXT BLPs. At the same point in the load, textures went from 599 to 275 MiB.
+M2 batch textures and WMO material textures were decoded to RGBA8 even when nothing was composited onto them. Now a texture with no overlay, second texture or WMO layer uploads block-compressed as authored. The M2 effect repeat textures do too. VERIFIED, HISTORICAL: the original VRAM capture used a decoder that promoted all-zero DXT3/DXT5 alpha to opaque (13 local files, including464043); this was not an upload-size requirement. VERIFIED, CURRENT: commit `0e7e6a5f3` (2026-11-14) preserves authored DXT3/DXT5 alpha, while `fix_1bit_alpha` applies only to DXT1's 1-bit alpha. At the same point in the load, textures went from 599 to 275 MiB; that VRAM measurement predates the alpha correction.
 
 ## Remaining consumers (steady state, no particles)
 
@@ -32,3 +32,4 @@ M2 batch textures and WMO material textures were decoded to RGBA8 even when noth
 
 - [[release-spirit-oom]] — the CPU-side counterpart (per-instance animation data)
 - [[movement-performance]] — shadow cost on the same GPU
+- [[blp-format]] — current BLP alpha handling and zero-alpha regression

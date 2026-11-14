@@ -11,6 +11,7 @@ Approved acceptance criteria:
 - [x] Disk files, parsed models and offline CASC resolution state honor that identity. Converted model/appearance paths in `extracted-only` mode read shipped files only. Missing matching assets error explicitly; no local-CASC or unqualified legacy fallback.
 - [ ] A dependent asset uses the single index owner for its product, FDID and kind, even when that owner's build differs from the model's build. Missing receipts or owner files fail explicitly; do not substitute an unqualified file or publish a second owner.
 - [ ] Resolve SFID skins, SKID skeletons, external animations and referenced textures by their own owner receipts. Numbered skin and model-named skeleton aliases are not loader inputs. Preserve owner selection through decoding and material publication.
+- [x] In local-CASC mode, M2 parsing reads its SFID skin from the path returned by owner-qualified acquisition when the historical owner payload is missing.
 - [ ] Authored skybox M2 models and their skins and textures use their selected map product and the same per-asset owner receipts. A flat skin mirror is not required.
 - [x] Preserve current Retail CDI precedence and metadata-source rules for equipment; do not assume every asset attached to a Forever NPC belongs to Forever.
 - [x] Retain authored ItemAppearance rows whose display ID is0. Those equipped slots draw no item model/textures/geoset changes but remain occupied; absent item/appearance rows and malformed display IDs still error. Do not substitute legacy or another product's appearance.
@@ -68,6 +69,8 @@ Option 1 is approved for the full referenced render-asset chain, preserving exis
 `godot/rust/tests/resolver_product_shadowing.rs`: enabled explicit-identity resolver IO tests alternate Retail/Forever/Retail within one process and reject tempting unqualified bytes. The `model_asset_` unit subset covers parsed models, companion IO, texture pixels/publication, metadata ownership and extracted-only constructor/parser behavior. `godot/tests/model_product_isolation.gd` renders both named Forever displays, a Retail creature and an equipped Human male; verifies source hashes, equipped-item pixel contribution and the CASC tripwire.
 
 `assets::parser_isolation_tests::retail_head_7321940_reads_primary_sfid_without_filename_alias_or_casc` copies only authentic70391 `7321940.m2` and SFID7530107 into an isolated product/build directory. Extracted-only parsing must retain its real bones/submesh2702 without a numbered alias or CASC access.
+
+`assets::client_receipts::tests::model_reader_uses_resolved_skin_after_historical_owner_miss` gives a real M2 a stale historical skin receipt with no payload. A local-CASC subprocess parses its geometry, stores the skin in the active-build namespace and verifies its root content key.
 
 ## Known gaps (current cycle)
 

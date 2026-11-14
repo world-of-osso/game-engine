@@ -74,6 +74,12 @@ VERIFIED: Each doodad's `SceneryDistance` world box is created at spawn and is n
 
 UNVERIFIED: The cache's frame-time effect has no valid A/B. At 13:21:18 on November 11, 2026, `uptime` reported 14.56/16.09/18.93; no A/B run started because the 1-minute average was above 10.
 
+## Server-side follower work — 2026-11-13
+
+VERIFIED, PROFILE: After the healer-objective query change, the same private server process and Ruby Life Pools copy produced five-minute `cycles:u` windows: party-present 301.4 s / 21,893 samples; party-absent 301.2 s / 17,099 samples. The `healing_party` row rounds to `+0.00%` in the after-fix absolute diff; the earlier paired profile showed `+3.49` percentage points. The largest follower-specific after-fix deltas were `is_live_formation_member` +0.69%, `is_unpulled_hostile` +0.46% and `read_native_radius` +0.23%.
+
+INFERRED, LIMIT: the `healing_party` attribution is consistent with the narrower objective query, but these separate windows are not a controlled tick-latency A/B. Sample counts and cycle shares do not prove a stable server tick-cost reduction or client FPS change. Compare `server-party-perf-diff.txt` with `server-party-perf-diff-afterfix.txt` under `/home/osso/.worktrees/logs/follower-visibility-prod-20261113/local/`.
+
 ## Sources
 
 - [Auras host](../../../godot/rust/src/auras.rs) — player-frame and target-aura state, swipe pass.
@@ -84,6 +90,7 @@ UNVERIFIED: The cache's frame-time effect has no valid A/B. At 13:21:18 on Novem
 - [Camera follow](../../../godot/core/src/camera_follow_data.rs) — terrain-sampled orbit and ground clamp.
 - [Player model chain](../../../godot/core/src/player_model_data.rs) and [world appearance selection](../../../godot/rust/src/world.rs) — body FDIDs and replicated display overrides.
 - [Forever reference test](../../../godot/ui-model/tests/forever_unit_reference.rs) — the stale portrait assertion and retained pet geometry.
+- [Server healer query](../../../../game-server/crates/server-follower-apl/src/follower.rs) — follower healing target selection and its private profile evidence.
 
 - `data/diagnostics/culling-frustum-cache-2026-11-11/emitter-frustum-field-test.log` — byte-exact 25-bound culling decisions against fresh checks.
 - `data/diagnostics/culling-frustum-cache-2026-11-11/before-libgame_engine_godot.so` and `after-libgame_engine_godot.so` — release artifacts for the pending A/B (SHA-256 `28de7d52b98d6abb017555f4829d3a264d82f42d83eb9d9e2d4f55de3bd00957`, `66cd2eaa8839b0460bb558fecc19935b733512e5e4b266e069d13d45bd27b915`).

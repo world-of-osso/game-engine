@@ -45,28 +45,34 @@ fn a_dxt1_blp_stays_block_compressed_with_every_mip_level() {
     assert!(image.data.len() * 4 < rgba.pixels.len());
 }
 
-/// 464043: a DXT5 BLP whose alpha is zero everywhere; `decode_rgba` makes it opaque, so
-/// the uploaded blocks must too.
+/// 464043 and Tindral Moonkin effect texture 5369285 have authored zero-alpha DXT5 blocks.
 #[test]
-fn a_zero_alpha_dxt5_blp_uploads_opaque_like_the_rgba_decode() {
-    let rgba = decode_rgba(&texture(464043)).unwrap();
-    assert!(
-        rgba.pixels
-            .iter()
-            .skip(3)
-            .step_by(4)
-            .all(|&alpha| alpha == 255)
-    );
+fn zero_alpha_dxt5_textures_preserve_transparency_on_cpu_and_gpu() {
+    for fdid in [464043, 5369285] {
+        let bytes = texture(fdid);
+        let blp = load_blp_from_buf(&bytes).unwrap();
+        assert_eq!(blp.header.alpha_bits(), 8, "{fdid} alpha depth");
+        let BlpContent::Dxt5(dxtn) = &blp.content else {
+            panic!("{fdid} is not DXT5");
+        };
 
-    let image = compressed(464043);
+        let rgba = decode_rgba(&bytes).unwrap();
+        assert!(
+            rgba.pixels
+                .iter()
+                .skip(3)
+                .step_by(4)
+                .all(|&alpha| alpha == 0),
+            "{fdid} CPU decode changed authored transparent pixels"
+        );
 
-    assert_eq!(image.format, GpuFormat::Dxt5);
-    assert!(
-        image
-            .data
-            .chunks_exact(16)
-            .all(|block| block[..8] == [255, 255, 0, 0, 0, 0, 0, 0])
-    );
+        let image = decode_gpu(&bytes).unwrap();
+        assert_eq!(image.format, GpuFormat::Dxt5);
+        assert!(
+            image.data.starts_with(&dxtn.images[0].content),
+            "{fdid} GPU decode changed authored mip-0 blocks"
+        );
+    }
 }
 
 /// Torch 198077: a 32x32 DXT5 BLP with authored alpha, kept as authored.

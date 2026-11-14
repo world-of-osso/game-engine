@@ -2,6 +2,41 @@
 
 VERIFIED, SOURCE: Local Retail anchors a 16px RaidTarget texture RIGHT, the label to its LEFT, and keeps an empty None slot. VERIFIED, TEST: The focused menu module passes9/9 and the target-marker producer test passes1/1. VERIFIED, LIVE: The final Forever 3× submenu crop and SHA-256 are recorded in [[menu-primitives#raidtarget-row-art-and-child-strata-2026-11-13]]; cross-host ordering evidence is in [[registry-ui-host-layer-order]].
 
+## Balance Druid follower alpha and live proof — 2026-11-14
+
+VERIFIED, QUEUE/PROFILE: The private Ruby Life Pools queue log records follower specs `[66,256,252,102]`; profile102 maps to Druid class11/race4. The live `Follower4` uses Moonkin display115607, model5154480 and skin5165062.
+
+VERIFIED, ROOT CAUSE: DXT5 texture5369285 has authored zero alpha in all131072 texels and is sampled by17 form-model skin batches. It resolved from the private product cache; the pale rectangle came from the former alpha-to-opaque repair, not a missing texture or billboard particle. Raw blend mode4 is correct and maps to `blend_add`.
+
+VERIFIED, FIX/TEST: Commit `0e7e6a5f3` preserves DXT3/DXT5 alpha. The targeted CPU/GPU regression passes1/1, and the native extension build passes. The source-path tree diagnostic is commit `ccd00054c`.
+
+VERIFIED, ACCEPTED CROP: The close 3× crop shows the owl without the rectangle or a humanoid body: `/syncthing/AgentShared/2026-11-14/follower-forms/ruby-life-pools-balance-follower4-115607-alpha-fix-crop-3x.png` (SHA-256 `aada7a2dd75f632e28b7694c9920a22e77551b60c40a311385d647bf905855b1`). See [[npc-appearance-coverage]] and [[blp-format]].
+
+## Follower form M2 companion path — 2026-11-13
+
+VERIFIED, ROOT CAUSE: Attempt9 requested display115607; skin5165062 was extracted to private active build `bc493ecb2898766c0f8947a99b4b3d65`, but `read_model_file` reopened the missing published-owner path under `88d5e8ef05ec5a8446cdec93d142d7c6` and failed before attachment.
+
+VERIFIED, FIX/TEST: Commit `8f6c265dd` reads the resolved SFID/SKID companion paths. The local-CASC stale-owner regression passes1/1 and verifies model geometry plus the skin's active-root content key; the native extension rebuild passes.
+
+VERIFIED, ATTEMPT14: DPS queue selection `[104,264,102,62]` requested display115607. Skin loading passed, then M2 texture5165038 was extracted under active build `bc493…` but the material loader read the missing historical `88d5…` path; the target did not attach.
+
+VERIFIED, FIX/TEST: Commits `663061e5e` and `af5229a99` route worker and material texture reads through the path returned by `cache_required`. The stale-owner BLP regression passes1/1 and verifies the active-root MD5.
+
+VERIFIED, ATTEMPT85: DPS queue selection `[66,257,62,102]` requested display115607 without the earlier TXID read error, but template construction failed because model5154480 was not found in `MODELS`; no visual attached.
+
+INFERRED, FOLLOW-UP: `TemplateSource` owns the parsed model while template creation re-queries the process cache that map changes clear. Commit `93cc4e5b0` uses the retained Arc for its exact model path; the focused cache-miss test passes1/1 and the native extension rebuild passes.
+
+VERIFIED, LIVE/CROP: Reconnecting `Iproofn` restored the same Ruby Life Pools DPS match `[66,257,62,102]`; display115607 reports `prepared_result_ok=true visual_attached=true`. The full screenshot and exact360×390 3× crop are saved under `/syncthing/AgentShared/2026-11-13/follower-forms/`; their SHA-256 values are `441a774678e66f25f7800e26d26d323db6c3ab8c4004002301067dca047f34fc` and `96748afacf473c85a8d449b8c390c4158328a60f33622d3dbe386558dc140084`. See [[m2-product-shadowing]] and [[npc-appearance-coverage]].
+
+## Follower shapeshift model coverage — 2026-11-13
+
+VERIFIED, LOCAL DATA: 33 `SpellShapeshiftForm` rows map to 27 distinct ordinary display IDs; 22 IDs lacked appearance coverage. VERIFIED, IMPORTER: the targeted suite passes 15 tests with 3 skipped, and the server profile inventory covers all 39 native level-90 profiles. Direct learned form effects occur in Balance102, Feral103, Guardian104, Restoration105, and Shaman specs262–264; this does not identify the exact spec of the earlier failed queue unit.
+
+VERIFIED, PRIVATE CACHE: the form-only merge adds 22 coverage rows to30,536 base rows and preserves every base row in all four tables. The private runtime cache matches the merge output and covers `(115607,0)`; the canonical cache has no row for115607 and was not written.
+
+VERIFIED, PRIVATE NATIVE/RECONNECT: a real client IPC queue found Ruby Life Pools; after a five-minute disconnect, a fresh client still reported the same five-member match. The log records display115607 `prepared_result_ok=true visual_attached=true`, and the scene export identifies model5154480/skin5165062. UNVERIFIED, VISUAL FIDELITY: the reconnect screenshot shows a bright white patch, so correct textures and final appearance are not established. A separate missing equipment display657078 on display102888 remains outside this change.
+
+VERIFIED, SERVER PROFILE: `healing_party` rounds to `+0.00%` in the post-fix five-minute absolute diff versus `+3.49` percentage points in the earlier paired capture. This sampled `cycles:u` attribution does not establish stable tick latency. See [[npc-appearance-coverage]], [[follower-dungeons]] and [[follower-combat-fps]].
 ## Retail unit menus and instance leave — 2026-11-13
 
 The implementation and scoped proof are recorded in [[group-frames]]; the Delve map-bit mapping remains explicitly inferred. The requested Forever screenshot crops are not yet captured.

@@ -45,6 +45,41 @@ pub fn query_display(
     .optional()
 }
 
+/// Read a character-form display and apply its first eligible Retail customization
+/// materials only when CreatureDisplayInfo has no explicit texture variations.
+pub fn query_display_for_form(
+    conn: &Connection,
+    display_id: u32,
+    race: u8,
+    class: u8,
+) -> rusqlite::Result<Option<CreatureDisplay>> {
+    let Some(mut display) = query_display(conn, display_id)? else {
+        return Ok(None);
+    };
+    if display.skin_fdids.iter().all(|fdid| *fdid == 0)
+        && let Some(skin_fdids) = query_form_skin_fdids(conn, display_id, race, class)?
+    {
+        display.skin_fdids = skin_fdids;
+    }
+    Ok(Some(display))
+}
+
+fn query_form_skin_fdids(
+    conn: &Connection,
+    display_id: u32,
+    race: u8,
+    class: u8,
+) -> rusqlite::Result<Option<[u32; 4]>> {
+    conn.prepare(
+        "SELECT skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3
+         FROM form_skin_variants WHERE display_id = ?1 AND race_id = ?2 AND class_id = ?3",
+    )?
+    .query_row((display_id, race, class), |row| {
+        Ok([row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?])
+    })
+    .optional()
+}
+
 /// CDI geoset indices are zero-based; M2 variant groups start at100.
 /// Declared selection disables unselected ordinary groups1–8; other groups stay
 /// unchanged unless the display explicitly selects a variant of that group.
