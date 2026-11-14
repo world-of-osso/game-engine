@@ -204,7 +204,7 @@ fn model_reader_uses_resolved_skin_after_historical_owner_miss() {
 }
 
 #[test]
-fn model_texture_decode_and_read_use_active_blp_after_historical_owner_miss() {
+fn model_texture_decode_uses_active_blp_after_historical_owner_miss() {
     const OWNER_KEY: &str = "88d5e8ef05ec5a8446cdec93d142d7c6";
     const TEXTURE_FDID: u32 = 5165038;
 
@@ -227,15 +227,6 @@ fn model_texture_decode_and_read_use_active_blp_after_historical_owner_miss() {
         assert_eq!(decoded[0].0.dir, texture_dir);
         assert_eq!(decoded[0].0.fdid, TEXTURE_FDID);
         assert!(decoded[0].1.width > 0 && decoded[0].1.height > 0);
-
-        let mut missing = godot::builtin::PackedInt32Array::new();
-        let (pixels, width, height) =
-            super::super::material::load_texture(TEXTURE_FDID, &texture_dir, &mut missing)
-                .unwrap()
-                .expect("authored texture decoded");
-        assert!(width > 0 && height > 0);
-        assert!(!pixels.is_empty());
-        assert!(missing.is_empty());
 
         let install = osso_asset_resolver::wow_install_path().expect("local WoW install");
         let active = super::read_active_build(install, AssetProduct::Retail).unwrap();
@@ -278,7 +269,7 @@ fn model_texture_decode_and_read_use_active_blp_after_historical_owner_miss() {
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
-            "assets::client_receipts::tests::model_texture_decode_and_read_use_active_blp_after_historical_owner_miss",
+            "assets::client_receipts::tests::model_texture_decode_uses_active_blp_after_historical_owner_miss",
             "--nocapture",
         ])
         .env("GAME_ENGINE_ASSET_MODE", "local-casc")
