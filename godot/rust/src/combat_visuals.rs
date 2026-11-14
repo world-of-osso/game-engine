@@ -610,40 +610,11 @@ fn update_projected_uv_rows(
     {
         return Ok(());
     }
-    if mesh.get_surface_count() != 1 {
-        return Err(format!(
-            "Projected M2 batch {} has {} draped surfaces",
-            instance.get_name(),
-            mesh.get_surface_count()
-        ));
-    }
 
-    use godot::classes::mesh::ArrayType;
-    let arrays = mesh.surface_get_arrays(0);
-    let read_array = |kind: ArrayType| {
-        arrays
-            .get(kind.ord() as usize)
-            .ok_or_else(|| format!("Projected M2 batch {} lost {kind:?}", instance.get_name()))
-    };
-    let positions = read_array(ArrayType::VERTEX)?
-        .try_to::<PackedVector3Array>()
-        .map_err(|error| {
-            format!(
-                "Projected M2 batch {} vertices: {error}",
-                instance.get_name()
-            )
-        })?;
-    let uvs = read_array(ArrayType::TEX_UV)?
-        .try_to::<PackedVector2Array>()
-        .map_err(|error| format!("Projected M2 batch {} UVs: {error}", instance.get_name()))?;
-    let positions: Vec<[f32; 3]> = positions
-        .as_slice()
-        .iter()
-        .map(|position| [position.x, position.y, position.z])
-        .collect();
-    let uvs: Vec<[f32; 2]> = uvs.as_slice().iter().map(|uv| [uv.x, uv.y]).collect();
+    let batch_name = instance.get_name().to_string();
+    let (positions, uvs) = read_projected_uv_mesh(mesh, &batch_name)?;
     let rows = game_engine_core::m2::projected_uv_rows(&positions, &uvs)
-        .map_err(|error| format!("Projected M2 batch {}: {error}", instance.get_name()))?;
+        .map_err(|error| format!("Projected M2 batch {batch_name}: {error}"))?;
     material.set_shader_parameter(
         "projected_uv_row_1",
         &Vector4::from_array(rows[0]).to_variant(),
@@ -653,6 +624,39 @@ fn update_projected_uv_rows(
         &Vector4::from_array(rows[1]).to_variant(),
     );
     Ok(())
+}
+
+fn read_projected_uv_mesh(
+    mesh: &Gd<godot::classes::ArrayMesh>,
+    batch_name: &str,
+) -> Result<(Vec<[f32; 3]>, Vec<[f32; 2]>), String> {
+    use godot::classes::mesh::ArrayType;
+    if mesh.get_surface_count() != 1 {
+        return Err(format!(
+            "Projected M2 batch {batch_name} has {} draped surfaces",
+            mesh.get_surface_count()
+        ));
+    }
+
+    let arrays = mesh.surface_get_arrays(0);
+    let read_array = |kind: ArrayType| {
+        arrays
+            .get(kind.ord() as usize)
+            .ok_or_else(|| format!("Projected M2 batch {batch_name} lost {kind:?}"))
+    };
+    let vertices = read_array(ArrayType::VERTEX)?
+        .try_to::<PackedVector3Array>()
+        .map_err(|error| format!("Projected M2 batch {batch_name} vertices: {error}"))?;
+    let uvs = read_array(ArrayType::TEX_UV)?
+        .try_to::<PackedVector2Array>()
+        .map_err(|error| format!("Projected M2 batch {batch_name} UVs: {error}"))?;
+    let positions = vertices
+        .as_slice()
+        .iter()
+        .map(|position| [position.x, position.y, position.z])
+        .collect();
+    let uvs = uvs.as_slice().iter().map(|uv| [uv.x, uv.y]).collect();
+    Ok((positions, uvs))
 }
 
 /// Everything a draped batch depends on besides the ground: its shared source mesh, its
