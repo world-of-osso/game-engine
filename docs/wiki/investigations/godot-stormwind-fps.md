@@ -284,17 +284,21 @@ VERIFIED, FIRST FIX (`886e6b5c1`): The solver moved the visual skeleton root, so
 
 VERIFIED, FIRST-FIX MEASUREMENTS: The initial gap was -0.126 yd / 11.6 px back and 12.8 px front. The first correction reduced it to -0.051 yd and +0.051 yd (4.6–5.2 px); pelvis-to-head remained 0.885 yd. The pelvis-to-foot changes from flat were 0.143 yd and 0.022 yd, with the larger only 0.007 yd inside the original 0.15 yd fixture gate.
 
-### Per-foot stair contact follow-up (2026-11-13)
+### Per-foot stair contact follow-up (2026-11-13; corrected)
 
-VERIFIED, ROOT CAUSE: The first correction averaged planted-foot height deltas and then applied one shared post-solve correction. At the reported pose, the two targets are 0.279 yd apart; the result left opposite gaps of -0.051 yd and +0.051 yd. The upper-tread leg also reached the 30-degree extra-bend cap while the other leg was nearly straight. The visible-surface query returned height only, so IK did not have the tread normal for the ankle/foot pose.
+VERIFIED, RETRACTION: The earlier 0.000 yd / 0.0 px values compared the foot attachment pivot with its target; they did not measure the rendered sole. The earlier claim that those values proved sole contact is withdrawn.
 
-VERIFIED, FIX: The shared skeleton offset now follows the larger planted-foot drop. Each leg keeps its own target; the solver no longer moves the whole skeleton to average residual gaps. Render-surface queries now return geometric normals, and the foot bone aligns to each sampled normal. The extra-knee-bend limit is 50 degrees. The visual skeleton still moves as a whole, so the torso keeps its original length.
+VERIFIED, ROOT CAUSE: M2 attachment bones 178/177 have no skin-weighted vertices; the visible feet are weighted to bones 26/25 and their toe bones. The first normal solve rotated only the unweighted attachment bones, so the actual toes remained pitched and below the tread.
 
-VERIFIED, MEASUREMENTS: In the release capture, both stair feet have 0.000 yd and 0.0 px gaps in both views; both foot normals have dot 1.000 with their tread normals. The pelvis-to-head distance is 0.885 yd, equal to flat and 0.006 yd below the 0.891 yd bind length. The tread span is 0.279 yd; the upper-foot pelvis-to-foot change is 0.269 yd and the lower-foot change is 0.000 yd. The fixture allows the tread span plus 0.02 yd and keeps the leg-length difference visible in its log. The upper knee uses 48.3 degrees of its 50-degree extra-bend limit.
+VERIFIED, FIX: The rig now finds each foot's nearest skin-weighted bone and aligns that bone to the sampled tread normal while preserving the attachment endpoint. It derives the attachment target height from the lowest M2 skin vertices in that foot's subtree. Each foot keeps its own rendered-surface sample, and the shared skeleton offset follows the larger required downward correction. The knee cap remains 50 degrees.
 
-VERIFIED, TEST: `footik_stairs_sink` and the prior `footik_dazaralor` fold regression pass on the release extension. Targeted tests pass: 12 core foot-IK tests, 7 Godot foot-IK tests and 10 render-surface tests. The reported stair point remains WMO-supported with unresolved placement/group IDs; do not infer an exact placement from the neighboring flat-control placement.
+VERIFIED, MEASUREMENTS: In the release `footik_stairs_sink` fixture, the skinned toes are 0.0016 yd above their treads (0.15–0.17 px); the heels are 0.0048 yd above (0.43–0.50 px). No toe penetrates the tread, and no heel floats more than 1 px. These values hold in front, back and side views. The sole normals have dot 1.000 with the tread normals. The tread span is 0.279 yd; the upper-foot leg change is 0.269 yd against a 0.299 yd step-aware limit, and the lower-foot change is 0.000 yd. Pelvis-to-head length is 0.885 yd in stair and flat views, 0.006 yd below the 0.891 yd bind length. The shared root offset is -0.383 yd.
 
-Evidence: before/after 1280×720 captures, front/back/flat 3× crops and per-foot yard/pixel measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. Sources: [Godot foot IK](../../../godot/rust/src/foot_ik.rs), [render-surface query](../../../godot/core/src/render_surface.rs), [stairs fixture](../../../godot/tests/foot_ik_ground_drape.gd).
+VERIFIED, GOOD-STANCE CONTROL: The new back capture has FFmpeg SSIM 1.000000 against `/syncthing/AgentShared/2026-11-13/user/stairs-feet-good.png`; the bent-knee, upright two-tread stance is preserved.
+
+VERIFIED, TEST: `footik_stairs_sink` passes in all three views, and `footik_dazaralor` passes as the fold regression. Targeted tests pass: 12 core foot-IK tests and 7 Godot foot-IK tests. The local release extension build exits 0. The reported stair point remains WMO-supported with unresolved placement/group IDs; do not infer an exact placement from the neighboring flat-control placement.
+
+Evidence: corrected 1280×720 captures, front/back/side 3× sole crops, per-foot yard/pixel measurements and verification logs are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. Sources: [Godot foot IK](../../../godot/rust/src/foot_ik.rs), [M2 model adapter](../../../godot/rust/src/animation/mod.rs), [stairs fixture](../../../godot/tests/foot_ik_ground_drape.gd).
 
 ## Render thread and WMO draws (2026-11-06)
 

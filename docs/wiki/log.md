@@ -1,6 +1,6 @@
-## Dazar'alor per-foot stair contact — 2026-11-13
+## Dazar'alor per-foot stair contact correction — 2026-11-13
 
-VERIFIED: The release fixture now plants both feet on their own sampled treads at 0.000 yd / 0.0 px, aligns both foot normals, and keeps pelvis-to-head at 0.885 yd. The step-aware leg gate records the 0.269 yd upper-foot change against a 0.279 yd tread span plus 0.02 yd. The fold fixture passes; 12 core foot-IK, 7 Godot foot-IK and 10 render-surface tests pass. Captures, 3× crops and per-foot yard/pixel measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. See [[godot-stormwind-fps#per-foot-stair-contact-follow-up-2026-11-13]].
+VERIFIED, RETRACTION: The earlier 0.000 yd / 0.0 px values measured attachment pivots, not skinned soles; the old sole-contact claim is withdrawn. VERIFIED: Mesh-derived foot-pivot targets put toes 0.0016 yd (0.15–0.17 px) and heels 0.0048 yd (0.43–0.50 px) above their treads in all three views. No toe penetrates, and no heel floats by more than 1 px. The back capture matches the user-provided good stance at SSIM 1.000000; the fold fixture passes. Core foot-IK tests pass 12/12 and Godot foot-IK tests pass 7/7. Captures, 3× crops and per-foot measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. See [[godot-stormwind-fps#per-foot-stair-contact-follow-up-2026-11-13-corrected]].
 
 ## Dazar'alor stair foot IK correction — 2026-11-13
 
