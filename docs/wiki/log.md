@@ -1,3 +1,7 @@
+## Retail unit menus and instance leave — 2026-11-13
+
+The implementation and scoped proof are recorded in [[group-frames]]; the Delve map-bit mapping remains explicitly inferred. The requested Forever screenshot crops are not yet captured.
+
 ## Forever inset-frame border layering — 2026-11-13
 
 VERIFIED: Forever `InsetFrameTemplate` edges were hidden by sibling `ARTWORK` in the flattened registry; the shared helper now promotes them to `OVERLAY` only for Forever. The render-on/render-off test passes; the UI-model integration target reports 747 passed, 0 failed, and 6 ignored; the Modern snapshot stays unchanged. VERIFIED, SCOPE: The inset correction did not change the outer metal frame. See [[forever-inset-frame-border-layering]] and the pixel evidence under `/syncthing/AgentShared/2026-11-13/character-frame/`.

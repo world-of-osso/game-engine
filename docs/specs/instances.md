@@ -28,10 +28,10 @@ Leaving one map for another, loading dungeons made of a single WMO, picking the 
 - [ ] Historical Bevy UI (not native proof): the FriendsFrame Raid tab has a "Raid Info" button (`RaidFrameRaidInfoButton`, enabled with saved instances; opening the tab sends `RequestRaidInfo`) that toggles `RaidInfoFrame` beside the frame: "Raid Information", "Your saved raid instance status.", a row per lock (gold map name, difficulty name, `SecondsToTime` time left counting down, "Expired" in grey, "Extended"), Extend button ("Extend Raid Lock", "Remove Raid Lock Extension" when extended, "Reactivate Raid Lock" when expired; disabled without a selection or for `DisableLockExtension` difficulties) sending `SetSavedInstanceExtend`, and Close.
 
 ### Instance leave (Retail UnitPopup)
-- [ ] The server sends `WorldServerInfo.leave_kind` for an active follower-dungeon run or a Delve map; the client shows the matching leave label only while grouped.
-- [ ] Selecting `Leave Instance Group` sends `LeaveInstance` on `InstanceChannel`; the server ends the follower run, removes the player from its group, despawns followers and transfers the player to the saved origin.
-- [ ] Selecting `Leave Delve` sends the same request and transfers the grouped player to the Delve's outside exit.
-- [ ] The SELF/PARTY/TARGET structure follows the [group-frame menu contract](group-frames.md#menus-retail-unitpopup) and [Raid Target Icons contract](raid-target-icons.md). Show only supported actions; never add no-op entries.
+- [x] The server sends `WorldServerInfo.leave_kind` for an active follower-dungeon run or a Delve map; the client shows the matching leave label only while grouped.
+- [x] Selecting `Leave Instance Group` sends `LeaveInstance` on `InstanceChannel`; the server ends the follower run, removes the player from its group, despawns followers and transfers the player to the saved origin.
+- [x] Selecting `Leave Delve` sends the same request and transfers the grouped player to the Delve's outside exit.
+- [x] The SELF/PARTY/TARGET structure follows the [group-frame menu contract](group-frames.md#menus-retail-unitpopup) and [Raid Target Icons contract](raid-target-icons.md). Show only supported actions; never add no-op entries.
 - [ ] Delve map classification is INFERRED from local `Map.csv`: Fungal Folly 2664 has `Flags_2` bit `0x100`; Warfronts 2111 and a non-Delve dungeon do not. The Retail API uses `IsPartyWalkIn`; this data mapping is not verified against that API.
 
 ### Entrance difficulty bar (Godot client)
