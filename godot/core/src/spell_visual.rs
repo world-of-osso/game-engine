@@ -446,10 +446,6 @@ impl Table {
             .ok_or_else(|| format!("{} missing {name} column", self.path.display()))
     }
 
-    fn has_column(&self, name: &str) -> bool {
-        self.columns.contains_key(name)
-    }
-
     fn indices<const N: usize>(&self, names: [&str; N]) -> Result<[usize; N], String> {
         let mut indices = [0; N];
         for (slot, name) in indices.iter_mut().zip(names) {
