@@ -229,6 +229,15 @@ func assert_projected_ground_mask() -> bool:
 		over_black(Color.WHITE, 0.015625)
 	):
 		return false
+	material.set_shader_parameter("transparency", 0.0)
+	if not await assert_pixel_at(
+		"projected zero uploaded material alpha suppresses the batch",
+		SIZE / 2,
+		SIZE / 2,
+		Color.BLACK
+	):
+		return false
+	material.set_shader_parameter("transparency", 1.0)
 	fixture_mesh.mesh = original_mesh
 	material.set_shader_parameter("projected_ground_batch", false)
 	material.set_shader_parameter("projected_uv_row_1", Vector4.ZERO)

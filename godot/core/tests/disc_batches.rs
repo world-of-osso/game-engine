@@ -324,6 +324,36 @@ fn consecration_ground_opacity_uses_full_weight_track_zero() {
 }
 
 #[test]
+fn consecration_ground_opacity_uses_animated_colour_alpha() {
+    let model = model(1248077);
+    let binding = batch_binding(&model, &model.batches[0], &[]).unwrap();
+    assert_eq!(binding.color, Some(0));
+    assert_eq!(binding.texture_weights[0], Some(0));
+
+    let tracks = MaterialTracks::of(&model);
+    let sample = |time_ms| {
+        sample_material(
+            &tracks,
+            &binding,
+            m2_material::MaterialTime {
+                sequence: 0,
+                time_ms,
+                global_ms: 0,
+            },
+        )
+    };
+    let transparent = sample(333);
+    assert_eq!(transparent.mesh_color, [0.0; 3]);
+    assert_eq!(transparent.texture_weights[0], 1.0);
+    assert_eq!(transparent.opacity, 0.0);
+
+    let visible = sample(367);
+    assert_eq!(visible.mesh_color, [1.0; 3]);
+    assert_eq!(visible.texture_weights[0], 1.0);
+    assert_eq!(visible.opacity, 1.0);
+}
+
+#[test]
 fn projected_uv_rows_reconstruct_rotated_section_uvs() {
     let positions = [
         [10.0, -4.0, 2.0],

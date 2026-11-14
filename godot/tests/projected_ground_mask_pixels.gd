@@ -228,12 +228,12 @@ func render_frame(case: Dictionary) -> Image:
 	return image
 
 func assert_border_sampling(case: Dictionary, target: MeshInstance3D, material: ShaderMaterial) -> bool:
-	var original_override = target.get_surface_override_material(0)
+	var original_material_override = target.material_override
 	var border_material := material.duplicate() as ShaderMaterial
 	if border_material == null:
 		fail("%s: cannot duplicate projected material for border test" % case.name)
 		return false
-	target.set_surface_override_material(0, border_material)
+	target.material_override = border_material
 	border_material.set_shader_parameter("projected_ground_batch", true)
 	border_material.set_shader_parameter("texture_count", 3)
 	border_material.set_shader_parameter("base_texture", white_texture)
@@ -264,7 +264,7 @@ func assert_border_sampling(case: Dictionary, target: MeshInstance3D, material: 
 			fail("%s: border slot %d rendered %d pixels for UV outside [0, 1]" % [case.name, border_slot, changed])
 			passed = false
 			break
-	target.set_surface_override_material(0, original_override)
+	target.material_override = original_material_override
 	if passed:
 		print("%s: transparent BORDER sampling passed for slots 0 and 2 outside [0, 1]" % case.name)
 	return passed
