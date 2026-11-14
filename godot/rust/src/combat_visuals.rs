@@ -188,12 +188,7 @@ impl GameClient {
                 };
                 let key = drape_key(&mesh, &instance, anchor);
                 match self.drape_cache.get(&key) {
-                    Some(draped) => {
-                        if let Err(error) = install_draped(&mut instance, &draped) {
-                            godot_error!("{error}");
-                            instance.set_visible(false);
-                        }
-                    }
+                    Some(draped) => install_draped(&mut instance, &draped),
                     None => misses.push((instance, mesh, key)),
                 }
             }
@@ -261,9 +256,6 @@ impl GameClient {
                     }
                     DrapeOutcome::Draped | DrapeOutcome::NotGround => {}
                     DrapeOutcome::NoSurface => retry = true,
-                    DrapeOutcome::Failed(error) => {
-                        godot_error!("{error}");
-                    }
                 }
             }
             if retry && candidate.retry() {
@@ -378,9 +370,6 @@ impl GameClient {
                     }
                     DrapeOutcome::Draped | DrapeOutcome::NotGround => {}
                     DrapeOutcome::NoSurface => retry = true,
-                    DrapeOutcome::Failed(error) => {
-                        godot_error!("{error}");
-                    }
                 }
             }
             flight.candidate.node.set_visible(flight.shown);
@@ -487,8 +476,6 @@ enum DrapeOutcome {
     NoSurface,
     /// The batch now follows the visible surface.
     Draped,
-    /// The draped mesh could not provide its projected coordinate rows.
-    Failed(String),
 }
 
 /// Drapes one `MeshInstance3D` of a spell model, keeping its UVs, second UVs, colours and
@@ -529,13 +516,8 @@ fn apply_drape(
         Drape::Draped(draped, flip_normals) => {
             log_draped_batch(instance, placement, &draped);
             let mesh = draped_mesh(&draped, flip_normals);
-            match install_draped(instance, &mesh) {
-                Ok(()) => DrapeOutcome::Draped,
-                Err(error) => {
-                    instance.set_visible(false);
-                    DrapeOutcome::Failed(error)
-                }
-            }
+            install_draped(instance, &mesh);
+            DrapeOutcome::Draped
         }
     }
 }
@@ -583,80 +565,13 @@ fn drape_footprint(
 fn install_draped(
     instance: &mut Gd<godot::classes::MeshInstance3D>,
     draped: &Gd<godot::classes::ArrayMesh>,
-) -> Result<(), String> {
+) {
     let skinned = !instance.get_skeleton_path().is_empty();
-    update_projected_uv_rows(instance, draped)?;
     instance.set_mesh(draped);
     if skinned {
         // The draped geometry is measured in the instance's space, not the animated pose.
         instance.set_skeleton_path(&NodePath::from(""));
     }
-    Ok(())
-}
-
-fn update_projected_uv_rows(
-    instance: &mut Gd<godot::classes::MeshInstance3D>,
-    mesh: &Gd<godot::classes::ArrayMesh>,
-) -> Result<(), String> {
-    let Some(mut material) = instance
-        .get_active_material(0)
-        .and_then(|material| material.try_cast::<godot::classes::ShaderMaterial>().ok())
-    else {
-        return Ok(());
-    };
-    if !material
-        .get_shader_parameter("projected_ground_batch")
-        .booleanize()
-    {
-        return Ok(());
-    }
-
-    let batch_name = instance.get_name().to_string();
-    let (positions, uvs) = read_projected_uv_mesh(mesh, &batch_name)?;
-    let rows = game_engine_core::m2::projected_uv_rows(&positions, &uvs)
-        .map_err(|error| format!("Projected M2 batch {batch_name}: {error}"))?;
-    material.set_shader_parameter(
-        "projected_uv_row_1",
-        &Vector4::from_array(rows[0]).to_variant(),
-    );
-    material.set_shader_parameter(
-        "projected_uv_row_2",
-        &Vector4::from_array(rows[1]).to_variant(),
-    );
-    Ok(())
-}
-
-fn read_projected_uv_mesh(
-    mesh: &Gd<godot::classes::ArrayMesh>,
-    batch_name: &str,
-) -> Result<(Vec<[f32; 3]>, Vec<[f32; 2]>), String> {
-    use godot::classes::mesh::ArrayType;
-    if mesh.get_surface_count() != 1 {
-        return Err(format!(
-            "Projected M2 batch {batch_name} has {} draped surfaces",
-            mesh.get_surface_count()
-        ));
-    }
-
-    let arrays = mesh.surface_get_arrays(0);
-    let read_array = |kind: ArrayType| {
-        arrays
-            .get(kind.ord() as usize)
-            .ok_or_else(|| format!("Projected M2 batch {batch_name} lost {kind:?}"))
-    };
-    let vertices = read_array(ArrayType::VERTEX)?
-        .try_to::<PackedVector3Array>()
-        .map_err(|error| format!("Projected M2 batch {batch_name} vertices: {error}"))?;
-    let uvs = read_array(ArrayType::TEX_UV)?
-        .try_to::<PackedVector2Array>()
-        .map_err(|error| format!("Projected M2 batch {batch_name} UVs: {error}"))?;
-    let positions = vertices
-        .as_slice()
-        .iter()
-        .map(|position| [position.x, position.y, position.z])
-        .collect();
-    let uvs = uvs.as_slice().iter().map(|uv| [uv.x, uv.y]).collect();
-    Ok((positions, uvs))
 }
 
 /// Everything a draped batch depends on besides the ground: its shared source mesh, its

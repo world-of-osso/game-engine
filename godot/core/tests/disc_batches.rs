@@ -329,28 +329,42 @@ fn projected_uv_rows_reconstruct_rotated_section_uvs() {
 }
 
 #[test]
-fn projected_uv_rows_follow_draped_section_positions() {
-    let positions = [
-        [-1.0, 0.0, 1.0],
+fn projected_uv_rows_survive_ground_drape_with_a_one_axis_first_triangle() {
+    let source_positions = [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 0.0, 0.0],
         [1.0, 0.0, 1.0],
-        [-1.0, 0.0, -1.0],
-        [1.0, 0.0, -1.0],
+        [0.5, 0.0, 0.0],
     ];
-    let uvs = [[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]];
-    let original = m2::projected_uv_rows(&positions, &uvs).unwrap();
-    let draped = [
-        [-1.0, 0.0, 1.0],
-        [1.0, 0.4, 1.0],
-        [-1.0, -0.2, -1.0],
-        [1.0, 0.1, -1.0],
+    let source_uvs = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [0.0, 0.5]];
+    let projected_rows = m2::projected_uv_rows(&source_positions, &source_uvs).unwrap();
+    let draped_positions = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.4, 0.0],
+        [0.5, -0.2, 0.0],
+        [0.0, 0.1, 1.0],
+        [1.0, -0.1, 1.0],
     ];
-    let after_drape = m2::projected_uv_rows(&draped, &uvs).unwrap();
-    assert_ne!(after_drape, original);
-    for index in 0..3 {
-        let actual = map_projected_uv(after_drape, draped[index]);
-        assert!((actual[0] - uvs[index][0]).abs() < 1.0e-5);
-        assert!((actual[1] - uvs[index][1]).abs() < 1.0e-5);
+    let draped_uvs = [
+        source_uvs[0],
+        source_uvs[2],
+        source_uvs[4],
+        source_uvs[1],
+        source_uvs[3],
+    ];
+
+    for (position, expected) in draped_positions.iter().zip(draped_uvs) {
+        let actual = map_projected_uv(projected_rows, *position);
+        for axis in 0..2 {
+            assert!((actual[axis] - expected[axis]).abs() < 1.0e-5);
+        }
     }
+
+    let first_draped_triangle = m2::projected_uv_rows(&draped_positions[..3], &draped_uvs[..3])
+        .expect("the draped first triangle is not collinear in 3D");
+    let remapped = map_projected_uv(first_draped_triangle, draped_positions[3]);
+    assert!((remapped[0] - draped_uvs[3][0]).abs() > 0.5);
 }
 
 #[test]
