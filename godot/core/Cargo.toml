@@ -36,4 +36,4 @@ log = "0.4"
 [dev-dependencies]
 ron = "0.8"
 # Offline NPC sweep imports the native engine-free armor/gear policy verbatim.
-shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "cff29ac9376428fb298647d3899787a3d4033c6f" }
+shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "53f903a025cecde723936198365f9f2d6f0230b9" }

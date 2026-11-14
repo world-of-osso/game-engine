@@ -27,6 +27,13 @@ Leaving one map for another, loading dungeons made of a single WMO, picking the 
 - [x] Inside an instance the minimap shows `MinimapCluster.InstanceDifficulty` (TOPRIGHT, 15 px under the cluster top): `ui-hud-minimap-guildbanner-background-top` and `-border-top` with the `normal`/`heroic`/`mythic-large` texture of the difficulty's flags (displayMythic 0x80; heroic-style 0x01 or displayHeroic 0x40; else Normal) over the number of players in the copy; hidden on continents.
 - [ ] Historical Bevy UI (not native proof): the FriendsFrame Raid tab has a "Raid Info" button (`RaidFrameRaidInfoButton`, enabled with saved instances; opening the tab sends `RequestRaidInfo`) that toggles `RaidInfoFrame` beside the frame: "Raid Information", "Your saved raid instance status.", a row per lock (gold map name, difficulty name, `SecondsToTime` time left counting down, "Expired" in grey, "Extended"), Extend button ("Extend Raid Lock", "Remove Raid Lock Extension" when extended, "Reactivate Raid Lock" when expired; disabled without a selection or for `DisableLockExtension` difficulties) sending `SetSavedInstanceExtend`, and Close.
 
+### Instance leave (Retail UnitPopup)
+- [x] The server sends `WorldServerInfo.leave_kind` for an active follower-dungeon run or a Delve map; the client shows the matching leave label only while grouped.
+- [x] Selecting `Leave Instance Group` sends `LeaveInstance` on `InstanceChannel`; the server ends the follower run, removes the player from its group, despawns followers and transfers the player to the saved origin.
+- [x] Selecting `Leave Delve` sends the same request and transfers the grouped player to the Delve's outside exit.
+- [x] The SELF/PARTY/TARGET structure follows the [group-frame menu contract](group-frames.md#menus-retail-unitpopup) and [Raid Target Icons contract](raid-target-icons.md). Show only supported actions; never add no-op entries.
+- [ ] Delve map classification is INFERRED from local `Map.csv`: Fungal Folly 2664 has `Flags_2` bit `0x100`; Warfronts 2111 and a non-Delve dungeon do not. The Retail API uses `IsPartyWalkIn`; this data mapping is not verified against that API.
+
 ### Entrance difficulty bar (Godot client)
 The Plumber addon's "Instance Difficulty Selector" (`Modules/RaidCheck`; Retail has no built-in bar). Research: `data/diagnostics/handoff/entrancepicker.md`; art: Plumber's `DifficultySelector.png` and `LoadingIndicator32.tga` in `data/reference/plumber/` (user-approved). No new protocol: `SetDungeonDifficulty`, `DungeonDifficultySet`, `RequestRaidInfo` and `InstanceInfo` carry it.
 - [x] Entrances are `JournalInstanceEntrance.db2` world positions (FDID 5228481) of `JournalInstance.db2` instances (FDID 1237438, enUS copy), exported from local CASC 69933 by `scripts/export_db2_csv.py`; only dungeons (`Map.InstanceType` 1) are kept (Stockade: JournalInstance 238 "The Stockade", map 34, entrance (-8761.85, 848.56, 87.81) on map 0).
@@ -44,7 +51,7 @@ The Plumber addon's "Instance Difficulty Selector" (`Modules/RaidCheck`; Retail 
 - The loading screen is the generic one; `Map.db2` LoadingScreenID art is not used.
 - Zone name and minimap show stale or "Unknown" data inside a WMO-only map (no WMO area lookup).
 - Party members outside the interest radius, or on another map, cannot be targeted, so a summon cannot be started for them from the client.
-- The unit menu and RaidInfoFrame use the engine's flat menu/panel styling, not Retail's Menu and ButtonFrameTemplate art; the Dungeon Difficulty submenu opens on click, not on hover; no Raid Difficulty or Reset All Instances entries; no instance lock popup (`INSTANCE_LOCK`) and no banner tooltip.
+- The unit menu now uses Retail menu primitives for headings, dividers and submenu rows; full pixel and interaction parity is not yet qualified. Difficulty submenus open on click, not on hover. Reset All Instances is not implemented. RaidInfoFrame still lacks its full ButtonFrameTemplate parity, the `INSTANCE_LOCK` confirmation popup is not implemented, and the instance banner has no tooltip.
 
 ## Live evidence (2026-09-26)
 Headless clients on an own :5081 server, screenshots in `data/diagnostics/instances-20260926/`: Stockade entrance (`01`) → inside map 34 (`03`) → loading screen on the exit (`04`) → Stormwind (`05`); grouped players visible to each other inside (`06`), a solo player's copy empty (`07`); Kalimdor terrain and NPCs after a transfer (`12`); the summon offer re-shown after the transfer (`12`, `15`).

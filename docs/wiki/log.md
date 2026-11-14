@@ -1,3 +1,6 @@
+## Retail unit menus and instance leave — 2026-11-13
+
+The implementation and scoped proof are recorded in [[group-frames]]; the Delve map-bit mapping remains explicitly inferred. The requested Forever screenshot crops are not yet captured.
 ## Forever Glue click SoundKits — 2026-11-13
 
 VERIFIED: Cached Forever FrameXML maps Enter World to kit 809, Create to 813, Delete/realm changes to 810, Back to 812, navigation to 778, realm Okay/Cancel to 805/807, and default buttons to 856. The click path now uses the authored kit descriptor; no synthesized fallback remains.

@@ -787,6 +787,12 @@ impl Account {
             .map_err(SessionError)
     }
 
+    pub fn send_leave_instance(&self) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, InstanceChannel>(shared::protocol::LeaveInstance)
+            .map_err(SessionError)
+    }
+
     pub fn send_housing(
         &self,
         request: shared::protocol::HousingRequest,
