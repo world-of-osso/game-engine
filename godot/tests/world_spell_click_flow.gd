@@ -18,13 +18,10 @@ func run_test() -> void:
 	print("FIXTURE SPELL_CLICK_LOADING")
 	if not await wait_world(client):
 		return
-	var sound := client.get_node_or_null("NativeSound")
-	var effects := sound.get_node_or_null("Effects") as AudioStreamPlayer if sound != null else null
-	if effects == null:
-		fail("Authenticated GameClient has no owned Effects channel")
+	var sound_kits := client.get_node_or_null("NativeSound/UiSoundKits")
+	if sound_kits == null:
+		fail("Authenticated GameClient has no owned UI SoundKit player")
 		return
-	var completed := [0]
-	effects.finished.connect(func(): completed[0] += 1)
 	if not await wait_spells(client):
 		return
 	var bar := client.get_node_or_null("MainActionBarUI")
@@ -33,7 +30,7 @@ func run_test() -> void:
 		return
 	if not await check_right_edge_tooltip(client, bar):
 		return
-	if not await assert_click(client, effects, completed, action, "action bar"):
+	if not await assert_click(client, sound_kits, action, "action bar"):
 		return
 	push_key(KEY_P, true)
 	await process_frame
@@ -42,21 +39,21 @@ func run_test() -> void:
 		return
 	var book := client.get_node_or_null("SpellBookUI")
 	var icon := book.find_child("SpellBookItem%dButton" % SLAM, true, false) as Control if book != null else null
-	if icon == null or not await assert_click(client, effects, completed, icon, "spellbook"):
+	if icon == null or not await assert_click(client, sound_kits, icon, "spellbook"):
 		return
-	if not await assert_quiet_input(effects, completed, icon, MOUSE_BUTTON_RIGHT):
+	if not await assert_quiet_input(client, icon, MOUSE_BUTTON_RIGHT):
 		return
-	var before: int = completed[0]
+	var before := ui_sound_count(client, 856)
 	push_key(KEY_1, true)
 	await process_frame
 	push_key(KEY_1, false)
 	await wait_frames(8)
-	if effects.is_playing() or completed[0] != before:
-		fail("Keyboard cast played pointer-only effect")
+	if ui_sound_count(client, 856) != before:
+		fail("Keyboard cast played pointer-only SoundKit")
 		return
-	if not await check_action_bar_visibility(client, bar, action, effects, completed):
+	if not await check_action_bar_visibility(client, bar, action, sound_kits):
 		return
-	before = completed[0]
+	before = ui_sound_count(client, 856)
 	push_key(KEY_P, true)
 	await process_frame
 	push_key(KEY_P, false)
@@ -67,8 +64,8 @@ func run_test() -> void:
 	if not await wait_book(client):
 		return
 	await wait_frames(8)
-	if effects.is_playing() or completed[0] != before:
-		fail("Reopening spellbook replayed stale pointer effect")
+	if ui_sound_count(client, 856) != before:
+		fail("Reopening spellbook replayed a stale pointer SoundKit")
 		return
 	print("FIXTURE SPELL_CLICK_DONE")
 	client.free()
@@ -163,7 +160,7 @@ func capture_scaled_ui(name: String, control: Control) -> bool:
 	print("FIXTURE UI_CAPTURE path=%s viewport=%s image=%s scale=%s rect=%s" % [path, root.size, image.get_size(), control.get_global_transform().get_scale(), control.get_global_rect()])
 	return true
 
-func check_action_bar_visibility(client: Node, bar: Node, action: Control, effects: AudioStreamPlayer, completed: Array) -> bool:
+func check_action_bar_visibility(client: Node, bar: Node, action: Control, sound_kits: Node) -> bool:
 	if not action.is_visible_in_tree() or client.spells_state().bar[0] != SLAM:
 		fail("Replicated main bar not visible with Slam in slot 1")
 		return false
@@ -212,7 +209,7 @@ func check_action_bar_visibility(client: Node, bar: Node, action: Control, effec
 	await click_option(client, "OptionsCloseButton")
 	if client.get_node_or_null("GameMenuUI") != null:
 		await click_menu_action(client, "MenuBtnResume")
-	if not await assert_click(client, effects, completed, action, "restored action bar"):
+	if not await assert_click(client, sound_kits, action, "restored action bar"):
 		return false
 	push_key(KEY_P, true)
 	await process_frame
@@ -252,36 +249,43 @@ func pointer(control: Control, button: MouseButton, down: bool) -> void:
 	event.pressed = down
 	root.push_input(event, true)
 
-func assert_click(client: Node, effects: AudioStreamPlayer, completed: Array, control: Control, label: String) -> bool:
+func ui_sound_count(client: Node, kit: int) -> int:
+	var state: Dictionary = client.merchant_state()
+	var sounds: Array = state.get("ui_sounds", [])
+	return sounds.count(kit)
+
+func assert_click(client: Node, sound_kits: Node, control: Control, label: String) -> bool:
 	await wait_frames(8)
-	if not control.is_visible_in_tree() or effects.is_playing():
-		fail(label + " not eligible or Effects not quiet before press")
+	if not control.is_visible_in_tree():
+		fail(label + " is not visible before press")
 		return false
-	var before: int = completed[0]
+	var before := ui_sound_count(client, 856)
 	pointer(control, MOUSE_BUTTON_LEFT, true)
 	await process_frame
-	var playing := effects.is_playing()
-	if not playing and completed[0] == before:
+	if ui_sound_count(client, 856) == before:
 		await process_frame
-	if (not playing and completed[0] != before + 1) or absf(effects.volume_linear - 0.44) > 0.001:
-		fail(label + " left press did not play owned Effects at seeded master*effects*.55 before release")
+	var player := sound_kits.get_child(sound_kits.get_child_count() - 1) as AudioStreamPlayer if sound_kits.get_child_count() > 0 else null
+	var loaded_ogg := player != null and player.stream is AudioStreamOggVorbis and player.stream.resource_name == "567407" and player.stream.get_length() > 0.0
+	var gain_matches := player != null and absf(player.volume_linear - 0.2009509) < 0.001
+	if ui_sound_count(client, 856) != before + 1 or not loaded_ogg or not gain_matches:
+		fail(label + " did not play the authored default SoundKit 856 Ogg 567407 at kit volume")
 		return false
 	pointer(control, MOUSE_BUTTON_LEFT, false)
 	await wait_frames(8)
-	if effects.is_playing() or completed[0] != before + 1:
-		fail(label + " release replayed effect or first effect did not finish")
+	if ui_sound_count(client, 856) != before + 1:
+		fail(label + " release replayed the pointer SoundKit")
 		return false
-	print("PASS: spell-click %s (%s)" % [label, "active" if playing else "finished"])
+	print("PASS: spell-click %s Ogg 567407" % label)
 	return true
 
-func assert_quiet_input(effects: AudioStreamPlayer, completed: Array, control: Control, button: MouseButton) -> bool:
-	var before: int = completed[0]
+func assert_quiet_input(client: Node, control: Control, button: MouseButton) -> bool:
+	var before := ui_sound_count(client, 856)
 	pointer(control, button, true)
 	await process_frame
 	pointer(control, button, false)
 	await wait_frames(8)
-	if effects.is_playing() or completed[0] != before:
-		fail("Right pointer input played Effects")
+	if ui_sound_count(client, 856) != before:
+		fail("Right pointer input played default SoundKit 856")
 		return false
 	return true
 

@@ -18,13 +18,10 @@ func run_test() -> void:
 	print("FIXTURE MERCHANT_CLICK_LOADING")
 	if not await wait_world(client):
 		return
-	var sound := client.get_node_or_null("NativeSound")
-	var effects := sound.get_node_or_null("Effects") as AudioStreamPlayer if sound != null else null
-	if effects == null:
-		fail("Authenticated GameClient has no owned Effects channel")
+	var sound_kits := client.get_node_or_null("NativeSound/UiSoundKits")
+	if sound_kits == null:
+		fail("Authenticated GameClient has no owned UI SoundKit player")
 		return
-	var completed := [0]
-	effects.finished.connect(func(): completed[0] += 1)
 	var vendor := await find_vendor(client)
 	if vendor.is_empty():
 		return
@@ -42,7 +39,7 @@ func run_test() -> void:
 	print("FIXTURE MERCHANT_CLICK_PLACED")
 	var tab := ui.find_child("MerchantFrameTab2", true, false) as Control
 	var saved := merchant_root(client).get_global_rect().position
-	if tab == null or not await assert_click(client, effects, completed, tab, "merchant tab"):
+	if tab == null or not await assert_click(client, sound_kits, tab, "merchant tab"):
 		return
 	var title := ui.find_child("MerchantFrameTitleText", true, false) as Label
 	if title == null or title.text != "Merchant Buyback":
@@ -52,34 +49,34 @@ func run_test() -> void:
 		fail("Merchant tab captured title drag")
 		return
 	var close := ui.find_child("MerchantFrameCloseButton", true, false) as Control
-	if close == null or not await assert_click(client, effects, completed, close, "merchant close"):
+	if close == null or not await assert_click(client, sound_kits, close, "merchant close"):
 		return
 	if client.merchant_state().open:
 		fail("Merchant close action did not close vendor")
 		return
-	var clicks_after_close: int = completed[0]
+	var clicks_after_close: int = ui_sound_count(client, 856)
 	if not await open_vendor(client, vendor):
 		return
 	await wait_frames(8)
 	if merchant_root(client).get_global_rect().position.distance_to(saved) > 2:
 		fail("Merchant close/reopen lost saved root position")
 		return
-	if effects.is_playing() or completed[0] != clicks_after_close:
-		fail("Reopening merchant replayed stale pointer effect")
+	if ui_sound_count(client, 856) != clicks_after_close:
+		fail("Reopening merchant replayed a stale pointer SoundKit")
 		return
 	ui = client.get_node_or_null("MerchantUI")
 	tab = ui.find_child("MerchantFrameTab2", true, false) as Control if ui != null else null
-	if tab == null or not await assert_quiet_input(effects, completed, tab, MOUSE_BUTTON_RIGHT):
+	if tab == null or not await assert_quiet_input(client, tab, MOUSE_BUTTON_RIGHT):
 		return
-	var before: int = completed[0]
+	var before: int = ui_sound_count(client, 856)
 	pointer(tab, MOUSE_BUTTON_LEFT, false)
 	await wait_frames(8)
 	push_key(KEY_ESCAPE, true)
 	await process_frame
 	push_key(KEY_ESCAPE, false)
 	await wait_frames(8)
-	if effects.is_playing() or completed[0] != before:
-		fail("Release or keyboard close played pointer-only effect")
+	if ui_sound_count(client, 856) != before:
+		fail("Release or keyboard close played a pointer-only SoundKit")
 		return
 	if not await check_merchant_reset(client, vendor, config):
 		return

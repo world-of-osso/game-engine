@@ -1,3 +1,8 @@
+## Forever Glue click SoundKits — 2026-11-13
+
+VERIFIED: Cached Forever FrameXML maps Enter World to kit 809, Create to 813, Delete/realm changes to 810, Back to 812, navigation to 778, realm Okay/Cancel to 805/807, and default buttons to 856. The click path now uses the authored kit descriptor; no synthesized fallback remains.
+
+VERIFIED, ASSET BYTES: Five Oggs match active `wowf` 1.60.1.70938 content keys; the lead-publisher dry-run passes with no writes. INFERRED, ROW PROVENANCE: Selected kits come from readable `SoundKit`/`SoundKitEntry` sections; full-file hashes do not match because 105/560 encrypted rows remain unavailable. See [[forever-glue-click-sounds]].
 ## Forever target elite classification — 2026-11-13
 
 VERIFIED: Nov12 commit `a82f0fb70` added Retail classification art to Forever's portraitless FlareUI target. Alive/dead native captures show a fixed misaligned dragon; 1,429 dragon-modified text pixels appear only in the dead capture. The restored suffix-only behavior yields0 such pixels and keeps Modern's Retail portrait anchor byte-identical. Targeted model tests pass4/4; offline fixture, source references and crops are in `/syncthing/AgentShared/2026-11-13/target-elite/`. See [[rare-vignettes-and-classification]].
