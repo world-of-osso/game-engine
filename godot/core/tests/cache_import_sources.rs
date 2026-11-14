@@ -13,6 +13,12 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         std::fs::create_dir_all(root.join("db2/active")).unwrap();
+        std::fs::write(
+            root.join("db2/active/SpellShapeshiftForm.csv"),
+            "ID,CreatureDisplayID\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("db2/active/ChrModel.csv"), "ID,DisplayID\n").unwrap();
         Self(root)
     }
     fn write(&self, name: &str, root: &str, retail: &str) {
@@ -34,6 +40,12 @@ fn creature_import_follows_active_export_after_patch() {
     for (build, display, fdid) in [("12.1.0.69933", 4, 9001), ("12.1.5.70340", 5, 9002)] {
         let source = base.join(build);
         std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(
+            source.join("SpellShapeshiftForm.csv"),
+            "ID,CreatureDisplayID\n",
+        )
+        .unwrap();
+        std::fs::write(source.join("ChrModel.csv"), "ID,DisplayID\n").unwrap();
         std::fs::write(source.join("CreatureDisplayInfo.csv"), format!("ID,ModelID,CreatureModelScale,PetInstanceScale,CreatureModelAlpha,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3\n{display},7,1,1,255,0,0,0,0\n")).unwrap();
         std::fs::write(
             source.join("CreatureModelData.csv"),

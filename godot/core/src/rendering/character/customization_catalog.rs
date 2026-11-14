@@ -4,7 +4,7 @@
 //! (race, sex) -> ChrModelID -> full choice IDs -> materials + geosets.
 //! UI options retain authored IDs, category metadata and ordering for every local option.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
@@ -456,6 +456,96 @@ impl CustomizationDb {
         self.race_models.chr_model_id(race, sex)
     }
 
+    pub(crate) fn playable_races(&self) -> Vec<u8> {
+        let mut races: Vec<_> = self
+            .race_models
+            .chr_model_by_race_sex
+            .keys()
+            .map(|&(race, _)| race)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        races.sort_unstable();
+        races
+    }
+
+    /// The first requirement-allowed choice of each form-model option and its material targets.
+    pub(crate) fn default_form_materials(
+        &self,
+        model_id: u32,
+        race: u8,
+        class: u8,
+    ) -> Result<Option<Vec<(u16, u32)>>, String> {
+        let Some(options) = self.options_by_model.get(&model_id) else {
+            return Ok(None);
+        };
+        let choices: Vec<_> = options
+            .iter()
+            .filter(|option| self.option_available(race, class, option))
+            .filter_map(|option| {
+                stored_choices(race, class, option).find(|choice| {
+                    self.requirement_allows(choice.requirement_id, race, class)
+                        && self.required_choices(choice).iter().all(|group| {
+                            group.choice_ids.iter().any(|&choice_id| {
+                                self.model_choice_available(
+                                    model_id,
+                                    race,
+                                    class,
+                                    group.option_id,
+                                    choice_id,
+                                )
+                            })
+                        })
+                })
+            })
+            .collect();
+        let selected_ids: HashSet<_> = choices.iter().map(|choice| choice.id).collect();
+        let mut materials = HashMap::new();
+        for choice in choices {
+            for &(target_id, fdid) in &choice.materials {
+                insert_form_material(&mut materials, model_id, race, class, target_id, fdid)?;
+            }
+            for material in &choice.related_materials {
+                if selected_ids.contains(&material.related_choice_id) {
+                    insert_form_material(
+                        &mut materials,
+                        model_id,
+                        race,
+                        class,
+                        material.target_id,
+                        material.fdid,
+                    )?;
+                }
+            }
+        }
+        let mut materials: Vec<_> = materials.into_iter().collect();
+        materials.sort_unstable_by_key(|(target_id, _)| *target_id);
+        Ok(Some(materials))
+    }
+
+    fn model_choice_available(
+        &self,
+        model_id: u32,
+        race: u8,
+        class: u8,
+        option_id: u32,
+        choice_id: u32,
+    ) -> bool {
+        let Some(option) = self
+            .options_by_model
+            .get(&model_id)
+            .and_then(|options| options.iter().find(|option| option.id == option_id))
+        else {
+            return false;
+        };
+        self.option_available(race, class, option)
+            && option
+                .choices
+                .iter()
+                .find(|choice| choice.id == choice_id)
+                .is_some_and(|choice| self.requirement_allows(choice.requirement_id, race, class))
+    }
+
     /// Resolve authored full IDs, including options that the player UI does not expose.
     pub fn choice_by_id(&self, race: u8, sex: u8, choice_id: u32) -> Option<&CustomizationChoice> {
         let model_id = self.chr_model_id(race, sex)?;
@@ -688,6 +778,29 @@ impl CustomizationDb {
         let model_id = self.chr_model_id(race, sex)?;
         self.hair_scalp_fallback_by_model.get(&model_id).copied()
     }
+}
+
+fn insert_form_material(
+    materials: &mut HashMap<u16, u32>,
+    model_id: u32,
+    race: u8,
+    class: u8,
+    target_id: u16,
+    fdid: u32,
+) -> Result<(), String> {
+    if fdid == 0 {
+        return Err(format!(
+            "form model {model_id} race {race} class {class} has a zero material FDID for target {target_id}"
+        ));
+    }
+    if let Some(previous) = materials.insert(target_id, fdid)
+        && previous != fdid
+    {
+        return Err(format!(
+            "form model {model_id} race {race} class {class} has conflicting FDIDs {previous} and {fdid} for target {target_id}"
+        ));
+    }
+    Ok(())
 }
 
 /// Choices the original class filter showed keep their persisted indices; choices it hid

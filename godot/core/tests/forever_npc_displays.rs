@@ -12,14 +12,21 @@ fn forever_npc_displays_resolve_real_ailee_and_ventaari_without_retail_changes()
     let forever = root.join("db2/1.60.1.70205");
     let retail_dir = root.join("db2/active");
     std::fs::create_dir_all(&forever).unwrap();
-    std::fs::create_dir_all(&retail_dir).unwrap();
+    std::fs::create_dir_all(root.join("db2")).unwrap();
+    std::os::unix::fs::symlink(
+        source.join("db2/active").canonicalize().unwrap(),
+        &retail_dir,
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("cache")).unwrap();
+    for name in ["customization-v5.sqlite", "char_texture-v2.sqlite"] {
+        let cache = source.join("cache").join(name);
+        if cache.is_file() {
+            std::fs::copy(cache, root.join("cache").join(name)).unwrap();
+        }
+    }
     for table in ["CreatureDisplayInfo", "CreatureModelData"] {
         let name = format!("{table}.csv");
-        std::fs::copy(
-            source.join("db2/active").join(&name),
-            retail_dir.join(&name),
-        )
-        .unwrap();
         std::fs::copy(
             source.join("db2/1.60.1.70205").join(&name),
             forever.join(&name),

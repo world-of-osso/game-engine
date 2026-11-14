@@ -178,7 +178,8 @@ impl NpcAppearances {
 
     fn open_profiles(&mut self, data_root: &Path, display_id: u32) -> Result<&Connection, String> {
         if self.profiles.is_none() {
-            let path = data_root.join("cache/npc_appearance.sqlite");
+            let path =
+                game_engine_core::cache_paths::cache_file(data_root, "npc_appearance.sqlite");
             self.profiles = Some(
                 Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(
                     |error| {

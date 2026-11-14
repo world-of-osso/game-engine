@@ -499,7 +499,10 @@ fn frame_portrait(camera: &mut Gd<Camera3D>, visual: &Gd<Node3D>) -> Result<(), 
 
 fn describe(appearance: &UnitAppearance) -> String {
     match appearance {
-        UnitAppearance::Creature { display_id, items } => {
+        UnitAppearance::Creature { display_id, items }
+        | UnitAppearance::ShapeshiftForm {
+            display_id, items, ..
+        } => {
             format!(
                 "creature display {display_id} items {}",
                 items.entries.len()

@@ -426,6 +426,7 @@ ZoneLight.csv
 ZoneLightPoint.csv
 db2/active/LightParams.csv
 cache/customization-v4.sqlite
+cache/customization-v5.sqlite
 cache/char_texture-v2.sqlite
 db2/active/ChrRaceXChrModel.csv
 db2/active/ChrRaces.csv
@@ -574,10 +575,26 @@ db2/active/ChrCustomizationGeoset.csv
 db2/active/CharHairGeosets.csv
 db2/active/ChrCustomizationCategory.csv
 db2/active/ChrCustomizationSkinnedModel.csv
+db2/active/TextureFileData.csv
 db2/active/ChrModelTextureLayer.csv
 db2/active/CharComponentTextureSections.csv
 db2/active/CharComponentTextureLayouts.csv
 db2/active/ChrModelMaterial.csv
+# Retail druid shapeshift first-choice form materials.
+textures/6218501.blp
+textures/6379972.blp
+textures/6224369.blp
+textures/6379985.blp
+textures/6175408.blp
+textures/6379990.blp
+textures/6116664.blp
+textures/6402048.blp
+textures/6379960.blp
+textures/6379961.blp
+textures/5369274.blp
+textures/5369290.blp
+textures/5369278.blp
+textures/5369285.blp
 textures/464811.blp
 textures/1886758.blp
 textures/2022306.blp

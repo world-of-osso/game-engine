@@ -167,7 +167,8 @@ impl UnitNode {
     /// The equipment whose main hand selects the unit's weapon clips.
     pub(super) fn equipment(&self) -> Option<&EquipmentAppearance> {
         match self.appearance.as_ref()? {
-            UnitAppearance::Creature { items, .. } => Some(items),
+            UnitAppearance::Creature { items, .. }
+            | UnitAppearance::ShapeshiftForm { items, .. } => Some(items),
             UnitAppearance::Player(_, equipment, _) => Some(equipment),
         }
     }

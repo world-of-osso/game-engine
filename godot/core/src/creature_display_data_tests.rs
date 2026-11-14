@@ -1,4 +1,6 @@
-use crate::creature_display_data::{CreatureDisplay, query_display, query_preferred_skins};
+use crate::creature_display_data::{
+    CreatureDisplay, query_display, query_display_for_form, query_preferred_skins,
+};
 use rusqlite::Connection;
 
 #[test]
@@ -93,4 +95,71 @@ fn query_preferred_skins_reads_the_model_row() {
         Some([126494, 126495, 0, 4240636])
     );
     assert_eq!(query_preferred_skins(&conn, 1).unwrap(), None);
+}
+
+#[test]
+fn form_textures_override_only_zero_cdi_variations_and_never_use_preferred_skins() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE creature_displays (
+            display_id INTEGER PRIMARY KEY,
+            model_fdid INTEGER NOT NULL,
+            skin_fdid_0 INTEGER NOT NULL,
+            skin_fdid_1 INTEGER NOT NULL,
+            skin_fdid_2 INTEGER NOT NULL,
+            skin_fdid_3 INTEGER NOT NULL,
+            scale_milli INTEGER NOT NULL,
+            source_product TEXT NOT NULL,
+            pet_instance_scale_milli INTEGER NOT NULL,
+            uses_display_geosets INTEGER NOT NULL,
+            model_alpha INTEGER NOT NULL
+         );
+         CREATE TABLE preferred_skins (
+            model_fdid INTEGER PRIMARY KEY,
+            skin_fdid_0 INTEGER NOT NULL,
+            skin_fdid_1 INTEGER NOT NULL,
+            skin_fdid_2 INTEGER NOT NULL,
+            skin_fdid_3 INTEGER NOT NULL
+         );
+         CREATE TABLE form_skin_variants (
+            display_id INTEGER NOT NULL,
+            race_id INTEGER NOT NULL,
+            class_id INTEGER NOT NULL,
+            skin_fdid_0 INTEGER NOT NULL,
+            skin_fdid_1 INTEGER NOT NULL,
+            skin_fdid_2 INTEGER NOT NULL,
+            skin_fdid_3 INTEGER NOT NULL,
+            PRIMARY KEY (display_id, race_id, class_id)
+         );
+         INSERT INTO creature_displays VALUES
+            (1, 101, 0, 0, 0, 0, 1000, 'wow', 1000, 0, 255),
+            (2, 102, 21, 0, 0, 0, 1000, 'wow', 1000, 0, 255),
+            (3, 101, 0, 0, 0, 0, 1000, 'wow', 1000, 0, 255);
+         INSERT INTO preferred_skins VALUES (101, 91, 92, 93, 94);
+         INSERT INTO form_skin_variants VALUES (1, 86, 11, 11, 12, 13, 14),
+            (2, 86, 11, 31, 32, 33, 34);",
+    )
+    .unwrap();
+
+    assert_eq!(
+        query_display_for_form(&conn, 1, 86, 11)
+            .unwrap()
+            .unwrap()
+            .skin_fdids,
+        [11, 12, 13, 14]
+    );
+    assert_eq!(
+        query_display_for_form(&conn, 2, 86, 11)
+            .unwrap()
+            .unwrap()
+            .skin_fdids,
+        [21, 0, 0, 0]
+    );
+    assert_eq!(
+        query_display_for_form(&conn, 3, 86, 11)
+            .unwrap()
+            .unwrap()
+            .skin_fdids,
+        [0; 4]
+    );
 }

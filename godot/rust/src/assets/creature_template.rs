@@ -46,7 +46,7 @@ use godot::{
 
 use super::{
     M2_SOURCE_META,
-    creature::{CachedModel, CreatureGear, model_at},
+    creature::{CachedModel, CreatureGear, FormCustomizationKey, model_at},
     equipment::place_equipment,
     m2_lights::WowM2Lights,
     material::copy_material,
@@ -97,6 +97,7 @@ struct Bone {
 /// What a template's visual was built of, which a unit instantiating it attaches with.
 pub(crate) struct TemplateSource {
     pub(crate) display_id: u32,
+    pub(crate) form_customization: Option<FormCustomizationKey>,
     pub(crate) display: CreatureDisplay,
     pub(crate) model: Arc<CachedModel>,
     pub(crate) gear: CreatureGear,
@@ -178,8 +179,15 @@ impl CreatureTemplate {
 
     /// Whether a unit of `display_id` with the replicated virtual items `items` gets this
     /// template's visual.
-    pub(crate) fn made_for(&self, display_id: u32, items: &EquipmentAppearance) -> bool {
-        self.source.display_id == display_id && self.keys.contains(items)
+    pub(crate) fn made_for(
+        &self,
+        display_id: u32,
+        items: &EquipmentAppearance,
+        form_customization: Option<FormCustomizationKey>,
+    ) -> bool {
+        self.source.display_id == display_id
+            && self.source.form_customization == form_customization
+            && self.keys.contains(items)
     }
 
     /// Records that the replicated virtual items `items` give this template's gear.
@@ -191,8 +199,15 @@ impl CreatureTemplate {
 
     /// Whether a unit of `display_id` with `gear` can instantiate this template: the same
     /// models, wherever its virtual items sit (`instance` places them).
-    pub(crate) fn matches(&self, display_id: u32, gear: &CreatureGear) -> bool {
-        self.source.display_id == display_id && Self::same_models(&self.source.gear, gear)
+    pub(crate) fn matches(
+        &self,
+        display_id: u32,
+        gear: &CreatureGear,
+        form_customization: Option<FormCustomizationKey>,
+    ) -> bool {
+        self.source.display_id == display_id
+            && self.source.form_customization == form_customization
+            && Self::same_models(&self.source.gear, gear)
     }
 
     /// Whether `a` and `b` hold the same models, wherever their virtual items sit.

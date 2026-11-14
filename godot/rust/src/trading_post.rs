@@ -1167,7 +1167,8 @@ impl GameClient {
             "preview_kind",
             match &self.trading_post.shown {
                 Some(UnitAppearance::Player(..)) => "player",
-                Some(UnitAppearance::Creature { .. }) => "creature",
+                Some(UnitAppearance::Creature { .. })
+                | Some(UnitAppearance::ShapeshiftForm { .. }) => "creature",
                 None => "none",
             },
         );

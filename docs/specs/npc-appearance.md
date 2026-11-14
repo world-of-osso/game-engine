@@ -25,6 +25,7 @@ Replicated NPCs render the appearance selected by their creature display data. R
 
 - [x] Ordinary models whose `CreatureModelData.CreatureGeosetDataID` is nonzero apply their raw `CreatureDisplayInfoGeosetData` selection without fabricating a character profile. Source index0 selects M2 group1: enabled ID `(index + 1) * 100 + value`. Keep base mesh0; disable unselected ordinary groups1–8 and select explicit higher groups while leaving unrelated higher groups unchanged. Apply to the model's own batches before attaching virtual items/armor; undeclared models and character customization are unchanged. Missing coverage still errors. Concrete native regression: Buzzard1105/CMD10253/FDID1661349 with source index0/value1 must show parts0/101, not both101/102. Creature-display caches require the CMD declaration column and rebuild older schemas.
 - [x] Preserve all four `CreatureDisplayInfo.TextureVariationFileDataID` values for ordinary NPCs: variations 0/1/2 bind M2 types 11/12/13; variation 3 binds type 5. Required positive proof is complete material-image agreement and an enabled batch on a genuine replicated spawn, not creation of a compositor profile for a display without Extra.
+- [ ] For a shapeshift display whose four CDI texture slots are zero, resolve the first eligible Retail customization material for the replicated race/class to its M2 replacement-texture FDID. Preserve all explicit CDI variations and never use synthesized `preferred_skins`. Every selected form FDID must exist in `TextureFileData.csv` and as a local BLP.
 
 - [x] Compose every selected separate DB2 texture type on its `ChrModelMaterial` canvas, preserving baked body (1) and the established hair/head crop (6). A selected layer without a canvas errors rather than retaining original base colour. `assets::appearance::replacement_tests` covers the declared type union and the historical missing-eye-canvas boundary.
 
@@ -67,7 +68,8 @@ Replicated NPCs render the appearance selected by their creature display data. R
 - `godot/rust/src/assets/appearance.rs` — native lazy read-only `npc_appearance.sqlite`/customization/compositor cache handles; prepares baked/composed body, type-6 hair/head, every other selected DB2 layer texture and selected/authored geosets.
 - `godot/rust/src/assets/mod.rs` — passes an optional prepared native appearance into M2 batch construction; `assets/creature.rs` prepares it after creature asset caching and before model allocation.
 - `godot/rust/src/assets/material.rs` — substitutes prepared replacements in every matching replaceable texture slot; `assets/mod.rs` applies shared selected-then-authored geoset visibility per batch.
-- `godot/rust/src/world_models.rs` — owns `NpcAppearances`, prepares by display ID before `load_creature_model`, and retains ordinary displays on the no-appearance path.
+- `godot/core/src/game/creatures/creature_display_cache.rs`, `creature_display_data.rs`, and `rendering/character/customization_catalog.rs` — import and query race/class-keyed first-choice form replacement textures, only when all CDI slots are zero.
+- `godot/rust/src/world_models.rs` — owns `NpcAppearances`, carries shapeshift race/class into display lookup, and keeps form variants separate in template identity.
 
 ## Tests asserting this spec
 
@@ -82,6 +84,8 @@ Replicated NPCs render the appearance selected by their creature display data. R
 - `src/rendering/character/npc_appearance.rs::tests` — body pixels/error semantics, full-ID related selections, two-NPC material/geoset isolation and once-only updates; real-data Kul Tiran 140376, Worgen 31054 mixed forms, Dracthyr 110154 without hair; ignored `sweep_all_spawned_profiles` (`SWEEP_CACHE`, `SWEEP_IDS`) prepares every listed profile and reports failures.
 - `tests/unit/character_customization_tests.rs` — shared group-zero and exact geoset override semantics.
 - Godot: `godot/rust/src/animation/npc_pose_tests.rs` (HumanMale HD guard Ready1H → Walk → Ready1H continuous crossfades; criminal Sleep/Sit leave Stand), `world_models::tests` (display 2989 armor geosets; sword/shield/rifle placements per sheath), `godot/network/src/wire_tests.rs::native_bridge_receives_unit_pose_changes`, live `godot/tests/npc_pose_gear.gd` (Stockade map 34).
+
+- `creature_display_cache::retail_form_texture_tests::retail_first_choice_textures_resolve_for_all_22_form_displays` and `creature_display_data_tests::form_textures_override_only_zero_cdi_variations_and_never_use_preferred_skins` — all 22 imported form displays, source-selected texture FDIDs, explicit variation preservation, race gating and no `preferred_skins` fallback.
 
 ## Known gaps (current cycle)
 

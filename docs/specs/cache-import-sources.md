@@ -5,6 +5,7 @@ Client cache importers consume the authenticated active Retail DB2 export at `da
 ## What it must do
 
 - Creature displays, customization, character textures and outfit links read Retail inputs only from the active export. Missing sources fail even when root CSVs or usable caches remain.
+- For shapeshift forms, first eligible race/class customization materials may fill only all-zero CDI texture slots. Creature-display freshness includes the form/display mapping, requirement CSVs and both customization and character-texture cache receipts.
 - Source receipts identify the resolved build-relative directory, invalidating cached results after an active alias swap even when CSV sizes and coarse mtimes match.
 - Spell cache keys read the actual source build receipt; visual cache filenames include that build and format version.
 - Forever inputs stay product-local. Existing Retail collision precedence and the Skyborne overlay remain unchanged.

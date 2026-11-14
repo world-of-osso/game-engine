@@ -35,6 +35,12 @@ pub(crate) struct CreatureGear {
     pub(crate) items: Vec<(RuntimeModelAppearance, Option<u32>)>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FormCustomizationKey {
+    pub(crate) race: u8,
+    pub(crate) class: u8,
+}
+
 /// A creature display's model parsed and its textures decoded, off the main thread.
 pub(crate) struct CreatureModelParts {
     pub(crate) model: Arc<CachedModel>,
