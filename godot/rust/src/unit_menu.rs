@@ -105,7 +105,8 @@ pub(crate) fn raid_target_items() -> Vec<UnitMenuItem> {
                 label,
                 format!("{ACTION_UNIT_MENU_RAID_TARGET_PREFIX}{index}"),
             );
-            item.icon_index = (index > 0).then_some(index);
+            // Keep zero so the None row retains Retail's empty 16px icon slot.
+            item.icon_index = Some(index);
             item
         })
         .collect()
@@ -1348,7 +1349,11 @@ mod tests {
             ]
         );
         assert_eq!(target[0].children[0].icon_index, Some(8));
-        assert_eq!(target[0].children[8].icon_index, None);
+        assert_eq!(target[0].children[8].icon_index, Some(0));
+        assert_eq!(
+            target[0].children[8].action,
+            format!("{ACTION_UNIT_MENU_RAID_TARGET_PREFIX}0")
+        );
         assert!(target[0].action.ends_with("target_markers"));
     }
 
