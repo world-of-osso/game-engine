@@ -1,0 +1,243 @@
+extends SceneTree
+
+const DATA := "res://../data/"
+const SIZE := 768
+const BACKGROUND := Color(0.0, 0.0, 0.5)
+const MASK_ALPHA_CUTOFF := 32.0 / 255.0
+const CORNER_UVS := [Vector2(0.02, 0.02), Vector2(0.98, 0.02), Vector2(0.02, 0.98), Vector2(0.98, 0.98)]
+const CASES := [
+	{"name": "consecration", "fdid": 1248077, "node": 0, "mask": 1248079},
+	{"name": "death_and_decay_batch_0", "fdid": 1522961, "node": 1, "mask": 1603903},
+	{"name": "death_and_decay_batch_1", "fdid": 1522961, "node": 2, "mask": 1612964},
+]
+
+var loader: Object
+var viewport: SubViewport
+var camera: Camera3D
+var white_texture: ImageTexture
+var evidence := ""
+
+func _initialize() -> void:
+	call_deferred("run_cases")
+
+func fail(message: String) -> void:
+	push_error(message)
+	quit(1)
+
+func make_viewport() -> void:
+	viewport = SubViewport.new()
+	viewport.size = Vector2i(SIZE, SIZE)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_DISABLED
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	root.add_child(viewport)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = BACKGROUND
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	viewport.add_child(world_environment)
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.near = 0.01
+	camera.far = 1000.0
+	viewport.add_child(camera)
+	camera.current = true
+	var white_image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	white_image.fill(Color.WHITE)
+	white_texture = ImageTexture.create_from_image(white_image)
+
+func run_cases() -> void:
+	if not ClassDB.class_exists("WowAssetLoader"):
+		fail("WowAssetLoader is not registered")
+		return
+	evidence = OS.get_environment("PROJECTED_GROUND_EVIDENCE")
+	if not evidence.is_empty():
+		DirAccess.make_dir_recursive_absolute(evidence)
+	loader = ClassDB.instantiate("WowAssetLoader")
+	make_viewport()
+	for case in CASES:
+		if not await run_case(case):
+			return
+	viewport.free()
+	loader = null
+	print("ALL PROJECTED GROUND MASK CASES PASS")
+	quit(0)
+
+func run_case(case: Dictionary) -> bool:
+	var path := DATA + "models/%d.m2" % case.fdid
+	var result: Dictionary = loader.call("load_m2", path)
+	if result.has("error"):
+		fail("%s: model load failed: %s" % [case.name, result.error])
+		return false
+	var model := result.node as Node3D
+	if model == null:
+		fail("%s: model loader returned no Node3D" % case.name)
+		return false
+	viewport.add_child(model)
+	var target := model.get_node_or_null("Batch%d" % case.node) as MeshInstance3D
+	if target == null:
+		fail("%s: projected batch node %d is absent" % [case.name, case.node])
+		model.queue_free()
+		return false
+	for child in model.get_children():
+		if child is MeshInstance3D:
+			child.visible = child == target
+	var material := target.get_active_material(0) as ShaderMaterial
+	if material == null:
+		fail("%s: projected batch has no ShaderMaterial" % case.name)
+		model.queue_free()
+		return false
+	var mask_result: Dictionary = loader.call("load_blp", DATA + "textures/%d.blp" % case.mask)
+	if mask_result.has("error") or not mask_result.has("image"):
+		fail("%s: slot 2 BLP %d failed to decode: %s" % [case.name, case.mask, mask_result.get("error", "no image")])
+		model.queue_free()
+		return false
+	var mask_image := mask_result.image as Image
+	if mask_image == null or mask_image.is_empty():
+		fail("%s: slot 2 BLP %d decoded to an empty image" % [case.name, case.mask])
+		model.queue_free()
+		return false
+	var mask_texture := ImageTexture.create_from_image(mask_image)
+	if not assert_mapping_is_configured(case, material):
+		model.queue_free()
+		return false
+	material.set_shader_parameter("base_texture", white_texture)
+	material.set_shader_parameter("second_texture", white_texture)
+	material.set_shader_parameter("third_texture", mask_texture)
+	material.set_shader_parameter("texture_count", 3)
+	material.set_shader_parameter("projected_ground_batch", true)
+	material.set_shader_parameter("mesh_color", Vector3.ONE)
+	material.set_shader_parameter("texture_weights", Vector3.ONE)
+	material.set_shader_parameter("transparency", 1.0)
+	material.set_shader_parameter("render_flags", 3)
+	material.set_shader_parameter("gx_blend", 0)
+	fit_camera(target)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	if image == null or image.is_empty():
+		fail("%s: Vulkan pixel readback failed" % case.name)
+		model.queue_free()
+		return false
+	var background := image.get_pixel(0, 0)
+	if not assert_transparent_corners(case, target, image, background):
+		model.queue_free()
+		return false
+	if not assert_retained_interior_or_rim(case, target, mask_image, image, background):
+		model.queue_free()
+		return false
+	var surviving := count_surviving_pixels(image, background)
+	var fraction := float(surviving) / float(SIZE * SIZE)
+	print("%s: slot2=%d surviving=%d/%d (%.2f%%)" % [case.name, case.mask, surviving, SIZE * SIZE, fraction * 100.0])
+	if fraction < 0.01:
+		fail("%s: surviving projected mask coverage %.2f%% is below 1%%" % [case.name, fraction * 100.0])
+		model.queue_free()
+		return false
+	if not evidence.is_empty():
+		var save_error := image.save_png(evidence.path_join("%s.png" % case.name))
+		if save_error != OK:
+			fail("%s: cannot save evidence PNG: %s" % [case.name, error_string(save_error)])
+			model.queue_free()
+			return false
+	print("PASS: %s actual slot-2 mask keeps interior/rim, rejects corners, and has measurable coverage" % case.name)
+	model.queue_free()
+	await process_frame
+	return true
+
+func assert_mapping_is_configured(case: Dictionary, material: ShaderMaterial) -> bool:
+	var first: Vector4 = material.get_shader_parameter("projected_uv_row_1")
+	var second: Vector4 = material.get_shader_parameter("projected_uv_row_2")
+	if first.length_squared() < 0.01 or second.length_squared() < 0.01:
+		fail("%s: loader did not set the section-derived projected UV rows" % case.name)
+		return false
+	if material.get_shader_parameter("texture_matrix_1") == null or material.get_shader_parameter("texture_matrix_2") == null:
+		fail("%s: a projected texture slot matrix is missing" % case.name)
+		return false
+	return true
+
+func fit_camera(target: MeshInstance3D) -> void:
+	var bounds := target.get_aabb()
+	var minimum := Vector3(INF, INF, INF)
+	var maximum := Vector3(-INF, -INF, -INF)
+	for x in [bounds.position.x, bounds.end.x]:
+		for y in [bounds.position.y, bounds.end.y]:
+			for z in [bounds.position.z, bounds.end.z]:
+				var point := target.global_transform * Vector3(x, y, z)
+				minimum = minimum.min(point)
+				maximum = maximum.max(point)
+	var center := (minimum + maximum) * 0.5
+	var span := maxf(maxf(maximum.x - minimum.x, maximum.z - minimum.z), 0.1)
+	camera.size = span * 1.12
+	camera.look_at_from_position(center + Vector3.UP * span * 2.0, center, Vector3.FORWARD)
+
+func image_pixel_at_uv(target: MeshInstance3D, image: Image, uv: Vector2) -> Color:
+	var world_position := target.global_transform * position_at_uv(target, uv)
+	var pixel := camera.unproject_position(world_position)
+	var x := clampi(floori(pixel.x), 0, SIZE - 1)
+	var y := clampi(floori(pixel.y), 0, SIZE - 1)
+	return image.get_pixel(x, y)
+
+func position_at_uv(target: MeshInstance3D, uv: Vector2) -> Vector3:
+	var arrays := target.mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var origin_uv := uvs[0]
+	var first_uv := uvs[1] - origin_uv
+	var second_uv := uvs[2] - origin_uv
+	var delta := uv - origin_uv
+	var determinant := first_uv.x * second_uv.y - second_uv.x * first_uv.y
+	var first_weight := (delta.x * second_uv.y - second_uv.x * delta.y) / determinant
+	var second_weight := (first_uv.x * delta.y - delta.x * first_uv.y) / determinant
+	return positions[0] + (positions[1] - positions[0]) * first_weight + (positions[2] - positions[0]) * second_weight
+
+func assert_transparent_corners(case: Dictionary, target: MeshInstance3D, image: Image, background: Color) -> bool:
+	for uv in CORNER_UVS:
+		var actual := image_pixel_at_uv(target, image, uv)
+		if color_difference(actual, background) > 0.08:
+			fail("%s: projected UV corner %s was not discarded: %s" % [case.name, uv, actual])
+			return false
+	return true
+
+func assert_retained_interior_or_rim(case: Dictionary, target: MeshInstance3D, mask: Image, image: Image, background: Color) -> bool:
+	mask.convert(Image.FORMAT_RGBA8)
+	var center_uv := Vector2(0.5, 0.5)
+	var center_alpha := mask.get_pixel(int(mask.get_width() / 2), int(mask.get_height() / 2)).a
+	var sample_uv := center_uv
+	if center_alpha < MASK_ALPHA_CUTOFF:
+		var best_alpha := 0.0
+		for y in range(int(mask.get_height() * 0.05), int(mask.get_height() * 0.95), 2):
+			for x in range(int(mask.get_width() * 0.05), int(mask.get_width() * 0.95), 2):
+				var candidate := Vector2((float(x) + 0.5) / mask.get_width(), (float(y) + 0.5) / mask.get_height())
+				var distance := candidate.distance_to(center_uv)
+				if distance < 0.25 or distance > 0.45:
+					continue
+				var alpha := mask.get_pixel(x, y).a
+				if alpha > best_alpha:
+					best_alpha = alpha
+					sample_uv = candidate
+		if best_alpha < MASK_ALPHA_CUTOFF:
+			fail("%s: slot-2 mask has no retained center or rim texel" % case.name)
+			return false
+	var actual := image_pixel_at_uv(target, image, sample_uv)
+	if color_difference(actual, background) < 0.08:
+		fail("%s: projected mask did not retain center/rim UV %s (alpha %.3f, pixel %s)" % [case.name, sample_uv, center_alpha, actual])
+		return false
+	return true
+
+func count_surviving_pixels(image: Image, background: Color) -> int:
+	var surviving := 0
+	for y in SIZE:
+		for x in SIZE:
+			if color_difference(image.get_pixel(x, y), background) > 0.08:
+				surviving += 1
+	return surviving
+
+func color_difference(first: Color, second: Color) -> float:
+	return maxf(maxf(absf(first.r - second.r), absf(first.g - second.g)), maxf(absf(first.b - second.b), absf(first.a - second.a)))

@@ -429,17 +429,29 @@ supply Retail's projected coordinates, and no shader alpha cut exists are supers
    interfaces match, but the decompilation does not directly map the registered IDs to these payloads
    or prove the selected permutations for these spells.
 5. **VERIFIED, DECOMP:** The vertex payload takes position and normal inputs, not authored UVs, and
-   generates projected coordinates from position with matrix constants. **UNKNOWN:** The exact CPU
-   producer and upload mapping for those constants. **INFERRED, LOCAL:** The interim renderer reuses
-   authored UV1 across all three slots; this does not establish Retail's coordinate mapping and must
-   change if the pending decompilation identifies a different transform.
-6. **VERIFIED, DECOMP:** Projected-Z weighting is zero at Z 0 and 1 and reaches one from about 1/6
-   through 5/6. It fades later colour and alpha, independently of projected X/Y, and does not enter
-   the earlier texture-alpha discard. The old `ShadowAddCallback` ramp preview remains a one-dimensional
-   band; it does not explain the round mask.
+   generates projected coordinates from position with matrix constants. The local builder arm forms
+   section coordinates from transformed section positions and the first three authored UVs. It also
+   pads a bounds extent with an instance scalar. **UNKNOWN:** Whether the active callback selects that
+   arm for every live draw, and the padding scalar's value or meaning.
+6. **VERIFIED, DECOMP:** Slots 0 and 1 apply separate texture transforms; slot 2 samples projected
+   X/Y directly, without a slot transform. Projected-Z weighting is zero at Z 0 and 1 and reaches one
+   from about 1/6 through 5/6. It fades later colour and alpha independently of projected X/Y and does
+   not enter the earlier texture-alpha discard.
+7. **VERIFIED, CODE:** The local renderer reconstructs two affine rows per projected section from its
+   mesh positions and the first three authored UVs. It applies the existing slot-0 and slot-1 matrices
+   to projected X/Y and samples slot 2 at projected X/Y directly. This is a local implementation of
+   the inspected coordinate behavior; it does not prove that Retail takes the local-builder callback
+   arm on every draw. The renderer keeps projected batches out of the shared-material path because
+   each section has its own coordinate rows.
+8. **UNVERIFIED, TEST:** `projected_ground_mask_pixels.gd` is intended to render actual Consecration
+   and Death and Decay batches with their BLP masks in Vulkan. It checks retained center/rim pixels,
+   transparent UV corners, and surviving image coverage. This isolated material test will not prove
+   the live Forever scene.
 
-**UNKNOWN:** The exact terrain/WMO draw path, sampler/blend state, and local live square-output cause.
-Do not infer these from the M2 quad or the mask image alone.
+**UNKNOWN:** The exact terrain/WMO receiver draw, live callback selection and numeric projected-Z
+inputs, and the cause of the earlier live empty-disc capture. Do not infer them from the M2 quad or the
+mask image alone. Keep spell-scale changes parked until the separate AT-SIZE-2 result verifies its
+transform and radius path.
 
 
 ## Gaps

@@ -190,6 +190,8 @@ func assert_projected_ground_mask() -> bool:
 	var original_mesh := fixture_mesh.mesh
 	fixture_mesh.mesh = projected_quad_mesh()
 	material.set_shader_parameter("projected_ground_batch", true)
+	material.set_shader_parameter("projected_uv_row_1", Vector4(0.5, 0.0, 0.0, 0.5))
+	material.set_shader_parameter("projected_uv_row_2", Vector4(0.0, 0.0, 0.5, 0.5))
 	material.set_shader_parameter("pixel_shader", 7)
 	material.set_shader_parameter("vertex_shader", 2)
 	material.set_shader_parameter("texture_count", 3)
@@ -201,6 +203,24 @@ func assert_projected_ground_mask() -> bool:
 		return false
 	if not await assert_pixel_at("projected mask keeps quad centre", SIZE / 2, SIZE / 2, Color.WHITE):
 		return false
+	material.set_shader_parameter("texture_matrix_2", offset_matrix(Vector2(0.25, 0.0)))
+	if not await assert_pixel_at("projected slot 2 ignores slot 1 transform", SIZE / 2, SIZE / 2, Color.WHITE):
+		return false
+	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
+	material.set_shader_parameter("base_texture", stripe(Color.RED, Color.GREEN))
+	material.set_shader_parameter("texture_matrix_1", offset_matrix(Vector2(0.25, 0.0)))
+	material.set_shader_parameter("third_texture", texture_color(Color.WHITE))
+	if not await assert_pixel("projected slot 0 uses its transform", Color.GREEN):
+		return false
+	material.set_shader_parameter("base_texture", texture_color(Color.WHITE))
+	material.set_shader_parameter("second_texture", stripe(Color.RED, Color.GREEN))
+	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
+	material.set_shader_parameter("texture_matrix_2", offset_matrix(Vector2(0.25, 0.0)))
+	if not await assert_pixel("projected slot 1 uses its transform", Color.GREEN):
+		return false
+	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
+	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
+	material.set_shader_parameter("third_texture", radial_mask())
 	material.set_shader_parameter("base_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
 	material.set_shader_parameter("second_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
 	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
@@ -216,6 +236,8 @@ func assert_projected_ground_mask() -> bool:
 		return false
 	fixture_mesh.mesh = original_mesh
 	material.set_shader_parameter("projected_ground_batch", false)
+	material.set_shader_parameter("projected_uv_row_1", Vector4.ZERO)
+	material.set_shader_parameter("projected_uv_row_2", Vector4.ZERO)
 	print("PASS: projected ground mask discards corners and keeps its center")
 	return true
 

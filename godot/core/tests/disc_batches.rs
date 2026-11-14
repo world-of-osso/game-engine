@@ -294,6 +294,55 @@ fn projected_ground_batches_bind_the_authored_round_masks() {
     );
 }
 
+fn map_projected_uv(rows: [[f32; 4]; 2], position: [f32; 3]) -> [f32; 2] {
+    rows.map(|row| row[0] * position[0] + row[1] * position[1] + row[2] * position[2] + row[3])
+}
+
+#[test]
+fn projected_uv_rows_reconstruct_rotated_section_uvs() {
+    let positions = [
+        [10.0, -4.0, 2.0],
+        [14.0, -3.0, 2.0],
+        [8.0, -3.0, 5.0],
+        [12.0, -2.0, 5.0],
+    ];
+    let uvs = [[0.2, 0.7], [1.2, 0.5], [-0.1, 1.7], [0.9, 1.5]];
+    let rows = m2::projected_uv_rows(&positions, &uvs).unwrap();
+
+    for (position, expected) in positions.iter().zip(uvs) {
+        let actual = map_projected_uv(rows, *position);
+        for axis in 0..2 {
+            assert!((actual[axis] - expected[axis]).abs() < 1.0e-5);
+        }
+    }
+    assert!(m2::projected_uv_rows(&positions[..2], &uvs[..2]).is_err());
+
+    let non_affine_uvs = [[0.2, 0.7], [1.2, 0.5], [-0.1, 1.7], [3.0, -1.0]];
+    assert!(m2::projected_uv_rows(&positions, &non_affine_uvs).is_err());
+}
+
+#[test]
+fn projected_uv_rows_cover_each_retail_ground_mask_section() {
+    for (fdid, unit_index) in [(1248077, 0), (1522961, 0), (1522961, 1)] {
+        let model = model(fdid);
+        let unit = &model.batches[unit_index];
+        let submesh = &model.submeshes[usize::from(unit.submesh_index)];
+        let arrays = m2::submesh_arrays(&model, submesh).unwrap();
+        let rows = m2::projected_uv_rows(&arrays.positions, &arrays.uv)
+            .unwrap_or_else(|error| panic!("model {fdid} batch {unit_index}: {error}"));
+
+        for (position, expected) in arrays.positions.iter().zip(&arrays.uv) {
+            let actual = map_projected_uv(rows, *position);
+            for axis in 0..2 {
+                assert!(
+                    (actual[axis] - expected[axis]).abs() < 1.0e-3,
+                    "model {fdid} batch {unit_index} vertex {position:?}: {actual:?} != {expected:?}"
+                );
+            }
+        }
+    }
+}
+
 /// Alpha lookup over a texture's texel grid, by normalised texture coordinate.
 fn sample_alpha(fdid: u32) -> Option<Box<dyn Fn(f32, f32) -> f32>> {
     let image = texture(fdid)?;
