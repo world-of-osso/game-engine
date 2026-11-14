@@ -12,7 +12,12 @@ use crate::quest_art::{
 use crate::ui::screens::auction_house_frame_component::inset_border;
 use crate::ui::screens::merchant_frame_component::{PanelTab, PanelTabResize, panel_tabs};
 use shared::protocol::GroupRoleSnapshot;
-use ui_toolkit::{rsx, screen::SharedContext, strata::FrameStrata, widget_def::Element};
+use ui_toolkit::{
+    rsx,
+    screen::SharedContext,
+    strata::FrameStrata,
+    widget_def::{Attr, Element, WidgetChild},
+};
 
 pub const FOLLOWER_LIST: &str = "LFDQueueFrameFollowerScrollBox";
 pub const ROW_HEIGHT: usize = 20;
@@ -43,7 +48,8 @@ struct RoleButtonSpec {
     atlas: &'static str,
     disabled_atlas: Option<&'static str>,
     background: bool,
-    tooltip: &'static str,
+    tooltip_title: &'static str,
+    tooltip_text: &'static str,
     left: f32,
 }
 
@@ -62,7 +68,8 @@ const ROLE_BUTTONS: [RoleButtonSpec; 4] = [
         atlas: "UI-LFG-RoleIcon-Tank",
         disabled_atlas: None,
         background: true,
-        tooltip: "ROLE_DESCRIPTION_TANK",
+        tooltip_title: "ROLE_TANK",
+        tooltip_text: "ROLE_DESCRIPTION_TANK",
         left: 50.0,
     },
     RoleButtonSpec {
@@ -72,7 +79,8 @@ const ROLE_BUTTONS: [RoleButtonSpec; 4] = [
         atlas: "UI-LFG-RoleIcon-Healer",
         disabled_atlas: None,
         background: true,
-        tooltip: "ROLE_DESCRIPTION_HEALER",
+        tooltip_title: "ROLE_HEALER",
+        tooltip_text: "ROLE_DESCRIPTION_HEALER",
         left: 123.0,
     },
     RoleButtonSpec {
@@ -82,7 +90,8 @@ const ROLE_BUTTONS: [RoleButtonSpec; 4] = [
         atlas: "UI-LFG-RoleIcon-DPS",
         disabled_atlas: None,
         background: true,
-        tooltip: "ROLE_DESCRIPTION_DAMAGER",
+        tooltip_title: "ROLE_DAMAGER",
+        tooltip_text: "ROLE_DESCRIPTION_DAMAGER",
         left: 194.0,
     },
     RoleButtonSpec {
@@ -92,7 +101,8 @@ const ROLE_BUTTONS: [RoleButtonSpec; 4] = [
         atlas: "UI-LFG-RoleIcon-Leader",
         disabled_atlas: Some("UI-LFG-RoleIcon-Leader-Disabled"),
         background: false,
-        tooltip: "GUIDE_TOOLTIP",
+        tooltip_title: "GUIDE",
+        tooltip_text: "GUIDE_TOOLTIP",
         left: 274.0,
     },
 ];
@@ -366,6 +376,7 @@ fn queue_background() -> Element {
         width: 512.0, height: 128.0, left: 2.0, top: 25.0,
         pos_type: "absolute", draw_layer: "BACKGROUND",
     } };
+    art.extend(top_tile_streaks());
     let inset_background = rsx! { texture {
         name: "LFDParentFrameInsetBg", texture_fdid: 374_154,
         width: 328.0, height: 342.0, left: 0.0, top: 0.0,
@@ -390,6 +401,22 @@ fn queue_background() -> Element {
     ));
     art
 }
+/// LFDFrame.xml: 256×43 atlas tile, stretched across the frame's 336px top span at y=-21.
+fn top_tile_streaks() -> Element {
+    let mut art = named_atlas_texture(
+        "LFDParentFrameTopTileStreaks".into(),
+        "_UI-Frame-TopTileStreaks",
+        (0.0, -21.0, 336.0, 43.0),
+    );
+    let [WidgetChild::Widget(texture)] = art.as_mut_slice() else {
+        unreachable!("top tile atlas art is one texture")
+    };
+    texture.attrs.extend([
+        Attr::new_static("draw_layer", "BORDER".to_owned()),
+        Attr::new_static("horiz_tile", "true".to_owned()),
+    ]);
+    art
+}
 fn roles(view: &View) -> Element {
     ROLE_BUTTONS
         .into_iter()
@@ -400,14 +427,16 @@ fn role_style_button(view: &View, spec: RoleButtonSpec) -> Element {
     let name = format!("LFDQueueFrameRoleButton{}", spec.key);
     let state = role_button_state(view, spec);
     let art = role_button_art(&name, spec, state);
-    let description = crate::auction_mail::text(spec.tooltip);
+    let title = crate::auction_mail::text(spec.tooltip_title);
+    let description = crate::auction_mail::text(spec.tooltip_text);
     rsx! { button { name: {DynName(name)}, width: 48.0, height: 48.0, left: {spec.left},
     top: 46.0, pos_type: "absolute", button_default_skin: false,
     button_atlas_highlight: "checkbox-minimal", button_highlight_blend_mode: "ADD",
     button_highlight_size: ROLE_CHECKBOX_HIGHLIGHT_SIZE,
     button_highlight_offset: ROLE_CHECKBOX_HIGHLIGHT_OFFSET,
-    tooltip_title: {description}, tooltip_anchor: "ANCHOR_RIGHT",
-    disabled_tooltip: {description}, disabled_tooltip_color: "1,1,1,1",
+    tooltip_title: {title}, tooltip_text: {description}, tooltip_wrap: true,
+    tooltip_anchor: "ANCHOR_RIGHT", disabled_tooltip: {title},
+    disabled_tooltip_color: "1,1,1,1", disabled_tooltip_anchor: "ANCHOR_RIGHT",
     onclick: {spec.action}, disabled: {state.disabled}, {art} } }
 }
 fn role_button_state(view: &View, spec: RoleButtonSpec) -> RoleButtonState {
