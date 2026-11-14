@@ -39,7 +39,7 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 ## Attached model scale (2026-11-13)
 
 - [x] Every kit model attached to a unit, including a `None`/unit-origin attachment, multiplies its authored scale and offset by the owner's visible body-mesh height divided by the Human male reference height (`2.117911` model units). The reference is `CreatureModelData.GeoBox_5 - GeoBox_2` for model FDID 1011653 in active and Forever 1.60.1.70205 exports; the native fixture checks Zandalari Troll and Gnome ratios. Forever Divine Shield chain parity remains unverified.
-- [ ] Detached AreaTrigger model scale uses the `SpellVisualKitModelAttach.Scale × SpellVisualEffectName.Scale` product, clamped to that effect-name row's populated allowed range. Do not use `trigger_radius / EffectRadius`.
+- [x] Detached AreaTrigger model scale uses the `SpellVisualKitModelAttach.Scale × SpellVisualEffectName.Scale` product, clamped to that effect-name row's populated allowed range. Do not use `trigger_radius / EffectRadius`.
 
 ## Projected area-trigger ground masks (2026-11-14)
 
@@ -48,7 +48,6 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 - [x] Consecration batch 0 uses weight track 0 for mesh opacity; the near-0.4 track is not that opacity input. Signed colour-alpha and texture-weight keys use the 1/32767 scale. Material blend 7 maps to GX blend 13; sampler flag 4 gives transparent BORDER on slots 0 and 2, and flag 3 wraps slot 1. Fixed-function state is still conditional on the Retail pass.
 - [x] Behavioral tests cover the selected full weight track, animated colour alpha, transparent BORDER sampling, projected texture transforms, and round slot-2 masks with transparent corners. These local Vulkan tests are not live shape acceptance.
 - [ ] A live Forever top-down capture shows a round, mostly filled gold-veined disc at Retail scale, with the target cleared. Repeat the check for Death and Decay.
-- [ ] Detached ground models follow the scale requirement in [Attached model scale](#attached-model-scale-2026-11-13).
 - [ ] The live pixel permutation and complete colour/fog output remain UNKNOWN. The supplied permutation 7 uses product alpha as a discard input, not as its base output alpha; do not treat the diagnostic output as final logic. Projected-Z upload and AreaTrigger shape/curve behavior also remain UNKNOWN.
 
 ## Owner attachment ordering (2026-10-10)
