@@ -9,7 +9,6 @@ use game_engine_ui_model::inworld_unit_frames_component::{
     ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX, ACTION_UNIT_MENU_SET_FOCUS, ACTION_UNIT_MENU_TRADE,
     UNIT_MENU_W, UnitFrameMenuState, UnitMenuItem, focus_menu_item, unit_menu_height,
 };
-use game_engine_ui_model::menu_primitives::MenuElementKind;
 use godot::classes::{InputEvent, InputEventMouseButton};
 use godot::global::MouseButton;
 use godot::prelude::*;
