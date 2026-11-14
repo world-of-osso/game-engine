@@ -6,6 +6,10 @@ VERIFIED, ASSET BYTES: Five Oggs match active `wowf` 1.60.1.70938 content keys; 
 ## Forever target elite classification — 2026-11-13
 
 VERIFIED: Nov12 commit `a82f0fb70` added Retail classification art to Forever's portraitless FlareUI target. Alive/dead native captures show a fixed misaligned dragon; 1,429 dragon-modified text pixels appear only in the dead capture. The restored suffix-only behavior yields0 such pixels and keeps Modern's Retail portrait anchor byte-identical. Targeted model tests pass4/4; offline fixture, source references and crops are in `/syncthing/AgentShared/2026-11-13/target-elite/`. See [[rare-vignettes-and-classification]].
+## Dazar'alor per-foot stair contact correction — 2026-11-13
+
+VERIFIED, RETRACTION: The earlier 0.000 yd / 0.0 px values measured attachment pivots, not skinned soles; the old sole-contact claim is withdrawn. VERIFIED: Mesh-derived foot-pivot targets put toes 0.0016 yd (0.15–0.17 px) and heels 0.0048 yd (0.43–0.50 px) above their treads in all three views. No toe penetrates, and no heel floats by more than 1 px. The back capture matches the user-provided good stance at SSIM 1.000000; the fold fixture passes. Core foot-IK tests pass 12/12 and Godot foot-IK tests pass 7/7. Captures, 3× crops and per-foot measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. See [[godot-stormwind-fps#per-foot-stair-contact-follow-up-2026-11-13-corrected]].
+
 ## Dazar'alor stair foot IK correction — 2026-11-13
 
 VERIFIED: Whole-skeleton root offsets remove the 0.389 yd pelvis-to-head stretch; the reported stair foot gap falls from 0.126 yd / 12.8 px to 0.051 yd / at most 5.2 px. The offline stair/flat fixture, prior fold regression, 12 core tests and 7 Godot tests pass. The reported stair point is WMO-supported, but its placement ID is unresolved; evidence is under `/syncthing/AgentShared/2026-11-13/stairs-feet/`. See [[godot-stormwind-fps#dazaralor-stair-foot-ik-and-body-proportions-2026-11-13]].
