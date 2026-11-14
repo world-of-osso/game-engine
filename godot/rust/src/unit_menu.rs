@@ -1246,6 +1246,7 @@ impl GameClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use game_engine_ui_model::menu_primitives::MenuElementKind;
     use shared::loot::LootMode;
     use shared::protocol::{GroupMemberSnapshot, GroupRosterSnapshot};
 
