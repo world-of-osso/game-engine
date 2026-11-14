@@ -173,6 +173,121 @@ fn unit_difficulty_submenu_uses_retail_backdrop_and_keeps_authoritative_radios()
 }
 
 #[test]
+fn unit_menu_marker_icons_inherit_popup_strata_and_follow_retail_right_alignment() {
+    use game_engine_ui_model::inworld_unit_frames_component::{
+        ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX, InWorldUnitFramesState, UnitFrameMenuState,
+        UnitFrameState, UnitMenuItem, inworld_unit_frames_screen,
+    };
+    use game_engine_ui_model::menu_primitives::{
+        MENU_RIGHT_ICON_SIZE, MENU_ROW_HEIGHT, MenuElementKind,
+    };
+    use ui_toolkit::strata::FrameStrata;
+
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        let _ = mount(skin);
+        let mut skull = UnitMenuItem::button(
+            "UnitFrameContextMenuRaidTarget8",
+            "Skull",
+            "unit_menu_raid_target:8",
+        );
+        skull.icon_index = Some(8);
+        let mut check = UnitMenuItem::button("MenuCheck", "Checked", "check");
+        check.kind = MenuElementKind::Checkbox { checked: true };
+        let mut none = UnitMenuItem::button(
+            "UnitFrameContextMenuRaidTarget0",
+            "None",
+            "unit_menu_raid_target:0",
+        );
+        none.icon_index = Some(0);
+        let parent = UnitMenuItem::submenu(
+            "UnitFrameContextMenuRaidTargetIcon",
+            "Target Marker Icon",
+            format!("{ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX}target_markers"),
+            vec![skull, check, none],
+        );
+        let menu = UnitFrameMenuState {
+            visible: true,
+            title: "Mstrata".into(),
+            x: 500.0,
+            y: 200.0,
+            items: vec![parent],
+            open_submenu: Some("target_markers".into()),
+            ..Default::default()
+        };
+        let state = InWorldUnitFramesState {
+            show_player_frame: false,
+            show_target_frame: false,
+            target_cast: None,
+            player: UnitFrameState::named("Player"),
+            target: None,
+            target_of_target: None,
+            focus: None,
+            pet: None,
+            bosses: vec![],
+            menu,
+            personal_resource: None,
+        };
+        let mut shared = SharedContext::new();
+        shared.insert(skin);
+        shared.insert(state);
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(inworld_unit_frames_screen).sync(&shared, &mut registry);
+
+        let root = frame(&registry, "UnitFrameContextMenuSubmenutarget_markers");
+        let row = frame(&registry, "UnitFrameContextMenuRaidTarget8");
+        let label = frame(&registry, "UnitFrameContextMenuRaidTarget8Text");
+        let icon = frame(
+            &registry,
+            "UnitFrameContextMenuSubmenutarget_markersMarkerIcon8",
+        );
+        let icon_size = MENU_RIGHT_ICON_SIZE;
+        let icon_top = (MENU_ROW_HEIGHT - icon_size) / 2.0;
+        assert_eq!(root.strata, FrameStrata::FullscreenDialog);
+        assert_eq!(row.strata, FrameStrata::FullscreenDialog);
+        assert_eq!(label.strata, FrameStrata::FullscreenDialog);
+        assert_eq!(icon.strata, FrameStrata::FullscreenDialog);
+        assert_eq!(row.onclick.as_deref(), Some("unit_menu_raid_target:8"));
+        assert_eq!(label.width.value(), row.width.value() - icon_size);
+        assert_eq!(label.position.left, ui_toolkit::layout_values::Val::Px(0.0));
+        assert_eq!(
+            icon.position.left,
+            ui_toolkit::layout_values::Val::Px(row.width.value() - icon_size)
+        );
+        assert_eq!(
+            icon.position.left,
+            ui_toolkit::layout_values::Val::Px(label.width.value())
+        );
+        assert_eq!(
+            icon.position.top,
+            ui_toolkit::layout_values::Val::Px(icon_top)
+        );
+        assert_eq!(icon.width.value(), icon_size);
+        assert_eq!(icon.height.value(), icon_size);
+        assert_eq!(
+            frame(&registry, "MenuCheckTick").strata,
+            FrameStrata::FullscreenDialog
+        );
+        assert_eq!(
+            frame(&registry, "MenuCheckHighlight").strata,
+            FrameStrata::FullscreenDialog
+        );
+        let none_row = frame(&registry, "UnitFrameContextMenuRaidTarget0");
+        let none_label = frame(&registry, "UnitFrameContextMenuRaidTarget0Text");
+        assert_eq!(none_row.onclick.as_deref(), Some("unit_menu_raid_target:0"));
+        assert_eq!(none_label.width.value(), none_row.width.value() - icon_size);
+        assert_eq!(
+            none_label.position.left,
+            ui_toolkit::layout_values::Val::Px(0.0)
+        );
+        assert!(
+            registry
+                .get_by_name("UnitFrameContextMenuSubmenutarget_markersMarkerIcon0")
+                .is_none()
+        );
+    }
+}
+
+#[test]
 fn world_map_breadcrumb_home_uses_measured_navbar_template_width() {
     use game_engine_ui_model::world_map_frame_component::{
         MapBreadcrumb, WorldMapFrameState, world_map_frame_screen,

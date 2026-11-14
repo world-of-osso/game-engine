@@ -208,7 +208,7 @@ impl GameClient {
         self.extract_art(&launcher_texture_fdids(view.clone()));
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("LauncherUI");
-        ui.set_layer(20);
+        ui.bind_mut().set_canvas_layer_base(20);
         self.base_mut().add_child(&ui);
         let shown = {
             let mut host = ui.bind_mut();

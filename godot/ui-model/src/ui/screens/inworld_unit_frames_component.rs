@@ -8,9 +8,9 @@ use crate::faction_reaction::Reaction;
 use crate::hud_layout::{HudAnchor, hud_layout};
 use crate::status_text_data::StatusBarText;
 use crate::ui::screens::menu_primitives::{
-    ContextMenuItem, DescribedMenuElement, MENU_INSET, MENU_ROW_HEIGHT, MenuElementKind,
+    ContextMenuItem, DescribedMenuElement, MENU_INSET, MenuElementKind, MenuRowIcon,
     context_menu_description_height, context_menu_description_row_height,
-    context_menu_description_with_visibility,
+    context_menu_description_with_right_icons, context_menu_description_with_visibility,
 };
 use crate::ui::strata::FrameStrata;
 use crate::unit_frame_style::styled_frame;
@@ -76,9 +76,6 @@ const DIFFICULTY_ROW_H: f32 = 20.0;
 const DIFFICULTY_MENU_TOP: f32 = 28.0;
 pub const UNIT_MENU_W: f32 = 140.0;
 const TARGET_MARKER_MENU_W: f32 = 160.0;
-const TARGET_MARKER_ICON_SIZE: f32 = 16.0;
-const TARGET_MARKER_ICON_RIGHT_INSET: f32 = 24.0;
-const TARGET_MARKER_ICON_TOP_INSET: f32 = 2.0;
 
 pub fn unit_menu_height(title: &str, items: &[UnitMenuItem]) -> f32 {
     let mut kinds = Vec::with_capacity(items.len() + 2);
@@ -1080,20 +1077,14 @@ fn unit_frame_submenu(state: &UnitFrameMenuState) -> Element {
     let minimum_width = unit_menu_submenu_width(parent);
     let frame_name = format!("UnitFrameContextMenuSubmenu{key}");
     let entries = unit_menu_submenu_entries(parent);
-    let mut submenu = context_menu_description_with_visibility(
+    context_menu_description_with_right_icons(
         &frame_name,
         position,
         minimum_width,
         false,
         &entries,
-    );
-    submenu.extend(unit_menu_marker_icons(
-        parent,
-        &frame_name,
-        position,
-        minimum_width,
-    ));
-    submenu
+        unit_menu_marker_icons(parent, &frame_name),
+    )
 }
 
 fn unit_menu_submenu_parent<'a>(
@@ -1157,30 +1148,19 @@ fn unit_menu_submenu_width(parent: &UnitMenuItem) -> f32 {
     }
 }
 
-fn unit_menu_marker_icons(
-    parent: &UnitMenuItem,
-    frame_name: &str,
-    (submenu_x, submenu_y): (f32, f32),
-    minimum_width: f32,
-) -> Element {
+fn unit_menu_marker_icons(parent: &UnitMenuItem, frame_name: &str) -> Vec<Option<MenuRowIcon>> {
     parent
         .children
         .iter()
-        .enumerate()
-        .filter_map(|(row, item)| {
-            let index = item.icon_index.filter(|index| *index > 0)?;
-            let [left, right, top, bottom] = raid_target_tex_coords(index);
-            let coords = format!("{left},{right},{top},{bottom}");
-            Some(rsx! { texture {
-                name: {dyn_name(format!("{frame_name}MarkerIcon{index}"))},
-                width: TARGET_MARKER_ICON_SIZE, height: TARGET_MARKER_ICON_SIZE,
-                texture_fdid: RAID_TARGET_ICONS_FDID,
-                tex_coords: {coords.as_str()}, pos_type: "absolute",
-                left: {submenu_x + minimum_width - TARGET_MARKER_ICON_RIGHT_INSET},
-                top: {submenu_y + MENU_INSET + row as f32 * MENU_ROW_HEIGHT + TARGET_MARKER_ICON_TOP_INSET},
-            } })
+        .map(|item| {
+            let index = item.icon_index?;
+            let texture =
+                (index > 0).then(|| (RAID_TARGET_ICONS_FDID, raid_target_tex_coords(index)));
+            Some(MenuRowIcon {
+                name: format!("{frame_name}MarkerIcon{index}"),
+                texture,
+            })
         })
-        .flatten()
         .collect()
 }
 

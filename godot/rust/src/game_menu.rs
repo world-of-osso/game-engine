@@ -49,7 +49,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("GameMenuUI");
-        ui.set_layer(10);
+        ui.bind_mut().set_canvas_layer_base(10);
         self.base_mut().add_child(&ui);
         let model = match self.new_game_menu_model() {
             Ok(model) => model,

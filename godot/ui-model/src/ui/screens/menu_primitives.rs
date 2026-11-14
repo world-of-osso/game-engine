@@ -8,6 +8,7 @@ use ui_toolkit::{rsx, widget_def::Element, widgets::font_string::GameFont};
 
 pub const MENU_ROW_HEIGHT: f32 = 20.0;
 pub const MENU_INSET: f32 = 8.0;
+pub const MENU_RIGHT_ICON_SIZE: f32 = 16.0;
 const WOW_STYLE1_TEXT_LEFT: f32 = 8.0;
 const WOW_STYLE1_TEXT_TOP: f32 = 8.0;
 const WOW_STYLE1_TEXT_HEIGHT: f32 = 10.0;
@@ -322,24 +323,77 @@ pub fn menu_element(
     enabled: bool,
     rect: (f32, f32, f32, f32),
 ) -> Element {
-    let (x, y, width, height) = rect;
+    let (_, _, width, _) = rect;
     if kind == MenuElementKind::Spacer {
+        let (x, y, width, height) = rect;
         return rsx! { r#frame { name:{DynName(item.name.into())},left:x,top:y,width,height,pos_type:"absolute" } };
     }
     if kind == MenuElementKind::Divider {
         return texture(item.name.into(), MENU_DIVIDER, rect, NORMAL);
     }
-    let mut contents = menu_element_contents(item, kind, enabled, width);
-    if kind != MenuElementKind::Title {
-        contents.extend(rsx! { texture {
-            name: {DynName(format!("{}Highlight", item.name))}, width, height,
-            texture_fdid: MENU_HIGHLIGHT, draw_layer: "HIGHLIGHT", blend_mode: "ADD",
-            pos_type: "absolute", left: 0.0, top: 0.0,
-        } });
-    }
     if kind == MenuElementKind::Title {
+        let contents = menu_element_contents(item, kind, enabled, width);
         return place_title(item.name, contents, rect);
     }
+    menu_button(item, kind, enabled, rect, width, Element::new())
+}
+
+/// The right-edge icon slot; `texture: None` keeps Retail's blank 16px slot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuRowIcon {
+    pub name: String,
+    /// `(texture FDID, [left, right, top, bottom])`; `None` leaves the reserved slot blank.
+    pub texture: Option<(u32, [f32; 4])>,
+}
+
+/// `UnitPopupSharedButtonMixins.lua:2440–2452` anchors a 16px texture RIGHT and the label's
+/// right edge to its left; None keeps the slot blank. Nest art in the button.
+pub fn menu_element_with_right_icon(
+    item: ContextMenuItem<'_>,
+    enabled: bool,
+    rect: (f32, f32, f32, f32),
+    icon: MenuRowIcon,
+) -> Element {
+    let (_, _, width, height) = rect;
+    let MenuRowIcon { name, texture } = icon;
+    let icon_texture = match texture {
+        Some((texture_fdid, [left, right, top, bottom])) => {
+            let coords = format!("{left},{right},{top},{bottom}");
+            rsx! { texture {
+                name: {DynName(name)},
+                width: MENU_RIGHT_ICON_SIZE, height: MENU_RIGHT_ICON_SIZE,
+                texture_fdid, tex_coords: {coords.as_str()},
+                pos_type: "absolute", left: {width - MENU_RIGHT_ICON_SIZE},
+                top: {(height - MENU_RIGHT_ICON_SIZE) / 2.0},
+            } }
+        }
+        None => Element::new(),
+    };
+    menu_button(
+        item,
+        MenuElementKind::Button,
+        enabled,
+        rect,
+        width - MENU_RIGHT_ICON_SIZE,
+        icon_texture,
+    )
+}
+
+fn menu_button(
+    item: ContextMenuItem<'_>,
+    kind: MenuElementKind,
+    enabled: bool,
+    (x, y, width, height): (f32, f32, f32, f32),
+    text_width: f32,
+    extra_children: Element,
+) -> Element {
+    let mut contents = menu_element_contents(item, kind, enabled, text_width);
+    contents.extend(extra_children);
+    contents.extend(rsx! { texture {
+        name: {DynName(format!("{}Highlight", item.name))}, width, height,
+        texture_fdid: MENU_HIGHLIGHT, draw_layer: "HIGHLIGHT", blend_mode: "ADD",
+        pos_type: "absolute", left: 0.0, top: 0.0,
+    } });
     let name = DynName(item.name.into());
     let onclick = if enabled { item.action } else { "" };
     let disabled = !enabled;
@@ -453,7 +507,7 @@ pub fn context_menu_description(
 
 pub fn context_menu_description_with_visibility(
     name: &str,
-    (x, y): (f32, f32),
+    position: (f32, f32),
     minimum_width: f32,
     hidden: bool,
     entries: &[DescribedMenuElement<'_>],
@@ -462,6 +516,88 @@ pub fn context_menu_description_with_visibility(
     let kinds = entries.iter().map(|(_, kind, _)| *kind).collect::<Vec<_>>();
     let height = context_menu_description_height(&kinds);
     let contents = context_menu_description_rows(name, width, height, entries);
+    build_context_menu_description_frame(name, position, width, height, hidden, contents)
+}
+
+/// Build menu rows with right-aligned icon textures nested inside their row buttons.
+/// This keeps row art inside the popup's inherited-strata tree.
+pub fn context_menu_description_with_right_icons(
+    name: &str,
+    position: (f32, f32),
+    minimum_width: f32,
+    hidden: bool,
+    entries: &[DescribedMenuElement<'_>],
+    right_icon_slots: Vec<Option<MenuRowIcon>>,
+) -> Element {
+    assert_eq!(
+        entries.len(),
+        right_icon_slots.len(),
+        "provide one right-icon slot for each menu entry"
+    );
+    let width = measure_right_icon_menu_width(minimum_width, entries, &right_icon_slots);
+    let kinds = entries.iter().map(|(_, kind, _)| *kind).collect::<Vec<_>>();
+    let height = context_menu_description_height(&kinds);
+    let contents = build_right_icon_menu_rows(name, width, height, entries, right_icon_slots);
+    build_context_menu_description_frame(name, position, width, height, hidden, contents)
+}
+
+fn measure_right_icon_menu_width(
+    minimum_width: f32,
+    entries: &[DescribedMenuElement<'_>],
+    right_icon_slots: &[Option<MenuRowIcon>],
+) -> f32 {
+    let mut width = minimum_width;
+    for ((item, kind, _), icon_slot) in entries.iter().zip(right_icon_slots) {
+        if icon_slot.is_none() {
+            continue;
+        }
+        assert_eq!(
+            *kind,
+            MenuElementKind::Button,
+            "right icons are supported on button rows"
+        );
+        let label_width =
+            ui_toolkit::text_measure::measure_text(item.label, GameFont::FrizQuadrata, 12.0)
+                .expect("menu font")
+                .0
+                .ceil();
+        let row_width = label_width + MENU_RIGHT_ICON_SIZE + MENU_INSET * 2.0;
+        width = width.max(row_width);
+    }
+    context_menu_description_width(width, entries)
+}
+
+fn build_right_icon_menu_rows(
+    name: &str,
+    width: f32,
+    height: f32,
+    entries: &[DescribedMenuElement<'_>],
+    right_icon_slots: Vec<Option<MenuRowIcon>>,
+) -> Element {
+    let mut contents =
+        crate::selection_list::menu_background(format!("{name}Background"), (width, height));
+    let mut top = MENU_INSET;
+    for ((item, kind, enabled), icon_slot) in entries.iter().zip(right_icon_slots) {
+        let row_height = context_menu_description_row_height(*kind);
+        let rect = (MENU_INSET, top, width - 2.0 * MENU_INSET, row_height);
+        let row = match icon_slot {
+            Some(icon_slot) => menu_element_with_right_icon(*item, *enabled, rect, icon_slot),
+            None => menu_element(*item, *kind, *enabled, rect),
+        };
+        contents.extend(row);
+        top += row_height;
+    }
+    contents
+}
+
+fn build_context_menu_description_frame(
+    name: &str,
+    (x, y): (f32, f32),
+    width: f32,
+    height: f32,
+    hidden: bool,
+    contents: Element,
+) -> Element {
     // Menu.lua:2080–2094: ordinary menu proxies use FULLSCREEN_DIALOG.
     rsx! { r#frame { name:{DynName(name.into())},width,height,left:x,top:y,hidden,pos_type:"absolute",strata:FrameStrata::FullscreenDialog,frame_level:60.0,{contents} } }
 }

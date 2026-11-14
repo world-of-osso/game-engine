@@ -328,7 +328,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("PetActionBarUI");
-        ui.set_layer(2);
+        ui.bind_mut().set_canvas_layer_base(2);
         self.base_mut().add_child(&ui);
         let built = ui.bind_mut().show_pet_action_bar(state);
         if let Err(error) = built {

@@ -84,8 +84,24 @@ Proof: toolkit axis/rebuild RED→GREEN1; real Quest/Mail/Bank/Settings emitted 
 
 Both-skin full-HD Quest/Mail/Bank/Settings before/after views and two comparison sheets were inspected; all four callers change visible background sampling without moving borders/buttons. Raid's flat-chrome control is byte-identical in both skins. Native10PASS/exit0 includes actual full-background/streak bounds. Engine/network check and extension build pass; formatter/manual Rust audit pass. Captured binary is enginec8c2d819f/toolkit06eb00c; subsequent unrelated Housing-only merge does not invalidate these helper pixels. Offline samples do not prove server actions or every caller. Exact commands/revisions/source/binary/image hashes live in `data/diagnostics/ui-questlog-window-tiling-2026-10-14/window-proof-ledger.json`; PNGs in `AgentShared/2026-10-14/ui-questlog-helpers/window-tiling-source/`. Earlier panel-merged captures are the unchanged-tiling before control. Lead owns atomic landing.
 
+## RaidTarget row art and child strata (2026-11-13)
+
+VERIFIED, LOCAL RETAIL SOURCE: `UnitPopupSharedButtonMixins.lua:2440–2452` attaches a 16×16 texture at the RIGHT edge of each raid-target button and anchors the label's right edge to the texture's LEFT edge. The None entry empties that same texture, so it retains the 16px slot.
+
+VERIFIED, IMPLEMENTATION: `MenuRowIcon` represents the right-side slot and its optional texture. The shared builder nests texture art inside the row button, so it, the label, checked ticks and highlights inherit the popup's `FULLSCREEN_DIALOG` stratum. `unit_menu.rs` supplies index0 for None to preserve the blank slot.
+
+VERIFIED, SCOPE: Retail creates RaidTarget entries as radio rows, while this change keeps the existing client row kinds and actions unchanged; it matches the source's icon placement only.
+
+VERIFIED, TEST: `menu_primitives::unit_menu_marker_icons_inherit_popup_strata_and_follow_retail_right_alignment` passes in Modern and Forever, and the focused `menu_primitives::` integration module passes9/9. It checks popup/row/label/icon/tick/highlight strata, exact label-to-icon alignment, and None's reserved blank slot. `unit_menu::tests::target_marker_choices_are_nested_in_retail_order` passes1/1.
+
+VERIFIED, LIVE: The private Forever client renders all eight marker textures at the right edge; the None row stays blank. The same 3× crop is `/syncthing/AgentShared/2026-11-13/menu-strata/after-self-menu-target-marker-3x.png` (1080×660), SHA-256 `90a2ca695da17b5309db6c57bb4f986943d97fc844bf9a3306528dd3376af411`. The live UI tree records the submenu root at `FULLSCREEN_DIALOG:60`, row at `:61`, and label/icon/highlight at `:62`; marker rows place the icon at x906 with width16 and the label's right edge at x906.
+
 ## Sources
 
+- Local Retail `/syncthing/World of Warcraft/_retail_/BlizzardInterfaceCode/Interface/AddOns/Blizzard_UnitPopupShared/UnitPopupSharedButtonMixins.lua:2440–2452` — RaidTarget icon anchors and empty None texture.
+- `godot/ui-model/src/ui/screens/menu_primitives.rs` and `godot/ui-model/tests/menu_primitives.rs` — shared row construction and behavioral coverage.
+- `godot/rust/src/unit_menu.rs` — target-marker slot indices and unchanged entry actions.
+- Private live tree `/home/osso/.local/state/game-engine/menu-strata-2026-11-13/client-ui-tree-submenu.txt` and crop `/syncthing/AgentShared/2026-11-13/menu-strata/after-self-menu-target-marker-3x.png` — rendered strata, alignment and visual proof.
 - Retail `Blizzard_Menu/Mainline/MenuTemplates.xml:3,66`; shared `MenuTemplates.xml:4` — dropdown geometry/art/reset anchors.
 - Retail `Blizzard_Menu/Mainline/MenuTemplates.lua` — MenuStyle1 backdrop alpha/insets.
 - Retail `Blizzard_Menu/{MenuVariants.lua,Mainline/MenuVariants.lua}` — menu entry height, ticks, divider/highlight/submenu source art.
@@ -99,3 +115,4 @@ Both-skin full-HD Quest/Mail/Bank/Settings before/after views and two comparison
 
 - [World map](../../specs/world-map.md) — shared navigation consumer.
 - [Selection lists](../../specs/registry-bevy-ui.md) — registry rendering contract.
+- [RegistryUi cross-host order](../investigations/registry-ui-host-layer-order.md) — why popup strata require CanvasLayer ordering across hosts.

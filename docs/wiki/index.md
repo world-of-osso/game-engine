@@ -347,7 +347,7 @@
 
 - [Owned pet combat details](systems/battle-pets.md#owned-combat-details--2026-10-13) — persisted injuries/choices, owner-only native snapshots and acknowledged Retail ability flyout; focused tests and inspected both-skin native flyout/ack/reopen proof.
 
-- [Shared Retail menu primitives](systems/menu-primitives.md) — source dropdown/filter/reset/menu elements and measured NavBar; native decimal-alpha regression fixture and [bounded native menu order](systems/menu-primitives.md#native-menu-order-2026-10-18).
+- [Shared Retail menu primitives](systems/menu-primitives.md) — source dropdown/filter/reset/menu elements and measured NavBar; native [menu-order](systems/menu-primitives.md#native-menu-order-2026-10-18) and [RaidTarget row-art](systems/menu-primitives.md#raidtarget-row-art-and-child-strata-2026-11-13) proof.
 
 - [Native follower dungeon Group Finder](systems/follower-dungeons.md) — VERIFIED server-sent inclusive bounds lock out-of-range Forever rows with Retail GlobalStrings and block queueing; server-authoritative level eligibility and localized refusals; VERIFIED private level-10 Ruby queue naturally selected Warlock spec266 and kept four followers for 271.258 s. Evidence is linked from the page.
 
@@ -594,6 +594,7 @@ Architecture decisions and feature designs.
 
 ## Investigations
 
+- [RegistryUi popup host-layer order](investigations/registry-ui-host-layer-order.md) — VERIFIED: local frame strata could not outrank another CanvasLayer host; focused tests prove popup order above action-bar and compact party-frame layers. The final Target Marker capture and row-art proof are complete; see the [menu-primitives evidence](systems/menu-primitives.md#raidtarget-row-art-and-child-strata-2026-11-13).
 - [Friends/Who snapshot delivery](investigations/friends-who-snapshots.md) — missing native receive relays, real-UDP regression test, two-client verification and saved-instance limits.
 
 - [Profession micro-button unavailable](investigations/profession-micro-button-unavailable.md) — VERIFIED: shipped client action state disabled the button; targeted tests cover empty/learned book rows and button art. UNVERIFIED: live screenshots and NPC/source.

@@ -11,6 +11,7 @@ mod buffcancel_tests;
 mod buttonfit_preview;
 // New preview APIs belong in their own *_preview.rs #[godot_api(secondary)] block, never here.
 mod auction_preview;
+mod canvas_layer_order;
 pub(crate) mod castbar_fx;
 mod castbar_preview;
 #[cfg(debug_assertions)]
@@ -164,6 +165,7 @@ use ui_parent::UiParent;
 #[class(base = CanvasLayer)]
 pub struct RegistryUi {
     base: Base<CanvasLayer>,
+    canvas_layer_base: i32,
     model: Option<RegistryModel>,
     projection: Option<UiProjection>,
     actions: VecDeque<String>,
@@ -1224,6 +1226,7 @@ impl ICanvasLayer for RegistryUi {
     fn init(base: Base<CanvasLayer>) -> Self {
         Self {
             base,
+            canvas_layer_base: 1,
             model: None,
             projection: None,
             actions: VecDeque::new(),
@@ -3080,6 +3083,34 @@ impl RegistryUi {
         model.project_quest_extent(&mut projection)?;
         self.projection = Some(projection);
         self.model = Some(model);
+        self.sync_canvas_layer()
+    }
+
+    /// Set this host's ordinary layer. Visible upper-strata frames add a shared canvas band.
+    pub(crate) fn set_canvas_layer_base(&mut self, layer: i32) {
+        self.canvas_layer_base = layer;
+        if let Err(error) = self.sync_canvas_layer() {
+            crate::frame_error::report_once(&format!("RegistryUi canvas layer: {error}"));
+        }
+    }
+
+    /// Refresh Godot's canvas/picking order after sibling reordering without changing its base.
+    pub(crate) fn refresh_canvas_layer_order(&mut self) {
+        let layer = self.base().get_layer();
+        self.base_mut().set_layer(layer);
+    }
+
+    fn sync_canvas_layer(&mut self) -> Result<(), String> {
+        let layer = match self.model.as_ref() {
+            Some(model) => canvas_layer_order::canvas_layer(
+                self.canvas_layer_base,
+                model.registry.frames_iter(),
+            )?,
+            None => self.canvas_layer_base,
+        };
+        if self.base().get_layer() != layer {
+            self.base_mut().set_layer(layer);
+        }
         Ok(())
     }
 
@@ -3302,7 +3333,8 @@ impl RegistryUi {
         let Some(projection) = self.projection.as_mut() else {
             return Err("Native projection not initialized".into());
         };
-        model.project_quest_extent(projection)
+        model.project_quest_extent(projection)?;
+        self.sync_canvas_layer()
     }
 }
 

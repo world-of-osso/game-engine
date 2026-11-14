@@ -189,7 +189,7 @@ impl GameClient {
 
     fn activate_spellbook_ui(&mut self, mut ui: Gd<RegistryUi>, talent_key: Option<(u32, u32)>) {
         ui.set_name("SpellBookUI");
-        ui.set_layer(5);
+        ui.bind_mut().set_canvas_layer_base(5);
         if ui.get_parent().is_none() {
             self.base_mut().add_child(&ui);
         }
@@ -329,7 +329,7 @@ impl GameClient {
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("SpellBookPrewarmUI");
         // Draw once behind Loading so the talent art's render pipelines are ready on first open.
-        ui.set_layer(-1);
+        ui.bind_mut().set_canvas_layer_base(-1);
         self.base_mut().add_child(&ui);
         let prepared = (|| -> Result<(), String> {
             let mut book = ui.bind_mut();

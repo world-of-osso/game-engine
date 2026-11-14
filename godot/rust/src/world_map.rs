@@ -552,7 +552,7 @@ impl GameClient {
         let state = self.drawable_world_map()?;
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("WorldMapUI");
-        ui.set_layer(5);
+        ui.bind_mut().set_canvas_layer_base(5);
         self.base_mut().add_child(&ui);
         ui.bind_mut().set_ui_scale(self.effective_ui_scale())?;
         let shown = ui.bind_mut().show_world_map(state);

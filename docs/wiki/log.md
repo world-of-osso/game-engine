@@ -1,3 +1,7 @@
+## RegistryUi menu child strata and RaidTarget art (2026-11-13)
+
+VERIFIED, SOURCE: Local Retail anchors a 16px RaidTarget texture RIGHT, the label to its LEFT, and keeps an empty None slot. VERIFIED, TEST: The focused menu module passes9/9 and the target-marker producer test passes1/1. VERIFIED, LIVE: The final Forever 3× submenu crop and SHA-256 are recorded in [[menu-primitives#raidtarget-row-art-and-child-strata-2026-11-13]]; cross-host ordering evidence is in [[registry-ui-host-layer-order]].
+
 ## Retail unit menus and instance leave — 2026-11-13
 
 The implementation and scoped proof are recorded in [[group-frames]]; the Delve map-bit mapping remains explicitly inferred. The requested Forever screenshot crops are not yet captured.
@@ -307,3 +311,13 @@ UNVERIFIED, FOREVER: The Forever Divine Shield spell chain remains unverified be
 ## Disconnect dialog art timing — 2026-11-13
 
 VERIFIED, LIVE: the suspected missing redraw is not present. All 16 live `RegistryUi` hosts report `is_processing() == true`, and the popup's frames redraw one frame after projection (`DIAG_WAITING` at frame 2032, `DIAG_REDRAW` at 2033, from temporary instrumentation that was reverted). The first capture landed in that bare frame. A new behavioural test, `godot/tests/ui_arrival_redraw.gd`, draws a late texture in 2 ms and fails with processing off. The capture now waits for the art. The after capture is `/syncthing/AgentShared/2026-11-13/disconnect/haiku-after-frame-3x.png`. See [[inworld-disconnect-reconnect]].
+
+## RegistryUi popup host-layer order — 2026-11-13
+
+VERIFIED, CAUSE: Per-host projection order could not outrank a higher CanvasLayer in another `RegistryUi`; shared visible-strata bands now order popup hosts across canvases. `RegistryUi::sync_model` recalculates after state sync.
+
+VERIFIED, TEST: The focused `canvas_layer_order::tests` target passes 3/3, covering fullscreen-dialog order over action-bar/compact party hosts, hidden-popup behavior, tooltip precedence and band boundaries.
+
+HISTORICAL, LIVE: The initial private Forever capture, before rebasing onto local master with `6cf86c34e`, showed marker entries inline. Its interim crop is `/syncthing/AgentShared/2026-11-13/menu-strata/after-current-inline-markers-3x.png`.
+
+SUPERSEDED: After the rebase, the final Target Marker submenu crop was captured and the shared child-strata fix was verified. See [[registry-ui-host-layer-order]] and [[menu-primitives#raidtarget-row-art-and-child-strata-2026-11-13]].

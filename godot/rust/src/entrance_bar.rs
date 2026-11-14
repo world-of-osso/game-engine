@@ -339,7 +339,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("EntranceBarUI");
-        ui.set_layer(4);
+        ui.bind_mut().set_canvas_layer_base(4);
         self.base_mut().add_child(&ui);
         let shown = ui.bind_mut().show_entrance_bar(state);
         if let Err(error) = shown {

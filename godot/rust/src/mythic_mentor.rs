@@ -108,7 +108,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("MythicMentorUI");
-        ui.set_layer(10);
+        ui.bind_mut().set_canvas_layer_base(10);
         self.base_mut().add_child(&ui);
         let result = {
             let mut host = ui.bind_mut();

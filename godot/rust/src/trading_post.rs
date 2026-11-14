@@ -481,7 +481,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("PerksProgramUI");
-        ui.set_layer(8);
+        ui.bind_mut().set_canvas_layer_base(8);
         self.base_mut().add_child(&ui);
         let result = {
             let mut host = ui.bind_mut();
