@@ -530,7 +530,7 @@ func collect_skinned_sole_vertices(
 					var weight := weights[influence]
 					var bind_index := bones[influence]
 					if weight <= 0.0 or bind_index < 0 or bind_index >= palette.size():
-					continue
+						continue
 					var bone := skin.get_bind_bone(bind_index)
 					skinned += (palette[bind_index] * vertices[vertex_index]) * weight
 					if bone >= 0 and bone < subtree.size() and subtree[bone] != 0:
