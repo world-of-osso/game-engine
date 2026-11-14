@@ -19,6 +19,7 @@ pub fn decode_rgba(bytes: &[u8]) -> Result<RgbaImage, String> {
     let mut bytes = bytes.to_vec();
     strip_mipmaps(&mut bytes);
     let mut blp = load_blp_from_buf(&bytes).map_err(|e| format!("Failed to load BLP: {e}"))?;
+    let alpha_bits = blp.header.alpha_bits();
     // BLP palettes store BGRA. image-blp1.2 raw1_to_image reads the low byte
     // as red; normalize its palette input. Remove when that decoder handles BGRA.
     if let BlpContent::Raw1(palette) = &mut blp.content {
@@ -34,7 +35,7 @@ pub fn decode_rgba(bytes: &[u8]) -> Result<RgbaImage, String> {
     let width = rgba.width();
     let height = rgba.height();
     let mut pixels = rgba.into_raw();
-    fix_1bit_alpha(&mut pixels);
+    fix_1bit_alpha(&mut pixels, alpha_bits);
     Ok(RgbaImage {
         pixels,
         width,
@@ -135,7 +136,7 @@ pub struct GpuImage {
 }
 
 /// Keep DXT BLPs compressed as authored (4-8x smaller than RGBA8); other encodings decode
-/// to RGBA8. Alpha matches `decode_rgba`: DXT3/DXT5 alpha that is zero everywhere is opaque.
+/// to RGBA8. Preserve authored DXT3/DXT5 alpha, including fully transparent textures.
 ///
 /// DXT1 with alpha bits decodes every authored level to RGBA8. WebWowViewerCpp uploads it
 /// as BC1 RGBA (`BlpTexture.cpp` `getTextureType`, `GBlpTextureVLK.cpp`), but Godot has no
@@ -193,15 +194,13 @@ fn compressed_image(
     } else {
         first.content[..levels[0]].to_vec()
     };
-    let mut image = GpuImage {
+    Ok(GpuImage {
         format: format.gpu_format(),
         width,
         height,
         mipmaps: complete,
         data,
-    };
-    make_zero_alpha_opaque(&mut image);
-    Ok(image)
+    })
 }
 
 /// BC1 blocks of every level, decoded to RGBA8 with punch-through texels transparent.
@@ -265,48 +264,6 @@ fn mip_level_sizes(width: u32, height: u32, format: BlockFormat) -> Vec<usize> {
         .into_iter()
         .map(|(w, h)| level_bytes(w, h, format))
         .collect()
-}
-
-/// `decode_rgba` turns alpha that is zero everywhere into opaque (`fix_1bit_alpha`);
-/// uploaded blocks must decode the same. Only DXT3/DXT5 carry an alpha block.
-fn make_zero_alpha_opaque(image: &mut GpuImage) {
-    let mut blocks = image.data.chunks_exact(16);
-    let zero = match image.format {
-        GpuFormat::Dxt1 | GpuFormat::Rgba8 => return,
-        GpuFormat::Dxt3 => blocks.all(|block| block[..8].iter().all(|&a| a == 0)),
-        GpuFormat::Dxt5 => blocks.all(bc3_alpha_is_zero),
-    };
-    if !zero {
-        return;
-    }
-    // DXT3: explicit 4-bit alpha 0xF. DXT5: endpoints 255/255, every index 0 -> 255.
-    let opaque: [u8; 8] = match image.format {
-        GpuFormat::Dxt3 => [0xFF; 8],
-        _ => [255, 255, 0, 0, 0, 0, 0, 0],
-    };
-    for block in image.data.chunks_exact_mut(16) {
-        block[..8].copy_from_slice(&opaque);
-    }
-}
-
-/// Every texel of a DXT5 alpha block decodes to 0.
-fn bc3_alpha_is_zero(block: &[u8]) -> bool {
-    let (a0, a1) = (u32::from(block[0]), u32::from(block[1]));
-    let mut palette = [a0, a1, 0, 0, 0, 0, 0, 0];
-    if a0 > a1 {
-        for i in 1..7 {
-            palette[i + 1] = ((7 - i as u32) * a0 + i as u32 * a1) / 7;
-        }
-    } else {
-        for i in 1..5 {
-            palette[i + 1] = ((5 - i as u32) * a0 + i as u32 * a1) / 5;
-        }
-        palette[7] = 255;
-    }
-    let mut indices = [0u8; 8];
-    indices[..6].copy_from_slice(&block[2..8]);
-    let bits = u64::from_le_bytes(indices);
-    (0..16).all(|texel| palette[((bits >> (3 * texel)) & 7) as usize] == 0)
 }
 
 #[cfg(test)]

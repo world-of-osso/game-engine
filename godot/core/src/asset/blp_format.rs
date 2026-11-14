@@ -12,19 +12,13 @@ pub fn strip_mipmaps(bytes: &mut [u8]) {
     }
 }
 
-pub fn fix_1bit_alpha(pixels: &mut [u8]) {
-    let max_alpha = pixels.iter().skip(3).step_by(4).copied().max().unwrap_or(0);
-    if max_alpha == 0 {
-        // No alpha channel — set all pixels fully opaque.
-        for alpha in pixels.iter_mut().skip(3).step_by(4) {
+pub fn fix_1bit_alpha(pixels: &mut [u8], alpha_bits: u32) {
+    if alpha_bits != 1 {
+        return;
+    }
+    for alpha in pixels.iter_mut().skip(3).step_by(4) {
+        if *alpha > 0 {
             *alpha = 255;
-        }
-    } else if max_alpha == 1 {
-        // 1-bit alpha — expand 1 → 255.
-        for alpha in pixels.iter_mut().skip(3).step_by(4) {
-            if *alpha > 0 {
-                *alpha = 255;
-            }
         }
     }
 }
