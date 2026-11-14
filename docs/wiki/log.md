@@ -1,3 +1,13 @@
+## Balance Druid follower alpha and live proof — 2026-11-14
+
+VERIFIED, QUEUE/PROFILE: The private Ruby Life Pools queue log records follower specs `[66,256,252,102]`; profile102 maps to Druid class11/race4. The live `Follower4` uses Moonkin display115607, model5154480 and skin5165062.
+
+VERIFIED, ROOT CAUSE: DXT5 texture5369285 has authored zero alpha in all131072 texels and is sampled by17 form-model skin batches. It resolved from the private product cache; the pale rectangle came from the former alpha-to-opaque repair, not a missing texture or billboard particle. Raw blend mode4 is correct and maps to `blend_add`.
+
+VERIFIED, FIX/TEST: Commit `0e7e6a5f3` preserves DXT3/DXT5 alpha. The targeted CPU/GPU regression passes1/1, and the native extension build passes. The source-path tree diagnostic is commit `ccd00054c`.
+
+VERIFIED, ACCEPTED CROP: The close 3× crop shows the owl without the rectangle or a humanoid body: `/syncthing/AgentShared/2026-11-14/follower-forms/ruby-life-pools-balance-follower4-115607-alpha-fix-crop-3x.png` (SHA-256 `aada7a2dd75f632e28b7694c9920a22e77551b60c40a311385d647bf905855b1`). See [[npc-appearance-coverage]] and [[blp-format]].
+
 ## Follower form M2 companion path — 2026-11-13
 
 VERIFIED, ROOT CAUSE: Attempt9 requested display115607; skin5165062 was extracted to private active build `bc493ecb2898766c0f8947a99b4b3d65`, but `read_model_file` reopened the missing published-owner path under `88d5e8ef05ec5a8446cdec93d142d7c6` and failed before attachment.

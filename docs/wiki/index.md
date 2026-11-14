@@ -388,7 +388,7 @@
 - [Crafting UI](systems/crafting-ui.md) — both-skin private knowledge spending and cross-character Public/Guild/Personal order/cast/result/commission-mail proof; Retail source art, full committed-rank configurations and owned-GUID server refusal plus native disabled recraft.
 - [Retail achievement categories and filters](systems/dungeon-achievements.md#retail-categories-and-filters--verified-2026-10-11) — requested14 player roots, real DB2 children, separate Guild/Statistics trees, native completion dropdown and both-skin private5899 proof; Guild progress authority remains unavailable.
 
-- [Whole-world NPC appearance coverage](investigations/npc-appearance-coverage.md) — source census, ordinary geoset/source-asset recovery and named-actor proof; VERIFIED: all 27 form displays are covered and the private Ruby run attaches display115607 from its private cache; UNVERIFIED: faithful textures and native rendering for the other 26 displays.
+- [Whole-world NPC appearance coverage](investigations/npc-appearance-coverage.md) — source census, ordinary geoset/source-asset recovery and named-actor proof; VERIFIED: all 27 form displays are covered, and a private Ruby Life Pools Balance102 run now renders display115607 after the authored-zero-alpha fix; native rendering for the other 26 forms remains unverified.
 
 - [AchievementFrame art](systems/dungeon-achievements.md#achievementframe-art-pass--2026-10-11) — Mainline frame/templates, native category/row scrolling and label-only drafts; both-skin14-stage private proof and XML comparison cards.
 - [Talent-tree third pass](systems/talents.md#third-pass-rendering-and-live-hero-selection--verified2026-10-11) — authored spec backgrounds, real availability/gates/arrows, octagon choices, UIParent hero selection/swap, Forever art and coordinated PvP footer; private three-class both-skin native proof.
@@ -577,7 +577,7 @@ WoW file format specifications as used by the engine.
 
 - [m2-format](formats/m2-format.md) — MD21 chunks, bones, animations, geosets, skin files, 156-byte modern light records, first-key authored camera snapshots, particles, texture types, retail batch shaders, texture transforms and wrap flags
 - [adt-format](formats/adt-format.md) — Split files, MCNK MCVT row/column axes and center-fan topology, texture layers, MDDF/MODF placement
-- [blp-format](formats/blp-format.md) — BLP textures, DXT1/DXT5, BGRA palette normalization, image-blp crate, compositing helpers
+- [blp-format](formats/blp-format.md) — BLP textures, DXT1/DXT5, authored zero-alpha preservation, BGRA palette normalization, image-blp crate, compositing helpers
 - [casc-format](formats/casc-format.md) — Content-addressable storage, FDID lookup chain, archives, TACT encryption
 - [wmo-format](formats/wmo-format.md) — World Map Objects, root + group files, GFID/MODI chunks, corrected local-to-world placement basis, doodad-set rule, MODF 0x80 MWDS sets and MDDI
 - [db2-format](formats/db2-format.md) — DB2 tables, WoWDBDefs schemas, key tables, local-only authored NPC appearance importer; [header-order failures and signed geoset gaps](formats/db2-format.md#installed-csv-column-order-and-signed-selections).

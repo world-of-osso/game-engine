@@ -24,7 +24,7 @@ VERIFIED, local active DB2/cache inventory: `SpellShapeshiftForm.csv` has 33 non
 
 VERIFIED (server-combat test `followers::class_profiles::tests::class_follower_profile_shapeshift_displays_are_inventoried`, all 39 native level-90 profiles): direct learned `MOD_SHAPESHIFT` displays are Balance102 `{115602,115603,115607}`, Feral103/Guardian104/Restoration105 `{115602,115603}`, and Elemental262/Enhancement263/Restoration264 `{55287}`. The other 32 profiles have no direct learned form effect. Active form rows name these displays Bear/Dire Bear, Cat, Moonkin and Ghost Wolf. This is direct known-spell reachability, not every triggered or transient transform.
 
-VERIFIED: display115607 appears only in the Balance102 profile inventory. UNVERIFIED: the prior real-queue capture did not record the failed follower's profile, so its exact class/spec remains unknown.
+VERIFIED, 2026-11-13 PROFILE INVENTORY: display115607 appears only in the Balance102 profile inventory. The failed real-queue capture did not record its follower profile at that time; the 2026-11-14 private queue evidence below confirms Balance102.
 
 VERIFIED, importer fix: `import_npc_appearance.py --world-db` now unions every nonzero form display with the world-spawn roots and reports source-absent form IDs separately. It does not substitute displays. `LocalFormDisplayCoverageTests.test_world_import_covers_every_shapeshift_form_display` reads the local form table and verifies coverage output for all 27 distinct displays; the synthetic world-root test also checks Moonkin115607 and Ghost Wolf55287. These tests prove importer selection and ordinary-display coverage, not native rendering.
 
@@ -32,7 +32,7 @@ VERIFIED, PRIVATE MERGE: the selective form import produced coverage rows for al
 
 VERIFIED, PRIVATE NATIVE (2026-11-13): a real client LFG request returned Ruby Life Pools with one player and four followers. The private scene export records display115607 with model FDID5154480 (`5154480.m2`), skin FDID5165062 (`5165062.skin`) and scale0.9. After a five-minute disconnected interval, a new client still received `match_found` for Ruby Life Pools with `FormcovTest` and `Follower1`–`Follower4`; its log reports `prepared_result_ok=true visual_attached=true` for display115607. This proves model preparation and attachment for 115607, not all 27 displays. The request used client IPC because UI automation timed out while waiting for hidden `LFDMicroButton`; no automated UI-click success is claimed.
 
-VERIFIED, VISUAL LIMIT: `private-client/reconnected-screen.webp` shows a bright white patch in the follower cluster. The capture does not prove correct textures or final visual fidelity. The same client log reports a separate missing equipment display657078 while preparing display102888; that issue is outside this form-coverage change and remains open.
+VERIFIED, 2026-11-13 VISUAL LIMIT: `private-client/reconnected-screen.webp` shows a bright white patch in the follower cluster and does not prove final visual fidelity. The separate missing equipment display657078 while preparing display102888 remains outside this form-coverage change. The white-patch status is superseded by the 2026-11-14 root-cause and accepted-crop evidence below.
 
 VERIFIED, PRIVATE ATTEMPT9: Display115607 was requested again, but the visual did not attach. The client extracted skin5165062 under active build `bc493ecb2898766c0f8947a99b4b3d65`, then `read_model_file` tried missing historical receipt build `88d5e8ef05ec5a8446cdec93d142d7c6`; see [the M2 companion-path investigation](m2-product-shadowing.md#m2-companion-paths-after-local-casc-misses-2026-11-13).
 
@@ -49,6 +49,20 @@ INFERRED, TEMPLATE CACHE CAUSE: the template re-queried the body's M2 path in pr
 VERIFIED, FIX/TEST: commit `93cc4e5b0` uses the retained model for its exact root path. `template_uses_retained_model_when_global_lookup_misses` passes1/1, and the native extension rebuild passes (SHA-256 `71bbae80b3af5841f55fee4eb785c2c01fe9a79e57668a2fc462ec1ee46b1a8a`).
 
 VERIFIED, LIVE/CROP: the reused DPS Ruby Life Pools match selected `[66,257,62,102]`; the display115607 request reports `prepared_result_ok=true visual_attached=true`. The full screenshot and 3× crop are `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-party-attempt87-after-attach.webp` (SHA-256 `441a774678e66f25f7800e26d26d323db6c3ab8c4004002301067dca047f34fc`) and `/syncthing/AgentShared/2026-11-13/follower-forms/ruby-form-115607-attempt87-crop-3x.png` (SHA-256 `96748afacf473c85a8d449b8c390c4158328a60f33622d3dbe386558dc140084`). The crop is source box120×130 scaled3× to360×390.
+
+### Balance102 white rectangle — verified 2026-11-14
+
+VERIFIED, PROFILE: The private server log records follower specs `[66,256,252,102]`; its class profile maps spec102 to Druid class11/race4. The private `form_skin_variants` row `(115607,4,11)` supplies skin textures `[5369274,5369290,5369278,5369285]`.
+
+VERIFIED, LIVE TREE: `Follower4` has one visible Moonkin root, model5154480/skin5165062 at scale0.9, two attached `SpellEffect166605` models, one `SpellEffect166546`, and one hidden `SpellEffect2432816`. Its subtree contains no humanoid body model; the humanoids in the full party frame are separate units.
+
+VERIFIED, MATERIALS: All nonzero texture FIDs resolve in the private cache. Model5154480 has52 skin batches and samples `[5165038,5369274,5369278,5369285,5369290]`. Each SpellEffect166605 instance has batch texture5738842, particle textures2751332/3308414/4329997 and ribbon texture5738842. SpellEffect166546 has two batches using165558. Hidden SpellEffect2432816 has batch textures1093457/1304138/2399701/2399703/2399704 and particle textures1062528/1983759/2446942/1729857.
+
+VERIFIED, ROOT CAUSE: Texture5369285 (`creature/tindralmoonkin/tindralmoonkin_effects_color_5369285.blp`) is DXT5 with zero alpha in all131072 texels. The form model uses it in17 skin batches with raw blend mode4, which maps to `blend_add`; the old decoder made the resolved texture opaque. The rectangle came from those model batches, not a missing texture, billboard particle or incorrect blend mode.
+
+VERIFIED, FIX/TEST: Commit `0e7e6a5f3` preserves authored DXT3/DXT5 alpha. The targeted CPU/GPU test passes1/1 for real assets464043 and5369285; the post-fix native extension build passes.
+
+VERIFIED, ACCEPTED CROP: The close 3× crop shows the owl without the rectangle or a humanoid body: `/syncthing/AgentShared/2026-11-14/follower-forms/ruby-life-pools-balance-follower4-115607-alpha-fix-crop-3x.png` (1290×1395, SHA-256 `aada7a2dd75f632e28b7694c9920a22e77551b60c40a311385d647bf905855b1`). The full per-batch attachment report and source-path tree dump remain in private run logs.
 
 ### Safe private cache rebuild
 
@@ -110,10 +124,13 @@ Unknown-parent encrypted Geoset records127642/127643 remain unassignable. This w
 - `godot/core/src/game/creatures/{creature_display_cache,creature_display_data,npc_appearance_data}.rs` and `godot/rust/src/{world_models,assets/creature}.rs` — actual reader/selection boundaries.
 - Local `~/Repos/wow.export/src/js/db/caches/DBCreatures.js:25–63`, `modules/tab_models.js:663–676` — CMD gate, one-based group mapping and ordinary selection. `~/Repos/solarityclient/crates/rendering/src/model/character_component/geoset.rs:64–89` — source group1–8 selection boundary.
 - [Server content contract](../../../../game-server/docs/specs/retail-world-content.md) — modelid/weight/trigger selection and native object scale; TrinityCore a352b1fa ObjectMgr::ChooseDisplayId preserves the selected CreatureModel's display and scale.
+- [BLP decoder and regression test](../../../godot/core/src/blp_tests.rs) — authored zero-alpha DXT5 behavior on CPU and GPU.
+- [M2 material resolver](../../../godot/core/src/m2_material.rs) and [Godot blend mapping](../../../godot/rust/src/assets/material.rs) — raw material blend mode4 maps to GX3/`blend_add`.
 
 ## See Also
 
 - [[character-rendering]] — character customization stays separate from ordinary model variants.
 - [[offline-asset-closure]] — source authentication is distinct from native rendering and full closure.
 - [[m2-product-shadowing]] — per-product/build asset identities and owner aliases.
+- [[blp-format]] — authored zero-alpha DXT5 and the decoder correction.
 - [[follower-dungeons]] — player-class follower forms and reconnect lifecycle.
