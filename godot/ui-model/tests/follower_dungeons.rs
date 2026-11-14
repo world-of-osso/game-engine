@@ -223,17 +223,10 @@ fn follower_group_finder_role_hover_shows_role_title_wrapped_body_and_right_anch
     };
     button.hovered = true;
     let tooltip = hovered_tooltip(&disabled_registry, guide_id).expect("disabled guide tooltip");
+    // Shared disabled tooltips (SharedTooltipTemplates.lua:133-137) show only the red
+    // disabled text; Retail LFGRole's description-plus-reason form is a recorded gap.
     assert_eq!(tooltip.content.title, "Guide");
-    assert_eq!(
-        tooltip
-            .content
-            .lines
-            .iter()
-            .map(|line| line.left_text.as_str())
-            .collect::<Vec<_>>()
-            .join(" "),
-        "Indicates that you are an experienced player and are comfortable instructing the group in how to overcome the encounters."
-    );
+    assert!(tooltip.content.lines.is_empty());
     assert!(matches!(
         tooltip.anchor,
         TooltipAnchor::OwnerOffset {

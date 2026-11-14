@@ -51,17 +51,9 @@ fn enabled_content(binding: &TooltipBinding) -> Option<TooltipPresentation> {
 }
 
 fn disabled_content(binding: &TooltipBinding) -> Option<TooltipPresentation> {
-    let title = binding.disabled_text.clone()?;
-    let text_color = binding.text_color.unwrap_or(TOOLTIP_DESCRIPTION_COLOR);
-    let lines = if binding.title.is_some() {
-        body_lines(binding, text_color)
-    } else {
-        Vec::new()
-    };
     Some(TooltipPresentation {
-        title,
+        title: binding.disabled_text.clone()?,
         title_color: binding.disabled_title_color.unwrap_or(RED_FONT_COLOR),
-        lines,
         ..Default::default()
     })
 }
