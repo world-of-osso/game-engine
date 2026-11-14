@@ -1044,18 +1044,23 @@ pub(crate) fn detect_leg_rig(model: &m2::Model) -> Option<game_engine_core::foot
         ],
     )?;
     let weighted_bones = skin_weighted_bones(model);
-    attach_skin_weighted_sole_bones(&parents, &weighted_bones, &mut rig);
+    attach_skin_weighted_sole_data(model, &parents, &weighted_bones, &mut rig)?;
     Some(rig)
 }
 
-fn attach_skin_weighted_sole_bones(
+fn attach_skin_weighted_sole_data(
+    model: &m2::Model,
     parents: &[i16],
     weighted_bones: &[bool],
     rig: &mut game_engine_core::foot_ik::LegRig,
-) {
+) -> Option<()> {
     for leg in &mut rig.legs {
-        leg.sole_bone = nearest_weighted_foot_bone(parents, weighted_bones, leg.end, leg.lower);
+        let sole_bone = nearest_weighted_foot_bone(parents, weighted_bones, leg.end, leg.lower)?;
+        let sole_height = sole_height_from_model(model, parents, sole_bone, leg.end)?;
+        leg.sole_bone = Some(sole_bone);
+        leg.sole_height = Some(sole_height);
     }
+    Some(())
 }
 
 fn skin_weighted_bones(model: &m2::Model) -> Vec<bool> {
@@ -1088,6 +1093,67 @@ fn nearest_weighted_foot_bone(
         bone = parent as usize;
     }
     None
+}
+
+const MIN_SOLE_SKIN_WEIGHT: f32 = 0.25;
+const MAX_SOLE_LOCAL_X: f32 = 0.75;
+const MAX_SOLE_LOCAL_Y: f32 = 0.5;
+const MAX_SOLE_LOCAL_Z: f32 = 0.65;
+const MAX_SOLE_END_DISTANCE_SQUARED: f32 = 0.85 * 0.85;
+
+fn sole_height_from_model(
+    model: &m2::Model,
+    parents: &[i16],
+    sole_bone: usize,
+    end_bone: usize,
+) -> Option<f32> {
+    let sole_pivot = wow_vec3(model.bones.get(sole_bone)?.pivot);
+    let end_pivot = wow_vec3(model.bones.get(end_bone)?.pivot);
+    let minimum_y = model
+        .vertices
+        .iter()
+        .filter_map(|vertex| {
+            let skin_weight = skin_weight_in_subtree(vertex, parents, sole_bone);
+            if skin_weight < MIN_SOLE_SKIN_WEIGHT {
+                return None;
+            }
+            let point = wow_vec3(vertex.position);
+            let local = point - sole_pivot;
+            let xz_distance_squared =
+                (point.x - end_pivot.x).powi(2) + (point.z - end_pivot.z).powi(2);
+            let inside_sole_bounds = local.x.abs() <= MAX_SOLE_LOCAL_X
+                && local.y.abs() <= MAX_SOLE_LOCAL_Y
+                && local.z.abs() <= MAX_SOLE_LOCAL_Z;
+            let near_foot_attachment = xz_distance_squared <= MAX_SOLE_END_DISTANCE_SQUARED;
+            (inside_sole_bounds && near_foot_attachment).then_some(point.y)
+        })
+        .min_by(f32::total_cmp)?;
+    Some(end_pivot.y - minimum_y)
+}
+
+fn skin_weight_in_subtree(vertex: &m2::Vertex, parents: &[i16], root: usize) -> f32 {
+    let mut total = 0.0;
+    for (&bone, &weight) in vertex.bone_indices.iter().zip(&vertex.bone_weights) {
+        if weight == 0 {
+            continue;
+        }
+        if bone_is_descendant(parents, usize::from(bone), root) {
+            total += f32::from(weight) / 255.0;
+        }
+    }
+    total
+}
+
+fn bone_is_descendant(parents: &[i16], mut bone: usize, ancestor: usize) -> bool {
+    loop {
+        if bone == ancestor {
+            return true;
+        }
+        let Some(parent) = parents.get(bone).copied().filter(|parent| *parent >= 0) else {
+            return false;
+        };
+        bone = parent as usize;
+    }
 }
 
 impl WowAnimationPlayer {

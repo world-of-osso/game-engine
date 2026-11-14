@@ -29,6 +29,7 @@ const MAX_TARGET_DELTA := 1.6
 const MAX_ROOT_OFFSET := 0.5
 const MAX_STAIR_SOLE_GAP_YARDS := 0.01
 const MAX_STAIR_SOLE_GAP_PIXELS := 1.0
+const MAX_SOLE_PENETRATION_YARDS := 0.001
 const MIN_STAIR_FOOT_NORMAL_DOT := 0.999
 const MIN_SOLE_SKIN_WEIGHT := 0.25
 const SOLE_REGION_FRACTION := 0.25
@@ -339,6 +340,8 @@ func capture_dazaralor_stair_sink() -> void:
 		"stairs-back", stair_position, Vector3(0.0, 1.8, -4.2))
 	var front_metrics: Dictionary = await capture_dazaralor_view(
 		"stairs-front", stair_position, Vector3(0.0, 1.8, 4.2))
+	var side_metrics: Dictionary = await capture_dazaralor_view(
+		"stairs-side", stair_position, Vector3(4.2, 1.8, 0.0))
 	var flat: Dictionary = await wait_surface(
 		DAZARALOR_FLAT.x, DAZARALOR_FLAT.z, DAZARALOR_FLAT.y, 0.0)
 	if flat.is_empty():
@@ -355,6 +358,8 @@ func capture_dazaralor_stair_sink() -> void:
 	if not assert_stair_pose_matches_flat(back_metrics, flat_metrics, "back"):
 		return
 	if not assert_stair_pose_matches_flat(front_metrics, flat_metrics, "front"):
+		return
+	if not assert_stair_pose_matches_flat(side_metrics, flat_metrics, "side"):
 		return
 	finish()
 
@@ -427,7 +432,7 @@ func measure_dazaralor_stance(label: String) -> Dictionary:
 		var foot_normal_dot := NAN
 		if not is_nan(sample_normal.x) and not is_nan(sample_normal.y) and not is_nan(sample_normal.z):
 			foot_normal_dot = sole_basis.y.normalized().dot(sample_normal.normalized())
-		var offset := float(state.foot_pivot_bind_heights[index]) * model_scale
+		var offset := float(state.sole_heights[index]) * model_scale
 		var surface_y := sample.y - offset if not is_nan(sample.y) else NAN
 		var sole_contact := measure_skinned_sole_regions(
 			actor, skeleton, sole_bone, sample, surface_y)
@@ -595,8 +600,12 @@ func assert_stair_pose_matches_flat(
 			var region: Dictionary = foot[region_name]
 			var gap_yards := float(region.gap_yards)
 			var gap_pixels := float(region.gap_pixels)
-			if is_nan(gap_yards) or absf(gap_yards) > MAX_STAIR_SOLE_GAP_YARDS:
-				fail("%s stair foot %d %s misses its tread by %.4f yd" % [
+			if is_nan(gap_yards) or gap_yards < -MAX_SOLE_PENETRATION_YARDS:
+				fail("%s stair foot %d %s is below its tread by %.4f yd" % [
+					view, index, region_name, gap_yards])
+				return false
+			if gap_yards > MAX_STAIR_SOLE_GAP_YARDS:
+				fail("%s stair foot %d %s floats %.4f yd above its tread" % [
 					view, index, region_name, gap_yards])
 				return false
 			if is_nan(gap_pixels) or gap_pixels > MAX_STAIR_SOLE_GAP_PIXELS:

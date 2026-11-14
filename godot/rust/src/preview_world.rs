@@ -247,8 +247,10 @@ impl GameClient {
                     &PackedInt32Array::from(rig.legs.map(|leg| leg.end as i32)),
                 );
                 entry.set(
-                    "foot_pivot_bind_heights",
-                    &PackedFloat32Array::from(rig.legs.map(|leg| leg.end_height)),
+                    "sole_heights",
+                    &PackedFloat32Array::from(
+                        rig.legs.map(|leg| leg.sole_height.unwrap_or(f32::NAN)),
+                    ),
                 );
                 entry.set(
                     "sole_bones",

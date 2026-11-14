@@ -133,7 +133,10 @@ impl FootIkState {
         let mut floors = [f32::NAN; 2];
         for (index, leg) in rig.legs.iter().enumerate() {
             let foot = world_end(&joints[index]);
-            let ankle = leg.end_height * model_from_world_scale;
+            let sole_height = leg
+                .sole_height
+                .expect("detected foot IK rig has no mesh-derived sole height")
+                * model_from_world_scale;
             let state = &mut self.legs[index];
             // Retain the last query position even when it found no surface. Otherwise a
             // failed query cannot notice that the foot moved onto a new tread.
@@ -142,10 +145,12 @@ impl FootIkState {
             if !reuse {
                 let floor = floor_at(foot.x, foot.z);
                 let ground =
-                    surface_target(foot, ankle, surface_at).map(|(target, normal)| FootGround {
-                        target,
-                        floor,
-                        normal,
+                    surface_target(foot, sole_height, surface_at).map(|(target, normal)| {
+                        FootGround {
+                            target,
+                            floor,
+                            normal,
+                        }
                     });
                 state.sample = Some(FootSample {
                     x: foot.x,
@@ -306,19 +311,19 @@ fn smoothing(delta: f32, time_constant: f32) -> f32 {
     1.0 - (-delta.max(0.0) / time_constant).exp()
 }
 
-/// The visible-surface target inside one step above or below the animated foot pivot.
+/// The visible-surface target for the foot attachment pivot, using the skinned sole height.
 ///
 /// The point collision query can miss a WMO tread that movement finds through its body
-/// footprint probes. Search the rendered surface around the animated foot instead.
+/// footprint probes. Search the rendered surface around the animated sole instead.
 fn surface_target(
     foot: Vec3,
-    ankle: f32,
+    sole_height: f32,
     surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<VisibleSurfaceSample>,
 ) -> Option<(f32, Option<Vec3>)> {
-    let surface_floor = foot.y - ankle - STEP_UP_HEIGHT;
-    let surface_ceiling = foot.y - ankle + STEP_UP_HEIGHT;
+    let surface_floor = foot.y - sole_height - STEP_UP_HEIGHT;
+    let surface_ceiling = foot.y - sole_height + STEP_UP_HEIGHT;
     let surface = surface_at(foot.x, foot.z, surface_ceiling, surface_floor)?;
-    let target = surface.height + ankle;
+    let target = surface.height + sole_height;
     target_is_within_step(target, foot.y).then_some((target, surface.normal))
 }
 
@@ -545,10 +550,16 @@ mod tests {
             assert_ne!(rig.legs[0].upper, rig.legs[1].upper, "{fdid}");
             for leg in rig.legs {
                 assert!(leg.end_height >= 0.0, "{fdid} end height");
+                assert!(leg.sole_height.is_some(), "{fdid} has no sole height");
             }
             if fdid == 1_630_447 {
                 assert_eq!(rig.legs.map(|leg| leg.sole_bone), [Some(26), Some(25)]);
                 for (leg, expected) in rig.legs.iter().zip([26usize, 25]) {
+                    let sole_height = leg.sole_height.expect("skinned sole height");
+                    assert!(
+                        sole_height - leg.end_height > 0.005,
+                        "{fdid} sole height omitted mesh depth"
+                    );
                     assert!(
                         model.vertices.iter().any(|vertex| {
                             vertex
