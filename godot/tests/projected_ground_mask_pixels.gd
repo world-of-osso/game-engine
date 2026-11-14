@@ -149,7 +149,8 @@ func run_case(case: Dictionary) -> bool:
 		if child is MeshInstance3D:
 			child.visible = child == target
 	fit_camera(target)
-	if not await assert_border_sampling(case, target, material):
+	var border_sampling_passed := await assert_border_sampling(case, target, material)
+	if not border_sampling_passed:
 		model.queue_free()
 		return false
 	material.set_shader_parameter("transparency", 1.0)
