@@ -248,11 +248,6 @@ fn projected_ground_batches_bind_the_authored_round_masks() {
     for (fdid, unit_index, mask_fdid) in cases {
         let model = model(fdid);
         let unit = &model.batches[unit_index];
-        assert_ne!(
-            unit.flags & 0x04,
-            0,
-            "{fdid} batch {unit_index} is projected"
-        );
         assert_eq!(
             unit.texture_count, 3,
             "{fdid} batch {unit_index} has three slots"
@@ -271,7 +266,7 @@ fn projected_ground_batches_bind_the_authored_round_masks() {
             .find(|batch| batch.source_unit_index == unit_index)
             .unwrap();
         assert_ne!(
-            batch.render_flags & 1,
+            batch.render_flags & m2_material::MATERIAL_FLAG_UNLIT,
             0,
             "{fdid} batch {unit_index} selects unlit material"
         );

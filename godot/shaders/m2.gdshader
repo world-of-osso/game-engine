@@ -1,4 +1,6 @@
 shader_type spatial;
+const int PROJECTED_THREE_TEXTURE_PIXEL_SHADER = 37;
+const float PROJECTED_ALPHA_CUTOFF = 32.0 / 255.0;
 // The binder creates source variants for the authored blend, cull and depth state.
 render_mode fog_disabled, specular_disabled, cull_back, blend_mix;
 #include "res://shaders/m2_point_light.gdshaderinc"
@@ -196,7 +198,7 @@ void fragment() {
 	vec3 specular = vec3(0.0);
 	float discard_alpha = 1.0;
 	bool can_discard = false;
-	int resolved_pixel_shader = projected_ground_batch ? 37 : pixel_shader;
+	int resolved_pixel_shader = projected_ground_batch ? PROJECTED_THREE_TEXTURE_PIXEL_SHADER : pixel_shader;
 	switch (resolved_pixel_shader) {
 		case 1: discard_alpha = tex.a; can_discard = true; break; // Combiners_Mod
 		case 2: diffuse *= tex2.rgb; discard_alpha = tex2.a; can_discard = true; break; // Opaque_Mod
@@ -271,7 +273,7 @@ void fragment() {
 			break;
 		}
 		case 36: diffuse *= tex2.rgb; discard_alpha = tex.a * tex2.a; can_discard = true; break; // Mod_Mod_Depth
-		case 37: { // Projected_Unlit_Three_Texture
+		case PROJECTED_THREE_TEXTURE_PIXEL_SHADER: { // Projected_Unlit_Three_Texture
 			vec4 product = tex * tex2 * tex3;
 			diffuse = mesh.rgb * product.rgb;
 			discard_alpha = product.a;
@@ -280,8 +282,9 @@ void fragment() {
 		}
 		default: break; // Combiners_Opaque
 	}
-	float alpha_cutoff = projected_ground_batch ? (32.0 / 255.0) : 0.501960814;
-	if (can_discard && (projected_ground_batch || gx_blend == 1) && discard_alpha < alpha_cutoff) {
+	float alpha_cutoff = projected_ground_batch ? PROJECTED_ALPHA_CUTOFF : 0.501960814;
+	bool alpha_test_batch = projected_ground_batch || gx_blend == 1;
+	if (can_discard && alpha_test_batch && discard_alpha < alpha_cutoff) {
 		discard;
 	}
 	// The reference's UNORM colour attachment clamps the written alpha and colour.

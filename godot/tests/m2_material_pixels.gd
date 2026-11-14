@@ -6,6 +6,8 @@ const TEX := [Color(0.4, 0.3, 0.2, 0.6), Color(0.2, 0.5, 0.7, 0.4), Color(0.9, 0
 const WEIGHTS := Vector3(0.9, 0.6, 0.3)
 const SIZE := 64
 const TOLERANCE := 0.018
+const PROJECTED_ALPHA_CUTOFF := 32.0 / 255.0
+const MASK_RADIUS_SQUARED := 0.16
 
 var viewport: SubViewport
 var material: ShaderMaterial
@@ -37,7 +39,7 @@ func radial_mask() -> ImageTexture:
 	for y in MASK_SIZE:
 		for x in MASK_SIZE:
 			var offset := Vector2((x + 0.5) / MASK_SIZE, (y + 0.5) / MASK_SIZE) - Vector2(0.5, 0.5)
-			var alpha := 1.0 if offset.length_squared() <= 0.16 else 0.0
+			var alpha := 1.0 if offset.length_squared() <= MASK_RADIUS_SQUARED else 0.0
 			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
 	return ImageTexture.create_from_image(image)
 
@@ -206,10 +208,10 @@ func assert_projected_ground_mask() -> bool:
 		return false
 	material.set_shader_parameter("base_texture", texture_color(Color.WHITE))
 	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
-	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, 31.0 / 255.0)))
+	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, PROJECTED_ALPHA_CUTOFF - 1.0 / 255.0)))
 	if not await assert_pixel("projected alpha below 32/255 is discarded", Color.BLACK):
 		return false
-	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, 32.0 / 255.0)))
+	material.set_shader_parameter("third_texture", texture_color(Color(1.0, 1.0, 1.0, PROJECTED_ALPHA_CUTOFF)))
 	if not await assert_pixel("projected alpha at 32/255 is retained", Color.WHITE):
 		return false
 	fixture_mesh.mesh = original_mesh

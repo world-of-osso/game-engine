@@ -52,6 +52,10 @@ const SHADER_TABLE: [(u8, u8); 37] = [
     (0, 0),
 ];
 
+/// M2Material flag selecting unlit batch shading.
+pub const MATERIAL_FLAG_UNLIT: u16 = 0x01;
+/// M2TextureUnit flag bit 2 selects the projected shader family.
+const PROJECTED_BATCH_FLAG: u8 = 0x04;
 /// Vertex shader that takes its second texture matrix from slot 2 (Diffuse_T1_Env_T2).
 const VERTEX_T1_ENV_T2: u8 = 11;
 
@@ -226,7 +230,7 @@ pub fn batch_binding(
     Ok(BatchBinding {
         pixel_shader: pixel_shader_id(unit.texture_count, unit.shader_id)?,
         vertex_shader,
-        projected_batch: unit.flags & 0x04 != 0,
+        projected_batch: unit.flags & PROJECTED_BATCH_FLAG != 0,
         textures,
         texture_types,
         texture_wrap,
