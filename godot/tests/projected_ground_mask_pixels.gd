@@ -94,7 +94,10 @@ func run_case(case: Dictionary) -> bool:
 		return false
 	var mask_result: Dictionary = loader.call("load_blp", DATA + "textures/%d.blp" % case.mask)
 	if mask_result.has("error") or not mask_result.has("image"):
-		fail("%s: slot 2 BLP %d failed to decode: %s" % [case.name, case.mask, mask_result.get("error", "no image")])
+		fail(
+			"%s: slot 2 BLP %d failed to decode: %s"
+			% [case.name, case.mask, mask_result.get("error", "no image")]
+		)
 		model.queue_free()
 		return false
 	var mask_image := mask_result.image as Image
@@ -106,6 +109,36 @@ func run_case(case: Dictionary) -> bool:
 	if not assert_mapping_is_configured(case, material):
 		model.queue_free()
 		return false
+	fit_camera(target)
+	var actual_material_image := await render_frame(case)
+	if actual_material_image == null:
+		model.queue_free()
+		return false
+	var actual_background := actual_material_image.get_pixel(0, 0)
+	if not assert_transparent_corners(case, target, actual_material_image, actual_background):
+		model.queue_free()
+		return false
+	var actual_surviving := count_surviving_pixels(actual_material_image, actual_background)
+	var actual_fraction := float(actual_surviving) / float(SIZE * SIZE)
+	print(
+		"%s: actual-material surviving=%d/%d (%.2f%%)"
+		% [case.name, actual_surviving, SIZE * SIZE, actual_fraction * 100.0]
+	)
+	if actual_fraction < 0.01:
+		fail("%s: actual three-texture batch coverage %.2f%% is below 1%%" % [case.name, actual_fraction * 100.0])
+		model.queue_free()
+		return false
+	if not evidence.is_empty():
+		var actual_error := actual_material_image.save_png(
+			evidence.path_join("%s-actual.png" % case.name)
+		)
+		if actual_error != OK:
+			fail(
+				"%s: cannot save actual material evidence: %s"
+				% [case.name, error_string(actual_error)]
+			)
+			model.queue_free()
+			return false
 	material.set_shader_parameter("base_texture", white_texture)
 	material.set_shader_parameter("second_texture", white_texture)
 	material.set_shader_parameter("third_texture", mask_texture)
@@ -116,14 +149,8 @@ func run_case(case: Dictionary) -> bool:
 	material.set_shader_parameter("transparency", 1.0)
 	material.set_shader_parameter("render_flags", 3)
 	material.set_shader_parameter("gx_blend", 0)
-	fit_camera(target)
-	await process_frame
-	await RenderingServer.frame_post_draw
-	await process_frame
-	await RenderingServer.frame_post_draw
-	var image := viewport.get_texture().get_image()
-	if image == null or image.is_empty():
-		fail("%s: Vulkan pixel readback failed" % case.name)
+	var image := await render_frame(case)
+	if image == null:
 		model.queue_free()
 		return false
 	var background := image.get_pixel(0, 0)
@@ -135,9 +162,12 @@ func run_case(case: Dictionary) -> bool:
 		return false
 	var surviving := count_surviving_pixels(image, background)
 	var fraction := float(surviving) / float(SIZE * SIZE)
-	print("%s: slot2=%d surviving=%d/%d (%.2f%%)" % [case.name, case.mask, surviving, SIZE * SIZE, fraction * 100.0])
+	print(
+		"%s: slot2=%d surviving=%d/%d (%.2f%%)"
+		% [case.name, case.mask, surviving, SIZE * SIZE, fraction * 100.0]
+	)
 	if fraction < 0.01:
-		fail("%s: surviving projected mask coverage %.2f%% is below 1%%" % [case.name, fraction * 100.0])
+		fail("%s: slot-2 mask coverage %.2f%% is below 1%%" % [case.name, fraction * 100.0])
 		model.queue_free()
 		return false
 	if not evidence.is_empty():
@@ -151,13 +181,26 @@ func run_case(case: Dictionary) -> bool:
 	await process_frame
 	return true
 
+func render_frame(case: Dictionary) -> Image:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	if image == null or image.is_empty():
+		fail("%s: Vulkan pixel readback failed" % case.name)
+		return null
+	return image
+
 func assert_mapping_is_configured(case: Dictionary, material: ShaderMaterial) -> bool:
 	var first: Vector4 = material.get_shader_parameter("projected_uv_row_1")
 	var second: Vector4 = material.get_shader_parameter("projected_uv_row_2")
 	if first.length_squared() < 0.01 or second.length_squared() < 0.01:
 		fail("%s: loader did not set the section-derived projected UV rows" % case.name)
 		return false
-	if material.get_shader_parameter("texture_matrix_1") == null or material.get_shader_parameter("texture_matrix_2") == null:
+	var first_matrix = material.get_shader_parameter("texture_matrix_1")
+	var second_matrix = material.get_shader_parameter("texture_matrix_2")
+	if first_matrix == null or second_matrix == null:
 		fail("%s: a projected texture slot matrix is missing" % case.name)
 		return false
 	return true
