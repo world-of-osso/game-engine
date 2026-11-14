@@ -10,7 +10,7 @@ Dropdowns, context menus and breadcrumb navigation implement Retail Mainline `Bl
 - [x] Menu proxies use `FULLSCREEN_DIALOG`, matching Mainline `Menu.lua:2080–2094` and `UIDropDownMenu.xml:3`. Shared backdrop, row and label order stays above dialog owners regardless of their frame levels; pointer selection remains unchanged. Godot projects distinct `(strata, level, raise, draw-layer)` layers densely below the existing highlight plane; excess distinct layers fail explicitly and report once, never clamp. Frames sharing a layer do not consume extra z capacity.
 - [x] A visible `FULLSCREEN_DIALOG` popup host draws above lower-strata action-bar and compact party-frame hosts in separate `RegistryUi` CanvasLayers. Hidden popup frames do not promote a host, and `Tooltip` remains above menus.
 - [x] Dungeon/raid difficulty companion submenus retain their existing higher frame level and use the shared parent's `FULLSCREEN_DIALOG` stratum. Only ordering changes; rectangles, entries, enabled state and actions remain unchanged.
-- [ ] RaidTarget submenu icons use Retail's 16px right-edge placement, with labels ending at the icon slot's left edge; icon textures, ticks and highlights inherit popup strata, and the None row reserves the same blank icon slot.
+- [x] RaidTarget submenu icons use Retail's 16px right-edge placement, with labels ending at the icon slot's left edge; icon textures, ticks and highlights inherit popup strata, and the None row reserves the same blank icon slot.
 - [x] Shared NavBar exposes home, measured breadcrumbs and overflow; world map consumes it.
 - [x] Both skins retain identical geometry/actions; native captures match source XML.
 
@@ -43,7 +43,7 @@ Dropdowns, context menus and breadcrumb navigation implement Retail Mainline `Bl
 
 ## Known gaps (current cycle)
 
-- [ ] Run the RaidTarget row-decoration test and capture the final Forever submenu crop. The full GameClient Group Finder Type evidence is recorded in the [menu-primitives wiki](../wiki/systems/menu-primitives.md#wowstyle1-caption-source-region-alignment-2026-11-11).
+None open for the current cycle. The full GameClient Group Finder Type evidence is recorded in the [menu-primitives wiki](../wiki/systems/menu-primitives.md#wowstyle1-caption-source-region-alignment-2026-11-11).
 
 Source textures used by these templates are present in canonical `data/textures/`; no extraction performed.
 

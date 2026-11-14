@@ -16,9 +16,13 @@ VERIFIED: `RegistryUi::sync_model` recalculates the layer after screen state syn
 
 VERIFIED: `godot/rust/src/ui/canvas_layer_order.rs` tests assert that a `FullscreenDialog` menu host is above action-bar and compact party-frame hosts, that a hidden menu does not promote its host, that tooltips remain above menus, and that adjacent strata bands dominate the current host-layer range. The focused target passes 3/3 tests.
 
-VERIFIED, LIVE: The private Forever capture shows the current self menu near the action bar. The supplied reference depicts a Target Marker submenu that is absent from this branch; the current live menu lists markers inline. The interim crop is `/syncthing/AgentShared/2026-11-13/menu-strata/after-current-inline-markers-3x.png`.
+VERIFIED, MODEL: The `menu_primitives::` integration module passes 9/9, including both skins for row/icon/tick/highlight strata and Retail right-edge geometry. `unit_menu::tests::target_marker_choices_are_nested_in_retail_order` passes 1/1 and confirms the None slot metadata and action.
 
-BLOCKED, FINAL CAPTURE: The requested submenu crop depends on engine commit `6cf86c34e` reaching local `master`. The final submenu capture is not complete; do not treat the inline-menu crop as a substitute.
+VERIFIED, LIVE UI TREE: The rebuilt private Forever client records the submenu root at `FULLSCREEN_DIALOG:60`, rows at `:61`, and labels, marker textures and highlights at `:62`. Marker textures are 16×16 at the row's right edge; each label ends at the same x coordinate. The None label reserves the empty slot and has no marker texture frame.
+
+VERIFIED, LIVE CAPTURE: The after crop is `/syncthing/AgentShared/2026-11-13/menu-strata/after-self-menu-target-marker-3x.png` (1080×660), SHA-256 `90a2ca695da17b5309db6c57bb4f986943d97fc844bf9a3306528dd3376af411`. The supplied before crop remains `/syncthing/AgentShared/2026-11-13/menu-strata/before-self-menu-target-marker-3x.png`. The matching source screenshot and UI tree are under `/home/osso/.local/state/game-engine/menu-strata-2026-11-13/`.
+
+VERIFIED, SCOPE: The submenu became available after rebasing on local `master` containing `6cf86c34e`; this branch changes only marker-row icon placement/slot rendering and leaves submenu choices, row kinds and actions unchanged.
 
 ## Sources
 
