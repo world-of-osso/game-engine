@@ -21,6 +21,7 @@ use shared::components::{CharacterVisual, EquipmentAppearance, EquipmentVisualSl
 use crate::{
     animation::WowAnimationPlayer,
     assets::{
+        M2_ABOVE_CHARACTER_META, NAMEPLATE_ANCHOR_META,
         appearance::{NpcAppearances, PreparedNpc},
         creature::{
             CachedModel, CreatureBuild, CreatureGear, CreatureModelParts, build_creature_model,
@@ -859,6 +860,10 @@ impl WorldModels {
         let catalogs = &self.catalogs;
         let body = parts.model();
         let mut model = build_player_model(&catalogs.data_root, parts)?;
+        if model.has_meta(M2_ABOVE_CHARACTER_META) {
+            let anchor = model.get_meta(M2_ABOVE_CHARACTER_META);
+            model.set_meta(NAMEPLATE_ANCHOR_META, &anchor);
+        }
         if let Err(error) = merge_shown_batches(&model, &body) {
             model.free();
             return Err(error);
@@ -953,6 +958,8 @@ fn creature_visual(
     let mut visual = Node3D::new_alloc();
     visual.set_name("NpcVisualRoot");
     visual.set_meta("creature_display_id", &Variant::from(display_id));
+    let model_top = crate::assets::wow_vec3([0.0, 0.0, display.model_top_z_milli as f32 / 1000.0]);
+    visual.set_meta(NAMEPLATE_ANCHOR_META, &model_top.to_variant());
     visual.set_scale(Vector3::ONE * scale.max(0.01));
     visual.set_meta(
         "pet_instance_scale",
