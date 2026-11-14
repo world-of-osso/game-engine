@@ -28,9 +28,42 @@ VERIFIED: display115607 appears only in the Balance102 profile inventory. UNVERI
 
 VERIFIED, importer fix: `import_npc_appearance.py --world-db` now unions every nonzero form display with the world-spawn roots and reports source-absent form IDs separately. It does not substitute displays. `LocalFormDisplayCoverageTests.test_world_import_covers_every_shapeshift_form_display` reads the local form table and verifies coverage output for all 27 distinct displays; the synthetic world-root test also checks Moonkin115607 and Ghost Wolf55287. These tests prove importer selection and ordinary-display coverage, not native rendering.
 
-VERIFIED, private merge: the selective form import produced coverage rows for all 27 displays. The private merged cache has 30,558 coverage rows versus 30,536 in the base; all base appearance, choice, coverage and geoset rows are exact subsets, with 22 new coverage rows and one geoset row for display124522. SQLite integrity is `ok`; no appearance or choice rows were added. The canonical cache was not changed.
+VERIFIED, PRIVATE MERGE: the selective form import produced coverage rows for all 27 displays. The private merged cache has 30,558 coverage rows versus 30,536 in the base; all base appearance, choice, coverage and geoset rows are exact subsets, with 22 new coverage rows and one geoset row for display124522. SQLite integrity is `ok`; no appearance or choice rows were added. The private client cache is byte-identical to the merge output (SHA-256 `e0e76136c4740ff02e768ec5d0f986bd4adfbf75d983fa77fc9857ad2e7428a1`) and contains coverage row `(115607,0)`; the canonical cache has no 115607 row and remains integrity-clean.
 
-UNVERIFIED, RUNTIME: native visual construction with the private merged cache, including display115607, remains unproved.
+VERIFIED, PRIVATE NATIVE (2026-11-13): a real client LFG request returned Ruby Life Pools with one player and four followers. The private scene export records display115607 with model FDID5154480 (`5154480.m2`), skin FDID5165062 (`5165062.skin`) and scale0.9. After a five-minute disconnected interval, a new client still received `match_found` for Ruby Life Pools with `FormcovTest` and `Follower1`–`Follower4`; its log reports `prepared_result_ok=true visual_attached=true` for display115607. This proves model preparation and attachment for 115607, not all 27 displays. The request used client IPC because UI automation timed out while waiting for hidden `LFDMicroButton`; no automated UI-click success is claimed.
+
+VERIFIED, VISUAL LIMIT: `private-client/reconnected-screen.webp` shows a bright white patch in the follower cluster. The capture does not prove correct textures or final visual fidelity. The same client log reports a separate missing equipment display657078 while preparing display102888; that issue is outside this form-coverage change and remains open.
+
+### Safe private cache rebuild
+
+VERIFIED, PRIVATE REBUILD: import only the 27 nonzero form display IDs to a new file outside `data/`, then merge that file into a second new private output. The full-world import-with-base attempt failed on conflicting appearances row `(35961,)`; filter to the form IDs, then merge the import result. The tested merge helper reads the base cache read-only, adds only uncovered display rows, refuses an existing output and does not promote any cache.
+
+```sh
+ENGINE=/home/osso/.worktrees/game-engine-s15
+SERVER=/home/osso/.worktrees/game-server-s20
+RUN_DIR=/home/osso/.worktrees/logs/follower-visibility-prod-20261113/local/private-data/cache
+export SIBLING_GAME_SERVER="$SERVER"
+
+python3 "$ENGINE/scripts/import_npc_appearance.py" \
+  --db2-dir "$ENGINE/data/db2" --data-dir "$ENGINE/data" \
+  --model-cache "$ENGINE/data/cache/creature_display.sqlite" \
+  --world-db "$SERVER/data/world.db" \
+  --output "$RUN_DIR/npc_appearance-form-import-next.sqlite" \
+  --display-id 328 --display-id 892 --display-id 2281 --display-id 9784 \
+  --display-id 10045 --display-id 16031 --display-id 17170 --display-id 25527 \
+  --display-id 26942 --display-id 38633 --display-id 55287 --display-id 64560 \
+  --display-id 66094 --display-id 93949 --display-id 114682 --display-id 114683 \
+  --display-id 114684 --display-id 114685 --display-id 115602 --display-id 115603 \
+  --display-id 115604 --display-id 115605 --display-id 115606 --display-id 115607 \
+  --display-id 115608 --display-id 124522 --display-id 139376
+
+python3 "$ENGINE/scripts/merge_npc_appearance.py" \
+  "$ENGINE/data/cache/npc_appearance.sqlite" \
+  "$RUN_DIR/npc_appearance-form-import-next.sqlite" \
+  "$RUN_DIR/npc_appearance-form-merged-next.sqlite"
+```
+
+Use unused output names; both steps refuse to replace files. Before client use, check SQLite integrity and verify every base row remains unchanged. Copy a verified merge only into a private client data root for native testing. No canonical cache publication or deploy command was run or approved here.
 
 ## Ordinary geoset resolution
 

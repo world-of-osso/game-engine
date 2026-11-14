@@ -345,7 +345,7 @@
 
 - [Shared Retail menu primitives](systems/menu-primitives.md) — source dropdown/filter/reset/menu elements and measured NavBar; native decimal-alpha regression fixture and [bounded native menu order](systems/menu-primitives.md#native-menu-order-2026-10-18).
 
-- [Native follower dungeon Group Finder](systems/follower-dungeons.md) — VERIFIED server-sent inclusive bounds lock out-of-range Forever rows with Retail GlobalStrings and block queueing; server-authoritative level eligibility and localized refusals; VERIFIED private level-10 Ruby queue naturally selected Warlock spec266 and kept four followers for 271.258 s. Evidence is linked from the page.
+- [Native follower dungeon Group Finder](systems/follower-dungeons.md) — VERIFIED server-sent inclusive bounds lock out-of-range Forever rows with Retail GlobalStrings and block queueing; server-authoritative level eligibility and localized refusals; VERIFIED private level-10 Ruby queues and a post-grace reconnect that retained the five-member match. Current queue used client IPC, not UI automation.
 
 - [Source-private summons](systems/toy-box.md#source-private-summon-proof-2026-10-12) — real two-peer owner-only UDP repair/public control and both-skin owner sign model/scale/natural expiry; census337 unchanged.
 
@@ -384,7 +384,7 @@
 - [Crafting UI](systems/crafting-ui.md) — both-skin private knowledge spending and cross-character Public/Guild/Personal order/cast/result/commission-mail proof; Retail source art, full committed-rank configurations and owned-GUID server refusal plus native disabled recraft.
 - [Retail achievement categories and filters](systems/dungeon-achievements.md#retail-categories-and-filters--verified-2026-10-11) — requested14 player roots, real DB2 children, separate Guild/Statistics trees, native completion dropdown and both-skin private5899 proof; Guild progress authority remains unavailable.
 
-- [Whole-world NPC appearance coverage](investigations/npc-appearance-coverage.md) — source census, ordinary geoset/source-asset recovery and named-actor proof; VERIFIED, IMPORTER: all 33 form rows/27 distinct displays are included; VERIFIED, PROFILE: 39 specs map directly to four reachable form displays; VERIFIED, PRIVATE CACHE: 22 missing coverage rows were added without changing base rows; UNVERIFIED, RUNTIME: native rendering remains pending.
+- [Whole-world NPC appearance coverage](investigations/npc-appearance-coverage.md) — source census, ordinary geoset/source-asset recovery and named-actor proof; VERIFIED: all 27 form displays are covered and the private Ruby run attaches display115607 from its private cache; UNVERIFIED: faithful textures and native rendering for the other 26 displays.
 
 - [AchievementFrame art](systems/dungeon-achievements.md#achievementframe-art-pass--2026-10-11) — Mainline frame/templates, native category/row scrolling and label-only drafts; both-skin14-stage private proof and XML comparison cards.
 - [Talent-tree third pass](systems/talents.md#third-pass-rendering-and-live-hero-selection--verified2026-10-11) — authored spec backgrounds, real availability/gates/arrows, octagon choices, UIParent hero selection/swap, Forever art and coordinated PvP footer; private three-class both-skin native proof.
@@ -607,7 +607,7 @@ Architecture decisions and feature designs.
 - [desktop-disk-exhaustion](investigations/desktop-disk-exhaustion.md) — October 6 observed Windows/WSL exhaustion, completed cache pruning and offline VHD compaction; crash causality and sustained GC behavior unproven.
 
 - [Stormwind loading](investigations/stormwind-loading.md) — Spatial entry gate, rendered per-phase instrumentation and loading-only resource slices; retained distant streaming; reconnect/transfer fixtures wait for settled character-select UI.
-- [Follower combat FPS](investigations/follower-combat-fps.md) — VERIFIED: Ruby Life Pools combat performance; timed-aura frame resync and lower-level camera bugs are fixed; particle-quad zero-fill is removed and unchanged-frustum emitter admission has an exact field test. UNVERIFIED: the frustum-cache FPS effect awaits its low-load A/B.
+- [Follower combat FPS](investigations/follower-combat-fps.md) — VERIFIED: Ruby client frame-cost fixes and a private server `cycles:u` profile where the healer-query row rounds from +3.49 percentage points to +0.00 after the change; no stable server tick-cost reduction is established. UNVERIFIED: the frustum-cache FPS effect awaits its low-load A/B.
 - [Stormwind loading](investigations/stormwind-loading.md) — Spatial entry gate, rendered per-phase instrumentation and loading-only resource slices; retained distant streaming.
 
 - [character-preview-double-free](investigations/character-preview-double-free.md) — exact `gd.rs:911` teardown reproduction, preview-before-UI ownership fix, and process/reconnect free-site audit.

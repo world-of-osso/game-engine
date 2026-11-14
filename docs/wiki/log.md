@@ -1,12 +1,12 @@
 ## Follower shapeshift model coverage — 2026-11-13
 
-VERIFIED, LOCAL DATA: 33 `SpellShapeshiftForm` rows map to 27 distinct display IDs; 22 IDs lack appearance coverage despite existing in active `CreatureDisplayInfo.csv` and `creature_display.sqlite`. All are ordinary displays with `ExtendedDisplayInfoID=0`.
+VERIFIED, LOCAL DATA: 33 `SpellShapeshiftForm` rows map to 27 distinct ordinary display IDs; 22 IDs lacked appearance coverage. VERIFIED, IMPORTER: the targeted suite passes 15 tests with 3 skipped, and the server profile inventory covers all 39 native level-90 profiles. Direct learned form effects occur in Balance102, Feral103, Guardian104, Restoration105, and Shaman specs262–264; this does not identify the exact spec of the earlier failed queue unit.
 
-VERIFIED, IMPORTER: commit `6a4c2d38a1436f7f07d6eb27bb9779de1f9124b6` makes `--world-db` select every nonzero form display and adds a local-data test that verifies coverage output for all 27 IDs. The targeted importer suite passes 15 tests with 3 skipped.
+VERIFIED, PRIVATE CACHE: the form-only merge adds 22 coverage rows to30,536 base rows and preserves every base row in all four tables. The private runtime cache matches the merge output and covers `(115607,0)`; the canonical cache has no row for115607 and was not written.
 
-VERIFIED, PROFILE: the server inventory test passes for all 39 native level-90 profiles: Druid specs102–105 map to displays115602/115603, with Balance102 also mapping115607; Shaman specs262–264 map to55287; the other32 profiles have no direct learned `MOD_SHAPESHIFT` effect. This mapping does not identify the failed unit from the earlier queue run.
+VERIFIED, PRIVATE NATIVE/RECONNECT: a real client IPC queue found Ruby Life Pools; after a five-minute disconnect, a fresh client still reported the same five-member match. The log records display115607 `prepared_result_ok=true visual_attached=true`, and the scene export identifies model5154480/skin5165062. UNVERIFIED, VISUAL FIDELITY: the reconnect screenshot shows a bright white patch, so correct textures and final appearance are not established. A separate missing equipment display657078 on display102888 remains outside this change.
 
-VERIFIED, PRIVATE CACHE: the merged private cache adds 22 coverage rows to30,536 base rows, preserves every base row in all four tables, includes all27 form displays, and passes SQLite integrity. The canonical cache was not written. UNVERIFIED, RUNTIME: native construction with this cache, including115607, remains pending. See [[npc-appearance-coverage]] and [the importer contract](../specs/npc-appearance-importer.md).
+VERIFIED, SERVER PROFILE: `healing_party` rounds to `+0.00%` in the post-fix five-minute absolute diff versus `+3.49` percentage points in the earlier paired capture. This sampled `cycles:u` attribution does not establish stable tick latency. See [[npc-appearance-coverage]], [[follower-dungeons]] and [[follower-combat-fps]].
 
 ## Forever inset-frame border layering — 2026-11-13
 
