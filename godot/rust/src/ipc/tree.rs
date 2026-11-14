@@ -34,13 +34,23 @@ fn emit_node(node: &Gd<Node>, depth: usize, filter: Option<&str>, lines: &mut Ve
     let name = node.get_name().to_string();
     if filter.is_none_or(|filter| name.to_lowercase().contains(filter)) {
         let hidden = if node_hidden(node) { " hidden" } else { "" };
+        let m2_source = if node.has_meta(crate::assets::M2_SOURCE_META) {
+            format!(
+                " m2={}",
+                node.get_meta(crate::assets::M2_SOURCE_META)
+                    .to::<GString>()
+            )
+        } else {
+            String::new()
+        };
         lines.push(format!(
-            "{}{} ({:?}){}{}",
+            "{}{} ({:?}){}{}{}",
             "  ".repeat(depth),
             name,
             node.instance_id(),
             node_transform(node),
             hidden,
+            m2_source,
         ));
     }
     // Filtering is per node, not subtree pruning or ancestor propagation.
