@@ -28,6 +28,20 @@ VERIFIED, TESTS: `game-engine-session` passes 42 tests; `frame_error::tests::onl
 
 VERIFIED, FIXTURE LIMIT: The synthetic server does not provide character-bone visuals, so the client logs a missing-character-visual diagnostic. It does not produce an account-session failure and does not affect the reconnect assertions.
 
+## Dialog art and capture timing — 2026-11-13
+
+VERIFIED, CAUSE OF THE BARE CAPTURE: the popup's first projection puts `StaticPopup1Border` and `StaticPopup1Background` in the loading wait, and the host redraws them one frame later. Temporary instrumentation (reverted, not committed) on the live reconnect run showed `DIAG_WAITING` for both frames at process frame 2032 and `DIAG_REDRAW waiting=2` at 2033. The fixture captured in the frame of the first projection, so the image had text and Okay but no border or backdrop.
+
+VERIFIED, PROCESSING IS ENABLED: the suspected gap (only spellbook processes a `RegistryUi`) is not present in the pinned Godot build. All 16 `RegistryUi` hosts the live client held reported `is_processing() == true`, including hidden LoginUI, CharacterSelectUI and LoadingUI, and no code in the repo enables processing on them. `godot/tests/ui_arrival_redraw.gd` passes: a standalone host whose art arrives after its first projection draws it 2 ms later. With `set_process(false)` the same test fails after 15 s with `host processing=false`. Spellbook's `set_process(false)` on hide is the only processing change; its arrivals are drawn when it is shown again.
+
+INFERRED, FIRST-FRAME WINDOW: a popup frame is bare for the one frame between its first projection and its redraw. The first run captured in that window; the later runs captured after it, and their frames are consistent with the redraw order above.
+
+VERIFIED, CAPTURE: `world_reconnect_flow.gd` now waits up to 120 frames for both frames' texture parts to hold art and fails otherwise. The after capture shows the full dialog: `/syncthing/AgentShared/2026-11-13/disconnect/haiku-after-frame-3x.png` (1032×390 from the 344×130 popup region plus a 12 px margin).
+
+OPEN, PRODUCT DECISION: a bare first frame is still possible by design. Options are to hide a frame's node while its art loads (this changes the first frame of every host) or to preload popup art before projecting it. Neither is implemented.
+
+OPEN, FIXTURE ENVIRONMENT: `native_reconnect_fixture` exits 101 at phase 4 when the ADT water PNG cannot be saved to `data/diagnostics/godot-conversion/`, which is absent in the slot. The disconnect and reconnect checks before it pass.
+
 ## Sources
 
 - [Session lifecycle](../../godot/session/src/lib.rs) — disconnect feedback and reconnect completion.

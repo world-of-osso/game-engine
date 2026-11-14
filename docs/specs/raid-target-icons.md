@@ -17,7 +17,7 @@ References:
 - [x] A party's icons reset when a member joins (`Group::AddMember`); a raid's stay.
 - [x] `RaidTargetIcons` (the full 8 slots) goes to every online member after each change and with every roster (join, relog); a member leaving or a disbanded group gets empty icons.
 - [x] `SetRaidTargetIcon(unit, n)` toggles on the client: the unit's own icon sends 0.
-- [x] TargetFrame menu (any target, NPC or player): Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star, None. Retail nests them in a "Target Marker Icon" submenu with the icon texture per row; here they are flat text rows.
+- [x] Target and party-unit menus: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star, None, nested in Retail order under "Target Marker Icon" with the matching icon texture per row. `Set Focus`/`Clear Focus` follows the marker submenu.
 - [x] Bindings `RAIDTARGET1..8` ("Assign Star to Target" ...) toggle the icon on the target; `RAIDTARGETNONE` ("Clear Target Marker Icon") clears it. All unbound by default, listed in the Targeting section (Retail: "Target Markers" header).
 - [x] Art: `UI-RaidTargetingIcons` (FDID 137009), `SetSpriteSheetCell(index, 4, 4)` cells left to right, top to bottom.
 - [x] Nameplate `RaidTargetFrame` 22×22: RIGHT on the health bars' LEFT; on a name-only plate its BOTTOM 10 px above the name's TOP. Shown on name-only plates too.
@@ -28,6 +28,7 @@ References:
 ## Proof
 
 - shared-protocol `protocol_group_tests.rs`: registration, `icon_of`.
+- `godot/rust/src/unit_menu.rs`: target marker order, focus actions and SELF/PARTY/PLAYER section order; `godot/ui-model/tests/unit_menu_structure.rs`: rendered menu heading, divider, submenu and icons in both skins.
 - game-server `group/tests.rs`: solo player marks an NPC; group mark reaches both members, Skull moves to another unit, Cross takes Skull off the unit, 0 clears; raid non-leader ignored; party join clears and leaver gets empty icons.
 - `godot/ui-model/tests/target_raid_icon.rs` (texcoords, TargetFrame placement), `nameplates.rs` / `raid_targets.rs` unit tests (plate placement, toggle), `godot/core/tests/input_bindings_data.rs`.
 - Live: `godot/tests/raidicons_live.gd` against a private server (UDP 5174, fresh redb): Tab-targeted Blackrock Worg, Skull from the TargetFrame menu shows on its nameplate and the TargetFrame, Skull again clears it. `data/diagnostics/raidicons-2026-10-02/`.

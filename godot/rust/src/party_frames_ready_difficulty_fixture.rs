@@ -111,6 +111,7 @@ impl ReadyCheckDifficultyFixture {
         self.account.world_server_info = current.map(|difficulty_id| WorldServerInfo {
             map_id: if difficulty_id == 0 { 0 } else { 631 },
             difficulty_id,
+            leave_kind: None,
         });
         self.account.group.is_raid = raid;
         self.account.raid_difficulty = Some(RaidDifficultySet {

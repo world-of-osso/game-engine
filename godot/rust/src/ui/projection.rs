@@ -25,6 +25,8 @@ use super::layout;
 use super::parts::{self, ImagePart, TextPart};
 use crate::frame_error::report_once;
 
+#[path = "arrival_redraw_fixture.rs"]
+mod arrival_redraw_fixture;
 #[path = "font_string_markup.rs"]
 mod font_string_markup;
 #[path = "projection_parity_fixture.rs"]

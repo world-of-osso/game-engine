@@ -1,3 +1,6 @@
+## Retail unit menus and instance leave — 2026-11-13
+
+The implementation and scoped proof are recorded in [[group-frames]]; the Delve map-bit mapping remains explicitly inferred. The requested Forever screenshot crops are not yet captured.
 ## Forever Glue click SoundKits — 2026-11-13
 
 VERIFIED: Cached Forever FrameXML maps Enter World to kit 809, Create to 813, Delete/realm changes to 810, Back to 812, navigation to 778, realm Okay/Cancel to 805/807, and default buttons to 856. The click path now uses the authored kit descriptor; no synthesized fallback remains.
@@ -6,6 +9,10 @@ VERIFIED, ASSET BYTES: Five Oggs match active `wowf` 1.60.1.70938 content keys; 
 ## Forever target elite classification — 2026-11-13
 
 VERIFIED: Nov12 commit `a82f0fb70` added Retail classification art to Forever's portraitless FlareUI target. Alive/dead native captures show a fixed misaligned dragon; 1,429 dragon-modified text pixels appear only in the dead capture. The restored suffix-only behavior yields0 such pixels and keeps Modern's Retail portrait anchor byte-identical. Targeted model tests pass4/4; offline fixture, source references and crops are in `/syncthing/AgentShared/2026-11-13/target-elite/`. See [[rare-vignettes-and-classification]].
+## Dazar'alor per-foot stair contact correction — 2026-11-13
+
+VERIFIED, RETRACTION: The earlier 0.000 yd / 0.0 px values measured attachment pivots, not skinned soles; the old sole-contact claim is withdrawn. VERIFIED: Mesh-derived foot-pivot targets put toes 0.0016 yd (0.15–0.17 px) and heels 0.0048 yd (0.43–0.50 px) above their treads in all three views. No toe penetrates, and no heel floats by more than 1 px. The back capture matches the user-provided good stance at SSIM 1.000000; the fold fixture passes. Core foot-IK tests pass 12/12 and Godot foot-IK tests pass 7/7. Captures, 3× crops and per-foot measurements are under `/syncthing/AgentShared/2026-11-13/stairs-feet-contact/`. See [[godot-stormwind-fps#per-foot-stair-contact-follow-up-2026-11-13-corrected]].
+
 ## Dazar'alor stair foot IK correction — 2026-11-13
 
 VERIFIED: Whole-skeleton root offsets remove the 0.389 yd pelvis-to-head stretch; the reported stair foot gap falls from 0.126 yd / 12.8 px to 0.051 yd / at most 5.2 px. The offline stair/flat fixture, prior fold regression, 12 core tests and 7 Godot tests pass. The reported stair point is WMO-supported, but its placement ID is unresolved; evidence is under `/syncthing/AgentShared/2026-11-13/stairs-feet/`. See [[godot-stormwind-fps#dazaralor-stair-foot-ik-and-body-proportions-2026-11-13]].
@@ -296,3 +303,7 @@ VERIFIED, IMAGE: The 0.5 s before/after crops show the translucent bubble around
 VERIFIED, PIXELS: Eight 720×640 crops were enlarged to 2160×1920 with nearest-neighbour filtering; every output pixel matches its source pixel's 3×3 block. The diff report uses a `0.02` channel threshold and includes animation/background changes, not a spell-only mask.
 
 UNVERIFIED, FOREVER: The Forever Divine Shield spell chain remains unverified because the required local table sections are encrypted. Evidence: `/syncthing/AgentShared/2026-11-13/divine-shield/`. See [[spell-visuals]].
+
+## Disconnect dialog art timing — 2026-11-13
+
+VERIFIED, LIVE: the suspected missing redraw is not present. All 16 live `RegistryUi` hosts report `is_processing() == true`, and the popup's frames redraw one frame after projection (`DIAG_WAITING` at frame 2032, `DIAG_REDRAW` at 2033, from temporary instrumentation that was reverted). The first capture landed in that bare frame. A new behavioural test, `godot/tests/ui_arrival_redraw.gd`, draws a late texture in 2 ms and fails with processing off. The capture now waits for the art. The after capture is `/syncthing/AgentShared/2026-11-13/disconnect/haiku-after-frame-3x.png`. See [[inworld-disconnect-reconnect]].

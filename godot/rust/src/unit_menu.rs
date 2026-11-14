@@ -1,22 +1,19 @@
 //! Retail `SecureUnitButton` clicks: left-click targets that frame's unit; right-click
 //! opens the matching unit menu. TargetFrame, FocusFrame and PetFrame menu actions live here.
 //! The original Bevy `rendering/ui/unit_frames.rs` `UnitFrameClick` handled this path.
-//! authored `UnitFrameContextMenu`. It leads with Set Focus (`FocusUnit(unit)`), or Clear
-//! Focus (`ClearFocus()`) when opened from FocusFrame (the `FOCUS` menu). The focus is
-//! client-local, as in Retail. For a player it has the group entries and, for another player,
-//! Trade (`UnitPopupTradeButtonMixin:OnClick` → `InitiateTrade(unit)`); every unit gets the
-//! raid target icons (`UnitPopupRaidTargetButtonMixin`), listed inline rather than in a
-//! submenu. An entry's click runs it and closes the menu; a click outside closes it.
-use game_engine_ui_model::group_state::{GroupMenuEntry, group_menu_entries};
+//! Menus use Retail ordering, section titles and submenus for supported actions. Target
+//! marker choices are nested under `Target Marker Icon`; a submenu click keeps the root open.
+use game_engine_ui_model::group_state::{GroupMenuEntry, GroupState, group_menu_entries};
 use game_engine_ui_model::inworld_unit_frames_component::{
-    ACTION_UNIT_MENU_CLEAR_FOCUS, ACTION_UNIT_MENU_CLOSE, ACTION_UNIT_MENU_SET_FOCUS,
-    ACTION_UNIT_MENU_TRADE, UNIT_MENU_W, UnitFrameMenuState, UnitMenuItem, focus_menu_item,
-    unit_menu_height,
+    ACTION_UNIT_MENU_CLEAR_FOCUS, ACTION_UNIT_MENU_LEAVE_INSTANCE,
+    ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX, ACTION_UNIT_MENU_SET_FOCUS, ACTION_UNIT_MENU_TRADE,
+    UNIT_MENU_W, UnitFrameMenuState, UnitMenuItem, focus_menu_item, unit_menu_height,
 };
 use godot::classes::{InputEvent, InputEventMouseButton};
 use godot::global::MouseButton;
 use godot::prelude::*;
 use shared::components::Player;
+use shared::protocol::{GroupRoleSnapshot, InstanceLeaveKind};
 
 use crate::GameClient;
 use crate::frame_error::{FrameError, SessionError};
@@ -25,6 +22,8 @@ use crate::ui::RegistryUi;
 
 /// `UnitPopupRaidTarget<n>ButtonMixin:OnClick` → `SetRaidTargetIcon(unit, n)`.
 const ACTION_UNIT_MENU_RAID_TARGET_PREFIX: &str = "unit_menu_raid_target:";
+const SUBMENU_TARGET_MARKERS: &str = "target_markers";
+const SUBMENU_ROLES: &str = "roles";
 /// Retail UnitPopupAchievementButtonMixin opens SetAchievementComparison(unit).
 const ACTION_COMPARE_ACHIEVEMENTS: &str = "unit_menu_compare_achievements";
 const ACTION_DISMISS_PET: &str = "unit_menu_dismiss_pet";
@@ -46,85 +45,353 @@ const RAID_TARGET_ENTRIES: [(u8, &str); 9] = [
     (0, "None"),
 ];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UnitMenuContext {
+    SelfPlayer,
+    PartyMember,
+    Player,
+    Target,
+    Focus,
+    Pet,
+}
+
 #[derive(Default)]
 pub(crate) struct UnitMenu {
     /// The unit the open menu acts on, and its name when it is a player.
     unit: Option<u64>,
     player: Option<String>,
+    group_member: bool,
     pub state: UnitFrameMenuState,
 }
 
-/// The raid target icon entries.
+fn menu_action(name: &str) -> String {
+    format!("{ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX}{name}")
+}
+
+fn section_item(key: &str, label: &str) -> UnitMenuItem {
+    UnitMenuItem::title(format!("UnitFrameContextMenu{key}"), label)
+}
+
+fn group_item(entry: GroupMenuEntry) -> UnitMenuItem {
+    group_item_enabled(entry, true)
+}
+
+fn group_item_enabled(entry: GroupMenuEntry, enabled: bool) -> UnitMenuItem {
+    let mut item = UnitMenuItem::button(
+        format!("UnitFrameContextMenu{}", entry.frame_key()),
+        entry.label(),
+        entry.action(),
+    );
+    item.enabled = enabled;
+    item
+}
+
+fn target_marker_item() -> UnitMenuItem {
+    UnitMenuItem::submenu(
+        "UnitFrameContextMenuRaidTargetIcon",
+        "Target Marker Icon",
+        menu_action(SUBMENU_TARGET_MARKERS),
+        raid_target_items(),
+    )
+}
+
+/// The target marker choices, in Retail's submenu order.
 pub(crate) fn raid_target_items() -> Vec<UnitMenuItem> {
     RAID_TARGET_ENTRIES
         .iter()
-        .map(|&(index, label)| UnitMenuItem {
-            name: format!("UnitFrameContextMenuRaidTarget{index}"),
-            label: label.into(),
-            action: format!("{ACTION_UNIT_MENU_RAID_TARGET_PREFIX}{index}"),
+        .map(|&(index, label)| {
+            let mut item = UnitMenuItem::button(
+                format!("UnitFrameContextMenuRaidTarget{index}"),
+                label,
+                format!("{ACTION_UNIT_MENU_RAID_TARGET_PREFIX}{index}"),
+            );
+            item.icon_index = (index > 0).then_some(index);
+            item
         })
         .collect()
 }
 
-/// Group entries, then Trade for another player.
-pub(crate) fn player_items(
-    group: &game_engine_ui_model::group_state::GroupState,
-    local: &str,
-    unit: &str,
-) -> Vec<UnitMenuItem> {
-    let mut items: Vec<UnitMenuItem> = group_menu_entries(group, local, unit)
-        .into_iter()
-        .map(|entry| UnitMenuItem {
-            name: format!("UnitFrameContextMenu{}", entry.frame_key()),
-            label: entry.label().into(),
-            action: entry.action().into(),
+fn role_submenu(entries: &[GroupMenuEntry]) -> Option<UnitMenuItem> {
+    let children: Vec<UnitMenuItem> = entries
+        .iter()
+        .filter_map(|&entry| {
+            let GroupMenuEntry::SetRole(role) = entry else {
+                return None;
+            };
+            let label = match role {
+                GroupRoleSnapshot::Tank => "Tank",
+                GroupRoleSnapshot::Healer => "Healer",
+                GroupRoleSnapshot::Damage => "Damage",
+                GroupRoleSnapshot::None => "No Role",
+            };
+            Some(UnitMenuItem::button(
+                format!("UnitFrameContextMenu{}", entry.frame_key()),
+                label,
+                entry.action(),
+            ))
         })
         .collect();
-    if unit.eq_ignore_ascii_case(local) {
-        for (key, label, action) in [
-            (
-                "DungeonDifficulty",
-                "Dungeon Difficulty",
-                "unit_menu_dungeon_open",
-            ),
-            ("RaidDifficulty", "Raid Difficulty", "unit_menu_raid_open"),
-        ] {
-            items.push(UnitMenuItem {
-                name: format!("UnitFrameContextMenu{key}"),
-                label: label.into(),
-                action: action.into(),
-            });
-        }
+    (!children.is_empty()).then(|| {
+        UnitMenuItem::submenu(
+            "UnitFrameContextMenuSetRole",
+            "Set Role",
+            menu_action(SUBMENU_ROLES),
+            children,
+        )
+    })
+}
+
+fn unit_target_items(has_unit: bool, from_focus_frame: bool) -> Vec<UnitMenuItem> {
+    if !has_unit {
+        return Vec::new();
     }
-    if !unit.eq_ignore_ascii_case(local) {
-        items.push(UnitMenuItem {
-            name: "UnitFrameContextMenuCompareAchievements".into(),
-            label: "Compare Achievements".into(),
-            action: ACTION_COMPARE_ACHIEVEMENTS.into(),
-        });
-        items.push(UnitMenuItem {
-            name: "UnitFrameContextMenuTrade".into(),
-            label: "Trade".into(),
-            action: ACTION_UNIT_MENU_TRADE.into(),
-        });
+    vec![target_marker_item(), focus_menu_item(from_focus_frame)]
+}
+
+fn self_instance_items(
+    entries: &[GroupMenuEntry],
+    leave_kind: Option<InstanceLeaveKind>,
+) -> Vec<UnitMenuItem> {
+    let mut items = vec![section_item("InstanceOptions", "Instance Options")];
+    if leave_kind.is_none() {
+        items.extend(
+            entries
+                .iter()
+                .copied()
+                .filter(|entry| {
+                    matches!(
+                        entry,
+                        GroupMenuEntry::ConvertToRaid | GroupMenuEntry::ConvertToParty
+                    )
+                })
+                .map(group_item),
+        );
+    }
+    items.extend([
+        UnitMenuItem::submenu(
+            "UnitFrameContextMenuDungeonDifficulty",
+            "Dungeon Difficulty",
+            "unit_menu_dungeon_open",
+            Vec::new(),
+        ),
+        UnitMenuItem::submenu(
+            "UnitFrameContextMenuRaidDifficulty",
+            "Raid Difficulty",
+            "unit_menu_raid_open",
+            Vec::new(),
+        ),
+    ]);
+    items
+}
+
+fn instance_leave_item(kind: InstanceLeaveKind) -> UnitMenuItem {
+    let label = match kind {
+        InstanceLeaveKind::LfgDungeon => "Leave Instance Group",
+        InstanceLeaveKind::Delve => "Leave Delve",
+    };
+    UnitMenuItem::button(
+        "UnitFrameContextMenuLeaveInstance",
+        label,
+        ACTION_UNIT_MENU_LEAVE_INSTANCE,
+    )
+}
+
+fn self_leave_item(
+    group: &GroupState,
+    entries: &[GroupMenuEntry],
+    leave_kind: Option<InstanceLeaveKind>,
+) -> Option<UnitMenuItem> {
+    if !group.in_group() {
+        return None;
+    }
+    if let Some(kind) = leave_kind {
+        return Some(instance_leave_item(kind));
+    }
+    entries
+        .iter()
+        .find(|&&entry| entry == GroupMenuEntry::Leave)
+        .copied()
+        .map(group_item)
+}
+
+fn self_other_items(
+    group: &GroupState,
+    entries: &[GroupMenuEntry],
+    leave_kind: Option<InstanceLeaveKind>,
+) -> Vec<UnitMenuItem> {
+    let role = if leave_kind.is_none() {
+        role_submenu(entries)
+    } else {
+        None
+    };
+    let leave = self_leave_item(group, entries, leave_kind);
+    if role.is_none() && leave.is_none() {
+        return Vec::new();
+    }
+    let mut items = vec![section_item("OtherOptions", "Other Options")];
+    items.extend(role);
+    items.extend(leave);
+    items
+}
+
+fn self_menu_items(
+    group: &GroupState,
+    local: &str,
+    has_unit: bool,
+    leave_kind: Option<InstanceLeaveKind>,
+) -> Vec<UnitMenuItem> {
+    let entries = group_menu_entries(group, local, local);
+    let mut items = unit_target_items(has_unit, false);
+    items.extend(self_instance_items(&entries, leave_kind));
+    items.extend(self_other_items(group, &entries, leave_kind));
+    items
+}
+
+fn party_interact_items(
+    group: &GroupState,
+    unit: &str,
+    has_unit: bool,
+    extra: Vec<UnitMenuItem>,
+) -> Vec<UnitMenuItem> {
+    let can_interact = group.member(unit).is_some_and(|member| member.online);
+    let mut items = Vec::new();
+    if has_unit {
+        let mut compare = UnitMenuItem::button(
+            "UnitFrameContextMenuCompareAchievements",
+            "Compare Achievements",
+            ACTION_COMPARE_ACHIEVEMENTS,
+        );
+        compare.enabled = can_interact;
+        items.push(compare);
+    }
+    let mut trade =
+        UnitMenuItem::button("UnitFrameContextMenuTrade", "Trade", ACTION_UNIT_MENU_TRADE);
+    trade.enabled = can_interact;
+    items.push(trade);
+    items.extend(extra);
+    items
+}
+
+fn party_other_items(
+    entries: &[GroupMenuEntry],
+    leave_kind: Option<InstanceLeaveKind>,
+) -> Vec<UnitMenuItem> {
+    let role = if leave_kind.is_none() {
+        role_submenu(entries)
+    } else {
+        None
+    };
+    let uninvite = entries
+        .iter()
+        .find(|&&entry| entry == GroupMenuEntry::Uninvite)
+        .copied();
+    if role.is_none() && uninvite.is_none() {
+        return Vec::new();
+    }
+    let mut items = vec![section_item("OtherOptions", "Other Options")];
+    if let Some(role) = role {
+        items.push(role);
+    }
+    if let Some(uninvite) = uninvite {
+        items.push(group_item(uninvite));
     }
     items
 }
 
-/// The open menu's entries: the focus entry, the player entries, the raid target icons.
-fn ride_item() -> UnitMenuItem {
-    UnitMenuItem {
-        name: "UnitFrameContextMenuRide".into(),
-        label: "Ride".into(),
-        action: ACTION_RIDE_VEHICLE.into(),
+fn party_menu_items(
+    group: &GroupState,
+    local: &str,
+    unit: &str,
+    has_unit: bool,
+    leave_kind: Option<InstanceLeaveKind>,
+    extra: Vec<UnitMenuItem>,
+) -> Vec<UnitMenuItem> {
+    let entries = group_menu_entries(group, local, unit);
+    let can_interact = group.member(unit).is_some_and(|member| member.online);
+    let mut items = unit_target_items(has_unit, false);
+    items.push(section_item("Interact", "Interact"));
+    items.extend(
+        entries
+            .iter()
+            .copied()
+            .filter(|entry| *entry == GroupMenuEntry::Promote)
+            .map(|entry| group_item_enabled(entry, can_interact)),
+    );
+    items.extend(party_interact_items(group, unit, has_unit, extra));
+    items.extend(party_other_items(&entries, leave_kind));
+    items
+}
+
+fn player_interact_items(
+    entries: &[GroupMenuEntry],
+    extra: Vec<UnitMenuItem>,
+) -> Vec<UnitMenuItem> {
+    let mut items = vec![section_item("Interact", "Interact")];
+    if let Some(invite) = entries
+        .iter()
+        .find(|&&entry| entry == GroupMenuEntry::Invite)
+        .copied()
+    {
+        items.push(group_item(invite));
+    }
+    items.extend([
+        UnitMenuItem::button(
+            "UnitFrameContextMenuCompareAchievements",
+            "Compare Achievements",
+            ACTION_COMPARE_ACHIEVEMENTS,
+        ),
+        UnitMenuItem::button("UnitFrameContextMenuTrade", "Trade", ACTION_UNIT_MENU_TRADE),
+    ]);
+    items.extend(extra);
+    items
+}
+
+fn player_menu_items(
+    group: &GroupState,
+    local: &str,
+    unit: &str,
+    extra: Vec<UnitMenuItem>,
+) -> Vec<UnitMenuItem> {
+    let entries = group_menu_entries(group, local, unit);
+    let mut items = unit_target_items(true, false);
+    items.extend(player_interact_items(&entries, extra));
+    items
+}
+
+fn menu_items(
+    context: UnitMenuContext,
+    group: &GroupState,
+    local: &str,
+    unit: Option<&str>,
+    has_unit: bool,
+    leave_kind: Option<InstanceLeaveKind>,
+    extra: Vec<UnitMenuItem>,
+) -> Vec<UnitMenuItem> {
+    match context {
+        UnitMenuContext::SelfPlayer => self_menu_items(group, local, has_unit, leave_kind),
+        UnitMenuContext::PartyMember => unit.map_or_else(
+            || unit_target_items(has_unit, false),
+            |unit| party_menu_items(group, local, unit, has_unit, leave_kind, extra),
+        ),
+        UnitMenuContext::Player => unit.map_or_else(
+            || unit_target_items(has_unit, false),
+            |unit| player_menu_items(group, local, unit, extra),
+        ),
+        UnitMenuContext::Target => unit_target_items(has_unit, false),
+        UnitMenuContext::Focus => unit_target_items(has_unit, true),
+        UnitMenuContext::Pet => {
+            let mut items = unit_target_items(has_unit, false);
+            if !extra.is_empty() {
+                items.push(section_item("Interact", "Interact"));
+                items.extend(extra);
+            }
+            items
+        }
     }
 }
 
-fn menu_items(from_focus_frame: bool, player_items: Vec<UnitMenuItem>) -> Vec<UnitMenuItem> {
-    std::iter::once(focus_menu_item(from_focus_frame))
-        .chain(player_items)
-        .chain(raid_target_items())
-        .collect()
+fn ride_item() -> UnitMenuItem {
+    UnitMenuItem::button("UnitFrameContextMenuRide", "Ride", ACTION_RIDE_VEHICLE)
 }
 
 /// The focus after a focus entry's click on `unit`'s menu
@@ -149,11 +416,11 @@ fn pet_menu_items(hunter: bool, knows_dismiss: bool) -> Vec<UnitMenuItem> {
     } else {
         ACTION_DISMISS_PET
     };
-    vec![UnitMenuItem {
-        name: "UnitFrameContextMenuDismissPet".into(),
-        label: "Dismiss Pet".into(),
-        action: action.into(),
-    }]
+    vec![UnitMenuItem::button(
+        "UnitFrameContextMenuDismissPet",
+        "Dismiss Pet",
+        action,
+    )]
 }
 
 fn dismiss_pet_action(
@@ -300,25 +567,69 @@ impl GameClient {
         let Some((unit, from_focus_frame)) = self.unit_frame_click_target(point) else {
             return false;
         };
+        self.open_unit_frame_menu(point, unit, from_focus_frame)
+    }
+
+    fn open_unit_frame_menu(&mut self, point: Vector2, unit: u64, from_focus_frame: bool) -> bool {
         let Some(local) = self.account.session.selected_character_name.clone() else {
             return false;
         };
         let Some(name) = self.replica.unit(unit).and_then(|unit| unit.name()) else {
             return false;
         };
-        let title = name.to_owned();
         let player = self.target_player_name(unit);
-        let mut player_items = match &player {
-            Some(player) => player_items(&self.account.group, &local, player),
-            None => Vec::new(),
+        let context = self.unit_menu_context(unit, from_focus_frame, player.as_deref());
+        let items = menu_items(
+            context,
+            &self.account.group,
+            &local,
+            player.as_deref(),
+            true,
+            self.instance_leave_kind(),
+            self.unit_menu_extra_items(context, player.as_deref()),
+        );
+        self.unit_menu = UnitMenu {
+            state: self.unit_menu_state(name.to_owned(), items, point),
+            unit: Some(unit),
+            player,
+            group_member: false,
         };
-        if player
-            .as_ref()
-            .is_some_and(|name| self.ride_mount_id(name).is_some())
-        {
-            player_items.push(ride_item());
+        true
+    }
+
+    fn unit_menu_context(
+        &self,
+        unit: u64,
+        from_focus_frame: bool,
+        player: Option<&str>,
+    ) -> UnitMenuContext {
+        if from_focus_frame {
+            UnitMenuContext::Focus
+        } else if Some(unit) == self.world.local_player_id() {
+            UnitMenuContext::SelfPlayer
+        } else if Some(unit) == self.local_pet_id() {
+            UnitMenuContext::Pet
+        } else if player.is_some_and(|name| self.account.group.member(name).is_some()) {
+            UnitMenuContext::PartyMember
+        } else if player.is_some() {
+            UnitMenuContext::Player
+        } else {
+            UnitMenuContext::Target
         }
-        let pet_items = if Some(unit) == self.local_pet_id() {
+    }
+
+    fn instance_leave_kind(&self) -> Option<InstanceLeaveKind> {
+        self.account
+            .world_server_info
+            .and_then(|info| info.leave_kind)
+    }
+
+    fn unit_menu_extra_items(
+        &self,
+        context: UnitMenuContext,
+        player: Option<&str>,
+    ) -> Vec<UnitMenuItem> {
+        if context == UnitMenuContext::Pet {
             let hunter = self
                 .world
                 .local_player_id()
@@ -326,26 +637,20 @@ impl GameClient {
                 .and_then(|unit| unit.get::<Player>())
                 .is_some_and(|player| player.class == HUNTER_CLASS);
             let knows_dismiss = self.account.spells.known().contains(&DISMISS_PET_SPELL);
-            pet_menu_items(hunter, knows_dismiss)
-        } else {
-            Vec::new()
-        };
-        let items = menu_items(
-            from_focus_frame,
-            player_items.into_iter().chain(pet_items).collect(),
-        );
-        self.unit_menu = UnitMenu {
-            state: self.unit_menu_state(title, items, point),
-            unit: Some(unit),
-            player,
-        };
-        true
+            return pet_menu_items(hunter, knows_dismiss);
+        }
+        if matches!(
+            context,
+            UnitMenuContext::Player | UnitMenuContext::PartyMember
+        ) && player.is_some_and(|name| self.ride_mount_id(name).is_some())
+        {
+            return vec![ride_item()];
+        }
+        Vec::new()
     }
 
-    fn open_group_member_menu(&mut self, point: Vector2) -> bool {
-        let Some(ui) = self.group_frames.frame_ui().cloned() else {
-            return false;
-        };
+    fn group_member_menu_target(&self, point: Vector2) -> Option<(String, Option<u64>)> {
+        let ui = self.group_frames.frame_ui()?.clone();
         let frames = self.group_frames_view();
         let compact = game_engine_ui_model::hud_layout::active_layout_settings()
             .use_raid_style_party_frames
@@ -353,21 +658,37 @@ impl GameClient {
         let host = ui.bind();
         let member = group_member_at(&frames, compact, point, |name| {
             visible_frame_rect(&host, name)
-        });
-        let Some(member) = member else {
+        })?;
+        Some((member.to_owned(), self.group_member_unit(member)))
+    }
+
+    fn open_group_member_menu(&mut self, point: Vector2) -> bool {
+        let Some((member, unit)) = self.group_member_menu_target(point) else {
             return false;
         };
-        let Some(local) = self.account.session.selected_character_name.as_deref() else {
+        let Some(local) = self.account.session.selected_character_name.clone() else {
             return false;
         };
-        let mut items = player_items(&self.account.group, local, member);
-        if self.ride_mount_id(member).is_some() {
-            items.push(ride_item());
-        }
+        let is_self = member.eq_ignore_ascii_case(&local);
+        let context = if is_self {
+            UnitMenuContext::SelfPlayer
+        } else {
+            UnitMenuContext::PartyMember
+        };
+        let items = menu_items(
+            context,
+            &self.account.group,
+            &local,
+            Some(&member),
+            unit.is_some(),
+            self.instance_leave_kind(),
+            self.unit_menu_extra_items(context, Some(&member)),
+        );
         self.unit_menu = UnitMenu {
-            state: self.unit_menu_state(member.to_owned(), items, point),
-            unit: None,
-            player: Some(member.to_owned()),
+            state: self.unit_menu_state(member.clone(), items, point),
+            unit,
+            player: Some(member),
+            group_member: true,
         };
         true
     }
@@ -442,18 +763,18 @@ impl GameClient {
     }
 
     pub(super) fn close_unit_menu_without_unit(&mut self) {
-        let Some(unit) = self.unit_menu.unit else {
-            if let Some(name) = &self.unit_menu.player {
-                let in_group = self
-                    .account
-                    .group
-                    .members
-                    .iter()
-                    .any(|member| &member.name == name);
-                if !in_group {
-                    self.unit_menu = UnitMenu::default();
-                }
+        if self.unit_menu.group_member {
+            let in_group = self
+                .unit_menu
+                .player
+                .as_deref()
+                .is_some_and(|name| self.account.group.member(name).is_some());
+            if !in_group {
+                self.unit_menu = UnitMenu::default();
             }
+            return;
+        }
+        let Some(unit) = self.unit_menu.unit else {
             return;
         };
         let still_available = [
@@ -574,6 +895,7 @@ impl GameClient {
             y: self.unit_menu.state.y,
             entries,
         };
+        self.unit_menu.state.open_submenu = None;
         self.unit_menu.state.difficulty_menu = None;
         self.unit_menu.state.raid_difficulty_menu = None;
         if raid {
@@ -596,13 +918,14 @@ impl GameClient {
             .map(|viewport| viewport.get_visible_rect().size / scale)
             .unwrap_or_default();
         let max_x = (viewport.x - UNIT_MENU_W).max(0.0);
-        let max_y = (viewport.y - unit_menu_height(items.len())).max(0.0);
+        let max_y = (viewport.y - unit_menu_height(&title, &items)).max(0.0);
         UnitFrameMenuState {
             visible: true,
             title,
             x: (point.x / scale).clamp(0.0, max_x),
             y: (point.y / scale).clamp(0.0, max_y),
-            player_items: items,
+            items,
+            open_submenu: None,
             difficulty_menu: None,
             raid_difficulty_menu: None,
         }
@@ -639,7 +962,7 @@ impl GameClient {
         false
     }
 
-    /// The menu's button clicks; the menu closes after any entry.
+    /// The menu's button clicks; submenu actions update the open state, selections close it.
     pub(super) fn poll_unit_menu_actions(&mut self) -> Result<(), FrameError> {
         let Some(mut ui) = self.targeting.frame_ui().cloned() else {
             return Ok(());
@@ -658,112 +981,209 @@ impl GameClient {
     }
 
     fn run_unit_menu_action(&mut self, action: &str) -> Result<(), FrameError> {
-        if action == "unit_menu_raid_open" || action == "unit_menu_dungeon_open" {
-            self.open_difficulty_submenu(action == "unit_menu_raid_open");
+        if self.open_unit_menu_submenu(action) || self.open_difficulty_menu(action) {
             return Ok(());
         }
-        if let Some(id) = action.strip_prefix("unit_menu_raid_difficulty:") {
-            let id: u32 = id
-                .parse()
-                .map_err(|e| SessionError(format!("Raid difficulty: {e}")))?;
-            if self
-                .unit_menu
-                .state
-                .raid_difficulty_menu
-                .as_ref()
-                .is_some_and(|m| m.entries.iter().any(|e| e.difficulty_id == id && e.enabled))
-            {
-                let selection = self
-                    .account
-                    .raid_difficulty
-                    .ok_or_else(|| SessionError("Raid selection unavailable".into()))?;
-                for request in game_engine_ui_model::raid_info::raid_selection_requests(
-                    selection,
-                    id,
-                    id == 3 || id == 4,
-                ) {
-                    self.account
-                        .send_raid_difficulty(request.difficulty_id, request.legacy)?;
-                }
-                self.unit_menu = UnitMenu::default();
-            }
-            return Ok(());
-        }
-        if let Some(id) = action.strip_prefix("unit_menu_dungeon_difficulty:") {
-            let id: u32 = id
-                .parse()
-                .map_err(|e| SessionError(format!("Dungeon difficulty: {e}")))?;
-            if self
-                .unit_menu
-                .state
-                .difficulty_menu
-                .as_ref()
-                .is_some_and(|m| m.entries.iter().any(|e| e.difficulty_id == id && e.enabled))
-            {
-                self.account.send_set_dungeon_difficulty(id)?;
-                self.unit_menu = UnitMenu::default();
-            }
+        if self.run_difficulty_menu_action(action)? {
             return Ok(());
         }
         let menu = std::mem::take(&mut self.unit_menu);
-        if !menu.state.visible {
+        if !menu.state.visible || self.run_unit_menu_target_action(&menu, action)? {
             return Ok(());
+        }
+        let Some(player) = menu.player else {
+            return Ok(());
+        };
+        self.run_unit_menu_player_action(action, player)
+    }
+
+    fn open_unit_menu_submenu(&mut self, action: &str) -> bool {
+        let Some(key) = action.strip_prefix(ACTION_UNIT_MENU_OPEN_SUBMENU_PREFIX) else {
+            return false;
+        };
+        if self
+            .unit_menu
+            .state
+            .items
+            .iter()
+            .any(|item| item.action == action)
+        {
+            self.unit_menu.state.open_submenu = Some(key.to_owned());
+            self.unit_menu.state.difficulty_menu = None;
+            self.unit_menu.state.raid_difficulty_menu = None;
+        }
+        true
+    }
+
+    fn open_difficulty_menu(&mut self, action: &str) -> bool {
+        let Some(raid) = (match action {
+            "unit_menu_raid_open" => Some(true),
+            "unit_menu_dungeon_open" => Some(false),
+            _ => None,
+        }) else {
+            return false;
+        };
+        self.open_difficulty_submenu(raid);
+        true
+    }
+
+    fn run_difficulty_menu_action(&mut self, action: &str) -> Result<bool, SessionError> {
+        if let Some(id) = action.strip_prefix("unit_menu_raid_difficulty:") {
+            self.send_raid_difficulty_selection(id)?;
+            return Ok(true);
+        }
+        if let Some(id) = action.strip_prefix("unit_menu_dungeon_difficulty:") {
+            self.send_dungeon_difficulty_selection(id)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn send_raid_difficulty_selection(&mut self, id: &str) -> Result<(), SessionError> {
+        let id: u32 = id
+            .parse()
+            .map_err(|error| SessionError(format!("Raid difficulty: {error}")))?;
+        let enabled = self
+            .unit_menu
+            .state
+            .raid_difficulty_menu
+            .as_ref()
+            .is_some_and(|menu| {
+                menu.entries
+                    .iter()
+                    .any(|entry| entry.difficulty_id == id && entry.enabled)
+            });
+        if !enabled {
+            return Ok(());
+        }
+        let selection = self
+            .account
+            .raid_difficulty
+            .ok_or_else(|| SessionError("Raid selection unavailable".into()))?;
+        for request in game_engine_ui_model::raid_info::raid_selection_requests(
+            selection,
+            id,
+            id == 3 || id == 4,
+        ) {
+            self.account
+                .send_raid_difficulty(request.difficulty_id, request.legacy)?;
+        }
+        self.unit_menu = UnitMenu::default();
+        Ok(())
+    }
+
+    fn send_dungeon_difficulty_selection(&mut self, id: &str) -> Result<(), SessionError> {
+        let id: u32 = id
+            .parse()
+            .map_err(|error| SessionError(format!("Dungeon difficulty: {error}")))?;
+        let enabled = self
+            .unit_menu
+            .state
+            .difficulty_menu
+            .as_ref()
+            .is_some_and(|menu| {
+                menu.entries
+                    .iter()
+                    .any(|entry| entry.difficulty_id == id && entry.enabled)
+            });
+        if enabled {
+            self.account.send_set_dungeon_difficulty(id)?;
+            self.unit_menu = UnitMenu::default();
+        }
+        Ok(())
+    }
+
+    fn run_unit_menu_target_action(
+        &mut self,
+        menu: &UnitMenu,
+        action: &str,
+    ) -> Result<bool, FrameError> {
+        if action == ACTION_UNIT_MENU_LEAVE_INSTANCE {
+            self.account.send_leave_instance()?;
+            return Ok(true);
         }
         if action == ACTION_COMPARE_ACHIEVEMENTS {
-            let target = menu
-                .unit
-                .ok_or_else(|| SessionError("No comparison target selected".into()))?;
-            let requests = self
-                .account
-                .achievements
-                .action(&format!("achievement:compare:{target}"));
-            for request in requests {
-                self.account.send_achievement_request(request)?;
-            }
-            return Ok(());
+            self.send_achievement_comparison(menu)?;
+            return Ok(true);
         }
-        if let Some(unit) = menu.unit {
-            let pet = self.local_pet_id();
-            if let Some(message) = dismiss_pet_action(action, unit, pet) {
-                return self.send_pet_action(message).map_err(FrameError::from);
-            }
-            if action == ACTION_DISMISS_HUNTER_PET && Some(unit) == pet {
-                return self.cast_spell(DISMISS_PET_SPELL);
-            }
+        if self.run_unit_menu_pet_action(menu, action)? {
+            return Ok(true);
         }
         if let Some(index) = action.strip_prefix(ACTION_UNIT_MENU_RAID_TARGET_PREFIX) {
-            let index = index
-                .parse()
-                .map_err(|error| SessionError(format!("Raid target entry {action}: {error}")))?;
-            return match menu.unit {
-                Some(unit) => self.set_raid_icon(unit, index).map_err(FrameError::from),
-                None => Ok(()),
-            };
+            self.send_raid_target_action(menu, action, index)?;
+            return Ok(true);
         }
         if let (ACTION_UNIT_MENU_SET_FOCUS | ACTION_UNIT_MENU_CLEAR_FOCUS, Some(unit)) =
             (action, menu.unit)
         {
             self.targeting.focus = focus_after(action, unit, self.targeting.focus);
-            return Ok(());
+            return Ok(true);
         }
-        let Some(unit) = menu.player else {
-            return Ok(());
+        Ok(false)
+    }
+
+    fn send_achievement_comparison(&mut self, menu: &UnitMenu) -> Result<(), SessionError> {
+        let target = menu
+            .unit
+            .ok_or_else(|| SessionError("No comparison target selected".into()))?;
+        let requests = self
+            .account
+            .achievements
+            .action(&format!("achievement:compare:{target}"));
+        for request in requests {
+            self.account.send_achievement_request(request)?;
+        }
+        Ok(())
+    }
+
+    fn run_unit_menu_pet_action(
+        &mut self,
+        menu: &UnitMenu,
+        action: &str,
+    ) -> Result<bool, FrameError> {
+        let Some(unit) = menu.unit else {
+            return Ok(false);
         };
+        let pet = self.local_pet_id();
+        if let Some(message) = dismiss_pet_action(action, unit, pet) {
+            self.send_pet_action(message)?;
+            return Ok(true);
+        }
+        if action == ACTION_DISMISS_HUNTER_PET && Some(unit) == pet {
+            self.cast_spell(DISMISS_PET_SPELL)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn send_raid_target_action(
+        &mut self,
+        menu: &UnitMenu,
+        action: &str,
+        index: &str,
+    ) -> Result<(), FrameError> {
+        let index: u8 = index
+            .parse()
+            .map_err(|error| SessionError(format!("Raid target entry {action}: {error}")))?;
+        if let Some(unit) = menu.unit {
+            self.set_raid_icon(unit, index)?;
+        }
+        Ok(())
+    }
+
+    fn run_unit_menu_player_action(
+        &mut self,
+        action: &str,
+        player: String,
+    ) -> Result<(), FrameError> {
         match action {
-            ACTION_RIDE_VEHICLE => match self.ride_mount_id(&unit) {
-                Some(driver) => self
-                    .account
-                    .send_board_vehicle(driver)
-                    .map_err(FrameError::from),
+            ACTION_RIDE_VEHICLE => match self.ride_mount_id(&player) {
+                Some(driver) => Ok(self.account.send_board_vehicle(driver)?),
                 None => Err(SessionError("Passenger mount is no longer available".into()).into()),
             },
-            ACTION_UNIT_MENU_TRADE => self.initiate_trade(unit).map_err(FrameError::from),
-            ACTION_UNIT_MENU_CLOSE => Ok(()),
+            ACTION_UNIT_MENU_TRADE => Ok(self.initiate_trade(player)?),
             action => match GroupMenuEntry::from_action(action) {
-                Some(entry) => self
-                    .account
-                    .send_group(entry.command(&unit))
-                    .map_err(FrameError::from),
+                Some(entry) => Ok(self.account.send_group(entry.command(&player))?),
                 None => {
                     Err(SessionError(format!("Unit menu action not converted: {action}")).into())
                 }
@@ -826,6 +1246,9 @@ impl GameClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use game_engine_ui_model::menu_primitives::MenuElementKind;
+    use shared::loot::LootMode;
+    use shared::protocol::{GroupMemberSnapshot, GroupRosterSnapshot};
 
     const HOGGER: u64 = 42;
     const WOLF: u64 = 77;
@@ -834,9 +1257,53 @@ mod tests {
         items.iter().map(|item| item.label.as_str()).collect()
     }
 
+    fn party() -> GroupState {
+        let mut group = GroupState::default();
+        group.apply_roster(GroupRosterSnapshot {
+            is_raid: false,
+            ready_count: 0,
+            total_count: 2,
+            members: [("Ann", true), ("Bob", false)]
+                .into_iter()
+                .enumerate()
+                .map(|(index, (name, leader))| GroupMemberSnapshot {
+                    character_id: index as u64 + 1,
+                    name: name.into(),
+                    role: GroupRoleSnapshot::None,
+                    is_leader: leader,
+                    online: true,
+                    subgroup: 1,
+                    class: 2,
+                    level: 80,
+                    entity: Some(index as u64 + 1),
+                    portrait: Default::default(),
+                })
+                .collect(),
+            loot_method: LootMode::PersonalLoot,
+            loot_threshold: 2,
+        });
+        group
+    }
+
+    fn items(
+        context: UnitMenuContext,
+        unit: Option<&str>,
+        leave: Option<InstanceLeaveKind>,
+    ) -> Vec<UnitMenuItem> {
+        menu_items(context, &party(), "Ann", unit, true, leave, Vec::new())
+    }
+
     #[test]
     fn pet_dismiss_menu_entry_sends_command_three_only_for_own_pet() {
-        let items = menu_items(false, pet_menu_items(false, false));
+        let items = menu_items(
+            UnitMenuContext::Pet,
+            &GroupState::default(),
+            "Ann",
+            None,
+            true,
+            None,
+            pet_menu_items(false, false),
+        );
         let entry = items
             .iter()
             .find(|item| item.label == "Dismiss Pet")
@@ -855,7 +1322,7 @@ mod tests {
         assert_eq!(message.position, None);
         assert!(dismiss_pet_action(&entry.action, HOGGER, Some(WOLF)).is_none());
         assert!(dismiss_pet_action(&entry.action, WOLF, None).is_none());
-        assert!(dismiss_pet_action(ACTION_UNIT_MENU_CLOSE, WOLF, Some(WOLF)).is_none());
+        assert!(dismiss_pet_action("not_a_pet_action", WOLF, Some(WOLF)).is_none());
     }
 
     #[test]
@@ -864,6 +1331,167 @@ mod tests {
         let items = pet_menu_items(true, true);
         assert_eq!(labels(&items), ["Dismiss Pet"]);
         assert!(dismiss_pet_action(&items[0].action, WOLF, Some(WOLF)).is_none());
+    }
+
+    #[test]
+    fn target_marker_choices_are_nested_in_retail_order() {
+        let target = items(UnitMenuContext::Target, None, None);
+        assert_eq!(labels(&target), ["Target Marker Icon", "Set Focus"]);
+        assert_eq!(
+            target[0].kind,
+            game_engine_ui_model::menu_primitives::MenuElementKind::Submenu
+        );
+        assert_eq!(
+            labels(&target[0].children),
+            [
+                "Skull", "Cross", "Square", "Moon", "Triangle", "Diamond", "Circle", "Star", "None"
+            ]
+        );
+        assert_eq!(target[0].children[0].icon_index, Some(8));
+        assert_eq!(target[0].children[8].icon_index, None);
+        assert!(target[0].action.ends_with("target_markers"));
+    }
+
+    #[test]
+    fn self_menu_uses_instance_leave_label_and_hides_ordinary_leave() {
+        let party = party();
+        let ordinary = menu_items(
+            UnitMenuContext::SelfPlayer,
+            &party,
+            "Ann",
+            Some("Ann"),
+            true,
+            None,
+            Vec::new(),
+        );
+        assert_eq!(
+            labels(&ordinary),
+            [
+                "Target Marker Icon",
+                "Set Focus",
+                "Instance Options",
+                "Convert To Raid",
+                "Dungeon Difficulty",
+                "Raid Difficulty",
+                "Other Options",
+                "Set Role",
+                "Leave Party",
+            ]
+        );
+        assert_eq!(ordinary[2].kind, MenuElementKind::Title);
+        assert_eq!(ordinary[4].kind, MenuElementKind::Submenu);
+        assert_eq!(ordinary[6].kind, MenuElementKind::Title);
+
+        let ungrouped = self_menu_items(
+            &GroupState::default(),
+            "Ann",
+            true,
+            Some(InstanceLeaveKind::Delve),
+        );
+        assert!(!labels(&ungrouped).contains(&"Leave Delve"));
+        assert!(!labels(&ungrouped).contains(&"Leave Party"));
+
+        for (kind, label) in [
+            (InstanceLeaveKind::LfgDungeon, "Leave Instance Group"),
+            (InstanceLeaveKind::Delve, "Leave Delve"),
+        ] {
+            let instance = menu_items(
+                UnitMenuContext::SelfPlayer,
+                &party,
+                "Ann",
+                Some("Ann"),
+                true,
+                Some(kind),
+                Vec::new(),
+            );
+            assert_eq!(
+                labels(&instance),
+                [
+                    "Target Marker Icon",
+                    "Set Focus",
+                    "Instance Options",
+                    "Dungeon Difficulty",
+                    "Raid Difficulty",
+                    "Other Options",
+                    label,
+                ]
+            );
+            assert!(!labels(&instance).contains(&"Leave Party"));
+            assert_eq!(
+                instance.last().map(|item| item.action.as_str()),
+                Some(ACTION_UNIT_MENU_LEAVE_INSTANCE)
+            );
+        }
+    }
+
+    #[test]
+    fn party_and_player_menus_keep_retail_sections_and_order() {
+        let party_items = items(UnitMenuContext::PartyMember, Some("Bob"), None);
+        assert_eq!(
+            labels(&party_items),
+            [
+                "Target Marker Icon",
+                "Set Focus",
+                "Interact",
+                "Promote to Leader",
+                "Compare Achievements",
+                "Trade",
+                "Other Options",
+                "Set Role",
+                "Uninvite",
+            ]
+        );
+        assert_eq!(party_items[0].kind, MenuElementKind::Submenu);
+        assert_eq!(party_items[6].kind, MenuElementKind::Title);
+        assert_eq!(party_items[7].kind, MenuElementKind::Submenu);
+        assert_eq!(
+            labels(&party_items[7].children),
+            ["Tank", "Healer", "Damage", "No Role"]
+        );
+
+        let player_items = items(UnitMenuContext::Player, Some("Cara"), None);
+        assert_eq!(
+            labels(&player_items),
+            [
+                "Target Marker Icon",
+                "Set Focus",
+                "Interact",
+                "Invite",
+                "Compare Achievements",
+                "Trade",
+            ]
+        );
+    }
+
+    #[test]
+    fn party_menu_hides_unit_actions_and_disables_interactions_offline() {
+        let mut group = party();
+        group
+            .members
+            .iter_mut()
+            .find(|member| member.name == "Bob")
+            .unwrap()
+            .online = false;
+        let items = menu_items(
+            UnitMenuContext::PartyMember,
+            &group,
+            "Ann",
+            Some("Bob"),
+            false,
+            None,
+            Vec::new(),
+        );
+        assert!(!labels(&items).contains(&"Target Marker Icon"));
+        assert!(!labels(&items).contains(&"Set Focus"));
+        assert!(!labels(&items).contains(&"Compare Achievements"));
+        for label in ["Promote to Leader", "Trade"] {
+            let item = items.iter().find(|item| item.label == label).unwrap();
+            assert!(
+                !item.enabled,
+                "{label} must be disabled for an offline member"
+            );
+        }
+        assert!(labels(&items).contains(&"Uninvite"));
     }
 
     /// Retail `TARGET` lists Set Focus; `FOCUS`, opened from FocusFrame, Clear Focus.
@@ -886,13 +1514,28 @@ mod tests {
         let focus_menu_unit = clicked_unit_frame(Vector2::new(40.0, 10.0), &targets);
         assert_eq!(focus_menu_unit, Some((WOLF, true)));
 
-        let target_items = menu_items(target_menu_unit.unwrap().1, Vec::new());
-        assert_eq!(labels(&target_items)[0], "Set Focus");
+        let target_items = menu_items(
+            UnitMenuContext::Target,
+            &GroupState::default(),
+            "Ann",
+            None,
+            target_menu_unit.is_some(),
+            None,
+            Vec::new(),
+        );
+        assert_eq!(labels(&target_items)[1], "Set Focus");
         assert!(!labels(&target_items).contains(&"Clear Focus"));
-        let focus_items = menu_items(focus_menu_unit.unwrap().1, Vec::new());
-        assert_eq!(labels(&focus_items)[0], "Clear Focus");
+        let focus_items = menu_items(
+            UnitMenuContext::Focus,
+            &GroupState::default(),
+            "Ann",
+            None,
+            focus_menu_unit.is_some(),
+            None,
+            Vec::new(),
+        );
+        assert_eq!(labels(&focus_items)[1], "Clear Focus");
         assert!(!labels(&focus_items).contains(&"Set Focus"));
-        assert!(labels(&focus_items).contains(&"Skull"), "raid targets stay");
     }
 
     #[test]
@@ -944,9 +1587,6 @@ mod tests {
             focus_after(ACTION_UNIT_MENU_CLEAR_FOCUS, HOGGER, focused),
             None
         );
-        assert_eq!(
-            focus_after(ACTION_UNIT_MENU_CLOSE, HOGGER, focused),
-            focused
-        );
+        assert_eq!(focus_after("unrelated", HOGGER, focused), focused);
     }
 }

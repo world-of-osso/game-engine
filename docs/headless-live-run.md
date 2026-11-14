@@ -34,7 +34,7 @@ cp -a --reflink=auto "$RESOLVER_SOURCE" "$RESOLVER"
 
 Use a fresh destination for that copy. Reusing an existing owned warm cache is fine; do not nest another cache copy inside it. Set `ASSET_RESOLVER_CACHE_DIR=$RESOLVER` and `ASSET_RESOLVER_SHARED_DATA_DIR=$W/data` for the client.
 
-Before launch, follow the [warm-slot data-link setup](remote-builds.md#shared-worktree-data). Keep `$W/data` itself local for endpoint auth tokens and tracked art; untracked asset directories are shared links. Extraction to `$W/data/textures`, models, terrain, DB2, sounds and cache writes go through those links into canonical data. Do not isolate or copy those directories into the slot. Preserve existing assets and caches; do not delete `target/`, CASC tables or the resolver cache to obtain a cold run. The resolver cache above remains run-owned. [Asset pipeline](wiki/systems/asset-pipeline.md) owns extraction details.
+Before launch, follow the [warm-slot data-link setup](remote-builds.md#shared-worktree-data). Keep `$W/data` itself local for endpoint auth tokens and tracked art; untracked asset directories are shared links. Extraction to `$W/data/textures`, models, terrain, DB2, sounds and cache writes go through those links into canonical data. Do not isolate or copy those directories into the slot. Preserve existing assets and caches; do not delete `target/`, CASC tables or the resolver cache to obtain a cold run. The resolver cache above remains run-owned. [Asset pipeline](wiki/systems/asset-pipeline.md) owns extraction details. For isolated creature-display tests, set `GAME_ENGINE_CREATURE_DISPLAY_CACHE_PATH` to a private SQLite file; this overrides only that catalog and leaves the shared default unchanged when unset.
 
 ## 2. Stage and start the private server
 

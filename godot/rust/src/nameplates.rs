@@ -46,6 +46,7 @@ use ui_toolkit::atlas::{self, ActiveSkin};
 
 use crate::{
     GameClient,
+    assets::NAMEPLATE_ANCHOR_META,
     faction_reaction::{FactionTemplateEntry, Reaction, parse_faction_template_csv, reaction},
     nameplate_auras::{self, PlateAura, aura_icon_rect, plate_auras},
     nameplate_cast_bar::{CastArt, CastNodes, atlas_art, place, skin_art, text_bbcode},
@@ -66,9 +67,6 @@ const TEXT_INSET: f32 = 2.0;
 const NAME_HEALTH_GAP: f32 = 6.0;
 /// Bevy `NAMEPLATE_SCALE`: the skins are unscaled reference-screenshot pixels.
 const NAMEPLATE_SCALE: f32 = 0.5;
-/// Bevy `BAR_Y_OFFSET` (health_bar.rs): the health body centre above the unit origin, in
-/// the unit's space.
-const BAR_Y_OFFSET: f32 = 2.5;
 /// Retail `RaidTargetFrame` size (Blizzard_NamePlates.xml:185-193).
 const RAID_ICON_SIZE: f32 = 22.0;
 /// `ClassificationFrame` and its `classificationIndicator` size (Blizzard_NamePlates.xml:196,203).
@@ -1212,16 +1210,62 @@ fn occluded(camera: &Gd<Camera3D>, point: Vector3) -> bool {
     !space.intersect_ray(&query).is_empty()
 }
 
-/// The unit's plate anchor (Bevy `BAR_Y_OFFSET` above its origin) and occlusion probe
-/// (the centre of its pick box), once its model has loaded.
-fn unit_points(node: &Gd<Node3D>) -> Option<(Vector3, Vector3)> {
-    let probe = unit_pick_shape(node)?.get_global_position();
-    Some((plate_anchor(node), probe))
+/// The plate's authored model anchor and occlusion probe, once its pick shape has loaded.
+fn unit_points(node: &Gd<Node3D>) -> Result<Option<(Vector3, Vector3)>, String> {
+    let Some(shape) = unit_pick_shape(node) else {
+        return Ok(None);
+    };
+    Ok(Some((plate_anchor(node)?, shape.get_global_position())))
 }
 
-/// Where a unit's plate sits: Bevy `BAR_Y_OFFSET` above its origin.
-pub(crate) fn plate_anchor(node: &Gd<Node3D>) -> Vector3 {
-    node.get_global_transform() * Vector3::new(0.0, BAR_Y_OFFSET, 0.0)
+/// Resolve the loaded unit's authored anchor; a loaded visual without one is a data/cache bug.
+pub(crate) fn plate_anchor(node: &Gd<Node3D>) -> Result<Vector3, String> {
+    if let Some(visual) = node
+        .find_child_ex("NpcVisualRoot")
+        .owned(false)
+        .done()
+        .and_then(|child| child.try_cast::<Node3D>().ok())
+    {
+        if !visual.has_meta("creature_display_id") {
+            return Err("NPC visual is missing its creature display ID".to_owned());
+        }
+        let raw_display_id = visual
+            .get_meta("creature_display_id")
+            .try_to::<i64>()
+            .map_err(|error| format!("NPC visual has an invalid display id: {error:?}"))?;
+        let display_id = u32::try_from(raw_display_id)
+            .map_err(|_| format!("NPC visual has invalid display id {raw_display_id}"))?;
+        if !visual.has_meta(NAMEPLATE_ANCHOR_META) {
+            return Err(format!(
+                "Creature display {display_id} is missing its DB2 model-top anchor"
+            ));
+        }
+        let local_anchor = visual
+            .get_meta(NAMEPLATE_ANCHOR_META)
+            .try_to::<Vector3>()
+            .map_err(|_| {
+                format!("Creature display {display_id} has an invalid DB2 model-top anchor")
+            })?;
+        return Ok(visual.get_global_transform() * local_anchor);
+    }
+
+    if let Some(model) = node
+        .find_child_ex("PlayerModel")
+        .owned(false)
+        .done()
+        .and_then(|child| child.try_cast::<Node3D>().ok())
+    {
+        if !model.has_meta(NAMEPLATE_ANCHOR_META) {
+            return Err("Player model is missing its M2 above-character anchor".to_owned());
+        }
+        let local_anchor = model
+            .get_meta(NAMEPLATE_ANCHOR_META)
+            .try_to::<Vector3>()
+            .map_err(|_| "Player model has an invalid M2 above-character anchor".to_owned())?;
+        return Ok(model.get_global_transform() * local_anchor);
+    }
+
+    Err("Loaded nameplate pick shape has no authored model anchor".to_owned())
 }
 
 /// The local player as the plate rules see it.
@@ -1293,10 +1337,12 @@ fn project_plate(
     (color, name_color): (Color, Color),
     fade_far: f32,
     selected: bool,
-) -> Option<PlateView> {
-    let (top, center) = unit_points(node)?;
+) -> Result<Option<PlateView>, String> {
+    let Some((top, center)) = unit_points(node)? else {
+        return Ok(None);
+    };
     if !camera.is_position_in_frustum(top) {
-        return None;
+        return Ok(None);
     }
     let fade = nameplate_alpha(
         cvars,
@@ -1304,10 +1350,10 @@ fn project_plate(
         fade_far,
     );
     if fade <= 0.0 && !selected {
-        return None;
+        return Ok(None);
     }
     let is_occluded = occluded(camera, center);
-    Some(PlateView {
+    Ok(Some(PlateView {
         name: unit_name(unit),
         alpha: plate_alpha(cvars, selected, fade, is_occluded),
         occluded: is_occluded,
@@ -1322,7 +1368,7 @@ fn project_plate(
         targeted: selected,
         enemy: false,
         auras: Vec::new(),
-    })
+    }))
 }
 
 impl GameClient {
@@ -1419,54 +1465,55 @@ impl GameClient {
             .iter()
             .map(|member| member.character_id)
             .collect();
-        let views = self
-            .replica
-            .units()
-            .filter_map(|unit| {
-                let node = self.world.unit_node(unit.server_id)?;
-                let template = unit.faction_template().and_then(|id| templates.get(&id));
-                let distance = node.get_global_position().distance_to(viewer.position);
-                let rules = plate_rule_input(&viewer, unit, template, distance);
-                if !node.is_visible_in_tree() || !plate_shown(&cvars, &rules) {
-                    return None;
-                }
-                let reaction = reaction(template, viewer.template);
-                let friendly = reaction == Reaction::Friendly;
-                let denied = self
-                    .account
-                    .session
-                    .selected_character_id
-                    .is_some_and(|character| unit.tap_denied(character, &group));
-                let hostile =
-                    selection_in_combat_is_hostile(unit.threat_list(), viewer.id, friendly);
-                let color = plate_health_color(&style, reaction, hostile, denied);
-                let name_color = nameplate_text_color(unit.has::<Player>(), colorblind_mode);
-                let mut view = project_plate(
-                    camera,
-                    &cvars,
-                    unit,
-                    &node,
-                    (color, name_color),
-                    fade_far,
-                    rules.targeted,
-                )?;
-                view.health_text = unit
-                    .get::<Health>()
-                    .filter(|health| health.max > 0.0)
-                    .map(|health| health_text(health, style.show_health_value, unit.death_state()))
-                    .unwrap_or_default();
-                view.level = displayed_plate_level(unit, viewer_level);
-                view.enemy = rules.enemy;
-                view.raid_target = self.account.raid_targets.icon_of(unit.server_id);
-                view.classification = classification_atlas(
-                    unit_classification(unit),
-                    friendly,
-                    view.raid_target,
-                    !show_health_bars,
-                );
-                Some((unit.server_id, view))
-            })
-            .collect();
+        let mut views = HashMap::new();
+        for unit in self.replica.units() {
+            let Some(node) = self.world.unit_node(unit.server_id) else {
+                continue;
+            };
+            let template = unit.faction_template().and_then(|id| templates.get(&id));
+            let distance = node.get_global_position().distance_to(viewer.position);
+            let rules = plate_rule_input(&viewer, unit, template, distance);
+            if !node.is_visible_in_tree() || !plate_shown(&cvars, &rules) {
+                continue;
+            }
+            let reaction = reaction(template, viewer.template);
+            let friendly = reaction == Reaction::Friendly;
+            let denied = self
+                .account
+                .session
+                .selected_character_id
+                .is_some_and(|character| unit.tap_denied(character, &group));
+            let hostile = selection_in_combat_is_hostile(unit.threat_list(), viewer.id, friendly);
+            let color = plate_health_color(&style, reaction, hostile, denied);
+            let name_color = nameplate_text_color(unit.has::<Player>(), colorblind_mode);
+            let Some(mut view) = project_plate(
+                camera,
+                &cvars,
+                unit,
+                &node,
+                (color, name_color),
+                fade_far,
+                rules.targeted,
+            )?
+            else {
+                continue;
+            };
+            view.health_text = unit
+                .get::<Health>()
+                .filter(|health| health.max > 0.0)
+                .map(|health| health_text(health, style.show_health_value, unit.death_state()))
+                .unwrap_or_default();
+            view.level = displayed_plate_level(unit, viewer_level);
+            view.enemy = rules.enemy;
+            view.raid_target = self.account.raid_targets.icon_of(unit.server_id);
+            view.classification = classification_atlas(
+                unit_classification(unit),
+                friendly,
+                view.raid_target,
+                !show_health_bars,
+            );
+            views.insert(unit.server_id, view);
+        }
         Ok(views)
     }
 
@@ -1603,6 +1650,17 @@ impl NameplateProbe {
     #[func]
     fn occluded(camera: Gd<Camera3D>, point: Vector3) -> bool {
         occluded(&camera, point)
+    }
+
+    /// The plate anchor for a loaded unit, nil while its pick shape is still loading,
+    /// or an error string when a loaded model has no authored anchor.
+    #[func]
+    fn unit_anchor(unit: Gd<Node3D>) -> Variant {
+        match unit_points(&unit) {
+            Ok(Some((anchor, _))) => anchor.to_variant(),
+            Ok(None) => Variant::nil(),
+            Err(error) => error.to_variant(),
+        }
     }
 
     /// Draw concrete level/selection cases through the live renderer for native fixtures.
