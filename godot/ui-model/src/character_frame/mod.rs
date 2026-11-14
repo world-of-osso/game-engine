@@ -155,9 +155,10 @@ fn character_layout(skin: ActiveSkin) -> CharacterLayout {
             main_hand: MAIN_HAND,
             off_hand_x: OFF_HAND_X,
         },
+        // Camelot's model scene begins at the bottom of TopBackgroundStripHost.
         ActiveSkin::Forever => CharacterLayout {
             size: (631.0, 484.0),
-            model: (0.0, 20.0, 398.0, 464.0),
+            model: art::FOREVER_MODEL,
             stats: (398.0, 105.0, 233.0),
             columns: (20.0, 398.0 - 20.0 - SLOT, 80.0, SLOT + 6.0),
             main_hand: (398.0 / 2.0 - 40.0 - SLOT / 2.0, 484.0 - 30.0 - SLOT),
@@ -613,6 +614,7 @@ pub fn character_frame_screen(ctx: &SharedContext) -> Element {
 fn paperdoll_frame(view: &CharacterFrameView) -> Element {
     let mut children = art::inset_backgrounds(view.class_id);
     children.extend(art::race_backdrop(view.race_id));
+    children.extend(art::top_background_strip());
     children.extend(art::inner_border());
     children.extend(model_scene_frame());
     children.extend(level_text(&view.level));
@@ -741,50 +743,108 @@ fn model_scene_frame() -> Element {
     }
 }
 
-/// `CharacterLevelText` 220×24 CENTER at PaperDollFrame TOP 0,-42 (PDF.lua:476),
-/// `GameFontNormalSmall2`; the class part in its class colour.
+/// Mainline `CharacterLevelText` is 220×24 at PaperDollFrame TOP -42 and uses
+/// `GameFontNormalSmall2` (PDF.xml:460-462; PDF.lua:462-479). Camelot puts its 220×20
+/// `PaperDollLevelInfo` in the 398×36 top strip at y=-2 and uses
+/// `GameFontNormalMed2Outline` (Camelot/PDF.xml:556-590).
 fn level_text(line: &LevelLine) -> Element {
-    let (size, center, top) = match thread_skin() {
-        ActiveSkin::Modern => (12.0, FRAME_W / 2.0, 42.0 - 12.0),
-        // PaperDollFrame.xml:431,455,467: level line below the right-pane sidebar tabs.
-        ActiveSkin::Forever => (16.0, 398.0 + 233.0 / 2.0, 54.0),
+    let skin = thread_skin();
+    let (size, center, top, line_height) = match skin {
+        ActiveSkin::Modern => (12.0, FRAME_W / 2.0, 42.0 - 12.0, 24.0),
+        ActiveSkin::Forever => {
+            let (left, top, width, height) = art::FOREVER_LEVEL_INFO;
+            (
+                art::FOREVER_LEVEL_FONT_SIZE,
+                left + width / 2.0,
+                top,
+                height,
+            )
+        }
     };
     let measure = |text: &str| {
         measure_text(text, GameFont::FrizQuadrata, size).map_or(0.0, |(width, _)| width)
     };
-    let (level_w, class_w) = (measure(&line.level), measure(&line.class_text));
-    let start = center - (level_w + class_w) / 2.0;
-    let (line_h, mut children) = match thread_skin() {
-        ActiveSkin::Modern => (24.0, Element::default()),
-        ActiveSkin::Forever => {
-            let art = art::resolve_art("UI-Character-Info-ItemLevel-Bounce");
-            let width = art.size().0;
-            (
-                20.0,
-                atlas(
-                    "CharacterLevelTextBackground".into(),
-                    &art,
-                    (center - width / 2.0, top, width, 20.0),
-                    WHITE,
-                ),
-            )
+    let level_width = measure(&line.level);
+    let class_width = measure(&line.class_text);
+    let full_line_width = level_width + class_width;
+
+    match skin {
+        ActiveSkin::Modern => {
+            let start = center - full_line_width / 2.0;
+            let mut children = text(
+                "CharacterLevelText".into(),
+                &line.level,
+                (start, top, level_width + 1.0, line_height),
+                (size, NORMAL_FONT_COLOR),
+                "LEFT",
+            );
+            children.extend(text(
+                "CharacterLevelTextClass".into(),
+                &line.class_text,
+                (start + level_width, top, class_width + 1.0, line_height),
+                (size, &line.class_color),
+                "LEFT",
+            ));
+            children
         }
-    };
-    children.extend(text(
-        "CharacterLevelText".into(),
-        &line.level,
-        (start, top, level_w + 1.0, line_h),
-        (size, NORMAL_FONT_COLOR),
-        "LEFT",
-    ));
-    children.extend(text(
-        "CharacterLevelTextClass".into(),
-        &line.class_text,
-        (start + level_w, top, class_w + 1.0, line_h),
-        (size, &line.class_color),
-        "LEFT",
-    ));
-    children
+        ActiveSkin::Forever => {
+            let (left, top, width, height) = art::FOREVER_LEVEL_INFO;
+            let start = (width - full_line_width) / 2.0;
+            let mut children = outlined_level_text(
+                "CharacterLevelText",
+                &line.level,
+                (start, 0.0, level_width + 1.0, height),
+                NORMAL_FONT_COLOR,
+            );
+            children.extend(outlined_level_text(
+                "CharacterLevelTextClass",
+                &line.class_text,
+                (start + level_width, 0.0, class_width + 1.0, height),
+                &line.class_color,
+            ));
+            rsx! {
+                r#frame {
+                    name: "PaperDollLevelInfo",
+                    width,
+                    height,
+                    strata: FrameStrata::High,
+                    frame_level: 520.0,
+                    pos_type: "absolute",
+                    left,
+                    top,
+                    {children}
+                }
+            }
+        }
+    }
+}
+
+fn outlined_level_text(
+    name: &'static str,
+    value: &str,
+    rect: (f32, f32, f32, f32),
+    color: &str,
+) -> Element {
+    let (left, top, width, height) = rect;
+    rsx! {
+        fontstring {
+            name: {DynName(name.into())},
+            width,
+            height,
+            text: value,
+            font: GameFont::FrizQuadrata,
+            font_size: {art::FOREVER_LEVEL_FONT_SIZE},
+            font_color: color,
+            outline: "OUTLINE",
+            shadow_color: "0.0,0.0,0.0,1.0",
+            shadow_offset: "1.0,-1.0",
+            justify_h: "LEFT",
+            justify_v: "MIDDLE",
+            pos_type: "absolute",
+            left,
+            top,
+        }
+    }
 }
 
 /// `CharacterStatsPane` (`PaperDollFrame_UpdateStats`, PDF.lua:1912): from level 10
