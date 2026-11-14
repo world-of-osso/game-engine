@@ -323,6 +323,9 @@ fn consecration_ground_opacity_uses_full_weight_track_zero() {
     assert_eq!(sample.opacity, sample.texture_weights[0]);
 }
 
+const CONSECRATION_ZERO_ALPHA_MS: u32 = 333;
+const CONSECRATION_FULL_ALPHA_MS: u32 = 367;
+
 #[test]
 fn consecration_ground_opacity_uses_animated_colour_alpha() {
     let model = model(1248077);
@@ -342,12 +345,12 @@ fn consecration_ground_opacity_uses_animated_colour_alpha() {
             },
         )
     };
-    let transparent = sample(333);
+    let transparent = sample(CONSECRATION_ZERO_ALPHA_MS);
     assert_eq!(transparent.mesh_color, [0.0; 3]);
     assert_eq!(transparent.texture_weights[0], 1.0);
     assert_eq!(transparent.opacity, 0.0);
 
-    let visible = sample(367);
+    let visible = sample(CONSECRATION_FULL_ALPHA_MS);
     assert_eq!(visible.mesh_color, [1.0; 3]);
     assert_eq!(visible.texture_weights[0], 1.0);
     assert_eq!(visible.opacity, 1.0);
