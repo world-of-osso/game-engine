@@ -812,7 +812,7 @@ fn load_batch(
     appearance: Option<&appearance::PreparedAppearance>,
     textures: Option<&HashMap<u32, Gd<godot::classes::ImageTexture>>>,
 ) -> Result<Option<LoadedBatch>, String> {
-    model.submeshes.get(batch.submesh_index).ok_or_else(|| {
+    let submesh = model.submeshes.get(batch.submesh_index).ok_or_else(|| {
         format!(
             "Batch {} references absent submesh",
             batch.source_unit_index
@@ -825,9 +825,20 @@ fn load_batch(
     let binding = game_engine_core::m2_material::batch_binding(model, unit, skin_texture_fdids)?;
     let visible = appearance_shows(appearance, batch.mesh_part_id);
     check_required_replacement(batch, appearance)?;
+    let projected_uv_rows = binding
+        .projected_batch
+        .then(|| {
+            let arrays = m2::submesh_arrays(model, submesh)?;
+            m2::projected_uv_rows(&arrays.positions, &arrays.uv)
+        })
+        .transpose()?;
     let missing_before = missing.len();
-    let merge = batch_merge::MergeKey::of(batch, &binding);
-    let material = match merge
+    let merge = if binding.projected_batch {
+        None
+    } else {
+        batch_merge::MergeKey::of(batch, &binding)
+    };
+    let mut material = match merge
         .as_ref()
         .and_then(|key| shared.iter().find(|known| known.key == *key))
     {
@@ -857,6 +868,16 @@ fn load_batch(
             material
         }
     };
+    if let Some(rows) = projected_uv_rows {
+        material.set_shader_parameter(
+            "projected_uv_row_1",
+            &Vector4::from_array(rows[0]).to_variant(),
+        );
+        material.set_shader_parameter(
+            "projected_uv_row_2",
+            &Vector4::from_array(rows[1]).to_variant(),
+        );
+    }
     let active = match appearance.and_then(|appearance| {
         appearance
             .inactive_npc_texture_types

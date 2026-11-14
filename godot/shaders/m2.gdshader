@@ -1,4 +1,9 @@
 shader_type spatial;
+const int PROJECTED_THREE_TEXTURE_PIXEL_SHADER = 37;
+const int TEXTURE_ADDRESS_BITS_PER_SLOT = 3;
+const int TEXTURE_ADDRESS_MASK = 7;
+const int TEXTURE_ADDRESS_BORDER = 4;
+const int TEXTURE_ADDRESS_WRAP_MASK = 3;
 // The binder creates source variants for the authored blend, cull and depth state.
 render_mode fog_disabled, specular_disabled, cull_back, blend_mix;
 #include "res://shaders/m2_point_light.gdshaderinc"
@@ -13,15 +18,17 @@ uniform sampler2D base_texture : filter_linear_mipmap_anisotropic, repeat_enable
 uniform sampler2D second_texture : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D third_texture : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D fourth_texture : filter_linear_mipmap_anisotropic, repeat_enable;
-// M2Texture flags of texture slot n at bits 2n (wrap U) and 2n + 1 (wrap V); an axis
-// without its flag clamps to the edge.
-uniform int texture_wrap = 255;
+// Three address bits per slot: wrap U, wrap V, and transparent border on both axes.
+uniform int texture_address = 0;
 // getPixelShaderId / getVertexShaderId (m2Object.cpp).
 uniform int pixel_shader = 0;
 uniform int vertex_shader = 0;
 // Texture transforms of the batch's first two matrix slots: (u, v, 1) -> (u', v', 1).
 uniform mat3 texture_matrix_1 = mat3(1.0);
 uniform mat3 texture_matrix_2 = mat3(1.0);
+// Section-derived map from local vertex position to projected texture coordinates.
+uniform vec4 projected_uv_row_1 = vec4(0.0);
+uniform vec4 projected_uv_row_2 = vec4(0.0);
 // uTexSampleAlpha: the batch's texture weights 0..2.
 uniform vec3 texture_weights = vec3(1.0);
 // Batch colour track RGB: the combiners' meshColor.
@@ -31,6 +38,7 @@ uniform float transparency = 1.0;
 // texture_count: how many texture slots the batch resolved, which decides whether its third
 // slot takes part in the combiner.
 uniform int texture_count = 1;
+uniform bool projected_ground_batch = false;
 uniform int render_flags = 0;
 uniform int gx_blend = 0;
 // A unit batch: its shadow fades out over the last tenth of the unit shadow radius
@@ -58,6 +66,7 @@ varying vec3 world_normal;
 varying vec3 camera_position;
 varying vec3 authored_color;
 varying vec3 authored_specular;
+varying vec2 projected_uv;
 // GxBlend_BlendAdd writes colour already multiplied by the written alpha (see fragment()).
 varying float premultiplied;
 
@@ -84,9 +93,14 @@ vec2 transformed(mat3 matrix, vec2 uv) {
 	return (matrix * vec3(uv, 1.0)).xy;
 }
 
-// Clamp-to-edge on axes whose wrap flag is clear; the samplers repeat.
+// BORDER returns transparent black outside [0, 1]; other axes wrap or clamp to edge.
 vec4 sample_slot(sampler2D slot_texture, vec2 uv, int slot) {
-	int wrap = (texture_wrap >> (slot * 2)) & 3;
+	int address = (texture_address >> (slot * TEXTURE_ADDRESS_BITS_PER_SLOT)) & TEXTURE_ADDRESS_MASK;
+	bool border = (address & TEXTURE_ADDRESS_BORDER) != 0;
+	if (border && (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))))) {
+		return vec4(0.0);
+	}
+	int wrap = address & TEXTURE_ADDRESS_WRAP_MASK;
 	if (wrap != 3) {
 		vec2 half_texel = 0.5 / vec2(textureSize(slot_texture, 0));
 		vec2 clamped = clamp(uv, half_texel, 1.0 - half_texel);
@@ -126,6 +140,10 @@ void vertex() {
 		tree_bend(VERTEX, NORMAL, tree_pivot_1, tree_rotation_1, COLOR.g);
 	}
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	projected_uv = vec2(
+		dot(vec4(VERTEX, 1.0), projected_uv_row_1),
+		dot(vec4(VERTEX, 1.0), projected_uv_row_2)
+	);
 }
 
 // A 4x4 ordered-dither threshold in [0, 1) for the fragment at `pixel`.
@@ -178,6 +196,12 @@ void fragment() {
 		case 16: uv1 = t2; break; // Color_T1_T2_T3
 		default: break; // Diffuse_T1, BW_Diffuse_T1(_T2)
 	}
+	if (projected_ground_batch) {
+		// The section map supplies the base coordinate; only slots 0 and 1 use texture transforms.
+		uv1 = transformed(texture_matrix_1, projected_uv);
+		uv2 = transformed(texture_matrix_2, projected_uv);
+		uv3 = projected_uv;
+	}
 	vec4 mesh = vec4(mesh_color, transparency) * edge_fade;
 	vec3 w = texture_weights;
 	// Shaders 26 and 28 sample their crossfade layers at the first coordinate.
@@ -189,7 +213,8 @@ void fragment() {
 	vec3 specular = vec3(0.0);
 	float discard_alpha = 1.0;
 	bool can_discard = false;
-	switch (pixel_shader) {
+	int resolved_pixel_shader = projected_ground_batch ? PROJECTED_THREE_TEXTURE_PIXEL_SHADER : pixel_shader;
+	switch (resolved_pixel_shader) {
 		case 1: discard_alpha = tex.a; can_discard = true; break; // Combiners_Mod
 		case 2: diffuse *= tex2.rgb; discard_alpha = tex2.a; can_discard = true; break; // Opaque_Mod
 		case 3: diffuse *= tex2.rgb * 2.0; discard_alpha = tex2.a * 2.0; can_discard = true; break; // Opaque_Mod2x
@@ -263,9 +288,26 @@ void fragment() {
 			break;
 		}
 		case 36: diffuse *= tex2.rgb; discard_alpha = tex.a * tex2.a; can_discard = true; break; // Mod_Mod_Depth
+		case PROJECTED_THREE_TEXTURE_PIXEL_SHADER: { // Projected_Unlit_Three_Texture
+			// AT-DRAW-4 verifies Consecration batch 0 (flags 132, blend 7) selects
+			// bundle 2977230 entry 2 on the feature-level-11+ route; that program has no discard.
+			// Keep this production path free of a three-alpha cutoff. DnD selection and the
+			// fog/volume terms remain underived.
+			// AT-DRAW-2 §4 (this family's permutation 7): RGB is 4P L with P = T0 T1 T2, and the
+			// unlit vertex program's L is half the uploaded colour, so 4P L = 2P meshColor. The
+			// entry-2 output alpha is not derived; coverage stays the unscaled product alpha (port
+			// choice): a 4P coverage paints dim vein segments as dark cracks, which Retail lacks.
+			vec4 product = tex * tex2 * tex3;
+			diffuse = 2.0 * product.rgb * mesh.rgb;
+			discard_alpha = product.a;
+			can_discard = false;
+			break;
+		}
 		default: break; // Combiners_Opaque
 	}
-	if (gx_blend == 1 && can_discard && discard_alpha < 0.501960814) {
+	float alpha_cutoff = 0.501960814;
+	bool alpha_test_batch = gx_blend == 1;
+	if (can_discard && alpha_test_batch && discard_alpha < alpha_cutoff) {
 		discard;
 	}
 	// The reference's UNORM colour attachment clamps the written alpha and colour.
@@ -277,12 +319,15 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	// ALPHA starts at the instance's fade, 1 - GeometryInstance3D.transparency: the retail
 	// scenery distance fade of a placement, without a per-placement material write.
-	ALPHA *= color.a;
 	// GxBlend_BlendAdd (13) blends ONE / ONE_MINUS_SRC_ALPHA, like the ribbon shader: without
 	// premultiplying here a texel whose alpha is 0 still adds its full colour, which fills a
-	// billboard's soft corners and draws a hard-edged square. The opaque variants replace both
-	// lines: any ALPHA reference moves a material into Godot's transparent pass.
-	premultiplied = gx_blend == 13 ? ALPHA : 1.0;
+	// billboard's soft corners and draws a hard-edged square. A projected ground batch
+	// premultiplies by its draw alpha h only, never by the texture product (AT-DRAW-2 §4).
+	// The opaque variants replace the ALPHA lines: any ALPHA reference moves a material into
+	// Godot's transparent pass.
+	float premultiply_alpha = projected_ground_batch ? mesh.a : color.a;
+	premultiplied = gx_blend == 13 ? ALPHA * premultiply_alpha : 1.0;
+	ALPHA *= color.a;
 	authored_color = color.rgb;
 	authored_specular = specular * mesh.rgb;
 	camera_position = CAMERA_POSITION_WORLD;

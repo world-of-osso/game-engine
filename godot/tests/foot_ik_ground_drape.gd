@@ -1144,7 +1144,7 @@ func capture_dnd_fps() -> void:
 	var started := Time.get_ticks_msec()
 	while Time.get_ticks_msec() < started + 60000:
 		await process_frame
-		client.preview_area_trigger(DECAY_SPELL, point, 8.0, 10.0, 0)
+		client.preview_area_trigger(DECAY_SPELL, point, 10.0, 0)
 		if trigger_meshes() > 0:
 			break
 	if trigger_meshes() == 0:
@@ -1208,7 +1208,7 @@ func capture_trigger(spell: int, prefix: String, shots: Array) -> void:
 		var wait: int = at - int(Time.get_ticks_msec() - started)
 		if wait > 0:
 			await wait_ms(wait)
-		client.preview_area_trigger(spell, point, 8.0, 10.0, pulse)
+		client.preview_area_trigger(spell, point, 10.0, pulse)
 		pulse += 1
 		# The one-shot fades in over its first 600 ms; capture at its steady frame.
 		await wait_ms(800)

@@ -118,7 +118,6 @@ impl GameClient {
                 replay.id,
                 replay.spell_id,
                 replay.center,
-                replay.radius,
                 &mut self.world,
             ) {
                 godot_error!("Area trigger {} visual: {error}", replay.id);
@@ -515,7 +514,8 @@ fn apply_drape(
         Drape::NoSurface => DrapeOutcome::NoSurface,
         Drape::Draped(draped, flip_normals) => {
             log_draped_batch(instance, placement, &draped);
-            install_draped(instance, &draped_mesh(&draped, flip_normals));
+            let mesh = draped_mesh(&draped, flip_normals);
+            install_draped(instance, &mesh);
             DrapeOutcome::Draped
         }
     }

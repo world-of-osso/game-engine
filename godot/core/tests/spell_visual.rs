@@ -650,9 +650,8 @@ fn frost_nova_aura_kits_sound_while_rooted_and_when_it_ends() {
     );
 }
 
-/// An area trigger holds the display kit for its whole lifetime and re-issues the burst:
-/// Consecration's ground art is 59234 (effect 34171, authored for an 8 yd radius) and Death
-/// and Decay's is 243682, not the cast kits the trigger used to replay.
+/// An area trigger holds the display kit for its whole lifetime and re-issues the burst; the
+/// ground model scale comes from its effect-name and attachment rows, not the trigger radius.
 #[test]
 fn area_triggers_hold_display_kits_and_replay_the_burst() {
     let consecration = catalog().area_trigger_kits(26573);
@@ -665,7 +664,6 @@ fn area_triggers_hold_display_kits_and_replay_the_burst() {
     assert_eq!(consecration[0].end, VisualEvent::DisplayEnd);
     let ground = &consecration[0].models[0];
     assert_eq!(ground.model_fdid, 1248077);
-    assert_eq!(ground.effect_radius, 8.0);
 
     let decay: Vec<u32> = catalog()
         .area_trigger_kits(43265)
@@ -673,5 +671,68 @@ fn area_triggers_hold_display_kits_and_replay_the_burst() {
         .map(|kit| kit.kit_id)
         .collect();
     assert_eq!(decay.first(), Some(&243682), "held disc first: {decay:?}");
-    assert!(decay.contains(&230208), "burst still replayed: {decay:?}");
+    assert!(decay.contains(&243681), "burst still replayed: {decay:?}");
+}
+
+/// A trigger shows one `SpellXSpellVisual` variant, the unconditioned one: the tier-set
+/// Consecration (134795) and Contamination Death and Decay (173378) restyle the same
+/// ground model, so merging variants drew each disc twice.
+#[test]
+fn area_triggers_show_one_visual_variant() {
+    let catalog = catalog();
+    let cases: [(u32, &[u32], &[u32], u32); 2] = [
+        (26573, &[59234, 59536], &[187938, 189337], 1248077),
+        (43265, &[243682, 243680, 243681], &[230208], 1522961),
+    ];
+    for (spell, unconditioned, conditional, disc) in cases {
+        let kits = catalog.area_trigger_kits(spell);
+        let ids: Vec<u32> = kits.iter().map(|kit| kit.kit_id).collect();
+        assert_eq!(ids, unconditioned, "spell {spell}");
+        assert!(
+            !conditional.iter().any(|kit| ids.contains(kit)),
+            "spell {spell}: {ids:?}"
+        );
+        let discs = kits
+            .iter()
+            .flat_map(|kit| &kit.models)
+            .filter(|model| model.model_fdid == disc)
+            .count();
+        assert_eq!(discs, 1, "spell {spell} draws its ground model once");
+    }
+}
+
+#[test]
+fn area_trigger_ground_models_use_effect_name_scale_and_allowed_range() {
+    let catalog = catalog();
+    let consecration = catalog
+        .area_trigger_kits(26573)
+        .into_iter()
+        .find(|kit| kit.kit_id == 59234)
+        .expect("Consecration ground display kit");
+    let ground = consecration
+        .models
+        .first()
+        .expect("Consecration ground model");
+    assert_eq!(ground.model_fdid, 1248077);
+    assert_eq!(ground.scale, 1.0);
+    assert_eq!(ground.allowed_scale, Some((0.5, 1.5)));
+    let mut oversized = ground.clone();
+    oversized.scale = 2.0;
+    assert_eq!(oversized.scale_with_allowed_range(), 1.5);
+
+    let decay = catalog
+        .area_trigger_kits(43265)
+        .into_iter()
+        .find(|kit| kit.kit_id == 243682)
+        .expect("Death and Decay ground display kit");
+    let ground = decay.models.first().expect("Death and Decay ground model");
+    assert_eq!(ground.model_fdid, 1522961);
+    assert_eq!(ground.scale, 1.5);
+    assert_eq!(ground.allowed_scale, Some((0.75, 2.25)));
+    let mut undersized = ground.clone();
+    undersized.scale = 0.5;
+    assert_eq!(undersized.scale_with_allowed_range(), 0.75);
+    let mut oversized = ground.clone();
+    oversized.scale = 3.0;
+    assert_eq!(oversized.scale_with_allowed_range(), 2.25);
 }

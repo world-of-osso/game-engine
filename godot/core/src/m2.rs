@@ -4,6 +4,7 @@ use crate::asset::m2_format::{
     self as format, m2_anim, m2_attach, m2_event, m2_light, m2_particle,
 };
 use format::parser::TextureTables;
+use glam::Vec3;
 
 pub use format::m2_collision::M2CollisionMesh;
 pub use format::m2_variation::VariationFamily;
@@ -60,7 +61,7 @@ pub struct Model {
     pub global_sequences: Vec<u32>,
     pub parent_animation: Option<ParentAnimation>,
     pub texture_types: Vec<u32>,
-    /// M2Texture flags (0x1 wrap U, 0x2 wrap V), indexed like `texture_types`.
+    /// Raw M2Texture sampler flags, indexed like `texture_types`.
     pub texture_flags: Vec<u32>,
     pub texture_fdids: Vec<u32>,
     pub texture_lookup: Vec<u16>,
@@ -524,6 +525,79 @@ pub struct SubmeshArrays {
     pub bones: Vec<i32>,
     pub weights: Vec<f32>,
     pub indices: Vec<i32>,
+}
+
+const PROJECTED_UV_RELATIVE_AREA_TOLERANCE: f32 = 1.0e-6;
+
+struct ProjectedSectionBasis {
+    origin: Vec3,
+    first_coordinate: Vec3,
+    second_coordinate: Vec3,
+}
+
+/// Reconstruct the two section UV coordinates from its first three positions and authored UVs.
+/// Other vertices can be non-affine after a ground drape, so the first three define the map.
+///
+/// INFERRED: This affine map realizes the local projected builder's section-based X/Y mapping.
+/// UNKNOWN: Whether the local builder runs for the live callback arm, and the value or meaning of
+/// its bounds-padding scalar used for projected Z.
+pub fn projected_uv_rows(
+    positions: &[[f32; 3]],
+    uvs: &[[f32; 2]],
+) -> Result<[[f32; 4]; 2], String> {
+    if positions.len() < 3 || positions.len() != uvs.len() {
+        return Err("Projected M2 section needs at least three matching positions and UVs".into());
+    }
+    if positions
+        .iter()
+        .flatten()
+        .chain(uvs.iter().flatten())
+        .any(|value| !value.is_finite())
+    {
+        return Err("Projected M2 section contains non-finite positions or UVs".into());
+    }
+
+    let basis = projected_section_basis(positions)?;
+    Ok([0, 1].map(|component| projected_uv_row(&basis, uvs, component)))
+}
+
+fn projected_section_basis(positions: &[[f32; 3]]) -> Result<ProjectedSectionBasis, String> {
+    let origin = Vec3::from_array(positions[0]);
+    let first_edge = Vec3::from_array(positions[1]) - origin;
+    let second_edge = Vec3::from_array(positions[2]) - origin;
+    let first_length_squared = first_edge.dot(first_edge);
+    let second_length_squared = second_edge.dot(second_edge);
+    let edge_dot = first_edge.dot(second_edge);
+    let determinant = first_length_squared * second_length_squared - edge_dot * edge_dot;
+    let area_scale = first_length_squared * second_length_squared;
+    if !determinant.is_finite()
+        || !area_scale.is_finite()
+        || determinant <= area_scale * PROJECTED_UV_RELATIVE_AREA_TOLERANCE
+    {
+        return Err("Projected M2 section's first three positions are collinear".into());
+    }
+
+    Ok(ProjectedSectionBasis {
+        origin,
+        first_coordinate: (first_edge * second_length_squared - second_edge * edge_dot)
+            / determinant,
+        second_coordinate: (second_edge * first_length_squared - first_edge * edge_dot)
+            / determinant,
+    })
+}
+
+fn projected_uv_row(basis: &ProjectedSectionBasis, uvs: &[[f32; 2]], component: usize) -> [f32; 4] {
+    let origin_uv = uvs[0][component];
+    let first_uv_step = uvs[1][component] - origin_uv;
+    let second_uv_step = uvs[2][component] - origin_uv;
+    let gradient =
+        basis.first_coordinate * first_uv_step + basis.second_coordinate * second_uv_step;
+    [
+        gradient.x,
+        gradient.y,
+        gradient.z,
+        origin_uv - gradient.dot(basis.origin),
+    ]
 }
 
 pub fn submesh_arrays(model: &Model, sub: &Submesh) -> Result<SubmeshArrays, String> {

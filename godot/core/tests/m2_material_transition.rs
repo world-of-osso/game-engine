@@ -42,9 +42,10 @@ fn transition_fixture() -> (MaterialTracks, BatchBinding) {
     let binding = BatchBinding {
         pixel_shader: 1,
         vertex_shader: 0,
+        projected_batch: false,
         textures: vec![],
         texture_types: vec![],
-        texture_wrap: 0,
+        texture_address: 0,
         texture_transforms: [Some(0), None],
         texture_weights: [Some(0), None, None],
         color: Some(0),

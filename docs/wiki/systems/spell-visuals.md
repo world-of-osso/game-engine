@@ -379,23 +379,28 @@ A replicated `SpellAreaTrigger` carries the persistent ground art, not the cast 
 is authored as a **display kit** (`SpellVisualEvent` `StartEvent` 9 -> `EndEvent` 10), which
 the trigger holds for its whole lifetime:
 
-| Spell | Display kit | Cast/burst kits | Effect (model, authored radius) |
+| Spell | Display kit | Cast/burst kits | Effect model / `EffectRadius` field |
 |---|---|---|---|
-| Death and Decay 43265 | 243682 | 243680, 243681, 230208 | 36976 (1522961, no radius) |
-| Consecration 26573 | 59234 / 187938 | 59536 / 189337 | 34171 (1248077, `EffectRadius` 8) |
+| Death and Decay 43265 | 243682 | 243680, 243681 | 36976 (1522961, field 0) |
+| Consecration 26573 | 59234 | 59536 | 34171 (1248077, field 8) |
 | Flamestrike 2120 | none authored | 265776, 265781 | 27593/27921 (1387770, 1387771) |
 
 Consequences, all measured in the offline preview:
 
 - Replaying only the burst kits (`end` = 13) is what made Consecration invisible: its burst
-  kits 59536/189337 are small hand-scale models, and its golden circle is 59234/187938.
+  kit 59536 is a small hand-scale model, and its golden circle is 59234.
+- **One visual variant (2026-11-14):** Retail picks one `SpellXSpellVisual` row per cast. The
+  trigger replica carries no caster, so `area_trigger_kits` shows the highest-priority
+  unconditioned row (Consecration 49838, Death and Decay 169120). The conditional rows restyle
+  the same disc: Consecration 134795 (kits 187938/189337, `PlayerCondition` 114442: Protection
+  10.2 2pc or Sanctification x5) and Death and Decay 173378 (kit 230208, condition 148698:
+  Contamination aura). Merging every variant drew 1248077 twice and 1522961 twice, at scale
+  1.5 (attach 588913 x EffectName 36976) and 2.25 (AT-SIZE-3's attach 570339 x EffectName 29394,
+  which is the Contamination variant's chain).
 - DB2 events 9/10 must decode to `DisplayStart`/`DisplayEnd`; they are real
   `SpellVisualEvent` rows, not client-only states. A cached catalog built before that
   decode keeps the old `Other(9)` values, so the cache format has to move with it.
-- Scale: `SpellVisualEffectName.EffectRadius` is the effect's authored ground radius in
-  yards (absent before 12.1.5). A trigger fits the art by `trigger radius / EffectRadius`;
-  effects without one keep their authored size (Death and Decay's held disc is 11.8 yd
-  across, Consecration's circle 19.4 yd, Flamestrike 17.9 yd).
+- **VERIFIED, AT-SIZE-3:** `EffectRadius` is stored separately from the creation scalar and allowed-scale range. The export gives field values 8 for Consecration and 0 for Death and Decay; the native effect updater floors the stored field at zero. The inspected chain verifies creation scalars 1/3, attachment factors 1/0.75, allowed ranges 0.5–1.5/1.5–4.5, and transform order, but not a shape radius or the local `trigger_radius / EffectRadius` mesh-scale factor. That ratio remains unsupported and parked until the live shape gate passes. Exact live `k`, `X`, `B`, parent transform, and AreaTrigger shape/curve behavior remain **UNKNOWN**. Evidence: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SIZE-3-consecration-dnd.md`.
 - The held kits are drape candidates like any other kit model, so they bend onto treads and
   carpets through `drape_ground_effects`; the drape log reports their batch span, discarded
   and steep triangle counts.
@@ -408,41 +413,54 @@ Consequences, all measured in the offline preview:
   re-erupt. Our server sends no repeated area-trigger updates, so one burst per trigger is
   the correct client behaviour (decompilation: engine-3d/AT-PASS-CADENCE-AND-DISCS.md).
 
-## Square ground quads: what is ruled out (2026-11-05)
+## Projected ground quads: corrected Retail evidence (2026-11-14)
 
-Death and Decay's and Consecration's ground art renders with straight edges. Six hypotheses were
-measured against the offline preview and all are ruled out; record them so nobody repeats them.
+The 2026-11-05 offline preview records the local renderer's then-current two-texture path. It did not
+reproduce Retail's projected three-texture effect. The old claims that slot 2 is unused, authored UVs
+supply Retail's projected coordinates, and no shader alpha cut exists are superseded.
 
-1. **The visible art is not the disc mesh.** Hiding the two 4-vertex quads of Death and Decay's
-   model 1522961 drops the effect from 202,185 px to 217 px against a same-frame no-effect frame.
-   `Batch0`, the 42-vertex disc with the radial texture 167013, contributes almost nothing.
-2. **The quads' textures are flat in alpha.** Ring profiles from the texture centre to its corner
-   (luminance/alpha): 1603902 1/76 ... 2/91, 1522978 20/101 ... 37/148, 1601200 54/161 ... 29/73,
-   1620780 51/82 ... 90/168, and Consecration's 1248078 is opaque everywhere (163/164 ... 134/157).
-   The only clean radial falloff, 167013 (255/255 ... 67/54), is on the disc batches.
-3. **The third texture is not a mask these batches use.** It is radial (1603903 peaks at 167 alpha
-   in ring 4 and is 0 at the corners; 1612964 is a ring; 1248079 is centre-bright; 1387801 is
-   centre-bright), but `Model::texture_unit_lookup` is empty for all four models, every batch's
-   `texture_coord_index` is 0, vertex combiner 2 assigns coordinates to two slots only, and pixel
-   combiner 8 reads two textures. Sampling it anyway made things worse: at `uv3` (a constant texel)
-   Death and Decay fell to 65,872 px spread off the disc, at `uv1` to 5,012 px off the ground.
-4. **The authored coordinates are already the decal mapping.** The quads are 45-degree diamonds in
-   model space (vertices (0, 3.92), (-3.92, 0), (3.92, 0), (0, -3.92), kit yaw 0) and their UV1
-   spans -0.0009..1.0009 along the diamond's diagonals. Projecting axis-aligned bounds onto [0, 1]
-   turns the texture 45 degrees and grows the footprint: Death and Decay 135,062 -> 200,683 px,
-   Flamestrike 183,948 -> 429,896 px, Consecration 391,836 -> 335,974 px.
-5. **The client has no radius, falloff or edge-fade term** (decompilation, VERIFIED NEGATIVE), so
-   nothing clips a quad to a circle outside the shader.
-6. **The projected-texture pass's ramp alone is not a disc.** A preview-only decal over the batch's
-   box with `ShadowAddCallback`'s procedural ramp (alpha 0->1 over t 0..2, flat to 10, 1->0 by 12,
-   along the texture's 64-texel axis) produces a one-dimensional band, not a circle: Death and Decay
-   65,725 px with 32% of the change in the box corners at 9 s. The circular shape can only come from
-   the terrain triangles that pass draws and their own shadow-map coordinates, which are not
-   derivable from the M2 or from the client image.
+1. **VERIFIED, LOCAL PREVIEW:** Hiding Death and Decay's two 4-vertex quads drops the preview from
+   202,185 px to 217 px; the 42-vertex radial-texture disc contributes almost nothing. This does not
+   describe Retail's draw.
+2. **VERIFIED, ASSET:** Slots 0 and 1 do not provide the round alpha mask. Their measured alpha
+   profiles are flat or non-radial; Consecration texture 1248078 is opaque across the image.
+3. **VERIFIED, DECOMP:** The Retail 12.1.5.70688 resolver selects `Projected_Unlit_Three_Texture`
+   for Consecration 1248077 batch 0 and Death and Decay 1522961 batches 0 and 1. **VERIFIED, ASSET:**
+   Their slot-2 textures are 1248079, 1603903, and 1612964; all have transparent corners. Consecration
+   texture 1248079 has a mottled radial alpha envelope.
+4. **VERIFIED, DECOMP:** The inspected pixel payload samples and multiplies all three textures, then
+   discards when the product alpha is below 0.1254902. The discard tests sampled alpha, not distance
+   from the circle center. **INFERRED:** This payload is the registered effect's implementation; its
+   interfaces match, but the decompilation does not directly map the registered IDs to these payloads
+   or prove the selected permutations for these spells.
+5. **VERIFIED, DECOMP:** The vertex payload takes position and normal inputs, not authored UVs, and
+   generates projected coordinates from position with matrix constants. The local builder arm forms
+   section coordinates from transformed section positions and the first three authored UVs. It also
+   pads a bounds extent with an instance scalar. **UNKNOWN:** Whether the active callback selects that
+   arm for every live draw, and the padding scalar's value or meaning.
+6. **VERIFIED, DECOMP:** Slots 0 and 1 apply separate texture transforms; slot 2 samples projected
+   X/Y directly, without a slot transform. Projected-Z weighting is zero at Z 0 and 1 and reaches one
+   from about 1/6 through 5/6. It fades later colour and alpha independently of projected X/Y and does
+   not enter the earlier texture-alpha discard.
+7. **VERIFIED, CODE:** The local renderer reconstructs two affine rows per projected section from its
+   mesh positions and the first three authored UVs. It applies the existing slot-0 and slot-1 matrices
+   to projected X/Y and samples slot 2 at projected X/Y directly. This is a local implementation of
+   the inspected coordinate behavior; it does not prove that Retail takes the local-builder callback
+   arm on every draw. The renderer keeps projected batches out of the shared-material path because
+   each section has its own coordinate rows.
+8. **VERIFIED, CODE:** The local projected shader multiplies three samples and uses their product alpha for the discard. Its projected case does not use `texture_weights` in the discard and carries projected X/Y only; it has no projected-Z factor. **INFERRED:** If this shader is the inspected Retail payload's implementation, the later projected-Z RGB/alpha modulation is missing locally. The effect-to-payload association is **INFERRED**; the Z-constant upload remains **UNKNOWN**.
+9. **VERIFIED, VULKAN TEST:** `projected_ground_mask_pixels.gd` loads the actual Consecration and both Death and Decay batches and their BLPs. Neutralized slot-2 mask renders pass the projected interior/rim and corner assertions. The loaded Consecration material changes 0.66% of fixture pixels; the normalized full-texture material changes 1.33%. These are RGB-threshold diagnostics, not alpha coverage or live acceptance.
+10. **VERIFIED, ASSET/TEST:** All eight unique projected-slot BLPs are BLP2 compression 2, alphaDepth 8, alphaType 7 (DXT5), with mipmaps. CPU/GPU decoded RGBA differs by at most one level per texel. With `M2MaterialAnimation` frozen before diagnostic overrides, GPU mipmapped and mip-0 mask renders differ by at most 0.07 percentage points on the RGB-threshold metric; no mip-selection defect is established.
+11. **VERIFIED, M2/CODE:** Consecration slot-1 texture weight comes from transparency track 1 and is 0.40000612 in sampled Stand times from 0–10 s. Slot 0 controls the separately sampled mesh opacity. The local projected shader ignores slot-1 weight in its discard; whether Retail applies 0.4 before that cutoff remains **UNKNOWN**.
+12. **VERIFIED, M2/CODE:** Consecration's slot-1 texture matrix is animated: its track changes rotation and translation over sampled Stand times, and `WowMaterialAnimation.process` samples changing tracks each frame. A one-time matrix log is not a static effect constant.
+13. **VERIFIED, CODE:** Local blend 13 uses `blend_premul_alpha`; the shader premultiplies output colour by computed alpha. The inspected Retail draw state does not establish this mapping for the effect. *Superseded for projected batches by item 16.*
+14. **VERIFIED, VULKAN DIAGNOSTIC:** Changing the uniform to GX mode 3 with a `blend_add` render-state variant leaves the loaded-material threshold count nearly unchanged (0.66%→0.65%). Setting the `gx_blend` uniform to 0 while keeping the premultiplied render state sets post-discard output alpha to mesh opacity and removes shader-side premultiplication; the count rises to 2.16%. This shows output-alpha composition materially affects brightness, but it does not establish Retail's alpha formula.
+15. **VERIFIED, PRIVATE LIVE:** Trigger 4294739370 remained replicated for 11.710096 s. During that interval, `dump-scene` showed `AreaTrigger4294739370`, displayed `SpellEffect1248077` batches 0/1, and model bounds about 41.34×35.81×41.34. The reviewed 3× crop at `/syncthing/AgentShared/2026-11-14/consecration-shape/forever-active-trigger-no-disc-3x.png` shows no round disc. Thus the trigger, model, and visible batches exist, but live shape acceptance fails. This does not identify the render-path cause.
 
-Conclusion: the quad geometry, its coordinates, its textures and the client's state are all
-accounted for, and none of them clips the art. What remains is the projected pass's terrain draw,
-whose texture coordinates are not recoverable without the `.bls` shader bytecode.
+16. **VERIFIED, DECOMP (AT-DRAW-2 §4, AT-DRAW-4) / CODE (2026-11-14):** The projected three-texture case now writes RGB = 4P·L = 2P·meshColor (the unlit vertex program's L is half the uploaded colour) and premultiplies it by the draw alpha h only, never by the texture-product alpha. Premultiplying by the product alpha as well dimmed the veins by Pα, mostly below 0.13: the scratch real-model scene showed them barely visible, and with this change they are bright. Entry 2's output alpha is not derived, so coverage stays the product alpha Pα·h as a port choice. A 4Pα coverage was tried and reverted: it made the coverage of dim vein segments reach 1 and painted them as dark brown cracks, which Retail does not show (live capture `live-4p-b-capture`). The opaque variants strip the `premultiplied = gx_blend == 13 ? ALPHA * premultiply_alpha : 1.0;` line by exact match (`assets/material.rs`). Tests: `m2_material_pixels.gd` (2P colour, draw-alpha premultiply) and `projected_ground_mask_pixels.gd`.
+
+**UNKNOWN:** The exact terrain/WMO receiver draw, active Retail callback and projected-Z inputs, hardware blend state, and reason the visible live mesh produces no accepted disc. Do not infer them from the M2 quad or mask image alone. Keep scale changes parked until the live shape gate passes; after that, remove only the unsupported radius ratio per AT-SIZE-3.
+
 
 ## Gaps
 
@@ -459,6 +477,10 @@ whose texture coordinates are not recoverable without the `.bls` shader bytecode
 
 ## Sources
 
+- Retail 12.1.5.70688 projected-ground decompilation: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SHAPE-consecration-dnd.md` and `AT-MATRIX-consecration-dnd.md` — shader behavior, coordinate flow, and unresolved upload mapping.
+- Retail 12.1.5.70688 scale decompilation: `/syncthing/AgentShared/2026-11-14/wow-decomp/AT-SIZE-3-consecration-dnd.md` — verified creation/attachment/clamp/transform order and unknown final scale inputs.
+- `godot/core/src/m2_material.rs`, `godot/core/src/m2_material_transition.rs`, `godot/rust/src/assets/uv_animation.rs`, `godot/rust/src/assets/material.rs`, `godot/shaders/m2.gdshader` — local M2 weights, animated transforms, blend mapping, and shader behavior.
+- Vulkan and private live evidence: `/home/osso/.worktrees/logs/consecration-shape-run-20261114/logs/`; reviewed crops: `/syncthing/AgentShared/2026-11-14/consecration-shape/`.
 - `godot/rust/src/asset_startup.rs`, `godot/rust/src/lib.rs`, `godot/rust/src/startup.rs` — explicit CASC startup worker and readiness/failure gate (`c0165d28`, source audit only)
 - `godot/core/src/spell_visual.rs`, `spell_visual_melee.rs`, `godot/rust/src/spell_effects.rs`, `spell_melee.rs`, `godot/rust/src/spell_assets.rs`, `godot/core/src/asset_loader.rs`, `godot/rust/src/world_combat.rs`, `godot/rust/src/animation/action.rs`
 - `godot/rust/src/spell_effects/models.rs`, `godot/rust/src/world_models.rs`, `godot/tests/spell_visual_model_scale.gd`, [spell-visuals spec](../../specs/spell-visuals.md#attached-model-scale-2026-11-13) — owner mesh measurement, reference-normalized placement and real-data fixture.

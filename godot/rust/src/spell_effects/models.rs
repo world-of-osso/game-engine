@@ -161,7 +161,6 @@ impl SpellEffects {
         trigger: u64,
         spell_id: u32,
         position: [f32; 3],
-        radius: f32,
         world: &mut WorldUnits,
     ) -> Result<(), String> {
         let Some(catalog) = self.catalog()? else {
@@ -200,7 +199,8 @@ impl SpellEffects {
             {
                 continue;
             }
-            self.census_start(kit, visual_id, spell_id, Some(radius));
+            let apply_allowed_scale_range = kit.end == VisualEvent::DisplayEnd;
+            self.census_start(kit, visual_id, spell_id, apply_allowed_scale_range);
         }
         Ok(())
     }
@@ -499,8 +499,8 @@ pub(super) fn wow_vec3([x, y, z]: [f32; 3]) -> Vector3 {
 /// 1.60.1.70205 exports; the authored kit size remains 1x at this body height.
 const REFERENCE_PLAYER_MODEL_HEIGHT: f32 = 2.117_911;
 
-/// Scale unit-owned kits from their owner's visible body meshes. Detached anchors without
-/// a caster model keep their authored or radius-fitted scale.
+/// Scale unit-owned kits from their owner's visible body meshes. Detached anchors do not
+/// receive the owner-body factor; their kit scale comes from `queue_owned_models`.
 fn owner_model_scale(world: &WorldUnits, owner: EffectOwner) -> Result<Option<f32>, String> {
     let root = match owner {
         EffectOwner::Unit(unit) => world

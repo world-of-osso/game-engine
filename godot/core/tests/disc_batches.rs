@@ -2,7 +2,9 @@
 //! coverage, next to what our shader does with the same binding.
 use game_engine_core::blp;
 use game_engine_core::m2;
-use game_engine_core::m2_material::{BatchBinding, MaterialTracks, batch_binding};
+use game_engine_core::m2_material::{
+    self, BatchBinding, MaterialTracks, batch_binding, sample_material,
+};
 
 fn model(fdid: u32) -> m2::Model {
     let read = |name: String| {
@@ -188,7 +190,7 @@ fn disc_batches_report_texture_alpha_and_wrap() {
                 model.batches[batch.source_unit_index].flags,
                 binding.pixel_shader,
                 binding.vertex_shader,
-                binding.texture_wrap,
+                binding.texture_address,
                 binding.texture_transforms,
                 binding.texture_weights,
                 binding.color,
@@ -237,75 +239,212 @@ fn disc_batches_report_texture_alpha_and_wrap() {
     }
 }
 
-/// Coverage of a masked Mod_Add batch over the quad's texture space: the third slot is the
-/// round footprint the ground effects draw through, so the quad's own square corners must stay
-/// uncovered while the interior keeps a light, partial coverage.
+/// Retail's three projected ground quads select slot 2 as their round alpha mask.
 #[test]
-fn three_texture_add_batches_mask_their_quad_into_a_disc() {
-    let mut masked = 0;
-    let mut interiors: Vec<f32> = Vec::new();
-    for fdid in [1522961u32, 1248077, 1387770, 1387771] {
+fn projected_ground_batches_bind_the_authored_round_masks() {
+    let cases = [
+        (1248077, 0, 1248079),
+        (1522961, 0, 1603903),
+        (1522961, 1, 1612964),
+    ];
+    for (fdid, unit_index, mask_fdid) in cases {
         let model = model(fdid);
+        let unit = &model.batches[unit_index];
+        assert_eq!(
+            unit.texture_count, 3,
+            "{fdid} batch {unit_index} has three slots"
+        );
+        let binding = batch_binding(&model, unit, &[]).unwrap();
+        assert!(
+            binding.projected_batch,
+            "{fdid} batch {unit_index} selects projected rendering"
+        );
+        if fdid == 1248077 && unit_index == 0 {
+            let consecration_address = 0b100 | (0b011 << 3) | (0b100 << 6);
+            assert_eq!(binding.texture_address, consecration_address);
+        }
+        assert_eq!(binding.textures[2], Some(mask_fdid));
         let resolved =
             m2::resolve_render_batches(&model, &[], true, |fdid| Some(format!("/x/{fdid}.blp")))
                 .unwrap();
-        for batch in resolved {
-            let binding =
-                batch_binding(&model, &model.batches[batch.source_unit_index], &[]).unwrap();
-            if binding.pixel_shader != 8 || binding.textures.len() != 3 {
-                continue;
-            }
-            let mask = binding.textures[2].and_then(sample_alpha);
-            let coverage_at = |u: f32, v: f32| match &mask {
-                Some(mask) => mask(u, v),
-                None => 1.0,
-            };
-            let corners = [
-                coverage_at(0.0, 0.0),
-                coverage_at(1.0, 0.0),
-                coverage_at(0.0, 1.0),
-                coverage_at(1.0, 1.0),
-            ];
-            let interior = coverage_at(0.65, 0.5);
-            let ring = coverage_at(0.86, 0.5);
-            println!(
-                "MASK {fdid} unit {} corners {corners:?} interior {interior:.2} ring {ring:.2}",
-                batch.source_unit_index
-            );
+        let batch = resolved
+            .iter()
+            .find(|batch| batch.source_unit_index == unit_index)
+            .unwrap();
+        assert_ne!(
+            batch.render_flags & m2_material::MATERIAL_FLAG_UNLIT,
+            0,
+            "{fdid} batch {unit_index} selects unlit material"
+        );
+        if fdid == 1248077 && unit_index == 0 {
+            assert_eq!((batch.blend_mode, batch.render_flags), (7, 17));
+            assert_eq!(m2_material::gx_blend(batch.blend_mode), Ok(13));
+        }
+        let mask = binding.textures[2]
+            .and_then(sample_alpha)
+            .expect("local slot-2 mask");
+        for (u, v) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
             assert!(
-                mask.is_some(),
-                "{fdid} unit {}: the masked batch's third texture is not local",
-                batch.source_unit_index
+                mask(u, v) <= 0.08,
+                "{fdid} batch {unit_index}: corner mask alpha {:.2} is not transparent",
+                mask(u, v)
             );
-            for corner in corners {
-                assert!(
-                    corner <= 0.08,
-                    "{fdid} unit {}: corner mask alpha {corner:.2} leaves the quad's square corner drawn",
-                    batch.source_unit_index
-                );
-            }
-            assert!(
-                interior <= 0.6,
-                "{fdid} unit {}: interior coverage {interior:.2} is not a see-through layer",
-                batch.source_unit_index
-            );
-            assert!(
-                ring > interior,
-                "{fdid} unit {}: the mask peak {ring:.2} is not on the rim band (interior {interior:.2})",
-                batch.source_unit_index
-            );
-            interiors.push(interior);
-            masked += 1;
+        }
+        assert!(
+            mask(0.5, 0.5) > 0.0 || mask(0.86, 0.5) > 0.0,
+            "{fdid} batch {unit_index}: slot-2 mask has no visible interior or rim"
+        );
+    }
+    let consecration = model(1248077);
+    assert!(
+        !batch_binding(&consecration, &consecration.batches[1], &[])
+            .unwrap()
+            .projected_batch,
+        "Consecration's two-texture disc batch is not selected by the projected flag"
+    );
+}
+
+fn map_projected_uv(rows: [[f32; 4]; 2], position: [f32; 3]) -> [f32; 2] {
+    rows.map(|row| row[0] * position[0] + row[1] * position[1] + row[2] * position[2] + row[3])
+}
+
+#[test]
+fn consecration_ground_opacity_uses_full_weight_track_zero() {
+    let model = model(1248077);
+    let mut binding = batch_binding(&model, &model.batches[0], &[]).unwrap();
+    assert_eq!(binding.texture_weights[0], Some(0));
+    assert_eq!(binding.texture_weights[1], Some(1));
+    binding.color = None;
+
+    let tracks = MaterialTracks::of(&model);
+    let sample = sample_material(&tracks, &binding, tracks.stand_time(5_000));
+    assert_eq!(sample.texture_weights[0], 1.0);
+    assert!((sample.texture_weights[1] - 0.400_006_1).abs() < 1.0e-6);
+    assert_eq!(sample.opacity, sample.texture_weights[0]);
+}
+
+const CONSECRATION_ZERO_ALPHA_MS: u32 = 333;
+const CONSECRATION_FULL_ALPHA_MS: u32 = 367;
+
+#[test]
+fn consecration_ground_opacity_uses_animated_colour_alpha() {
+    let model = model(1248077);
+    let binding = batch_binding(&model, &model.batches[0], &[]).unwrap();
+    assert_eq!(binding.color, Some(0));
+    assert_eq!(binding.texture_weights[0], Some(0));
+
+    let tracks = MaterialTracks::of(&model);
+    let sample = |time_ms| {
+        sample_material(
+            &tracks,
+            &binding,
+            m2_material::MaterialTime {
+                sequence: 0,
+                time_ms,
+                global_ms: 0,
+            },
+        )
+    };
+    let transparent = sample(CONSECRATION_ZERO_ALPHA_MS);
+    assert_eq!(transparent.mesh_color, [0.0; 3]);
+    assert_eq!(transparent.texture_weights[0], 1.0);
+    assert_eq!(transparent.opacity, 0.0);
+
+    let visible = sample(CONSECRATION_FULL_ALPHA_MS);
+    assert_eq!(visible.mesh_color, [1.0; 3]);
+    assert_eq!(visible.texture_weights[0], 1.0);
+    assert_eq!(visible.opacity, 1.0);
+}
+
+#[test]
+fn projected_uv_rows_reconstruct_rotated_section_uvs() {
+    let positions = [
+        [10.0, -4.0, 2.0],
+        [14.0, -3.0, 2.0],
+        [8.0, -3.0, 5.0],
+        [12.0, -2.0, 5.0],
+    ];
+    let uvs = [[0.2, 0.7], [1.2, 0.5], [-0.1, 1.7], [0.9, 1.5]];
+    let rows = m2::projected_uv_rows(&positions, &uvs).unwrap();
+
+    for (position, expected) in positions.iter().zip(uvs) {
+        let actual = map_projected_uv(rows, *position);
+        for axis in 0..2 {
+            assert!((actual[axis] - expected[axis]).abs() < 1.0e-5);
         }
     }
-    assert!(
-        masked >= 2,
-        "only {masked} three-texture Mod_Add batch was checked"
-    );
-    assert!(
-        interiors.iter().any(|coverage| *coverage > 0.02),
-        "no masked batch keeps any interior coverage, so the disc's inside would be clean"
-    );
+    assert!(m2::projected_uv_rows(&positions[..2], &uvs[..2]).is_err());
+
+    let bent_positions = [positions[0], positions[1], positions[2], [12.0, -2.5, 5.0]];
+    let non_affine_uvs = [[0.2, 0.7], [1.2, 0.5], [-0.1, 1.7], [3.0, -1.0]];
+    let rows = m2::projected_uv_rows(&bent_positions, &non_affine_uvs).unwrap();
+    for index in 0..3 {
+        let actual = map_projected_uv(rows, bent_positions[index]);
+        assert!((actual[0] - non_affine_uvs[index][0]).abs() < 1.0e-5);
+        assert!((actual[1] - non_affine_uvs[index][1]).abs() < 1.0e-5);
+    }
+    assert_ne!(map_projected_uv(rows, bent_positions[3]), non_affine_uvs[3]);
+}
+
+#[test]
+fn projected_uv_rows_survive_ground_drape_with_a_one_axis_first_triangle() {
+    let source_positions = [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 0.0, 1.0],
+        [0.5, 0.0, 0.0],
+    ];
+    let source_uvs = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [0.0, 0.5]];
+    let projected_rows = m2::projected_uv_rows(&source_positions, &source_uvs).unwrap();
+    let draped_positions = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.4, 0.0],
+        [0.5, -0.2, 0.0],
+        [0.0, 0.1, 1.0],
+        [1.0, -0.1, 1.0],
+    ];
+    let draped_uvs = [
+        source_uvs[0],
+        source_uvs[2],
+        source_uvs[4],
+        source_uvs[1],
+        source_uvs[3],
+    ];
+
+    for (position, expected) in draped_positions.iter().zip(draped_uvs) {
+        let actual = map_projected_uv(projected_rows, *position);
+        for axis in 0..2 {
+            assert!((actual[axis] - expected[axis]).abs() < 1.0e-5);
+        }
+    }
+
+    let first_draped_triangle = m2::projected_uv_rows(&draped_positions[..3], &draped_uvs[..3])
+        .expect("the draped first triangle is not collinear in 3D");
+    let remapped = map_projected_uv(first_draped_triangle, draped_positions[3]);
+    assert!((remapped[0] - draped_uvs[3][0]).abs() > 0.5);
+}
+
+#[test]
+fn projected_uv_rows_cover_each_retail_ground_mask_section() {
+    for (fdid, unit_index) in [(1248077, 0), (1522961, 0), (1522961, 1)] {
+        let model = model(fdid);
+        let unit = &model.batches[unit_index];
+        let submesh = &model.submeshes[usize::from(unit.submesh_index)];
+        let arrays = m2::submesh_arrays(&model, submesh).unwrap();
+        let rows = m2::projected_uv_rows(&arrays.positions, &arrays.uv)
+            .unwrap_or_else(|error| panic!("model {fdid} batch {unit_index}: {error}"));
+
+        for (position, expected) in arrays.positions.iter().zip(&arrays.uv) {
+            let actual = map_projected_uv(rows, *position);
+            for axis in 0..2 {
+                assert!(
+                    (actual[axis] - expected[axis]).abs() < 1.0e-3,
+                    "model {fdid} batch {unit_index} vertex {position:?}: {actual:?} != {expected:?}"
+                );
+            }
+        }
+    }
 }
 
 /// Alpha lookup over a texture's texel grid, by normalised texture coordinate.

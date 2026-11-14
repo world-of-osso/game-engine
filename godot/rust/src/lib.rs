@@ -1234,9 +1234,9 @@ impl GameClient {
                         .unwrap_or(-1),
                 );
                 entry.set(
-                    "texture_wrap",
+                    "texture_address",
                     material
-                        .get_shader_parameter("texture_wrap")
+                        .get_shader_parameter("texture_address")
                         .try_to::<i64>()
                         .unwrap_or(-1),
                 );
@@ -1434,14 +1434,7 @@ impl GameClient {
     /// Offline fixture: replay a spell area trigger's held kits at a point, as a trigger
     /// update does. The replica path is covered by unit tests; the preview has no wire.
     #[func]
-    fn preview_area_trigger(
-        &mut self,
-        spell: i64,
-        position: Vector3,
-        radius: f64,
-        duration: f64,
-        pulse: i64,
-    ) {
+    fn preview_area_trigger(&mut self, spell: i64, position: Vector3, duration: f64, pulse: i64) {
         // A trigger starts its effect once and then holds it, so a fixture pulse is not a
         // re-cast: only the first sight of this id replays. The set is the preview's own, so
         // it never interferes with the replica's bookkeeping.
@@ -1455,7 +1448,6 @@ impl GameClient {
             id,
             spell,
             [position.x, position.y, position.z],
-            radius.max(0.0) as f32,
             &mut self.world,
         ) {
             godot_error!("Area trigger {id} visual: {error}");

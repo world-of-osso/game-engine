@@ -27,6 +27,7 @@ use godot::{
 
 const SHADER_PATH: &str = "res://shaders/m2.gdshader";
 const RENDER_MODE: &str = "render_mode fog_disabled, specular_disabled, cull_back, blend_mix;";
+const PROJECTED_TEXTURE_COUNT: usize = 3;
 /// The shader's texture uniforms, one per batch texture slot.
 const TEXTURE_SLOTS: [&str; 4] = [
     "base_texture",
@@ -106,7 +107,7 @@ pub(crate) fn ribbon_material_shader(material: &m2::Material) -> Result<(Gd<Shad
         depth_write: material.flags & 0x10 == 0,
     };
     let mut mode = pipeline.render_mode(false);
-    if material.flags & 0x1 != 0 {
+    if material.flags & m2_material::MATERIAL_FLAG_UNLIT != 0 {
         mode = mode.replace("specular_disabled", "specular_disabled, unshaded");
     }
     if material.flags & 0x2 == 0 {
@@ -191,6 +192,7 @@ pub(super) fn load_material(
     // Every slot of a replaceable type takes that type's texture, the second eye slot
     // as much as the first (WebWowViewerCpp getBlpTextureData per texture index).
     let mut bound_slots = 0;
+    let mut bound_texture_slots = [false; TEXTURE_SLOTS.len()];
     for (slot, fdid) in binding.textures.iter().enumerate() {
         let replacement = replacements
             .zip(binding.texture_types.get(slot).filter(|kind| **kind != 0))
@@ -209,8 +211,26 @@ pub(super) fn load_material(
         if let Some(texture) = texture {
             material.set_shader_parameter(TEXTURE_SLOTS[slot], &texture.to_variant());
             bound_slots = slot + 1;
+            bound_texture_slots[slot] = true;
         }
     }
+    let has_three_projected_textures =
+        binding.projected_batch && binding.textures.len() == PROJECTED_TEXTURE_COUNT;
+    let is_unlit_material = batch.render_flags & m2_material::MATERIAL_FLAG_UNLIT != 0;
+    let projected_ground_batch = has_three_projected_textures && is_unlit_material;
+    let all_projected_textures_bound = bound_texture_slots[..PROJECTED_TEXTURE_COUNT]
+        .iter()
+        .all(|is_bound| *is_bound);
+    if projected_ground_batch && !all_projected_textures_bound {
+        return Err(format!(
+            "Projected M2 batch {} is missing one of its three textures",
+            batch.source_unit_index
+        ));
+    }
+    material.set_shader_parameter(
+        "projected_ground_batch",
+        &projected_ground_batch.to_variant(),
+    );
     material.set_meta(
         "m2_texture_count",
         &i64::try_from(binding.textures.len())
@@ -225,7 +245,10 @@ pub(super) fn load_material(
         "vertex_shader",
         &i32::from(binding.vertex_shader).to_variant(),
     );
-    material.set_shader_parameter("texture_wrap", &(binding.texture_wrap as i32).to_variant());
+    material.set_shader_parameter(
+        "texture_address",
+        &(binding.texture_address as i32).to_variant(),
+    );
     // texture_count: the slots that resolved, so a combiner reads only bound samplers.
     material.set_shader_parameter(
         "texture_count",
@@ -829,7 +852,7 @@ fn replace_alpha(variant: &str, alpha: &str) -> Result<String, String> {
 
 /// An opaque combiner's alpha output and a premultiply that reads no ALPHA.
 fn replace_opaque_alpha(variant: &str, alpha: &str) -> Result<String, String> {
-    const PREMULTIPLIED: &str = "premultiplied = gx_blend == 13 ? ALPHA : 1.0;";
+    const PREMULTIPLIED: &str = "premultiplied = gx_blend == 13 ? ALPHA * premultiply_alpha : 1.0;";
     if variant.matches(PREMULTIPLIED).count() != 1 {
         return Err("Expected one M2 premultiply".into());
     }

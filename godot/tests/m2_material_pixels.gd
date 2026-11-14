@@ -5,11 +5,14 @@ const SHADER_PATH := "res://shaders/m2.gdshader"
 const TEX := [Color(0.4, 0.3, 0.2, 0.6), Color(0.2, 0.5, 0.7, 0.4), Color(0.9, 0.6, 0.3, 0.7), Color(0.5, 0.5, 0.5, 0.8)]
 const WEIGHTS := Vector3(0.9, 0.6, 0.3)
 const SIZE := 64
+const TEXTURE_ADDRESS_ALL_WRAP := 0x6DB
 const TOLERANCE := 0.018
+const MASK_RADIUS_SQUARED := 0.16
 
 var viewport: SubViewport
 var material: ShaderMaterial
 var sun: DirectionalLight3D
+var fixture_mesh: MeshInstance3D
 
 func _initialize() -> void:
 	call_deferred("run_cases")
@@ -29,6 +32,24 @@ func stripe(left: Color, right: Color) -> ImageTexture:
 		image.set_pixel(0, row, left)
 		image.set_pixel(1, row, right)
 	return ImageTexture.create_from_image(image)
+
+func radial_mask() -> ImageTexture:
+	const MASK_SIZE := 64
+	var image := Image.create(MASK_SIZE, MASK_SIZE, false, Image.FORMAT_RGBA8)
+	for y in MASK_SIZE:
+		for x in MASK_SIZE:
+			var offset := Vector2((x + 0.5) / MASK_SIZE, (y + 0.5) / MASK_SIZE) - Vector2(0.5, 0.5)
+			var alpha := 1.0 if offset.length_squared() <= MASK_RADIUS_SQUARED else 0.0
+			# Like mask 1248079, whose colour is black wherever its alpha is zero.
+			image.set_pixel(x, y, Color(alpha, alpha, alpha, alpha))
+	return ImageTexture.create_from_image(image)
+
+func projected_quad_mesh() -> ArrayMesh:
+	var arrays := PlaneMesh.new().surface_get_arrays(0)
+	arrays[Mesh.ARRAY_TEX_UV2] = arrays[Mesh.ARRAY_TEX_UV]
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return result
 
 func fixture() -> void:
 	viewport = SubViewport.new()
@@ -68,10 +89,10 @@ func fixture() -> void:
 	arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	viewport.add_child(instance)
+	fixture_mesh = MeshInstance3D.new()
+	fixture_mesh.mesh = mesh
+	fixture_mesh.material_override = material
+	viewport.add_child(fixture_mesh)
 
 func base_inputs() -> void:
 	material.set_shader_parameter("pixel_shader", 1)
@@ -80,12 +101,14 @@ func base_inputs() -> void:
 	material.set_shader_parameter("second_texture", texture_color(TEX[1]))
 	material.set_shader_parameter("third_texture", texture_color(TEX[2]))
 	material.set_shader_parameter("fourth_texture", texture_color(TEX[3]))
-	material.set_shader_parameter("texture_wrap", 255)
+	material.set_shader_parameter("texture_address", TEXTURE_ADDRESS_ALL_WRAP)
 	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
 	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
 	material.set_shader_parameter("texture_weights", Vector3.ONE)
 	material.set_shader_parameter("mesh_color", Vector3.ONE)
 	material.set_shader_parameter("transparency", 1.0)
+	material.set_shader_parameter("texture_count", 1)
+	material.set_shader_parameter("projected_ground_batch", false)
 	material.set_shader_parameter("render_flags", 3)
 	material.set_shader_parameter("gx_blend", 0)
 	material.set_shader_parameter("ambient", Vector3.ONE)
@@ -103,6 +126,9 @@ func offset_matrix(offset: Vector2) -> Basis:
 	return Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(offset.x, offset.y, 1.0))
 
 func pixel() -> Color:
+	return await pixel_at(SIZE / 2, SIZE / 2)
+
+func pixel_at(x: int, y: int) -> Color:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	await process_frame
@@ -111,10 +137,13 @@ func pixel() -> Color:
 	if image == null or image.is_empty():
 		fail("GPU pixel readback unavailable")
 		return Color.BLACK
-	return image.get_pixel(SIZE / 2, SIZE / 2)
+	return image.get_pixel(x, y)
 
 func assert_pixel(label: String, expected: Color) -> bool:
-	var actual := await pixel()
+	return await assert_pixel_at(label, SIZE / 2, SIZE / 2, expected)
+
+func assert_pixel_at(label: String, x: int, y: int, expected: Color) -> bool:
+	var actual := await pixel_at(x, y)
 	if absf(actual.r - expected.r) > TOLERANCE or absf(actual.g - expected.g) > TOLERANCE or absf(actual.b - expected.b) > TOLERANCE:
 		fail("%s: expected %s, got %s" % [label, expected, actual])
 		return false
@@ -157,6 +186,80 @@ func assert_combiners() -> bool:
 	material.set_shader_parameter("mesh_color", Vector3.ONE)
 	return true
 
+func assert_projected_ground_mask() -> bool:
+	base_inputs()
+	var original_mesh := fixture_mesh.mesh
+	fixture_mesh.mesh = projected_quad_mesh()
+	material.set_shader_parameter("projected_ground_batch", true)
+	material.set_shader_parameter("projected_uv_row_1", Vector4(0.5, 0.0, 0.0, 0.5))
+	material.set_shader_parameter("projected_uv_row_2", Vector4(0.0, 0.0, 0.5, 0.5))
+	material.set_shader_parameter("pixel_shader", 7)
+	material.set_shader_parameter("vertex_shader", 2)
+	material.set_shader_parameter("texture_count", 3)
+	material.set_shader_parameter("base_texture", texture_color(Color.WHITE))
+	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
+	material.set_shader_parameter("third_texture", radial_mask())
+	material.set_shader_parameter("gx_blend", 13)
+	if not await assert_pixel_at("projected mask keeps quad corners transparent", 4, 4, Color.BLACK):
+		return false
+	if not await assert_pixel_at("projected mask keeps quad centre", SIZE / 2, SIZE / 2, Color.WHITE):
+		return false
+	material.set_shader_parameter("texture_matrix_2", offset_matrix(Vector2(0.25, 0.0)))
+	if not await assert_pixel_at("projected slot 2 ignores slot 1 transform", SIZE / 2, SIZE / 2, Color.WHITE):
+		return false
+	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
+	# Stripes below half intensity stay unsaturated under the 2P colour gain.
+	var dim_red := Color(0.4, 0.0, 0.0)
+	var dim_green := Color(0.0, 0.4, 0.0)
+	material.set_shader_parameter("base_texture", stripe(dim_red, dim_green))
+	material.set_shader_parameter("texture_matrix_1", offset_matrix(Vector2(0.25, 0.0)))
+	material.set_shader_parameter("third_texture", texture_color(Color.WHITE))
+	if not await assert_pixel("projected slot 0 uses its transform", Color(0.0, 0.8, 0.0)):
+		return false
+	material.set_shader_parameter("base_texture", texture_color(Color.WHITE))
+	material.set_shader_parameter("second_texture", stripe(dim_red, dim_green))
+	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
+	material.set_shader_parameter("texture_matrix_2", offset_matrix(Vector2(0.25, 0.0)))
+	if not await assert_pixel("projected slot 1 uses its transform", Color(0.0, 0.8, 0.0)):
+		return false
+	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
+	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
+	material.set_shader_parameter("third_texture", radial_mask())
+	# AT-DRAW-2 §4: RGB is 4P times the unlit vertex colour (half the mesh colour), premultiplied
+	# by the draw alpha h only. P = 0.5 * 1.0 * 0.6 = 0.3 with alpha 0.125, so RGB is 0.6 and the
+	# coverage 0.125. This raw shader keeps Godot's blend_mix, which multiplies by that coverage
+	# once more; premultiplying by the product alpha as well would give 0.3 * 0.125^2.
+	material.set_shader_parameter("base_texture", texture_color(Color(0.5, 0.5, 0.5, 0.5)))
+	material.set_shader_parameter("second_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
+	material.set_shader_parameter("third_texture", texture_color(Color(0.6, 0.6, 0.6, 0.5)))
+	if not await assert_pixel(
+		"projected colour is 2P times the mesh colour, not dimmed by texture alpha",
+		over_black(Color(0.6, 0.6, 0.6), 0.125)
+	):
+		return false
+	# h = 0.5 premultiplies RGB and halves the coverage.
+	material.set_shader_parameter("transparency", 0.5)
+	if not await assert_pixel(
+		"projected colour is premultiplied by the draw alpha",
+		over_black(Color(0.6, 0.6, 0.6), 0.03125)
+	):
+		return false
+	material.set_shader_parameter("transparency", 0.0)
+	if not await assert_pixel_at(
+		"projected zero uploaded material alpha suppresses the batch",
+		SIZE / 2,
+		SIZE / 2,
+		Color.BLACK
+	):
+		return false
+	material.set_shader_parameter("transparency", 1.0)
+	fixture_mesh.mesh = original_mesh
+	material.set_shader_parameter("projected_ground_batch", false)
+	material.set_shader_parameter("projected_uv_row_1", Vector4.ZERO)
+	material.set_shader_parameter("projected_uv_row_2", Vector4.ZERO)
+	print("PASS: projected ground mask keeps transparent corners and draw-alpha premultiplication")
+	return true
+
 func run_cases() -> void:
 	if not ResourceLoader.exists(SHADER_PATH):
 		fail("M2 shader missing: " + SHADER_PATH)
@@ -170,6 +273,9 @@ func run_cases() -> void:
 	base_inputs()
 	if not await assert_combiners():
 		return
+	if not await assert_projected_ground_mask():
+		return
+	base_inputs()
 	material.set_shader_parameter("pixel_shader", 1)
 	# AlphaKey discards a combiner alpha below 128/255 (calcM2FragMaterial blendMode 1).
 	material.set_shader_parameter("gx_blend", 1)
@@ -207,10 +313,10 @@ func run_cases() -> void:
 	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
 	# Without its wrap flag, U clamps: 0.25 + 1.0 stays on the right texel, not wrapping left.
 	material.set_shader_parameter("texture_matrix_1", offset_matrix(Vector2(1.0, 0.0)))
-	material.set_shader_parameter("texture_wrap", 255 & ~1)
+	material.set_shader_parameter("texture_address", TEXTURE_ADDRESS_ALL_WRAP & ~1)
 	if not await assert_pixel("clamped U holds the edge texel", Color(0.0, 1.0, 0.0)):
 		return
-	material.set_shader_parameter("texture_wrap", 255)
+	material.set_shader_parameter("texture_address", TEXTURE_ADDRESS_ALL_WRAP)
 	if not await assert_pixel("wrapped U repeats", Color(1.0, 0.0, 0.0)):
 		return
 	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
