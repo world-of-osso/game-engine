@@ -451,5 +451,5 @@ fn start_kit(
     kit: &VisualKit,
     preview: &PreviewKit,
 ) {
-    effects.census_start(kit, preview.anchor.instance_id(), preview.spell, None);
+    effects.census_start(kit, preview.anchor.instance_id(), preview.spell, false);
 }

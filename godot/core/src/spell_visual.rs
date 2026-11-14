@@ -267,11 +267,10 @@ pub struct KitModel {
     pub roll: f32,
     /// `SpellVisualKitModelAttach.Scale` × `SpellVisualEffectName.Scale`.
     pub scale: f32,
+    /// Effect-name scale bounds, absent when both exported bounds are zero.
+    pub allowed_scale: Option<(f32, f32)>,
     /// SpellVisualEffectName.Alpha, applied to both meshes and particles.
     pub alpha: f32,
-    /// Parsed `EffectRadius` field; the inspected evidence does not establish it as a
-    /// shape radius or the final area-trigger scale denominator.
-    pub effect_radius: f32,
     /// Seconds after the kit starts before the model appears.
     pub start_delay: f32,
     /// `StartAnimID`, `AnimID` and `EndAnimID`: the model's clip when the kit starts,
@@ -279,6 +278,14 @@ pub struct KitModel {
     pub start_anim_id: Option<u16>,
     pub anim_id: Option<u16>,
     pub end_anim_id: Option<u16>,
+}
+
+impl KitModel {
+    /// Return the authored scale product clamped to its EffectName range, when present.
+    pub fn scale_with_allowed_range(&self) -> f32 {
+        self.allowed_scale
+            .map_or(self.scale, |(min, max)| self.scale.clamp(min, max))
+    }
 }
 
 /// One `SoundKitEntry` file of a sound kit.
@@ -372,9 +379,7 @@ struct EffectName {
     model_fdid: u32,
     scale: f32,
     alpha: f32,
-    /// Parsed `SpellVisualEffectName.EffectRadius` field. Its area-trigger shape and final
-    /// scale semantics remain unverified.
-    effect_radius: f32,
+    allowed_scale: Option<(f32, f32)>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

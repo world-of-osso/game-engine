@@ -1,5 +1,22 @@
 use super::*;
 
+fn parse_allowed_scale_range(
+    effect_name_id: i64,
+    min: f32,
+    max: f32,
+) -> Result<Option<(f32, f32)>, String> {
+    // A zero/zero pair means this row carries no configured range.
+    if min == 0.0 && max == 0.0 {
+        return Ok(None);
+    }
+    if !min.is_finite() || !max.is_finite() || min < 0.0 || max < min {
+        return Err(format!(
+            "SpellVisualEffectName row {effect_name_id}: invalid allowed-scale range {min}..{max}"
+        ));
+    }
+    Ok(Some((min, max)))
+}
+
 impl SpellVisualCatalog {
     pub(super) fn read_kits(&mut self, dir: &Path) -> Result<(), String> {
         self.read_effect_names(dir)?;
@@ -12,23 +29,15 @@ impl SpellVisualCatalog {
     pub(super) fn read_effect_names(&mut self, dir: &Path) -> Result<(), String> {
         let names = Table::read(dir, "SpellVisualEffectName")?;
         let name_ints = names.ints(["ID", "ModelFileDataID"])?;
-        // Exports without EffectRadius store zero; local model-scale code skips its radius ratio.
-        let radii = if names.has_column("EffectRadius") {
-            names.floats(["EffectRadius"])?
-        } else {
-            vec![[0.0]; name_ints.len()]
-        };
-        let name_floats = names.floats(["Scale", "Alpha"])?;
-        for (([id, model], [scale, alpha]), [effect_radius]) in
-            name_ints.into_iter().zip(name_floats).zip(radii)
-        {
+        let name_floats = names.floats(["Scale", "Alpha", "MinAllowedScale", "MaxAllowedScale"])?;
+        for ([id, model], [scale, alpha, min, max]) in name_ints.into_iter().zip(name_floats) {
             self.effect_names.insert(
                 id as u32,
                 EffectName {
                     model_fdid: model as u32,
                     scale,
                     alpha,
-                    effect_radius,
+                    allowed_scale: parse_allowed_scale_range(id, min, max)?,
                 },
             );
         }
@@ -154,8 +163,8 @@ fn parse_kit_model(
         pitch,
         roll,
         scale: scale * effect.scale,
+        allowed_scale: effect.allowed_scale,
         alpha: effect.alpha,
-        effect_radius: effect.effect_radius,
         start_delay: delay,
         start_anim_id: anim_id(start),
         anim_id: anim_id(anim),

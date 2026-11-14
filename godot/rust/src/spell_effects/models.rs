@@ -161,7 +161,6 @@ impl SpellEffects {
         trigger: u64,
         spell_id: u32,
         position: [f32; 3],
-        radius: f32,
         world: &mut WorldUnits,
     ) -> Result<(), String> {
         let Some(catalog) = self.catalog()? else {
@@ -200,7 +199,8 @@ impl SpellEffects {
             {
                 continue;
             }
-            self.census_start(kit, visual_id, spell_id, Some(radius));
+            let apply_allowed_scale_range = kit.end == VisualEvent::DisplayEnd;
+            self.census_start(kit, visual_id, spell_id, apply_allowed_scale_range);
         }
         Ok(())
     }

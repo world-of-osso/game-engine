@@ -28,14 +28,13 @@ impl SpellEffects {
         Ok(Some(kit))
     }
 
-    /// `trigger_radius`: set for an area trigger and forwarded to the provisional local
-    /// `EffectRadius` ratio; it is not a verified final scale.
+    /// Queue a detached kit, with the EffectName scale range on the AreaTrigger path.
     pub(crate) fn census_start(
         &mut self,
         kit: &VisualKit,
         visual: InstanceId,
         spell: u32,
-        trigger_radius: Option<f32>,
+        apply_allowed_scale_range: bool,
     ) {
         let lifetime = if kit.end == VisualEvent::OneShot {
             Lifetime::OneShot
@@ -47,7 +46,7 @@ impl SpellEffects {
             EffectOwner::Detached(visual),
             lifetime,
             spell,
-            trigger_radius,
+            apply_allowed_scale_range,
         );
     }
 

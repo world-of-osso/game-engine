@@ -39,17 +39,17 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 ## Attached model scale (2026-11-13)
 
 - [x] Every kit model attached to a unit, including a `None`/unit-origin attachment, multiplies its authored scale and offset by the owner's visible body-mesh height divided by the Human male reference height (`2.117911` model units). The reference is `CreatureModelData.GeoBox_5 - GeoBox_2` for model FDID 1011653 in active and Forever 1.60.1.70205 exports; the native fixture checks Zandalari Troll and Gnome ratios. Forever Divine Shield chain parity remains unverified.
-- [ ] Detached AreaTrigger model scale follows a verified rule. The local `trigger_radius/EffectRadius` factor is not an accepted Retail scale rule; leave it parked until the projected shape gate passes.
+- [ ] Detached AreaTrigger model scale uses the `SpellVisualKitModelAttach.Scale × SpellVisualEffectName.Scale` product, clamped to that effect-name row's populated allowed range. Do not use `trigger_radius / EffectRadius`.
 
 ## Projected area-trigger ground masks (2026-11-14)
 
-- [ ] Consecration and Death and Decay use their authored three-texture projected batches. Slots 0 and 1 use their texture transforms; slot 2 samples projected X/Y directly. The section mapping uses its vertices and first three authored UVs.
-- [ ] Do not apply the three-alpha product discard unconditionally: the inspected pixel permutations differ, and the live permutation is unknown. Use the product alpha for the blended projected output.
-- [ ] Consecration batch 0 uses weight track 0 for mesh opacity; the near-0.4 track is not that opacity input. Its material blend 7 maps to GX blend 13; the verified ordinary pass uses depth test, no depth writes, and back-face culling. Sampler flag 4 gives transparent border on slots 0 and 2; flag 3 wraps slot 1.
-- [ ] Add behavioral coverage for the selected full weight track and transparent-border sampling. The Vulkan fixture must show a filled round mask with transparent corners; a texture-only pixel count is not shape acceptance.
+- [x] Consecration and Death and Decay bind their authored three-texture projected batches. Slots 0 and 1 use their texture transforms; slot 2 samples projected X/Y directly. The section mapping uses its vertices and first three authored UVs.
+- [x] The diagnostic renderer does not apply the three-alpha product discard unconditionally; a Vulkan pixel test retains a sub-threshold sample. This does not select the live Retail permutation.
+- [x] Consecration batch 0 uses weight track 0 for mesh opacity; the near-0.4 track is not that opacity input. Signed colour-alpha and texture-weight keys use the 1/32767 scale. Material blend 7 maps to GX blend 13; sampler flag 4 gives transparent BORDER on slots 0 and 2, and flag 3 wraps slot 1. Fixed-function state is still conditional on the Retail pass.
+- [x] Behavioral tests cover the selected full weight track, animated colour alpha, transparent BORDER sampling, projected texture transforms, and round slot-2 masks with transparent corners. These local Vulkan tests are not live shape acceptance.
 - [ ] A live Forever top-down capture shows a round, mostly filled gold-veined disc at Retail scale, with the target cleared. Repeat the check for Death and Decay.
-- [ ] Detached area-trigger ground models use the verified `SpellVisualKitModelAttach.Scale × SpellVisualEffectName.Scale`, clamped to that effect-name row's allowed range. Do not scale by `trigger_radius / EffectRadius`.
-- [ ] The live pixel permutation, complete fog output, projected-Z upload, and AreaTrigger shape/curve behavior remain UNKNOWN; do not invent those inputs.
+- [ ] Detached ground models follow the scale requirement in [Attached model scale](#attached-model-scale-2026-11-13).
+- [ ] The live pixel permutation and complete colour/fog output remain UNKNOWN. The supplied permutation 7 uses product alpha as a discard input, not as its base output alpha; do not treat the diagnostic output as final logic. Projected-Z upload and AreaTrigger shape/curve behavior also remain UNKNOWN.
 
 ## Owner attachment ordering (2026-10-10)
 
@@ -67,8 +67,9 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 
 - `godot/core/src/spell_visual.rs` — DB2 specialization metadata, condition evaluation and visual/kit selection.
 - `godot/core/src/m2_material.rs` / `godot/rust/src/assets/material.rs` — projected batch selection and texture binding.
-- `godot/shaders/m2.gdshader` — projected three-texture mask sampling and discard.
+- `godot/shaders/m2.gdshader` — M2 material sampling; the projected case remains a no-discard diagnostic.
 - `godot/rust/src/combat_visuals.rs` — account specialization supplied before combat events and frame synchronization.
+- `godot/rust/src/spell_effects/kits.rs` — detached AreaTrigger scale-range selection; no trigger-radius ratio.
 - `godot/rust/src/spell_effects.rs` — local specialization identity and prefetch invalidation.
 - `godot/rust/src/spell_effects/casts.rs` — local-only caster context used by visual selection and prefetch.
 - `godot/rust/src/player_spells.rs` / `account.rs` — existing authoritative specialization reception/state; no protocol change.
@@ -78,7 +79,8 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 - `godot/core/tests/spell_visual.rs::specialization_slam_picks_arms_and_fury_cast_kits_with_the_same_two_handed_sword`
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.
 - `godot/tests/spell_visual_model_scale.gd` — real-data Zandalari/Gnome attached-model scale behavior and optional image capture.
-- `godot/core/tests/disc_batches.rs` — projected section-coordinate reconstruction and real mask assets.
+- `godot/core/tests/disc_batches.rs` — projected section-coordinate reconstruction, track 0 selection, and real mask assets.
+- `godot/core/tests/spell_visual.rs::area_trigger_ground_models_use_effect_name_scale_and_allowed_range` — target scale products and range clamps.
 - `godot/tests/m2_material_pixels.gd` / `godot/tests/projected_ground_mask_pixels.gd` — shader slot transforms and Vulkan pixels from the real projected batches and masks; full-material and live-disc acceptance remain separate.
 
 At `82ad03641`, the native/core specialization filter passed (three feature tests plus one existing icon test), then all nine `game-engine-core --test spell_visual` tests passed. Wrong Fury kit was reproduced before the fix. Changed-file rustfmt and whitespace checks passed; no compiler warnings in either GREEN log. Logs: `/tmp/claude/specvisuals.full.log` and `/tmp/claude/specvisuals-regression.full.log`. Tests assert state-to-DB2 selection, not rendered casts; event/prefetch wiring is source-audited and compiled.
@@ -87,8 +89,8 @@ At `82ad03641`, the native/core specialization filter passed (three feature test
 
 - [ ] Remote-player/NPC specialization is not replicated. Specialization-conditioned selection remains approximate for those casters.
 - [ ] The local renderer reconstructs section UV coordinates from section positions and authored UVs. The Retail padding scalar and active live callback arm remain UNKNOWN.
-- [ ] The latest private scene dump showed the live AreaTrigger anchor and displayed `SpellEffect1248077` batches, but the reviewed 3× crop showed no round disc. The material/rendering cause and live projected-ground parity remain unresolved.
-- [ ] Exact area-trigger size parity remains unverified; AT-SIZE-3 does not establish the `trigger_radius / EffectRadius` factor as a final mesh scale.
+- [ ] The previous private scene dump showed `SpellEffect1248077` but its 3× crop showed no round disc. The current branch still needs fresh live Forever captures for both spells.
+- [ ] The local detached scale now follows the effect-name/attachment product and row range. Exact Retail world dimensions remain unverified because additional runtime scale, shape and frame inputs are unknown.
 - [ ] Live cast/rendered-image parity for both specs and Retail's fresh-login timing are unverified. Existing `godot/tests/spellcast_anim.gd` requires a live test server; no offline specialization capture path was found.
 
 ## Out of scope

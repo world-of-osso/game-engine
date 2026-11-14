@@ -650,9 +650,8 @@ fn frost_nova_aura_kits_sound_while_rooted_and_when_it_ends() {
     );
 }
 
-/// An area trigger holds the display kit for its whole lifetime and re-issues the burst:
-/// Consecration's ground art is 59234 (effect 34171, authored for an 8 yd radius) and Death
-/// and Decay's is 243682, not the cast kits the trigger used to replay.
+/// An area trigger holds the display kit for its whole lifetime and re-issues the burst; the
+/// ground model scale comes from its effect-name and attachment rows, not the trigger radius.
 #[test]
 fn area_triggers_hold_display_kits_and_replay_the_burst() {
     let consecration = catalog().area_trigger_kits(26573);
@@ -665,7 +664,6 @@ fn area_triggers_hold_display_kits_and_replay_the_burst() {
     assert_eq!(consecration[0].end, VisualEvent::DisplayEnd);
     let ground = &consecration[0].models[0];
     assert_eq!(ground.model_fdid, 1248077);
-    assert_eq!(ground.effect_radius, 8.0);
 
     let decay: Vec<u32> = catalog()
         .area_trigger_kits(43265)
@@ -674,4 +672,40 @@ fn area_triggers_hold_display_kits_and_replay_the_burst() {
         .collect();
     assert_eq!(decay.first(), Some(&243682), "held disc first: {decay:?}");
     assert!(decay.contains(&230208), "burst still replayed: {decay:?}");
+}
+
+#[test]
+fn area_trigger_ground_models_use_effect_name_scale_and_allowed_range() {
+    let catalog = catalog();
+    let consecration = catalog
+        .area_trigger_kits(26573)
+        .into_iter()
+        .find(|kit| kit.kit_id == 59234)
+        .expect("Consecration ground display kit");
+    let ground = consecration
+        .models
+        .first()
+        .expect("Consecration ground model");
+    assert_eq!(ground.model_fdid, 1248077);
+    assert_eq!(ground.scale, 1.0);
+    assert_eq!(ground.allowed_scale, Some((0.5, 1.5)));
+    let mut oversized = ground.clone();
+    oversized.scale = 2.0;
+    assert_eq!(oversized.scale_with_allowed_range(), 1.5);
+
+    let decay = catalog
+        .area_trigger_kits(43265)
+        .into_iter()
+        .find(|kit| kit.kit_id == 243682)
+        .expect("Death and Decay ground display kit");
+    let ground = decay.models.first().expect("Death and Decay ground model");
+    assert_eq!(ground.model_fdid, 1522961);
+    assert_eq!(ground.scale, 2.25);
+    assert_eq!(ground.allowed_scale, Some((1.5, 4.5)));
+    let mut undersized = ground.clone();
+    undersized.scale = 1.0;
+    assert_eq!(undersized.scale_with_allowed_range(), 1.5);
+    let mut oversized = ground.clone();
+    oversized.scale = 5.0;
+    assert_eq!(oversized.scale_with_allowed_range(), 4.5);
 }
