@@ -16,13 +16,14 @@ var viewport: SubViewport
 var camera: Camera3D
 var white_texture: ImageTexture
 var evidence := ""
+var failures: Array[String] = []
 
 func _initialize() -> void:
 	call_deferred("run_cases")
 
 func fail(message: String) -> void:
+	failures.append(message)
 	push_error(message)
-	quit(1)
 
 func make_viewport() -> void:
 	viewport = SubViewport.new()
@@ -54,6 +55,7 @@ func make_viewport() -> void:
 func run_cases() -> void:
 	if not ClassDB.class_exists("WowAssetLoader"):
 		fail("WowAssetLoader is not registered")
+		quit(1)
 		return
 	evidence = OS.get_environment("PROJECTED_GROUND_EVIDENCE")
 	if not evidence.is_empty():
@@ -61,12 +63,15 @@ func run_cases() -> void:
 	loader = ClassDB.instantiate("WowAssetLoader")
 	make_viewport()
 	for case in CASES:
-		if not await run_case(case):
-			return
+		await run_case(case)
 	viewport.free()
 	loader = null
-	print("ALL PROJECTED GROUND MASK CASES PASS")
-	quit(0)
+	if failures.is_empty():
+		print("ALL PROJECTED GROUND MASK CASES PASS")
+		quit(0)
+	else:
+		push_error("FAILED projected ground cases: %s" % ", ".join(failures))
+		quit(1)
 
 func run_case(case: Dictionary) -> bool:
 	var path := DATA + "models/%d.m2" % case.fdid
