@@ -85,6 +85,7 @@ fn apply_follower_background_layers(registry: &mut ui_toolkit::registry::FrameRe
     let layers = [
         ("LFDParentFrameInset", DrawLayer::Background),
         ("LFDParentFrameInsetBg", DrawLayer::Background),
+        ("LFDParentFrameTopTileStreaks", DrawLayer::Border),
         ("LFDQueueFrameBackground", DrawLayer::Border),
         ("LFDParentFrameRoleBackground", DrawLayer::Background),
     ];

@@ -1,5 +1,5 @@
 use game_engine_ui_model::follower_dungeons::{Action, GroupFinderPage, View, follower_screen};
-use game_engine_ui_model::game_tooltip::GameTooltip;
+use game_engine_ui_model::game_tooltip::{GameTooltip, OwnerSide, TooltipAnchor};
 use shared::protocol::*;
 use ui_toolkit::{
     atlas::{ActiveSkin, set_thread_skin},
@@ -108,7 +108,7 @@ fn follower_group_finder_role_templates_include_solo_leader_and_centered_backgro
 }
 
 #[test]
-fn follower_group_finder_role_hover_shows_checkbox_highlight_and_globalstring_until_leave() {
+fn follower_group_finder_role_hover_shows_role_title_wrapped_body_and_right_anchor() {
     let mut registry = render(
         View {
             visible: true,
@@ -116,18 +116,26 @@ fn follower_group_finder_role_hover_shows_checkbox_highlight_and_globalstring_un
         },
         ActiveSkin::Forever,
     );
-    for (role, description) in [
+    for (role, title, description) in [
         (
+            "Tank",
             "Tank",
             "Indicates that you are willing to protect allies from harm by ensuring that enemies are attacking you instead of them.",
         ),
         (
             "Healer",
+            "Healer",
             "Indicates that you are willing to heal your allies when they take damage.",
         ),
         (
             "DPS",
+            "Damage",
             "Indicates that you are willing to take on the role of dealing damage to enemies.",
+        ),
+        (
+            "Leader",
+            "Guide",
+            "Indicates that you are an experienced player and are comfortable instructing the group in how to overcome the encounters.",
         ),
     ] {
         let name = format!("LFDQueueFrameRoleButton{role}");
@@ -157,10 +165,30 @@ fn follower_group_finder_role_hover_shows_checkbox_highlight_and_globalstring_un
         assert_eq!(highlight.blend_mode, BlendMode::Additive);
         assert_eq!(highlight.size, Some([21.0, 20.3]));
         assert_eq!(highlight.offset, [-17.0, 16.65]);
+
+        let tooltip = hovered_tooltip(&registry, id).expect("hovered role tooltip");
+        assert_eq!(tooltip.content.title, title);
         assert_eq!(
-            hovered_tooltip(&registry, id).unwrap().content.title,
+            tooltip
+                .content
+                .lines
+                .iter()
+                .map(|line| line.left_text.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
             description
         );
+        assert!(
+            tooltip.content.lines.len() > 1,
+            "description wraps to lines"
+        );
+        assert!(matches!(
+            tooltip.anchor,
+            TooltipAnchor::OwnerOffset {
+                side: OwnerSide::Right,
+                ..
+            }
+        ));
 
         let Some(WidgetData::Button(button)) = registry
             .get_mut(id)
@@ -172,6 +200,40 @@ fn follower_group_finder_role_hover_shows_checkbox_highlight_and_globalstring_un
         assert!(button.highlight_region().is_none());
         assert!(hovered_tooltip(&registry, id).is_none());
     }
+
+    let mut disabled_registry = render(
+        View {
+            visible: true,
+            pending: true,
+            ..Default::default()
+        },
+        ActiveSkin::Forever,
+    );
+    let guide_name = "LFDQueueFrameRoleButtonLeader";
+    let guide_id = disabled_registry.get_by_name(guide_name).unwrap();
+    assert_eq!(
+        button(&disabled_registry, guide_name).0,
+        ButtonState::Disabled
+    );
+    let Some(WidgetData::Button(button)) = disabled_registry
+        .get_mut(guide_id)
+        .and_then(|frame| frame.widget_data.as_mut())
+    else {
+        panic!("guide is not a button")
+    };
+    button.hovered = true;
+    let tooltip = hovered_tooltip(&disabled_registry, guide_id).expect("disabled guide tooltip");
+    // Shared disabled tooltips (SharedTooltipTemplates.lua:133-137) show only the red
+    // disabled text; Retail LFGRole's description-plus-reason form is a recorded gap.
+    assert_eq!(tooltip.content.title, "Guide");
+    assert!(tooltip.content.lines.is_empty());
+    assert!(matches!(
+        tooltip.anchor,
+        TooltipAnchor::OwnerOffset {
+            side: OwnerSide::Right,
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -262,6 +324,198 @@ fn follower_group_finder_preserves_native_paper_and_disabled_category_art_in_bot
                 assert_eq!(texture.desaturated, index != 1);
             }
         }
+    }
+}
+
+#[test]
+fn follower_group_finder_list_uses_retail_background_and_checkbox_art() {
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        let mut view = View {
+            visible: true,
+            ..Default::default()
+        };
+        view.receive_catalog(catalog());
+        view.selected = Some(2436);
+        let mut registry = render(view, skin);
+
+        let parent_id = registry
+            .get_by_name("LFDParentFrame")
+            .expect("Retail LFD parent frame");
+        let streak_id = registry
+            .get_by_name("LFDParentFrameTopTileStreaks")
+            .expect("Retail top tile streaks");
+        let streak = registry.get(streak_id).unwrap();
+        assert_eq!(streak.parent_id, Some(parent_id));
+        assert!(streak.visible);
+        assert_eq!(
+            (
+                streak.position.left,
+                streak.position.top,
+                streak.width.value(),
+                streak.height.value(),
+            ),
+            (Val::Px(0.0), Val::Px(-21.0), 336.0, 43.0)
+        );
+        assert_eq!(streak.draw_layer, ui_toolkit::strata::DrawLayer::Border);
+        let Some(WidgetData::Texture(streak_texture)) = &streak.widget_data else {
+            panic!("top tile streak texture")
+        };
+        assert!(streak_texture.horiz_tile);
+        assert!(matches!(
+            streak_texture.source,
+            TextureSource::FileDataId(_)
+        ));
+        if skin == ActiveSkin::Forever {
+            assert_eq!(streak_texture.source, TextureSource::FileDataId(1_723_833));
+        }
+
+        let queue_id = registry.get_by_name("LFDQueueFrame").expect("queue frame");
+        let paper_id = registry
+            .get_by_name("LFDQueueFrameBackground")
+            .expect("Retail queue paper");
+        let paper = registry.get(paper_id).unwrap();
+        assert_eq!(paper.parent_id, Some(queue_id));
+        assert_eq!(
+            (
+                paper.position.left,
+                paper.position.top,
+                paper.width.value(),
+                paper.height.value(),
+            ),
+            (Val::Px(6.0), Val::Px(146.0), 512.0, 256.0)
+        );
+        assert_eq!(paper.draw_layer, ui_toolkit::strata::DrawLayer::Border);
+        let Some(WidgetData::Texture(paper_texture)) = &paper.widget_data else {
+            panic!("queue paper texture")
+        };
+        assert_eq!(paper_texture.source, TextureSource::FileDataId(337_492));
+
+        let inset_id = registry
+            .get_by_name("LFDParentFrameInset")
+            .expect("Retail inset frame");
+        let inset_bg = registry
+            .get(registry.get_by_name("LFDParentFrameInsetBg").unwrap())
+            .unwrap();
+        assert_eq!(inset_bg.parent_id, Some(inset_id));
+        assert_eq!(
+            inset_bg.draw_layer,
+            ui_toolkit::strata::DrawLayer::Background
+        );
+        let Some(WidgetData::Texture(inset_texture)) = &inset_bg.widget_data else {
+            panic!("inset background texture")
+        };
+        assert_eq!(inset_texture.source, TextureSource::FileDataId(374_154));
+        assert!(inset_texture.horiz_tile && inset_texture.vert_tile);
+
+        let checkbox_id = registry
+            .get_by_name("LFDQueueFrameFollowerDungeon2436CheckBox")
+            .expect("dungeon checkbox art");
+        let checkbox = registry.get(checkbox_id).unwrap();
+        assert_eq!(
+            (
+                checkbox.position.left,
+                checkbox.position.top,
+                checkbox.width.value(),
+                checkbox.height.value(),
+            ),
+            (Val::Px(21.0), Val::Px(0.0), 20.0, 20.0)
+        );
+        let Some(WidgetData::Button(checkbox_data)) = &checkbox.widget_data else {
+            panic!("dungeon checkbox control")
+        };
+        assert!(checkbox_data.checked);
+        assert_eq!(
+            checkbox_data.checked_region().unwrap().source,
+            TextureSource::FileDataId(130_751)
+        );
+        let mut pushed_checkbox = checkbox_data.clone();
+        pushed_checkbox.state = ButtonState::Pushed;
+        assert_eq!(
+            pushed_checkbox.base_texture().unwrap().source,
+            TextureSource::FileDataId(130_752)
+        );
+        assert_eq!(
+            checkbox_data.normal_texture.as_ref().unwrap().source,
+            TextureSource::FileDataId(130_755)
+        );
+        assert_eq!(
+            checkbox_data.pushed_texture.as_ref().unwrap().source,
+            TextureSource::FileDataId(130_752)
+        );
+        let highlight = checkbox_data.highlight_texture.as_ref().unwrap();
+        assert_eq!(highlight.source, TextureSource::FileDataId(130_753));
+        assert_eq!(highlight.blend_mode, BlendMode::Additive);
+        assert_eq!(
+            checkbox_data.checked_texture.as_ref().unwrap().source,
+            TextureSource::FileDataId(130_751)
+        );
+        assert_eq!(
+            checkbox_data
+                .disabled_checked_texture
+                .as_ref()
+                .unwrap()
+                .source,
+            TextureSource::FileDataId(130_750)
+        );
+        assert_eq!(
+            button(&registry, "LFDQueueFrameFollowerDungeon2436CheckBox")
+                .1
+                .as_deref(),
+            Some("follower:select:2436")
+        );
+        let Some(WidgetData::Button(checkbox)) = registry
+            .get_mut(checkbox_id)
+            .and_then(|frame| frame.widget_data.as_mut())
+        else {
+            panic!("dungeon checkbox control")
+        };
+        checkbox.hovered = true;
+        let Some(WidgetData::Button(checkbox)) = &registry.get(checkbox_id).unwrap().widget_data
+        else {
+            panic!("dungeon checkbox control")
+        };
+        let hover = checkbox.highlight_region().expect("checkbox hover art");
+        assert_eq!(hover.source, TextureSource::FileDataId(130_753));
+        assert_eq!(hover.blend_mode, BlendMode::Additive);
+
+        let mut unchecked_view = View {
+            visible: true,
+            ..Default::default()
+        };
+        unchecked_view.receive_catalog(catalog());
+        let unchecked = render(unchecked_view, skin);
+        let unchecked_id = unchecked
+            .get_by_name("LFDQueueFrameFollowerDungeon2436CheckBox")
+            .unwrap();
+        let Some(WidgetData::Button(unchecked_checkbox)) =
+            &unchecked.get(unchecked_id).unwrap().widget_data
+        else {
+            panic!("unchecked dungeon checkbox")
+        };
+        assert!(!unchecked_checkbox.checked);
+        assert!(unchecked_checkbox.checked_region().is_none());
+
+        let mut pending_view = View {
+            visible: true,
+            ..Default::default()
+        };
+        pending_view.receive_catalog(catalog());
+        pending_view.selected = Some(2436);
+        pending_view.pending = true;
+        let pending = render(pending_view, skin);
+        let pending_id = pending
+            .get_by_name("LFDQueueFrameFollowerDungeon2436CheckBox")
+            .unwrap();
+        let Some(WidgetData::Button(pending_checkbox)) =
+            &pending.get(pending_id).unwrap().widget_data
+        else {
+            panic!("disabled dungeon checkbox")
+        };
+        assert_eq!(pending_checkbox.state, ButtonState::Disabled);
+        assert_eq!(
+            pending_checkbox.checked_region().unwrap().source,
+            TextureSource::FileDataId(130_750)
+        );
     }
 }
 
