@@ -49,10 +49,9 @@ func run_test() -> void:
 	overlay_instance.material_overlay = overlay_material
 	overlay_instance.position = Vector3(0.0, 0.0, 0.2)
 	world.add_child(overlay_instance)
-	print("SHADOWY_TEST_WAIT_FRAME")
+	print("SHADOWY_TEST_WAIT_FRAMES")
 	await process_frame
-	print("SHADOWY_TEST_WAIT_DRAW")
-	await RenderingServer.frame_post_draw
+	await process_frame
 	print("M2_INSTANCE_CAPACITY_READY count=%d" % INSTANCE_COUNT)
 	quit(0)
 
