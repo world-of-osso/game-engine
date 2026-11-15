@@ -200,22 +200,25 @@ Pinned69933 `SpellCastingRequirements` FDID1002166/layout02074290 exports signed
 - `docs/casc-db2-keys.md` — difference between WoWDBDefs schema metadata and TACT key sources for encrypted DB2 extraction
 - `docs/skybox-authored-lookup.md` — current `Light.csv -> LightParams -> LightSkybox -> FileDataID -> .m2` lookup chain and fallback behavior
 
-## WoW Forever profession atlas correction — 2026-11-15
+## WoW Forever atlas data — verified 2026-11-15
 
 VERIFIED (local `.build.info`): the active `wowf` product build is `1.60.1.70938`, build key
-`3627b099867bfde3e37a17cf44f69cdc`. The client reads the pinned atlas tables under
-`data/db2/1.60.1.69913/`, while BLP FDID 8164391 was added from the newer product build.
+`3627b099867bfde3e37a17cf44f69cdc`. `scripts/import_forever_atlas.py` extracts
+`UiTextureAtlas` FDID 897470, `UiTextureAtlasElement` FDID 1989276 and
+`UiTextureAtlasMember` FDID 897532 from local CASC only, checks their WDC5 layout hashes,
+then writes `data/db2/1.60.1.70938/` and refreshes the set-1 (`c60`) textures. The client and
+player bundle use this versioned directory; the importer fails if the installed `wowf` build
+is different.
 
 VERIFIED (local CASC DB2 row 39296 and local BLP 8164391): atlas 4058 and the BLP are both
-512×128, but the active `wowf` `profession-ring-frame-c60` row is `[94,158) × [51,115)`.
-The pinned CSV row was `[119,183) × [51,115)` for the same member. The BLP bytes match the
-active local `wowf` CASC extraction (SHA-256
-`b324127e4f28c2eb5adea76c5afed29d3677baccae49c3eb1b920cedb54630bc`), so the defect is stale
-member data, not a wrong FDID, file version or sheet-size mismatch.
+512×128, but `profession-ring-frame-c60` uses `[94,158) × [51,115)` in the active product.
+The previous 1.60.1.69913 CSV gave `[119,183) × [51,115)` for that same member. The BLP bytes
+match the active local `wowf` CASC extraction (SHA-256
+`b324127e4f28c2eb5adea76c5afed29d3677baccae49c3eb1b920cedb54630bc`), so the defect was stale
+atlas rows, not a wrong FDID, file version or sheet-size mismatch. The core regression
+`forever_profession_atlas_members_fit_the_real_blp` checks every member bound against decoded
+BLP dimensions and verifies the crop selected by the runtime atlas lookup.
 
-The data fix replaces all `UiTextureAtlasMember` rows for atlas 4058 in
-`data/db2/1.60.1.69913/UiTextureAtlasMember.csv` with the corresponding rows from local CASC
-`wowf` build `1.60.1.70938` (FDID 897532). The runtime lookup remains unchanged. The core
-regression `forever_profession_atlas_members_fit_the_real_blp` decodes FDID 8164391, checks
-all member bounds against its real dimensions, and verifies the crop selected by atlas lookup.
-The candidate data file is not committed; the lead applies it to canonical `data/`.
+Historical note: VERIFIED (2026-10-03 local-install check) the installed `wow_classic_beta`
+build 1.60.1.70205 lacked a local root. The earlier 1.60.1.69913 exports were retained for
+that state; they are not the current atlas source.

@@ -9,9 +9,8 @@ use crate::csv_util::{header_index, parse_csv_line as parse_csv_fields};
 /// Build whose UI atlas and texture kit tables live under `data/db2/`.
 const UI_DB2_DIR: &str = "db2/active";
 
-/// WoW Forever build whose UI atlas tables live under `data/db2/` (Wago DB2CSV exports; see
-/// `scripts/import_forever_atlas.py`).
-const FOREVER_UI_DB2_DIR: &str = "db2/1.60.1.69913";
+/// WoW Forever build whose local-CASC UI atlas exports live under `data/db2/`.
+const FOREVER_UI_DB2_DIR: &str = "db2/1.60.1.70938";
 
 /// Forever's `UiTextureAtlas.UiTextureAtlasSetID` of its `c60` re-skins of Retail atlas names.
 const FOREVER_ATLAS_SET: &str = "1";
