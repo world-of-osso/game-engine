@@ -30,8 +30,20 @@ pub struct DeathFlow {
     active: Option<&'static str>,
     pending: bool,
     healer_requested: bool,
+    /// The game mode's DEATH dialog text in place of the graveyard one.
+    release_text: Option<String>,
+    release_text_changed: bool,
 }
 impl DeathFlow {
+    /// A game mode that releases elsewhere than to a graveyard names the place, as Retail's
+    /// DEATH dialog swaps its text in `OnShow` (Mainline/GameDialogDefs.lua:195-199).
+    pub fn set_release_text(&mut self, text: Option<String>) {
+        if self.release_text != text {
+            self.release_text = text;
+            self.release_text_changed = true;
+        }
+    }
+
     /// Error-only replies retain the last snapshot and unlock retry.
     pub fn receive(&mut self, update: DeathStateUpdate) -> Option<String> {
         if let Some(snapshot) = update.snapshot {
@@ -144,17 +156,25 @@ impl DeathFlow {
             popups.hide(stale);
         }
         let Some(key) = key else { return };
+        let release_text = self.release_text.clone().filter(|_| key == DEATH_POPUP);
         if self.pending {
             popups.hide(key);
         } else if !popups.contains(key) {
-            let spec = self
+            let mut spec = self
                 .offer
                 .as_ref()
                 .filter(|_| key == RESURRECT_POPUP)
                 .map(resurrection_popup)
                 .unwrap_or_else(|| popup_spec(key, level));
+            if let Some(text) = release_text {
+                spec.text = text;
+            }
             popups.push(spec);
+        } else if key == DEATH_POPUP && self.release_text_changed {
+            let text = release_text.unwrap_or_else(|| popup_spec(key, level).text);
+            popups.set_text(key, text);
         }
+        self.release_text_changed = false;
     }
 
     pub fn popup_results(&mut self, results: &[PopupResult]) -> Option<DeathRequest> {
@@ -272,6 +292,17 @@ fn popup_spec(key: &str, level: u8) -> PopupSpec {
         cancel_label: cancel.map(str::to_owned),
         timeout: None,
         confirm_text: None,
+    }
+}
+
+/// A survivor's DEATH dialog text: Retail `DEATH_RELEASE_NOTIMER` ("You have died. Release
+/// to the nearest graveyard?", GlobalStrings 16261) naming the bed or start point it
+/// releases to instead of a graveyard.
+pub fn survival_release_text(place: &shared::protocol::SurvivalReleasePlace) -> String {
+    use shared::protocol::SurvivalReleasePlace;
+    match place {
+        SurvivalReleasePlace::Bed => "You have died. Release to your bed?".into(),
+        SurvivalReleasePlace::StartPoint { name } => format!("You have died. Release to {name}?"),
     }
 }
 
@@ -443,6 +474,42 @@ mod tests {
             assert!(!stack.is_open(), "wait for authoritative reply");
         }
     }
+    #[test]
+    fn deathstate_survivor_release_names_its_place_both_skins() {
+        use shared::protocol::SurvivalReleasePlace;
+        for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+            let mut flow = DeathFlow::default();
+            let mut stack = PopupStack::default();
+            flow.receive(update(DeathStateSnapshot::Dead));
+            flow.sync_popups(&mut stack, Some(&at(12.0)), 60);
+            // The place arrives after the death: the open dialog takes it.
+            let goldshire = SurvivalReleasePlace::StartPoint {
+                name: "Goldshire".into(),
+            };
+            flow.set_release_text(Some(survival_release_text(&goldshire)));
+            flow.sync_popups(&mut stack, Some(&at(12.0)), 60);
+            let results = draw_and_accept(
+                &mut stack,
+                skin,
+                "You have died. Release to Goldshire?",
+                "Release Spirit",
+            );
+            assert_eq!(flow.popup_results(&results), Some(DeathRequest::Release));
+
+            let mut flow = DeathFlow::default();
+            let mut stack = PopupStack::default();
+            flow.set_release_text(Some(survival_release_text(&SurvivalReleasePlace::Bed)));
+            flow.receive(update(DeathStateSnapshot::Dead));
+            flow.sync_popups(&mut stack, Some(&at(12.0)), 60);
+            draw_and_accept(
+                &mut stack,
+                skin,
+                "You have died. Release to your bed?",
+                "Release Spirit",
+            );
+        }
+    }
+
     #[test]
     fn deathstate_ghost_corpse_range_recovery_both_skins() {
         for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {

@@ -53,6 +53,11 @@ fn real_secs(game_minutes: u32, game_minute_secs: f32) -> f32 {
     game_minutes as f32 * game_minute_secs
 }
 
+/// Infections and the illness are `Disease` debuffs, injuries untyped (`None`). DebuffFrame
+/// shows dispel types by default (edit-mode `ShowDispelType` 1,
+/// Mainline/EditModePresetLayouts.lua:441; BuffFrame.lua:1075), so a Disease button wears
+/// `ui-debuff-border-disease-icon` (AuraUtil.lua:7, 20-23): the border with the orange
+/// skull badge at its top right; an untyped one `ui-debuff-border-default-noicon`.
 fn icon(
     fdid: u32,
     dispel: DebuffType,
@@ -304,8 +309,8 @@ impl SurvivalConditions {
 pub fn triage_line(triage: &SurvivalTriage, game_minute_secs: f32) -> String {
     let conditions = SurvivalConditions::from_health(&SurvivalHealth {
         state: triage.state.clone(),
-        treating: None,
         game_minute_secs,
+        ..SurvivalHealth::default()
     });
     if conditions.icons.is_empty() {
         return format!("Triage: {} has no injuries.", triage.name);

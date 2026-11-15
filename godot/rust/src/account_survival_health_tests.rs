@@ -17,8 +17,9 @@ fn survival_health_messages_reach_the_host() {
             fever_c: 1.5,
             ..Default::default()
         },
-        treating: None,
         game_minute_secs: 5.0,
+        release_to: Some(shared::protocol::SurvivalReleasePlace::Bed),
+        ..Default::default()
     };
     let events = dispatch(&mut account, ProtocolMessage::for_tests(health.clone()));
     assert!(

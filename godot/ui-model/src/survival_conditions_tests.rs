@@ -12,8 +12,8 @@ use super::*;
 fn health(state: SurvivalHealthState) -> SurvivalHealth {
     SurvivalHealth {
         state,
-        treating: None,
         game_minute_secs: 5.0,
+        ..SurvivalHealth::default()
     }
 }
 

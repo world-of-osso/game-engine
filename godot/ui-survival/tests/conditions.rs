@@ -40,6 +40,7 @@ fn health() -> SurvivalHealth {
         },
         treating: None,
         game_minute_secs: 5.0,
+        release_to: None,
     }
 }
 

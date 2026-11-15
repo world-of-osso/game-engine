@@ -180,6 +180,7 @@ pub mod damage_meter_data;
 pub mod survival_conditions;
 pub mod survival_needs_hud;
 pub mod survival_stashes;
+pub mod survival_treatment;
 
 #[path = "ui/screens/mirror_timer_component.rs"]
 pub mod mirror_timer_component;

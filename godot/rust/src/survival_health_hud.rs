@@ -1,12 +1,17 @@
 //! Survival health host (game-server docs/specs/survival-mode.md sections 7, 19): the
 //! server's `SurvivalHealth` drives the conditions row over the needs HUD, a Medic's
 //! `SurvivalTriage` becomes a system chat line, and `SurvivalCorpseStashes` keeps the
-//! group's corpse stashes. The row changes only when what it shows changes.
+//! group's corpse stashes. The row changes only when what it shows changes. A treatment
+//! in progress runs on the player cast bar; a dead survivor's DEATH dialog names where
+//! releasing takes it.
 
 use game_engine_session::SessionScreen;
+use game_engine_ui_model::death_flow::survival_release_text;
+use game_engine_ui_model::item_catalog::item_catalog_entry;
 use game_engine_ui_model::popup::PopupResult;
 use game_engine_ui_model::survival_conditions::{SurvivalConditions, triage_line};
 use game_engine_ui_model::survival_stashes::StashFlow;
+use game_engine_ui_model::survival_treatment::TreatmentCast;
 use godot::prelude::*;
 use shared::protocol::{SurvivalCorpseStashes, SurvivalHealth, SurvivalTriage};
 
@@ -21,6 +26,8 @@ pub(crate) struct SurvivalHealthHud {
     shown: Option<SurvivalConditions>,
     pub(crate) stashes: SurvivalCorpseStashes,
     stash_flow: StashFlow,
+    /// The treatment in progress, for the player cast bar.
+    pub(crate) treatment: TreatmentCast,
 }
 
 impl SurvivalHealthHud {
@@ -33,6 +40,13 @@ impl SurvivalHealthHud {
 
 impl crate::GameClient {
     pub(crate) fn receive_survival_health(&mut self, health: SurvivalHealth) {
+        let release = health.release_to.as_ref().map(survival_release_text);
+        self.death_flow.set_release_text(release);
+        self.survival_health
+            .treatment
+            .receive(health.treating.as_ref(), |item| {
+                item_catalog_entry(item).map_or_else(String::new, |entry| entry.name.clone())
+            });
         self.survival_health.health = Some(health);
     }
 
@@ -77,6 +91,8 @@ impl crate::GameClient {
         if !in_world && self.survival_health.health.is_some() {
             self.survival_health.health = None;
             self.survival_health.stashes = SurvivalCorpseStashes::default();
+            self.survival_health.treatment = TreatmentCast::default();
+            self.death_flow.set_release_text(None);
         }
         let Some(health) = self.survival_health.health.as_ref() else {
             if let Some(ui) = self.survival_health.ui.take() {

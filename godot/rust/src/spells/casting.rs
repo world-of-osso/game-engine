@@ -6,6 +6,7 @@ use crate::{GameClient, ui::RegistryUi};
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::cast_failed_text::cast_failed_text;
 use game_engine_ui_model::casting_bar_frame_component::CastingBarState;
+use game_engine_ui_model::survival_treatment::TreatmentCast;
 use godot::prelude::*;
 use shared::casting::CastState;
 use shared::components::PowerType;
@@ -190,11 +191,31 @@ impl GameClient {
             return Ok(());
         }
         let units = [self.world.local_player_id(), self.targeting_target()];
+        let player = units[0];
+        let treatment = &mut self.survival_health.treatment;
+        treatment.advance(delta);
+        // An ended treatment finishes or interrupts its bar before a next one starts.
+        if let Some(player) = player {
+            for (cast_id, interrupted) in treatment.take_ended() {
+                if interrupted {
+                    let reason = shared::spell_data::CastFailReason::Interrupted;
+                    self.cast_bars.spell_failure(player, cast_id, reason, None);
+                } else {
+                    self.cast_bars.spell_go(player, cast_id);
+                }
+            }
+        }
         for id in units.into_iter().flatten() {
             let cast = self
                 .replica
                 .unit(id)
-                .and_then(|unit| unit.get::<CastState>());
+                .and_then(|unit| unit.get::<CastState>())
+                // A survivor's treatment runs on its own cast bar.
+                .or_else(|| {
+                    (Some(id) == player)
+                        .then(|| self.survival_health.treatment.cast())
+                        .flatten()
+                });
             self.cast_bars.observe(id, cast);
         }
         self.cast_bars
@@ -209,7 +230,12 @@ impl GameClient {
             .spells
             .catalog()
             .and_then(|catalog| catalog.get(spell))
-            .map(|spell| spell.icon_fdid);
+            .map(|spell| spell.icon_fdid)
+            .or_else(|| {
+                // A treatment shows its item's icon.
+                let item = TreatmentCast::item_of(spell)?;
+                game_engine_ui_model::item_catalog::item_catalog()?.icon_fdid(item)
+            });
         let icon = art.map(|fdid| self.drawable_fdid(fdid));
         Some(casting_bar_state(self.cast_bars.get(unit)?, icon))
     }
