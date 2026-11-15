@@ -292,25 +292,8 @@ impl GameClient {
     /// Per frame: advance the line, close it on its button or a right click, and draw the
     /// frame and its speaker while it plays.
     pub(crate) fn update_talking_head(&mut self, delta: f32) -> Result<(), FrameError> {
-        let screen = self.account.session.screen;
-        let stage = stage(screen, self.talking_head.in_world);
-        self.talking_head.in_world =
-            matches!(screen, SessionScreen::InWorld | SessionScreen::Loading);
-        if stage == Stage::Clear {
-            self.clear_talking_head();
-        }
-        let playing = stage == Stage::Play;
-        if playing {
-            self.talking_head.head.advance(delta);
-            self.receive_talking_head_clicks()?;
-        }
-        let extra_action_bars = self.client_options.hud.extra_action_bars;
-        let mut view = if playing {
-            self.talking_head.head.view(extra_action_bars)
-        } else {
-            TalkingHead::default().view(extra_action_bars)
-        };
-        view.docked_below = self.survival_needs_dock();
+        let playing = self.follow_talking_head_stage(delta)?;
+        let view = self.talking_head_view(playing);
         if view.shown && self.talking_head.ui.is_none() {
             self.attach_talking_head(view.clone())?;
         }
@@ -319,26 +302,65 @@ impl GameClient {
         };
         let shown = view.shown;
         ui.bind_mut().set_state(view)?;
-        let line = self
-            .talking_head
-            .head
+        self.sync_talking_head_speaker(&ui, playing, shown)?;
+        if playing && !shown {
+            self.talking_head.horde = None;
+        }
+        Ok(())
+    }
+
+    /// Follow the session screen: true while the line plays (advancing, taking clicks).
+    fn follow_talking_head_stage(&mut self, delta: f32) -> Result<bool, FrameError> {
+        let screen = self.account.session.screen;
+        let stage = stage(screen, self.talking_head.in_world);
+        self.talking_head.in_world =
+            matches!(screen, SessionScreen::InWorld | SessionScreen::Loading);
+        match stage {
+            Stage::Play => {
+                self.talking_head.head.advance(delta);
+                self.receive_talking_head_clicks()?;
+            }
+            Stage::Hold => {}
+            Stage::Clear => self.clear_talking_head(),
+        }
+        Ok(stage == Stage::Play)
+    }
+
+    /// The frame as drawn: hidden while its line waits for the world.
+    fn talking_head_view(&self, playing: bool) -> TalkingHeadView {
+        let extra_action_bars = self.client_options.hud.extra_action_bars;
+        let mut view = if playing {
+            self.talking_head.head.view(extra_action_bars)
+        } else {
+            TalkingHead::default().view(extra_action_bars)
+        };
+        view.docked_below = self.survival_needs_dock();
+        view
+    }
+
+    /// The speaker's model in the shown frame; its scene stops rendering once it hides.
+    fn sync_talking_head_speaker(
+        &mut self,
+        ui: &Gd<RegistryUi>,
+        playing: bool,
+        shown: bool,
+    ) -> Result<(), FrameError> {
+        let head = &self.talking_head.head;
+        let line = head
             .line()
             .filter(|_| playing)
-            .map(|line| (line.display_id, self.talking_head.head.is_closing()));
+            .map(|line| (line.display_id, head.is_closing()));
         let host = ui.bind().frame_control(MODEL_FRAME);
-        let hud = &mut self.talking_head;
+        let speaker = &mut self.talking_head.speaker;
         match (line, host) {
             (Some((display, closing)), Some(host)) => {
-                hud.speaker.set_rendering(true);
-                hud.speaker
+                speaker.set_rendering(true);
+                speaker
                     .sync(&mut self.world, host, display, closing)
                     .map_err(FrameError::from)?;
             }
-            _ if !shown => hud.speaker.set_rendering(false),
+            _ if !shown => speaker.set_rendering(false),
             _ => {}
-        }
-        if playing && !shown {
-            hud.horde = None;
         }
         Ok(())
     }
