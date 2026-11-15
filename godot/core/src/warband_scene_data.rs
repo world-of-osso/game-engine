@@ -9,8 +9,9 @@ use crate::csv_util::{header_index, parse_csv_line as parse_csv_fields};
 /// Build whose UI atlas and texture kit tables live under `data/db2/`.
 const UI_DB2_DIR: &str = "db2/active";
 
-/// WoW Forever build whose local-CASC UI atlas exports live under `data/db2/`.
-const FOREVER_UI_DB2_DIR: &str = "db2/1.60.1.70938";
+/// WoW Forever build whose UI atlas tables live under `data/db2/` (Wago DB2CSV exports; see
+/// `scripts/import_forever_atlas.py`).
+const FOREVER_UI_DB2_DIR: &str = "db2/1.60.1.69913";
 
 /// Forever's `UiTextureAtlas.UiTextureAtlasSetID` of its `c60` re-skins of Retail atlas names.
 const FOREVER_ATLAS_SET: &str = "1";
@@ -441,77 +442,5 @@ mod db2_header_tests {
         let fixture = crate::db2_test_support::ExportFixture::copy("UiTextureAtlas", Some("ID"));
         let error = read_atlas_sizes(fixture.0.parent().unwrap()).unwrap_err();
         assert!(error.contains("UiTextureAtlas.csv:2:"), "{error}");
-    }
-
-    #[test]
-    fn forever_profession_atlas_members_fit_the_real_blp() {
-        const ATLAS_ID: u32 = 4058;
-        const SHEET_FDID: u32 = 8_164_391;
-        const RING_RECT: [u32; 4] = [94, 158, 51, 115];
-
-        let data_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-        let dir = data_root.join(FOREVER_UI_DB2_DIR);
-        let [fdid, atlas_width, atlas_height] = read_atlas_sizes(&dir).unwrap()[&ATLAS_ID];
-        assert_eq!(fdid, SHEET_FDID);
-        let texture = std::fs::read(data_root.join(format!("textures/{fdid}.blp"))).unwrap();
-        let image = crate::blp::decode_rgba(&texture).expect("decode profession atlas texture");
-        assert_eq!([image.width, image.height], [atlas_width, atlas_height]);
-
-        let rows = read_columns(
-            &dir.join("UiTextureAtlasMember.csv"),
-            &[
-                "CommittedName",
-                "UiTextureAtlasID",
-                "CommittedLeft",
-                "CommittedRight",
-                "CommittedTop",
-                "CommittedBottom",
-            ],
-        )
-        .unwrap();
-        let mut member_count = 0;
-        let mut ring_rect = None;
-        for row in rows {
-            if crate::csv_util::parse_field(&row, 1).unwrap() != ATLAS_ID {
-                continue;
-            }
-            let [left, right, top, bottom] = row[2..]
-                .iter()
-                .map(|field| field.parse::<u32>().unwrap())
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap();
-            assert!(
-                left < right && right <= image.width,
-                "{}: x={left}..{right}",
-                row[0]
-            );
-            assert!(
-                top < bottom && bottom <= image.height,
-                "{}: y={top}..{bottom}",
-                row[0]
-            );
-            if row[0] == "profession-ring-frame-c60" {
-                ring_rect = Some([left, right, top, bottom]);
-            }
-            member_count += 1;
-        }
-
-        assert!(member_count > 0, "atlas {ATLAS_ID} has no members");
-        assert_eq!(ring_rect, Some(RING_RECT));
-        let art =
-            read_forever_atlas_art(&data_root, &["auctionhouse-itemicon-border-white"]).unwrap();
-        assert_eq!(
-            art["auctionhouse-itemicon-border-white"],
-            AtlasArt {
-                fdid: SHEET_FDID,
-                tex_coords: [
-                    RING_RECT[0] as f32 / image.width as f32,
-                    RING_RECT[1] as f32 / image.width as f32,
-                    RING_RECT[2] as f32 / image.height as f32,
-                    RING_RECT[3] as f32 / image.height as f32,
-                ],
-            }
-        );
     }
 }

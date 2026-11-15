@@ -502,7 +502,7 @@ fn forever_mana_uses_the_player_fill_named_by_the_camelot_override() {
 fn source_row(file: &str, column: &str, value: &str) -> std::collections::HashMap<String, String> {
     use game_engine_ui_model::csv_util::parse_csv_records;
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../data/db2/1.60.1.70938")
+        .join("../../data/db2/1.60.1.69913")
         .join(file);
     let records = parse_csv_records(&std::fs::read_to_string(path).unwrap());
     let headers = &records[0];

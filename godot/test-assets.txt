@@ -447,10 +447,9 @@ db2/active/UiTextureAtlasElement.csv
 db2/active/UiTextureAtlas.csv
 db2/active/UiTextureAtlasMember.csv
 db2/active/receipt.json
-db2/1.60.1.70938/UiTextureAtlas.csv
-db2/1.60.1.70938/UiTextureAtlasElement.csv
-db2/1.60.1.70938/UiTextureAtlasMember.csv
-textures/8164391.blp
+db2/1.60.1.69913/UiTextureAtlas.csv
+db2/1.60.1.69913/UiTextureAtlasElement.csv
+db2/1.60.1.69913/UiTextureAtlasMember.csv
 textures/8036204.blp
 textures/7948328.blp
 textures/8026705.blp

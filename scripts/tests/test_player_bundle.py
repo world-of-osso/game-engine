@@ -91,7 +91,7 @@ def write_empty_ui_db2(data):
     directory.mkdir(parents=True, exist_ok=True)
     for name, content in tables.items():
         (directory / f'{name}.csv').write_text(content)
-    forever_atlas = data / 'db2/1.60.1.70938'
+    forever_atlas = data / 'db2/1.60.1.69913'
     forever_atlas.mkdir(parents=True, exist_ok=True)
     (forever_atlas / 'UiTextureAtlasMember.csv').write_text('ID,UiTextureAtlasID\n')
     (forever_atlas / 'UiTextureAtlas.csv').write_text(
@@ -299,8 +299,8 @@ class PlayerBundleTest(unittest.TestCase):
                             'WorldMapOverlayTile',
                             'UiTextureAtlasMember', 'UiTextureAtlas',
                         )},
-                        'db2/1.60.1.70938/UiTextureAtlasMember.csv',
-                        'db2/1.60.1.70938/UiTextureAtlas.csv',
+                        'db2/1.60.1.69913/UiTextureAtlasMember.csv',
+                        'db2/1.60.1.69913/UiTextureAtlas.csv',
                         'forever-1.60.1.70205/models/a.m2',
                         'gametables/classes.txt',
                         'products/wow/dcfc90fffd79ba00406ae46f5f657592/models/1011653.m2',
@@ -325,7 +325,7 @@ class PlayerBundleTest(unittest.TestCase):
                 (data / name).mkdir(parents=True)
             write_empty_ui_db2(data)
             write_housing_catalog(data, (2735, 2736))
-            forever_tables = data / 'db2/1.60.1.70938'
+            forever_tables = data / 'db2/1.60.1.69913'
             (forever_tables / 'UiTextureAtlasMember.csv').write_text(
                 'ID,UiTextureAtlasID\n1,4100\n2,4101\n3,4102\n4,4103\n'
             )

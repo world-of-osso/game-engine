@@ -25,8 +25,8 @@ fn trading_post_reads_scene_flags_from_active_snapshot_without_historical_direct
     .unwrap();
     std::os::unix::fs::symlink("installed-next", root.join("db2/active")).unwrap();
     std::os::unix::fs::symlink(
-        source.join("db2/1.60.1.70938"),
-        root.join("db2/1.60.1.70938"),
+        source.join("db2/1.60.1.69913"),
+        root.join("db2/1.60.1.69913"),
     )
     .unwrap();
     game_engine_ui_model::paths::set_data_root(root.clone()).unwrap();
