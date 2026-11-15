@@ -64,6 +64,21 @@ TABLES = {
         "text_columns": frozenset({0}),
         "relationship_column": 9,
     },
+    "UiTextureAtlasElementSliceData": {
+        "fdid": 5319042,
+        "layout": 0x32F4C664,
+        "fields": 7,
+        "columns": [
+            "ID",
+            "UiTextureAtlasElementID",
+            "Left",
+            "Top",
+            "Right",
+            "Bottom",
+            "SliceMode",
+        ],
+        "text_columns": frozenset(),
+    },
 }
 
 

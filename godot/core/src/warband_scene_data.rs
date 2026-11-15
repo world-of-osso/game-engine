@@ -443,25 +443,69 @@ mod db2_header_tests {
         assert!(error.contains("UiTextureAtlas.csv:2:"), "{error}");
     }
 
-    #[test]
-    fn forever_profession_atlas_members_fit_the_real_blp() {
-        const ATLAS_ID: u32 = 4058;
-        const SHEET_FDID: u32 = 8_164_391;
-        const RING_RECT: [u32; 4] = [94, 158, 51, 115];
-        const EXPECTED_MEMBERS: usize = 20;
+    const EXPECTED_ATLAS_ROWS: usize = 2_826;
+    const EXPECTED_SET_ONE_ATLASES: usize = 239;
+    const EXPECTED_MEMBER_ROWS: usize = 20_685;
+    const EXPECTED_SET_ONE_MEMBERS: usize = 1_961;
+    const PROFESSION_ATLAS: u32 = 4058;
+    const PROFESSION_RING_MEMBER: u32 = 39_296;
+    const PROFESSION_SHEET_FDID: u32 = 8_164_391;
+    const PROFESSION_RING_RECT: [u32; 4] = [94, 158, 51, 115];
 
-        let data_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-        let dir = data_root.join(FOREVER_UI_DB2_DIR);
-        let [fdid, atlas_width, atlas_height] = read_atlas_sizes(&dir).unwrap()[&ATLAS_ID];
-        assert_eq!(fdid, SHEET_FDID);
-        let texture = std::fs::read(data_root.join(format!("textures/{fdid}.blp"))).unwrap();
-        let image = crate::blp::decode_rgba(&texture).expect("decode profession atlas texture");
-        assert_eq!([image.width, image.height], [atlas_width, atlas_height]);
+    #[derive(Clone, Copy)]
+    struct AtlasSheet {
+        fdid: u32,
+        dimensions: [u32; 2],
+    }
 
+    fn read_set_one_atlas_sheets(
+        dir: &Path,
+        sizes: &HashMap<u32, [u32; 3]>,
+    ) -> HashMap<u32, AtlasSheet> {
+        let rows = read_columns(
+            &dir.join("UiTextureAtlas.csv"),
+            &["ID", "UiTextureAtlasSetID"],
+        )
+        .unwrap();
+        assert_eq!(rows.len(), EXPECTED_ATLAS_ROWS);
+        let mut sheets = HashMap::new();
+        for row in rows {
+            if row[1] != FOREVER_ATLAS_SET {
+                continue;
+            }
+            let atlas_id = crate::csv_util::parse_field::<u32>(&row, 0).unwrap();
+            let [fdid, width, height] = sizes[&atlas_id];
+            assert!(
+                width > 0 && height > 0,
+                "atlas {atlas_id} has empty dimensions"
+            );
+            assert!(
+                sheets
+                    .insert(
+                        atlas_id,
+                        AtlasSheet {
+                            fdid,
+                            dimensions: [width, height],
+                        },
+                    )
+                    .is_none(),
+                "duplicate atlas ID {atlas_id}"
+            );
+        }
+        assert_eq!(sheets.len(), EXPECTED_SET_ONE_ATLASES);
+        sheets
+    }
+
+    fn read_set_one_members(
+        dir: &Path,
+        sizes: &HashMap<u32, [u32; 3]>,
+        sheets: &HashMap<u32, AtlasSheet>,
+    ) -> HashMap<u32, Vec<(u32, String, [u32; 4])>> {
         let rows = read_columns(
             &dir.join("UiTextureAtlasMember.csv"),
             &[
                 "CommittedName",
+                "ID",
                 "UiTextureAtlasID",
                 "CommittedLeft",
                 "CommittedRight",
@@ -470,47 +514,107 @@ mod db2_header_tests {
             ],
         )
         .unwrap();
-        let mut member_count = 0;
-        let mut ring_rect = None;
+        assert_eq!(rows.len(), EXPECTED_MEMBER_ROWS);
+        let mut member_ids = HashSet::new();
+        let mut members_by_atlas: HashMap<u32, Vec<(u32, String, [u32; 4])>> = HashMap::new();
+        let mut set_one_member_count = 0;
         for row in rows {
-            if crate::csv_util::parse_field::<u32>(&row, 1).unwrap() != ATLAS_ID {
+            let member_id = crate::csv_util::parse_field::<u32>(&row, 1).unwrap();
+            assert!(
+                member_ids.insert(member_id),
+                "duplicate member ID {member_id}"
+            );
+            let atlas_id = crate::csv_util::parse_field::<u32>(&row, 2).unwrap();
+            assert!(
+                sizes.contains_key(&atlas_id),
+                "member {member_id} has no atlas {atlas_id}"
+            );
+            if !sheets.contains_key(&atlas_id) {
                 continue;
             }
-            let [left, right, top, bottom] = row[2..]
+            let rect = row[3..]
                 .iter()
                 .map(|field| field.parse::<u32>().unwrap())
                 .collect::<Vec<_>>()
                 .try_into()
                 .unwrap();
+            members_by_atlas
+                .entry(atlas_id)
+                .or_default()
+                .push((member_id, row[0].clone(), rect));
+            set_one_member_count += 1;
+        }
+        assert_eq!(set_one_member_count, EXPECTED_SET_ONE_MEMBERS);
+        members_by_atlas
+    }
+
+    fn verify_atlas_members_fit_real_blp(
+        data_root: &Path,
+        atlas_id: u32,
+        sheet: AtlasSheet,
+        members: &[(u32, String, [u32; 4])],
+    ) {
+        let path = data_root.join(format!("textures/{}.blp", sheet.fdid));
+        let bytes =
+            std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let image = crate::blp::decode_rgba(&bytes)
+            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        assert_eq!(
+            [image.width, image.height],
+            sheet.dimensions,
+            "atlas {atlas_id} FDID {}",
+            sheet.fdid
+        );
+        for (member_id, name, [left, right, top, bottom]) in members {
             assert!(
                 left < right && right <= image.width,
-                "{}: x={left}..{right}",
-                row[0]
+                "atlas {atlas_id} member {member_id} {name}: x={left}..{right}"
             );
             assert!(
                 top < bottom && bottom <= image.height,
-                "{}: y={top}..{bottom}",
-                row[0]
+                "atlas {atlas_id} member {member_id} {name}: y={top}..{bottom}"
             );
-            if row[0] == "profession-ring-frame-c60" {
-                ring_rect = Some([left, right, top, bottom]);
-            }
-            member_count += 1;
+        }
+    }
+
+    /// Checks every pinned Forever set-1 atlas member against its decoded BLP.
+    #[test]
+    fn forever_profession_atlas_members_fit_the_real_blp() {
+        let data_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let dir = data_root.join(FOREVER_UI_DB2_DIR);
+        let sizes = read_atlas_sizes(&dir).unwrap();
+        assert_eq!(sizes.len(), EXPECTED_ATLAS_ROWS);
+        let sheets = read_set_one_atlas_sheets(&dir, &sizes);
+        let members = read_set_one_members(&dir, &sizes, &sheets);
+        for (&atlas_id, &sheet) in &sheets {
+            verify_atlas_members_fit_real_blp(
+                &data_root,
+                atlas_id,
+                sheet,
+                members.get(&atlas_id).map_or(&[], |rows| rows.as_slice()),
+            );
         }
 
-        assert_eq!(member_count, EXPECTED_MEMBERS);
-        assert_eq!(ring_rect, Some(RING_RECT));
+        let profession_sheet = sheets[&PROFESSION_ATLAS];
+        assert_eq!(profession_sheet.fdid, PROFESSION_SHEET_FDID);
+        let ring = members[&PROFESSION_ATLAS]
+            .iter()
+            .find(|(member_id, _, _)| *member_id == PROFESSION_RING_MEMBER)
+            .unwrap();
+        assert_eq!(ring.1, "profession-ring-frame-c60");
+        assert_eq!(ring.2, PROFESSION_RING_RECT);
         let art =
             read_forever_atlas_art(&data_root, &["auctionhouse-itemicon-border-white"]).unwrap();
+        let [width, height] = profession_sheet.dimensions;
         assert_eq!(
             art["auctionhouse-itemicon-border-white"],
             AtlasArt {
-                fdid: SHEET_FDID,
+                fdid: profession_sheet.fdid,
                 tex_coords: [
-                    RING_RECT[0] as f32 / image.width as f32,
-                    RING_RECT[1] as f32 / image.width as f32,
-                    RING_RECT[2] as f32 / image.height as f32,
-                    RING_RECT[3] as f32 / image.height as f32,
+                    PROFESSION_RING_RECT[0] as f32 / width as f32,
+                    PROFESSION_RING_RECT[1] as f32 / width as f32,
+                    PROFESSION_RING_RECT[2] as f32 / height as f32,
+                    PROFESSION_RING_RECT[3] as f32 / height as f32,
                 ],
             }
         );

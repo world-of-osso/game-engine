@@ -20,10 +20,10 @@ fn retail_atlas_names_resolve_to_forever_set_one_c60_art() {
         tex_coords: [left / width, right / width, top / height, bottom / height],
     };
 
-    // interface/hud/uiunitframec60.blp, 256x512; member 38478.
+    // interface/hud/uiunitframec60.blp, 1024x512; member 43964.
     assert_eq!(
         art["ui-hud-unitframe-player-portraiton"],
-        crop(8036204, [256.0, 512.0], [1.0, 199.0, 246.0, 317.0])
+        crop(8036204, [1024.0, 512.0], [605.0, 803.0, 1.0, 72.0])
     );
     // interface/hud/uiactionbarc60.blp, 512x512; member 39247.
     assert_eq!(
@@ -53,7 +53,7 @@ fn forever_c60_textures_decode_at_their_atlas_size() {
         "UI-HUD-Minimap-Frame",
     ];
     let art = read_forever_atlas_art(&data_root, &names).expect("read Forever atlas tables");
-    for (name, size) in names.iter().zip([[256, 512], [512, 512], [512, 512]]) {
+    for (name, size) in names.iter().zip([[1024, 512], [512, 512], [512, 512]]) {
         let art = art[&name.to_ascii_lowercase()];
         let path = data_root.join(format!("textures/{}.blp", art.fdid));
         let bytes = std::fs::read(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
