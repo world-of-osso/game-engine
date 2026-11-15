@@ -50,6 +50,8 @@ pub enum CharCreateAction {
     CreateConfirm,
     /// Show the altered (visage, `true`) or normal form (Retail `SetViewingAlteredForm`).
     SetForm(bool),
+    /// Survival creation: pick background `SurvivalBackground::ALL[index]`.
+    SelectBackground(u8),
 }
 
 impl fmt::Display for CharCreateAction {
@@ -71,6 +73,7 @@ impl fmt::Display for CharCreateAction {
             Self::Camera(control) => write!(f, "camera:{}", control.as_str()),
             Self::CreateConfirm => f.write_str("create_confirm"),
             Self::SetForm(altered) => write!(f, "set_form:{}", u8::from(*altered)),
+            Self::SelectBackground(index) => write!(f, "select_background:{index}"),
         }
     }
 }
@@ -115,6 +118,11 @@ impl CharCreateAction {
             ["create_confirm"] => Some(Self::CreateConfirm),
             ["set_form", "0"] => Some(Self::SetForm(false)),
             ["set_form", "1"] => Some(Self::SetForm(true)),
+            ["select_background", index] => index
+                .parse()
+                .ok()
+                .filter(|index| super::SurvivalBackground::from_index(*index).is_some())
+                .map(Self::SelectBackground),
             _ => None,
         }
     }
@@ -177,6 +185,8 @@ pub struct CharCreateUiState {
     pub viewport_height: u32,
     /// For a race with an altered form (Dracthyr): whether the altered form is shown.
     pub altered_form: Option<bool>,
+    /// Creating for the survival game mode: a background replaces the class.
+    pub survival: Option<super::SurvivalCreateUi>,
 }
 
 impl Default for CharCreateUiState {
@@ -210,6 +220,7 @@ impl Default for CharCreateUiState {
             viewport_width: 1920,
             viewport_height: 1080,
             altered_form: None,
+            survival: None,
         }
     }
 }

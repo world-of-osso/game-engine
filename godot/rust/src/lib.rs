@@ -2650,6 +2650,15 @@ impl GameClient {
             CharCreateEffect::SendCreate(request) => {
                 Ok(self.account.send_create_character(request)?)
             }
+            CharCreateEffect::SendSurvivalCreate(request) => {
+                if let Some(state) = self.creation.as_mut() {
+                    state.error_text = Some(format!(
+                        "Cannot create {}: the server's SurvivalCreateCharacter message is not connected",
+                        request.name
+                    ));
+                }
+                Ok(())
+            }
             CharCreateEffect::FocusNameInput => match self.create_ui.as_mut() {
                 Some(ui) if ui.bind().has_frame(CREATE_NAME_INPUT.0) => {
                     Ok(ui.bind_mut().focus_frame_named(CREATE_NAME_INPUT.0)?)
@@ -2677,7 +2686,12 @@ impl GameClient {
             .creation_catalog
             .as_ref()
             .expect("loaded customization catalog");
-        self.creation = Some(char_create::initial_state(None, db));
+        let mut creation = char_create::initial_state(None, db);
+        // The selected game mode decides what the character is created for.
+        creation.survival = (self.game_modes.current
+            == game_engine_ui_model::game_mode_select::GAME_MODE_SURVIVAL)
+            .then(Default::default);
+        self.creation = Some(creation);
         self.sync_creation_ui()
     }
 

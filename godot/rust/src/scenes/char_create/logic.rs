@@ -11,7 +11,8 @@ use shared::protocol::CreateCharacter;
 use super::deps;
 use deps::CustomizationDb;
 use deps::char_create_component::{
-    CameraControl, CharCreateAction, CharCreateMode, CharCreateUiState,
+    CameraControl, CharCreateAction, CharCreateMode, CharCreateUiState, SurvivalBackground,
+    SurvivalCreateUi,
 };
 use deps::char_create_data::{CLASSES, first_available_class, race_can_be_class};
 
@@ -47,6 +48,8 @@ pub struct CharCreateState {
     /// edited and `appearance.visage` the other one; `create_request` restores the
     /// dragon form to `appearance` (Retail `SetViewingAlteredForm`).
     pub visage_active: bool,
+    /// Creating for the survival game mode: a background instead of a class.
+    pub survival: Option<SurvivalCreateUi>,
 }
 
 impl CharCreateState {
@@ -75,8 +78,18 @@ impl Default for CharCreateState {
             selected_category: 0,
             camera_action: None,
             visage_active: false,
+            survival: None,
         }
     }
+}
+
+/// shared-protocol `SurvivalCreateCharacter`: a survival character has no class.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SurvivalCreate {
+    pub name: String,
+    pub race: u8,
+    pub appearance: CharacterAppearance,
+    pub background: SurvivalBackground,
 }
 
 /// Host work requested by a character-creation action.
@@ -85,6 +98,7 @@ pub enum CharCreateEffect {
     ExitToCharSelect,
     SetNameText(String),
     SendCreate(CreateCharacter),
+    SendSurvivalCreate(SurvivalCreate),
     FocusNameInput,
 }
 
@@ -123,7 +137,13 @@ pub fn reduce(
         CharCreateAction::SetForm(visage) => set_visage_active(state, visage),
         // Naming leaves the appearance untouched, so it skips normalization.
         CharCreateAction::RandomizeName => return randomize_name(state, names, name, seed),
+        CharCreateAction::NextMode if background_missing(state) => {}
         CharCreateAction::NextMode => state.mode = CharCreateMode::Customize,
+        CharCreateAction::SelectBackground(index) => {
+            if let Some(survival) = state.survival.as_mut() {
+                survival.background = SurvivalBackground::from_index(index);
+            }
+        }
         CharCreateAction::Back => {
             if state.mode == CharCreateMode::Customize {
                 state.mode = CharCreateMode::RaceClass;
@@ -141,12 +161,29 @@ pub fn reduce(
         CharCreateAction::SelectCategory(id) => select_category(state, id, db),
         CharCreateAction::Camera(action) => state.camera_action = Some(action),
         CharCreateAction::CreateConfirm => {
-            effects.extend(create_request(state, name).map(CharCreateEffect::SendCreate));
+            effects.extend(create_request(state, name).map(|request| {
+                match state.survival.and_then(|survival| survival.background) {
+                    Some(background) => CharCreateEffect::SendSurvivalCreate(SurvivalCreate {
+                        name: request.name,
+                        race: request.race,
+                        appearance: request.appearance,
+                        background,
+                    }),
+                    None => CharCreateEffect::SendCreate(request),
+                }
+            }));
             effects.push(CharCreateEffect::FocusNameInput);
         }
     }
     appearance::normalize_appearance(state, db);
     effects
+}
+
+/// A survival character cannot leave the race step without a background.
+fn background_missing(state: &CharCreateState) -> bool {
+    state
+        .survival
+        .is_some_and(|survival| survival.background.is_none())
 }
 
 fn randomize_name(

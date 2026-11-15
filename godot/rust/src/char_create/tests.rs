@@ -591,3 +591,90 @@ fn dracthyr_visage_form_offers_its_customization_options() {
         }
     }
 }
+
+#[test]
+fn survival_creation_needs_a_background_and_sends_it_instead_of_a_class() {
+    use game_engine_ui_model::char_create_component::{
+        CharCreateMode, SurvivalBackground, SurvivalCreateUi,
+    };
+    let names = Err("no names");
+    let mut creation = state(HUMAN, 0, WARRIOR);
+    creation.survival = Some(SurvivalCreateUi::default());
+    assert!(
+        reduce(
+            &mut creation,
+            CharCreateAction::NextMode,
+            db(),
+            names,
+            "",
+            1
+        )
+        .is_empty()
+    );
+    assert_eq!(
+        creation.mode,
+        CharCreateMode::RaceClass,
+        "no background yet"
+    );
+
+    let militia = CharCreateAction::SelectBackground(SurvivalBackground::Militia.index());
+    reduce(&mut creation, militia, db(), names, "", 1);
+    assert_eq!(
+        build_ui_state(&creation, db()).survival,
+        Some(SurvivalCreateUi {
+            background: Some(SurvivalBackground::Militia)
+        })
+    );
+    reduce(
+        &mut creation,
+        CharCreateAction::NextMode,
+        db(),
+        names,
+        "",
+        1,
+    );
+    assert_eq!(creation.mode, CharCreateMode::Customize);
+
+    let effects = reduce(
+        &mut creation,
+        CharCreateAction::CreateConfirm,
+        db(),
+        names,
+        "Wren",
+        1,
+    );
+    let Some(super::CharCreateEffect::SendSurvivalCreate(request)) = effects.first() else {
+        panic!("survival create expected, got {effects:?}")
+    };
+    assert_eq!(
+        (request.name.as_str(), request.race, request.background),
+        ("Wren", HUMAN, SurvivalBackground::Militia)
+    );
+}
+
+#[test]
+fn standard_creation_ignores_backgrounds_and_sends_a_class() {
+    let names = Err("no names");
+    let mut creation = state(HUMAN, 0, WARRIOR);
+    reduce(
+        &mut creation,
+        CharCreateAction::SelectBackground(0),
+        db(),
+        names,
+        "",
+        1,
+    );
+    assert_eq!(creation.survival, None);
+    let effects = reduce(
+        &mut creation,
+        CharCreateAction::CreateConfirm,
+        db(),
+        names,
+        "Alyra",
+        1,
+    );
+    assert!(matches!(
+        effects.first(),
+        Some(super::CharCreateEffect::SendCreate(request)) if request.class == WARRIOR
+    ));
+}
