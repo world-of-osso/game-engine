@@ -289,11 +289,7 @@ pub fn skills_view(
 }
 
 pub fn skill_action(skill: SurvivalSkillId) -> String {
-    let index = SurvivalSkillId::ALL
-        .iter()
-        .position(|&listed| listed == skill)
-        .expect("every skill is listed");
-    format!("{ACTION_SKILL}{index}")
+    format!("{ACTION_SKILL}{}", skill_index(skill))
 }
 
 pub fn parse_skill_action(action: &str) -> Option<SurvivalSkillId> {
@@ -302,11 +298,7 @@ pub fn parse_skill_action(action: &str) -> Option<SurvivalSkillId> {
 }
 
 pub fn ability_action(ability: SurvivalAbilityId) -> String {
-    let index = SurvivalAbilityId::ALL
-        .iter()
-        .position(|&listed| listed == ability)
-        .expect("every ability is listed");
-    format!("{ACTION_ABILITY}{index}")
+    format!("{ACTION_ABILITY}{}", ability_index(ability))
 }
 
 pub fn parse_ability_action(action: &str) -> Option<SurvivalAbilityId> {
@@ -394,10 +386,10 @@ pub(super) fn entries(view: &SkillsView, offset: usize) -> Element {
     let mut children = Element::default();
     let mut y = 10.0 - offset as f32;
     let selected = view.selected.map(|row| row.skill);
-    for (index, entry) in view.entries.iter().enumerate() {
+    for entry in &view.entries {
         let h = height_of(entry);
         if y + h > 0.0 && y < box_h {
-            let name = format!("SkillsEntry{}", index + 1);
+            let name = entry_name(entry);
             children.extend(match entry {
                 SkillsEntry::Header {
                     index,
@@ -431,8 +423,67 @@ pub(super) fn entries(view: &SkillsView, offset: usize) -> Element {
     }
 }
 
-/// `SkillsHeaderTemplate` (CSF.xml:3-32): `common-button-list-collapseExpand` at atlas
-/// size, `Name` `GameFontNormalLeft` at LEFT 10, `StateIcon` minus or plus at RIGHT -8,-1.
+/// A row keeps its frame name across rebuilds, as ScrollBox pools frames per template: a
+/// collapsed header never hands its name to another row.
+fn entry_name(entry: &SkillsEntry) -> String {
+    match entry {
+        SkillsEntry::Header { index, .. } => format!("SkillsHeader{index}"),
+        SkillsEntry::Skill(row) => format!("SkillsSkill{}", skill_index(row.skill)),
+        SkillsEntry::Ability(row) => format!("SkillsAbility{}", ability_index(row.ability)),
+    }
+}
+
+fn skill_index(skill: SurvivalSkillId) -> usize {
+    SurvivalSkillId::ALL
+        .iter()
+        .position(|&listed| listed == skill)
+        .expect("every skill is listed")
+}
+
+fn ability_index(ability: SurvivalAbilityId) -> usize {
+    SurvivalAbilityId::ALL
+        .iter()
+        .position(|&listed| listed == ability)
+        .expect("every ability is listed")
+}
+
+/// `common-button-list-collapseExpand` with no anchors fills the header (an XML region
+/// without anchors is `SetAllPoints`), three-sliced by its 18px caps
+/// (UiTextureAtlasElementSliceData row 338, element 35035).
+fn header_plate(name: &str, width: f32) -> Element {
+    const CAP: f32 = 18.0;
+    let art = resolve_art("common-button-list-collapseExpand");
+    let (left, right, top, bottom) = art.rect;
+    let (sheet_w, sheet_h) = art.atlas;
+    let center = (width - 2.0 * CAP).max(0.0);
+    [
+        ("Left", 0.0, CAP, left, left + CAP),
+        ("Middle", CAP, center, left + CAP, right - CAP),
+        ("Right", CAP + center, CAP, right - CAP, right),
+    ]
+    .into_iter()
+    .flat_map(|(part, at, span, u0, u1)| {
+        let coords = format!(
+            "{},{},{},{}",
+            u0 / sheet_w,
+            u1 / sheet_w,
+            top / sheet_h,
+            bottom / sheet_h
+        );
+        rsx! {
+            texture {
+                name: {DynName(format!("{name}Background{part}"))},
+                width: span, height: HEADER_H, texture_fdid: art.fdid,
+                tex_coords: {coords.as_str()}, vertex_color: WHITE, draw_layer: "BACKGROUND",
+                pos_type: "absolute", left: at, top: 0.0,
+            }
+        }
+    })
+    .collect()
+}
+
+/// `SkillsHeaderTemplate` (CSF.xml:3-32): the `common-button-list-collapseExpand` plate,
+/// `Name` `GameFontNormalLeft` at LEFT 10, `StateIcon` minus or plus at RIGHT -8,-1.
 fn header(
     name: &str,
     index: u8,
@@ -440,14 +491,7 @@ fn header(
     collapsed: bool,
     (x, y, width): (f32, f32, f32),
 ) -> Element {
-    let background = resolve_art("common-button-list-collapseExpand");
-    let (art_w, art_h) = background.size();
-    let mut children = atlas(
-        format!("{name}Background"),
-        &background,
-        (0.0, (HEADER_H - art_h) / 2.0, art_w.min(width), art_h),
-        WHITE,
-    );
+    let mut children = header_plate(name, width);
     let marker = resolve_art(if collapsed {
         "common-button-list-plus"
     } else {

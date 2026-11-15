@@ -254,11 +254,11 @@ fn a_survivor_has_character_and_skills_tabs_and_the_skills_list_in_both_presets(
         }
         assert!(!present("CharacterFrameTab5"), "no Currency");
         assert_eq!(text(&registry, "CharacterFrameTitleText"), "Skills");
-        assert_eq!(text(&registry, "SkillsEntry1Name"), "Survival Skills");
-        assert_eq!(text(&registry, "SkillsEntry2Name"), "Athletics");
-        assert_eq!(text(&registry, "SkillsEntry2SkillsBarBarText"), "1 / 10");
+        assert_eq!(text(&registry, "SkillsHeader0Name"), "Survival Skills");
+        assert_eq!(text(&registry, "SkillsSkill5Name"), "Athletics");
+        assert_eq!(text(&registry, "SkillsSkill5SkillsBarBarText"), "1 / 10");
         assert_eq!(
-            onclick(&registry, "SkillsEntry2"),
+            onclick(&registry, "SkillsSkill5"),
             skill_action(SurvivalSkillId::Athletics)
         );
         // Selected Athletics in the detail pane, with its experience.
@@ -279,25 +279,79 @@ fn scrolling_down_reaches_the_abilities_and_clicking_one_uses_it() {
     // Collapse the four skill groups so the abilities are on screen.
     let collapsed = BTreeSet::from([0, 1, 2, 3]);
     let registry = build(view(CharacterTab::Skills, &collapsed));
-    assert_eq!(text(&registry, "SkillsEntry5Name"), "Abilities");
-    assert_eq!(text(&registry, "SkillsEntry6Name"), "Shove");
+    assert_eq!(text(&registry, "SkillsHeader4Name"), "Abilities");
+    assert_eq!(text(&registry, "SkillsAbility0Name"), "Shove");
     assert_eq!(
-        text(&registry, "SkillsEntry6Detail"),
+        text(&registry, "SkillsAbility0Detail"),
         "12 Stamina, Instant, 4 sec cooldown"
     );
     assert_eq!(
-        onclick(&registry, "SkillsEntry6"),
+        onclick(&registry, "SkillsAbility0"),
         ability_action(SurvivalAbilityId::Shove)
     );
     // Sprint is on: highlighted like a selected row.
     assert!(
         registry
-            .get_by_name("SkillsEntry9HighlightMiddle")
+            .get_by_name("SkillsAbility3HighlightMiddle")
             .is_some()
     );
     assert!(
         registry
-            .get_by_name("SkillsEntry6HighlightMiddle")
+            .get_by_name("SkillsAbility0HighlightMiddle")
             .is_none()
     );
+}
+
+/// Collapsing renumbers the rows. Each row keeps its own frames (ScrollBox pools frames per
+/// template), so a header never draws over its text with art left from a skill row, and
+/// its plate fills the header behind the name (live capture 2026-11-15 showed both).
+#[test]
+fn collapsing_rebuilds_headers_on_their_own_frames_with_the_plate_behind_the_name() {
+    use ui_toolkit::frame::Dimension;
+    use ui_toolkit::strata::DrawLayer;
+    set_data_root();
+    set_thread_skin(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut screen = Screen::new(character_frame_screen);
+    let mut shared = SharedContext::new();
+    shared.insert(view(CharacterTab::Skills, &BTreeSet::new()));
+    screen.sync(&shared, &mut registry);
+    shared.insert(view(CharacterTab::Skills, &BTreeSet::from([0, 1, 2, 3])));
+    screen.sync(&shared, &mut registry);
+    let frame = |name: &str| {
+        registry
+            .get(
+                registry
+                    .get_by_name(name)
+                    .unwrap_or_else(|| panic!("no {name}")),
+            )
+            .unwrap()
+    };
+    let visible = |name: &str| {
+        registry
+            .get_by_name(name)
+            .and_then(|id| registry.get(id))
+            .is_some_and(|frame| !frame.hidden)
+    };
+    for (index, title) in [
+        "Survival Skills",
+        "Weapon Skills",
+        "Professions",
+        "Secondary Skills",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(text(&registry, &format!("SkillsHeader{index}Name")), title);
+        let plate = frame(&format!("SkillsHeader{index}BackgroundMiddle"));
+        assert_eq!(plate.draw_layer, DrawLayer::Background);
+        let header_w = match frame(&format!("SkillsHeader{index}")).width {
+            Dimension::Fixed(width) => width,
+            other => panic!("header width {other:?}"),
+        };
+        assert_eq!(plate.width, Dimension::Fixed(header_w - 36.0));
+    }
+    // The collapsed skills' rows are gone; the abilities show.
+    assert!(!visible("SkillsSkill5"), "Athletics row");
+    assert!(visible("SkillsAbility0"), "Shove row");
 }
