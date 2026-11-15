@@ -450,6 +450,7 @@ db2/active/receipt.json
 db2/1.60.1.69913/UiTextureAtlas.csv
 db2/1.60.1.69913/UiTextureAtlasElement.csv
 db2/1.60.1.69913/UiTextureAtlasMember.csv
+textures/8164391.blp
 textures/8036204.blp
 textures/7948328.blp
 textures/8026705.blp

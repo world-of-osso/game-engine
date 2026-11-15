@@ -200,17 +200,22 @@ Pinned69933 `SpellCastingRequirements` FDID1002166/layout02074290 exports signed
 - `docs/casc-db2-keys.md` — difference between WoWDBDefs schema metadata and TACT key sources for encrypted DB2 extraction
 - `docs/skybox-authored-lookup.md` — current `Light.csv -> LightParams -> LightSkybox -> FileDataID -> .m2` lookup chain and fallback behavior
 
-## WoW Forever atlas data
+## WoW Forever profession atlas correction — 2026-11-15
 
-`python3 scripts/import_forever_atlas.py` imports Forever's `UiTextureAtlas*` tables into
-`data/db2/1.60.1.69913/` and extracts every `UiTextureAtlasSetID` 1 texture (the `c60`
-re-skins of Retail atlas names) with `WOW_PRODUCT=wow_classic_beta casc-local`.
-`scripts/forever-atlas-listfile.csv` names those textures; none is in the community listfile.
+VERIFIED (local `.build.info`): the active `wowf` product build is `1.60.1.70938`, build key
+`3627b099867bfde3e37a17cf44f69cdc`. The client reads the pinned atlas tables under
+`data/db2/1.60.1.69913/`, while BLP FDID 8164391 was added from the newer product build.
 
-Verified 2026-10-03: the installed `wow_classic_beta` build 1.60.1.70205 (build key
-`842b2e5d11f8d6fe257a5b73bd5cf6c6`) has no root in local archives (encoding key
-`fcae3917977c7fdf9f3864ed5bf96521` is in no `Data/data/*.idx`), and the 69977 keys of the
-atlas DB2s and `c60` textures are gone too. So the tables are the Wago 69913 CSVs from
-wow-ui-sim (sha256-checked), and 17 of the 211 set-1 textures came from wow-ui-sim's
-`~/.cache/wow-ui-sim/casc-extract`, each byte-identical (MD5 = content key) to the 69977 root.
-The other 194 stay missing until the Forever data is back in local CASC; rerun the script then.
+VERIFIED (local CASC DB2 row 39296 and local BLP 8164391): atlas 4058 and the BLP are both
+512×128, but the active `wowf` `profession-ring-frame-c60` row is `[94,158) × [51,115)`.
+The pinned CSV row was `[119,183) × [51,115)` for the same member. The BLP bytes match the
+active local `wowf` CASC extraction (SHA-256
+`b324127e4f28c2eb5adea76c5afed29d3677baccae49c3eb1b920cedb54630bc`), so the defect is stale
+member data, not a wrong FDID, file version or sheet-size mismatch.
+
+The data fix replaces all `UiTextureAtlasMember` rows for atlas 4058 in
+`data/db2/1.60.1.69913/UiTextureAtlasMember.csv` with the corresponding rows from local CASC
+`wowf` build `1.60.1.70938` (FDID 897532). The runtime lookup remains unchanged. The core
+regression `forever_profession_atlas_members_fit_the_real_blp` decodes FDID 8164391, checks
+all member bounds against its real dimensions, and verifies the crop selected by atlas lookup.
+The candidate data file is not committed; the lead applies it to canonical `data/`.
