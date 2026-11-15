@@ -20,7 +20,7 @@ The overlay remains an inferred view-facing additive rim and linear fade, not ve
 
 ### Proof boundary
 
-VERIFIED, TEST: `shadowy_overlay_contract.gd` rendered 4,100 mesh instances with the shared M2 shader without buffer-overflow errors; `test_shadowy_overlay_contract.py` passed. The fixture also loaded `shadowy_effect_live.gd` and exercised the overlay shader. This checks script parsing and shader compilation, not the live target-scope assertions. The private live server/capture proof remains separately coordinated.
+VERIFIED, TEST: `shadowy_overlay_contract.gd` created 4,100 mesh instances with the shared M2 shader and processed two headless frames without buffer-overflow errors; `test_shadowy_overlay_contract.py` passed. The fixture also loaded `shadowy_effect_live.gd` and exercised the overlay shader. This checks script parsing and shader compilation, not the live target-scope assertions. The private live server/capture proof remains separately coordinated.
 
 ## Sources
 

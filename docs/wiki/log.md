@@ -1,6 +1,6 @@
 ## ShadowyEffect M2 instance-uniform overflow — 2026-11-14
 
-VERIFIED, supplied live report: the affected branch logged 14,456 buffer-overflow errors and 24,949 invalid instance-buffer-position errors before a cast; the master control logged zero. The report attributes this to five instance uniforms on the shared M2 shader. VERIFIED, TEST: the Vulkan fixture renders 4,100 M2-shader meshes without buffer errors and loads the live fixture for parsing. The live target-scope assertions and private recapture remain unrun by coordination. See [[m2-instance-uniform-buffer-overflow]].
+VERIFIED, supplied live report: the affected branch logged 14,456 buffer-overflow errors and 24,949 invalid instance-buffer-position errors before a cast; the master control logged zero. The report attributes this to five instance uniforms on the shared M2 shader. VERIFIED, TEST: the Vulkan fixture creates 4,100 M2-shader mesh instances, processes headless frames without buffer errors, and loads the live fixture for parsing. The live target-scope assertions and private recapture remain unrun by coordination. See [[m2-instance-uniform-buffer-overflow]].
 
 ## Consecration projected ground-mask evidence — 2026-11-14
 

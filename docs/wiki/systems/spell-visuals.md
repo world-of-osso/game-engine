@@ -477,7 +477,7 @@ VERIFIED (read-only local input): `data/db2/active` resolves to 12.1.5.70448; `S
 
 VERIFIED, CODE: `shadowy.rs` creates a per-unit `ShaderMaterial` from `shadowy_overlay.gdshader`, applies it only to that unit's M2 meshes while render strength is positive, updates regular material parameters only when values change, and removes the overlay on expiry, visual replacement or reset. The shared `m2.gdshader` has no ShadowyEffect instance uniforms. See the [instance-buffer overflow investigation](../investigations/m2-instance-uniform-buffer-overflow.md).
 
-VERIFIED, TEST: The Vulkan capacity fixture rendered 4,100 meshes with the shared M2 shader without the reported instance-buffer errors. It also loaded the live fixture and exercised the overlay shader; the live target-scope assertions were not run.
+VERIFIED, TEST: The Vulkan capacity fixture created 4,100 mesh instances with the shared M2 shader and processed headless frames without the reported instance-buffer errors. It also loaded the live fixture and exercised the overlay shader; the live target-scope assertions were not run.
 
 INFERRED (local render choice): the unshaded additive overlay reads colors as 24-bit RGB, blends them across a view-facing rim, and applies a linear fade envelope. This is not verified Retail pixel parity.
 
