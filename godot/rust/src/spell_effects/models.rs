@@ -124,7 +124,6 @@ impl SpellEffects {
         let owner_scale = owner_model_scale(world, pending.owner)?;
         self.effects_root(world)?;
         let (mut node, particles) = self.build_effect(effect, model.model_fdid, &parent)?;
-        bind_projected_scene_light(&node, world.light());
         node.set_transform(kit_model_transform(model, owner_scale));
         apply_kit_model_alpha(&mut node, model.alpha);
         let ribbons =
@@ -278,35 +277,6 @@ fn apply_kit_model_alpha(node: &mut Gd<Node3D>, alpha: f32) {
     for mesh in meshes.iter_shared() {
         mesh.cast::<godot::classes::MeshInstance3D>()
             .set_transparency(1.0 - alpha);
-    }
-}
-
-/// Projected ground batches read the scene sun: entry 2's frame-effect term E carries their
-/// only colour once the unlit material uploads a zero vertex colour (AT-DRAW-5 §1, §3).
-/// Other effect batches keep their own light.
-fn bind_projected_scene_light(node: &Gd<Node3D>, light: Option<&crate::lighting::TerrainLight>) {
-    let Some(light) = light else {
-        return;
-    };
-    let meshes = node
-        .find_children_ex("*")
-        .type_("MeshInstance3D")
-        .owned(false)
-        .done();
-    for mesh in meshes.iter_shared() {
-        let Some(mut material) = mesh
-            .cast::<godot::classes::MeshInstance3D>()
-            .get_active_material(0)
-            .and_then(|material| material.try_cast::<godot::classes::ShaderMaterial>().ok())
-        else {
-            continue;
-        };
-        if material
-            .get_shader_parameter("projected_ground_batch")
-            .booleanize()
-        {
-            light.bind_model(&mut material);
-        }
     }
 }
 

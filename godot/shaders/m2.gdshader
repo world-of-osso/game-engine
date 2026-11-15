@@ -293,18 +293,19 @@ void fragment() {
 			// feature-level-11+ route; that program has no discard. AT-DRAW-5 §3 decodes entry 2
 			// for material mode 4 (blend 7) and lighting mode 0:
 			//   S = 4 T0 T1 T2, X = |2 S.rgb C.rgb| + E, A0 = S.a C.a, Q = h (X, A0).
-			// C is the vertex colour after the vertex program's half scale. An unlit material
-			// (flag 1) uploads (0, 0, 0, 1) and moves the colour track into a tint that entry 2's
-			// lighting mode 0 does not read (§1). E = d sat(n . Df) k (S.rgb K), n = up, for
-			// k >= 0. The live frame-effect vectors are UNKNOWN; the port maps Df to the
-			// direction toward the sun, K to the scene sun colour and k to 1, and takes t = 0
-			// (d = 1), so Q.a = h A0 and A_aux drops out. Desaturation s and projected-Z fz are
-			// taken as 0 and 1.
+			// AT-DRAW-6 §2: the projected receiver draw replaces the unlit zero vertex colour with
+			// B + D packed to bytes (each channel clamped to 0..1, times 255, converted to an
+			// integer) and expanded by 1/255, alpha 255; the vertex program halves the RGB. D is
+			// object RGB (1) times the colour track, mesh_color here; this port has no object
+			// tint, so B = 0. The integer conversion truncates, like a C cast; the doc does not
+			// name the rounding mode. AT-DRAW-6 §3: the frame-effect term E comes from weather
+			// lightning and is zero with no active strike; this port models no lightning, so
+			// E = 0. With k = 1, Q.a = h A0 (1 - d + d^2); t = 0 gives d = 1. Desaturation s and
+			// projected-Z fz are taken as 0 and 1, the receiver query scalar as 1.
 			vec4 s = 4.0 * tex * tex2 * tex3;
-			vec3 vertex_rgb = (render_flags & 1) != 0 ? vec3(0.0) : 0.5 * mesh.rgb;
-			float sun_up = clamp(-light_sun_direction().y, 0.0, 1.0);
-			vec3 frame_effect = sun_up * s.rgb * light_direct();
-			diffuse = abs(2.0 * s.rgb * vertex_rgb) + frame_effect;
+			vec3 receiver_color = floor(clamp(mesh_color, 0.0, 1.0) * 255.0) / 255.0;
+			vec3 vertex_rgb = 0.5 * receiver_color;
+			diffuse = abs(2.0 * s.rgb * vertex_rgb);
 			discard_alpha = s.a;
 			can_discard = false;
 			break;
