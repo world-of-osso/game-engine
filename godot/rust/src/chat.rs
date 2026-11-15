@@ -53,6 +53,8 @@ pub(crate) enum ChatRequest {
     TradeTarget,
     RaidInfo,
     LootHistory,
+    /// `/light`: light a carried survival light or put it out.
+    SurvivalLight(Option<shared::protocol::SurvivalLightKind>),
 }
 
 /// Chat log, whisper partners and frame state. The log outlives the world, as the
@@ -179,6 +181,11 @@ impl ChatModel {
         }
         if is_trade_command(line) {
             return Some(ChatRequest::TradeTarget);
+        }
+        match crate::survival_environment::light_command(line) {
+            Some(Ok(kind)) => return Some(ChatRequest::SurvivalLight(kind)),
+            Some(Err(error)) => return self.system(&error),
+            None => {}
         }
         match parse_chat_input(line, self.whispers.reply_target.as_deref()) {
             ChatCommand::Send { channel, text } => {
@@ -673,6 +680,15 @@ impl crate::GameClient {
                 self.loot.group.history_open = !self.loot.group.history_open;
                 self.account.request_group_loot_history()
             }
+            // Outside a survival world `/light` is an unknown command.
+            ChatRequest::SurvivalLight(_) if self.survival.clock().is_none() => {
+                add_system_line(
+                    &mut self.chat.model.log,
+                    game_engine_ui_model::chat_frame::UNKNOWN_COMMAND_TEXT,
+                );
+                return Ok(());
+            }
+            ChatRequest::SurvivalLight(kind) => self.account.send_survival_light(kind),
         }
         .map_err(|error| error.0)
     }

@@ -134,6 +134,8 @@ struct UnitNode {
     mount: Option<mount::UnitMount>,
     passenger: Option<mount::UnitPassenger>,
     driver_movement: Option<shared::components::VehicleDriverMovement>,
+    /// A lit survival light source the unit carries (replicated `SurvivalLight`).
+    survival_light: Option<crate::survival_environment::unit_lights::UnitLight>,
 }
 
 /// A unit visual's model node with the merged bounds of its mesh children, in model
@@ -431,6 +433,7 @@ fn spawn_unit(
         mount: None,
         passenger: None,
         driver_movement: None,
+        survival_light: None,
     }
 }
 
@@ -1471,6 +1474,11 @@ impl WorldUnits {
             .get::<CombatStatus>()
             .is_some_and(|status| status.0);
         request_unit_visual(unit, snapshot, &mut self.models);
+        crate::survival_environment::unit_lights::sync(
+            &mut unit.survival_light,
+            &mut unit.node,
+            snapshot.get::<shared::protocol::SurvivalLight>(),
+        );
         if unit.is_player {
             if let Err(error) = mount::sync_passenger(
                 unit,

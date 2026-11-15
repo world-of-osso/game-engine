@@ -246,6 +246,9 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalCreateCharacterResponse>()
             .receive::<protocol::SurvivalRoster>()
             .receive::<protocol::SurvivalSession>()
+            // A survival world's own clock and weather, and the survivor's carried lights.
+            .receive::<protocol::SurvivalClock>()
+            .receive::<protocol::SurvivalLightStatus>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

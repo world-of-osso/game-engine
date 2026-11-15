@@ -132,6 +132,7 @@ mod spell_effects;
 mod spell_sounds;
 mod spells;
 mod startup;
+mod survival_environment;
 mod swim;
 mod targeting;
 mod terrain;
@@ -352,6 +353,8 @@ pub struct GameClient {
     global_wmo: wmo::global::GlobalWmoScene,
     wmo_collision: wmo::collision::WmoCollisionBodies,
     world_lighting: lighting::WorldLighting,
+    /// A survival world's clock, weather and lights (`SurvivalClock`).
+    survival: survival_environment::SurvivalEnvironment,
     /// `Map.db2` ID of the map whose terrain is loaded; lighting selects its Light rows.
     world_map_id: Option<u32>,
     /// Witness rays for casts over the LOS bake.
@@ -548,6 +551,7 @@ impl INode3D for GameClient {
             global_wmo: wmo::global::GlobalWmoScene::new(data_root.clone()),
             wmo_collision: wmo::collision::WmoCollisionBodies::default(),
             world_lighting: lighting::WorldLighting::new(quality.shadow_cascades),
+            survival: Default::default(),
             world_map_id: None,
             line_of_sight: line_of_sight::LineOfSight::new(&data_root),
             world_camera: camera::WorldCamera::new(quality.far_clip),
@@ -3001,6 +3005,10 @@ impl GameClient {
                 c.advance_world_time();
                 Ok(())
             }),
+            ("Survival weather", |c, d| {
+                c.update_survival_weather(d);
+                Ok(())
+            }),
             ("World lighting", |c, _| Ok(c.update_world_lighting()?)),
             (
                 "Terrain materials",
@@ -3019,6 +3027,7 @@ impl GameClient {
             ("Login fade", |c, d| Ok(c.advance_login_fade(d)?)),
             ("World camera", |c, d| Ok(c.update_world_camera(d)?)),
             ("Sky", |c, _| Ok(c.place_sky()?)),
+            ("Precipitation", |c, _| Ok(c.place_precipitation()?)),
             ("Ground detail", |c, _| {
                 c.update_ground_detail();
                 Ok(())
@@ -3170,7 +3179,16 @@ impl GameClient {
                 }
             }
             AccountEvent::GameTime(time) => {
+                // A standard character lives by the realm's game time.
+                self.survival.reset();
                 self.world_clock = Some((time.second_of_day(), time.new_speed, Instant::now()));
+            }
+            AccountEvent::SurvivalClock(clock) => self.receive_survival_clock(clock),
+            AccountEvent::SurvivalLights(status) => {
+                if let Some(error) = status.error.as_deref() {
+                    self.add_world_error(error)?;
+                }
+                self.survival.lights = Some(status);
             }
             AccountEvent::Calendar(update) => self.receive_calendar_update(update)?,
             AccountEvent::LoadTerrain(request) => self.request_terrain(request)?,
@@ -3509,6 +3527,7 @@ impl GameClient {
             player.origin,
             self.world_minutes,
             wmo_fog.as_ref(),
+            self.survival.sky(),
         )? {
             self.apply_world_lighting(light);
         }
@@ -3539,6 +3558,7 @@ impl GameClient {
             position,
             self.world_minutes,
             wmo_fog.as_ref(),
+            None,
         )? {
             self.apply_world_lighting(light);
         }
@@ -3826,6 +3846,7 @@ impl GameClient {
         }
         self.world_camera.reset();
         self.world_lighting.reset();
+        self.survival.reset();
         self.world_map_id = None;
         self.entrance_bar.close();
         self.terrain_materials.reset();

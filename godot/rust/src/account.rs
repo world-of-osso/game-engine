@@ -238,6 +238,10 @@ pub enum AccountEvent {
     Calendar(shared::protocol::CalendarStateUpdate),
     /// The realm's game time (`SMSG_LOGIN_SET_TIME_SPEED`).
     GameTime(shared::protocol::LoginSetTimeSpeed),
+    /// A survival world's own clock and weather, instead of the realm's game time.
+    SurvivalClock(shared::protocol::SurvivalClock),
+    /// The survivor's carried lights, and why a light request was refused.
+    SurvivalLights(shared::protocol::SurvivalLightStatus),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -638,6 +642,16 @@ impl Account {
     ) -> Result<(), SessionError> {
         self.bridge()?
             .send::<_, SurvivalChannel>(request)
+            .map_err(SessionError)
+    }
+
+    /// Lights a carried survival light (`Some`) or puts it out (`SurvivalLightRequest`).
+    pub fn send_survival_light(
+        &self,
+        kind: Option<shared::protocol::SurvivalLightKind>,
+    ) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalLightRequest { kind })
             .map_err(SessionError)
     }
 
@@ -2102,6 +2116,14 @@ impl Account {
         }
         if message.is::<shared::protocol::LoginSetTimeSpeed>() {
             output.push(AccountEvent::GameTime(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalClock>() {
+            output.push(AccountEvent::SurvivalClock(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalLightStatus>() {
+            output.push(AccountEvent::SurvivalLights(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::LogXpGain>() {

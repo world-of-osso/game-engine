@@ -573,6 +573,8 @@ impl GameClient {
                 .pvp(area, self.player_faction_group(catalogs))
         });
         let (hour, minute, day) = local_time();
+        // A survivor's clock shows its world's time (survival spec section 10).
+        let (hour, minute) = self.survival_time_of_day().unwrap_or((hour, minute));
         // Retail GameTime.lua:1-2: dawn 05:30, dusk 21:00, in minutes.
         const DAWN: u32 = 5 * 60 + 30;
         const DUSK: u32 = 21 * 60;
