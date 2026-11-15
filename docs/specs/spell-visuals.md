@@ -75,6 +75,7 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 - `godot/rust/src/spell_effects.rs` — local specialization identity and prefetch invalidation.
 - `godot/rust/src/spell_effects/shadowy.rs` — change-driven unit mesh parameters and effect lifetime.
 - `godot/shaders/m2.gdshader` — inferred per-instance ShadowyEffect rim rendering.
+- `godot/tests/shadowy_effect_live.gd` — private Forever cast and timed-capture fixture.
 - `godot/rust/src/spell_effects/casts.rs` — local-only caster context used by visual selection and prefetch.
 - `godot/rust/src/player_spells.rs` / `account.rs` — existing authoritative specialization reception/state; no protocol change.
 
@@ -82,6 +83,7 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 
 - `godot/core/tests/spell_visual.rs::area_trigger_and_caster_kits_follow_authored_event_targets`
 - `godot/core/tests/spell_visual.rs::consecration_caster_kit_resolves_shadowy_effect_1402`
+- `godot/tests/shadowy_effect_live.gd` — real private-server Paladin cast and before/during/after captures.
 - `godot/core/tests/spell_visual.rs::specialization_slam_picks_arms_and_fury_cast_kits_with_the_same_two_handed_sword`
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.
 - `godot/tests/spell_visual_model_scale.gd` — real-data Zandalari/Gnome attached-model scale behavior and optional image capture.
