@@ -253,6 +253,9 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalHealth>()
             .receive::<protocol::SurvivalTriage>()
             .receive::<protocol::SurvivalCorpseStashes>()
+            // Survival skills and ability outcomes of the survivor in its world.
+            .receive::<protocol::SurvivalSkills>()
+            .receive::<protocol::SurvivalAbilityResult>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

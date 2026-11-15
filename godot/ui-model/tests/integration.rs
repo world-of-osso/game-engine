@@ -19,6 +19,7 @@ mod character_currency;
 mod character_frame;
 mod character_reputation;
 mod character_select;
+mod character_skills;
 mod cooldown_assist;
 mod cooldown_settings_fidelity;
 mod crafting_origin;
