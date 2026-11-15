@@ -238,7 +238,9 @@ pub(crate) fn game_object_cursor(go_type: u8) -> Option<ActiveWowCursor> {
         | GAMEOBJECT_TYPE_BATTLEGROUND_FLAG
         | shared::protocol::GAMEOBJECT_TYPE_BATTLEGROUND_FLAG_DROP
         | shared::protocol::GAMEOBJECT_TYPE_FLAGSTAND
-        | shared::protocol::GAMEOBJECT_TYPE_CAPTURE_POINT => Some(ActiveWowCursor::Interact),
+        | shared::protocol::GAMEOBJECT_TYPE_CAPTURE_POINT
+        // A survivor's fishing bobber: using it on a bite hooks the fish.
+        | shared::protocol::GAMEOBJECT_TYPE_FISHINGNODE => Some(ActiveWowCursor::Interact),
         _ => None,
     }
 }

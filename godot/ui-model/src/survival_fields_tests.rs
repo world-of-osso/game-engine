@@ -86,7 +86,10 @@ fn plot_tooltips_say_how_far_the_crop_is_and_what_it_needs() {
         stall: Some(SurvivalPlotStall::Winter),
         ..growing()
     };
-    assert_eq!(text(&winter).last().unwrap(), &("Nothing grows in winter.".into(), true));
+    assert_eq!(
+        text(&winter).last().unwrap(),
+        &("Nothing grows in winter.".into(), true)
+    );
     assert_eq!(game_time_text(45), "45 Min");
     assert_eq!(game_time_text(1440), "1 Day");
     assert_eq!(game_time_text(60 * 3 + 20), "3 Hr 20 Min");
@@ -129,11 +132,17 @@ fn field_work_runs_on_the_cast_bar_and_refusals_wait_for_the_error_frame() {
     assert_eq!(cast.spell_name, "Cutting Ice");
     assert_eq!(item, Some(853));
     let id = cast.spell_id;
+    assert_eq!(state.cast_item(id), Some(853));
     state.receive_progress(SurvivalFieldWorkProgress {
         state: SurvivalActionState::Interrupted,
         ..cut
     });
     assert_eq!(state.take_ended(), [(id, true)]);
+    assert_eq!(
+        state.cast_item(id),
+        Some(853),
+        "the icon stays through the fade"
+    );
 
     state.receive_failed(SurvivalFieldWorkFailed {
         work: SurvivalFieldWork::Till { object: SOIL },
@@ -205,7 +214,11 @@ fn fishing_channels_then_reels_on_the_tension_bar() {
     });
     assert_eq!(state.tension_bar().shown.unwrap().moved, Some(Moved::Right));
     state.advance(1.0);
-    assert_eq!(state.tension_bar().shown.unwrap().moved, None, "the arrow fades");
+    assert_eq!(
+        state.tension_bar().shown.unwrap().moved,
+        None,
+        "the arrow fades"
+    );
     assert_eq!(state.reel(true), Some(SurvivalReel { held: true }));
     assert_eq!(state.reel(true), None, "sent once");
     assert_eq!(state.reel(false), Some(SurvivalReel { held: false }));
@@ -215,7 +228,10 @@ fn fishing_channels_then_reels_on_the_tension_bar() {
     });
     assert_eq!(state.tension_bar().shown, None);
     assert_eq!(state.fishing(), None);
-    assert_eq!(state.take_errors(|_| String::new()), ["Your fish got away!"]);
+    assert_eq!(
+        state.take_errors(|_| String::new()),
+        ["Your fish got away!"]
+    );
 
     state.receive_fishing(SurvivalFishing {
         state: SurvivalFishingState::Refused(SurvivalFishingRefusal::NoBait),

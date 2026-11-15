@@ -131,7 +131,12 @@ fn middle_origin() -> (f32, f32) {
 fn centred_on_middle_left((x, y): (f32, f32), (width, height): (f32, f32)) -> (f32, f32, f32, f32) {
     let (left, top) = middle_origin();
     let centre_y = top + BACKGROUND_MIDDLE.size().1 / 2.0 - y;
-    (left + x - width / 2.0, centre_y - height / 2.0, width, height)
+    (
+        left + x - width / 2.0,
+        centre_y - height / 2.0,
+        width,
+        height,
+    )
 }
 
 fn widget(tug: TugOfWar) -> Element {
@@ -151,7 +156,12 @@ fn widget(tug: TugOfWar) -> Element {
     let marker_rect = centred_on_middle_left((track * value, 0.0), MARKER.size());
     let (arrow_w, arrow_h) = ARROW.size();
     let arrow_y = marker_rect.1 + marker_rect.3 / 2.0 - arrow_h / 2.0;
-    let left_arrow = (marker_rect.0 + ARROW_X_OFFSET - arrow_w, arrow_y, arrow_w, arrow_h);
+    let left_arrow = (
+        marker_rect.0 + ARROW_X_OFFSET - arrow_w,
+        arrow_y,
+        arrow_w,
+        arrow_h,
+    );
     let right_arrow = (
         marker_rect.0 + marker_rect.2 - ARROW_X_OFFSET,
         arrow_y,
@@ -163,7 +173,12 @@ fn widget(tug: TugOfWar) -> Element {
         texture(
             "BarBackgroundLeft",
             &BACKGROUND_LEFT,
-            (left - left_w, middle_centre_y - left_h / 2.0, left_w, left_h),
+            (
+                left - left_w,
+                middle_centre_y - left_h / 2.0,
+                left_w,
+                left_h,
+            ),
             false,
             WHITE,
         ),
@@ -177,13 +192,24 @@ fn widget(tug: TugOfWar) -> Element {
         texture(
             "BarBackgroundRight",
             &BACKGROUND_RIGHT,
-            (left + middle_w, middle_centre_y - right_h / 2.0, right_w, right_h),
+            (
+                left + middle_w,
+                middle_centre_y - right_h / 2.0,
+                right_w,
+                right_h,
+            ),
             false,
             WHITE,
         ),
         texture("NeutralFill", &NEUTRAL_FILL, fill_rect, false, DARKYELLOW),
         if glow {
-            texture("NeutralFillGlow", &NEUTRAL_FILL_GLOW, fill_rect, false, GLOW)
+            texture(
+                "NeutralFillGlow",
+                &NEUTRAL_FILL_GLOW,
+                fill_rect,
+                false,
+                GLOW,
+            )
         } else {
             Vec::new()
         },
@@ -208,7 +234,11 @@ fn widget(tug: TugOfWar) -> Element {
 fn tex_coords(art: &AtlasArt, mirrored: bool) -> String {
     let (left, right, top, bottom) = art.rect;
     let (width, height) = art.atlas;
-    let (left, right) = if mirrored { (right, left) } else { (left, right) };
+    let (left, right) = if mirrored {
+        (right, left)
+    } else {
+        (left, right)
+    };
     format!(
         "{},{},{},{}",
         left / width,

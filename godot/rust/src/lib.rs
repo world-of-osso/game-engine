@@ -134,6 +134,7 @@ mod spell_sounds;
 mod spells;
 mod startup;
 mod survival_environment;
+mod survival_fishing;
 mod survival_hud;
 mod swim;
 mod talking_head;

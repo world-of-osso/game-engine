@@ -91,9 +91,9 @@ pub mod selection_list;
 pub mod spell_overrides;
 pub mod spell_targeting;
 pub mod summon;
+pub mod survival_fields;
 pub mod survival_horde;
 pub mod survival_items;
-pub mod survival_fields;
 pub mod survival_scavenging;
 pub mod talents;
 pub mod talking_head;
@@ -189,10 +189,10 @@ pub mod mirror_timer_component;
 #[path = "mirror_timer_data.rs"]
 pub mod mirror_timer_data;
 
-#[path = "ui/screens/vigor_bar_component.rs"]
-pub mod vigor_bar_component;
 #[path = "ui/screens/fishing_tension_component.rs"]
 pub mod fishing_tension_component;
+#[path = "ui/screens/vigor_bar_component.rs"]
+pub mod vigor_bar_component;
 
 #[path = "ui/cast_failed_text.rs"]
 pub mod cast_failed_text;

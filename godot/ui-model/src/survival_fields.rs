@@ -10,8 +10,7 @@ use shared::casting::CastState;
 use shared::protocol::{
     SurvivalActionState, SurvivalFarmPlot, SurvivalFieldError, SurvivalFieldWork,
     SurvivalFieldWorkFailed, SurvivalFieldWorkProgress, SurvivalFishing, SurvivalFishingEnd,
-    SurvivalFishingState, SurvivalPlotStage, SurvivalPlotStall, SurvivalReel,
-    SurvivalReelTension,
+    SurvivalFishingState, SurvivalPlotStage, SurvivalPlotStall, SurvivalReel, SurvivalReelTension,
 };
 
 use crate::fishing_tension_component::{FishingTensionState, Moved, TugOfWar};
@@ -127,6 +126,9 @@ pub struct SurvivalFieldsState {
     moved: Option<(Moved, f32)>,
     /// The reel state last sent.
     reel_sent: Option<bool>,
+    /// The item icon of the last cast without a Retail spell: `(cast ID, item)`, kept
+    /// through the bar's finish fade.
+    shown_item: Option<(u32, u32)>,
 }
 
 impl SurvivalFieldsState {
@@ -154,7 +156,9 @@ impl SurvivalFieldsState {
                     cast.spell_name = field_work_text(progress.work).into();
                 }
                 self.end_cast(false);
-                self.cast = Some((cast, field_work_item(progress.work)));
+                let item = field_work_item(progress.work).filter(|_| progress.spell.is_none());
+                self.shown_item = item.map(|item| (id, item));
+                self.cast = Some((cast, item));
             }
             SurvivalActionState::Completed | SurvivalActionState::Interrupted => {
                 if self.cast_id() == Some(id) {
@@ -236,7 +240,11 @@ impl SurvivalFieldsState {
         if let Some(last) = self.tension {
             let delta = tension.tension - last.tension;
             if delta.abs() > f32::EPSILON {
-                let way = if delta < 0.0 { Moved::Left } else { Moved::Right };
+                let way = if delta < 0.0 {
+                    Moved::Left
+                } else {
+                    Moved::Right
+                };
                 self.moved = Some((way, ARROW_SECS));
             }
         }
@@ -277,6 +285,13 @@ impl SurvivalFieldsState {
 
     pub fn take_ended(&mut self) -> Vec<(u32, bool)> {
         std::mem::take(&mut self.ended)
+    }
+
+    /// The item whose icon the cast bar `cast_id` shows, while it or its fade lasts.
+    pub fn cast_item(&self, cast_id: u32) -> Option<u32> {
+        self.shown_item
+            .filter(|(shown, _)| *shown == cast_id)
+            .map(|(_, item)| item)
     }
 
     /// The UIErrorsFrame lines of the refusals since the last call, items named by
@@ -363,7 +378,10 @@ pub fn plot_tooltip_lines(plot: &SurvivalFarmPlot) -> Vec<PlotLine> {
         SurvivalPlotStage::Ripe => {
             lines.push(line("Ready to harvest.".into(), false));
             if let Some(minutes) = plot.withers_in {
-                lines.push(line(format!("Withers in {}", game_time_text(minutes)), false));
+                lines.push(line(
+                    format!("Withers in {}", game_time_text(minutes)),
+                    false,
+                ));
             }
         }
         _ => {

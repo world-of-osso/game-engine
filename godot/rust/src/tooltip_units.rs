@@ -8,7 +8,9 @@ use game_engine_ui_model::game_tooltip::GameTooltip;
 use game_engine_ui_model::game_tooltip::unit::{
     NpcTooltipInput, PlayerTooltipInput, npc_tooltip, player_tooltip,
 };
-use game_engine_ui_model::tooltip_presentation::{TOOLTIP_WHITE, TooltipPresentation};
+use game_engine_ui_model::tooltip_presentation::{
+    TOOLTIP_WHITE, TooltipLineState, TooltipPresentation,
+};
 use godot::classes::Camera3D;
 use godot::prelude::*;
 use shared::components::{GuildMembership, Health, Npc, Player, UnitLevel};
@@ -136,7 +138,13 @@ impl GameClient {
     pub(crate) fn unit_tooltip(&mut self, id: u64) -> Option<GameTooltip> {
         let unit = self.replica.unit(id)?;
         if let Some(object) = unit.get::<GameObjectInfo>() {
-            return Some(game_object_tooltip(&object.name));
+            let mut tooltip = game_object_tooltip(&object.name);
+            if object.entry == shared::protocol::SURVIVAL_FARM_PLOT_ENTRY
+                && let Some(plot) = self.account.survival_fields.plot(id)
+            {
+                tooltip.content.lines = farm_plot_lines(plot);
+            }
+            return Some(tooltip);
         }
         let level = self.displayed_level(id);
         let reaction = self.reaction_to(id);
@@ -222,6 +230,23 @@ impl UnitFrameName {
             member.parse::<usize>().ok()?.checked_sub(1)?,
         ))
     }
+}
+
+/// A farm plot's state under its name: `HIGHLIGHT_FONT_COLOR`, warnings in
+/// `RED_FONT_COLOR`.
+fn farm_plot_lines(plot: &shared::protocol::SurvivalFarmPlot) -> Vec<TooltipLineState> {
+    use game_engine_ui_model::item_tooltip::RED_FONT_COLOR;
+    game_engine_ui_model::survival_fields::plot_tooltip_lines(plot)
+        .into_iter()
+        .map(|line| TooltipLineState {
+            left_color: if line.warning {
+                RED_FONT_COLOR
+            } else {
+                TOOLTIP_WHITE
+            },
+            ..TooltipLineState::new(line.text)
+        })
+        .collect()
 }
 
 /// A game object's name (`C_TooltipInfo.GetWorldCursor` for objects).

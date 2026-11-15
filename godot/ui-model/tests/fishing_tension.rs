@@ -48,7 +48,11 @@ fn rect(registry: &FrameRegistry, key: &str) -> (f32, f32, f32, f32) {
 fn crop(registry: &FrameRegistry, key: &str) -> [f32; 4] {
     match part(registry, key).widget_data.as_ref() {
         Some(WidgetData::Texture(texture)) => {
-            assert_eq!(texture.source, TextureSource::FileDataId(5_334_713), "{key}");
+            assert_eq!(
+                texture.source,
+                TextureSource::FileDataId(5_334_713),
+                "{key}"
+            );
             let [left, right, top, bottom] = texture.tex_coords;
             [left * 256.0, right * 256.0, top * 128.0, bottom * 128.0].map(f32::round)
         }
@@ -77,12 +81,24 @@ fn the_tension_bar_is_retails_tug_of_war_widget() {
     );
     assert_eq!(widget.position.bottom, Val::Px(90.0), "over the main bar");
 
-    assert_eq!(rect(&registry, "BarBackgroundMiddle"), (11.0, 0.0, 176.0, 38.0));
+    assert_eq!(
+        rect(&registry, "BarBackgroundMiddle"),
+        (11.0, 0.0, 176.0, 38.0)
+    );
     assert_eq!(rect(&registry, "BarBackgroundLeft"), (0.0, 2.5, 11.0, 33.0));
-    assert_eq!(rect(&registry, "BarBackgroundRight"), (187.0, 2.5, 11.0, 33.0));
-    assert_eq!(crop(&registry, "BarBackgroundMiddle"), [14.0, 190.0, 1.0, 39.0]);
+    assert_eq!(
+        rect(&registry, "BarBackgroundRight"),
+        (187.0, 2.5, 11.0, 33.0)
+    );
+    assert_eq!(
+        crop(&registry, "BarBackgroundMiddle"),
+        [14.0, 190.0, 1.0, 39.0]
+    );
     assert_eq!(crop(&registry, "BarBackgroundLeft"), [1.0, 12.0, 1.0, 34.0]);
-    assert_eq!(crop(&registry, "BarBackgroundRight"), [1.0, 12.0, 45.0, 78.0]);
+    assert_eq!(
+        crop(&registry, "BarBackgroundRight"),
+        [1.0, 12.0, 45.0, 78.0]
+    );
 
     // NeutralFill: centred at 0.5 of the 176 track, 0.36 × 176 wide, 13 tall, 0.5 low.
     let (x, y, w, h) = rect(&registry, "NeutralFill");
@@ -98,7 +114,10 @@ fn the_tension_bar_is_retails_tug_of_war_widget() {
         _ => unreachable!(),
     }
     // Inside the window: the glow covers the fill.
-    assert_eq!(rect(&registry, "NeutralFillGlow"), rect(&registry, "NeutralFill"));
+    assert_eq!(
+        rect(&registry, "NeutralFillGlow"),
+        rect(&registry, "NeutralFill")
+    );
     assert_eq!(crop(&registry, "NeutralFillGlow"), [14.0, 30.0, 73.0, 89.0]);
 
     // The plain marker (23×27) centred at 0.4 of the track; the left arrow 9 into it.
@@ -109,7 +128,11 @@ fn the_tension_bar_is_retails_tug_of_war_widget() {
     let (ax, ay, aw, ah) = rect(&registry, "LeftArrow");
     assert!((ax - (x + 9.0 - 7.0)).abs() < 1e-3);
     assert_eq!((ay, aw, ah), (19.0 - 3.5, 7.0, 7.0));
-    assert!(registry.get_by_name("UIWidgetTemplateTugOfWarRightArrow").is_none());
+    assert!(
+        registry
+            .get_by_name("UIWidgetTemplateTugOfWarRightArrow")
+            .is_none()
+    );
 }
 
 /// Outside the window the glow goes; the right arrow is the left one mirrored.
@@ -123,8 +146,16 @@ fn outside_the_window_the_glow_goes_and_arrows_point_the_way() {
             moved: Some(Moved::Right),
         }),
     });
-    assert!(registry.get_by_name("UIWidgetTemplateTugOfWarNeutralFillGlow").is_none());
-    assert_eq!(crop(&registry, "RightArrow"), [8.0, 1.0, 36.0, 43.0], "mirrored");
+    assert!(
+        registry
+            .get_by_name("UIWidgetTemplateTugOfWarNeutralFillGlow")
+            .is_none()
+    );
+    assert_eq!(
+        crop(&registry, "RightArrow"),
+        [8.0, 1.0, 36.0, 43.0],
+        "mirrored"
+    );
     let (marker_x, ..) = rect(&registry, "Marker");
     let (arrow_x, ..) = rect(&registry, "RightArrow");
     assert!((arrow_x - (marker_x + 23.0 - 9.0)).abs() < 1e-3);
