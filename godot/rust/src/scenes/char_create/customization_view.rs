@@ -88,6 +88,7 @@ pub fn build_ui_state(state: &CharCreateState, db: &CustomizationDb) -> CharCrea
         error_text: state.error_text.clone(),
         class_availability: build_class_availability(state.selected_race),
         altered_form: super::has_visage_form(state.selected_race).then_some(state.visage_active),
+        survival: state.survival,
         ..Default::default()
     }
 }

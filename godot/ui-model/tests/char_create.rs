@@ -1,8 +1,9 @@
 use game_engine_ui_model::CharacterCreateModel;
 use game_engine_ui_model::char_create_component::{
-    BACK_BUTTON, CREATE_BUTTON, CREATE_NAME_INPUT, CharCreateAction, CharCreateMode,
-    CharCreateUiState, CustomizationCategoryUi, CustomizationChoiceUi, CustomizationOptionUi,
-    NEXT_BUTTON,
+    BACK_BUTTON, BACKGROUND_TITLE, CREATE_BUTTON, CREATE_NAME_INPUT, CharCreateAction,
+    CharCreateMode, CharCreateUiState, CustomizationCategoryUi, CustomizationChoiceUi,
+    CustomizationOptionUi, NEXT_BUTTON, SurvivalBackground, SurvivalCreateUi, background_at,
+    background_card_name, background_index,
 };
 use ui_toolkit::frame::{Dimension, WidgetData};
 use ui_toolkit::layout_values::Val;
@@ -189,4 +190,92 @@ fn race_columns_end_above_the_navigation_buttons_at_720p() {
             top + 79.0
         );
     }
+}
+
+fn survival_model(background: Option<SurvivalBackground>) -> CharacterCreateModel {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    let mut model = CharacterCreateModel::new(1920.0, 1080.0);
+    model.shared.insert(CharCreateUiState {
+        survival: Some(SurvivalCreateUi { background }),
+        ..Default::default()
+    });
+    model.sync();
+    model
+}
+
+fn label_text(model: &CharacterCreateModel, name: &str) -> String {
+    let Some(WidgetData::FontString(label)) = &frame(model, name).widget_data else {
+        panic!("{name} is not a label")
+    };
+    label.text.clone()
+}
+
+#[test]
+fn survival_creation_replaces_the_class_grid_with_labelled_background_cards() {
+    let model = survival_model(None);
+    assert!(model.registry.get_by_name("ClassGrid").is_none());
+    assert_eq!(
+        label_text(&model, "SurvivalBackgroundTitle"),
+        BACKGROUND_TITLE
+    );
+    for background in SurvivalBackground::ALL {
+        let card = background_card_name(background);
+        assert_eq!(
+            label_text(&model, &format!("{card}Name")),
+            background.name()
+        );
+        assert!(
+            label_text(&model, &format!("{card}Description")).starts_with("Placeholder: "),
+            "{card} description is labelled a placeholder"
+        );
+        assert_eq!(
+            action(&model, &card),
+            Some(CharCreateAction::SelectBackground(background_index(
+                background
+            )))
+        );
+        assert!(frame(&model, &format!("{card}Selected")).hidden);
+    }
+    // No background yet: Customize is disabled and inert.
+    let next = frame(&model, NEXT_BUTTON.0);
+    assert!(matches!(
+        &next.widget_data,
+        Some(WidgetData::Button(button)) if button.state == ui_toolkit::widgets::button::ButtonState::Disabled
+    ));
+    assert_eq!(action(&model, NEXT_BUTTON.0), None);
+}
+
+#[test]
+fn chosen_background_is_marked_and_unlocks_customize() {
+    let model = survival_model(Some(SurvivalBackground::Hunter));
+    let card = background_card_name(SurvivalBackground::Hunter);
+    assert!(!frame(&model, &format!("{card}Selected")).hidden);
+    assert!(
+        frame(
+            &model,
+            &format!(
+                "{}Selected",
+                background_card_name(SurvivalBackground::Medic)
+            )
+        )
+        .hidden
+    );
+    assert_eq!(
+        action(&model, NEXT_BUTTON.0),
+        Some(CharCreateAction::NextMode)
+    );
+}
+
+#[test]
+fn background_actions_round_trip_and_reject_unknown_indices() {
+    for background in SurvivalBackground::ALL {
+        let index = background_index(background);
+        let action = CharCreateAction::SelectBackground(index);
+        assert_eq!(CharCreateAction::parse(&action.to_string()), Some(action));
+        assert_eq!(background_at(index), Some(background));
+    }
+    assert_eq!(CharCreateAction::parse("select_background:6"), None);
 }

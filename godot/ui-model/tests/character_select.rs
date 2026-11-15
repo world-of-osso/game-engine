@@ -333,7 +333,7 @@ fn top_navigation_uses_retail_geometry_labels_and_actions() {
     assert_eq!(
         actions,
         [
-            None,
+            Some(CharSelectAction::GameModeToggle),
             None,
             Some(CharSelectAction::Menu),
             Some(CharSelectAction::Back),

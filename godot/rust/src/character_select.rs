@@ -57,6 +57,16 @@ impl Preview {
         self.orbit_yaw_pitch = glam::Vec2::ZERO;
     }
 
+    /// No character selected (an empty roster): the campsite stays, without a character.
+    fn deselect(&mut self) {
+        if let Some(previous) = self.shown.take() {
+            previous.model.free();
+        }
+        self.selected = None;
+        self.presentation = None;
+        self.orbit_yaw_pitch = glam::Vec2::ZERO;
+    }
+
     fn show(&mut self, entry: CharacterListEntry, mut model: Gd<Node3D>, scale: f32) {
         model.set_name("SelectedCharacter");
         model.set_scale(Vector3::ONE * scale.max(0.01));
@@ -71,6 +81,10 @@ impl Preview {
         let camera = self.camera.get_position();
         self.background
             .sync(&mut self.root, model.as_ref(), minutes, camera)?;
+        if self.selected.is_none() {
+            frame_scene(&mut self.background, &mut self.camera);
+            return Ok(());
+        }
         let authored = wow_position(self.background.placement.position);
         let Some(presentation) = self.presentation else {
             return Ok(());
@@ -134,6 +148,16 @@ fn frame_shot(
     camera.look_at_from_position(eye, focus);
     background.position_sky(focus);
     yaw
+}
+
+/// The campsite's authored shot, with no character to frame.
+fn frame_scene(background: &mut Background, camera: &mut Gd<Camera3D>) {
+    let scene = &background.scene;
+    let eye = wow_position(scene.position);
+    let focus = wow_position(scene.look_at);
+    camera.set_fov(scene.fov);
+    camera.look_at_from_position(eye, focus);
+    background.position_sky(focus);
 }
 
 /// A roster character's model loading on its own thread: its files are extracted and
@@ -207,11 +231,16 @@ impl CharacterPreview {
         }
     }
 
+    /// The campsite has loaded, with the selected character's model if there is one.
     pub fn is_ready(&self) -> bool {
         self.preview.as_ref().is_some_and(|preview| {
-            preview.shown.as_ref().is_some_and(|shown| {
-                preview.selected.as_ref() == Some(&shown.entry) && shown.model.is_visible_in_tree()
-            }) && preview.background.is_ready()
+            let character_shown = match &preview.selected {
+                None => true,
+                Some(selected) => preview.shown.as_ref().is_some_and(|shown| {
+                    selected == &shown.entry && shown.model.is_visible_in_tree()
+                }),
+            };
+            character_shown && preview.background.is_ready()
         })
     }
 
@@ -269,22 +298,29 @@ impl CharacterPreview {
         minutes: f32,
         drag: glam::Vec2,
     ) -> Result<(), String> {
-        let Some(character) = character else {
-            self.reset();
-            return Ok(());
-        };
         if let Some(Err(error)) = self.outfits.poll() {
             return Err(format!("Player outfit catalog: {error}"));
         }
+        // Retail keeps the campsite with no character selected (an empty roster).
         if self.preview.is_none() {
             let _span = crate::profile::span(|| "preview.load_scene".to_owned());
             self.preview = Some(self.load_scene(parent)?);
         }
         let preview = self.preview.as_mut().expect("scene loaded above");
-        if preview.selected.as_ref() != Some(character) {
-            preview.select(character);
+        match character {
+            None => {
+                self.loading = None;
+                if preview.selected.is_some() {
+                    preview.deselect();
+                }
+            }
+            Some(character) => {
+                if preview.selected.as_ref() != Some(character) {
+                    preview.select(character);
+                }
+                self.show_selected(character)?;
+            }
         }
-        self.show_selected(character)?;
         let _span = crate::profile::span(|| "preview.scene_sync".to_owned());
         self.preview
             .as_mut()

@@ -130,6 +130,8 @@ mod char_select_delete_confirm_component;
 pub mod char_select_top_nav_component;
 #[path = "ui/screens/default_button_atlas.rs"]
 pub mod default_button_atlas;
+#[path = "ui/screens/game_mode_select_component.rs"]
+pub mod game_mode_select_component;
 // First-login legal acceptance (`src/scenes/eula/mod.rs`).
 #[path = "ui/screens/entrance_difficulty_component.rs"]
 pub mod entrance_difficulty_component;
@@ -236,6 +238,7 @@ pub mod bank;
 pub mod bank_data;
 #[path = "ui/screens/bank_frame_component.rs"]
 pub mod bank_frame_component;
+pub mod game_mode_select;
 pub mod global_strings;
 pub mod guild_bank;
 #[path = "ui/screens/guild_bank_frame_component.rs"]
@@ -542,6 +545,7 @@ impl CharacterSelectModel {
         let mut shared = SharedContext::new();
         shared.insert(CharSelectState::default());
         shared.insert(DeleteConfirmUiState::default());
+        shared.insert(game_mode_select::GameModeSelectState::default());
         Self {
             screen: Screen::new(char_select_screen),
             shared,
@@ -555,7 +559,7 @@ impl CharacterSelectModel {
             &mut self.shared,
             &mut self.registry,
         );
-        apply_char_select_postsetup(&mut self.registry);
+        apply_char_select_postsetup(&self.shared, &mut self.registry);
     }
 }
 

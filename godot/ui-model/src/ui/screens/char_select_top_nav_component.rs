@@ -6,6 +6,8 @@ use ui_toolkit::widget_def::Element;
 use ui_toolkit::widgets::button::ButtonState;
 
 use super::char_select_component::CharSelectAction;
+use super::game_mode_select_component::GAME_MODE_DRAWER;
+use crate::game_mode_select::GameModeSelectState;
 use crate::ui::anchor::FrameName;
 use crate::ui::widgets::font_string::{FontColor, GameFont, JustifyH};
 
@@ -24,8 +26,23 @@ const LABEL_FONT_SIZE: f32 = 15.0;
 const LABEL_GOLD: FontColor = FontColor::new(1.0, 0.82, 0.0, 1.0);
 const LABEL_GOLD_RGBA: [f32; 4] = [1.0, 0.82, 0.0, 1.0];
 const LABEL_ACTIVE_RGBA: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+/// `CreateAtlasMarkup(selectionDownArrow, 28, 28, 0, 1)` after the game mode label.
+const MODE_ARROW_SIZE: f32 = 28.0;
+const MODE_ARROW_RISE: f32 = 1.0;
+/// FormatGameModeButtonText arrows: (part, atlas) for enabled, highlight and disabled.
+const MODE_ARROWS: [(&str, &str); 3] = [
+    ("Arrow", "glues-characterselect-icon-arrowdown"),
+    ("ArrowHover", "glues-characterselect-icon-arrowdown-hover"),
+    (
+        "ArrowDisabled",
+        "glues-characterselect-icon-arrowdown-disabled",
+    ),
+];
+/// CharacterSelectNavBarButtonTemplate `TutorialBadge`, CENTER at the label's LEFT -10.
+const TUTORIAL_BADGE_ATLAS: &str = "plunderstorm-new-dot-sm";
+const TUTORIAL_BADGE_GAP: f32 = 10.0;
 const TABS: [(FrameName, &str, Option<CharSelectAction>); 5] = [
-    (MODE_TAB, "MODE", None),
+    (MODE_TAB, "MODE", Some(CharSelectAction::GameModeToggle)),
     (SHOP_TAB, "SHOP", None),
     (MENU_TAB, "MENU", Some(CharSelectAction::Menu)),
     (REALMS_TAB, "REALMS", Some(CharSelectAction::Back)),
@@ -90,10 +107,77 @@ fn label_width(text: &str) -> f32 {
         .0
 }
 
+/// Lua `GetTextWidth() + NavBarButtonWidthBuffer`; the game mode label includes its arrow.
+fn tab_width(name: FrameName, text: &str) -> f32 {
+    let arrow = if name == MODE_TAB {
+        MODE_ARROW_SIZE
+    } else {
+        0.0
+    };
+    label_width(text) + arrow + TEXT_PADDING * 2.0
+}
+
+/// Game mode button centre from the screen centre: the centred tray's first tab.
+pub fn mode_tab_center_offset() -> f32 {
+    let tabs_width: f32 = TABS
+        .iter()
+        .map(|(name, text, _)| tab_width(*name, text))
+        .sum();
+    (tab_width(MODE_TAB, TABS[0].1) - tabs_width) / 2.0
+}
+
+/// TrySetUpGameModeButton: the label with a down arrow while the drawer is closed, both
+/// centred, and the tutorial badge left of the label.
+fn mode_tab(text: &str, game_modes: &GameModeSelectState) -> Element {
+    let text_width = label_width(text);
+    let width = tab_width(MODE_TAB, text);
+    let arrow_shown = !game_modes.drawer_open;
+    let shown_width = text_width + if arrow_shown { MODE_ARROW_SIZE } else { 0.0 };
+    let label_left = (width - shown_width) / 2.0;
+    let arrows: Element = MODE_ARROWS
+        .iter()
+        .enumerate()
+        .flat_map(|(index, (part, atlas))| {
+            let hidden = !(arrow_shown && index == 0);
+            rsx! {
+                texture {
+                    name: tab_part(MODE_TAB, part), width: MODE_ARROW_SIZE, height: MODE_ARROW_SIZE,
+                    texture_atlas: {*atlas}, hidden,
+                    pos_type: "absolute", left: {label_left + text_width},
+                    top: {(TAB_HEIGHT - MODE_ARROW_SIZE) / 2.0 - MODE_ARROW_RISE},
+                }
+            }
+        })
+        .collect();
+    let badge = ui_toolkit::atlas::get_region(TUTORIAL_BADGE_ATLAS)
+        .expect("CharacterSelectNavBar tutorial badge atlas");
+    let hide_badge = !game_modes.badge_visible();
+    rsx! {
+        button {
+            name: MODE_TAB, width, height: TAB_HEIGHT, onclick: CharSelectAction::GameModeToggle,
+            button_default_skin: false,
+            {tab_art(MODE_TAB)}
+            fontstring {
+                name: tab_part(MODE_TAB, "Label"), width: text_width, height: TAB_HEIGHT,
+                text, font: GameFont::FrizQuadrata, font_size: LABEL_FONT_SIZE,
+                font_color: LABEL_GOLD, justify_h: JustifyH::Center,
+                pos_type: "absolute", left: label_left, top: 0.0,
+            }
+            {arrows}
+            texture {
+                name: tab_part(MODE_TAB, "TutorialBadge"), width: {badge.width}, height: {badge.height},
+                texture_atlas: TUTORIAL_BADGE_ATLAS, hidden: hide_badge,
+                pos_type: "absolute", left: {label_left - TUTORIAL_BADGE_GAP - badge.width / 2.0},
+                top: {(TAB_HEIGHT - badge.height) / 2.0},
+            }
+        }
+    }
+}
+
 fn tab(name: FrameName, text: &str, action: Option<&CharSelectAction>) -> Element {
     let onclick = action.map(ToString::to_string).unwrap_or_default();
     let text_width = label_width(text);
-    let width = text_width + TEXT_PADDING * 2.0;
+    let width = tab_width(name, text);
     rsx! {
         button {
             name, width, height: TAB_HEIGHT, onclick, button_default_skin: false,
@@ -108,15 +192,21 @@ fn tab(name: FrameName, text: &str, action: Option<&CharSelectAction>) -> Elemen
     }
 }
 
-pub fn char_select_top_nav() -> Element {
+pub fn char_select_top_nav(game_modes: &GameModeSelectState) -> Element {
     let tray_width: f32 = TABS
         .iter()
-        .map(|(_, text, _)| label_width(text) + TEXT_PADDING * 2.0)
+        .map(|(name, text, _)| tab_width(*name, text))
         .sum::<f32>()
         + 8.0;
     let tabs: Element = TABS
         .iter()
-        .flat_map(|(name, text, action)| tab(*name, text, action.as_ref()))
+        .flat_map(|(name, text, action)| {
+            if *name == MODE_TAB {
+                mode_tab(text, game_modes)
+            } else {
+                tab(*name, text, action.as_ref())
+            }
+        })
         .collect();
     rsx! {
         r#frame {
@@ -135,12 +225,45 @@ pub fn char_select_top_nav() -> Element {
 pub fn sync_top_nav_tabs(registry: &mut FrameRegistry) {
     crate::campsite_component::sync_campsite_art(registry);
     super::char_select_delete_confirm_component::sync_glue_dialog_art(registry);
-    let campsites_open = registry
-        .get_by_name(CAMPSITE_PANEL)
-        .and_then(|id| registry.get(id))
-        .is_some_and(|panel| !panel.hidden);
+    let open = |registry: &FrameRegistry, panel: &str| {
+        registry
+            .get_by_name(panel)
+            .and_then(|id| registry.get(id))
+            .is_some_and(|panel| !panel.hidden)
+    };
+    let campsites_open = open(registry, CAMPSITE_PANEL);
+    let drawer_open = open(registry, GAME_MODE_DRAWER.0);
     for (name, ..) in &TABS {
-        sync_tab(registry, *name, *name == CAMPSITES_TAB && campsites_open);
+        let selected = match *name {
+            CAMPSITES_TAB => campsites_open,
+            MODE_TAB => drawer_open,
+            _ => false,
+        };
+        sync_tab(registry, *name, selected);
+    }
+    sync_mode_arrow(registry, drawer_open);
+}
+
+/// FormatGameModeButtonText: no arrow while the drawer is open, else the disabled,
+/// highlight or enabled arrow.
+fn sync_mode_arrow(registry: &mut FrameRegistry, drawer_open: bool) {
+    let Some(WidgetData::Button(button)) = registry
+        .get_by_name(MODE_TAB.0)
+        .and_then(|id| registry.get(id))
+        .and_then(|frame| frame.widget_data.as_ref())
+    else {
+        return;
+    };
+    let shown = match (drawer_open, button.state) {
+        (true, _) => None,
+        (false, ButtonState::Disabled) => Some(2),
+        (false, _) if button.hovered => Some(1),
+        (false, _) => Some(0),
+    };
+    for (index, (part, _)) in MODE_ARROWS.iter().enumerate() {
+        if let Some(id) = registry.get_by_name(&tab_part(MODE_TAB, part).0) {
+            registry.set_hidden(id, shown != Some(index));
+        }
     }
 }
 
