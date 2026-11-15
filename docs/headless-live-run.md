@@ -15,7 +15,7 @@ Set these variables to approved, existing inputs before executing examples. Use 
 | `CONFIG`, `USERDATA`, `RESOLVER` | `$RUN/config`, `$RUN/userdata`, `$RUN/resolver-cache` |
 | `GODOT`, `CLI` | Pinned patched Godot executable and matching `$W/target/debug/game-engine-cli` |
 | `SERVER_SOURCE`, `ADMIN_SOURCE`, `SERVER_CONTENT` | Protocol-compatible server/admin executables and matching checkout's tracked `content/` directory from approved staging |
-| `REDB_SNAPSHOT`, `SERVER_DATA`, `GROUND` | Consistent offline player snapshot, complete immutable server data, ground bake |
+| `REDB_SNAPSHOT`, `SERVER_DATA`, `GROUND` | Consistent offline player snapshot, complete immutable server data, ground directory with `terrain/`, `models/`, `los/` and `navmesh/` (`game-server/data/ground` holds only `los/` and `navmesh/`; use a symlink farm to `game-engine/data/{terrain,models,los}` plus `game-server/data/ground/navmesh`) |
 | `PORT`, `ACCOUNT`, `PASSWORD`, `CHARACTER` | Reserved private UDP port, disposable `fb_*` account, credentials and own character |
 | `RACE`, `CLASS`, `LEVEL`, `X`, `Y`, `Z` | Explicit scenario setup inputs for that character |
 | `RESOLVER_SOURCE`, `DOZEN`, `WSL_LIB` | Warm resolver cache, `/opt/game-engine/mesa-dzn`, `/usr/lib/wsl/lib` |
