@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use game_engine_core::client_options_data::ExtraActionBars;
 use game_engine_ui_model::main_action_bar_component::{MainActionBarState, main_action_bar_screen};
 use game_engine_ui_model::talking_head::{
-    CLOSE_ACTION, MODEL_FRAME, TalkingHead, TalkingHeadLine, TalkingHeadView, talking_head_screen,
+    CLOSE_ACTION, FRAME_CLICK_ACTION, MODEL_FRAME, TalkingHead, TalkingHeadLine, TalkingHeadView,
+    talking_head_screen,
 };
 use ui_toolkit::atlas::ActiveSkin;
 use ui_toolkit::frame::{Dimension, Frame, WidgetData};
@@ -256,7 +257,7 @@ fn the_frame_lays_out_the_retail_regions() {
     let registry = render(ActiveSkin::Forever, view_at(2.0));
     let root = frame(&registry, "TalkingHeadFrame");
     assert!(!root.hidden);
-    assert_eq!(root.onclick.as_deref(), Some(CLOSE_ACTION));
+    assert_eq!(root.onclick.as_deref(), Some(FRAME_CLICK_ACTION));
     for (name, rect) in [
         ("TalkingHeadFrameTextBackground", (0.0, 0.0, 570.0, 155.0)),
         (

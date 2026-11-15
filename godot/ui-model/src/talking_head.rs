@@ -24,8 +24,10 @@ use crate::ui::strata::FrameStrata;
 pub const FRAME: &str = "TalkingHeadFrame";
 /// `MainFrame.Model`, the `PlayerModel` the host draws the speaker into.
 pub const MODEL_FRAME: &str = "TalkingHeadFrameModel";
-/// The close button and a right click on the frame.
+/// The close button.
 pub const CLOSE_ACTION: &str = "talking_head:close";
+/// A click on the frame: only a right click closes it (`RegisterForClicks("RightButtonUp")`).
+pub const FRAME_CLICK_ACTION: &str = "talking_head:frame";
 
 const WIDTH: f32 = 570.0;
 const HEIGHT: f32 = 155.0;
@@ -325,7 +327,7 @@ pub fn talking_head_screen(ctx: &SharedContext) -> Element {
             height: HEIGHT,
             hidden,
             strata: FrameStrata::High,
-            onclick: CLOSE_ACTION,
+            onclick: FRAME_CLICK_ACTION,
             pos_type: "absolute",
             left: "50%",
             margin_left: {-WIDTH / 2.0},
