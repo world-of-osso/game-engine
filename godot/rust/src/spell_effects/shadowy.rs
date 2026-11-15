@@ -65,11 +65,7 @@ impl ShadowyEffects {
             .as_ref()
             .ok_or("ShadowyEffect overlay shader was not loaded")?
             .clone();
-        let units: Vec<u64> = self.units.keys().copied().collect();
-        for unit in units {
-            let Some(active) = self.units.get_mut(&unit) else {
-                continue;
-            };
+        for (&unit, active) in &mut self.units {
             active.refresh_meshes(unit, world);
             match active.current_effect(clock) {
                 Some(effect) => active.apply(effect, clock, &shader),
