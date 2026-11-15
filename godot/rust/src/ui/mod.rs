@@ -23,6 +23,8 @@ mod flight_map_preview;
 mod follower_layout_preview;
 mod font_lines;
 mod forevergaps_preview;
+#[cfg(debug_assertions)]
+mod game_mode_preview;
 mod gameplay_panels_input_fixture;
 mod gameplay_panels_preview;
 #[cfg(debug_assertions)]

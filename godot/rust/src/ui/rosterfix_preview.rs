@@ -74,7 +74,7 @@ impl RegistryUi {
         GString::from(result.err().unwrap_or_default().as_str())
     }
 
-    fn show_rosterfix_skin(&mut self, skin: ActiveSkin) -> GString {
+    pub(super) fn show_rosterfix_skin(&mut self, skin: ActiveSkin) -> GString {
         let result = party_preview::load_data_root().and_then(|()| {
             set_thread_skin(skin);
             self.set_ui_scale(1.0)?;
