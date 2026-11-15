@@ -45,6 +45,9 @@ func run_test() -> void:
 	if not await wait_until(func(): return client.spells_state().known.has(CONSECRATION), 30000, "Consecration learned"):
 		return
 	await wait_frames(30)
+	if shadowy_overlay_count(player) != 0 or non_target_shadowy_overlay_count() != 0:
+		fail("Shadowy overlay was present before the cast")
+		return
 	await capture("shadowy-before")
 	var sent_before: int = client.spells_state().sent.size()
 	error = client.use_spell(CONSECRATION)
@@ -56,11 +59,22 @@ func run_test() -> void:
 	if client.spells_state().sent.size() != sent_before + 1:
 		fail("Consecration did not send exactly one cast")
 		return
-	await wait_frames(3)
+	if not await wait_until(func(): return shadowy_overlay_count(player) > 0, 5000, "caster ShadowyEffect overlay"):
+		return
+	var caster_meshes := shadowy_overlay_count(player)
+	var other_meshes := non_target_shadowy_overlay_count()
+	if other_meshes != 0:
+		fail("Shadowy overlay reached %d non-target meshes" % other_meshes)
+		return
 	await capture("shadowy-consecration")
 	print("SHADOWY_CAST_PROOF skin=Forever character=", character,
-		" local_id=", local_id, " spell=", CONSECRATION, " kit=", SHADOWY_KIT)
-	await wait_seconds(1.2)
+		" local_id=", local_id, " spell=", CONSECRATION, " kit=", SHADOWY_KIT,
+		" overlay_meshes=", caster_meshes, " non_target_overlays=", other_meshes)
+	if not await wait_until(func(): return shadowy_overlay_count(player) == 0, 5000, "caster ShadowyEffect cleanup"):
+		return
+	if non_target_shadowy_overlay_count() != 0:
+		fail("Shadowy overlay remained on a non-target mesh")
+		return
 	await capture("shadowy-expired")
 	client.free()
 	quit(0)
@@ -80,6 +94,19 @@ func wait_for_spell_setup(ready_path: String, continue_path: String) -> bool:
 
 func has_unit_mesh() -> bool:
 	return player != null and not player.find_children("*", "MeshInstance3D", true, false).is_empty()
+
+func shadowy_overlay_count(unit: Node) -> int:
+	var count := 0
+	for child in unit.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		var overlay := mesh.material_overlay as ShaderMaterial
+		if overlay != null and overlay.shader != null \
+				and overlay.shader.resource_path == "res://shaders/shadowy_overlay.gdshader":
+			count += 1
+	return count
+
+func non_target_shadowy_overlay_count() -> int:
+	return shadowy_overlay_count(client) - shadowy_overlay_count(player)
 
 func saw_caster_kit() -> bool:
 	var visuals: Dictionary = client.spell_visuals_state()

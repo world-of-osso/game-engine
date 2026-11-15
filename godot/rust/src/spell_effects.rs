@@ -573,7 +573,9 @@ impl SpellEffects {
         if let Err(error) = self.spawn_due(world) {
             errors.push(error);
         }
-        self.shadowy.advance(self.clock, world);
+        if let Err(error) = self.shadowy.advance(self.clock, world) {
+            errors.push(error);
+        }
         self.advance_models(delta);
         if let Err(error) = self.advance_missiles(delta, world) {
             errors.push(error);

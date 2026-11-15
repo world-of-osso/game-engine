@@ -1,3 +1,7 @@
+## ShadowyEffect M2 instance-uniform overflow — 2026-11-14
+
+VERIFIED, supplied live report: the affected branch logged 14,456 buffer-overflow errors and 24,949 invalid instance-buffer-position errors before a cast; the master control logged zero. The report attributes this to five instance uniforms on the shared M2 shader. The fix moves ShadowyEffect to a temporary per-unit material overlay and adds capacity and target-scope fixtures. Their execution and the private live recapture remain pending. See [[m2-instance-uniform-buffer-overflow]].
+
 ## Consecration projected ground-mask evidence — 2026-11-14
 
 VERIFIED, DECOMP: Retail 12.1.5.70688 selects the projected three-texture family for Consecration batch 0 and Death and Decay batches 0/1; its inspected pixel payload multiplies three samples and discards product alpha below 0.1254902. The payload-to-effect mapping remains INFERRED. VERIFIED, ASSET/TEST: all eight unique slot BLPs are DXT5 with alphaDepth 8; CPU/GPU decoded RGBA differs by at most one level per texel. After freezing animation before diagnostic overrides, mipmapped and mip-0 GPU mask metrics agree within 0.07 percentage points. These are RGB-threshold counts, not alpha coverage.

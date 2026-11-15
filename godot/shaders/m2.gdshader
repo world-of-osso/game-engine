@@ -44,11 +44,7 @@ uniform int gx_blend = 0;
 // A unit batch: its shadow fades out over the last tenth of the unit shadow radius
 // from the world camera (world.rs WorldUnits::cull_outdoor stops casting past it).
 uniform bool unit_shadow_fade = false;
-instance uniform vec3 shadowy_primary_color = vec3(0.0);
-instance uniform vec3 shadowy_secondary_color = vec3(0.0);
-instance uniform float shadowy_inner_strength = 0.0;
-instance uniform float shadowy_outer_strength = 0.0;
-instance uniform float shadowy_strength = 0.0;
+// ShadowyEffect uses per-unit material overlays, not shared-M2 instance uniforms.
 global uniform vec3 unit_shadow_camera;
 global uniform float unit_shadow_radius;
 
@@ -351,13 +347,6 @@ void fragment() {
 			rgb = apply_retail_fog(rgb);
 		}
 		EMISSION = blend_output(rgb) * premultiplied;
-	}
-	// INFERRED local ShadowyEffect rendering: a view-facing emissive rim, not Retail post-processing.
-	if (shadowy_strength > 0.0) {
-		float rim = 1.0 - clamp(dot(normal, normalize(VIEW)), 0.0, 1.0);
-		vec3 primary = gamma_to_linear(shadowy_primary_color) * shadowy_inner_strength;
-		vec3 secondary = gamma_to_linear(shadowy_secondary_color) * shadowy_outer_strength;
-		EMISSION += mix(primary, secondary, rim) * rim * shadowy_strength * ALPHA;
 	}
 	world_normal = normalize((INV_VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 }

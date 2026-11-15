@@ -475,7 +475,9 @@ VERIFIED (local `data/db2/active` resolves to 12.1.5.70448): `SpellVisualEvent.T
 
 VERIFIED (read-only local input): `data/db2/active` resolves to 12.1.5.70448; `SpellVisualKitEffect` 267250 has type 7, effect 1402 and parent kit 59536. `ShadowyEffect` 1402 has primary `0xFFB300`, secondary `0xFFE49A`, duration 1 s, value 1, fade-in 0.1 s, fade-out 0.8 s, `AttachPos=1`, `Flags=1`, strengths 1/1, initial delay 0, `CurveID=106` and priority 0. This local row does not validate the `0xFFB400` value cited by the supplied run.
 
-INFERRED (local render choice): the shader reads colors as 24-bit RGB, blends them across a view-facing emissive rim, and applies a linear fade envelope to the whole unit. The runtime updates per-instance parameters only when their values change and counts each update with `Rebuild::MaterialRebind`.
+VERIFIED, CODE: `shadowy.rs` creates a per-unit `ShaderMaterial` from `shadowy_overlay.gdshader`, applies it only to that unit's M2 meshes while render strength is positive, updates regular material parameters only when values change, and removes the overlay on expiry, visual replacement or reset. The shared `m2.gdshader` has no ShadowyEffect instance uniforms. See the [instance-buffer overflow investigation](../investigations/m2-instance-uniform-buffer-overflow.md).
+
+INFERRED (local render choice): the unshaded additive overlay reads colors as 24-bit RGB, blends them across a view-facing rim, and applies a linear fade envelope. This is not verified Retail pixel parity.
 
 UNVERIFIED: no local `ShadowyEffect.dbd` or existing enum note establishes `AttachPos` or curve behavior. The catalog preserves `AttachPos` and `CurveID`, but the current whole-unit approximation does not interpret them or evaluate the curve. The 3× live capture is a client-side proof, not Retail pixel-parity proof; see the linked spell-visuals spec for its acceptance boundary.
 
