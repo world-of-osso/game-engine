@@ -28,15 +28,16 @@ pub use melee::{MeleeHand, SwingResult};
 pub use voice::{UnitSound, VoiceSource, player_displays};
 
 /// Bump when the cached catalog layout or its build rules change.
-const CACHE_FORMAT: u32 = 20;
+const CACHE_FORMAT: u32 = 21;
 
-const SOURCE_TABLES: [&str; 30] = [
+const SOURCE_TABLES: [&str; 31] = [
     "SpellEffect",
     "ChrSpecialization",
     "SpellXSpellVisual",
     "SpellVisual",
     "SpellVisualEvent",
     "SpellVisualKitEffect",
+    "ShadowyEffect",
     "SpellProceduralEffect",
     "SpellVisualKitModelAttach",
     "Positioner",
@@ -69,6 +70,7 @@ const EFFECT_PROCEDURAL: u32 = 1;
 const EFFECT_MODEL_ATTACH: u32 = 2;
 const EFFECT_SOUND_KIT: u32 = 5;
 const EFFECT_ANIM: u32 = 6;
+const EFFECT_SHADOWY: u32 = 7;
 /// A unit sound: the kit's unit plays its own `CreatureSoundData` sound of this type
 /// (WoWDBDefs `SpellVisualKitEffectType.dbde`: "10 UnitSoundType").
 const EFFECT_UNIT_SOUND: u32 = 10;
@@ -323,12 +325,57 @@ pub struct KitAnimation {
     pub looping: bool,
 }
 
+/// A `ShadowyEffect` row referenced by `SpellVisualKitEffect` type 7.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShadowyEffect {
+    pub id: u32,
+    /// Raw DB2 RGB integer; its renderer conversion is an inferred choice.
+    pub primary_color: u32,
+    /// Raw DB2 RGB integer; its renderer conversion is an inferred choice.
+    pub secondary_color: u32,
+    pub duration: f32,
+    pub value: f32,
+    pub fade_in_time: f32,
+    pub fade_out_time: f32,
+    /// Raw enum value. Its local DB2 definition is unavailable.
+    pub attach_pos: u32,
+    pub flags: u32,
+    pub inner_strength: f32,
+    pub outer_strength: f32,
+    pub initial_delay: f32,
+    /// Raw curve ID; curve evaluation is not implemented.
+    pub curve_id: u32,
+    pub priority: i32,
+}
+
+impl ShadowyEffect {
+    /// INFERRED: linear fade-in and fade-out multiply to form the local render envelope.
+    pub fn render_strength_at(&self, elapsed: f32) -> f32 {
+        let age = elapsed - self.initial_delay;
+        if age < 0.0 || age >= self.duration {
+            return 0.0;
+        }
+        let fade_in = if self.fade_in_time <= 0.0 {
+            1.0
+        } else {
+            (age / self.fade_in_time).clamp(0.0, 1.0)
+        };
+        let fade_out = if self.fade_out_time <= 0.0 {
+            1.0
+        } else {
+            ((self.duration - age) / self.fade_out_time).clamp(0.0, 1.0)
+        };
+        self.value * fade_in * fade_out
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct KitRow {
     models: Vec<KitModel>,
     sound_kits: Vec<u32>,
     unit_sounds: Vec<UnitSound>,
     alpha: Option<f32>,
+    shadowy_effects: Vec<ShadowyEffect>,
     /// (`SpellVisualAnim.InitialAnimID`, `LoopAnimID`, `AnimKitID`).
     anim: Option<(i32, i32, u32)>,
 }
@@ -351,6 +398,8 @@ pub struct VisualKit {
     pub animation: Option<KitAnimation>,
     /// Model alpha while an authored aura kit is active.
     pub alpha: Option<f32>,
+    /// Type-7 `ShadowyEffect` rows in authored kit-effect order.
+    pub shadowy_effects: Vec<ShadowyEffect>,
     pub sounds: Vec<KitSound>,
     /// Sounds of the kit's unit's own voice (`CreatureSoundData`).
     pub unit_sounds: Vec<UnitSound>,
@@ -865,6 +914,9 @@ impl SpellVisualCatalog {
                 .and_then(|kit| kit.anim)
                 .and_then(|anim| self.kit_animation(anim, end)),
             alpha: kit.and_then(|kit| kit.alpha),
+            shadowy_effects: kit
+                .map(|kit| kit.shadowy_effects.clone())
+                .unwrap_or_default(),
             sounds: kit
                 .into_iter()
                 .flat_map(|kit| &kit.sound_kits)

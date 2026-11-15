@@ -135,6 +135,7 @@ impl SpellEffects {
         };
         errors.extend(self.play_sounds_on_unit(&kit.sounds, cue, world).err());
         errors.extend(self.play_voices(kit, cue, world).err());
+        self.shadowy.start(unit, &kit.shadowy_effects, self.clock);
         self.queue_kit_models(start);
         self.record_kit_start(start, played);
         let held_clip = played.filter(|_| kit.animation.is_some_and(|anim| anim.looping));

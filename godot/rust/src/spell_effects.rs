@@ -335,6 +335,7 @@ pub struct SpellEffects {
     /// Auras whose kits are held on their units, by (unit, instance).
     auras: HashMap<(u64, u32), auras::HeldAura>,
     aura_alpha: aura_alpha::AuraAlpha,
+    shadowy: shadowy::ShadowyEffects,
     displays: HashMap<u64, displays::HeldDisplay>,
     /// Newest cast starts and resolutions seen, oldest first, bounded.
     casts_seen: Vec<CastSeen>,
@@ -405,6 +406,7 @@ impl SpellEffects {
             melee_seen: Vec::new(),
             auras: HashMap::new(),
             aura_alpha: aura_alpha::AuraAlpha::default(),
+            shadowy: shadowy::ShadowyEffects::default(),
             displays: HashMap::new(),
             casts_seen: Vec::new(),
             sounds: SpellSounds::default(),
@@ -523,6 +525,7 @@ impl SpellEffects {
         self.sounds.reset();
         self.swings.clear();
         self.auras.clear();
+        self.shadowy.reset();
         self.displays.clear();
         // Kit models are their unit's model's children (`spawn_kit_model`), freed with it:
         // a lost link despawns every unit just before the world resets, and the world's
@@ -570,6 +573,7 @@ impl SpellEffects {
         if let Err(error) = self.spawn_due(world) {
             errors.push(error);
         }
+        self.shadowy.advance(self.clock, world);
         self.advance_models(delta);
         if let Err(error) = self.advance_missiles(delta, world) {
             errors.push(error);
@@ -612,6 +616,7 @@ mod displays;
 mod kits;
 mod missiles;
 mod models;
+mod shadowy;
 pub(crate) use models::effect_anchor;
 #[cfg(test)]
 pub(crate) use models::{missile_step, phase_at};

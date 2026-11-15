@@ -157,6 +157,40 @@ fn toyfx73_witch_display_resolves_ground_model_without_inventing_animation() {
 }
 
 #[test]
+fn consecration_caster_kit_resolves_shadowy_effect_1402() {
+    let catalog = catalog();
+    let visual = catalog
+        .visual_for_spell(26573, &CasterContext::default())
+        .expect("Consecration visual");
+    let kit = catalog
+        .kits(visual, VisualEvent::Cast)
+        .into_iter()
+        .find(|kit| kit.kit_id == 59536)
+        .expect("Consecration caster burst kit");
+    assert_eq!(kit.target, KitTarget::Caster);
+    assert_eq!(kit.shadowy_effects.len(), 1);
+    let effect = kit.shadowy_effects[0];
+    assert_eq!(effect.id, 1402);
+    assert_eq!(effect.primary_color, 0x00FF_B300);
+    assert_eq!(effect.secondary_color, 0x00FF_E49A);
+    assert_eq!(effect.duration, 1.0);
+    assert_eq!(effect.value, 1.0);
+    assert_eq!(effect.fade_in_time, 0.1);
+    assert_eq!(effect.fade_out_time, 0.8);
+    assert_eq!(effect.attach_pos, 1);
+    assert_eq!(effect.flags, 1);
+    assert_eq!(effect.inner_strength, 1.0);
+    assert_eq!(effect.outer_strength, 1.0);
+    assert_eq!(effect.initial_delay, 0.0);
+    assert_eq!(effect.curve_id, 106);
+    assert_eq!(effect.priority, 0);
+    assert!((effect.render_strength_at(0.05) - 0.5).abs() < 0.001);
+    assert!((effect.render_strength_at(0.1) - 1.0).abs() < 0.001);
+    assert!((effect.render_strength_at(0.5) - 0.625).abs() < 0.001);
+    assert_eq!(effect.render_strength_at(1.0), 0.0);
+}
+
+#[test]
 fn toyfx20_war_banner_visuals_follow_current_pvp_faction_not_race() {
     for (spell, faction, model) in [(300104, 2, 2925498), (300144, 1, 2925497)] {
         for race in [1, 2, 24, 52, 70, 84, 85, 86, 91] {
