@@ -31,6 +31,7 @@ GDExtension routes actions. The session and network side is
 
 ### Selection and roster
 
+- [x] Enter World is disabled (disabled art, no click) for an empty roster in any mode: `CharacterSelect_AllowedToEnterWorld` refuses `GetNumCharacters() == 0` and `CharSelectEnterWorldButton:SetEnabled` follows it (`CharacterSelect.lua`).
 - [x] An empty roster, the first view of a new mode, keeps the campsite under the scene's authored camera (Retail keeps the scene with no character). Character select stays behind the loading screen until the campsite, and the selected character if any, are shown.
 - [x] The selected character's name sits on Enter World as Retail's `CharSelectCharacterName` does (`BOTTOM` 114 against the button's `BOTTOM` 45 and height 66: 3 above the button), clear of the drawer; the realm/level status line sits under the button.
 - [x] Clicking an enabled mode other than the current one asks the server for it (`Account::select_game_mode`) and marks it selected until the answer. Clicks on the current, a disabled or an unknown mode, or while a switch is in flight, do nothing; a request the session declines leaves the current mode selected and one that cannot be sent shows its error.
@@ -68,7 +69,7 @@ GDExtension routes actions. The session and network side is
 ## Tests asserting this spec
 
 - `godot/ui-model/tests/game_mode_select.rs`
-- `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`)
+- `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`, `enter_world_is_disabled_for_an_empty_roster`)
 - `godot/ui-model/tests/char_create.rs` (survival background cases)
 - `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`)
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
@@ -79,7 +80,7 @@ GDExtension routes actions. The session and network side is
 
 - 2026-11-15, engine `dce066e46` with shared-protocol `93089d5`, against a private game-server `578d45c383` on loopback UDP. The account was disposable and held one standard character.
   - The server's list put Standard and Survival in the drawer, and the unacknowledged NEW mode opened the drawer by itself.
-  - Choosing Survival showed the empty survival roster on the campsite and cleared the tutorial badge; the promo label stayed.
+  - Choosing Survival showed the empty survival roster on the campsite with Enter World disabled, and cleared the tutorial badge; the promo label stayed.
   - Choosing Standard brought the standard character back.
   - The name sat on Enter World, clear of the open drawer.
   - `--run-js-ui-script` clicks drove the run through the normal input route.
