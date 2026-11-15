@@ -320,7 +320,7 @@ fn disabled_mode_is_desaturated_unselectable_and_explains_itself() {
 }
 
 #[test]
-fn promo_button_pulses_and_labels_until_hovered_or_selected() {
+fn promo_button_pulses_until_hovered_or_selected_and_keeps_its_label() {
     let mut model = model();
     let mut state = hosted(true);
     state.drawer_open = true;
@@ -350,6 +350,15 @@ fn promo_button_pulses_and_labels_until_hovered_or_selected() {
     assert!(!shown(&model, &format!("{survival}Pulse")));
     let promo = frame(&model, &format!("{survival}PromoText"));
     assert_eq!(fixed(promo.width), 133.0);
+
+    // GameModeButtonPromoMixin:OnShow labels every promo button whatever its state:
+    // choosing the mode stops the pulse and clears the nav badge, never the label.
+    assert!(state.accept_character_list(GAME_MODE_SURVIVAL, None));
+    assert!(!state.badge_visible());
+    state.drawer_open = true;
+    sync_state(&mut model, &state);
+    assert!(shown(&model, &format!("{survival}PromoText")));
+    assert_eq!(label(&model, &format!("{survival}PromoLabel")), "New");
 }
 
 #[test]
