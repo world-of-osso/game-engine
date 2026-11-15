@@ -15,7 +15,7 @@ The survival health HUD shows a survivor's injuries, wound infection, illness an
 - [x] A Medic's triage is one system chat line: the target and each condition with its count and time.
 - [x] Each corpse stash of the survivor and its group gets the own corpse's minimap arrow (`Rotating-MinimapCorpseArrow`, on the map edge in its true direction when far) and a world map corpse pin labelled "<owner>'s belongings".
 - [x] A living survivor within the server's reach of a stash is asked with a StaticPopup ("Take back your belongings?", or "Take <owner>'s belongings?" for a group-mate's) and Accept sends `RecoverCorpseStash` once; a declined offer comes back only after leaving reach.
-- [x] Live proof: the row, three tooltips, death, release, the stash arrow and pin, the offer and the recovered bags in Stormwind Countryside on a private server, Forever skin, with 3× crops; the survival DEATH dialog text and a treatment cast bar in a later run.
+- [x] Live proof: the row, three tooltips, death, release, the stash arrow and pin, the offer and the recovered bags in Stormwind Countryside on a private server, Forever skin, with 3× crops; the survival DEATH dialog ("You have died. Release to Goldshire?"), the conditions row again and the Linen Bandage and Full Moonshine cast bars in run 7 (`shots/`, `crops/`; run 5 in `shots-run5/`, `crops-run5/`).
 
 ## How it works
 
@@ -48,7 +48,7 @@ The survival health HUD shows a survivor's injuries, wound infection, illness an
 - `godot/ui-survival/tests/conditions.rs` — row geometry and centring, button insides and tooltip, empty row.
 - `godot/rust/src/account_survival_health_tests.rs` — the three messages reach the host.
 - `godot/ui-model/src/death_flow.rs` tests, `godot/ui-model/tests/buff*.rs` — the shared corpse arrow and aura button stay unchanged.
-- Live: `data/diagnostics/survival-wp6-2026-11-15/` (`drive.sh`, `health.js`, `shots/`, `crops/`).
+- Live: `data/diagnostics/survival-wp6-2026-11-15/` (run 5 `drive-run5.sh`, `health-run5.js`, `shots-run5/`, `crops-run5/`; run 7 `drive-run7.sh`, `health-run7.js`, `shots/`, `crops/`).
 
 ## Known gaps (current cycle)
 
