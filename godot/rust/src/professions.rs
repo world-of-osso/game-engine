@@ -44,6 +44,8 @@ pub(crate) struct Professions {
     concentration_skill: Option<u32>,
     /// Whether `book.recipes` reflects the current snapshot and catalogs.
     recipes_current: bool,
+    /// The open window shows a survivor's recipes (`SurvivalRecipeList`).
+    survival: bool,
 }
 impl Professions {
     pub(crate) fn recipe(
@@ -194,6 +196,7 @@ impl GameClient {
         self.professions.orders.customer = false;
         self.professions.specializations.confirming_unlock = false;
         self.professions.specializations.purchases.clear();
+        self.professions.survival = false;
         self.professions.free_ui();
         visible
     }
@@ -204,6 +207,15 @@ impl GameClient {
         Ok(self.close_professions())
     }
     pub(super) fn toggle_professions_book(&mut self) -> Result<(), FrameError> {
+        // Survivors have no professions: the key toggles their crafting window.
+        if self.account.survival_scavenging.active() {
+            let open = !self.professions.book.visible;
+            self.close_professions_window()?;
+            if open {
+                self.open_survival_crafting();
+            }
+            return Ok(());
+        }
         let open = !self.professions.book_frame_visible;
         self.close_professions_window()?;
         self.professions.book_frame_visible = open;
@@ -274,8 +286,13 @@ impl GameClient {
             self.close_professions();
             return Ok(());
         }
+        self.show_survival_craft_errors()?;
         self.professions.poll_catalog(&self.data_root)?;
-        self.refresh_profession_recipes();
+        if self.professions.survival {
+            self.sync_survival_book();
+        } else {
+            self.refresh_profession_recipes();
+        }
         self.apply_profession_key()?;
         if !self.professions.book.visible && !self.professions.book_frame_visible {
             return Ok(());
@@ -285,7 +302,7 @@ impl GameClient {
         } else {
             self.poll_profession_inputs()?;
         }
-        if self.professions.book.visible {
+        if self.professions.book.visible && !self.professions.survival {
             self.query_profession_concentration()?;
         }
         if self.professions.book.visible || self.professions.book_frame_visible {
@@ -421,6 +438,8 @@ impl GameClient {
                 self.professions.page = ProfessionPage::Recraft;
             } else if let Some(action) = action.strip_prefix("profession:spec:") {
                 self.apply_specialization_action(action)?;
+            } else if self.professions.survival && action.starts_with("profession:favorite") {
+                // Survival recipes are no Retail spells: no favorites.
             } else if let Some(raw) = action.strip_prefix("profession:favorite:") {
                 self.send_profession_favorite(raw)?;
             } else if let Some(raw) = action.strip_prefix("profession:favorite-select:") {
@@ -446,6 +465,10 @@ impl GameClient {
                 self.professions.book.quantity = next.clamp(1, limit);
                 ui.bind_mut()
                     .set_editbox_text(QUANTITY, &self.professions.book.quantity.to_string())?;
+            } else if (action == "profession:create" || action == "profession:all")
+                && self.professions.survival
+            {
+                self.send_survival_craft(action == "profession:all")?;
             } else if action == "profession:create" || action == "profession:all" {
                 let all = action == "profession:all";
                 if let Some(request) = self
@@ -638,6 +661,9 @@ impl GameClient {
         };
         self.project_order_view(&mut view);
         self.cache_profession_icons(&mut view);
+        if self.professions.survival {
+            self.survival_profession_view(&mut view);
+        }
         view
     }
     fn cache_profession_icons(&mut self, view: &mut ProfessionView) {
@@ -762,4 +788,111 @@ fn profession_items(
             ))
         })
         .collect()
+}
+
+/// Survivors' crafting in the Retail ProfessionsFrame (game-engine
+/// `docs/specs/survival-scavenging-client.md`).
+impl GameClient {
+    /// Open the crafting window on the survivor's recipes.
+    pub(super) fn open_survival_crafting(&mut self) {
+        self.close_professions();
+        self.professions.survival = true;
+        self.sync_survival_book();
+        self.professions.book.visible = true;
+        self.professions.book.quantity = 1;
+    }
+
+    /// The window's recipes and learned set follow the server's `SurvivalRecipeList`;
+    /// selection, search and quantity stay the window's.
+    fn sync_survival_book(&mut self) {
+        let fresh = self.account.survival_scavenging.book();
+        let book = &mut self.professions.book;
+        book.recipes = fresh.recipes;
+        book.snapshot = fresh.snapshot;
+        if book.selected_recipe().is_none() {
+            book.selected = book
+                .recipes
+                .iter()
+                .min_by_key(|recipe| !book.snapshot.spells.contains(&recipe.spell_id))
+                .map(|recipe| recipe.spell_id);
+        }
+    }
+
+    fn send_survival_craft(&mut self, all: bool) -> Result<(), FrameError> {
+        let inventory = &self.merchant.session.inventory;
+        let book = &self.professions.book;
+        let available = book.craftable_count(inventory);
+        let count = if all { available } else { book.quantity };
+        let Some(recipe) = book.selected.filter(|_| count > 0 && count <= available) else {
+            return Ok(());
+        };
+        if let Some(craft) = self.account.survival_scavenging.craft(recipe, count) {
+            self.professions.error.clear();
+            self.account.send_survival_craft(craft)?;
+        }
+        Ok(())
+    }
+
+    fn survival_profession_view(&mut self, view: &mut ProfessionView) {
+        view.profession_icon = self.drawable_fdid(SURVIVAL_CRAFTING_ICON);
+        let owned = self.merchant.session.inventory.crafting_reagent_counts();
+        let scavenging = &self.account.survival_scavenging;
+        view.profession_name = game_engine_ui_model::survival_scavenging::SURVIVAL_CRAFTING.into();
+        view.recipes_only = true;
+        view.page = ProfessionPage::Recipes;
+        // Survival recipe IDs are no Retail spells: no cooldowns, quality slots or
+        // concentration.
+        view.recipe_cooldown_secs = None;
+        view.reagent_slots.clear();
+        view.crafting_quality.clear();
+        view.concentration = None;
+        let Some(recipe) = view.book.selected else {
+            return;
+        };
+        let requirements = scavenging.requirements(recipe, &owned, survival_item_name);
+        view.required_tools =
+            game_engine_ui_model::survival_scavenging::required_tools_text(&requirements);
+        let met = requirements.iter().all(|(_, met)| *met);
+        let busy = scavenging.cast().is_some();
+        view.can_create &= met && !busy;
+        view.can_all &= met && !busy;
+    }
+
+    /// Refused crafts in the UIErrorsFrame, with the recipe's item names.
+    fn show_survival_craft_errors(&mut self) -> Result<(), String> {
+        let owned = self.merchant.session.inventory.crafting_reagent_counts();
+        let errors = self
+            .account
+            .survival_scavenging
+            .take_errors(&owned, survival_item_name);
+        for error in errors {
+            self.add_world_error(&error)?;
+        }
+        Ok(())
+    }
+
+    /// A survival workbench or campfire opens the crafting window.
+    pub(crate) fn use_survival_station(&mut self, id: u64) -> bool {
+        let station = self
+            .replica
+            .unit(id)
+            .and_then(|unit| unit.get::<shared::protocol::GameObjectInfo>())
+            .is_some_and(crate::game_objects::is_survival_station);
+        if !station || !self.account.survival_scavenging.active() {
+            return false;
+        }
+        if !self.professions.book.visible || !self.professions.survival {
+            self.open_survival_crafting();
+        }
+        true
+    }
+}
+
+/// `Interface/Icons/INV_Misc_Wrench_01`: the survival crafting window's portrait.
+const SURVIVAL_CRAFTING_ICON: u32 = 134_520;
+
+fn survival_item_name(item_id: u32) -> String {
+    item_catalog()
+        .and_then(|catalog| catalog.get(item_id))
+        .map_or_else(|| format!("Item {item_id}"), |item| item.name.clone())
 }

@@ -319,6 +319,7 @@ impl GameClient {
             return Ok(true);
         }
         Ok(self.use_font_of_power(id)?
+            || self.use_survival_station(id)
             || self.use_spell_or_quest_object(id)?
             || self.use_guild_vault(id)?
             || self.use_mailbox(id)?

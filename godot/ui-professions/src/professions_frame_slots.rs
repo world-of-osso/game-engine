@@ -32,6 +32,7 @@ pub(super) fn schematic(view: &ProfessionView) -> Element {
     }
     out.extend(recipe_source_button(view));
     out.extend(recipe_cooldown(view));
+    out.extend(required_tools(view));
     out.extend(text(
         "ProfessionsReagentsHeading",
         "Reagents:",
@@ -166,6 +167,32 @@ fn recipe_cooldown(view: &ProfessionView) -> Element {
         (308.0, 171.0, 400.0, 12.0),
         (10.0, &red, "LEFT"),
     )
+}
+
+/// RecipeSchematicForm.xml215 `RequiredTools` (GameFontHighlightSmall2, 392x60) at
+/// OutputText BOTTOMLEFT y-3; Lua730-748 writes `PROFESSIONS_REQUIRED_TOOLS`.
+fn required_tools(view: &ProfessionView) -> Element {
+    if view.required_tools.is_empty() {
+        return vec![];
+    }
+    let text = view.required_tools.as_str();
+    rsx! {
+        fontstring {
+            name: "ProfessionsRequiredTools",
+            width: 392.0,
+            height: 60.0,
+            text,
+            font_object: "GameFontNormal",
+            font_size: 11.0,
+            font_color: HIGHLIGHT_FONT_COLOR,
+            justify_h: "LEFT",
+            justify_v: "TOP",
+            word_wrap: true,
+            pos_type: "absolute",
+            left: 377.0,
+            top: 129.0,
+        }
+    }
 }
 
 fn quality_reagent_cells(view: &ProfessionView) -> Element {

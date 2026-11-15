@@ -203,9 +203,18 @@ pub(crate) fn is_seaforium_bomb(info: &GameObjectInfo) -> bool {
     info.go_type == 6 && matches!(info.entry, 195235 | 195331)
 }
 
+/// A survival workbench or campfire: using it opens the survivor's crafting window.
+pub(crate) fn is_survival_station(info: &GameObjectInfo) -> bool {
+    info.go_type == GAMEOBJECT_TYPE_SPELL_FOCUS
+        && matches!(
+            info.entry,
+            shared::protocol::SURVIVAL_WORKBENCH_ENTRY | shared::protocol::SURVIVAL_CAMPFIRE_ENTRY
+        )
+}
+
 /// Only the two authored scripted bombs admit manual trap interaction.
 pub(crate) fn game_object_info_cursor(info: &GameObjectInfo) -> Option<ActiveWowCursor> {
-    if is_seaforium_bomb(info) {
+    if is_seaforium_bomb(info) || is_survival_station(info) {
         Some(ActiveWowCursor::Interact)
     } else {
         game_object_cursor(info.go_type)

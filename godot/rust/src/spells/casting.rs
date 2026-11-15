@@ -190,16 +190,46 @@ impl GameClient {
             return Ok(());
         }
         let units = [self.world.local_player_id(), self.targeting_target()];
+        let player = units[0];
+        self.account.survival_scavenging.advance(delta);
+        // Ended survival actions finish or interrupt their bar before a next one starts.
+        if let Some(player) = player {
+            for (cast_id, interrupted) in self.account.survival_scavenging.take_ended() {
+                if interrupted {
+                    self.cast_bars.spell_failure(
+                        player,
+                        cast_id,
+                        shared::spell_data::CastFailReason::Interrupted,
+                        None,
+                    );
+                } else {
+                    self.cast_bars.spell_go(player, cast_id);
+                }
+            }
+        }
         for id in units.into_iter().flatten() {
             let cast = self
                 .replica
                 .unit(id)
-                .and_then(|unit| unit.get::<CastState>());
+                .and_then(|unit| unit.get::<CastState>())
+                // A survivor's search or craft runs on its own cast bar.
+                .or_else(|| {
+                    (Some(id) == player)
+                        .then(|| self.account.survival_scavenging.cast())
+                        .flatten()
+                });
             self.cast_bars.observe(id, cast);
         }
         self.cast_bars
             .advance(delta, |id| units.contains(&Some(id)));
         Ok(())
+    }
+
+    /// Retail `ToggleGameMenu`'s `SpellStopCasting` for a survivor's search or craft:
+    /// asks the server to stop it; false while none runs.
+    pub(crate) fn stop_survival_action(&self) -> bool {
+        self.account.survival_scavenging.cast().is_some()
+            && self.account.send_survival_cancel_action().is_ok()
     }
 
     /// `unit`'s HUD cast bar with its spell art, while it has one.
