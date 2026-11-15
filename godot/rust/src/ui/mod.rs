@@ -96,6 +96,7 @@ mod spellbook_preview;
 mod stack_split_preview;
 #[cfg(debug_assertions)]
 mod static_popup_shadow_preview;
+mod survival_needs;
 mod target_cast_preview;
 mod template_art_preview;
 mod template_blend_preview;
@@ -231,6 +232,8 @@ enum ScreenPostsetup {
     Bags,
     /// Header glyphs become tinted masks (`IconMasks`).
     ChatFrame,
+    /// Survival needs HUD icons are round (`IconMasks`).
+    SurvivalNeeds,
     /// Autocast Shines draw the host's composite.
     PetActionBar,
     PortraitParty,
@@ -626,7 +629,7 @@ impl RegistryModel {
                 apply_character_create_postsetup(&self.shared, &mut self.registry);
                 self.icon_masks.apply(&mut self.registry);
             }
-            ScreenPostsetup::Bags | ScreenPostsetup::ChatFrame => {
+            ScreenPostsetup::Bags | ScreenPostsetup::ChatFrame | ScreenPostsetup::SurvivalNeeds => {
                 self.icon_masks.apply(&mut self.registry)
             }
             ScreenPostsetup::PetActionBar => {

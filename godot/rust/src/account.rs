@@ -262,6 +262,10 @@ pub enum AccountEvent {
     },
     /// A server breath, fatigue or feign-death bar change.
     MirrorTimer(crate::mirror_timers::MirrorTimerMessage),
+    /// The survivor's condition for the needs HUD.
+    SurvivalStatus(Box<shared::protocol::SurvivalStatus>),
+    /// The survivor's group-mates' ring values.
+    SurvivalPartyNeeds(shared::protocol::SurvivalPartyNeeds),
     /// Server answer to the pending character-creation request.
     CharacterCreated {
         success: bool,
@@ -643,6 +647,13 @@ impl Account {
     ) -> Result<(), SessionError> {
         self.bridge()?
             .send::<_, SurvivalChannel>(request)
+            .map_err(SessionError)
+    }
+
+    /// Fill a carried waterskin at open water (`FillWaterskin`).
+    pub fn send_fill_waterskin(&self, item_guid: u64) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::FillWaterskin { item_guid })
             .map_err(SessionError)
     }
 
@@ -1930,6 +1941,14 @@ impl Account {
         };
         if Self::is_mirror_timer_message(&message) {
             return Self::dispatch_mirror_timer_message(message, output);
+        }
+        if message.is::<shared::protocol::SurvivalStatus>() {
+            output.push(AccountEvent::SurvivalStatus(Box::new(decode(message)?)));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalPartyNeeds>() {
+            output.push(AccountEvent::SurvivalPartyNeeds(decode(message)?));
+            return Ok(());
         }
         if message.is::<MailboxContents>() {
             output.push(AccountEvent::Mail(MailMessage::Contents(decode(message)?)));

@@ -178,6 +178,13 @@ pub const EDIT_MODE_ELEMENTS: &[EditModeElement] = &[
         HudAnchor::BottomRight,
     ),
     element("bags_bar", "Bags Bar", "BagsBar", HudAnchor::BottomRight),
+    // game-server survival-mode spec 19: movable and lockable like the other HUD frames.
+    element(
+        "survival_needs",
+        "Survival Needs",
+        "SurvivalNeedsFrame",
+        HudAnchor::Center,
+    ),
 ];
 
 pub fn element_by_key(key: &str) -> Option<&'static EditModeElement> {

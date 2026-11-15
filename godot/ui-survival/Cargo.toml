@@ -1,0 +1,17 @@
+[package]
+name = "game-engine-ui-survival"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+autotests = false
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+
+[dependencies]
+# Survival HUD state, shared chrome and HUD placement retain their ui-model owners.
+game-engine-ui-model = { path = "../ui-model" }
+# Survival status snapshots retain wire type identity.
+shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "53f903a025cecde723936198365f9f2d6f0230b9" }
+ui-toolkit = { package = "ui-toolkit-core", path = "../../../ui-toolkit/core" }

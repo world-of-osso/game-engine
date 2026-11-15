@@ -1,0 +1,433 @@
+//! Survival needs HUD host (game-server docs/specs/survival-mode.md section 19): the
+//! server's `SurvivalStatus` and `SurvivalPartyNeeds` drive the needs HUD canvas, the
+//! frost/warm screen edge and the waterskin click. Everything changes only when the
+//! server's shown values change.
+
+use game_engine_session::SessionScreen;
+use game_engine_ui_model::bag_data::InventoryState;
+use game_engine_ui_model::survival_needs_hud::{ScreenEdge, SurvivalNeedsHud, SurvivalPartyRings};
+use game_engine_ui_survival::needs_hud_component::WATERSKIN_ACTION;
+use godot::classes::{ColorRect, Shader};
+use godot::prelude::*;
+use shared::protocol::{ItemLocation, SurvivalPartyNeeds, SurvivalStatus, UseItem};
+
+use crate::rebuild_guard::{self, Rebuild};
+
+/// Frost or warm glow toward the screen edges (spec 19 "Screen edge").
+const EDGE_SHADER: &str = r#"shader_type canvas_item;
+uniform vec3 tint = vec3(1.0);
+uniform float strength = 0.0;
+void fragment() {
+    vec2 p = (UV - vec2(0.5)) * 2.0;
+    float edge = smoothstep(0.55, 1.35, length(p * vec2(1.0, 0.85)));
+    COLOR = vec4(tint, edge * strength);
+}
+"#;
+
+/// Three small rings (hunger, thirst, warmth fills) on a party member's frame.
+const PARTY_RINGS_SHADER: &str = r#"shader_type canvas_item;
+uniform vec3 fills = vec3(0.0);
+uniform vec3 hunger_color = vec3(0.82, 0.66, 0.43);
+uniform vec3 thirst_color = vec3(0.36, 0.66, 0.95);
+uniform vec3 warmth_color = vec3(0.96, 0.52, 0.18);
+void fragment() {
+    float cell = floor(UV.x * 3.0);
+    vec2 uv = vec2(fract(UV.x * 3.0), UV.y);
+    vec2 p = (uv - vec2(0.5)) * 2.0;
+    float r = length(p);
+    float aa = fwidth(r) * 1.2;
+    float fill = cell < 0.5 ? fills.x : (cell < 1.5 ? fills.y : fills.z);
+    vec3 color = cell < 0.5 ? hunger_color : (cell < 1.5 ? thirst_color : warmth_color);
+    float angle = mod(atan(p.x, -p.y) + 6.28318530718, 6.28318530718) / 6.28318530718;
+    float band = smoothstep(0.45 - aa, 0.45, r) * (1.0 - smoothstep(0.82 - aa, 0.82, r));
+    float rim = smoothstep(0.82 - aa, 0.82, r) * (1.0 - smoothstep(1.0 - aa, 1.0, r));
+    vec3 track = vec3(0.06, 0.05, 0.04);
+    vec3 shown = mix(track, color, step(angle, fill) * step(0.0001, fill));
+    vec3 bronze = vec3(0.62, 0.45, 0.24);
+    float alpha = max(band * 0.95, rim);
+    COLOR = vec4(mix(shown, bronze, rim), alpha);
+}
+"#;
+/// Party ring strip: three 14 px rings side by side, 4 px in from the frame's top right.
+const PARTY_RING_PX: f32 = 14.0;
+const PARTY_RINGS_NODE: &str = "SurvivalPartyRings";
+
+#[derive(Default)]
+pub(crate) struct SurvivalHud {
+    pub(crate) ui: Option<Gd<crate::ui::RegistryUi>>,
+    pub(crate) hud: SurvivalNeedsHud,
+    pub(crate) party: SurvivalPartyRings,
+    /// The HUD changed since the canvas last showed it, or its overlays are incomplete.
+    dirty: bool,
+    edge: Option<Gd<ColorRect>>,
+    shown_edge: Option<ScreenEdge>,
+    /// Party frame name → ring fills last shown on it.
+    shown_party: Vec<(String, [f32; 3])>,
+}
+
+/// The bag location of the item `item_guid`.
+fn bag_location(inventory: &InventoryState, item_guid: u64) -> Option<ItemLocation> {
+    inventory.slots.iter().enumerate().find_map(|(bag, slots)| {
+        slots
+            .iter()
+            .position(|item| item.item_guid == item_guid && item_guid != 0)
+            .map(|slot| ItemLocation::Bag {
+                bag: bag as u8,
+                slot: slot as u8,
+            })
+    })
+}
+
+/// The party frames of group-mates with ring values, and their fills: the portrait party
+/// frame lists the others in roster order, the compact one the player first.
+pub(crate) fn party_ring_frames(
+    members: &[shared::protocol::GroupMemberSnapshot],
+    local_name: Option<&str>,
+    rings: &SurvivalPartyRings,
+) -> Vec<(String, [f32; 3])> {
+    let others: Vec<&shared::protocol::GroupMemberSnapshot> = members
+        .iter()
+        .filter(|member| Some(member.name.as_str()) != local_name)
+        .collect();
+    let local_listed = members.len() != others.len();
+    let mut frames = Vec::new();
+    for (index, member) in others.iter().enumerate() {
+        let Some(fills) = rings.fills(member.character_id) else {
+            continue;
+        };
+        frames.push((format!("PartyMemberFrame{}", index + 1), fills));
+        let compact = index + 1 + usize::from(local_listed);
+        frames.push((format!("CompactPartyFrameMember{compact}"), fills));
+    }
+    frames
+}
+
+/// What a waterskin click sends: a refill at open water, else a sip.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum WaterskinClick {
+    Fill(u64),
+    Drink(UseItem),
+}
+
+pub(crate) fn waterskin_click(
+    status: &SurvivalStatus,
+    inventory: &InventoryState,
+) -> Option<WaterskinClick> {
+    let skin = status.waterskin?;
+    if status.at_open_water {
+        return Some(WaterskinClick::Fill(skin.item_guid));
+    }
+    let location = bag_location(inventory, skin.item_guid)?;
+    Some(WaterskinClick::Drink(UseItem {
+        location,
+        target: None,
+    }))
+}
+
+impl crate::GameClient {
+    fn attach_survival_ui(&mut self) -> Result<(), String> {
+        if self.survival.ui.is_some() {
+            return Ok(());
+        }
+        let mut ui = crate::ui::RegistryUi::new_alloc();
+        ui.set_name("SurvivalNeeds");
+        self.base_mut().add_child(&ui);
+        let shown = ui.bind_mut().show_survival_needs();
+        if let Err(error) = shown {
+            ui.free();
+            return Err(error);
+        }
+        self.survival.ui = Some(ui);
+        Ok(())
+    }
+
+    pub(crate) fn receive_survival_status(&mut self, status: SurvivalStatus) -> Result<(), String> {
+        self.attach_survival_ui()?;
+        if self.survival.hud.status.as_ref() != Some(&status) {
+            self.survival.hud.status = Some(status);
+            self.survival.dirty = true;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn receive_survival_party_needs(&mut self, needs: SurvivalPartyNeeds) {
+        self.survival.party = SurvivalPartyRings::from_needs(&needs);
+    }
+
+    /// Show the latest status in the world; leaving the world forgets it.
+    pub(crate) fn update_survival_hud(&mut self) -> Result<(), String> {
+        let in_world = self.account.session.screen == SessionScreen::InWorld;
+        if !in_world && self.survival.hud.status.is_some() {
+            self.survival.hud = SurvivalNeedsHud::default();
+            self.survival.party = SurvivalPartyRings::default();
+            self.survival.dirty = true;
+        }
+        let Some(ui) = self.survival.ui.as_mut() else {
+            return Ok(());
+        };
+        if ui.is_visible() != in_world {
+            ui.set_visible(in_world);
+        }
+        if self.survival.dirty {
+            let hud = self.survival.hud.clone();
+            ui.bind_mut().update_survival_needs(hud)?;
+            self.survival.dirty = !ui.bind_mut().sync_survival_overlays()?;
+        }
+        let action = ui.bind_mut().pop_action().to_string();
+        if action == WATERSKIN_ACTION {
+            self.click_waterskin()?;
+        }
+        self.sync_screen_edge()?;
+        self.sync_party_rings()
+    }
+
+    /// Ring fills on group-mates' party frames; nodes change only when a fill changes or
+    /// the party frames were rebuilt.
+    fn sync_party_rings(&mut self) -> Result<(), String> {
+        let wanted = party_ring_frames(
+            &self.account.group.members,
+            self.account.session.selected_character_name.as_deref(),
+            &self.survival.party,
+        );
+        if wanted.is_empty() && self.survival.shown_party.is_empty() {
+            return Ok(());
+        }
+        let Some(ui) = self.group_frames.frame_ui() else {
+            return Ok(());
+        };
+        let ui = ui.bind();
+        let intact = self.survival.shown_party.iter().all(|(frame, _)| {
+            ui.frame_control(frame)
+                .is_none_or(|control| control.get_node_or_null(PARTY_RINGS_NODE).is_some())
+        });
+        if wanted == self.survival.shown_party && intact {
+            return Ok(());
+        }
+        for (frame, _) in &self.survival.shown_party {
+            if !wanted.iter().any(|(name, _)| name == frame)
+                && let Some(mut node) = ui
+                    .frame_control(frame)
+                    .and_then(|control| control.get_node_or_null(PARTY_RINGS_NODE))
+            {
+                node.queue_free();
+                rebuild_guard::count(Rebuild::UiTree, 1);
+            }
+        }
+        let mut shown = Vec::new();
+        for (frame, fills) in wanted {
+            let Some(mut control) = ui.frame_control(&frame) else {
+                continue;
+            };
+            let mut rect = match control.get_node_or_null(PARTY_RINGS_NODE) {
+                Some(node) => node
+                    .try_cast::<ColorRect>()
+                    .map_err(|_| format!("{frame} party rings are no ColorRect"))?,
+                None => {
+                    let mut shader = Shader::new_gd();
+                    shader.set_code(PARTY_RINGS_SHADER);
+                    let mut material = rebuild_guard::new_shader_material();
+                    material.set_shader(&shader);
+                    let mut rect = ColorRect::new_alloc();
+                    rect.set_name(PARTY_RINGS_NODE);
+                    rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+                    rect.set_material(&material);
+                    let width = 3.0 * PARTY_RING_PX;
+                    rect.set_size(Vector2::new(width, PARTY_RING_PX));
+                    rect.set_position(Vector2::new(control.get_size().x - width - 4.0, 4.0));
+                    control.add_child(&rect);
+                    rebuild_guard::count(Rebuild::UiTree, 1);
+                    rect
+                }
+            };
+            let mut material = rect
+                .get_material()
+                .ok_or("Party rings material missing")?
+                .try_cast::<godot::classes::ShaderMaterial>()
+                .map_err(|_| "Party rings material is no ShaderMaterial")?;
+            let value = Vector3::new(fills[0], fills[1], fills[2]).to_variant();
+            if material.get_shader_parameter("fills") != value {
+                material.set_shader_parameter("fills", &value);
+                rebuild_guard::count(Rebuild::MaterialRebind, 1);
+            }
+            rect.set_visible(true);
+            shown.push((frame, fills));
+        }
+        drop(ui);
+        self.survival.shown_party = shown;
+        Ok(())
+    }
+
+    fn click_waterskin(&mut self) -> Result<(), String> {
+        let Some(status) = self.survival.hud.status.as_ref() else {
+            return Ok(());
+        };
+        match waterskin_click(status, &self.merchant.session.inventory) {
+            Some(WaterskinClick::Fill(guid)) => self.account.send_fill_waterskin(guid),
+            Some(WaterskinClick::Drink(request)) => self.account.send_inventory_request(
+                &game_engine_ui_model::bag_data::InventoryRequest::Use(request),
+            ),
+            None => Ok(()),
+        }
+        .map_err(|error| error.0)
+    }
+
+    /// The edge tint follows the body temperature state; it changes only on a state change.
+    fn sync_screen_edge(&mut self) -> Result<(), String> {
+        let edge = self.survival.hud.screen_edge();
+        let enabled = self.client_options.hud.survival_screen_edge;
+        let edge = if enabled { edge } else { ScreenEdge::None };
+        if self.survival.shown_edge == Some(edge) && self.survival.edge.is_some() {
+            if let Some(rect) = self.survival.edge.as_mut() {
+                let size = rect
+                    .get_viewport()
+                    .map(|viewport| viewport.get_visible_rect().size);
+                if let Some(size) = size
+                    && rect.get_size() != size
+                {
+                    rect.set_size(size);
+                }
+            }
+            return Ok(());
+        }
+        if self.survival.edge.is_none() {
+            if edge == ScreenEdge::None {
+                self.survival.shown_edge = Some(edge);
+                return Ok(());
+            }
+            let mut shader = Shader::new_gd();
+            shader.set_code(EDGE_SHADER);
+            let mut material = rebuild_guard::new_shader_material();
+            material.set_shader(&shader);
+            let mut rect = ColorRect::new_alloc();
+            rect.set_name("SurvivalScreenEdge");
+            rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+            rect.set_material(&material);
+            self.base_mut().add_child(&rect);
+            // Under every UI canvas: the edge tints the world, not the HUD.
+            self.base_mut().move_child(&rect, 0);
+            rebuild_guard::count(Rebuild::UiTree, 1);
+            self.survival.edge = Some(rect);
+        }
+        let rect = self.survival.edge.as_mut().expect("created above");
+        if let Some(viewport) = rect.get_viewport() {
+            rect.set_size(viewport.get_visible_rect().size);
+        }
+        let mut material = rect
+            .get_material()
+            .ok_or("Screen edge material missing")?
+            .try_cast::<godot::classes::ShaderMaterial>()
+            .map_err(|_| "Screen edge material is no ShaderMaterial")?;
+        let (rgb, strength) = edge.tint().unwrap_or(([1.0, 1.0, 1.0], 0.0));
+        material.set_shader_parameter("tint", &Vector3::new(rgb[0], rgb[1], rgb[2]).to_variant());
+        material.set_shader_parameter("strength", &strength.to_variant());
+        rebuild_guard::count(Rebuild::MaterialRebind, 2);
+        rect.set_visible(edge != ScreenEdge::None);
+        self.survival.shown_edge = Some(edge);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use game_engine_ui_model::bag_data::{InventorySlot, InventoryState};
+    use shared::protocol::SurvivalWaterskin;
+
+    use super::*;
+
+    fn with_waterskin(at_open_water: bool) -> SurvivalStatus {
+        SurvivalStatus {
+            waterskin: Some(SurvivalWaterskin {
+                item_guid: 77,
+                ml: 500,
+                capacity_ml: 1000,
+                boiled: true,
+            }),
+            at_open_water,
+            ..Default::default()
+        }
+    }
+
+    fn member(character_id: u64, name: &str) -> shared::protocol::GroupMemberSnapshot {
+        shared::protocol::GroupMemberSnapshot {
+            character_id,
+            name: name.into(),
+            role: shared::protocol::GroupRoleSnapshot::None,
+            is_leader: false,
+            online: true,
+            subgroup: 1,
+            class: 1,
+            level: 1,
+            entity: None,
+            portrait: Default::default(),
+        }
+    }
+
+    /// Wren sees Moss and Fern: portrait frames list the others from 1, the compact frame
+    /// lists Wren first; a member without ring values (standard) gets none.
+    #[test]
+    fn party_rings_go_on_each_group_mates_frames() {
+        let members = [
+            member(1, "Moss"),
+            member(2, "Wren"),
+            member(3, "Fern"),
+            member(4, "Stormy"),
+        ];
+        let rings = SurvivalPartyRings::from_needs(&shared::protocol::SurvivalPartyNeeds {
+            members: vec![
+                shared::protocol::SurvivalPartyMemberNeeds {
+                    character_id: 1,
+                    hunger: 50.0,
+                    thirst: 0.0,
+                    body_temperature_c: 37.0,
+                },
+                shared::protocol::SurvivalPartyMemberNeeds {
+                    character_id: 3,
+                    hunger: 0.0,
+                    thirst: 100.0,
+                    body_temperature_c: 34.0,
+                },
+            ],
+        });
+        assert_eq!(
+            party_ring_frames(&members, Some("Wren"), &rings),
+            vec![
+                ("PartyMemberFrame1".to_string(), [0.5, 1.0, 1.0]),
+                ("CompactPartyFrameMember2".to_string(), [0.5, 1.0, 1.0]),
+                ("PartyMemberFrame2".to_string(), [1.0, 0.0, 0.0]),
+                ("CompactPartyFrameMember3".to_string(), [1.0, 0.0, 0.0]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_waterskin_click_fills_at_open_water_and_drinks_elsewhere() {
+        let mut inventory = InventoryState::default();
+        inventory.slots[0][3] = InventorySlot {
+            item_guid: 77,
+            item_id: 7770,
+            count: 1,
+            ..Default::default()
+        };
+        assert_eq!(
+            waterskin_click(&with_waterskin(true), &inventory),
+            Some(WaterskinClick::Fill(77))
+        );
+        assert_eq!(
+            waterskin_click(&with_waterskin(false), &inventory),
+            Some(WaterskinClick::Drink(UseItem {
+                location: ItemLocation::Bag { bag: 0, slot: 3 },
+                target: None,
+            }))
+        );
+        assert_eq!(
+            waterskin_click(&SurvivalStatus::default(), &inventory),
+            None,
+            "no waterskin"
+        );
+        assert_eq!(
+            waterskin_click(&with_waterskin(false), &InventoryState::default()),
+            None,
+            "the bags have not shown it yet"
+        );
+    }
+}
