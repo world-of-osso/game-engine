@@ -1,15 +1,17 @@
 //! Survival rain and snow (game-server `docs/specs/survival-mode.md` section 10, 19): GPU
-//! particles in a box that follows the camera, drawn with `textures/weather/raindrop01.blp`
-//! (FDID 186226) or `snowflake01.blp` (186228) from the community listfile. The node is
-//! built when the precipitation changes, its tint written when the light changes; each
-//! frame only moves the emitter.
+//! particles in a box that follows the camera, drawn additively with
+//! `textures/weather/raindrop01.blp` (FDID 186226) or `snowflake01.blp` (186228) from the
+//! community listfile, each normalised by its peak alpha. The node is built when the
+//! precipitation changes, its tint written when the light changes; each frame only moves
+//! the emitter.
 
 use std::path::Path;
 
 use game_engine_core::survival_sky::Precipitation as Fall;
 use godot::{
     classes::{
-        GpuParticles3D, QuadMesh, ResourceLoader, Shader, ShaderMaterial, geometry_instance_3d,
+        GpuParticles3D, Image, ImageTexture, QuadMesh, ResourceLoader, Shader, ShaderMaterial,
+        geometry_instance_3d, image,
     },
     prelude::*,
 };
@@ -18,6 +20,10 @@ const PROCESS_SHADER: &str = "res://shaders/precipitation_process.gdshader";
 const DRAW_SHADER: &str = "res://shaders/precipitation_draw.gdshader";
 const RAINDROP_FDID: u32 = 186_226;
 const SNOWFLAKE_FDID: u32 = 186_228;
+
+/// Night keeps this much of the drops' daylight brightness (chosen here, TUNABLE): rain
+/// catches what light there is.
+const NIGHT_FLOOR: f32 = 0.4;
 
 /// How one kind of precipitation falls (chosen here, TUNABLE).
 struct FallLook {
@@ -79,9 +85,10 @@ fn shader(path: &str) -> Result<Gd<Shader>, String> {
         .ok_or_else(|| format!("Precipitation shader {path} failed to load"))
 }
 
-fn drop_texture(data_root: &Path, fdid: u32) -> Result<Gd<godot::classes::ImageTexture>, String> {
-    let textures = data_root.join("textures");
-    let path = textures.join(format!("{fdid}.blp"));
+/// Texture `fdid` under `data/textures` (copied from local CASC when absent) and its peak
+/// alpha in 0..1.
+fn drop_texture(data_root: &Path, fdid: u32) -> Result<(Gd<ImageTexture>, f32), String> {
+    let path = data_root.join("textures").join(format!("{fdid}.blp"));
     if !path.exists()
         && crate::assets::creature::local_resolver(data_root)
             .ensure_cached(fdid, &path)?
@@ -89,9 +96,33 @@ fn drop_texture(data_root: &Path, fdid: u32) -> Result<Gd<godot::classes::ImageT
     {
         return Err(format!("weather texture {fdid} is not in local CASC"));
     }
-    let mut missing = PackedInt32Array::new();
-    crate::assets::material::shared_texture(fdid, &textures, &mut missing)?
-        .ok_or_else(|| format!("missing weather texture {fdid}"))
+    let bytes =
+        std::fs::read(&path).map_err(|error| format!("Read {}: {error}", path.display()))?;
+    let rgba = game_engine_core::blp::decode_rgba(&bytes)
+        .map_err(|error| format!("Weather texture {fdid}: {error}"))?;
+    let peak = rgba
+        .pixels
+        .chunks_exact(4)
+        .map(|pixel| pixel[3])
+        .max()
+        .unwrap_or(0);
+    if peak == 0 {
+        return Err(format!("Weather texture {fdid} is fully transparent"));
+    }
+    let mut image = Image::create_from_data(
+        rgba.width as i32,
+        rgba.height as i32,
+        false,
+        image::Format::RGBA8,
+        &PackedByteArray::from(rgba.pixels.as_slice()),
+    )
+    .ok_or_else(|| format!("Godot rejected weather texture {fdid}"))?;
+    if image.generate_mipmaps() != godot::global::Error::OK {
+        return Err(format!("Cannot generate weather texture {fdid} mipmaps"));
+    }
+    let texture = ImageTexture::create_from_image(&image)
+        .ok_or_else(|| format!("Cannot upload weather texture {fdid}"))?;
+    Ok((texture, f32::from(peak) / 255.0))
 }
 
 fn build(
@@ -107,10 +138,9 @@ fn build(
     process.set_shader_parameter("sway", &look.sway.to_variant());
     let mut draw = crate::rebuild_guard::new_shader_material();
     draw.set_shader(&shader(DRAW_SHADER)?);
-    draw.set_shader_parameter(
-        "drop_texture",
-        &drop_texture(data_root, look.texture)?.to_variant(),
-    );
+    let (texture, peak) = drop_texture(data_root, look.texture)?;
+    draw.set_shader_parameter("drop_texture", &texture.to_variant());
+    draw.set_shader_parameter("mask_peak", &peak.to_variant());
     draw.set_shader_parameter("size", &Vector2::from_array(look.size).to_variant());
     draw.set_shader_parameter("face_camera", &look.face_camera.to_variant());
     let mut quad = QuadMesh::new_gd();
@@ -162,7 +192,8 @@ impl Precipitation {
             return Ok(());
         };
         let [r, g, b, a] = fall_look(fall).color;
-        let tint = [r * light_scale, g * light_scale, b * light_scale, a];
+        let shade = NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * light_scale.min(1.0);
+        let tint = [r * shade, g * shade, b * shade, a];
         if self.tinted != Some((light_scale, tint)) {
             draw.set_shader_parameter(
                 "tint",

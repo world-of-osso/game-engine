@@ -3200,6 +3200,9 @@ impl GameClient {
                 self.world_clock = Some((time.second_of_day(), time.new_speed, Instant::now()));
             }
             AccountEvent::SurvivalClock(clock) => self.receive_survival_clock(clock),
+            AccountEvent::SurvivalFootprints(footprints) => {
+                self.receive_survival_footprints(footprints)
+            }
             AccountEvent::SurvivalLights(status) => {
                 if let Some(error) = status.error.as_deref() {
                     self.add_world_error(error)?;

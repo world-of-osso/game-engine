@@ -5,6 +5,7 @@
 //! carry them. Standard characters never receive `SurvivalClock`, so none of this runs
 //! for them.
 
+pub(crate) mod footprints;
 pub(crate) mod precipitation;
 pub(crate) mod unit_lights;
 
@@ -108,6 +109,8 @@ pub(crate) struct SurvivalEnvironment {
     pub lights: Option<SurvivalLightStatus>,
     lightning: Lightning,
     pub precipitation: precipitation::Precipitation,
+    /// Footprints in snow around the survivor (`SurvivalFootprints`).
+    pub footprints: footprints::Footprints,
 }
 
 impl SurvivalEnvironment {
@@ -152,6 +155,7 @@ impl SurvivalEnvironment {
         self.lights = None;
         self.lightning = Lightning::default();
         self.precipitation.reset();
+        self.footprints.reset();
     }
 }
 
@@ -208,8 +212,41 @@ impl crate::GameClient {
         self.survival.advance(delta);
     }
 
-    /// Rain or snow over the camera, after the camera moved.
+    /// Footprints the server sent, fading on the world's clock.
+    pub(super) fn receive_survival_footprints(
+        &mut self,
+        message: shared::protocol::SurvivalFootprints,
+    ) {
+        let minutes_per_second = self
+            .survival
+            .clock()
+            .map_or(0.0, |clock| clock.minutes_per_second);
+        self.survival
+            .footprints
+            .receive(message, minutes_per_second, Instant::now());
+    }
+
+    /// Rain or snow over the camera, after the camera moved, and footprints in snow.
     pub(super) fn place_precipitation(&mut self) -> Result<(), String> {
+        let light_scale = self.survival.light_scale(self.world_minutes);
+        let mut parent = self.to_gd().upcast::<Node3D>();
+        if self.survival.footprints.count() > 0 {
+            let ground = crate::ground::TerrainGround {
+                terrain: &self.terrain,
+                walls: &|_, _, _| None,
+                step_wall_blocked: &|_, _, _| false,
+                game_object_floor: &|_| None,
+            };
+            let floor =
+                |point: Vector3| ground.collision_floor(glam::Vec3::new(point.x, point.y, point.z));
+            self.survival.footprints.sync(
+                &mut parent,
+                &self.data_root,
+                light_scale,
+                Instant::now(),
+                &floor,
+            )?;
+        }
         let fall = self
             .survival
             .sky()
@@ -217,8 +254,6 @@ impl crate::GameClient {
         if fall.is_none() && self.survival.precipitation.falling().is_none() {
             return Ok(());
         }
-        let light_scale = self.survival.light_scale(self.world_minutes);
-        let mut parent = self.to_gd().upcast::<Node3D>();
         self.survival
             .precipitation
             .sync(&mut parent, &self.data_root, fall, light_scale)?;

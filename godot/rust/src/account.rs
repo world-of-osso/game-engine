@@ -242,6 +242,8 @@ pub enum AccountEvent {
     SurvivalClock(shared::protocol::SurvivalClock),
     /// The survivor's carried lights, and why a light request was refused.
     SurvivalLights(shared::protocol::SurvivalLightStatus),
+    /// Footprints in snow around the survivor.
+    SurvivalFootprints(shared::protocol::SurvivalFootprints),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -2124,6 +2126,10 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalLightStatus>() {
             output.push(AccountEvent::SurvivalLights(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalFootprints>() {
+            output.push(AccountEvent::SurvivalFootprints(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::LogXpGain>() {

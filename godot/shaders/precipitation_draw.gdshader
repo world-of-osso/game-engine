@@ -1,16 +1,23 @@
 // A falling rain drop or snow flake: a quad facing the camera around the world up axis
-// (a streak stays vertical), textured with textures/weather/raindrop01.blp or
-// snowflake01.blp and tinted by the scene light, so rain darkens at night.
+// (a streak stays vertical), drawn additively from textures/weather/raindrop01.blp or
+// snowflake01.blp. Those textures are faint intensity masks (raindrop01's alpha peaks at
+// 39/255), so the mask is normalised by its peak and tinted by the scene light.
 shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform sampler2D drop_texture : source_color, filter_linear_mipmap, repeat_disable;
+// The texture's highest alpha: its mask reaches 1 there.
+uniform float mask_peak = 1.0;
 // Quad size in yards: width, length.
 uniform vec2 size = vec2(0.075, 0.6);
-// Colour and opacity, in display (sRGB) space; set when the light changes.
+// Colour and strength, in display (sRGB) space; set when the light changes.
 uniform vec4 tint : source_color = vec4(0.7, 0.75, 0.8, 0.5);
 // Snow flakes face the camera fully instead of only around the up axis.
 uniform bool face_camera = false;
+// Drops fade out this close to the eye (yards), where a streak would fill the view.
+uniform vec2 near_fade = vec2(1.5, 4.0);
+
+varying float eye_distance;
 
 void vertex() {
 	vec3 center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -20,12 +27,13 @@ void vertex() {
 	if (face_camera) {
 		up = normalize(cross(to_camera, right));
 	}
+	eye_distance = length(to_camera);
 	vec3 world = center + right * VERTEX.x * size.x + up * VERTEX.y * size.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 }
 
 void fragment() {
-	vec4 texel = texture(drop_texture, UV);
-	ALBEDO = tint.rgb * texel.rgb;
-	ALPHA = tint.a * texel.a;
+	float mask = clamp(texture(drop_texture, UV).a / mask_peak, 0.0, 1.0);
+	ALBEDO = tint.rgb;
+	ALPHA = tint.a * mask * smoothstep(near_fade.x, near_fade.y, eye_distance);
 }
