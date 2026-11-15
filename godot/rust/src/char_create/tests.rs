@@ -678,3 +678,120 @@ fn standard_creation_ignores_backgrounds_and_sends_a_class() {
         Some(super::CharCreateEffect::SendCreate(request)) if request.class == WARRIOR
     ));
 }
+
+/// Human male choices picked explicitly: the darkest skin (swatch #291716), crimson hair
+/// (#B22525), face, blue-green eyes and beard of the survivor the lead reported.
+const PICKED_CHOICES: [(u32, u32); 5] =
+    [(9, 4972), (12, 32257), (10, 15416), (463, 4143), (13, 83)];
+
+/// Create a Human male named `name` with [`PICKED_CHOICES`], as a survivor when `survival`.
+fn create_with_picked_choices(survival: bool, name: &str) -> super::CharCreateEffect {
+    use game_engine_ui_model::char_create_component::{SurvivalBackground, background_index};
+    let names = Err("no names");
+    let mut creation = state(HUMAN, 0, WARRIOR);
+    if survival {
+        super::begin_survival(&mut creation, db());
+        let militia = background_index(SurvivalBackground::Militia);
+        reduce(
+            &mut creation,
+            CharCreateAction::SelectBackground(militia),
+            db(),
+            names,
+            "",
+            1,
+        );
+    }
+    reduce(
+        &mut creation,
+        CharCreateAction::NextMode,
+        db(),
+        names,
+        "",
+        1,
+    );
+    for (option, choice) in PICKED_CHOICES {
+        let action = CharCreateAction::SelectOptionChoice(option, choice);
+        reduce(&mut creation, action, db(), names, "", 1);
+    }
+    let effects = reduce(
+        &mut creation,
+        CharCreateAction::CreateConfirm,
+        db(),
+        names,
+        name,
+        1,
+    );
+    effects.into_iter().next().expect("a create request")
+}
+
+/// A survivor and a standard character created with the same choices send the same
+/// appearance, and the server's stored class (Warrior for both) reads every pick back.
+#[test]
+fn survivor_and_standard_with_the_same_choices_round_trip_identically() {
+    use super::CharCreateEffect::{SendCreate, SendSurvivalCreate};
+    use crate::appearance_options::selected_choice;
+    let SendCreate(standard) = create_with_picked_choices(false, "Stdproof") else {
+        panic!("standard create expected")
+    };
+    let SendSurvivalCreate(survivor) = create_with_picked_choices(true, "Survproof") else {
+        panic!("survival create expected")
+    };
+    assert_eq!(survivor.appearance, standard.appearance);
+    let carrier = game_engine_ui_model::char_create_data::survival_carrier_class(HUMAN);
+    assert_eq!(carrier, Some(standard.class));
+    for (option_id, choice_id) in PICKED_CHOICES {
+        let option = db()
+            .option_by_id(HUMAN, 0, option_id)
+            .expect("Human male option");
+        let read = |class| {
+            selected_choice(db(), HUMAN, 0, class, &survivor.appearance, option).map(|c| c.id)
+        };
+        assert_eq!(
+            read(standard.class),
+            Some(choice_id),
+            "standard, option {option_id}"
+        );
+        assert_eq!(
+            read(carrier.unwrap()),
+            Some(choice_id),
+            "survivor, option {option_id}"
+        );
+    }
+}
+
+/// Survival creation offers and stores choices for the class the server stores the
+/// survivor with, never a standard default such as Skyborne's Mage: core choices are
+/// indices into a class-dependent list.
+#[test]
+fn survival_creation_customizes_for_the_carrier_class() {
+    use game_engine_ui_model::char_create_data::{RACES, survival_carrier_class};
+    for race in RACES.iter().map(|race| race.id) {
+        let mut creation = state_with_race(race, 0, WARRIOR);
+        super::begin_survival(&mut creation, db());
+        let carrier = survival_carrier_class(race).expect("every playable race has a carrier");
+        assert!([1, 4, 3].contains(&carrier), "race {race}");
+        assert_eq!(creation.selected_class, carrier, "race {race}");
+        let names = Err("no names");
+        reduce(
+            &mut creation,
+            CharCreateAction::SelectClass(8),
+            db(),
+            names,
+            "",
+            1,
+        );
+        assert_eq!(
+            creation.selected_class, carrier,
+            "race {race}: no class pick"
+        );
+    }
+    // Skyborne's standard default is Mage; its survivor is a Warrior.
+    let mut skyborne = state_with_race(95, 0, WARRIOR);
+    super::apply_race_change_with_seed(&mut skyborne, 95, db(), 1);
+    assert_eq!(
+        skyborne.selected_class, 8,
+        "standard Skyborne starts on Mage"
+    );
+    super::begin_survival(&mut skyborne, db());
+    assert_eq!(skyborne.selected_class, WARRIOR);
+}

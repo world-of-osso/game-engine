@@ -2687,9 +2687,9 @@ impl GameClient {
             .expect("loaded customization catalog");
         let mut creation = char_create::initial_state(None, db);
         // The selected game mode decides what the character is created for.
-        creation.survival = (self.game_modes.current
-            == game_engine_ui_model::game_mode_select::GAME_MODE_SURVIVAL)
-            .then(Default::default);
+        if self.game_modes.current == game_engine_ui_model::game_mode_select::GAME_MODE_SURVIVAL {
+            char_create::begin_survival(&mut creation, db);
+        }
         self.creation = Some(creation);
         self.sync_creation_ui()
     }
