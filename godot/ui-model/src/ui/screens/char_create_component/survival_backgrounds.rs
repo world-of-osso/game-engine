@@ -10,27 +10,34 @@ use super::{COLOR_GOLD, CharCreateAction, DynName};
 
 pub use shared::protocol::SurvivalBackground;
 
-/// PLACEHOLDER copy, unverified: written from the survival-mode concept's background
-/// list until design text exists. The UI shows the label.
+/// Starting skills, kit and signature action of each background (game-server
+/// docs/specs/survival-mode.md section 4 "Backgrounds" and "Abilities"; the numbers are
+/// the spec's TUNABLE defaults).
 pub fn background_description(background: SurvivalBackground) -> &'static str {
     match background {
         SurvivalBackground::Medic => {
-            "Placeholder: starts with bandages; treats wounds, illness and infection faster."
+            "First Aid 3, Scavenging 1. Kit: 4 bandages, a splint, disinfectant. \
+             Triage: see every injury of a target."
         }
         SurvivalBackground::Mechanic => {
-            "Placeholder: repairs tools and generators; salvages more parts from scrap."
+            "Mechanics 3, Blunt 1. Kit: toolbox, wrench, scrap. \
+             Field Repair: restore 20% durability without a bench."
         }
         SurvivalBackground::Hunter => {
-            "Placeholder: tracks and hunts wildlife; steadier with bows and aimed shots."
+            "Archery 3, Sneaking 1. Kit: bow, 20 arrows, knife. \
+             Track: show tracks and zombie groups within 60 yards."
         }
         SurvivalBackground::Builder => {
-            "Placeholder: raises and reinforces barricades and shelters with less material."
+            "Carpentry 3, Athletics 1. Kit: hammer, nails, planks. \
+             Quick Brace: +50% health to a structure for 60 sec."
         }
         SurvivalBackground::Farmer => {
-            "Placeholder: grows crops and keeps food fresh longer; knows safe plants."
+            "Farming 3, Cooking 1. Kit: hoe, 6 seed packets, watering can. \
+             Forage: gather edible plants."
         }
         SurvivalBackground::Militia => {
-            "Placeholder: trained with melee weapons and shoving; starts with sturdier gear."
+            "Firearms 2, Blunt 1, Athletics 1. Kit: pistol, 8 bullets, club. \
+             Steady Aim: aim an Aimed Shot in 0.75 sec."
         }
     }
 }

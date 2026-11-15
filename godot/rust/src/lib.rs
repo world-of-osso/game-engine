@@ -3194,6 +3194,9 @@ impl GameClient {
             AccountEvent::TransferError(error) => self.add_world_error(&error)?,
             AccountEvent::CastFailed(failed) => self.show_cast_failed(failed)?,
             AccountEvent::TalentError(reason) => self.add_world_error(&reason)?,
+            // The character frame reads the snapshot from the session every frame.
+            AccountEvent::SurvivalSkillsChanged => {}
+            AccountEvent::SurvivalAbility(result) => self.receive_survival_ability(result)?,
             AccountEvent::Combat(message) => self.receive_combat_message(message)?,
             AccountEvent::Mail(message) => self.receive_mail(message)?,
             AccountEvent::Trade(update) => self.receive_trade(update)?,
