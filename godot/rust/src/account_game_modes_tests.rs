@@ -315,3 +315,66 @@ fn survival_scavenging_messages_reach_the_loot_window_cast_bar_and_crafting_stat
     let errors = state.take_errors(&Default::default(), |_| String::new());
     assert_eq!(errors, vec!["Interrupted".to_string()]);
 }
+
+#[test]
+fn survival_bases_messages_reach_the_bases_state() {
+    use shared::protocol::{
+        SurvivalActionState, SurvivalBuildError, SurvivalBuildList, SurvivalBuildProgress,
+        SurvivalBuildResult, SurvivalBuildWork, SurvivalClaims, SurvivalPlacementRules,
+        SurvivalStorageClosed, SurvivalStorageContents, SurvivalStructureKind,
+        SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
+    };
+    let mut account = logged_in_account();
+    let build = SurvivalBuildWork::Build(SurvivalStructureKind::Campfire);
+    for message in [
+        ProtocolMessage::for_tests(SurvivalBuildList {
+            options: Vec::new(),
+            rules: SurvivalPlacementRules {
+                claim_radius: 30.0,
+                reach: 8.0,
+                max_slope_degrees: 30.0,
+                exclusions: Vec::new(),
+            },
+        }),
+        ProtocolMessage::for_tests(SurvivalClaims::default()),
+        ProtocolMessage::for_tests(SurvivalStructures::default()),
+        ProtocolMessage::for_tests(SurvivalBuildProgress {
+            work: build,
+            state: SurvivalActionState::Started { duration_ms: 5_000 },
+        }),
+        ProtocolMessage::for_tests(SurvivalBuildResult {
+            work: build,
+            error: Some(SurvivalBuildError::MissingMaterials),
+        }),
+        ProtocolMessage::for_tests(SurvivalStructureRefused {
+            object: 9,
+            error: SurvivalBuildError::Locked,
+        }),
+        ProtocolMessage::for_tests(SurvivalStructureOpened { object: 9 }),
+        ProtocolMessage::for_tests(SurvivalStorageContents {
+            object: 9,
+            slots: Vec::new(),
+            capacity_slots: 20,
+            capacity_grams: 100_000,
+            stored_grams: 0,
+        }),
+    ] {
+        assert!(dispatch(&mut account, message).is_empty());
+    }
+    let state = &mut account.survival_bases;
+    assert!(state.active());
+    assert_eq!(
+        state.cast().map(|cast| cast.spell_name.as_str()),
+        Some("Building Campfire")
+    );
+    assert_eq!(
+        state.take_errors(),
+        vec!["Missing materials.", "It's locked."]
+    );
+    assert_eq!(state.panel, Some(9));
+    assert!(state.storage.is_some());
+    let closed = SurvivalStorageClosed { object: 9 };
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(closed)).is_empty());
+    assert_eq!(account.survival_bases.storage, None);
+    assert_eq!(account.survival_bases.panel, None);
+}

@@ -1,0 +1,718 @@
+//! Survival bases on the client (game-server `docs/specs/survival-mode.md` sections 12
+//! "Bases", 17 "Mobile base" and 19 "Interaction UI"; game-engine
+//! `docs/specs/survival-bases-client.md`): what the survivor may build, the claims and
+//! structures around it, build mode with its placement preview (Retail House Editor Basic
+//! Decor mode), a build or repair on the player cast bar, the base panel with its storage,
+//! and the refusals the UIErrorsFrame shows.
+
+use std::collections::BTreeMap;
+
+use shared::casting::CastState;
+use shared::protocol::{
+    ItemLocation, SurvivalActionState, SurvivalBuildError, SurvivalBuildList, SurvivalBuildOption,
+    SurvivalBuildProgress, SurvivalBuildResult, SurvivalBuildWork, SurvivalClaimCircle,
+    SurvivalClaimInfo, SurvivalClaims, SurvivalPlaceStructure, SurvivalPlacementSite,
+    SurvivalStorageContents, SurvivalStorageDeposit, SurvivalStorageWithdraw,
+    SurvivalStructureFootprint, SurvivalStructureInfo, SurvivalStructureKind,
+    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
+    survival_placement_error,
+};
+
+/// Cast bar spell IDs of builds and repairs: server-defined like the scavenging actions'
+/// (`survival_scavenging`), above every Retail spell ID, one per structure kind.
+const BUILD_CAST_BASE: u32 = 0x5357_0000;
+const REPAIR_CAST_BASE: u32 = 0x5358_0000;
+/// One rotate input while placing turns the preview 15° (chosen; Retail's step is not in
+/// the UI source).
+pub const ROTATE_STEP: f32 = std::f32::consts::PI / 12.0;
+/// `NORMAL_FONT_COLOR`, `HIGHLIGHT_FONT_COLOR`, `RED_FONT_COLOR` and `GREEN_FONT_COLOR`
+/// as FontString colour codes.
+const NORMAL_CODE: &str = "|cffffd100";
+const HIGHLIGHT_CODE: &str = "|cffffffff";
+const RED_CODE: &str = "|cffff2020";
+const GREEN_CODE: &str = "|cff20ff20";
+
+fn kind_index(kind: SurvivalStructureKind) -> u32 {
+    SurvivalStructureKind::ALL
+        .iter()
+        .position(|candidate| *candidate == kind)
+        .expect("every kind is in ALL") as u32
+}
+
+/// The structure the survivor is about to place where the pointer meets the ground (WoW
+/// coordinates), and why it may not stand there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Preview {
+    pub kind: SurvivalStructureKind,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub facing: f32,
+    pub error: Option<SurvivalBuildError>,
+}
+
+/// Build mode (Retail `HouseEditorBasicDecorModeMixin`): open with the build drawer, a
+/// structure picked for placing, its facing and the preview under the pointer.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BuildMode {
+    pub open: bool,
+    pub placing: Option<SurvivalStructureKind>,
+    pub facing: f32,
+    pub preview: Option<Preview>,
+}
+
+/// What the server told this survivor about its bases, and the survivor's build mode,
+/// base panel and storage window.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SurvivalBasesState {
+    pub build_list: Option<SurvivalBuildList>,
+    pub claims: Vec<SurvivalClaimInfo>,
+    pub structures: BTreeMap<u64, SurvivalStructureInfo>,
+    pub mode: BuildMode,
+    /// The structure whose base panel is open.
+    pub panel: Option<u64>,
+    /// The open storage's contents.
+    pub storage: Option<SurvivalStorageContents>,
+    /// The running build or repair as a cast for the player cast bar.
+    work: Option<CastState>,
+    /// Ended builds and repairs the cast bar has not shown yet: `(cast ID, interrupted)`.
+    ended: Vec<(u32, bool)>,
+    /// Refusals the UIErrorsFrame has not shown yet.
+    refusals: Vec<SurvivalBuildError>,
+}
+
+impl SurvivalBasesState {
+    /// Whether this character is a survivor that builds (the server sent its build list).
+    pub fn active(&self) -> bool {
+        self.build_list.is_some()
+    }
+
+    pub fn receive_build_list(&mut self, list: SurvivalBuildList) {
+        self.build_list = Some(list);
+    }
+
+    pub fn receive_claims(&mut self, claims: SurvivalClaims) {
+        self.claims = claims.claims;
+    }
+
+    /// Changed structures replace their old state; removed ones close their panel.
+    pub fn receive_structures(&mut self, update: SurvivalStructures) {
+        for structure in update.structures {
+            self.structures.insert(structure.object, structure);
+        }
+        for object in update.removed {
+            self.structures.remove(&object);
+            if self.panel == Some(object) {
+                self.close_panel();
+            }
+        }
+    }
+
+    pub fn option(&self, kind: SurvivalStructureKind) -> Option<&SurvivalBuildOption> {
+        self.build_list
+            .as_ref()?
+            .options
+            .iter()
+            .find(|option| option.kind == kind)
+    }
+
+    fn cast_id(work: SurvivalBuildWork) -> u32 {
+        match work {
+            SurvivalBuildWork::Build(kind) => BUILD_CAST_BASE + kind_index(kind),
+            SurvivalBuildWork::Repair { kind, .. } => REPAIR_CAST_BASE + kind_index(kind),
+        }
+    }
+
+    /// The structure kind behind a build or repair cast bar.
+    pub fn cast_kind(cast_id: u32) -> Option<SurvivalStructureKind> {
+        let index = cast_id
+            .checked_sub(REPAIR_CAST_BASE)
+            .or_else(|| cast_id.checked_sub(BUILD_CAST_BASE))
+            .filter(|index| *index < SurvivalStructureKind::ALL.len() as u32)?;
+        Some(SurvivalStructureKind::ALL[index as usize])
+    }
+
+    /// The cast bar icon of a build or repair: the structure's build panel icon.
+    pub fn cast_icon(&self, cast_id: u32) -> Option<u32> {
+        self.option(Self::cast_kind(cast_id)?)
+            .map(|option| option.icon_file_data_id)
+    }
+
+    /// A build runs as `Building <name>`, a repair as `Repairing <name>` (chosen).
+    pub fn receive_progress(&mut self, progress: SurvivalBuildProgress) {
+        let id = Self::cast_id(progress.work);
+        match progress.state {
+            SurvivalActionState::Started { duration_ms } => {
+                let mut cast = CastState::normal(id, 0, duration_ms as f32 / 1000.0, true);
+                cast.spell_name = match progress.work {
+                    SurvivalBuildWork::Build(kind) => format!("Building {}", kind.name()),
+                    SurvivalBuildWork::Repair { kind, .. } => {
+                        format!("Repairing {}", kind.name())
+                    }
+                };
+                self.work = Some(cast);
+            }
+            SurvivalActionState::Completed | SurvivalActionState::Interrupted => {
+                if self.work.as_ref().is_some_and(|cast| cast.spell_id == id) {
+                    self.work = None;
+                }
+                let interrupted = progress.state == SurvivalActionState::Interrupted;
+                self.ended.push((id, interrupted));
+            }
+        }
+    }
+
+    /// One frame of the running build's clock.
+    pub fn advance(&mut self, seconds: f32) {
+        if let Some(cast) = &mut self.work {
+            cast.elapsed = (cast.elapsed + seconds).min(cast.duration);
+        }
+    }
+
+    pub fn cast(&self) -> Option<&CastState> {
+        self.work.as_ref()
+    }
+
+    pub fn take_ended(&mut self) -> Vec<(u32, bool)> {
+        std::mem::take(&mut self.ended)
+    }
+
+    /// A build or repair ended or was refused; an interruption already shows on the cast
+    /// bar, so only other refusals wait for the UIErrorsFrame.
+    pub fn receive_result(&mut self, result: SurvivalBuildResult) {
+        if let Some(error) = result
+            .error
+            .filter(|e| *e != SurvivalBuildError::Interrupted)
+        {
+            self.refusals.push(error);
+        }
+    }
+
+    pub fn receive_refused(&mut self, refused: SurvivalStructureRefused) {
+        self.refusals.push(refused.error);
+    }
+
+    /// The UIErrorsFrame lines of the refusals since the last call.
+    pub fn take_errors(&mut self) -> Vec<&'static str> {
+        std::mem::take(&mut self.refusals)
+            .into_iter()
+            .map(SurvivalBuildError::message)
+            .collect()
+    }
+
+    pub fn receive_opened(&mut self, opened: SurvivalStructureOpened) {
+        self.panel = Some(opened.object);
+    }
+
+    pub fn receive_storage(&mut self, contents: SurvivalStorageContents) {
+        self.panel = Some(contents.object);
+        self.storage = Some(contents);
+    }
+
+    /// The server closed the storage (the survivor walked away or lost access): its panel
+    /// closes with it.
+    pub fn receive_storage_closed(&mut self, object: u64) {
+        if self
+            .storage
+            .as_ref()
+            .is_some_and(|open| open.object == object)
+        {
+            self.storage = None;
+            if self.panel == Some(object) {
+                self.panel = None;
+            }
+        }
+    }
+
+    /// Close the base panel; returns the storage the server must close with it.
+    pub fn close_panel(&mut self) -> Option<u64> {
+        self.panel = None;
+        self.storage.take().map(|open| open.object)
+    }
+
+    /// The structure the base panel shows.
+    pub fn panel_structure(&self) -> Option<&SurvivalStructureInfo> {
+        self.structures.get(&self.panel?)
+    }
+
+    /// Open or close build mode; closing drops the placement.
+    pub fn toggle_mode(&mut self) {
+        self.mode.open = !self.mode.open;
+        if !self.mode.open {
+            self.cancel_placement();
+        }
+    }
+
+    /// Pick `kind` from the build drawer for placing: only what the survivor's skills
+    /// allow.
+    pub fn pick(&mut self, kind: SurvivalStructureKind) -> bool {
+        if !self.option(kind).is_some_and(|option| option.learned) {
+            return false;
+        }
+        self.mode.open = true;
+        self.mode.placing = Some(kind);
+        self.mode.preview = None;
+        true
+    }
+
+    /// Retail `CancelInstruction`: drop the structure being placed; true while one was.
+    pub fn cancel_placement(&mut self) -> bool {
+        self.mode.preview = None;
+        self.mode.placing.take().is_some()
+    }
+
+    /// Turn the structure being placed by `steps` rotate inputs (positive turns left).
+    pub fn rotate(&mut self, steps: f32) {
+        if self.mode.placing.is_some() {
+            let turned = self.mode.facing + steps * ROTATE_STEP;
+            self.mode.facing = turned.rem_euclid(std::f32::consts::TAU);
+        }
+    }
+
+    /// Retail `SelectInstruction`: a structure clicked in build mode opens its panel.
+    pub fn select(&mut self, object: u64) -> bool {
+        if !self.mode.open || self.mode.placing.is_some() {
+            return false;
+        }
+        if !self.structures.contains_key(&object) {
+            return false;
+        }
+        self.panel = Some(object);
+        true
+    }
+
+    /// Why `kind` may not stand at `at` with the builder at `builder` (WoW coordinates on
+    /// the ground plane), or its ground height there: the server's own check over the
+    /// claims and structures the client knows.
+    pub fn placement(
+        &self,
+        kind: SurvivalStructureKind,
+        at: (f32, f32),
+        builder: (f32, f32),
+        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+    ) -> Result<f32, SurvivalBuildError> {
+        let list = self
+            .build_list
+            .as_ref()
+            .ok_or(SurvivalBuildError::OutsideWorld)?;
+        let option = self.option(kind).ok_or(SurvivalBuildError::InvalidTarget)?;
+        let claims = self.claim_circles();
+        let structures = self.footprints();
+        let site = SurvivalPlacementSite {
+            rules: &list.rules,
+            kind,
+            footprint: option.footprint,
+            builder,
+            claims: &claims,
+            structures: &structures,
+        };
+        survival_placement_error(&site, at, ground)
+    }
+
+    /// The known claims as the placement check sees them.
+    fn claim_circles(&self) -> Vec<SurvivalClaimCircle> {
+        let circle = |claim: &SurvivalClaimInfo| SurvivalClaimCircle {
+            x: claim.x,
+            y: claim.y,
+            radius: claim.radius,
+            member: claim.member,
+        };
+        self.claims.iter().map(circle).collect()
+    }
+
+    /// The known structures' footprints as the placement check sees them.
+    fn footprints(&self) -> Vec<SurvivalStructureFootprint> {
+        let footprint = |structure: &SurvivalStructureInfo| SurvivalStructureFootprint {
+            x: structure.x,
+            y: structure.y,
+            radius: structure.footprint,
+        };
+        self.structures.values().map(footprint).collect()
+    }
+
+    /// Show the structure being placed at `at` (pointer on the ground, WoW coordinates)
+    /// with the outcome of [`Self::placement`]; `None` hides it (no ground under the
+    /// pointer).
+    pub fn set_preview(
+        &mut self,
+        at: Option<(f32, f32, f32)>,
+        builder: (f32, f32),
+        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+    ) {
+        let (Some(kind), Some((x, y, z))) = (self.mode.placing, at) else {
+            self.mode.preview = None;
+            return;
+        };
+        let (z, error) = match self.placement(kind, (x, y), builder, ground) {
+            Ok(height) => (height, None),
+            Err(error) => (z, Some(error)),
+        };
+        self.mode.preview = Some(Preview {
+            kind,
+            x,
+            y,
+            z,
+            facing: self.mode.facing,
+            error,
+        });
+    }
+
+    /// Retail `PlaceInstruction`: the build request for a valid preview; placing ends
+    /// (`C_HousingBasicMode.FinishPlacingNewDecor`). An invalid one stays and its reason
+    /// goes to the UIErrorsFrame.
+    pub fn place(&mut self) -> Option<SurvivalPlaceStructure> {
+        let preview = self.mode.preview?;
+        if let Some(error) = preview.error {
+            self.refusals.push(error);
+            return None;
+        }
+        self.cancel_placement();
+        Some(SurvivalPlaceStructure {
+            kind: preview.kind,
+            x: preview.x,
+            y: preview.y,
+            z: preview.z,
+            facing: preview.facing,
+        })
+    }
+
+    /// The storage window's take request for `slot`.
+    pub fn withdraw(&self, slot: u8) -> Option<SurvivalStorageWithdraw> {
+        let open = self.storage.as_ref()?;
+        open.slots
+            .iter()
+            .any(|stack| stack.slot == slot)
+            .then_some(SurvivalStorageWithdraw {
+                object: open.object,
+                slot,
+            })
+    }
+
+    /// The deposit request for the bag stack at `location` while a storage is open.
+    pub fn deposit(&self, location: ItemLocation) -> Option<SurvivalStorageDeposit> {
+        let open = self.storage.as_ref()?;
+        Some(SurvivalStorageDeposit {
+            object: open.object,
+            location,
+        })
+    }
+
+    /// The member claim the survivor's group builds in, if any.
+    pub fn own_claim(&self) -> Option<&SurvivalClaimInfo> {
+        self.claims.iter().find(|claim| claim.member)
+    }
+
+    /// The claim whose Claim Stake is `stake`.
+    pub fn claim_of_stake(&self, stake: u64) -> Option<&SurvivalClaimInfo> {
+        self.claims.iter().find(|claim| claim.stake == stake)
+    }
+
+    /// Whether `kind`'s materials and tools are in the bags.
+    pub fn affordable(&self, kind: SurvivalStructureKind, owned: &BTreeMap<u32, u32>) -> bool {
+        let Some(option) = self.option(kind) else {
+            return false;
+        };
+        let count = |item: &u32| owned.get(item).copied().unwrap_or(0);
+        option
+            .materials
+            .iter()
+            .all(|material| count(&material.item_id) >= u32::from(material.count))
+            && option.tools.iter().all(|tool| count(tool) > 0)
+    }
+}
+
+/// One build drawer tile.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BuildTile {
+    pub kind: SurvivalStructureKind,
+    pub name: String,
+    pub icon_fdid: u32,
+    pub tooltip: String,
+    /// The survivor's skills allow it; others are disabled.
+    pub learned: bool,
+    /// Its materials and tools are in the bags.
+    pub affordable: bool,
+    /// It is being placed (Retail's active tile).
+    pub placing: bool,
+}
+
+/// What the build controls, drawer and instructions show.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SurvivalBuildView {
+    pub viewport: [f32; 2],
+    pub open: bool,
+    pub placing: bool,
+    pub tiles: Vec<BuildTile>,
+    /// The drawer's line about the survivor's base.
+    pub status: String,
+    /// The rotate controls' key texts.
+    pub rotate_left: String,
+    pub rotate_right: String,
+    /// Why the preview may not stand where it is.
+    pub invalid: Option<&'static str>,
+}
+
+/// One storage slot as the base panel shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredSlot {
+    pub slot: u8,
+    pub item_id: u32,
+    pub icon_fdid: u32,
+    pub count: u32,
+    pub name: String,
+}
+
+/// The open storage: its slots in order (`None` empty) and weight line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StorageView {
+    pub slots: Vec<Option<StoredSlot>>,
+    pub weight: String,
+}
+
+/// What the base panel shows for one structure and what the survivor may do with it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SurvivalPanelView {
+    pub viewport: [f32; 2],
+    pub object: u64,
+    pub title: String,
+    pub icon_fdid: u32,
+    pub lines: Vec<String>,
+    pub can_repair: bool,
+    pub can_take_down: bool,
+    /// `Some(locked)` when the survivor owns a lockable structure.
+    pub lock: Option<bool>,
+    /// The owner of a Claim Stake or wagon grants survivors access.
+    pub can_grant: bool,
+    /// The survivors granted access to the claim, for taking it back.
+    pub granted: Vec<String>,
+    pub storage: Option<StorageView>,
+}
+
+impl SurvivalBasesState {
+    /// The build controls, drawer and instructions for the survivor's bags (`owned`).
+    pub fn build_view(
+        &self,
+        viewport: [f32; 2],
+        owned: &BTreeMap<u32, u32>,
+        item_name: impl Fn(u32) -> String,
+        (rotate_left, rotate_right): (String, String),
+    ) -> SurvivalBuildView {
+        let tiles = self
+            .build_list
+            .iter()
+            .flat_map(|list| &list.options)
+            .map(|option| BuildTile {
+                kind: option.kind,
+                name: option.kind.name().into(),
+                icon_fdid: option.icon_file_data_id,
+                tooltip: build_tooltip(option, owned, &item_name),
+                learned: option.learned,
+                affordable: self.affordable(option.kind, owned),
+                placing: self.mode.placing == Some(option.kind),
+            })
+            .collect();
+        let status = match self.own_claim() {
+            Some(claim) => format!("Base of {} ({:.0} yd)", claim.owner, claim.radius),
+            None => "No base: place a Claim Stake to claim one.".into(),
+        };
+        SurvivalBuildView {
+            viewport,
+            open: self.mode.open,
+            placing: self.mode.placing.is_some(),
+            tiles,
+            status,
+            rotate_left,
+            rotate_right,
+            invalid: self
+                .mode
+                .preview
+                .and_then(|preview| preview.error)
+                .map(SurvivalBuildError::message),
+        }
+    }
+
+    /// The base panel of the open structure for the survivor named `own_name`.
+    pub fn panel_view(
+        &self,
+        viewport: [f32; 2],
+        own_name: &str,
+        item_icon: impl Fn(u32) -> u32,
+        item_name: impl Fn(u32) -> String,
+    ) -> Option<SurvivalPanelView> {
+        let structure = self.panel_structure()?;
+        let claim = structure
+            .claim_id
+            .and_then(|id| self.claims.iter().find(|claim| claim.claim_id == id));
+        let stake_claim = (structure.kind == SurvivalStructureKind::ClaimStake)
+            .then(|| self.claim_of_stake(structure.object))
+            .flatten();
+        let owner = structure.owner == own_name;
+        let claim_owner = claim.is_some_and(|claim| claim.owner == own_name);
+        let icon_fdid = self
+            .option(structure.kind)
+            .map_or(0, |option| option.icon_file_data_id);
+        let storage = self
+            .storage
+            .as_ref()
+            .filter(|open| open.object == structure.object)
+            .map(|open| storage_view(open, &item_icon, &item_name));
+        let damaged = structure.health < structure.max_health;
+        let grants = matches!(
+            structure.kind,
+            SurvivalStructureKind::ClaimStake | SurvivalStructureKind::MobileBase
+        );
+        Some(SurvivalPanelView {
+            viewport,
+            object: structure.object,
+            title: structure.kind.name().into(),
+            icon_fdid,
+            lines: structure_lines(structure, stake_claim),
+            can_repair: structure.may_use && damaged,
+            can_take_down: owner || claim_owner,
+            lock: (owner && structure.kind.is_lockable()).then_some(structure.locked),
+            can_grant: owner && grants,
+            granted: stake_claim.map_or_else(Vec::new, |claim| claim.granted.clone()),
+            storage,
+        })
+    }
+}
+
+/// The open storage's slots in order, `None` where empty, and its weight line.
+fn storage_view(
+    open: &SurvivalStorageContents,
+    item_icon: &impl Fn(u32) -> u32,
+    item_name: &impl Fn(u32) -> String,
+) -> StorageView {
+    let stored = |slot: u8| {
+        let stack = open.slots.iter().find(|stack| stack.slot == slot)?;
+        Some(StoredSlot {
+            slot,
+            item_id: stack.item_id,
+            icon_fdid: item_icon(stack.item_id),
+            count: stack.count,
+            name: item_name(stack.item_id),
+        })
+    };
+    StorageView {
+        slots: (0..open.capacity_slots).map(stored).collect(),
+        weight: storage_weight_text(open),
+    }
+}
+
+/// A build drawer tile's tooltip text under its name: the materials with the bags' counts
+/// (`have/need`, short ones in `RED_FONT_COLOR`), tools, skills, build time and health.
+pub fn build_tooltip(
+    option: &SurvivalBuildOption,
+    owned: &BTreeMap<u32, u32>,
+    item_name: impl Fn(u32) -> String,
+) -> String {
+    let count = |item: u32| owned.get(&item).copied().unwrap_or(0);
+    let colour = |met: bool| if met { HIGHLIGHT_CODE } else { RED_CODE };
+    let materials = option.materials.iter().map(|material| {
+        let (have, need) = (count(material.item_id), u32::from(material.count));
+        let name = item_name(material.item_id);
+        format!("{}{name} {have}/{need}|r", colour(have >= need))
+    });
+    let tools = option.tools.iter().map(|&tool| {
+        let code = colour(count(tool) > 0);
+        format!("{code}Requires {}|r", item_name(tool))
+    });
+    let seconds = option.build_ms as f32 / 1000.0;
+    let build_time = format!("{NORMAL_CODE}Build time:|r {seconds:.0} sec");
+    let health =
+        (option.max_health > 0).then(|| format!("{NORMAL_CODE}Health:|r {}", option.max_health));
+    let lines: Vec<String> = materials
+        .chain(tools)
+        .chain(skills_line(option))
+        .chain(std::iter::once(build_time))
+        .chain(health)
+        .collect();
+    lines.join("\n")
+}
+
+/// `Requires Carpentry 4, Mechanics 2`, red while the survivor's skills fall short.
+fn skills_line(option: &SurvivalBuildOption) -> Option<String> {
+    let skills: Vec<String> = [
+        ("Carpentry", option.carpentry),
+        ("Mechanics", option.mechanics),
+    ]
+    .into_iter()
+    .filter(|(_, level)| *level > 0)
+    .map(|(skill, level)| format!("{skill} {level}"))
+    .collect();
+    if skills.is_empty() {
+        return None;
+    }
+    let code = if option.learned {
+        NORMAL_CODE
+    } else {
+        RED_CODE
+    };
+    Some(format!("{code}Requires {}|r", skills.join(", ")))
+}
+
+/// The base panel's lines for `structure`: health with Quick Brace's share, owner, and
+/// what this kind of structure holds.
+pub fn structure_lines(
+    structure: &SurvivalStructureInfo,
+    claim: Option<&SurvivalClaimInfo>,
+) -> Vec<String> {
+    let health = (structure.max_health > 0).then(|| {
+        let brace = if structure.brace > 0 {
+            format!(" {GREEN_CODE}+{} braced|r", structure.brace)
+        } else {
+            String::new()
+        };
+        let (now, max) = (structure.health, structure.max_health);
+        format!("{NORMAL_CODE}Health:|r {now} / {max}{brace}")
+    });
+    let owner = format!("{NORMAL_CODE}Owner:|r {}", structure.owner);
+    let lock = structure.kind.is_lockable().then(|| {
+        let state = if structure.locked {
+            "Locked"
+        } else {
+            "Unlocked"
+        };
+        state.to_string()
+    });
+    let water = structure
+        .water_ml
+        .map(|ml| format!("{NORMAL_CODE}Water:|r {:.1} L", ml as f32 / 1000.0));
+    let respawn = structure
+        .respawn
+        .then(|| format!("{GREEN_CODE}You will respawn here.|r"));
+    health
+        .into_iter()
+        .chain(std::iter::once(owner))
+        .chain(lock)
+        .chain(water)
+        .chain(respawn)
+        .chain(claim.into_iter().flat_map(claim_lines))
+        .collect()
+}
+
+/// A Claim Stake's claim: its radius, for members the days until it decays, and the
+/// survivors granted access.
+fn claim_lines(claim: &SurvivalClaimInfo) -> Vec<String> {
+    let radius = format!("{NORMAL_CODE}Claim:|r {:.0} yd", claim.radius);
+    let decay = claim.member.then(|| {
+        let days = claim.decay_in_days.max(0.0).ceil();
+        format!("{NORMAL_CODE}Decays in:|r {days:.0} days without a visit")
+    });
+    let access = (!claim.granted.is_empty())
+        .then(|| format!("{NORMAL_CODE}Access:|r {}", claim.granted.join(", ")));
+    std::iter::once(radius).chain(decay).chain(access).collect()
+}
+
+/// The storage window's weight line: `Weight: 12.5 / 100 kg`.
+pub fn storage_weight_text(contents: &SurvivalStorageContents) -> String {
+    format!(
+        "{NORMAL_CODE}Weight:|r {:.1} / {:.0} kg",
+        contents.stored_grams as f32 / 1000.0,
+        contents.capacity_grams as f32 / 1000.0
+    )
+}
+
+#[cfg(test)]
+#[path = "survival_bases_tests.rs"]
+mod tests;

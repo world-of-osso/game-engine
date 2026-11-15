@@ -194,13 +194,15 @@ impl GameClient {
         let player = units[0];
         self.survival_health.treatment.advance(delta);
         self.account.survival_scavenging.advance(delta);
-        // An ended treatment, search or craft finishes or interrupts its bar before a next
-        // one starts.
+        self.account.survival_bases.advance(delta);
+        // An ended treatment, search, craft or build finishes or interrupts its bar before
+        // a next one starts.
         if let Some(player) = player {
             let ended = self.survival_health.treatment.take_ended();
             let ended = ended
                 .into_iter()
-                .chain(self.account.survival_scavenging.take_ended());
+                .chain(self.account.survival_scavenging.take_ended())
+                .chain(self.account.survival_bases.take_ended());
             for (cast_id, interrupted) in ended {
                 if interrupted {
                     let reason = shared::spell_data::CastFailReason::Interrupted;
@@ -215,7 +217,7 @@ impl GameClient {
                 .replica
                 .unit(id)
                 .and_then(|unit| unit.get::<CastState>())
-                // A survivor's treatment, search or craft runs on its own cast bar.
+                // A survivor's treatment, search, craft or build runs on its own cast bar.
                 .or_else(|| {
                     (Some(id) == player)
                         .then(|| {
@@ -223,6 +225,7 @@ impl GameClient {
                                 .treatment
                                 .cast()
                                 .or_else(|| self.account.survival_scavenging.cast())
+                                .or_else(|| self.account.survival_bases.cast())
                         })
                         .flatten()
                 });
@@ -233,22 +236,27 @@ impl GameClient {
         Ok(())
     }
 
-    /// A survivor's search shows Retail `Opening`'s icon, a craft its output item's.
+    /// A survivor's search shows Retail `Opening`'s icon, a craft its output item's, a
+    /// build or repair its structure's build drawer icon.
     fn survival_cast_art(&self, cast_id: u32) -> Option<u32> {
         use game_engine_ui_model::survival_scavenging::{SEARCH_ART_SPELL, SEARCH_CAST_ID};
         if cast_id == SEARCH_CAST_ID {
             let catalog = self.spells.catalog()?;
             return catalog.get(SEARCH_ART_SPELL).map(|spell| spell.icon_fdid);
         }
+        if let Some(icon) = self.account.survival_bases.cast_icon(cast_id) {
+            return Some(icon);
+        }
         let item = self.account.survival_scavenging.craft_output(cast_id)?;
         game_engine_ui_model::item_catalog::item_catalog()?.icon_fdid(item)
     }
 
-    /// Retail `ToggleGameMenu`'s `SpellStopCasting` for a survivor's search or craft:
-    /// asks the server to stop it; false while none runs.
+    /// Retail `ToggleGameMenu`'s `SpellStopCasting` for a survivor's search, craft, build
+    /// or repair: asks the server to stop it; false while none runs.
     pub(crate) fn stop_survival_action(&self) -> bool {
-        self.account.survival_scavenging.cast().is_some()
-            && self.account.send_survival_cancel_action().is_ok()
+        let action = self.account.survival_scavenging.cast().is_some()
+            && self.account.send_survival_cancel_action().is_ok();
+        action || self.stop_survival_build()
     }
 
     /// `unit`'s HUD cast bar with its spell art, while it has one.

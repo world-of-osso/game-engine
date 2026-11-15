@@ -133,6 +133,7 @@ mod spell_effects;
 mod spell_sounds;
 mod spells;
 mod startup;
+mod survival_bases;
 mod survival_environment;
 mod survival_health_hud;
 mod survival_hud;
@@ -318,6 +319,8 @@ pub struct GameClient {
     survival_hud: survival_hud::SurvivalHud,
     /// Survival conditions row, triage and corpse stashes (`SurvivalHealth`).
     survival_health: survival_health_hud::SurvivalHealthHud,
+    /// Survival build mode, placement preview, base panel and storage.
+    survival_bases: survival_bases::SurvivalBasesHud,
     chat: chat::Chat,
     encounter: encounter::EncounterHud,
     /// The TalkingHead frame and its speaker (survival horde radio reports).
@@ -529,6 +532,7 @@ impl INode3D for GameClient {
             mirror_timer_ui: None,
             survival_hud: Default::default(),
             survival_health: Default::default(),
+            survival_bases: Default::default(),
             chat: Default::default(),
             encounter: Default::default(),
             talking_head: Default::default(),
@@ -746,6 +750,17 @@ impl INode3D for GameClient {
                 return;
             }
         }
+        match self.survival_build_pointer(&event) {
+            Ok(true) => {
+                self.mark_viewport_input_handled();
+                return;
+            }
+            Ok(false) => {}
+            Err(error) => {
+                self.handle_frame_error("Survival build placement", error.into());
+                return;
+            }
+        }
         match self.bag_cursor_world_pointer(&event) {
             Ok(true) => {
                 if let Some(mut viewport) = self.base().get_viewport() {
@@ -781,6 +796,11 @@ impl INode3D for GameClient {
             return;
         }
         if key.get_keycode() == godot::global::Key::ESCAPE && self.cancel_ground_target() {
+            self.mark_viewport_input_handled();
+            return;
+        }
+        // Retail CancelInstruction: Escape drops the structure being placed first.
+        if key.get_keycode() == godot::global::Key::ESCAPE && self.cancel_survival_build() {
             self.mark_viewport_input_handled();
             return;
         }
@@ -2957,6 +2977,11 @@ impl GameClient {
             }),
             ("Creation scene", |c, d| Ok(c.update_creation_scene(d)?)),
             ("Transport motion", |c, d| Ok(c.update_transport_motion(d)?)),
+            // Before the camera reads the wheel: it turns a structure being placed.
+            ("Survival build input", |c, _| {
+                c.update_survival_build_input();
+                Ok(())
+            }),
             ("Player input", |c, d| Ok(c.update_player_input(d)?)),
             ("Pet bar", |c, d| c.update_pet_bar(d)),
             ("Ground spell reticle", |c, _| {
@@ -3066,6 +3091,7 @@ impl GameClient {
             ("Survival conditions", |c, _| {
                 Ok(c.update_survival_conditions()?)
             }),
+            ("Survival bases", |c, _| Ok(c.update_survival_bases()?)),
             ("Delete confirmation", |c, d| {
                 Ok(c.tick_delete_confirmation(d)?)
             }),

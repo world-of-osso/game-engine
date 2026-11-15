@@ -276,6 +276,17 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalRecipeList>()
             .receive::<protocol::SurvivalStationsNearby>()
             .receive::<protocol::SurvivalCraftResult>()
+            // Survival bases: build list, claims and structures in view, builds and repairs,
+            // refusals, the base panel and its storage.
+            .receive::<protocol::SurvivalBuildList>()
+            .receive::<protocol::SurvivalClaims>()
+            .receive::<protocol::SurvivalStructures>()
+            .receive::<protocol::SurvivalBuildProgress>()
+            .receive::<protocol::SurvivalBuildResult>()
+            .receive::<protocol::SurvivalStructureRefused>()
+            .receive::<protocol::SurvivalStructureOpened>()
+            .receive::<protocol::SurvivalStorageContents>()
+            .receive::<protocol::SurvivalStorageClosed>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

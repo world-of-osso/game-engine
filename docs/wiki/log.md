@@ -390,3 +390,7 @@ Updated [[survival-environment]]: footprints follow the client's Footprint pipel
 ## 2026-11-15 — survival hordes client (WP8)
 
 Created [[survival-hordes]]: horde warnings through the TalkingHead port, moans and end lines; spec docs/specs/survival-hordes-client.md; index updated.
+
+## 2026-11-15 — survival bases client (WP10)
+
+Created [[survival-bases]]: build mode, placement preview, cast-bar builds, base panel and storage; spec docs/specs/survival-bases-client.md; index updated.
