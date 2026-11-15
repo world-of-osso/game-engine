@@ -4,13 +4,15 @@ use game_engine_core::client_options_data::ExtraActionBars;
 use game_engine_ui_model::main_action_bar_component::{MainActionBarState, main_action_bar_screen};
 use game_engine_ui_model::talking_head::{
     CLOSE_ACTION, DockedFrame, FRAME_CLICK_ACTION, MODEL_FRAME, TalkingHead, TalkingHeadLine,
-    TalkingHeadView, talking_head_screen,
+    TalkingHeadView, TextureKit, talking_head_screen,
 };
 use ui_toolkit::atlas::ActiveSkin;
+use ui_toolkit::atlas::{AtlasSource, resolve_region};
 use ui_toolkit::frame::{Dimension, Frame, WidgetData};
 use ui_toolkit::layout_values::Val;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
+use ui_toolkit::widgets::texture::TextureSource;
 
 fn line(text: &str, duration: f32) -> TalkingHeadLine {
     TalkingHeadLine {
@@ -18,6 +20,7 @@ fn line(text: &str, duration: f32) -> TalkingHeadLine {
         text: text.into(),
         display_id: 1985,
         duration,
+        texture_kit: TextureKit::Normal,
     }
 }
 
@@ -354,4 +357,87 @@ fn the_frame_lays_out_the_retail_regions() {
         panic!("text");
     };
     assert_eq!(text.font_size, 16.0);
+}
+
+/// The source texture `name` draws.
+fn drawn(registry: &FrameRegistry, name: &str) -> TextureSource {
+    let Some(WidgetData::Texture(texture)) = &frame(registry, name).widget_data else {
+        panic!("{name} is not a texture");
+    };
+    texture.source.clone()
+}
+
+#[test]
+fn each_texture_kit_draws_its_retail_atlas_members_and_colours() {
+    setup();
+    // UiTextureAtlas 604 is FileDataID 1111217, copied from local CASC.
+    let atlas = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/textures/1111217.blp");
+    assert!(atlas.is_file(), "{}", atlas.display());
+    for (kit, background, portrait, name_rgb, text_rgb) in [
+        (
+            TextureKit::Normal,
+            "TalkingHeads-TextBackground",
+            "TalkingHeads-Alliance-PortraitFrame",
+            [1.0, 0.82, 0.02],
+            [1.0, 1.0, 1.0],
+        ),
+        (
+            TextureKit::Neutral,
+            "TalkingHeads-Neutral-TextBackground",
+            "TalkingHeads-Neutral-PortraitFrame",
+            [0.33, 0.16, 0.02],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            TextureKit::Alliance,
+            "TalkingHeads-Alliance-TextBackground",
+            "TalkingHeads-Alliance-PortraitFrame",
+            [0.02, 0.17, 0.33],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            TextureKit::Horde,
+            "TalkingHeads-Horde-TextBackground",
+            "TalkingHeads-Horde-PortraitFrame",
+            [0.28, 0.02, 0.02],
+            [0.0, 0.0, 0.0],
+        ),
+    ] {
+        let mut head = playing("Stay off the roads.", 30.0, 2.0);
+        head.play(TalkingHeadLine {
+            texture_kit: kit,
+            ..line("Stay off the roads.", 30.0)
+        });
+        head.advance(2.0);
+        let registry = render(ActiveSkin::Forever, head.view(ExtraActionBars::default()));
+        for (frame_name, member) in [
+            ("TalkingHeadFrameTextBackground", background),
+            ("TalkingHeadFramePortrait", portrait),
+            ("TalkingHeadFrameModelPortraitBg", "TalkingHeads-PortraitBg"),
+        ] {
+            assert_eq!(
+                drawn(&registry, frame_name),
+                TextureSource::Atlas(member.into()),
+                "{kit:?} {frame_name}"
+            );
+            let region = resolve_region(member, ActiveSkin::Forever).expect(member);
+            assert_eq!(
+                region.source,
+                AtlasSource::FileDataId(1_111_217),
+                "{member}"
+            );
+        }
+        let Some(WidgetData::FontString(name)) =
+            &frame(&registry, "TalkingHeadFrameName").widget_data
+        else {
+            panic!("name");
+        };
+        let Some(WidgetData::FontString(text)) =
+            &frame(&registry, "TalkingHeadFrameText").widget_data
+        else {
+            panic!("text");
+        };
+        assert_eq!(name.color[..3], name_rgb, "{kit:?}");
+        assert_eq!(text.color[..3], text_rgb, "{kit:?}");
+    }
 }

@@ -55,10 +55,10 @@ const TEXT_MIN_SIZE: f32 = 12.0;
 /// `UIPanelCloseButtonNoScripts` 24×24 at TOPRIGHT (-12, -12), frameLevel 510.
 const CLOSE_SIZE: f32 = 24.0;
 const CLOSE_INSET: f32 = 12.0;
-/// `talkingHeadFontColor.Normal` (no texture kit): gold name, white text, black shadow.
-const NAME_RGB: [f32; 3] = [1.0, 0.82, 0.02];
-const TEXT_RGB: [f32; 3] = [1.0, 1.0, 1.0];
 
+/// `talkingHeadDefaultAtlases`: a line without a texture kit. UiTextureAtlas 604
+/// (`interface/talkingheads/talkingheads`, FileDataID 1111217) members 4450 (a dark
+/// rounded panel), 4451 and 4449.
 const TEXT_BACKGROUND: &str = "TalkingHeads-TextBackground";
 const PORTRAIT_FRAME: &str = "TalkingHeads-Alliance-PortraitFrame";
 const PORTRAIT_BG: &str = "TalkingHeads-PortraitBg";
@@ -84,6 +84,60 @@ pub struct TalkingHeadLine {
     pub display_id: u32,
     /// Seconds before it closes on its own.
     pub duration: f32,
+    pub texture_kit: TextureKit,
+}
+
+/// The line's texture kit (`C_TalkingHead.GetCurrentLineInfo` `textureKit`): its frame art
+/// and colours (`TalkingHeadFrameMixin:PlayCurrent`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextureKit {
+    /// No kit: `talkingHeadDefaultAtlases`, gold name, white shadowed text.
+    #[default]
+    Normal,
+    /// The faction parchments: UiTextureAtlas 604 members 7751/4451 (Alliance), 7752/7750
+    /// (Horde), 7802/7801 (Neutral); dark name, black text, no shadow.
+    Alliance,
+    Horde,
+    Neutral,
+}
+
+impl TextureKit {
+    fn kit(self) -> Option<&'static str> {
+        match self {
+            Self::Normal => None,
+            Self::Alliance => Some("TalkingHeads-Alliance"),
+            Self::Horde => Some("TalkingHeads-Horde"),
+            Self::Neutral => Some("TalkingHeads-Neutral"),
+        }
+    }
+
+    /// `%s-TextBackground` (`talkingHeadTextureKitRegionFormatStrings`).
+    pub fn text_background(self) -> String {
+        self.kit().map_or(TEXT_BACKGROUND.into(), |kit| {
+            format!("{kit}-TextBackground")
+        })
+    }
+
+    /// `%s-PortraitFrame`.
+    pub fn portrait_frame(self) -> String {
+        self.kit()
+            .map_or(PORTRAIT_FRAME.into(), |kit| format!("{kit}-PortraitFrame"))
+    }
+
+    /// No faction kit has a `%s-PortraitBg` member, so every one keeps the default.
+    pub fn portrait_bg(self) -> &'static str {
+        PORTRAIT_BG
+    }
+
+    /// `talkingHeadFontColor`: name and text RGB, and the shadow's alpha.
+    pub fn colors(self) -> ([f32; 3], [f32; 3], f32) {
+        match self {
+            Self::Normal => ([1.0, 0.82, 0.02], [1.0, 1.0, 1.0], 1.0),
+            Self::Alliance => ([0.02, 0.17, 0.33], [0.0, 0.0, 0.0], 0.0),
+            Self::Horde => ([0.28, 0.02, 0.02], [0.0, 0.0, 0.0], 0.0),
+            Self::Neutral => ([0.33, 0.16, 0.02], [0.0, 0.0, 0.0], 0.0),
+        }
+    }
 }
 
 /// The playing talking head.
@@ -178,6 +232,7 @@ impl TalkingHead {
             text: line.text.clone(),
             text_size: fitting_text_size(&line.text),
             extra_action_bars,
+            texture_kit: line.texture_kit,
             docked_below: None,
             text_background: closable(fades(t, &[(0.4, 0.75, 0.0, 1.0)])),
             portrait: closable(fades(t, &[(0.0, 0.75, 0.0, 1.0)])),
@@ -268,6 +323,7 @@ pub struct TalkingHeadView {
     pub text_size: f32,
     /// The bottom action bars the frame docks above.
     pub extra_action_bars: ExtraActionBars,
+    pub texture_kit: TextureKit,
     /// A frame docked above the bars too; the talking head stacks above it where it
     /// would cover it.
     pub docked_below: Option<DockedFrame>,
@@ -315,9 +371,10 @@ pub fn talking_head_screen(ctx: &SharedContext) -> Element {
     );
     let hidden = !view.shown;
     let mut children = Element::new();
+    let kit = view.texture_kit;
     children.extend(texture(
         "TalkingHeadFrameTextBackground",
-        TEXT_BACKGROUND,
+        &kit.text_background(),
         (0.0, 0.0, WIDTH, HEIGHT),
         view.text_background,
         "BLEND",
@@ -326,7 +383,7 @@ pub fn talking_head_screen(ctx: &SharedContext) -> Element {
     let (model_x, model_y, model_w, model_h) = MODEL_RECT;
     children.extend(texture(
         "TalkingHeadFrameModelPortraitBg",
-        PORTRAIT_BG,
+        kit.portrait_bg(),
         MODEL_RECT,
         view.model,
         "BLEND",
@@ -345,7 +402,7 @@ pub fn talking_head_screen(ctx: &SharedContext) -> Element {
             top: model_y,
         }
     });
-    children.extend(portrait_frame(view.portrait));
+    children.extend(portrait_frame(view.portrait, kit));
     children.extend(name_and_text(view));
     children.extend(sheens(view));
     children.extend(glows(view));
@@ -392,10 +449,10 @@ fn texture(
 }
 
 /// `PortraitFrame` sits above the model's level, so the ring covers the model's edge.
-fn portrait_frame(alpha: f32) -> Element {
+fn portrait_frame(alpha: f32, kit: TextureKit) -> Element {
     let ring = texture(
         "TalkingHeadFramePortrait",
-        PORTRAIT_FRAME,
+        &kit.portrait_frame(),
         PORTRAIT_RECT,
         alpha,
         "BLEND",
@@ -417,12 +474,12 @@ fn portrait_frame(alpha: f32) -> Element {
 }
 
 fn name_and_text(view: &TalkingHeadView) -> Element {
-    let [r, g, b] = NAME_RGB;
+    let ([r, g, b], text_rgb, shadow_alpha) = view.texture_kit.colors();
     let name_color = FontColor::new(r, g, b, view.name_alpha);
-    let [r, g, b] = TEXT_RGB;
+    let [r, g, b] = text_rgb;
     let text_color = FontColor::new(r, g, b, view.text_alpha);
-    // The text's black shadow fades with it.
-    let shadow = FontColor::new(0.0, 0.0, 0.0, view.text_alpha).to_string();
+    // The text's black shadow (none on the parchments) fades with it.
+    let shadow = FontColor::new(0.0, 0.0, 0.0, view.text_alpha * shadow_alpha).to_string();
     let mut elements = rsx! {
         fontstring {
             name: {DynName("TalkingHeadFrameName".into())},

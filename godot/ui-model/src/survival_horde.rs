@@ -5,7 +5,11 @@
 
 use shared::protocol::{HordeNearby, HordeWarning};
 
-use crate::talking_head::TalkingHeadLine;
+use crate::talking_head::{TalkingHeadLine, TextureKit};
+
+/// The radio's frame art: the Neutral parchment (a survival world holds survivors of every
+/// race, and this kit carries no faction crest).
+pub const RADIO_TEXTURE_KIT: TextureKit = TextureKit::Neutral;
 
 /// Game minutes in a game day.
 const MINUTES_PER_DAY: f64 = 1440.0;
@@ -46,6 +50,7 @@ pub fn radio_line(warning: &HordeWarning) -> TalkingHeadLine {
         text,
         display_id: warning.speaker_display_id,
         duration,
+        texture_kit: RADIO_TEXTURE_KIT,
     }
 }
 
