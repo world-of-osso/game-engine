@@ -5,7 +5,8 @@ The Godot client selects Retail DB2 spell visuals and plays their event kits on 
 ## What it must do
 
 - [x] Area-trigger replay uses only `SpellVisualEvent.TargetType` 3 kits; caster, unit-target and missile kits stay on their authored owners. `SpellXSpellVisual` still selects the visual variant before event routing.
-- [ ] Type-7 `SpellVisualKitEffect` rows resolve their `ShadowyEffect` data and apply a time-limited unit glow using the kit's authored target. Color blending, fade interpolation, and whole-unit placement remain explicitly inferred until Retail parity is established.
+- [x] Type-7 `SpellVisualKitEffect` rows resolve all exported `ShadowyEffect` fields and expose the inferred timed render envelope; `consecration_caster_kit_resolves_shadowy_effect_1402` asserts the concrete 59536→1402 row and fade values.
+- [ ] A real Forever Paladin cast of Consecration starts kit 59536 on the caster and produces before/during/after captures for lead review. Whole-unit rim, color blending and linear fade are inferred; exact `AttachPos`/`CurveID` and Retail pixel parity remain unverified.
 - [x] Local casts use the latest spellbook specialization from `SpecializationChanged`, mapped from `ChrSpecialization.ID` to zero-based `OrderIndex`, when evaluating `PlayerCondition.ChrSpecializationIndex`. Cast, precast/channel, aura, missile and prefetch selection use the same caster context.
 - [x] With the same two-handed sword, Slam 1464 chooses active12.1.5.70391 Arms visual190513 / cast kit278884 and Fury visual97446 / cast kit128672; animations812/818 remain distinct.
 - [x] Before specialization is received, skip specialization comparison rather than assuming the first spec. For Slam with a two-handed sword, active12.1.5.70391 chooses visual190513 / kit278884. This follows the reference evaluator; direct Retail startup visual timing remains unverified.
