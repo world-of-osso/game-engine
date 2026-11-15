@@ -211,12 +211,18 @@ pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
         format!("{identity} (Player)"),
         TOOLTIP_WHITE,
     ));
+    // FlareUI `GetUnitBorderColor`: the class colour, else the reaction (Tooltips.lua:
+    // 108-127); a survivor has no class.
+    let border = match input.background {
+        Some(_) => TooltipBorder::Reaction(input.reaction),
+        None => TooltipBorder::Class(input.class_id),
+    };
     GameTooltip::new(
         TooltipPresentation {
             title: input.name.to_owned(),
             title_color: player_name_color(input.reaction),
             lines,
-            border: TooltipBorder::Class(input.class_id),
+            border,
             ..TooltipPresentation::hidden()
         },
         None,
@@ -652,6 +658,11 @@ mod tests {
         let tooltip = player_tooltip(&input);
         assert_eq!(tooltip.content.title, "Waveholt");
         assert_eq!(rows(&tooltip), [(None, "Human Builder (Player)", "")]);
+        // No Warrior border: the reaction's, as for a player without a class colour.
+        assert_eq!(
+            tooltip.content.border,
+            TooltipBorder::Reaction(Reaction::Friendly)
+        );
     }
 
     #[test]

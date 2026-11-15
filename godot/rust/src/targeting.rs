@@ -321,7 +321,7 @@ fn target_frame_state(
     texts: &BarTexts,
 ) -> UnitFrameState {
     let mut state = UnitFrameState::named(unit_name(unit));
-    state.class_id = unit.get::<Player>().map(|player| player.class);
+    state.class_id = unit.display_class();
     let level = unit_frame_level(unit).map(|level| {
         level_for_viewer(
             level,
@@ -469,7 +469,7 @@ fn player_frame_state(unit: Unit, in_rest_area: bool, texts: &BarTexts) -> UnitF
     if !state.level_text.is_empty() {
         state.forever_level_color = "1.0,0.82,0.0,1.0".into();
     }
-    state.class_id = unit.get::<Player>().map(|player| player.class);
+    state.class_id = unit.display_class();
     state.show_combat_icon = unit.in_combat();
     state.show_resting_icon = in_rest_area;
     if let Some(health) = unit.get::<Health>() {

@@ -306,6 +306,7 @@ impl PartyPortraitFixture {
             &GroupViewer {
                 local_name: Some("Bob"),
                 target_name: None,
+                survivors: false,
             },
             &|_| 0,
         );
@@ -319,6 +320,7 @@ impl PartyPortraitFixture {
         let viewer = GroupViewer {
             local_name: Some("Bob"),
             target_name: None,
+            survivors: false,
         };
         let state = group_frames_state(&self.group, &viewer, &|_| 0);
         ui.bind_mut().set_state(state)?;

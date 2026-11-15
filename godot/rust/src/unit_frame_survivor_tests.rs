@@ -43,13 +43,15 @@ fn waveholt() -> Replica {
     replica
 }
 
-/// A survivor has no level (game-server survival spec, user decisions), so the player,
-/// target and target-of-target frames leave its level out; a standard level 1 keeps it.
+/// A survivor has no level or class (game-server survival spec, user decisions), so the
+/// player, target and target-of-target frames leave its level and class colour out; a
+/// standard level 1 Warrior keeps both.
 #[test]
 fn survivor_unit_frames_show_no_level() {
     let mut replica = waveholt();
     let unit = replica.unit(WAVEHOLT).unwrap();
     assert_eq!(player_frame_state(unit, false, &texts()).level_text, "1");
+    assert_eq!(player_frame_state(unit, false, &texts()).class_id, Some(1));
     assert_eq!(
         target_frame_state(unit, Some(1), 1.0, &texts()).level_text,
         "1"
@@ -62,10 +64,14 @@ fn survivor_unit_frames_show_no_level() {
     assert_eq!(player.level_text, "");
     assert_eq!(target.level_text, "");
     assert_eq!(SmallUnitFrameState::from(&target).level, None);
+    // No Warrior class: the Forever health bar takes the reaction colour (FlareUI
+    // `GetHealthColor`, UnitFrames.lua:254-267).
+    assert_eq!((player.class_id, target.class_id), (None, None));
 }
 
-/// Rendered, the survivor's frames carry no level text under either skin, and Forever's
-/// name takes the room the level used.
+/// Rendered, the survivor's frames carry no level text under either skin. Forever's name
+/// keeps FlareUI's 3 after the empty, zero-wide `Level` (UnitFrames.lua:1816-1818,
+/// 2102-2103): 3 in from where the level starts, mirrored on the target.
 #[test]
 fn survivor_frames_render_without_level_text() {
     game_engine_ui_model::paths::set_data_root(
@@ -95,10 +101,19 @@ fn survivor_frames_render_without_level_text() {
             );
         }
         if skin == ActiveSkin::Forever {
-            let name = |registry: &FrameRegistry| left(registry, "PlayerName");
-            assert!(
-                name(&survivor) < name(&standard),
-                "the name starts where the level was"
+            let (level, name) = (
+                span(&standard, "PlayerLevelText"),
+                span(&survivor, "PlayerName"),
+            );
+            assert_eq!(name.0, level.0 + 3.0, "player name 3 after the empty level");
+            let (level, name) = (
+                span(&standard, "TargetLevelText"),
+                span(&survivor, "TargetName"),
+            );
+            assert_eq!(
+                name.1,
+                level.1 - 3.0,
+                "target name 3 before the empty level"
             );
         }
     }
@@ -134,10 +149,14 @@ fn text(registry: &FrameRegistry, name: &str) -> Option<String> {
     }
 }
 
-fn left(registry: &FrameRegistry, name: &str) -> f32 {
+/// Left and right edge of an absolutely placed, fixed-width frame.
+fn span(registry: &FrameRegistry, name: &str) -> (f32, f32) {
     let frame = registry.get(registry.get_by_name(name).unwrap()).unwrap();
     let ui_toolkit::layout_values::Val::Px(x) = frame.position.left else {
         panic!("{name} is not placed in px");
     };
-    x
+    let ui_toolkit::frame::Dimension::Fixed(width) = frame.width else {
+        panic!("{name} has no fixed width");
+    };
+    (x, x + width)
 }

@@ -128,6 +128,7 @@ impl ReadyCheckSoundFixture {
             &GroupViewer {
                 local_name: self.viewer.as_deref(),
                 target_name: None,
+                survivors: false,
             },
             &|_| 0,
         );

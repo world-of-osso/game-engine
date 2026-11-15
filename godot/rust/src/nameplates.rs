@@ -1442,8 +1442,8 @@ impl GameClient {
         Some(Interrupter {
             name: unit.name()?.to_owned(),
             color: unit
-                .get::<Player>()
-                .map(|player| game_engine_ui_model::damage_meter_data::class_color(player.class)),
+                .display_class()
+                .map(game_engine_ui_model::damage_meter_data::class_color),
         })
     }
 
