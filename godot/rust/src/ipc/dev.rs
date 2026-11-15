@@ -287,14 +287,18 @@ impl crate::GameClient {
             .ok_or_else(|| format!("no NPC named {name} in view"))
     }
 
-    /// Window position of the nearest game object with template `entry` in front of the
-    /// world camera, at the middle of its model's height.
+    /// Window position, at the middle of its model's height, of the game object with
+    /// template `entry` in front of the world camera nearest the player (the one `quest
+    /// interact --gameobject` uses), else nearest the camera.
     fn game_object_screen_point(&self, entry: u32) -> Result<Vector2, String> {
         let camera = self
             .world_camera
             .camera()
             .ok_or("no active in-world camera")?;
-        let eye = camera.get_global_position();
+        let eye = self
+            .world
+            .local_player_transform()
+            .map_or_else(|| camera.get_global_position(), |player| player.origin);
         self.replica
             .units()
             .filter(|unit| {
