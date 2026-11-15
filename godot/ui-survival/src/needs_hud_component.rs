@@ -1,5 +1,6 @@
 //! Survival needs HUD (game-server `docs/specs/survival-mode.md` section 19 "Needs HUD"):
-//! a compact frame above the player character. Bottom row, left to right: heartbeat,
+//! a compact frame bottom-centred above the action bars, where the active HUD preset
+//! puts it (`HudLayout::survival_needs`); HUD Edit Mode moves it. Bottom row, left to right: heartbeat,
 //! hunger, thirst and warmth rings, waterskin; top row: timed comforts centred over the
 //! rings; each element's value label under it. Layout and behaviour follow the Gnomnom
 //! addon; the art is Retail icons and this project's own (never the addon's images).
@@ -9,7 +10,7 @@
 //! waterskin's level and the beating heart are native shader overlays the extension attaches to the named frames
 //! ([`overlay_frames`]); they change only when a shown value changes.
 
-use game_engine_ui_model::hud_layout::{HudAnchor, Point};
+use game_engine_ui_model::hud_layout::{HudAnchor, hud_layout};
 use game_engine_ui_model::survival_needs_hud::{
     COMFORT_PX, HEART_PX, NeedRing, RING_PX, SurvivalNeedsHud, WATERSKIN_PX, comfort_label,
 };
@@ -43,15 +44,6 @@ pub const WIDTH: f32 = HEART_PX + 3.0 * RING_PX + WATERSKIN_PX + 4.0 * GAP;
 const COMFORT_ROW_H: f32 = COMFORT_PX + LABEL_GAP + COMFORT_LABEL_H;
 const RING_ROW_Y: f32 = COMFORT_ROW_H + ROW_GAP;
 pub const HEIGHT: f32 = RING_ROW_Y + RING_PX + LABEL_GAP + LABEL_H;
-
-/// Default place: its bottom centred 90 px above the screen centre, over the character of
-/// the third-person camera (TUNABLE); HUD Edit Mode moves it.
-pub const DEFAULT_ANCHOR: HudAnchor = HudAnchor {
-    point: Point::Bottom,
-    relative: Point::Center,
-    x: 0.0,
-    y: 90.0,
-};
 
 /// Retail icons by listfile name (spec 19 "Art", look UNVERIFIED): `inv_misc_bowl_01`,
 /// `spell_fire_fire`, `inv_drink_waterskin_01`. The drop and the heart are own art.
@@ -91,7 +83,7 @@ pub fn survival_needs_hud_screen(ctx: &SharedContext) -> Element {
     let hud = ctx
         .get::<SurvivalNeedsHud>()
         .expect("SurvivalNeedsHud must be in SharedContext");
-    survival_needs_hud(&hud, &DEFAULT_ANCHOR)
+    survival_needs_hud(&hud, &hud_layout(ctx).survival_needs)
 }
 
 pub fn survival_needs_hud(hud: &SurvivalNeedsHud, anchor: &HudAnchor) -> Element {

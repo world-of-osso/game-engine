@@ -213,6 +213,10 @@ pub struct HudLayout {
     pub chat_size: (f32, f32),
     pub objective_tracker: HudAnchor,
     pub xp_bar: HudAnchor,
+    /// The survival needs HUD (`SurvivalNeedsFrame`, game-server survival-mode spec 19):
+    /// bottom-centred just above the action bars (lead decision 2026-11-15, after the
+    /// Gnomnom reference), clear of the screen centre and the character.
+    pub survival_needs: HudAnchor,
 }
 
 /// Target of target and focus sit right of the whole TargetFrame, tops level with its
@@ -228,6 +232,10 @@ const MODERN_MAIN_ACTION_BAR: ActionBarLayout = ActionBarLayout {
     num_rows: 1,
     icon_scale: 1.0,
 };
+
+/// A frame above the bottom stack sits 4 above its topmost bar, as the pet action bar does
+/// (`Shared/EditModeManager.lua:664-672,703-718`).
+const ABOVE_BOTTOM_STACK: f32 = 4.0;
 
 pub const MODERN: HudLayout = HudLayout {
     // EditModePresetLayouts.lua:231-257.
@@ -303,6 +311,14 @@ pub const MODERN: HudLayout = HudLayout {
     objective_tracker: anchor(TopRight, TopRight, 0.0, -275.0),
     // Status bar 1: EditModePresetLayouts.lua:582-594, `STATUS_BAR_1_ANCHOR_OFFSET_Y` 0.
     xp_bar: anchor(Bottom, Bottom, 0.0, 0.0),
+    // Above the third bottom row, where Action Bars 2 and 3 stack when enabled
+    // (`main_action_bar_component::extra_bar_layout`), which also clears the cast bar.
+    survival_needs: anchor(
+        Bottom,
+        Bottom,
+        0.0,
+        BAR_BOTTOM + 3.0 * (BUTTON_SIZE + BUTTON_PADDING) - BUTTON_PADDING + ABOVE_BOTTOM_STACK,
+    ),
 };
 
 /// FlareUI Core.lua:102-107,218; ActionBars.lua:43,179-190 includes pet buttons.
@@ -428,6 +444,13 @@ pub const FOREVER: HudLayout = HudLayout {
     objective_tracker: forever_tracker_anchor(MODERN.minimap),
     // Reference screenshot: top centre, bar art beginning 7 units below the screen edge.
     xp_bar: anchor(Top, Top, 0.0, -6.0),
+    // Above the topmost of the three centred bars, below the cast bar at BOTTOM (0, 268).
+    survival_needs: anchor(
+        Bottom,
+        Bottom,
+        0.0,
+        forever_bar_top(&FOREVER_ACTION_BAR_3) + ABOVE_BOTTOM_STACK,
+    ),
     ..MODERN
 };
 

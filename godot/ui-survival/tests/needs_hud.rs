@@ -42,6 +42,8 @@ fn status() -> SurvivalStatus {
 fn build(hud: &SurvivalNeedsHud) -> FrameRegistry {
     let mut shared = SharedContext::new();
     shared.insert(hud.clone());
+    // Every canvas mirrors the active skin; the HUD preset places the frame.
+    shared.insert(ui_toolkit::atlas::ActiveSkin::Forever);
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
     let mut screen = Screen::new(survival_needs_hud_screen);
     screen.sync(&shared, &mut registry);

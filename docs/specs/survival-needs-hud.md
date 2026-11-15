@@ -1,18 +1,19 @@
 # Survival needs HUD
 
-The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth rings, waterskin and timed comforts above the character, a frost or warm screen edge, and the group's ring fills on party frames. The server owns every value: game-server `docs/specs/survival-mode.md` section 19 "Needs HUD" is the design (layout and behaviour of the Gnomnom addon, art our own or Retail), section 5 the needs it shows. The client turns `SurvivalStatus` and `SurvivalPartyNeeds` into `SurvivalNeedsHud` state (ui-model) and draws it with the `game-engine-ui-survival` frame plus native shader overlays.
+The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth rings, waterskin and timed comforts bottom-centred above the action bars, a frost or warm screen edge, and the group's ring fills on party frames. The server owns every value: game-server `docs/specs/survival-mode.md` section 19 "Needs HUD" is the design (layout and behaviour of the Gnomnom addon, art our own or Retail), section 5 the needs it shows. The client turns `SurvivalStatus` and `SurvivalPartyNeeds` into `SurvivalNeedsHud` state (ui-model) and draws it with the `game-engine-ui-survival` frame plus native shader overlays.
 
 ## What it must do
 
 - [x] `SurvivalStatus` and `SurvivalPartyNeeds` reach the host as account events; the network bridge receives both.
 - [x] Without a status the HUD is hidden; leaving the world forgets the status.
+- [x] Place: bottom-centred, 4 units above the topmost bottom action bar (Forever: Action Bar 3; Modern: the third bottom row, which also clears the cast bar), from the active HUD preset (`HudLayout::survival_needs`; lead decision 2026-11-15 after the Gnomnom reference, replacing "90 above the screen centre"). The rings stay below the screen centre and clear of the action bars and the cast bar.
 - [x] Layout at UI scale 1: one frame, bottom row heart 48 px, hunger, thirst and warmth rings 64 px, waterskin 48 px, 10 px apart, the 48 px elements centred on the rings; a value label under each; the comforts row (44 px) centred over the rings and hidden while no comfort is active.
 - [x] Ring fills: hunger `(100 − Hunger)/100`, thirst `(100 − Thirst)/100`, warmth `(T − 34 °C)/3 °C` clamped; labels satiety `NN%` (until body weight is in the design), body water `(100 − Thirst) × 20` ml, body temperature `36.6°`, red above Hot (38.5 °C); the heart label is the shown bpm.
 - [x] Ring tooltips: value and state name, net change per game hour and each server contributor with its share; warmth shows the felt temperature, rising/falling trend, each contributor, fever and the temperature the body moves toward.
 - [x] The waterskin shows its water level and greys out when empty or missing; a click drinks a sip (`UseItem` on its bag slot) or, at open water, fills it (`FillWaterskin`); its tooltip says which.
 - [x] Screen edge: frost below 36 °C, stronger below 35 °C; warm glow above 38.5 °C, stronger above 39.5 °C; off with the `survivalScreenEdge` HUD option.
 - [x] Party: each group-mate with ring values gets three small ring fills on its portrait and compact party frames.
-- [x] The frame is a HUD Edit Mode element ("Survival Needs") so it moves and locks like the other HUD frames.
+- [x] The frame is a HUD Edit Mode element ("Survival Needs") so it moves and locks like the other HUD frames; its placement is saved relative to the bottom centre and Reset Selected returns it to the preset place.
 - [ ] Ring frames, fills, the waterskin level and the heart's beat are shader overlays whose uniforms change only when a shown value changes (rebuild guard); the heart beats at the shown rate on the shader clock. Live: rebuild guard idle check in a survival world.
 - [x] Live proof: a Forever capture of the HUD in Stormwind Countryside with 3× crops of every ring, label, the heart, the waterskin and a breakdown tooltip. Goldshire, 1920×1080, survivor at 35.6 °C: `data/diagnostics/survival-wp2-2026-11-15/live5/` (also `/syncthing/AgentShared/2026-11-15/survival-wp2/`) — HUD and per-element 3× crops, side by side with the reference, thirst and warmth tooltips, the waterskin before and after a sip (626 → 853 ml) and the frost edge against a 36.6 °C run.
 
@@ -30,6 +31,7 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - `godot/rust/src/account.rs` — message routing, `send_fill_waterskin`.
 - `godot/network/src/lib.rs` — bridge subscriptions.
 - `godot/ui-model/src/hud_edit_elements.rs` — Edit Mode element.
+- `godot/ui-model/src/ui/hud_layout.rs` — `HudLayout::survival_needs`, the preset places.
 - `godot/core/src/client_options_data.rs` — `survivalScreenEdge` option.
 - `scripts/survival_hud_art.py`, `godot/ui/survival/{heart,drop}.png` — own art.
 
@@ -39,13 +41,15 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - `godot/ui-survival/tests/needs_hud.rs` — hidden without status, row layout and labels, tooltips, waterskin click/desaturation, comforts row, overlay frames.
 - `godot/rust/src/survival_hud.rs` tests — waterskin click target, party frame rings.
 - `godot/rust/src/account_game_modes_tests.rs` — survival condition messages reach the host.
+- `godot/rust/src/ui/hud_layout_tests.rs` `survival_needs_hud_sits_bottom_centre_above_the_action_bars` — both presets: centred, 4 above the top bar, rings clear of bars and cast bar; `survival_needs_hud_moves_in_hud_edit_mode` — the real frame gets its mover and a saved placement moves it with its rings.
 
 ## Known gaps (current cycle)
 
 - [ ] The rebuild guard idle check (`godot/tests/rebuild_guard_live.gd`) has not run in a survival world; the overlays are change-driven by code review and unit tests only.
 
 - [ ] Body weight label (candidate C1) and comforts (candidate C3) wait for design changes on the server; the comforts row is ready but nothing adds a comfort.
-- [ ] The protocol revision is shared-protocol `survival/wp2`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] The protocol revision is shared-protocol `survival/wave1`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] With a comfort shown, the Forever comforts row (60 units above the rings) reaches the cast bar at BOTTOM (0, 268); nothing adds a comfort yet. The pet action bar slot (4 above Action Bar 3) overlaps the frame; survivors have no pet bar.
 - [ ] Fatigue, wetness, carry weight, injuries, noise and the clock sit outside the needs HUD (spec 19) and belong to later packages.
 
 ## Out of scope
