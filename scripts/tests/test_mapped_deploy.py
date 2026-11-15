@@ -133,7 +133,7 @@ else:
                 'UiTextureAtlasMember.csv': 'UiTextureAtlasID',
                 'UiTextureAtlas.csv': 'ID,FileDataID,UiTextureAtlasSetID',
             }
-            for version in ('active', '1.60.1.69913'):
+            for version in ('active', '1.60.1.70938'):
                 table_dir = root / 'data/db2' / version
                 table_dir.mkdir(parents=True)
                 for name, columns in db2_tables.items():

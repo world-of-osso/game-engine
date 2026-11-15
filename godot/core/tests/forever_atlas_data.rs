@@ -3,7 +3,7 @@ use std::path::Path;
 use game_engine_core::blp::decode_rgba;
 use game_engine_core::warband_scene_data::{AtlasArt, read_forever_atlas_art};
 
-/// Forever (1.60.1.69913) re-skins Retail atlas names onto `UiTextureAtlasSetID` 1 `c60`
+/// Forever (1.60.1.70938) re-skins Retail atlas names onto `UiTextureAtlasSetID` 1 `c60`
 /// textures; `UiTextureAtlasMember` rows `<name>-c60` crop them at UI scale 1.
 #[test]
 fn retail_atlas_names_resolve_to_forever_set_one_c60_art() {
