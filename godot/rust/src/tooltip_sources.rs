@@ -234,6 +234,7 @@ impl GameClient {
             "player_aura" => self.player_aura_tooltip(hit),
             "target_aura" => self.target_aura_tooltip(hit),
             "xp_bar" => self.xp_bar_tooltip(hit),
+            "survival_load" => self.survival_load_tooltip(),
             "hud_frame" => self.hud_frame_tooltip(hit),
             unknown => {
                 crate::frame_error::report_once(&format!(
@@ -242,6 +243,17 @@ impl GameClient {
                 None
             }
         }
+    }
+
+    /// The survivor's load watched in the backpack (`BackpackTokenMixin:OnEnter` at
+    /// ANCHOR_RIGHT, Blizzard_TokenUI.lua:706-712).
+    fn survival_load_tooltip(&mut self) -> Option<HoveredTooltip> {
+        if !self.account.is_survivor() {
+            return None;
+        }
+        Some(HoveredTooltip::text(
+            self.account.survival_items.load_tooltip()?,
+        ))
     }
 
     /// TokenEntryMixin:ShowCurrencyTooltip owns its source row at ANCHOR_RIGHT.
@@ -1041,6 +1053,12 @@ impl GameClient {
             item.item_id,
             tooltip.content,
         );
+        if self.account.is_survivor() {
+            tooltip = self
+                .account
+                .survival_items
+                .item_tooltip(item.item_id, item.count, tooltip);
+        }
         HoveredTooltip {
             tooltip,
             item: Some(item),

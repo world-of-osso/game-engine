@@ -198,6 +198,8 @@ pub struct Account {
     pub threat_updates: Vec<shared::protocol::ThreatUpdate>,
     /// The newest `PlayerXpUpdate`: XP into the level and the level's requirement.
     pub xp: Option<shared::protocol::PlayerXpUpdate>,
+    /// Survival item stats and the survivor's load (`SurvivalChannel`).
+    pub survival_items: game_engine_ui_model::survival_items::SurvivalItemsState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
     pub group: GroupState,
     /// The pet action bar of the last `PetSpells`; `None` without a pet (`PetClearSpells`).
@@ -469,6 +471,7 @@ impl Account {
             damage_meter: None,
             threat_updates: Vec::new(),
             xp: None,
+            survival_items: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
             controlled_unit: None,
@@ -655,6 +658,32 @@ impl Account {
         self.bridge()?
             .send::<_, SurvivalChannel>(shared::protocol::FillWaterskin { item_guid })
             .map_err(SessionError)
+    }
+
+    /// Whether the player plays a survival character: it was chosen from the survival
+    /// mode's character list.
+    pub fn is_survivor(&self) -> bool {
+        self.session.game_modes.current == shared::protocol::GAME_MODE_SURVIVAL
+    }
+
+    /// Ask the server for the survival stats of the survivor's items not asked for yet.
+    pub fn request_survival_items(
+        &mut self,
+        item_ids: impl IntoIterator<Item = u32>,
+    ) -> Result<(), SessionError> {
+        if !self.is_survivor() {
+            return Ok(());
+        }
+        let bridge = self
+            .bridge
+            .as_ref()
+            .ok_or_else(|| SessionError("No active account connection".into()))?;
+        for request in self.survival_items.requests_for(item_ids) {
+            bridge
+                .send::<_, SurvivalChannel>(request)
+                .map_err(SessionError)?;
+        }
+        Ok(())
     }
 
     /// Character select's game mode button (`AutoConnectToGameModeRealm`): asks the server
@@ -2208,6 +2237,8 @@ impl Account {
             || message.is::<DamageMeterSnapshot>()
             || message.is::<shared::protocol::ThreatUpdate>()
             || message.is::<shared::protocol::PlayerXpUpdate>()
+            || message.is::<shared::protocol::SurvivalItemInfo>()
+            || message.is::<shared::protocol::SurvivalLoad>()
     }
 
     fn receive_renown_reply(
@@ -2353,6 +2384,14 @@ impl Account {
         }
         if message.is::<shared::protocol::PlayerXpUpdate>() {
             self.xp = Some(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalItemInfo>() {
+            self.survival_items.receive_info(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalLoad>() {
+            self.survival_items.receive_load(decode(message)?);
             return Ok(());
         }
         if message.is::<shared::protocol::ThreatUpdate>() {
@@ -2811,6 +2850,8 @@ impl Account {
             return Ok(self.session.receive_registration(decode(message)?));
         }
         if message.is::<EnterWorldResponse>() {
+            // The entering character's load follows (`SurvivalLoad`).
+            self.survival_items.clear_load();
             return Ok(self.session.receive_enter_world(decode(message)?));
         }
         if message.is::<ForcedDisconnect>() {

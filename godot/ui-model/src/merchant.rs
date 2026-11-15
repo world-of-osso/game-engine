@@ -374,6 +374,7 @@ impl MerchantSession {
                 .collect(),
             search: self.bag_search.clone(),
             money: self.money,
+            load: None,
         }
     }
 
