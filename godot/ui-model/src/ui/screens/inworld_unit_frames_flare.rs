@@ -131,7 +131,9 @@ impl<'a> From<&'a UnitFrameState> for FlareUnit<'a> {
     fn from(unit: &'a UnitFrameState) -> Self {
         Self {
             name: &unit.name,
-            level: Some((unit.level_text.as_str(), unit.forever_level_color.as_str())),
+            level: unit
+                .shown_level()
+                .map(|text| (text, unit.forever_level_color.as_str())),
             classification: unit.classification,
             health_fraction: unit.health_fraction,
             dead: unit.dead,

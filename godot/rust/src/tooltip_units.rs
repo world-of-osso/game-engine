@@ -13,7 +13,7 @@ use godot::classes::Camera3D;
 use godot::prelude::*;
 use shared::components::{GuildMembership, Health, Npc, Player, UnitLevel};
 use shared::level_scaling::{LevelScaling, level_for_viewer};
-use shared::protocol::GameObjectInfo;
+use shared::protocol::{GameObjectInfo, SurvivorBackground};
 
 use crate::GameClient;
 use crate::frame_error::FrameError;
@@ -152,6 +152,7 @@ impl GameClient {
                 race: race_by_id(player.race).map_or("Unknown", |race| race.name),
                 class: class_by_id(player.class).map_or("Unknown", |class| class.name),
                 class_id: player.class,
+                background: unit.get::<SurvivorBackground>().map(|survivor| survivor.0),
             }));
         }
         let npc = unit.get::<Npc>()?.clone();
