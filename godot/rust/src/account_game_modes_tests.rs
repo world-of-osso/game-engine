@@ -224,3 +224,94 @@ fn survival_item_messages_reach_the_survivors_item_state() {
         Some("4.1 kg".into())
     );
 }
+
+#[test]
+fn survival_scavenging_messages_reach_the_loot_window_cast_bar_and_crafting_state() {
+    use shared::protocol::{
+        LootContent, LootSlot, SurvivalAction, SurvivalActionProgress, SurvivalActionState,
+        SurvivalContainerClosed, SurvivalContainerContents, SurvivalCraftError,
+        SurvivalCraftResult, SurvivalCraftStation, SurvivalItemCount, SurvivalRecipeInfo,
+        SurvivalRecipeList, SurvivalStationsNearby,
+    };
+    let mut account = logged_in_account();
+    let contents = SurvivalContainerContents {
+        object: 77,
+        slots: vec![LootSlot {
+            slot: 0,
+            content: LootContent::Item {
+                item_id: 1251,
+                name: "Linen Bandage".into(),
+                quality: 1,
+                count: 2,
+            },
+        }],
+    };
+    // Container windows travel with corpse loot, in their order.
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(contents.clone()));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::Loot(LootMessage::ContainerOpened(opened))] if *opened == contents
+    ));
+    let closed = SurvivalContainerClosed { object: 77 };
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(closed));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::Loot(LootMessage::ContainerClosed(
+            SurvivalContainerClosed { object: 77 }
+        ))]
+    ));
+
+    let recipes = SurvivalRecipeList {
+        recipes: vec![SurvivalRecipeInfo {
+            id: 1,
+            name: "Linen Bandage".into(),
+            station: SurvivalCraftStation::Hand,
+            skill: 8,
+            skill_level: 0,
+            craft_ms: 2_000,
+            output: SurvivalItemCount {
+                item_id: 1251,
+                count: 1,
+            },
+            reagents: vec![SurvivalItemCount {
+                item_id: 2589,
+                count: 1,
+            }],
+            tools: Vec::new(),
+            known: true,
+        }],
+    };
+    let stations = SurvivalStationsNearby {
+        campfire: true,
+        workbench: false,
+    };
+    let started = SurvivalActionProgress {
+        action: SurvivalAction::Craft {
+            recipe: 1,
+            count: 1,
+        },
+        state: SurvivalActionState::Started { duration_ms: 2_000 },
+    };
+    let refused = SurvivalCraftResult {
+        recipe: 1,
+        crafted: 0,
+        error: Some(SurvivalCraftError::Interrupted),
+    };
+    for message in [
+        ProtocolMessage::for_tests(recipes),
+        ProtocolMessage::for_tests(stations),
+        ProtocolMessage::for_tests(started),
+        ProtocolMessage::for_tests(refused),
+    ] {
+        assert!(dispatch(&mut account, message).is_empty());
+    }
+    let state = &mut account.survival_scavenging;
+    assert!(state.active());
+    assert_eq!(state.stations, stations);
+    assert_eq!(
+        state.cast().map(|cast| cast.spell_name.as_str()),
+        Some("Linen Bandage")
+    );
+    let errors = state.take_errors(&Default::default(), |_| String::new());
+    assert_eq!(errors, vec!["Interrupted".to_string()]);
+}

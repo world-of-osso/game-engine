@@ -1,3 +1,7 @@
+## Forever player cast fill hidden after the idle bar — 2026-11-15
+
+VERIFIED, LIVE + TEST: in Forever, a player cast that starts after the idle cast bar was built showed no fill. A track frame created after the fill has the higher frame ID and draws over it in the shared render layer. The track is now the holder's own colour. See [[player-cast-feedback#forever-fill-hidden-after-the-idle-bar-2026-11-15]].
+
 ## Consecration receiver UV contract (AT-DRAW-7) — 2026-11-14
 
 VERIFIED, TEST: `projected_ground_mask_pixels.gd` checks AT-DRAW-7 against the real Consecration batch 0 and its blend-7 variant. Every check passes, and no rendering change was needed:

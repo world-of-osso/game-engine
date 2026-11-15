@@ -831,6 +831,10 @@ impl INode3D for GameClient {
                 self.mark_viewport_input_handled();
                 return;
             }
+            if self.stop_survival_action() {
+                self.mark_viewport_input_handled();
+                return;
+            }
             match self.close_all_windows() {
                 Ok(true) => {
                     if let Some(mut viewport) = self.base().get_viewport() {

@@ -200,6 +200,8 @@ pub struct Account {
     pub xp: Option<shared::protocol::PlayerXpUpdate>,
     /// Survival item stats and the survivor's load (`SurvivalChannel`).
     pub survival_items: game_engine_ui_model::survival_items::SurvivalItemsState,
+    /// The survivor's searches and crafts, recipes and nearby stations (`SurvivalChannel`).
+    pub survival_scavenging: game_engine_ui_model::survival_scavenging::SurvivalScavengingState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
     pub group: GroupState,
     /// The pet action bar of the last `PetSpells`; `None` without a pet (`PetClearSpells`).
@@ -393,6 +395,11 @@ pub(crate) enum LootMessage {
     Closed(LootClosed),
     Failed(LootFailed),
     GroupRoll(shared::protocol::GroupLootRoll),
+    /// A searched survival container's shared contents, in the same LootFrame.
+    ContainerOpened(shared::protocol::SurvivalContainerContents),
+    ContainerRemoved(shared::protocol::SurvivalContainerSlotRemoved),
+    ContainerClosed(shared::protocol::SurvivalContainerClosed),
+    ContainerFailed(shared::protocol::SurvivalContainerFailed),
 }
 
 /// Combat traffic that animates units and spawns spell visuals.
@@ -478,6 +485,7 @@ impl Account {
             threat_updates: Vec::new(),
             xp: None,
             survival_items: Default::default(),
+            survival_scavenging: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
             controlled_unit: None,
@@ -1616,6 +1624,37 @@ impl Account {
             .map_err(SessionError)
     }
 
+    /// Take a slot of the open survival container (`LootSlot(i)`).
+    pub fn send_survival_container_take(&self, object: u64, slot: u8) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalContainerTake { object, slot })
+            .map_err(SessionError)
+    }
+
+    /// Close the survival container window (`CloseLoot()`).
+    pub fn send_survival_container_release(&self, object: u64) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalContainerRelease { object })
+            .map_err(SessionError)
+    }
+
+    /// Stop the survivor's search or craft (`SpellStopCasting`).
+    pub fn send_survival_cancel_action(&self) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalCancelAction)
+            .map_err(SessionError)
+    }
+
+    /// Craft a survival recipe (the ProfessionsFrame's Create / Create All).
+    pub fn send_survival_craft(
+        &self,
+        craft: shared::protocol::SurvivalCraft,
+    ) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(craft)
+            .map_err(SessionError)
+    }
+
     /// Ask for the quest markers of NPCs the client sees (`CMSG_QUEST_GIVER_STATUS_MULTIPLE_QUERY`).
     pub fn send_quest_giver_status_query(&self, npcs: Vec<u64>) -> Result<(), SessionError> {
         self.bridge()?
@@ -2267,6 +2306,10 @@ impl Account {
             || message.is::<shared::protocol::PlayerXpUpdate>()
             || message.is::<shared::protocol::SurvivalItemInfo>()
             || message.is::<shared::protocol::SurvivalLoad>()
+            || message.is::<shared::protocol::SurvivalActionProgress>()
+            || message.is::<shared::protocol::SurvivalRecipeList>()
+            || message.is::<shared::protocol::SurvivalStationsNearby>()
+            || message.is::<shared::protocol::SurvivalCraftResult>()
     }
 
     fn receive_renown_reply(
@@ -2420,6 +2463,23 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalLoad>() {
             self.survival_items.receive_load(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalActionProgress>() {
+            self.survival_scavenging.receive_progress(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalRecipeList>() {
+            self.survival_scavenging.receive_recipes(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalStationsNearby>() {
+            self.survival_scavenging.receive_stations(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalCraftResult>() {
+            self.survival_scavenging
+                .receive_craft_result(decode(message)?);
             return Ok(());
         }
         if message.is::<shared::protocol::ThreatUpdate>() {
@@ -2878,8 +2938,9 @@ impl Account {
             return Ok(self.session.receive_registration(decode(message)?));
         }
         if message.is::<EnterWorldResponse>() {
-            // The entering character's load follows (`SurvivalLoad`).
+            // The entering character's load, recipes and stations follow.
             self.survival_items.clear_load();
+            self.survival_scavenging = Default::default();
             return Ok(self.session.receive_enter_world(decode(message)?));
         }
         if message.is::<ForcedDisconnect>() {
@@ -3805,9 +3866,25 @@ fn is_loot_message(message: &ProtocolMessage) -> bool {
         || message.is::<LootClosed>()
         || message.is::<LootFailed>()
         || message.is::<shared::protocol::GroupLootRoll>()
+        || message.is::<shared::protocol::SurvivalContainerContents>()
+        || message.is::<shared::protocol::SurvivalContainerSlotRemoved>()
+        || message.is::<shared::protocol::SurvivalContainerClosed>()
+        || message.is::<shared::protocol::SurvivalContainerFailed>()
 }
 
 fn receive_loot_message(message: ProtocolMessage) -> Result<LootMessage, String> {
+    if message.is::<shared::protocol::SurvivalContainerContents>() {
+        return Ok(LootMessage::ContainerOpened(decode(message)?));
+    }
+    if message.is::<shared::protocol::SurvivalContainerSlotRemoved>() {
+        return Ok(LootMessage::ContainerRemoved(decode(message)?));
+    }
+    if message.is::<shared::protocol::SurvivalContainerClosed>() {
+        return Ok(LootMessage::ContainerClosed(decode(message)?));
+    }
+    if message.is::<shared::protocol::SurvivalContainerFailed>() {
+        return Ok(LootMessage::ContainerFailed(decode(message)?));
+    }
     if message.is::<shared::protocol::GroupLootRoll>() {
         return Ok(LootMessage::GroupRoll(decode(message)?));
     }
