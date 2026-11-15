@@ -378,3 +378,7 @@ SUPERSEDED: After the rebase, the final Target Marker submenu crop was captured 
 ## 2026-11-15 — survival environment (WP7)
 
 Created [[survival-environment]]: client clock, darkness, weather and light sources for survival worlds; index updated.
+
+## 2026-11-15 — survival snow: client-faithful footprints and snow cover
+
+Updated [[survival-environment]]: footprints follow the client's Footprint pipeline (GxBlend Alpha, VERIFIED from the Forever and Retail images), left/right steps, mirrored and slope-fitted; snow cover on terrain, WMO exteriors and world M2s through the `survival_snow_cover` global.

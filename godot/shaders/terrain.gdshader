@@ -30,6 +30,7 @@ uniform samplerCube environment_map : source_color;
 #include "res://shaders/scene_light.gdshaderinc"
 // Godot's fog is disabled: fog colour in linear space.
 #include "res://shaders/retail_fog.gdshaderinc"
+#include "res://shaders/survival_snow.gdshaderinc"
 
 varying vec3 terrain_world_position;
 varying vec3 terrain_diffuse;
@@ -193,6 +194,11 @@ void fragment() {
 		vec3 reflection = linear_to_gamma(texture(environment_map, reflection_dir).rgb);
 		float fresnel = pow(1.0 - max(dot(world_normal, world_view), 0.0), 4.0);
 		diffuse = mix(diffuse, reflection, clamp(reflection_weight * fresnel, 0.0, 1.0));
+	}
+	if (survival_snow_cover > 0.0) {
+		float snow = survival_snow_weight(world_normal, terrain_world_position);
+		diffuse = survival_snowy(diffuse, snow);
+		blended.a *= 1.0 - snow;
 	}
 	// The sole scene-owned directional light invokes light() even when direct=0.
 	// Keep authored lighting, but do not compile out Godot's SSAO sampling.

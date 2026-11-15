@@ -1,11 +1,20 @@
 //! Footprints in snow (game-server `docs/specs/survival-mode.md` section 10 winter,
 //! section 19): the server sends each survivor the footprints around it
-//! (`SurvivalFootprints`); they lie flat on the ground with their FootprintTextures.db2
-//! print until their game hour is up. A print lies on the client's own ground under the
-//! place it was made (the highest collision floor, as ground rings and foot IK drape),
-//! so it shows where the server samples the ground lower. Each print kind is one
-//! `MultiMeshInstance3D` whose instances are rewritten only when footprints arrive or
-//! fade.
+//! (`SurvivalFootprints`); they lie on the ground with their FootprintTextures.db2 print
+//! until their game hour is up, the toe along the maker's facing, a left foot's print
+//! mirrored. A print lies on the client's own ground under the place it was made (the
+//! highest collision floor, as ground rings and foot IK drape), tilted to the ground's
+//! slope under its toe, heel and sides, so it shows where the server samples the ground
+//! lower. Each print kind is one `MultiMeshInstance3D` whose instances are rewritten only
+//! when footprints arrive or fade.
+//!
+//! Like the client, the print darkens the ground: Forever 1.60.1.70707 builds its
+//! `Footprint`/`FootprintMultiTex` pipelines (fn 0x141c230a0, `"Footprint%s"`) with
+//! descriptor word +0x3e = 0xf002, which the pipeline builder (0x1433c5ff0) copies to the
+//! render target's blend byte: GxBlend 2, Alpha, whose D3D factors (tables 0x143f8bfb0
+//! and 0x143f8bea0, read at 0x1433db348) are SRC_ALPHA and INV_SRC_ALPHA. Retail 12.1.5
+//! 70688 stores the same 0x02/0xf0 bytes (fn 0x141c2d0c0). `basefootprint.blp` is a black
+//! mask whose alpha peaks at 136/255, so a print shades the ground by up to 53%.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -14,7 +23,7 @@ use std::time::{Duration, Instant};
 use godot::{
     classes::{
         ImageTexture, MultiMesh, MultiMeshInstance3D, PlaneMesh, ResourceLoader, Shader,
-        ShaderMaterial, geometry_instance_3d, image, multi_mesh,
+        geometry_instance_3d, multi_mesh,
     },
     prelude::*,
 };
@@ -22,13 +31,9 @@ use shared::protocol::SurvivalFootprints;
 
 const SHADER: &str = "res://shaders/footprint.gdshader";
 /// Prints lie this far above the ground, clear of its surface.
-const GROUND_OFFSET: f32 = 0.05;
+const GROUND_OFFSET: f32 = 0.03;
 /// The floor under a print is searched from this far above where it was made.
 const FLOOR_SEARCH: f32 = 1.0;
-/// Print colour and opacity in daylight: packed snow, readable on any ground the world
-/// shows (chosen here, TUNABLE); the scene light dims it.
-const TINT: [f32; 4] = [0.88, 0.91, 0.97, 0.9];
-const NIGHT_FLOOR: f32 = 0.3;
 
 /// Print length and width in yards by FootprintTextures.db2 ID: CreatureModelData's
 /// FootprintTextureLength/Width of the human models (7661, 7599: 12 and 10), read as
@@ -63,8 +68,8 @@ fn print_texture_fdid(data_root: &Path, print: u16) -> Result<u32, String> {
 }
 
 /// The print texture, uploaded in its BLP's GPU format (basefootprint.blp is DXT3) like
-/// every model texture, copied from local CASC when absent, and its peak alpha in 0..1.
-fn print_texture(data_root: &Path, fdid: u32) -> Result<(Gd<ImageTexture>, f32), String> {
+/// every model texture, copied from local CASC when absent.
+fn print_texture(data_root: &Path, fdid: u32) -> Result<Gd<ImageTexture>, String> {
     let textures = data_root.join("textures");
     let path = textures.join(format!("{fdid}.blp"));
     if !path.exists()
@@ -75,32 +80,15 @@ fn print_texture(data_root: &Path, fdid: u32) -> Result<(Gd<ImageTexture>, f32),
         return Err(format!("footprint texture {fdid} is not in local CASC"));
     }
     let mut missing = PackedInt32Array::new();
-    let texture = crate::assets::material::shared_texture(fdid, &textures, &mut missing)?
-        .ok_or_else(|| format!("missing footprint texture {fdid}"))?;
-    let mut image = texture
-        .get_image()
-        .ok_or_else(|| format!("Footprint texture {fdid} has no image"))?;
-    if image.is_compressed() && image.decompress() != godot::global::Error::OK {
-        return Err(format!("Cannot decompress footprint texture {fdid}"));
-    }
-    image.convert(image::Format::RGBA8);
-    let peak = image
-        .get_data()
-        .as_slice()
-        .chunks_exact(4)
-        .map(|pixel| pixel[3])
-        .max()
-        .unwrap_or(0);
-    if peak == 0 {
-        return Err(format!("Footprint texture {fdid} is fully transparent"));
-    }
-    Ok((texture, f32::from(peak) / 255.0))
+    crate::assets::material::shared_texture(fdid, &textures, &mut missing)?
+        .ok_or_else(|| format!("missing footprint texture {fdid}"))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Print {
     position: Vector3,
     facing: f32,
+    left: bool,
     /// When its game hour is up; never while the server holds the time.
     expires: Option<Instant>,
 }
@@ -108,7 +96,7 @@ struct Print {
 /// One print kind's footprints and their node.
 struct PrintLayer {
     prints: Vec<Print>,
-    node: Option<(Gd<MultiMeshInstance3D>, Gd<MultiMesh>, Gd<ShaderMaterial>)>,
+    node: Option<(Gd<MultiMeshInstance3D>, Gd<MultiMesh>)>,
 }
 
 #[derive(Default)]
@@ -117,8 +105,6 @@ pub(crate) struct Footprints {
     /// Footprints arrived or faded since the instances were written.
     dirty: bool,
     next_expiry: Option<Instant>,
-    /// The light scale the prints are tinted for.
-    tinted: Option<f32>,
 }
 
 impl Footprints {
@@ -142,6 +128,7 @@ impl Footprints {
                 .push(Print {
                     position: Vector3::new(footprint.x, footprint.y, footprint.z),
                     facing: footprint.facing,
+                    left: footprint.left,
                     expires,
                 });
             self.dirty = true;
@@ -153,12 +140,11 @@ impl Footprints {
     }
 
     /// Faded footprints leave, then changed layers are rewritten on the ground `floor`
-    /// finds under a point; the tint follows the scene light.
+    /// finds under a point.
     pub fn sync(
         &mut self,
         parent: &mut Gd<Node3D>,
         data_root: &Path,
-        light_scale: f32,
         now: Instant,
         floor: &dyn Fn(Vector3) -> Option<f32>,
     ) -> Result<(), String> {
@@ -174,32 +160,19 @@ impl Footprints {
             }
             self.dirty = true;
         }
-        let shade = NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * light_scale.min(1.0);
-        let retint = self.tinted != Some(shade);
-        if !self.dirty && !retint {
+        if !self.dirty {
             return Ok(());
         }
         for (&print, layer) in &mut self.layers {
-            if self.dirty {
-                write_layer(parent, data_root, print, layer, floor)?;
-            }
-            if let Some((_, _, material)) = layer.node.as_mut() {
-                let [r, g, b, a] = TINT;
-                material.set_shader_parameter(
-                    "tint",
-                    &Color::from_rgba(r * shade, g * shade, b * shade, a).to_variant(),
-                );
-                crate::rebuild_guard::count(crate::rebuild_guard::Rebuild::MaterialRebind, 1);
-            }
+            write_layer(parent, data_root, print, layer, floor)?;
         }
         self.dirty = false;
-        self.tinted = Some(shade);
         Ok(())
     }
 
     pub fn reset(&mut self) {
         for layer in self.layers.values_mut() {
-            if let Some((node, _, _)) = layer.node.take() {
+            if let Some((node, _)) = layer.node.take() {
                 node.free();
             }
         }
@@ -211,28 +184,57 @@ fn build_layer(
     parent: &mut Gd<Node3D>,
     data_root: &Path,
     print: u16,
-) -> Result<(Gd<MultiMeshInstance3D>, Gd<MultiMesh>, Gd<ShaderMaterial>), String> {
+) -> Result<(Gd<MultiMeshInstance3D>, Gd<MultiMesh>), String> {
     let shader = ResourceLoader::singleton()
         .load(SHADER)
         .and_then(|resource| resource.try_cast::<Shader>().ok())
         .ok_or_else(|| format!("Footprint shader {SHADER} failed to load"))?;
     let mut material = crate::rebuild_guard::new_shader_material();
     material.set_shader(&shader);
-    let (texture, peak) = print_texture(data_root, print_texture_fdid(data_root, print)?)?;
+    let texture = print_texture(data_root, print_texture_fdid(data_root, print)?)?;
     material.set_shader_parameter("print_texture", &texture.to_variant());
-    material.set_shader_parameter("mask_peak", &peak.to_variant());
     let mut plane = PlaneMesh::new_gd();
     plane.set_size(Vector2::ONE);
     plane.set_material(&material);
     let mut multimesh = MultiMesh::new_gd();
     multimesh.set_transform_format(multi_mesh::TransformFormat::TRANSFORM_3D);
+    // Custom data `x` is 1 for a left foot (`footprint.gdshader` mirrors it).
+    multimesh.set_use_custom_data(true);
     multimesh.set_mesh(&plane);
     let mut node = MultiMeshInstance3D::new_alloc();
     node.set_name(&format!("SurvivalFootprints{print}"));
     node.set_multimesh(&multimesh);
     node.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
     parent.add_child(&node);
-    Ok((node, multimesh, material))
+    Ok((node, multimesh))
+}
+
+/// Where a print of `length` × `width` yards lies at `position` facing `facing`: its
+/// centre on the ground `floor` finds and its plane through the ground under its toe,
+/// heel and sides. The plane's local +Z (its texture's top) runs along the facing, local
+/// +X to the maker's left.
+fn print_transform(
+    position: Vector3,
+    facing: f32,
+    [length, width]: [f32; 2],
+    floor: &dyn Fn(Vector3) -> Option<f32>,
+) -> Transform3D {
+    // Units face `(sin yaw, 0, cos yaw)`; with +Y up their left is `(cos yaw, 0, -sin yaw)`.
+    let forward = Vector3::new(facing.sin(), 0.0, facing.cos());
+    let left = Vector3::new(facing.cos(), 0.0, -facing.sin());
+    let centre = floor(position + Vector3::UP * FLOOR_SEARCH).unwrap_or(position.y);
+    let ground = |offset: Vector3| {
+        floor(position + offset + Vector3::UP * FLOOR_SEARCH)
+            .filter(|height| (height - centre).abs() < FLOOR_SEARCH)
+            .unwrap_or(centre)
+    };
+    let along = forward * length
+        + Vector3::UP * (ground(forward * (length / 2.0)) - ground(-forward * (length / 2.0)));
+    let across =
+        left * width + Vector3::UP * (ground(left * (width / 2.0)) - ground(-left * (width / 2.0)));
+    let up = along.cross(across).normalized();
+    let origin = Vector3::new(position.x, centre, position.z) + up * GROUND_OFFSET;
+    Transform3D::new(Basis::from_cols(across, up, along), origin)
 }
 
 fn write_layer(
@@ -245,22 +247,14 @@ fn write_layer(
     if layer.node.is_none() {
         layer.node = Some(build_layer(parent, data_root, print)?);
     }
-    let [length, width] = print_size(print)?;
-    let (_, multimesh, _) = layer.node.as_mut().expect("built above");
+    let size = print_size(print)?;
+    let (_, multimesh) = layer.node.as_mut().expect("built above");
     multimesh.set_instance_count(layer.prints.len() as i32);
     for (index, footprint) in layer.prints.iter().enumerate() {
-        // Units face local +Z (`forward = (sin yaw, 0, cos yaw)`): the print's length runs
-        // along the facing.
-        let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(0.0, footprint.facing, 0.0))
-            * Basis::from_scale(Vector3::new(width, 1.0, length));
-        let ground =
-            floor(footprint.position + Vector3::UP * FLOOR_SEARCH).unwrap_or(footprint.position.y);
-        let origin = Vector3::new(
-            footprint.position.x,
-            ground + GROUND_OFFSET,
-            footprint.position.z,
-        );
-        multimesh.set_instance_transform(index as i32, Transform3D::new(basis, origin));
+        let transform = print_transform(footprint.position, footprint.facing, size, floor);
+        multimesh.set_instance_transform(index as i32, transform);
+        let foot = if footprint.left { 1.0 } else { 0.0 };
+        multimesh.set_instance_custom_data(index as i32, Color::from_rgba(foot, 0.0, 0.0, 0.0));
     }
     crate::rebuild_guard::count(crate::rebuild_guard::Rebuild::MeshBuild, 1);
     Ok(())
@@ -279,6 +273,7 @@ mod tests {
             facing: 0.5,
             age_minutes,
             print: 1,
+            left: false,
         }
     }
 
@@ -315,6 +310,28 @@ mod tests {
             now,
         );
         assert_eq!(held.next_expiry, None);
+    }
+
+    #[test]
+    fn a_print_lies_toe_forward_on_the_slope_under_it() {
+        let size = print_size(1).unwrap();
+        let at = Vector3::new(-9465.0, 56.0, -74.0);
+        // Level ground facing east (+X): the toe runs along +X, the maker's left is −Z.
+        let level = print_transform(at, std::f32::consts::FRAC_PI_2, size, &|_| Some(55.5));
+        assert!((level.basis.col_c() - Vector3::new(size[0], 0.0, 0.0)).length() < 1e-5);
+        assert!((level.basis.col_a() - Vector3::new(0.0, 0.0, -size[1])).length() < 1e-5);
+        assert!((level.basis.col_b() - Vector3::UP).length() < 1e-5);
+        assert!((level.origin - Vector3::new(-9465.0, 55.53, -74.0)).length() < 1e-3);
+        // Ground rising half a yard a yard to the east: the toe is higher than the heel,
+        // the print's up leans west.
+        let slope = |point: Vector3| Some(56.0 + 0.5 * (point.x + 9465.0));
+        let tilted = print_transform(at, std::f32::consts::FRAC_PI_2, size, &slope);
+        assert!((tilted.basis.col_c().y - 0.5 * size[0]).abs() < 1e-3);
+        assert!(tilted.basis.col_b().x < -0.4 && tilted.basis.col_b().y > 0.85);
+        // A wall's top far above one side is not ground: that side lies level.
+        let ledge = |point: Vector3| Some(if point.z < -74.1 { 60.0 } else { 56.0 });
+        let beside = print_transform(at, std::f32::consts::FRAC_PI_2, size, &ledge);
+        assert!((beside.basis.col_b() - Vector3::UP).length() < 1e-5);
     }
 
     #[test]
