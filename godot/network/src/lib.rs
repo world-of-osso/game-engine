@@ -246,6 +246,10 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalCreateCharacterResponse>()
             .receive::<protocol::SurvivalRoster>()
             .receive::<protocol::SurvivalSession>()
+            // Survival horde warnings: the radio report, moans within earshot, its end.
+            .receive::<protocol::HordeWarning>()
+            .receive::<protocol::HordeNearby>()
+            .receive::<protocol::HordeEnded>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.
