@@ -50,6 +50,7 @@ global uniform float unit_shadow_radius;
 
 #include "res://shaders/scene_light.gdshaderinc"
 #include "res://shaders/retail_fog.gdshaderinc"
+#include "res://shaders/survival_snow.gdshaderinc"
 
 // WMO doodad interior light (WebWowViewerCpp M2 intLight, m2Object.cpp:1405-1432):
 // calcLight mixes interior and exterior light by exterior_blend; 1 is exterior only.
@@ -349,6 +350,11 @@ void fragment() {
 		EMISSION = blend_output(rgb) * premultiplied;
 	}
 	world_normal = normalize((INV_VIEW_MATRIX * vec4(normal, 0.0)).xyz);
+	// Snow settles on the opaque world models outside, not on units (`unit_shadow_fade`)
+	// or on previews outside the scene light.
+	if (survival_snow_cover > 0.0 && scene_light && !unit_shadow_fade && gx_blend <= 1 && (render_flags & 1) == 0) {
+		authored_color = survival_snowy(authored_color, survival_snow_weight(world_normal, world_position) * exterior_blend);
+	}
 }
 
 void light() {

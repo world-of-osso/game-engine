@@ -20,8 +20,15 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 - [x] A storm flashes lightning every 6-20 real seconds for 0.15 s (light scale 2.5; TUNABLE).
 
 ### Footprints in snow
-- [x] `SurvivalFootprints` are drawn flat on the client's own collision floor under each print, along the maker's facing, with the FootprintTextures.db2 print (`FootprintTextures.csv` row 1 → `textures/footsteps/basefootprint.blp`, 180055) sized 12 × 10 (CreatureModelData FootprintTextureLength/Width of the human models, read as inches: INFERRED), in pale packed-snow colour (the texture is a black mask; TUNABLE).
+- [x] The server prints a footprint per 0.75 yd step, left and right foot in turn 0.12 yd either side of the walker's path (`SurvivalFootprint::left`); a 10 yd jump starts a new trail.
+- [x] Each print is the FootprintTextures.db2 print (`FootprintTextures.csv` row 1 → `textures/footsteps/basefootprint.blp`, 180055) sized 12 × 10 (CreatureModelData FootprintTextureLength/Width of the human models, read as inches: INFERRED), toe along the maker's facing, a left foot's mirrored (the texture is a right foot: INFERRED from its sole), on the client's own collision floor and tilted to the ground under its toe, heel and sides.
+- [x] A print darkens the ground with the texture's own black at its own alpha (peak 136/255), like the client's `Footprint` pipeline: GxBlend 2, Alpha (VERIFIED in the Forever 1.60.1.70707 image, same bytes in Retail 70688; addresses in `footprints.rs`).
 - [x] A print fades when its game hour is up at the world's clock speed; a held clock keeps it. The instances are rewritten only when prints arrive or fade.
+
+### Snow cover
+- [x] While it snows, and in winter at or below 0 °C, snow lies on the terrain, on WMO exteriors and on opaque world M2s: surfaces facing up (normal y from 0.5 to 0.8) take a cold white (TUNABLE) under the scene light, steep faces stay bare, terrain loses its specular; units and previews outside the scene light stay clean; grass is mostly buried (85%).
+- [x] Snow covers bare ground over 30 game minutes of snowfall and melts over 120 (TUNABLE), in patches a few yards across while it settles; a held clock shows its weather's ground at once; the first clock after entering starts with its weather's ground.
+- [x] The cover is the global shader parameter `survival_snow_cover`, project default 0, written in 1/32 steps only when the step changes (`shader_broadcast`), and back to 0 on leaving; every covered shader skips the snow at 0, so standard play draws as before.
 
 ### Light sources
 - [x] A replicated `SurvivalLight` lights its unit: torch, lantern and campfire as an omni light, the flashlight as a forward spot of its cone, at hand height, range = the light's radius, in the M2 point-light convention the world shaders decode; the node changes only when the replicated light changes.
@@ -43,6 +50,7 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 - `godot/rust/src/survival_environment/mod.rs` — clock state, weather looks, lightning, `/light`, clock tooltip lines, frame hooks.
 - `godot/rust/src/survival_environment/precipitation.rs` — rain and snow particles.
 - `godot/rust/src/survival_environment/footprints.rs`, `godot/shaders/footprint.gdshader` — footprints in snow.
+- `godot/rust/src/survival_environment/snow_cover.rs`, `godot/shaders/survival_snow.gdshaderinc` (in `terrain`, `wmo`, `m2`, `ground_detail.gdshader`), `godot/project.godot` `survival_snow_cover` — snow cover.
 - `godot/rust/src/survival_environment/unit_lights.rs` — unit light nodes.
 - `godot/shaders/precipitation_process.gdshader`, `godot/shaders/precipitation_draw.gdshader` — drop placement and drawing.
 - `godot/rust/src/lighting/assets.rs` — `sample_weather`, Storm LightParams blend, `WaterLight::scale`.
@@ -56,7 +64,8 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 - `godot/core/tests/survival_sky.rs` — clock speed and lit step, darkness and dusk, scene/fog/dome scaling.
 - `godot/core/tests/world_time.rs` — the realm's lit step unchanged.
 - `godot/rust/src/survival_environment/mod.rs` (tests) — weather looks, lightning timing, `/light` parsing, clock tooltip lines, time of day.
-- `godot/rust/src/survival_environment/footprints.rs` (tests) — print lifetime at the world's speed and when held, print size and FootprintTextures row.
+- `godot/rust/src/survival_environment/footprints.rs` (tests) — print lifetime at the world's speed and when held, toe-forward placement on level and sloped ground, print size and FootprintTextures row.
+- `godot/rust/src/survival_environment/snow_cover.rs` (tests) — settling and melting at the clock speed, winter frost, held clock, steps written once, bare ground on leaving, every covered shader guarded at the project default 0.
 - `godot/network/src/replica/coverage_tests.rs` (`full_wire_fingerprint_matches_stock_client_including_layout_hashes`) — the `SurvivalLight` codec.
 - `godot/rust/src/lighting/assets_tests.rs` (`storm_weather_mixes_elwynns_storm_light_params_over_its_clear_ones`) — storm 0 equals the standard sample, the Storm mix and its bounds.
 
@@ -65,14 +74,14 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 - 2026-11-15, engine `survival/wp7` with shared-protocol `survival/wp7` (b26689c), private game-server `survival/wp7` on loopback UDP 5847, Forever skin, 1280 × 720 headless Vulkan. A Human Builder survivor, created through the game mode drawer and the background step, at the Goldshire start point; time and weather held by `GAME_SERVER_SURVIVAL_ENVIRONMENT`.
   - Day clear (12:00) and day rain (12:00): the Storm LightParams turn the noon grey and misty, rain streaks fall.
   - Night rain (22:30): the scene is dark with rain streaks against the foliage; `/light torch` from a granted Flickering Torch lights a warm 12 yd pool on the cobbles, the tree trunk and the inn steps (`SurvivalLightTorch` OmniLight3D in the scene dump). The minimap clock reads 10:30.
-  - Snow (13:00): flakes fall; a 14 yd walk leaves a line of pale prints on the cobbles behind the survivor.
+  - Snow (13:00): the ground, tree tops, fence rails and the cart lie under snow, steep roofs bare, the grass buried; flakes fall. A 14 yd walk leaves a trail of alternating dark foot-shaped prints (ball and heel) toe-first along the walk, a sidestep's print turned across it; the close-up is from a top-down camera zoomed to 2 yd (`survival-snow.js` wheel).
   - Shots, scene dumps and drivers: game-engine `data/diagnostics/survival-wp7-2026-11-15/`; 3× crops in `/syncthing/AgentShared/2026-11-15/survival-wp7/`.
 
 ## Known gaps (current cycle)
 
 - [ ] A carried torch or lantern model in the hand; the light is shown without a held prop.
 - [ ] Weather sound (rain ambience, thunder).
-- [ ] Footprints only on the ground; no snow cover on the terrain.
+- [ ] The print size's units are INFERRED (inches); the client's draw takes precomputed quads through virtual calls, not traced.
 
 ## Out of scope
 

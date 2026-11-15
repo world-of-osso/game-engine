@@ -1,12 +1,13 @@
 //! A survivor's environment (game-server `docs/specs/survival-mode.md` section 10
 //! "Day/night, weather and seasons", section 19): the world's own clock replaces the
 //! realm's game time, its night is darker so light sources matter, its weather draws the
-//! storm sky, fog, rain or snow and lightning, and lit light sources light the units that
-//! carry them. Standard characters never receive `SurvivalClock`, so none of this runs
+//! storm sky, fog, rain or snow and lightning, snow lies on the ground with footprints in
+//! it, and lit light sources light the units that carry them. Standard characters never receive `SurvivalClock`, so none of this runs
 //! for them.
 
 pub(crate) mod footprints;
 pub(crate) mod precipitation;
+pub(crate) mod snow_cover;
 pub(crate) mod unit_lights;
 
 use std::time::Instant;
@@ -111,12 +112,15 @@ pub(crate) struct SurvivalEnvironment {
     pub precipitation: precipitation::Precipitation,
     /// Footprints in snow around the survivor (`SurvivalFootprints`).
     pub footprints: footprints::Footprints,
+    /// Snow lying on the ground and the tops of the world.
+    snow: snow_cover::SnowCover,
 }
 
 impl SurvivalEnvironment {
     /// A clock message; the realm-clock values (`second of day`, `speed`) the client's
     /// world time runs on.
     pub fn receive_clock(&mut self, clock: SurvivalClock) -> (u32, f32) {
+        self.snow.receive(&clock);
         self.clock = Some((clock, sky_clock(&clock)));
         (clock.second_of_day(), clock.minutes_per_second)
     }
@@ -141,12 +145,16 @@ impl SurvivalEnvironment {
         })
     }
 
-    pub fn advance(&mut self, delta: f32) {
+    /// `delta` real seconds: lightning, and the snow cover's step when it changed.
+    pub fn advance(&mut self, delta: f32) -> Option<f32> {
         let storming = self
             .clock
             .as_ref()
             .is_some_and(|(_, sky)| sky.weather.lightning);
         self.lightning.advance(delta, storming);
+        let (clock, _) = self.clock.as_ref()?;
+        self.snow.advance(delta, clock);
+        self.snow.change()
     }
 
     /// Back to the realm's game time: leaving the world or a standard character.
@@ -156,6 +164,9 @@ impl SurvivalEnvironment {
         self.lightning = Lightning::default();
         self.precipitation.reset();
         self.footprints.reset();
+        if let Some(bare) = self.snow.reset() {
+            snow_cover::write(bare);
+        }
     }
 }
 
@@ -207,9 +218,11 @@ impl crate::GameClient {
         Some(time_of_day(self.world_minutes))
     }
 
-    /// Lightning before the world light samples this frame.
+    /// Lightning before the world light samples this frame, and the lying snow.
     pub(super) fn update_survival_weather(&mut self, delta: f32) {
-        self.survival.advance(delta);
+        if let Some(cover) = self.survival.advance(delta) {
+            snow_cover::write(cover);
+        }
     }
 
     /// Footprints the server sent, fading on the world's clock.
@@ -228,7 +241,6 @@ impl crate::GameClient {
 
     /// Rain or snow over the camera, after the camera moved, and footprints in snow.
     pub(super) fn place_precipitation(&mut self) -> Result<(), String> {
-        let light_scale = self.survival.light_scale(self.world_minutes);
         let mut parent = self.to_gd().upcast::<Node3D>();
         if self.survival.footprints.count() > 0 {
             let ground = crate::ground::TerrainGround {
@@ -239,13 +251,9 @@ impl crate::GameClient {
             };
             let floor =
                 |point: Vector3| ground.collision_floor(glam::Vec3::new(point.x, point.y, point.z));
-            self.survival.footprints.sync(
-                &mut parent,
-                &self.data_root,
-                light_scale,
-                Instant::now(),
-                &floor,
-            )?;
+            self.survival
+                .footprints
+                .sync(&mut parent, &self.data_root, Instant::now(), &floor)?;
         }
         let fall = self
             .survival
@@ -254,6 +262,7 @@ impl crate::GameClient {
         if fall.is_none() && self.survival.precipitation.falling().is_none() {
             return Ok(());
         }
+        let light_scale = self.survival.light_scale(self.world_minutes);
         self.survival
             .precipitation
             .sync(&mut parent, &self.data_root, fall, light_scale)?;
