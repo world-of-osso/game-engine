@@ -227,8 +227,10 @@ pub fn container_item_request(
     })
 }
 
-/// Item class 2 (Weapon), subclass 20 (Fishing Poles).
-const FISHING_POLE: (u8, u8) = (2, 20);
+/// Fishing poles: Retail profession tools (ItemSubClass class 19 "Profession", subclass 9
+/// "Fishing", build 12.1.5.70448) and the older weapon subclass (class 2, subclass 20
+/// "Fishing Poles").
+const FISHING_POLES: [(u8, u8); 2] = [(19, 9), (2, 20)];
 
 /// A survivor's `UseContainerItem` (game-server `docs/specs/survival-mode.md` 14): it
 /// fishes with the rod in its bags, so a fishing pole is used rather than equipped; any
@@ -238,7 +240,7 @@ pub fn survival_container_item_request(
     definition: Result<&crate::item_catalog::ItemCatalogEntry, String>,
 ) -> Result<InventoryRequest, String> {
     let definition = definition?;
-    if (definition.class_id, definition.subclass_id) == FISHING_POLE {
+    if FISHING_POLES.contains(&(definition.class_id, definition.subclass_id)) {
         return Ok(InventoryRequest::Use(UseItem {
             location,
             target: None,
@@ -281,7 +283,14 @@ mod container_use_tests {
     #[test]
     fn a_survivor_uses_its_fishing_pole_where_a_player_equips_it() {
         let location = ItemLocation::Bag { bag: 0, slot: 5 };
+        // Fishing Pole 6256 in Item.csv 12.1.5.70448: a profession tool (InventoryType 29).
         let pole = ItemCatalogEntry {
+            class_id: 19,
+            subclass_id: 9,
+            inventory_type: 29,
+            ..Default::default()
+        };
+        let weapon_pole = ItemCatalogEntry {
             class_id: 2,
             subclass_id: 20,
             inventory_type: 17,
@@ -300,6 +309,10 @@ mod container_use_tests {
         let equipped = InventoryRequest::Equip(EquipItem { from: location });
         assert_eq!(
             survival_container_item_request(location, Ok(&pole)),
+            Ok(used.clone())
+        );
+        assert_eq!(
+            survival_container_item_request(location, Ok(&weapon_pole)),
             Ok(used)
         );
         assert_eq!(
