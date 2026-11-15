@@ -36,6 +36,7 @@ GDExtension routes actions. The session and network side is
 - [x] The roster becomes the character list the server sends for the asked-for mode; the mode becomes current and the drawer closes. A list for the current mode refreshes the roster; a list for any other mode is ignored.
 - [x] A refused switch keeps the current mode and roster, reselects its button and shows the server's error under the drawer until the next request.
 - [x] A created character, standard or survivor, is selected when character select returns, so Enter World enters it without a card click. Retail stores its GUID in `CharacterSelect.selectGuid` on `CHARACTER_CREATION_RESULT` (Blizzard_CharacterCreate.lua) and `UpdateCharacterList` selects it (CharacterSelect.lua).
+- [x] Survival creation offers and stores customization choices for the survivor's carrier class, the class the server stores it with (Warrior, else Rogue, else Hunter: `survival_carrier_class`, mirroring `server_survival::characters::carrier_class`). Core choices are indices into a class-dependent list, so a survivor reads back exactly what was picked, the same as a standard character with the same picks.
 - [x] In the survival list, cards and the line under Enter World read "<race> <background>" from the session's `SurvivalRoster` details, with no level or class (survivors have neither); the race alone until the details arrive. Standard cards read "Level <level> <race> <class>".
 
 ### Character creation
@@ -70,7 +71,7 @@ GDExtension routes actions. The session and network side is
 - `godot/ui-model/tests/char_create.rs` (survival background cases)
 - `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`)
 - `godot/session/tests/session.rs` (`a_created_character_is_selected`), `godot/session/tests/game_modes.rs` (`a_created_survivor_joins_only_the_survival_list`)
-- `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`)
+- `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`, `survivor_and_standard_with_the_same_choices_round_trip_identically`); game-server `crates/server-combat/src/game_modes_tests.rs` (`mode_and_standard_characters_with_the_same_choices_round_trip_identically`)
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
 - `godot/tests/game_mode_select_capture.gd` — live layout, hover, tooltip and pulse states with crops
 
@@ -78,6 +79,7 @@ GDExtension routes actions. The session and network side is
 
 - 2026-11-15, engine `11dce02e6` with shared-protocol `93089d5`, against a private game-server `578d45c383` on loopback UDP with a disposable account holding one standard character. The server's list put Standard and Survival in the drawer, and the unacknowledged NEW mode opened the drawer by itself. Choosing Survival showed the empty survival roster and cleared the badge; choosing Standard brought the standard character back. `--run-js-ui-script` clicks drove it through the normal input route. Crops, UI tree dumps and the driver are in `/syncthing/AgentShared/2026-11-15/game-mode-select/live/`.
 - 2026-11-15, engine `15e8d8c11` with shared-protocol survival/wp4 `1129ed3`, against a private game-server survival/wp4 `37f85c3e86` with a disposable account that had no characters. A standard character created from the empty roster came back selected ("Level 1 Human Warrior"). After switching to Survival, a Militia survivor came back selected, and its card and the line under Enter World read "Human Militia". Enter World then entered it with no card click: the server logged the survivor entering its world 16 s after creation. Crops are in `/syncthing/AgentShared/2026-11-15/survival-charselect-cards/`.
+- 2026-11-15, engine `c1dd98a18` and game-server survival/charselect-cards `aa67410664` (protocol `1129ed3`), on a private server. A standard Human and a survivor Human were created through the Customize dropdowns with the same six picks: the darkest skin (4972), face 15416, hair style 4993, crimson hair (32257), beard 83 and eyes 4143. Both stored the same core selectors and rendered alike at the campsite and in-world. Crops are in `/syncthing/AgentShared/2026-11-15/survival-appearance/`.
 
 ## Known gaps (current cycle)
 
