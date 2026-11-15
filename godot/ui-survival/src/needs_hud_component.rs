@@ -4,8 +4,9 @@
 //! rings; each element's value label under it. Layout and behaviour follow the Gnomnom
 //! addon; the art is Retail icons and this project's own (never the addon's images).
 //!
-//! The rings' bronze frames and radial fills, the waterskin's level and the beating heart
-//! are native shader overlays the extension attaches to the named frames
+//! Icons are round (the extension masks every `SurvivalNeeds*Icon` FileDataID texture
+//! with `TempPortraitAlphaMask`). The rings' bronze frames and radial fills, the
+//! waterskin's level and the beating heart are native shader overlays the extension attaches to the named frames
 //! ([`overlay_frames`]); they change only when a shown value changes.
 
 use game_engine_ui_model::hud_layout::{HudAnchor, Point};
@@ -32,6 +33,11 @@ const LABEL_H: f32 = 18.0;
 const COMFORT_LABEL_H: f32 = 14.0;
 /// Inner disc of a ring, as a fraction of its size: the icon fills it.
 pub const ICON_FRACTION: f32 = 0.56;
+/// The waterskin is a round icon in a thin bronze rim, as large as the slot allows.
+pub const WATERSKIN_ICON_FRACTION: f32 = 0.84;
+/// Retail icons' authored border trimmed off before the round mask (`SetTexCoord(0.08,
+/// 0.92, 0.08, 0.92)`, as Retail aura buttons do).
+const ICON_TRIM: &str = "0.08,0.92,0.08,0.92";
 
 pub const WIDTH: f32 = HEART_PX + 3.0 * RING_PX + WATERSKIN_PX + 4.0 * GAP;
 const COMFORT_ROW_H: f32 = COMFORT_PX + LABEL_GAP + COMFORT_LABEL_H;
@@ -177,13 +183,13 @@ fn heart(hud: &SurvivalNeedsHud) -> Element {
     frame.into_iter().chain(text).collect()
 }
 
-fn icon_rect(size: f32) -> (f32, f32) {
-    let icon = (size * ICON_FRACTION).round();
+fn icon_rect(size: f32, fraction: f32) -> (f32, f32) {
+    let icon = (size * fraction).round();
     (icon, (size - icon) / 2.0)
 }
 
 fn ring_icon(ring: NeedRing, name: String, size: f32) -> Element {
-    let (icon, inset) = icon_rect(size);
+    let (icon, inset) = icon_rect(size, ICON_FRACTION);
     match ring {
         NeedRing::Thirst => rsx! {
             texture {
@@ -208,6 +214,7 @@ fn ring_icon(ring: NeedRing, name: String, size: f32) -> Element {
                     width: icon,
                     height: icon,
                     texture_fdid: fdid,
+                    tex_coords: ICON_TRIM,
                     pos_type: "absolute",
                     pos_x: inset,
                     pos_y: inset,
@@ -262,7 +269,7 @@ fn ring_element(hud: &SurvivalNeedsHud, ring: NeedRing, x: f32) -> Element {
 fn waterskin(hud: &SurvivalNeedsHud) -> Element {
     let (_, empty) = hud.waterskin();
     let (title, tooltip) = hud.waterskin_tooltip();
-    let (icon, inset) = icon_rect(WATERSKIN_PX);
+    let (icon, inset) = icon_rect(WATERSKIN_PX, WATERSKIN_ICON_FRACTION);
     let x = row_x(4);
     let y = RING_ROW_Y + (RING_PX - WATERSKIN_PX) / 2.0;
     rsx! {
@@ -283,6 +290,7 @@ fn waterskin(hud: &SurvivalNeedsHud) -> Element {
                 width: icon,
                 height: icon,
                 texture_fdid: WATERSKIN_ICON,
+                tex_coords: ICON_TRIM,
                 desaturated: empty,
                 pos_type: "absolute",
                 pos_x: inset,
@@ -303,7 +311,7 @@ fn comforts(hud: &SurvivalNeedsHud) -> Element {
             let comfort = hud.comforts.get(index);
             let name = comfort_frame(index);
             let x = start + index as f32 * (COMFORT_PX + GAP);
-            let (icon, inset) = icon_rect(COMFORT_PX);
+            let (icon, inset) = icon_rect(COMFORT_PX, ICON_FRACTION);
             let fdid = comfort.map_or(0, |comfort| comfort.icon_fdid);
             let hidden = comfort.is_none();
             let title = comfort.map_or("", |comfort| comfort.name.as_str());
@@ -334,6 +342,7 @@ fn comforts(hud: &SurvivalNeedsHud) -> Element {
                         width: icon,
                         height: icon,
                         texture_fdid: fdid,
+                        tex_coords: ICON_TRIM,
                         pos_type: "absolute",
                         pos_x: inset,
                         pos_y: inset,

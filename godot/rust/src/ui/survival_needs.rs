@@ -6,8 +6,8 @@
 
 use game_engine_ui_model::survival_needs_hud::{NeedRing, SurvivalNeedsHud};
 use game_engine_ui_survival::needs_hud_component::{
-    HEART_ART, HEART_FRAME, ICON_FRACTION, SURVIVAL_NEEDS_FRAME, WATERSKIN_FRAME, comfort_frame,
-    ring_frame, survival_needs_hud_screen,
+    HEART_ART, HEART_FRAME, ICON_FRACTION, SURVIVAL_NEEDS_FRAME, WATERSKIN_FRAME,
+    WATERSKIN_ICON_FRACTION, comfort_frame, ring_frame, survival_needs_hud_screen,
 };
 use godot::classes::{ColorRect, Shader, ShaderMaterial};
 use godot::prelude::*;
@@ -19,8 +19,9 @@ use crate::rebuild_guard::{self, Rebuild};
 
 const OVERLAY: &str = "SurvivalOverlay";
 
-/// A bronze-framed ring: dark track, clockwise fill from 12 o'clock (or a level rising
-/// from the bottom), thin inner rim; transparent over the icon disc.
+/// A bronze-framed ring: dark track, clockwise fill from 12 o'clock, thin inner rim,
+/// transparent over the icon disc; or (`level`) a thin rim with a water level rising over
+/// the icon.
 const RING_SHADER: &str = r#"shader_type canvas_item;
 uniform float fill = 0.0;
 uniform vec3 fill_color = vec3(1.0);
@@ -38,15 +39,23 @@ void fragment() {
     float r = length(p) * 2.0;
     float aa = fwidth(r) * 1.2;
     float outer_edge = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+    if (level) {
+        // A round icon in a thin rim; its water tints it from the bottom up.
+        float height = clamp((0.5 + 0.5 * inner - UV.y) / inner, 0.0, 1.0);
+        float inside = 1.0 - smoothstep(inner - aa, inner, r);
+        float water = inside * step(height, fill) * step(0.0001, fill);
+        float rim = smoothstep(inner - aa, inner, r);
+        vec3 shade = mix(fill_color, bronze(p, r, 0.5 * (inner + 1.0), 0.5 * (1.0 - inner)), rim);
+        COLOR = vec4(shade, max(water * 0.38, rim) * outer_edge);
+        return;
+    }
     float inner_edge = smoothstep(inner - aa, inner, r);
     vec3 color = vec3(0.05, 0.04, 0.035);
     float alpha = 0.94;
     float band_in = inner + 0.10;
     float band_out = 0.82;
     float band = smoothstep(band_in - aa, band_in, r) * (1.0 - smoothstep(band_out - aa, band_out, r));
-    float progress = level
-        ? 1.0 - UV.y
-        : mod(atan(p.x, -p.y) + 6.28318530718, 6.28318530718) / 6.28318530718;
+    float progress = mod(atan(p.x, -p.y) + 6.28318530718, 6.28318530718) / 6.28318530718;
     float filled = band * step(progress, fill) * step(0.0001, fill);
     vec3 tint = fill_color * mix(0.78, 1.08, clamp((r - band_in) / (band_out - band_in), 0.0, 1.0));
     color = mix(color, tint, filled);
@@ -162,7 +171,7 @@ impl RegistryUi {
             shared,
             registry: parent.registry(),
             icon_masks: Default::default(),
-            postsetup: ScreenPostsetup::None,
+            postsetup: ScreenPostsetup::SurvivalNeeds,
         };
         model.sync();
         self.initialize_hud_model(model, parent)
@@ -241,7 +250,12 @@ impl RegistryUi {
                     Vector3::new(r, g, b).to_variant(),
                 );
                 set_parameter(&mut material, "level", level.to_variant());
-                set_parameter(&mut material, "inner", ICON_FRACTION.to_variant());
+                let inner = if level {
+                    WATERSKIN_ICON_FRACTION
+                } else {
+                    ICON_FRACTION
+                };
+                set_parameter(&mut material, "inner", inner.to_variant());
                 Ok(true)
             }
             Overlay::Heart { bpm } => {

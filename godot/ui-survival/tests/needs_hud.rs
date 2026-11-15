@@ -120,11 +120,21 @@ fn the_bottom_row_holds_heart_rings_and_waterskin_with_labels_under_them() {
         rect(&registry, WATERSKIN_FRAME),
         (280.0, row_y + 8.0, 48.0, 48.0)
     );
-    // Icons fill the rings' inner discs.
+    // Icons fill the rings' inner discs; the waterskin's fills its rim.
     assert_eq!(
         rect(&registry, "SurvivalNeedsHungerIcon"),
         (14.0, 14.0, 36.0, 36.0)
     );
+    assert_eq!(
+        rect(&registry, "SurvivalNeedsWaterskinIcon"),
+        (4.0, 4.0, 40.0, 40.0)
+    );
+    // Retail icons drop their authored border before the round mask.
+    let Some(WidgetData::Texture(icon)) = &frame(&registry, "SurvivalNeedsWarmthIcon").widget_data
+    else {
+        panic!("warmth icon")
+    };
+    assert_eq!(icon.tex_coords, [0.08, 0.92, 0.08, 0.92]);
 
     assert_eq!(text(&registry, "SurvivalNeedsHeartLabel"), "92");
     assert_eq!(text(&registry, "SurvivalNeedsHungerLabel"), "68%");
