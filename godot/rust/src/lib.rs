@@ -3890,14 +3890,10 @@ impl GameClient {
         }
     }
 
+    /// Character select stays behind the loading screen until the campsite, and the
+    /// selected character if any, are shown.
     fn character_scene_waiting(&self) -> bool {
-        let has_character = self
-            .account
-            .session
-            .selected_index
-            .and_then(|index| self.account.session.characters.get(index))
-            .is_some();
-        has_character && !self.character_preview.is_ready()
+        !self.character_preview.is_ready()
     }
 
     fn sync_character_select_reveal(&mut self, delta: f32) -> Result<(), String> {
