@@ -382,3 +382,7 @@ Created [[survival-environment]]: client clock, darkness, weather and light sour
 ## 2026-11-15 — survival snow: client-faithful footprints and snow cover
 
 Updated [[survival-environment]]: footprints follow the client's Footprint pipeline (GxBlend Alpha, VERIFIED from the Forever and Retail images), left/right steps, mirrored and slope-fitted; snow cover on terrain, WMO exteriors and world M2s through the `survival_snow_cover` global.
+
+## 2026-11-15 — survival hordes client (WP8)
+
+Created [[survival-hordes]]: horde warnings through the TalkingHead port, moans and end lines; spec docs/specs/survival-hordes-client.md; index updated.
