@@ -925,16 +925,23 @@ fn hudeditmodepolish_tracker_selection_follows_retail_default_height_below_heade
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
+    use game_engine_ui_model::minimap::{
+        FOREVER_CLUSTER_SIZE, MINIMAP_INFO_BAR_GAP, MINIMAP_INFO_BAR_HEIGHT,
+    };
     // Blizzard_ObjectiveTrackerContainer.lua:203-209: own-unit height = 1080 + offsetY.
-    let forever_scale = 260.0 / 288.0;
+    let forever_scale = FOREVER_CLUSTER_SIZE / 288.0;
+    // The Forever header art starts one gap below the minimap footer (hud-edit-mode.md
+    // "Minimap footer integration"), the frame 4 tracker units lower: 282 + 4 * 260/288 =
+    // 285.61, which layout pixel-rounds; the box still ends at 1080 tracker units, 975 on
+    // screen.
+    let header_top = FOREVER_CLUSTER_SIZE + 2.0 * MINIMAP_INFO_BAR_GAP + MINIMAP_INFO_BAR_HEIGHT;
+    let forever_top = (header_top + 4.0 * forever_scale).round();
     for (skin, top, height) in [
         (ActiveSkin::Modern, 275.0, 805.0),
         (
             ActiveSkin::Forever,
-            // Layout pixel-rounds the top under the minimap, 268 + 4 * 260/288 = 271.61;
-            // the box still ends at 1080 tracker units, 975 on screen.
-            272.0,
-            1080.0 * forever_scale - 272.0,
+            forever_top,
+            1080.0 * forever_scale - forever_top,
         ),
     ] {
         ui_toolkit::atlas::set_thread_skin(skin);
