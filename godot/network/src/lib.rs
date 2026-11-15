@@ -267,6 +267,15 @@ impl NetworkBridge {
             .receive::<protocol::HordeWarning>()
             .receive::<protocol::HordeNearby>()
             .receive::<protocol::HordeEnded>()
+            // Survival searches and crafts, container contents, recipes and stations.
+            .receive::<protocol::SurvivalActionProgress>()
+            .receive::<protocol::SurvivalContainerContents>()
+            .receive::<protocol::SurvivalContainerSlotRemoved>()
+            .receive::<protocol::SurvivalContainerClosed>()
+            .receive::<protocol::SurvivalContainerFailed>()
+            .receive::<protocol::SurvivalRecipeList>()
+            .receive::<protocol::SurvivalStationsNearby>()
+            .receive::<protocol::SurvivalCraftResult>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

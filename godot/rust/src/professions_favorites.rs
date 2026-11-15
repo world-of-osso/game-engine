@@ -13,7 +13,11 @@ impl GameClient {
             let Some((action, right, _)) = click else {
                 break;
             };
-            if !right || self.professions.page != ProfessionPage::Recipes {
+            // Survival recipes are no Retail spells: no favorites menu.
+            if !right
+                || self.professions.page != ProfessionPage::Recipes
+                || self.professions.survival
+            {
                 continue;
             }
             let Some(raw) = action
