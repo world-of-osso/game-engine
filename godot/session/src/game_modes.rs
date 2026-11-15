@@ -146,7 +146,10 @@ impl Session {
         response: SurvivalCreateCharacterResponse,
     ) -> CharacterCreationResult {
         if response.success && self.game_modes.current == GAME_MODE_SURVIVAL {
-            self.characters.extend(response.character);
+            if let Some(character) = response.character {
+                self.characters.push(character);
+                self.select_created(self.characters.len() - 1);
+            }
             self.game_modes.survivors.extend(response.survival);
         }
         CharacterCreationResult {

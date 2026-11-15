@@ -184,14 +184,21 @@ fn a_created_survivor_joins_only_the_survival_list() {
     let result = standard.receive_survival_character_created(created.clone());
     assert!(result.success);
     assert_eq!(standard.characters, vec![character(1, "Stormy")]);
+    assert_eq!(standard.select_character().unwrap().character_id, 1);
 
     let mut survival = logged_in();
     survival.select_game_mode(GAME_MODE_SURVIVAL);
     survival.receive_game_mode_characters(list(GAME_MODE_SURVIVAL, Vec::new()));
+    assert!(
+        survival.select_character().is_none(),
+        "empty survival roster"
+    );
     let result = survival.receive_survival_character_created(created);
     assert!(result.success);
     assert_eq!(survival.characters, vec![character(3, "Ash")]);
     assert_eq!(survival.game_modes.survivor(3), Some(&info(3)));
+    // Retail selects the created character (CharacterSelect.selectGuid).
+    assert_eq!(survival.select_character().unwrap().character_id, 3);
 
     let refused = survival.receive_survival_character_created(SurvivalCreateCharacterResponse {
         success: false,
