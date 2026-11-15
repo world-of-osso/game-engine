@@ -124,11 +124,13 @@ impl HoveredTooltip {
 
 impl GameClient {
     pub(super) fn update_tooltips(&mut self) -> Result<(), FrameError> {
-        let view = if self.account.session.screen == SessionScreen::InWorld {
-            self.game_tooltip_view()?
-        } else {
-            self.tooltips.reset();
-            return Ok(());
+        let view = match self.account.session.screen {
+            SessionScreen::InWorld => self.game_tooltip_view()?,
+            SessionScreen::CharacterSelect => self.glue_tooltip_view()?,
+            _ => {
+                self.tooltips.reset();
+                return Ok(());
+            }
         };
         self.tooltips.shown = view.clone();
         Ok(self.sync_game_tooltip(view)?)
@@ -142,6 +144,24 @@ impl GameClient {
             size: [size.x, size.y],
             cursor: [x / scale, y / scale],
         })
+    }
+
+    /// GlueTooltip: only tooltips the hovered glue frame declares (the disabled game mode
+    /// button); glue screens have no world, minimap or item tooltips.
+    fn glue_tooltip_view(&mut self) -> Result<GameTooltipView, FrameError> {
+        let Some(screen) = self.tooltip_screen() else {
+            return Ok(GameTooltipView::default());
+        };
+        let hovered = match self.hovered_ui_frame()? {
+            Some(hit) => self.frame_tooltip(&hit),
+            None => None,
+        };
+        Ok(
+            hovered.map_or_else(GameTooltipView::default, |hovered| GameTooltipView {
+                main: place(hovered.tooltip, screen),
+                ..GameTooltipView::default()
+            }),
+        )
     }
 
     fn game_tooltip_view(&mut self) -> Result<GameTooltipView, FrameError> {

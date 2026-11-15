@@ -506,7 +506,8 @@ pub(super) fn name_input_field(state: &CharCreateUiState) -> Element {
     }
 }
 
-pub(super) fn bottom_buttons(mode: CharCreateMode) -> Element {
+pub(super) fn bottom_buttons(mode: CharCreateMode, forward_enabled: bool) -> Element {
+    let forward_disabled = !forward_enabled;
     let (forward_name, text, action) = match mode {
         CharCreateMode::RaceClass => (NEXT_BUTTON, "Customize", CharCreateAction::NextMode),
         CharCreateMode::Customize => (
@@ -525,7 +526,8 @@ pub(super) fn bottom_buttons(mode: CharCreateMode) -> Element {
             pos_type: "absolute", left: NAV_SIDE, bottom: NAV_BOTTOM,
         }
         button { name: forward_name, width: NAV_WIDTH, height: NAV_HEIGHT,
-            text, font_size: NAV_FONT_SIZE, onclick: action,
+            text, font_size: NAV_FONT_SIZE, onclick: {action.when_enabled(forward_enabled)},
+            disabled: forward_disabled,
             button_atlas_up: BUTTON_ATLAS_UP,
             button_atlas_pressed: BUTTON_ATLAS_PRESSED,
             button_atlas_highlight: BUTTON_ATLAS_HIGHLIGHT,

@@ -45,6 +45,7 @@ mod foot_ik;
 mod frame_error;
 mod friends_frame;
 mod game_menu;
+mod game_modes;
 mod game_objects;
 mod gameplay;
 mod ground;
@@ -292,6 +293,8 @@ pub struct GameClient {
     create_ui: Option<Gd<ui::RegistryUi>>,
     character_preview: character_select::CharacterPreview,
     campsite: CampsiteState,
+    /// Hosted game modes and the character-select game mode drawer.
+    game_modes: game_engine_ui_model::game_mode_select::GameModeSelectState,
     /// The authored campsites, read off the main thread from the client's start.
     campsites: background_load::BackgroundLoad<Result<CampsiteState, String>>,
     creation_scene: char_create::CreationScene,
@@ -506,6 +509,7 @@ impl INode3D for GameClient {
                 quality.shadow_cascades,
             ),
             campsite: CampsiteState::default(),
+            game_modes: Default::default(),
             campsites: {
                 let data_root = data_root.clone();
                 background_load::BackgroundLoad::start("campsites", move || {
@@ -700,6 +704,7 @@ impl INode3D for GameClient {
             || self.pet_bar_pointer(&event)
             || self.boss_frame_pointer(&event)
             || self.unit_menu_pointer(&event)
+            || self.game_mode_drawer_pointer(&event)
         {
             return;
         }
@@ -2460,15 +2465,18 @@ impl GameClient {
                 self.campsite.panel_visible = false;
                 Ok(self.sync_campsite_state()?)
             }
+            CharSelectAction::GameModeToggle => Ok(self.toggle_game_mode_drawer()?),
+            CharSelectAction::SelectGameMode(id) => Ok(self.select_game_mode(id)?),
         }
     }
 
     /// Original character-select keys: Up/Down navigate, Enter enters or confirms deletion,
-    /// Escape cancels a pending deletion.
+    /// Escape closes the game mode drawer or cancels a pending deletion.
     fn handle_character_select_key(&mut self, key: godot::global::Key) -> Result<(), FrameError> {
         use godot::global::Key;
         let deleting = self.delete_confirmation.target.is_some();
         match key {
+            Key::ESCAPE if self.game_modes.drawer_open => Ok(self.close_game_mode_drawer()?),
             Key::ESCAPE if deleting => {
                 self.delete_confirmation.clear();
                 Ok(self.sync_delete_confirmation()?)
@@ -2652,6 +2660,9 @@ impl GameClient {
             CharCreateEffect::SendCreate(request) => {
                 Ok(self.account.send_create_character(request)?)
             }
+            CharCreateEffect::SendSurvivalCreate(request) => {
+                Ok(self.account.send_survival_create_character(request)?)
+            }
             CharCreateEffect::FocusNameInput => match self.create_ui.as_mut() {
                 Some(ui) if ui.bind().has_frame(CREATE_NAME_INPUT.0) => {
                     Ok(ui.bind_mut().focus_frame_named(CREATE_NAME_INPUT.0)?)
@@ -2679,7 +2690,12 @@ impl GameClient {
             .creation_catalog
             .as_ref()
             .expect("loaded customization catalog");
-        self.creation = Some(char_create::initial_state(None, db));
+        let mut creation = char_create::initial_state(None, db);
+        // The selected game mode decides what the character is created for.
+        creation.survival = (self.game_modes.current
+            == game_engine_ui_model::game_mode_select::GAME_MODE_SURVIVAL)
+            .then(Default::default);
+        self.creation = Some(creation);
         self.sync_creation_ui()
     }
 
@@ -3267,9 +3283,11 @@ impl GameClient {
                 self.project_replication()?;
             }
             AccountEvent::RosterChanged => self.sync_character_select_state()?,
-            // Game mode select adapter (`account.session.game_modes`): the drawer takes the
-            // listed modes and the outcome of a switch; RosterChanged follows each list.
-            AccountEvent::GameModesChanged | AccountEvent::GameModeCharacters { .. } => {}
+            // RosterChanged follows each mode's character list with the replaced roster.
+            AccountEvent::GameModesChanged => self.mirror_session_game_modes()?,
+            AccountEvent::GameModeCharacters { mode_id, error } => {
+                self.receive_game_mode_characters(mode_id, error)?
+            }
             AccountEvent::CharacterCreated { success, error } => {
                 self.receive_creation_result(success, error)?
             }
@@ -3893,14 +3911,10 @@ impl GameClient {
         }
     }
 
+    /// Character select stays behind the loading screen until the campsite, and the
+    /// selected character if any, are shown.
     fn character_scene_waiting(&self) -> bool {
-        let has_character = self
-            .account
-            .session
-            .selected_index
-            .and_then(|index| self.account.session.characters.get(index))
-            .is_some();
-        has_character && !self.character_preview.is_ready()
+        !self.character_preview.is_ready()
     }
 
     fn sync_character_select_reveal(&mut self, delta: f32) -> Result<(), String> {
@@ -4090,7 +4104,10 @@ impl GameClient {
             let _span = profile::span(|| "attach.roster_state".to_owned());
             ui.bind_mut().set_state(state)?;
             let _span = profile::span(|| "attach.campsite_state".to_owned());
-            ui.bind_mut().set_state(self.campsite.clone())
+            ui.bind_mut().set_state(self.campsite.clone())?;
+            self.mirror_session_game_modes()?;
+            self.game_modes.enter();
+            ui.bind_mut().set_state(self.game_modes.clone())
         });
         if let Err(error) = result {
             ui.free();
