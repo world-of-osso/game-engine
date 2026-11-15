@@ -49,6 +49,14 @@ Persistent evidence: canonical `data/diagnostics/castbaranim-2026-10-06/`. `mode
 
 Every capture exits 0, but shutdown emits texture/font RID allocation errors, ObjectDB leak warnings and host Wayland/Dozen warnings. These remain recorded, not suppressed or fixed; no clean-resource/shutdown acceptance. Native assertion/runtime errors other than those explicitly recorded shutdown allocation diagnostics fail the capture runner.
 
+## Forever fill hidden after the idle bar — 2026-11-15
+
+Symptom (live, survival searches and crafts, any player cast in Forever): the spark moved but the bar left of it stayed grey; pixels there were the 90% grey track over a faint blue.
+
+Root cause: the HUD builds the idle bar first (`CastingBarState::default()`, the `forever_bar_background` path) and creates `CastingBarFill` then. The first player cast switches to `player_bar_background`, whose Forever track was an unnamed sibling frame created at that moment. Native children of one render layer draw in frame-ID order (`UiProjection::order_child_nodes`), so the newer track drew over the older fill. One-shot captures built the cast bar directly and never saw it.
+
+Fix: the Forever track is the `CastingBarBackground` holder's own colour on both paths. Test: `ui-model/tests/player_cast_spark.rs` `forever_player_cast_after_an_idle_bar_keeps_its_fill_on_top_of_the_track` replays idle then cast.
+
 ## Sources
 
 - [Feature contract](../../specs/player-cast-feedback.md)
