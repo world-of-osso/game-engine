@@ -47,8 +47,8 @@ Gotcha (2026-09-29): half the CASC index buckets were only in Syncthing `.idx.tm
    - Example: Slam with a one-hand sword resolves to visual 97446 (condition 87161, warrior + 1H mask 768145). With a two-hander, active12.1.5.70391 resolves to190513 (verified2026-10-15; older69933 used51946).
 2. **Start kits.** A `SpellVisualEvent` row starts a kit at `StartEvent` and ends it at `EndEvent`:
    - Events: 1 PrecastStart, 2 PrecastEnd, 3 Cast, 6 Impact, 7/8 Aura, 11/12 Channel, 13 OneShot.
-   - `TargetType`: 1 caster, 2 every hit unit (`SpellGo.hit_targets`), 4 explicit target only. This keeps Slam's authored impact on its explicit target, although Slam's plan also hits the caster. 3 and 5 are area and missile kits and are not played.
-3. **Kit effects.** `SpellVisualKitEffect` type 2 is a `SpellVisualKitModelAttach` (model from `SpellVisualEffectName`, attachment, offset, yaw/pitch/roll, scale × name scale, `StartDelay`, start/loop/end clips). Type 6 is the unit animation:
+   - `SpellVisualEvent.TargetType`: 1 caster, 2 every hit unit (`SpellGo.hit_targets`), 3 area trigger, 4 explicit target only, 5 missile. This keeps Slam's authored impact on its explicit target, although Slam's plan also hits the caster. The area-trigger path replays only target-3 kits; target 5 remains unimplemented.
+3. **Kit effects.** `SpellVisualKitEffect` type 2 is a `SpellVisualKitModelAttach` (model from `SpellVisualEffectName`, attachment, offset, yaw/pitch/roll, scale × name scale, `StartDelay`, start/loop/end clips). Type 6 is the unit animation; type 7 references a `ShadowyEffect` row:
    - `SpellVisualAnim` with an `AnimKitID` uses its first `AnimKitSegment` clip. It loops when a segment loops back.
    - Otherwise it uses `LoopAnimID`, held unless the kit is a one-shot, else `InitialAnimID` once.
    - Examples:
@@ -477,10 +477,24 @@ supply Retail's projected coordinates, and no shader alpha cut exists are supers
 **UNKNOWN:** The exact terrain/WMO receiver draw, active Retail callback and projected-Z inputs, hardware blend state, and reason the visible live mesh produces no accepted disc. Do not infer them from the M2 quad or mask image alone. Keep scale changes parked until the live shape gate passes; after that, remove only the unsupported radius ratio per AT-SIZE-3.
 
 
+## Area-trigger target routing and ShadowyEffect — 2026-11-14
+
+VERIFIED (local `data/db2/active` resolves to 12.1.5.70448): `SpellVisualEvent.TargetType` is the event-to-kit target field; `SpellVisualKit.csv` has no `TargetType` column. Consecration visual 49838 maps cast kit 59536 to target 1 and display kit 59234 to target 3; Death and Decay visual 169120 maps cast kit 243680 to target 1 and impact/display kits 243681/243682 to target 3. `SpellXSpellVisual` selects the visual first, then event target type routes the kit. The core test asserts these concrete rows and that caster kits do not replay on trigger anchors.
+
+VERIFIED (read-only local input): `data/db2/active` resolves to 12.1.5.70448; `SpellVisualKitEffect` 267250 has type 7, effect 1402 and parent kit 59536. `ShadowyEffect` 1402 has primary `0xFFB300`, secondary `0xFFE49A`, duration 1 s, value 1, fade-in 0.1 s, fade-out 0.8 s, `AttachPos=1`, `Flags=1`, strengths 1/1, initial delay 0, `CurveID=106` and priority 0. This local row does not validate the `0xFFB400` value cited by the supplied run.
+
+VERIFIED, CODE: `shadowy.rs` creates a per-unit `ShaderMaterial` from `shadowy_overlay.gdshader`, applies it only to that unit's M2 meshes while render strength is positive, updates regular material parameters only when values change, and removes the overlay on expiry, visual replacement or reset. The shared `m2.gdshader` has no ShadowyEffect instance uniforms. See the [instance-buffer overflow investigation](../investigations/m2-instance-uniform-buffer-overflow.md).
+
+VERIFIED, TEST: The Vulkan capacity fixture created 4,100 mesh instances with the shared M2 shader and processed headless frames without the reported instance-buffer errors. It also loaded the live fixture and exercised the overlay shader; the live target-scope assertions were not run.
+
+INFERRED (local render choice): the unshaded additive overlay reads colors as 24-bit RGB, blends them across a view-facing rim, and applies a linear fade envelope. This is not verified Retail pixel parity.
+
+UNVERIFIED: no local `ShadowyEffect.dbd` or existing enum note establishes `AttachPos` or curve behavior. The catalog preserves `AttachPos` and `CurveID`, but the current whole-unit approximation does not interpret them or evaluate the curve. The 3× live capture is a client-side proof, not Retail pixel-parity proof; see the linked spell-visuals spec for its acceptance boundary.
+
 ## Gaps
 
 - The action layer is full-body when standing and upper-body when moving (SpineLow subtree). `AnimKitSegment` conditions, per-segment bone sets and priorities, and `AnimKit` blend times are not applied.
-- Other effect types are not played: camera shakes, procedural effects, shadowy/outline/dissolve effects.
+- Camera shakes, procedural effects, and outline/dissolve effects are not played; ShadowyEffect uses the inferred approximation above.
 - Aura (7/8) kits, area and destination kits, and positioner offsets for attachment -1 are not played.
 - Remote players' and NPCs' specialization is not replicated. They still pass `ChrSpecializationIndex` checks without a spec; local specialization is never borrowed for another caster. Direct Retail fresh-login timing and both-spec raster fidelity remain unverified ([local selection evidence](#local-specialization-selection-2026-10-07)).
 - Missiles fly straight: `SpellMissileMotion` is not applied. `SpellVisualMissile` `CastOffset`/`ImpactOffset`/`Flags` and `SpellVisual.Flags` are not applied (Frostbolt's offsets are 0).
@@ -497,7 +511,7 @@ supply Retail's projected coordinates, and no shader alpha cut exists are supers
 - `godot/core/src/m2_material.rs`, `godot/core/src/m2_material_transition.rs`, `godot/rust/src/assets/uv_animation.rs`, `godot/rust/src/assets/material.rs`, `godot/shaders/m2.gdshader` — local M2 weights, animated transforms, blend mapping, and shader behavior.
 - Vulkan and private live evidence: `/home/osso/.worktrees/logs/consecration-shape-run-20261114/logs/`; reviewed crops: `/syncthing/AgentShared/2026-11-14/consecration-shape/`.
 - `godot/rust/src/asset_startup.rs`, `godot/rust/src/lib.rs`, `godot/rust/src/startup.rs` — explicit CASC startup worker and readiness/failure gate (`c0165d28`, source audit only)
-- `godot/core/src/spell_visual.rs`, `spell_visual_melee.rs`, `godot/rust/src/spell_effects.rs`, `spell_melee.rs`, `godot/rust/src/spell_assets.rs`, `godot/core/src/asset_loader.rs`, `godot/rust/src/world_combat.rs`, `godot/rust/src/animation/action.rs`
+- `godot/core/src/spell_visual.rs`, `godot/core/src/spell_visual/kits.rs`, `godot/core/tests/spell_visual.rs`, `spell_visual_melee.rs`, `godot/rust/src/spell_effects.rs`, `godot/rust/src/spell_effects/shadowy.rs`, `godot/shaders/m2.gdshader`, `godot/tests/shadowy_effect_live.gd`, `spell_melee.rs`, `godot/rust/src/spell_assets.rs`, `godot/core/src/asset_loader.rs`, `godot/rust/src/world_combat.rs`, `godot/rust/src/animation/action.rs`
 - `godot/rust/src/spell_effects/models.rs`, `godot/rust/src/world_models.rs`, `godot/tests/spell_visual_model_scale.gd`, [spell-visuals spec](../../specs/spell-visuals.md#attached-model-scale-2026-11-13) — owner mesh measurement, reference-normalized placement and real-data fixture.
 - `data/db2/active/SpellVisualKitModelAttach.csv`, `CreatureModelData.csv`, `data/db2/forever-1.60.1.70205/CreatureModelData.csv` — active kit scale and Human/Gnome/Zandalari model bounds.
 - wowdev.wiki DB/WeaponSwingSounds2, DB/WeaponImpactSounds, DB/CreatureSoundData (archived 2025) — swing type, parry material, `s_creatureIpactSounds`

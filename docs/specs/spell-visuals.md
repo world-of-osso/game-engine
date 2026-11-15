@@ -4,6 +4,11 @@ The Godot client selects Retail DB2 spell visuals and plays their event kits on 
 
 ## What it must do
 
+- [x] Area-trigger replay uses only `SpellVisualEvent.TargetType` 3 kits; caster, unit-target and missile kits stay on their authored owners. `SpellXSpellVisual` still selects the visual variant before event routing.
+- [x] Type-7 `SpellVisualKitEffect` rows resolve all exported `ShadowyEffect` fields and expose the inferred timed render envelope; `consecration_caster_kit_resolves_shadowy_effect_1402` asserts the concrete 59536→1402 row and fade values.
+- [x] The shared M2 shader has no instance uniforms; `shadowy_overlay_contract.gd` creates 4,100 M2-shader mesh instances and processes headless frames, while `test_shadowy_overlay_contract.py` fails on global instance-uniform buffer errors.
+- [ ] While a ShadowyEffect has positive render strength, only its target unit's meshes receive the temporary overlay; the overlay is removed at expiry and when the visual changes. The live fixture asserts target scope and cleanup.
+- [ ] A real Forever Paladin cast of Consecration starts kit 59536 on the caster and produces before/during/after captures for lead review. The view-facing additive rim, color blending and linear fade are inferred; exact `AttachPos`/`CurveID` and Retail pixel parity remain unverified.
 - [x] Local casts use the latest spellbook specialization from `SpecializationChanged`, mapped from `ChrSpecialization.ID` to zero-based `OrderIndex`, when evaluating `PlayerCondition.ChrSpecializationIndex`. Cast, precast/channel, aura, missile and prefetch selection use the same caster context.
 - [x] With the same two-handed sword, Slam 1464 chooses active12.1.5.70391 Arms visual190513 / cast kit278884 and Fury visual97446 / cast kit128672; animations812/818 remain distinct.
 - [x] Before specialization is received, skip specialization comparison rather than assuming the first spec. For Slam with a two-handed sword, active12.1.5.70391 chooses visual190513 / kit278884. This follows the reference evaluator; direct Retail startup visual timing remains unverified.
@@ -71,11 +76,22 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 - `godot/rust/src/combat_visuals.rs` — account specialization supplied before combat events and frame synchronization.
 - `godot/rust/src/spell_effects/kits.rs` — detached AreaTrigger scale-range selection; no trigger-radius ratio.
 - `godot/rust/src/spell_effects.rs` — local specialization identity and prefetch invalidation.
+- `godot/rust/src/spell_effects/shadowy.rs` — per-unit overlay material and effect lifetime.
+- `godot/shaders/m2.gdshader` — shared M2 shader without ShadowyEffect instance uniforms.
+- `godot/shaders/shadowy_overlay.gdshader` — inferred additive ShadowyEffect rim.
+- `godot/tests/shadowy_overlay_contract.gd` — renderer capacity fixture using 4,100 M2-shader meshes and loading the live fixture.
+- `scripts/agent/test_shadowy_overlay_contract.py` — captures Godot output and fails on instance-uniform overflow or shader errors.
+- `godot/tests/shadowy_effect_live.gd` — private Forever cast, target-only overlay assertions and timed captures.
 - `godot/rust/src/spell_effects/casts.rs` — local-only caster context used by visual selection and prefetch.
 - `godot/rust/src/player_spells.rs` / `account.rs` — existing authoritative specialization reception/state; no protocol change.
 
 ## Tests asserting this spec
 
+- `godot/core/tests/spell_visual.rs::area_trigger_and_caster_kits_follow_authored_event_targets`
+- `godot/core/tests/spell_visual.rs::consecration_caster_kit_resolves_shadowy_effect_1402`
+- `godot/tests/shadowy_overlay_contract.gd` — submits 4,100 meshes with the shared M2 shader and exercises the overlay shader.
+- `scripts/agent/test_shadowy_overlay_contract.py` — fails if Godot reports global instance-uniform overflow or shader compilation errors.
+- `godot/tests/shadowy_effect_live.gd` — real private-server Paladin cast, target-only overlay scope, cleanup and before/during/after captures.
 - `godot/core/tests/spell_visual.rs::specialization_slam_picks_arms_and_fury_cast_kits_with_the_same_two_handed_sword`
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.
 - `godot/tests/spell_visual_model_scale.gd` — real-data Zandalari/Gnome attached-model scale behavior and optional image capture.
@@ -92,6 +108,7 @@ At `82ad03641`, the native/core specialization filter passed (three feature test
 - [ ] The previous private scene dump showed `SpellEffect1248077` but its 3× crop showed no round disc. The current branch still needs fresh live Forever captures for both spells.
 - [ ] The local detached scale now follows the effect-name/attachment product and row range. Exact Retail world dimensions remain unverified because additional runtime scale, shape and frame inputs are unknown.
 - [ ] Live cast/rendered-image parity for both specs and Retail's fresh-login timing are unverified. Existing `godot/tests/spellcast_anim.gd` requires a live test server; no offline specialization capture path was found.
+- [ ] Retail ShadowyEffect pixel parity and the `AttachPos`/`CurveID` mappings are unverified; the local view-facing additive rim and linear fade are inferred rendering choices.
 
 ## Out of scope
 

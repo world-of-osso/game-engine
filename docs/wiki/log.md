@@ -9,6 +9,9 @@ VERIFIED, TEST: `projected_ground_mask_pixels.gd` checks AT-DRAW-7 against the r
 VERIFIED, PRIVATE LIVE: the draped mesh projects within 0.00006 of its interpolated UVs at all 1122 vertices.
 
 UNVERIFIED: the port blends in linear light. A scratch gamma-space attenuation run doubled the measured darkening, but only in halos around the veins; cell interiors were unchanged. See [[spell-visuals#projected-ground-quads-corrected-retail-evidence-2026-11-14]].
+## ShadowyEffect M2 instance-uniform overflow — 2026-11-14
+
+VERIFIED, supplied live report: the affected branch logged 14,456 buffer-overflow errors and 24,949 invalid instance-buffer-position errors before a cast; the master control logged zero. The report attributes this to five instance uniforms on the shared M2 shader. VERIFIED, TEST: the Vulkan fixture creates 4,100 M2-shader mesh instances, processes headless frames without buffer errors, and loads the live fixture for parsing. The live target-scope assertions and private recapture remain unrun by coordination. See [[m2-instance-uniform-buffer-overflow]].
 
 ## Consecration projected ground-mask evidence — 2026-11-14
 

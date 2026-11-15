@@ -23,7 +23,8 @@ impl SpellVisualCatalog {
         let models = self.read_kit_models(dir)?;
         let anims = read_kit_anims(dir)?;
         let alpha = read_procedural_alpha(dir)?;
-        self.read_kit_effects(dir, &models, &anims, &alpha)
+        let shadowy = read_shadowy_effects(dir)?;
+        self.read_kit_effects(dir, &models, &anims, &alpha, &shadowy)
     }
 
     pub(super) fn read_effect_names(&mut self, dir: &Path) -> Result<(), String> {
@@ -64,6 +65,7 @@ impl SpellVisualCatalog {
         models: &HashMap<u32, KitModel>,
         anims: &HashMap<u32, (i32, i32, u32)>,
         alpha: &HashMap<u32, f32>,
+        shadowy: &HashMap<u32, ShadowyEffect>,
     ) -> Result<(), String> {
         let effects = Table::read(dir, "SpellVisualKitEffect")?;
         let mut rows = effects.ints(["ParentSpellVisualKitID", "EffectType", "Effect", "ID"])?;
@@ -77,6 +79,9 @@ impl SpellVisualCatalog {
                         kit.alpha = Some(value);
                     }
                 }
+                EFFECT_SHADOWY => kit
+                    .shadowy_effects
+                    .extend(shadowy.get(&(effect as u32)).copied()),
                 EFFECT_MODEL_ATTACH => kit.models.extend(models.get(&(effect as u32)).cloned()),
                 EFFECT_SOUND_KIT => kit.sound_kits.push(effect as u32),
                 EFFECT_UNIT_SOUND => kit.unit_sounds.extend(UnitSound::from_db2(effect as u32)),
@@ -229,6 +234,56 @@ fn read_attach_floats(attaches: &Table) -> Result<Vec<[f32; 8]>, String> {
         "Scale",
         "StartDelay",
     ])
+}
+
+fn read_shadowy_effects(dir: &Path) -> Result<HashMap<u32, ShadowyEffect>, String> {
+    let table = Table::read(dir, "ShadowyEffect")?;
+    let ints = table.ints([
+        "ID",
+        "PrimaryColor",
+        "SecondaryColor",
+        "AttachPos",
+        "Flags",
+        "CurveID",
+        "Priority",
+    ])?;
+    let floats = table.floats([
+        "Duration",
+        "Value",
+        "FadeInTime",
+        "FadeOutTime",
+        "InnerStrength",
+        "OuterStrength",
+        "InitialDelay",
+    ])?;
+    Ok(ints
+        .into_iter()
+        .zip(floats)
+        .map(|(ints, floats)| parse_shadowy_effect(ints, floats))
+        .collect())
+}
+
+fn parse_shadowy_effect(
+    [id, primary, secondary, attach, flags, curve, priority]: [i64; 7],
+    [duration, value, fade_in, fade_out, inner, outer, delay]: [f32; 7],
+) -> (u32, ShadowyEffect) {
+    let effect = ShadowyEffect {
+        id: id as u32,
+        primary_color: primary as u32,
+        secondary_color: secondary as u32,
+        duration,
+        value,
+        fade_in_time: fade_in,
+        fade_out_time: fade_out,
+        attach_pos: attach as u32,
+        flags: flags as u32,
+        inner_strength: inner,
+        outer_strength: outer,
+        initial_delay: delay,
+        curve_id: curve as u32,
+        priority: priority as i32,
+    };
+    (effect.id, effect)
 }
 
 fn read_procedural_alpha(dir: &Path) -> Result<HashMap<u32, f32>, String> {

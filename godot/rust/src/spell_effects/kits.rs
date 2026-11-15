@@ -68,7 +68,7 @@ impl SpellEffects {
                 KitTarget::Caster => vec![caster],
                 KitTarget::HitUnits => cast_units.hits.to_vec(),
                 KitTarget::PrimaryTarget => cast_units.target.into_iter().collect(),
-                KitTarget::Other(_) => Vec::new(),
+                KitTarget::AreaTrigger | KitTarget::Missile | KitTarget::Other(_) => Vec::new(),
             };
             for unit in units {
                 let start = KitOnUnit {
@@ -135,6 +135,9 @@ impl SpellEffects {
         };
         errors.extend(self.play_sounds_on_unit(&kit.sounds, cue, world).err());
         errors.extend(self.play_voices(kit, cue, world).err());
+        if let Err(error) = self.shadowy.start(unit, &kit.shadowy_effects, self.clock) {
+            errors.push(error);
+        }
         self.queue_kit_models(start);
         self.record_kit_start(start, played);
         let held_clip = played.filter(|_| kit.animation.is_some_and(|anim| anim.looping));

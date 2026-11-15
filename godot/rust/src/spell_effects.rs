@@ -7,8 +7,9 @@
 //!   channel does the same with ChannelStart/ChannelEnd.
 //! - `SpellGo` starts the Cast kits on the caster, then either readies the visual's
 //!   missile or starts the Impact kits right away: TargetType 2 on every hit unit, 4 on
-//!   the explicit target. A ready missile leaves when the caster's cast clip fires its
-//!   `$CSL`/`$CSR`/`$CST` release event (wowdev.wiki/M2 Events), at once when the clip
+//!   the explicit target. TargetType 3 is replayed on an area-trigger anchor, not a unit;
+//!   TargetType 5 belongs to the missile. A ready missile leaves when the caster's cast
+//!   clip fires its `$CSL`/`$CSR`/`$CST` release event (wowdev.wiki/M2 Events), at once when the clip
 //!   has none, and flies attachment to attachment at `SpellMisc.Speed` yd/s (TrinityCore
 //!   `Spell.cpp`: `dist / m_spellInfo->Speed`).
 //! - A kit model sits on its M2 attachment (`None`: the unit's origin), offset and scaled
@@ -334,6 +335,7 @@ pub struct SpellEffects {
     /// Auras whose kits are held on their units, by (unit, instance).
     auras: HashMap<(u64, u32), auras::HeldAura>,
     aura_alpha: aura_alpha::AuraAlpha,
+    shadowy: shadowy::ShadowyEffects,
     displays: HashMap<u64, displays::HeldDisplay>,
     /// Newest cast starts and resolutions seen, oldest first, bounded.
     casts_seen: Vec<CastSeen>,
@@ -404,6 +406,7 @@ impl SpellEffects {
             melee_seen: Vec::new(),
             auras: HashMap::new(),
             aura_alpha: aura_alpha::AuraAlpha::default(),
+            shadowy: shadowy::ShadowyEffects::default(),
             displays: HashMap::new(),
             casts_seen: Vec::new(),
             sounds: SpellSounds::default(),
@@ -522,6 +525,7 @@ impl SpellEffects {
         self.sounds.reset();
         self.swings.clear();
         self.auras.clear();
+        self.shadowy.reset();
         self.displays.clear();
         // Kit models are their unit's model's children (`spawn_kit_model`), freed with it:
         // a lost link despawns every unit just before the world resets, and the world's
@@ -569,6 +573,9 @@ impl SpellEffects {
         if let Err(error) = self.spawn_due(world) {
             errors.push(error);
         }
+        if let Err(error) = self.shadowy.advance(self.clock, world) {
+            errors.push(error);
+        }
         self.advance_models(delta);
         if let Err(error) = self.advance_missiles(delta, world) {
             errors.push(error);
@@ -611,6 +618,7 @@ mod displays;
 mod kits;
 mod missiles;
 mod models;
+mod shadowy;
 pub(crate) use models::effect_anchor;
 #[cfg(test)]
 pub(crate) use models::{missile_step, phase_at};

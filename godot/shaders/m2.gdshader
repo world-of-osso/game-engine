@@ -44,6 +44,7 @@ uniform int gx_blend = 0;
 // A unit batch: its shadow fades out over the last tenth of the unit shadow radius
 // from the world camera (world.rs WorldUnits::cull_outdoor stops casting past it).
 uniform bool unit_shadow_fade = false;
+// ShadowyEffect uses per-unit material overlays, not shared-M2 instance uniforms.
 global uniform vec3 unit_shadow_camera;
 global uniform float unit_shadow_radius;
 

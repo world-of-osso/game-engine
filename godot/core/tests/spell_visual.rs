@@ -157,6 +157,40 @@ fn toyfx73_witch_display_resolves_ground_model_without_inventing_animation() {
 }
 
 #[test]
+fn consecration_caster_kit_resolves_shadowy_effect_1402() {
+    let catalog = catalog();
+    let visual = catalog
+        .visual_for_spell(26573, &CasterContext::default())
+        .expect("Consecration visual");
+    let kit = catalog
+        .kits(visual, VisualEvent::Cast)
+        .into_iter()
+        .find(|kit| kit.kit_id == 59536)
+        .expect("Consecration caster burst kit");
+    assert_eq!(kit.target, KitTarget::Caster);
+    assert_eq!(kit.shadowy_effects.len(), 1);
+    let effect = kit.shadowy_effects[0];
+    assert_eq!(effect.id, 1402);
+    assert_eq!(effect.primary_color, 0x00FF_B300);
+    assert_eq!(effect.secondary_color, 0x00FF_E49A);
+    assert_eq!(effect.duration, 1.0);
+    assert_eq!(effect.value, 1.0);
+    assert_eq!(effect.fade_in_time, 0.1);
+    assert_eq!(effect.fade_out_time, 0.8);
+    assert_eq!(effect.attach_pos, 1);
+    assert_eq!(effect.flags, 1);
+    assert_eq!(effect.inner_strength, 1.0);
+    assert_eq!(effect.outer_strength, 1.0);
+    assert_eq!(effect.initial_delay, 0.0);
+    assert_eq!(effect.curve_id, 106);
+    assert_eq!(effect.priority, 0);
+    assert!((effect.render_strength_at(0.05) - 0.5).abs() < 0.001);
+    assert!((effect.render_strength_at(0.1) - 1.0).abs() < 0.001);
+    assert!((effect.render_strength_at(0.5) - 0.625).abs() < 0.001);
+    assert_eq!(effect.render_strength_at(1.0), 0.0);
+}
+
+#[test]
 fn toyfx20_war_banner_visuals_follow_current_pvp_faction_not_race() {
     for (spell, faction, model) in [(300104, 2, 2925498), (300144, 1, 2925497)] {
         for race in [1, 2, 24, 52, 70, 84, 85, 86, 91] {
@@ -681,13 +715,17 @@ fn area_triggers_hold_display_kits_and_replay_the_burst() {
 fn area_triggers_show_one_visual_variant() {
     let catalog = catalog();
     let cases: [(u32, &[u32], &[u32], u32); 2] = [
-        (26573, &[59234, 59536], &[187938, 189337], 1248077),
-        (43265, &[243682, 243680, 243681], &[230208], 1522961),
+        (26573, &[59234], &[187938, 189337], 1248077),
+        (43265, &[243682, 243681], &[230208], 1522961),
     ];
     for (spell, unconditioned, conditional, disc) in cases {
         let kits = catalog.area_trigger_kits(spell);
         let ids: Vec<u32> = kits.iter().map(|kit| kit.kit_id).collect();
         assert_eq!(ids, unconditioned, "spell {spell}");
+        assert!(
+            kits.iter().all(|kit| kit.target == KitTarget::AreaTrigger),
+            "spell {spell} has a non-trigger kit: {kits:?}"
+        );
         assert!(
             !conditional.iter().any(|kit| ids.contains(kit)),
             "spell {spell}: {ids:?}"
@@ -699,6 +737,33 @@ fn area_triggers_show_one_visual_variant() {
             .count();
         assert_eq!(discs, 1, "spell {spell} draws its ground model once");
     }
+}
+
+#[test]
+fn area_trigger_and_caster_kits_follow_authored_event_targets() {
+    let catalog = catalog();
+    let cases = [(26573, 59536), (43265, 243680)];
+    for (spell, caster_kit_id) in cases {
+        let visual = catalog
+            .visual_for_spell(spell, &CasterContext::default())
+            .expect("unconditioned spell visual");
+        let caster_kits = catalog.kits(visual, VisualEvent::Cast);
+        assert!(
+            caster_kits
+                .iter()
+                .any(|kit| { kit.kit_id == caster_kit_id && kit.target == KitTarget::Caster })
+        );
+        assert!(
+            !catalog
+                .area_trigger_kits(spell)
+                .iter()
+                .any(|kit| kit.kit_id == caster_kit_id),
+            "caster kit {caster_kit_id} must not replay on spell {spell}'s trigger"
+        );
+    }
+    let consecration = catalog.area_trigger_kits(26573);
+    assert_eq!(consecration[0].kit_id, 59234);
+    assert_eq!(consecration[0].target, KitTarget::AreaTrigger);
 }
 
 #[test]
