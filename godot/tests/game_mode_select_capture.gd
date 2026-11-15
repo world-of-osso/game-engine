@@ -142,7 +142,15 @@ func check_drawer_geometry(ui: Node, count: int) -> bool:
 		return false
 	if not completion.require(absf(drawer.position.y - (mode.end.y + 20)) <= 0.5, "drawer 20 below MODE"):
 		return false
-	return completion.require(drawer.size == Vector2(width, 122), "drawer %s" % drawer.size)
+	if not completion.require(drawer.size == Vector2(width, 122), "drawer %s" % drawer.size):
+		return false
+	# Retail CharSelectCharacterName sits on Enter World, clear of the drawer.
+	var name_rect := node(ui, "CharSelectCharacterName").get_global_rect()
+	var enter := node(ui, "EnterWorld").get_global_rect()
+	print("GEOMETRY: name=", name_rect, " enter=", enter)
+	if not completion.require(absf(name_rect.end.y - (enter.position.y - 3)) <= 0.5, "name 3 above Enter World"):
+		return false
+	return completion.require(not name_rect.intersects(drawer), "drawer clear of the character name")
 
 var standard_crop: Image
 

@@ -317,7 +317,15 @@ fn cs_logo() -> Element {
     Vec::new()
 }
 
-// --- Name area (below top navigation) ---
+// --- Name area ---
+
+/// `CharSelectEnterWorldButton`: `BOTTOM` anchor offset from the screen bottom and height.
+const ENTER_WORLD_BOTTOM: f32 = 111.0;
+const ENTER_WORLD_HEIGHT: f32 = 64.0;
+/// Retail `CharSelectCharacterName` sits on the Enter World button: its `BOTTOM` is 114
+/// against the button's `BOTTOM` 45 and height 66 (`CharacterSelect.xml`, `GlueButtons.xml`).
+const NAME_BOTTOM: f32 = ENTER_WORLD_BOTTOM + ENTER_WORLD_HEIGHT + 3.0;
+const NAME_HEIGHT: f32 = 36.0;
 
 fn cs_name_area(selected_name: &str, has_selection: bool) -> Element {
     let hide_name_bg = !has_selection;
@@ -330,23 +338,25 @@ fn cs_name_area(selected_name: &str, has_selection: bool) -> Element {
             hidden: hide_name_bg,
             pos_type: "absolute",
             left: "50%",
-            top: "0%",
+            top: "100%",
             translate_x: "-50%",
-            margin_top: {80.0},
+            translate_y: "-50%",
+            margin_top: {-(NAME_BOTTOM + NAME_HEIGHT / 2.0)},
         }
         fontstring {
             name: SELECTED_NAME_TEXT,
             width: 520.0,
-            height: 36.0,
+            height: NAME_HEIGHT,
             text: selected_name,
             font: GameFont::FrizQuadrata,
             font_size: 27.0,
             font_color: COLOR_GOLD,
             pos_type: "absolute",
             left: "50%",
-            top: "0%",
+            top: "100%",
             translate_x: "-50%",
-            margin_top: {90.0},
+            translate_y: "-100%",
+            margin_top: {-NAME_BOTTOM},
         }
     }
 }
@@ -654,7 +664,7 @@ fn enter_world_button() -> Element {
         button {
             name: ENTER_WORLD_BUTTON,
             width: 256.0,
-            height: 64.0,
+            height: ENTER_WORLD_HEIGHT,
             text: "Enter World",
             font_size: 18.0,
             onclick: CharSelectAction::EnterWorld,
@@ -667,7 +677,7 @@ fn enter_world_button() -> Element {
             top: "100%",
             translate_x: "-50%",
             translate_y: "-100%",
-            margin_top: {-111.0},
+            margin_top: {-ENTER_WORLD_BOTTOM},
         }
     }
 }
@@ -745,7 +755,7 @@ fn cs_action_buttons() -> Element {
         .collect()
 }
 
-// --- Status text ---
+// --- Status text (below Enter World; the name holds the space above it) ---
 
 fn cs_status(text: &str) -> Element {
     rsx! {
@@ -761,8 +771,7 @@ fn cs_status(text: &str) -> Element {
             left: "50%",
             top: "100%",
             translate_x: "-50%",
-            translate_y: "-100%",
-            margin_top: {-188.0},
+            margin_top: {-ENTER_WORLD_BOTTOM + 4.0},
         }
     }
 }
