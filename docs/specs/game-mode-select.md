@@ -70,9 +70,12 @@ GDExtension routes actions. The session and network side is
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
 - `godot/tests/game_mode_select_capture.gd` — live layout, hover, tooltip and pulse states with crops
 
+## Current proof
+
+- 2026-11-15, engine `11dce02e6` with shared-protocol `93089d5`, against a private game-server `578d45c383` on loopback UDP with a disposable account holding one standard character. The server's list put Standard and Survival in the drawer, and the unacknowledged NEW mode opened the drawer by itself. Choosing Survival showed the empty survival roster and cleared the badge; choosing Standard brought the standard character back. `--run-js-ui-script` clicks drove it through the normal input route. Crops, UI tree dumps and the driver are in `/syncthing/AgentShared/2026-11-15/game-mode-select/live/`.
+
 ## Known gaps (current cycle)
 
-- [ ] Live proof against a private survival/foundation server: the drawer lists Standard and Survival and switching shows the survival roster.
 - [ ] Outside-press and Escape closing and the character-select GlueTooltip need a GameClient-level test.
 
 ## Out of scope
