@@ -390,3 +390,7 @@ Updated [[survival-environment]]: footprints follow the client's Footprint pipel
 ## 2026-11-15 — survival hordes client (WP8)
 
 Created [[survival-hordes]]: horde warnings through the TalkingHead port, moans and end lines; spec docs/specs/survival-hordes-client.md; index updated.
+
+## 2026-11-15 — declared portrait and icon masks
+
+Created [[icon-masks]]: masks move from the frame-name allow-list to a `mask` declaration on texture elements (ui-toolkit `TextureData::mask`, ui-model `IconMask`); the host pass runs for every canvas; spec docs/specs/portrait-icon-masks.md; index updated.

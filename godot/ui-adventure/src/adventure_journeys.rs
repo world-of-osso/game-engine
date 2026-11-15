@@ -7,6 +7,7 @@ use crate::adventure_guide::{scroll_in, text};
 use game_engine_core::adventure_guide::JourneyPresentation;
 use game_engine_ui_model::auction_mail::text as global_string;
 use game_engine_ui_model::bank_art::{WHITE, label, texture};
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::menu_primitives::{
     ContextMenu, ContextMenuItem, MenuElementKind, context_menu_with_rows, menu_element,
     menu_row_rect_with_heading,
@@ -508,11 +509,15 @@ fn reward_card(reward: &shared::protocol::RenownReward, left: f32, top: f32) -> 
         "ui-journeys-delve-card",
         (0., 0., 317., 106.),
     );
-    parts.extend(texture(
-        format!("{prefix}Icon"),
-        reward.icon,
-        (30., 30.5, 45., 45.),
-        WHITE,
+    // JourneyProgressRewardCardTemplate `TextureMask` (Blizzard_Journeys.xml:282).
+    parts.extend(masked(
+        texture(
+            format!("{prefix}Icon"),
+            reward.icon,
+            (30., 30.5, 45., 45.),
+            WHITE,
+        ),
+        IconMask::JourneyReward,
     ));
     parts.extend(named_atlas_texture(
         format!("{prefix}IconBorder"),

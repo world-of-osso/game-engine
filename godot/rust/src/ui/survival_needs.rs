@@ -180,7 +180,7 @@ impl RegistryUi {
             shared,
             registry: parent.registry(),
             icon_masks: Default::default(),
-            postsetup: ScreenPostsetup::SurvivalNeeds,
+            postsetup: ScreenPostsetup::None,
         };
         model.sync();
         self.initialize_hud_model(model, parent)

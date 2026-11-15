@@ -13,7 +13,8 @@ use ui_toolkit::widgets::font_string::GameFont;
 use crate::ui::screens::inworld_unit_frames_component::PortraitSlot;
 use crate::ui::screens::inworld_unit_frames_component::inworld_unit_frames_art::AtlasArt;
 use crate::ui::screens::quest_art::{
-    DynName, NORMAL_FONT_COLOR, atlas_texture, window_chrome, window_portrait, window_portrait_slot,
+    DynName, NORMAL_FONT_COLOR, atlas_texture, window_chrome, window_portrait,
+    window_portrait_slot, window_portrait_texture,
 };
 use crate::ui::strata::FrameStrata;
 
@@ -168,24 +169,16 @@ pub struct MerchantFrameState {
     pub has_junk: bool,
 }
 
-/// Retail MF.lua:508 `SetPortraitToAsset("Interface\\MerchantFrame\\UI-BuyBack-Icon")`.
-/// Keep the approved portrait slot geometry (SharedUIPanelTemplates.xml:551-572).
+/// Retail MF.lua:508 `SetPortraitToAsset("Interface\\MerchantFrame\\UI-BuyBack-Icon")`
+/// into the same `CircleMask`ed portrait (SharedUIPanelTemplates.xml:551-574).
 fn merchant_portrait(buyback: bool) -> Element {
-    if !buyback {
-        return window_portrait(&PORTRAIT);
-    }
-    let (left, top, width, height) = PORTRAIT.rect;
-    rsx! {
-        texture {
-            name: "MerchantBuybackPortraitIcon",
-            width,
-            height,
-            frame_level: 400.0,
-            texture_fdid: 136_417u32,
-            pos_type: "absolute",
-            left,
-            top,
-        }
+    if buyback {
+        window_portrait_texture(
+            &window_portrait_slot("MerchantBuybackPortraitIcon"),
+            136_417,
+        )
+    } else {
+        window_portrait(&PORTRAIT)
     }
 }
 

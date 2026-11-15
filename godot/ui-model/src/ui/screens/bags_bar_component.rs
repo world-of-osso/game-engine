@@ -4,6 +4,7 @@ use ui_toolkit::screen::SharedContext;
 use ui_toolkit::widget_def::Element;
 
 use crate::hud_layout::{HudLayout, hud_layout};
+use crate::icon_mask::IconMask;
 use crate::ui::screens::bag_frame_component::bag_toggle_action;
 
 struct DynName(String);
@@ -267,8 +268,8 @@ fn bag_slot(slot: BagSlot, x: f32, y: f32, overlay: Element) -> Element {
     }
 }
 
-/// The bag's `icon`, cropped to the `CircleMask` rect; the round mask itself is applied
-/// by the host to every `*SlotIconTexture`.
+/// The bag's `icon`, cropped to the `CircularItemButtonTemplate` `CircleMask` rect and
+/// rounded by it.
 fn bag_icon(name: String, fdid: u32) -> Element {
     let low = ICON_INSET / BAG_SLOT_SIZE;
     let high = (ICON_INSET + ICON_SIZE) / BAG_SLOT_SIZE;
@@ -280,6 +281,7 @@ fn bag_icon(name: String, fdid: u32) -> Element {
             height: {ICON_SIZE},
             texture_fdid: fdid,
             tex_coords: {coords.as_str()},
+            mask: IconMask::Circle,
             pos_type: "absolute",
             left: {ICON_INSET},
             top: {ICON_INSET},

@@ -1,6 +1,7 @@
 //! Mainline ProfessionsSpecPageTemplate: tree at left, selected path dial at right.
 use super::{ProfessionView, art, text};
 use game_engine_ui_model::bank_art::{HIGHLIGHT_FONT_COLOR, label, texture};
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::quest_art::{DynName, panel_button};
 use shared::protocol::{ProfessionSpecNodeSnapshot, ProfessionSpecTreeSnapshot};
 use ui_toolkit::{
@@ -192,11 +193,16 @@ fn node_button(
         "Professions-Specialization-Node-EmptyPath",
         (-11.5, -11.5, 78.0, 78.0),
     );
-    children.extend(texture(
-        format!("ProfessionSpecNode{}Icon", node.node_id),
-        node.icon,
-        (4.5, 4.5, 46.0, 46.0),
-        "1,1,1,1",
+    // ProfessionsSpecPathTemplate inherits TalentButtonCircleTemplate's circle `IconMask`
+    // (Blizzard_ProfessionsSpecializationsTemplates.xml:86, Blizzard_TalentButtonArt.lua:24).
+    children.extend(masked(
+        texture(
+            format!("ProfessionSpecNode{}Icon", node.node_id),
+            node.icon,
+            (4.5, 4.5, 46.0, 46.0),
+            "1,1,1,1",
+        ),
+        IconMask::TalentCircle,
     ));
     if Some(node.node_id) == state.selected_node {
         children.extend(art::atlas(
@@ -248,11 +254,15 @@ fn detailed_path(view: &ProfessionView) -> Element {
             (757.0, 180.0, 336.0, 336.0),
         ));
     }
-    out.extend(texture(
-        "ProfessionSpecDetailedIcon".into(),
-        node.icon,
-        (893.5, 316.5, 63.0, 63.0),
-        "1,1,1,1",
+    // DetailedView.Path is the same ProfessionsSpecPathTemplate (Blizzard_ProfessionsSpecializations.xml:126).
+    out.extend(masked(
+        texture(
+            "ProfessionSpecDetailedIcon".into(),
+            node.icon,
+            (893.5, 316.5, 63.0, 63.0),
+            "1,1,1,1",
+        ),
+        IconMask::TalentCircle,
     ));
     let (rank, maximum) = state
         .display_ranks(node.node_id)

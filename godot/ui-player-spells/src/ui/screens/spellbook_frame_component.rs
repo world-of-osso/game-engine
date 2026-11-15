@@ -13,6 +13,7 @@ use ui_toolkit::screen::SharedContext;
 use ui_toolkit::text_measure::measure_text;
 use ui_toolkit::widget_def::Element;
 
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::ui::anchor::FrameName;
 use game_engine_ui_model::ui::screens::inworld_unit_frames_component::inworld_unit_frames_art::AtlasArt;
 use game_engine_ui_model::ui::screens::quest_art::window_chrome;
@@ -479,6 +480,7 @@ fn frame_portrait(state: &SpellbookFrameState, s: f32) -> Element {
                 width: {portrait_w * s},
                 height: {portrait_h * s},
                 texture_fdid: {state.portrait_fdid},
+                mask: IconMask::Circle,
                 pos_type: "absolute",
                 pos_x: {portrait_x * s},
                 pos_y: {portrait_y * s},

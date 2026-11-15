@@ -4,7 +4,9 @@
 use crate::transmog::TransmogBook;
 use game_engine_ui_model::bank_art::label;
 use game_engine_ui_model::merchant_frame_component::{MoneyAlign, money_colored};
-use game_engine_ui_model::quest_art::{DynName, window_chrome};
+use game_engine_ui_model::quest_art::{
+    DynName, window_chrome, window_portrait_atlas, window_portrait_slot,
+};
 use game_engine_ui_model::ui::strata::FrameStrata;
 use shared::protocol::{EquipmentSlot, TransmogChoice};
 use ui_toolkit::{rsx, screen::SharedContext, widget_def::Element};
@@ -129,8 +131,10 @@ pub fn transmog_screen(ctx: &SharedContext) -> Element {
         "transmog:close",
     );
     // Blizzard_Transmog.lua:113 SetPortraitAtlasRaw: static atlas, not a player bust.
-    children.extend(rsx! { texture { name: "TransmogFramePortrait", width: 62.0, height: 62.0,
-    left: -5.0, top: -7.0, frame_level: 400.0, pos_type: "absolute", texture_atlas: "transmog-icon-ui" } });
+    children.extend(window_portrait_atlas(
+        &window_portrait_slot("TransmogFramePortrait"),
+        "transmog-icon-ui",
+    ));
     children.extend(region_art());
     children.extend(outfit_region(&view.book));
     children.extend(character_region(&view));

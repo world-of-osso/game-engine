@@ -220,11 +220,16 @@ fn cart_row(view: &View, element: &cart_rows::Row, width: f32) -> Element {
         "petlist-buttonbackground",
         (0., 0., width, ITEM_HEIGHT),
     );
-    children.extend(texture(
-        format!("{prefix}Icon"),
-        row.icon_fdid,
-        (16., 14., 56., 56.),
-        WHITE,
+    // PerksProgramItemDetailsScrollButtonTemplate `IconMask` 56px over the Icon
+    // (Blizzard_PerksProgramElements.xml:681-690).
+    children.extend(masked(
+        texture(
+            format!("{prefix}Icon"),
+            row.icon_fdid,
+            (16., 14., 56., 56.),
+            WHITE,
+        ),
+        IconMask::PerksCartItem,
     ));
     children.extend(cart_preview_status(&prefix, selected, hovered, enabled));
     children.extend(named_atlas_texture(
