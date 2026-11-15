@@ -558,3 +558,44 @@ fn campsite_selected_hover_uses_source_selected_atlas_and_slice_after_reselectio
         }
     }
 }
+
+fn button_state(model: &CharacterSelectModel, name: &str) -> Option<ButtonState> {
+    let frame = model
+        .registry
+        .get(model.registry.get_by_name(name).unwrap())
+        .unwrap();
+    match &frame.widget_data {
+        Some(WidgetData::Button(data)) => Some(data.state),
+        _ => None,
+    }
+}
+
+/// `CharacterSelect_AllowedToEnterWorld` is false for an empty roster, and
+/// `CharSelectEnterWorldButton:SetEnabled` follows it: the disabled art, no click.
+#[test]
+fn enter_world_is_disabled_for_an_empty_roster() {
+    let mut model = character_select_model(1920.0, 1080.0);
+    model.shared.insert(CharSelectState {
+        characters: Vec::new(),
+        selected_index: None,
+        selected_name: "Character Selection".into(),
+        status_text: "No characters available on this realm".into(),
+    });
+    model.sync();
+    assert_eq!(
+        button_state(&model, ENTER_WORLD_BUTTON.0),
+        Some(ButtonState::Disabled)
+    );
+    assert_eq!(action(&model, ENTER_WORLD_BUTTON.0), None);
+
+    model.shared.insert(roster(None));
+    model.sync();
+    assert_ne!(
+        button_state(&model, ENTER_WORLD_BUTTON.0),
+        Some(ButtonState::Disabled)
+    );
+    assert_eq!(
+        action(&model, ENTER_WORLD_BUTTON.0),
+        Some(CharSelectAction::EnterWorld)
+    );
+}

@@ -659,7 +659,13 @@ fn cs_character_list(
 
 // --- Action buttons ---
 
-fn enter_world_button() -> Element {
+/// `CharSelectEnterWorldButton:SetEnabled(allowedToEnterWorld ...)`:
+/// `CharacterSelect_AllowedToEnterWorld` refuses an empty roster (`GetNumCharacters() == 0`).
+fn enter_world_button(has_characters: bool) -> Element {
+    let disabled = !has_characters;
+    let onclick = has_characters
+        .then(|| CharSelectAction::EnterWorld.to_string())
+        .unwrap_or_default();
     rsx! {
         button {
             name: ENTER_WORLD_BUTTON,
@@ -667,7 +673,8 @@ fn enter_world_button() -> Element {
             height: ENTER_WORLD_HEIGHT,
             text: "Enter World",
             font_size: 18.0,
-            onclick: CharSelectAction::EnterWorld,
+            onclick,
+            disabled,
             button_atlas_up: BUTTON_ATLAS_UP,
             button_atlas_pressed: BUTTON_ATLAS_PRESSED,
             button_atlas_highlight: BUTTON_ATLAS_HIGHLIGHT,
@@ -748,8 +755,8 @@ fn delete_char_button_if_selected(has_selection: bool) -> Element {
     }
 }
 
-fn cs_action_buttons() -> Element {
-    [enter_world_button(), back_button()]
+fn cs_action_buttons(has_characters: bool) -> Element {
+    [enter_world_button(has_characters), back_button()]
         .into_iter()
         .flatten()
         .collect()
@@ -800,7 +807,7 @@ pub fn char_select_screen(ctx: &SharedContext) -> Element {
             {char_select_top_nav(&game_modes)}
             {cs_name_area(&state.selected_name, has_selection)}
             {cs_character_list(ctx, &state.characters, state.selected_index)}
-            {cs_action_buttons()}
+            {cs_action_buttons(!state.characters.is_empty())}
             {cs_status(&state.status_text)}
             {game_mode_drawer(&game_modes, mode_tab_center_offset())}
             {campsite_ui(campsite)}
