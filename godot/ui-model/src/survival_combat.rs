@@ -2,19 +2,22 @@
 //! the abilities of section 4): the survivor's abilities on its action bar
 //! (`SurvivalActionBar`, `SetSurvivalAction`), their cooldowns from the skills snapshot,
 //! its ranged weapon's ammunition (`SurvivalAmmo`) shown as the count of the abilities that
-//! fire it, its last noise (`SurvivalNoise`), and the texts of refused attacks.
+//! fire it, its last noise (`SurvivalNoise`), its aimed or channelled ability on the cast
+//! bar, and the texts of refused attacks.
 
 use std::collections::{BTreeMap, HashMap};
 
+use shared::casting::CastState;
 use shared::protocol::{
     SetSurvivalAction, SurvivalAbilityId, SurvivalAbilityInfo, SurvivalAbilityRefusal,
-    SurvivalActionBar, SurvivalAmmo, SurvivalCombatRefusal, SurvivalLoadState, SurvivalNoise,
-    SurvivalSkills,
+    SurvivalAbilityResult, SurvivalActionBar, SurvivalAmmo, SurvivalCombatRefusal,
+    SurvivalLoadState, SurvivalNoise, SurvivalSkills,
 };
 
 use crate::character_frame::{ability_detail, ability_icon, refusal_text};
 use crate::game_tooltip::GameTooltip;
 use crate::main_action_bar_component::Usability;
+use crate::survival_ability_cast::AbilityCast;
 use crate::tooltip_presentation::{
     TOOLTIP_DESCRIPTION_COLOR, TOOLTIP_WHITE, TooltipLineState, TooltipPresentation,
 };
@@ -59,6 +62,7 @@ pub struct SurvivalCombatState {
     ammo: SurvivalAmmo,
     noise: Option<SurvivalNoise>,
     cooldowns: HashMap<SurvivalAbilityId, Cooldown>,
+    cast: AbilityCast,
 }
 
 /// Abilities that fire the ranged weapon's ammunition.
@@ -82,6 +86,10 @@ impl SurvivalCombatState {
         self.noise = Some(noise);
     }
 
+    pub fn receive_ability_result(&mut self, result: &SurvivalAbilityResult) {
+        self.cast.receive(result);
+    }
+
     /// A skills snapshot restarts each ability's cooldown from what was left when it was
     /// sent.
     pub fn receive_skills(&mut self, skills: &SurvivalSkills) {
@@ -103,6 +111,7 @@ impl SurvivalCombatState {
 
     /// `dt` seconds pass.
     pub fn tick(&mut self, dt: f32) {
+        self.cast.advance(dt);
         self.cooldowns.retain(|_, cooldown| {
             cooldown.remaining = (cooldown.remaining - dt).max(0.0);
             cooldown.remaining > 0.0
@@ -125,6 +134,16 @@ impl SurvivalCombatState {
 
     pub fn noise(&self) -> Option<SurvivalNoise> {
         self.noise
+    }
+
+    /// The aimed or channelled ability in progress, for the player cast bar.
+    pub fn cast(&self) -> Option<&CastState> {
+        self.cast.cast()
+    }
+
+    /// Casts ended since the last call: `(cast ID, interrupted)`.
+    pub fn take_ended_casts(&mut self) -> Vec<(u32, bool)> {
+        self.cast.take_ended()
     }
 
     /// Place `ability` on `slot` (or clear it) at once, as the server will; the request

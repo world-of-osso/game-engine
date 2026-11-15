@@ -40,7 +40,7 @@ mod trading_post_delivery_tests;
 mod trading_post_wire_tests;
 
 use std::{
-    any::Any,
+    any::{Any, TypeId},
     net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{
         Arc,
@@ -133,6 +133,8 @@ pub enum Event {
 #[derive(Default)]
 pub struct BridgeConfig {
     relays: Vec<fn(&mut App, Sender<Event>)>,
+    /// The types `receive` relays, for `receives`.
+    received: Vec<TypeId>,
 }
 
 impl BridgeConfig {
@@ -142,7 +144,13 @@ impl BridgeConfig {
 
     pub fn receive<M: network::Message>(mut self) -> Self {
         self.relays.push(install_relay::<M>);
+        self.received.push(TypeId::of::<M>());
         self
+    }
+
+    /// Whether `receive::<M>()` subscribed `M`.
+    pub fn receives<M: network::Message>(&self) -> bool {
+        self.received.contains(&TypeId::of::<M>())
     }
 
     /// Preserve history replacement and live-message order on ChatChannel.
@@ -232,6 +240,11 @@ pub struct NetworkBridge {
 impl NetworkBridge {
     /// Account/roster flow. Use `BridgeConfig` to subscribe to additional protocol types.
     pub fn connect(server_addr: SocketAddr, client_id: u64) -> Result<Self, String> {
+        Self::account_config().connect(server_addr, client_id)
+    }
+
+    /// The types the account/roster flow subscribes to.
+    pub fn account_config() -> BridgeConfig {
         BridgeConfig::new()
             .receive::<LoginResponse>()
             .receive::<RegisterResponse>()
@@ -249,6 +262,11 @@ impl NetworkBridge {
             // Survival skills and ability outcomes of the survivor in its world.
             .receive::<protocol::SurvivalSkills>()
             .receive::<protocol::SurvivalAbilityResult>()
+            // Survival combat: the survivor's action bar, ammunition, noise, held attacks.
+            .receive::<protocol::SurvivalActionBar>()
+            .receive::<protocol::SurvivalAmmo>()
+            .receive::<protocol::SurvivalNoise>()
+            .receive::<protocol::SurvivalCombatError>()
             // Survival condition (needs HUD) and group members' ring values.
             .receive::<protocol::SurvivalStatus>()
             .receive::<protocol::SurvivalPartyNeeds>()
@@ -420,7 +438,6 @@ impl NetworkBridge {
             .receive_group()
             // The owner's pet action bar and its removal.
             .receive_pet_bar()
-            .connect(server_addr, client_id)
     }
 
     fn start(

@@ -64,6 +64,15 @@ mod tests {
     }
 
     #[test]
+    fn the_account_connection_subscribes_to_every_combat_message() {
+        let config = game_engine_network::NetworkBridge::account_config();
+        assert!(config.receives::<SurvivalActionBar>());
+        assert!(config.receives::<SurvivalAmmo>());
+        assert!(config.receives::<SurvivalNoise>());
+        assert!(config.receives::<SurvivalCombatError>());
+    }
+
+    #[test]
     fn combat_messages_reach_the_survivors_state_and_held_attacks_the_host() {
         let mut account = Account::new(PathBuf::from("/unused-survival-combat-data"));
         let bar = SurvivalActionBar {
