@@ -3275,6 +3275,9 @@ impl GameClient {
                 self.project_replication()?;
             }
             AccountEvent::RosterChanged => self.sync_character_select_state()?,
+            // Game mode select adapter (`account.session.game_modes`): the drawer takes the
+            // listed modes and the outcome of a switch; RosterChanged follows each list.
+            AccountEvent::GameModesChanged | AccountEvent::GameModeCharacters { .. } => {}
             AccountEvent::CharacterCreated { success, error } => {
                 self.receive_creation_result(success, error)?
             }

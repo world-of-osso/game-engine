@@ -1,12 +1,14 @@
 //! Headless account and character-session decisions. The host owns transport, token I/O,
 //! screen projection, network resets, and world/reconnect completion.
 
+pub mod game_modes;
 pub mod logout;
 
+pub use game_modes::GameModes;
 use shared::protocol::{
     CharacterListEntry, CharacterListUpdate, CreateCharacterResponse, DeleteCharacterResponse,
-    EnterWorldResponse, ForcedDisconnect, LoginRequest, LoginResponse, RegisterRequest,
-    RegisterResponse, SelectCharacter, TransferAborted,
+    EnterWorldResponse, ForcedDisconnect, GAME_MODE_STANDARD, LoginRequest, LoginResponse,
+    RegisterRequest, RegisterResponse, SelectCharacter, SelectGameMode, TransferAborted,
 };
 use std::path::{Path, PathBuf};
 
@@ -88,6 +90,10 @@ pub enum SessionEffect {
     Transition(SessionScreen),
     /// `feedback` changed; the host shows it even when the screen stays the same.
     ShowFeedback,
+    /// Ask the server for its game modes (`GameModeListRequest`).
+    RequestGameModes,
+    /// Switch character select to a game mode (`AutoConnectToGameModeRealm`).
+    SelectGameMode(SelectGameMode),
 }
 
 /// Successful creation emits a UI result even if the server omitted the character entry.
@@ -130,8 +136,11 @@ pub struct Session {
     pub screen: SessionScreen,
     pub reconnect_phase: ReconnectPhase,
     pub terrain_refresh_seen: bool,
+    pub game_modes: GameModes,
     reconnect_auto_enter_world: bool,
     reconnect_preselected_name: Option<String>,
+    /// The non-standard game mode whose character list the reconnecting character is in.
+    reconnect_game_mode: Option<u32>,
     pending_forced_disconnect: Option<ForcedDisconnect>,
     pending_world_port: PendingWorldPort,
 }
@@ -176,6 +185,7 @@ impl Session {
         self.terrain_refresh_seen = false;
         self.reconnect_auto_enter_world = false;
         self.reconnect_preselected_name = None;
+        self.reconnect_game_mode = None;
     }
 
     pub fn pending_world_port(&self) -> PendingWorldPort {
@@ -248,14 +258,32 @@ impl Session {
         self.token = Some(response.token.clone());
         self.feedback = None;
         self.characters = response.characters;
+        self.game_modes.reset_to_standard();
         let reconnecting = self.reconnect_phase != ReconnectPhase::Inactive;
+        if reconnecting
+            && self.reconnect_auto_enter_world
+            && let Some(mode_id) = self.reconnect_game_mode
+        {
+            // The character is in another mode's list: switch to it, then select it there.
+            self.game_modes.pending = Some(mode_id);
+            self.screen = SessionScreen::Loading;
+            return vec![
+                SessionEffect::PersistToken(response.token),
+                SessionEffect::RequestGameModes,
+                SessionEffect::SelectGameMode(SelectGameMode { mode_id }),
+                SessionEffect::Transition(self.screen),
+            ];
+        }
         let name = if reconnecting {
             self.reconnect_preselected_name.as_deref()
         } else {
             options.preselected_name
         };
         self.selected_index = resolve_selected_index(&self.characters, name);
-        let mut effects = vec![SessionEffect::PersistToken(response.token)];
+        let mut effects = vec![
+            SessionEffect::PersistToken(response.token),
+            SessionEffect::RequestGameModes,
+        ];
         let auto_enter = if reconnecting {
             self.reconnect_auto_enter_world
         } else {
@@ -315,9 +343,11 @@ impl Session {
         self.token = Some(response.token.clone());
         self.feedback = None;
         self.characters.clear();
+        self.game_modes.reset_to_standard();
         self.screen = SessionScreen::CharacterSelect;
         vec![
             SessionEffect::PersistToken(response.token),
+            SessionEffect::RequestGameModes,
             SessionEffect::Transition(self.screen),
         ]
     }
@@ -489,6 +519,8 @@ impl Session {
         self.reconnect_preselected_name = auto_enter_world
             .then(|| self.selected_character_name.clone())
             .flatten();
+        self.reconnect_game_mode =
+            (self.game_modes.current != GAME_MODE_STANDARD).then_some(self.game_modes.current);
         self.feedback = auto_enter_world.then(|| CONNECTION_LOST.to_owned());
     }
 }
