@@ -827,3 +827,33 @@ fn a_connect_failure_during_world_reconnect_keeps_reconnecting() {
         Some("You have been disconnected from the server.")
     );
 }
+
+/// Retail `CharacterSelect.selectGuid`: character select returns with the created
+/// character selected, also when it is the first of an empty roster.
+#[test]
+fn a_created_character_is_selected() {
+    let mut session = Session::default();
+    session.receive_login(success(Vec::new()), SessionOptions::default());
+    assert!(session.select_character().is_none());
+    session.receive_character_created(CreateCharacterResponse {
+        success: true,
+        character: Some(character(9, "Borin")),
+        error: None,
+    });
+    assert_eq!(session.select_character().unwrap().character_id, 9);
+
+    session.selected_index = Some(0);
+    session.receive_character_created(CreateCharacterResponse {
+        success: true,
+        character: Some(character(10, "Cael")),
+        error: None,
+    });
+    assert_eq!(session.select_character().unwrap().character_id, 10);
+
+    session.receive_character_created(CreateCharacterResponse {
+        success: false,
+        character: None,
+        error: Some("Name taken".into()),
+    });
+    assert_eq!(session.select_character().unwrap().character_id, 10);
+}

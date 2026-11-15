@@ -33,6 +33,7 @@ uniform int blend_mode = 0;
 
 #include "res://shaders/scene_light.gdshaderinc"
 #include "res://shaders/retail_fog.gdshaderinc"
+#include "res://shaders/survival_snow.gdshaderinc"
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -300,6 +301,10 @@ void fragment() {
 	emission_authored = linear_to_gamma(emissive);
 	vec3 mocv = has_mocv ? COLOR.rgb * 2.0 : vec3(0.0);
 	exterior_weight = exterior_lit ? 1.0 : (has_mocv ? COLOR.a : 0.0);
+	// Snow settles outside only: on exterior groups and the outdoor-lit parts of others.
+	if (survival_snow_cover > 0.0 && scene_light && !unlit && blend_mode <= 1) {
+		diffuse_authored = survival_snowy(diffuse_authored, survival_snow_weight(world_normal, world_position) * exterior_weight);
+	}
 	float exterior_dot = clamp(dot(world_normal, -normalize(light_sun_direction())), 0.0, 1.0);
 	// Retail's fixed interior sun only weights the ambients; it adds no direct light.
 	vec3 interior_sun = normalize(vec3(-0.30822, -0.9, 0.30822));

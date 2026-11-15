@@ -1365,5 +1365,117 @@ fn preset_meter_menus_open_below_header_and_stay_on_screen() {
     }
 }
 
+/// A survivor's needs HUD as a survival world shows it.
+fn survival_needs() -> RegistryModel {
+    use game_engine_ui_model::survival_needs_hud::SurvivalNeedsHud;
+    use game_engine_ui_survival::needs_hud_component::survival_needs_hud_screen;
+    let status = shared::protocol::SurvivalStatus {
+        hunger: 32.0,
+        thirst: 68.0,
+        body_temperature_c: 36.6,
+        heart_rate_bpm: 92.0,
+        ..Default::default()
+    };
+    model(
+        SurvivalNeedsHud {
+            status: Some(status),
+            comforts: Vec::new(),
+        },
+        survival_needs_hud_screen,
+    )
+}
+
+/// Lead decision 2026-11-15 (Gnomnom reference): the needs HUD sits bottom-centred just
+/// above the action bars in both presets, its rings clear of the bars and the cast bar
+/// and below the screen centre.
+#[test]
+fn survival_needs_hud_sits_bottom_centre_above_the_action_bars() {
+    use game_engine_ui_model::survival_needs_hud::NeedRing;
+    use game_engine_ui_survival::needs_hud_component::{SURVIVAL_NEEDS_FRAME, ring_frame};
+    let mut hud = hud();
+    hud.push(survival_needs());
+    for (skin, top_bar, needs_y) in [
+        // 4 above action bar 3's top, 138.846 above the bottom (Forever's 1.06-scaled
+        // 9/9/10 stack).
+        (ActiveSkin::Forever, "MultiBarBottomRight", 475.154),
+        // 4 above the third bottom row (45 + 3 × 47 − 2), above the cast bar at 152.
+        (ActiveSkin::Modern, MAIN_ACTION_BAR.0, 430.0),
+    ] {
+        sync(&mut hud, skin);
+        let needs = rect(&hud, SURVIVAL_NEEDS_FRAME);
+        assert!(
+            (needs.x + needs.width / 2.0 - 683.0).abs() < 0.001,
+            "{skin:?}: {needs:?} not centred"
+        );
+        assert!((needs.y - needs_y).abs() < 0.001, "{skin:?}: {needs:?}");
+        let bar = rect(&hud, top_bar);
+        assert!(needs.y + needs.height <= bar.y - 4.0 + 0.001, "{skin:?}");
+        let cast = rect(&hud, "PlayerCastingBarFrame");
+        for ring in NeedRing::ALL {
+            let ring = rect(&hud, &ring_frame(ring));
+            assert!(ring.y > 384.0, "{skin:?}: {ring:?} over the screen centre");
+            assert!(
+                !intersects(&ring, &cast),
+                "{skin:?}: {ring:?} under {cast:?}"
+            );
+            for name in [
+                MAIN_ACTION_BAR.0,
+                "MultiBarBottomLeft",
+                "MultiBarBottomRight",
+            ] {
+                if let Some(bar) = visible_rect(&hud, name) {
+                    assert!(!intersects(&ring, &bar), "{skin:?}: {ring:?} over {name}");
+                }
+            }
+        }
+    }
+}
+
+/// The real needs HUD gets a "Survival Needs" mover over its frame, and a saved placement
+/// moves the frame and its rings together, as every HUD Edit Mode root does.
+#[test]
+fn survival_needs_hud_moves_in_hud_edit_mode() {
+    use game_engine_ui_model::hud_edit::{Placements, save_top_left};
+    use game_engine_ui_model::hud_edit_elements::element_by_key;
+    use game_engine_ui_survival::needs_hud_component::SURVIVAL_NEEDS_FRAME;
+    let mut canvas = [survival_needs()];
+    sync(&mut canvas, ActiveSkin::Forever);
+    let registry = &mut canvas[0].registry;
+    let authored = compute_layout_with_intrinsics(registry, &HashMap::new()).unwrap();
+    for (id, rect) in &authored {
+        registry.get_mut(*id).unwrap().layout_rect = Some(rect.clone());
+    }
+    let frame = registry.get_by_name(SURVIVAL_NEEDS_FRAME).unwrap();
+    let ring = registry.get_by_name("SurvivalNeedsThirst").unwrap();
+    let at = &authored[&frame];
+    let boxes = super::hud_edit_layout::collect_selection_boxes(registry, None);
+    let mover = boxes
+        .iter()
+        .find(|entry| entry.key == "survival_needs")
+        .expect("a Survival Needs mover");
+    assert_eq!(mover.label, "Survival Needs");
+    assert_eq!(mover.rect, [at.x, at.y, at.width, at.height]);
+
+    let element = element_by_key("survival_needs").unwrap();
+    let mut placements = Placements::new();
+    placements.insert(
+        element.key.into(),
+        save_top_left(
+            element.default_anchor,
+            [40.0, 300.0],
+            [at.width, at.height],
+            [1366.0, 768.0],
+        ),
+    );
+    let mut moved = authored.clone();
+    super::hud_edit_layout::apply_placements(registry, &mut moved, &placements);
+    assert_eq!([moved[&frame].x, moved[&frame].y], [40.0, 300.0]);
+    let (dx, dy) = (40.0 - at.x, 300.0 - at.y);
+    assert_eq!(
+        [moved[&ring].x, moved[&ring].y],
+        [authored[&ring].x + dx, authored[&ring].y + dy]
+    );
+}
+
 #[path = "hud_layout_settings_tests.rs"]
 mod settings;

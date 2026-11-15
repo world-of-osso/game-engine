@@ -8,6 +8,7 @@ uniform sampler2D detail_texture : source_color, filter_linear_mipmap_anisotropi
 // groundEffectDist: opacity ramps from 1 at 85% of it to 0 at it.
 uniform float detail_distance = 140.0;
 #include "res://shaders/retail_fog.gdshaderinc"
+#include "res://shaders/survival_snow.gdshaderinc"
 
 varying vec3 detail_world_position;
 varying vec4 detail_color;
@@ -29,6 +30,8 @@ void vertex() {
 	detail_world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float depth = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 	detail_visibility = clamp((detail_distance - depth) / (detail_distance * 0.15), 0.0, 1.0);
+	// Lying snow buries most of the grass (chosen here, TUNABLE).
+	detail_visibility *= 1.0 - 0.85 * survival_snow_cover;
 	// The terrain face normal, unrotated with the model: the whole card lights alike.
 	vec3 normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float diffuse = clamp(dot(normal, -normalize(light_sun_direction())), 0.0, 1.0);

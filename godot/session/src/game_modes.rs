@@ -6,7 +6,7 @@
 use shared::protocol::{
     GAME_MODE_STANDARD, GAME_MODE_SURVIVAL, GameModeCharacterList, GameModeList, GameModeRecord,
     SelectGameMode, SurvivalCharacterInfo, SurvivalCreateCharacterResponse, SurvivalRoster,
-    SurvivalSession,
+    SurvivalSession, SurvivalSkills,
 };
 
 use crate::{
@@ -26,6 +26,8 @@ pub struct GameModes {
     pub survivors: Vec<SurvivalCharacterInfo>,
     /// The survival world the player entered (`SurvivalSession`).
     pub session: Option<SurvivalSession>,
+    /// The survivor's skills, abilities and recipes in its world (`SurvivalSkills`).
+    pub skills: Option<SurvivalSkills>,
 }
 
 impl Default for GameModes {
@@ -36,6 +38,7 @@ impl Default for GameModes {
             pending: None,
             survivors: Vec::new(),
             session: None,
+            skills: None,
         }
     }
 }
@@ -62,6 +65,7 @@ impl GameModes {
         self.pending = None;
         self.survivors.clear();
         self.session = None;
+        self.skills = None;
     }
 }
 
@@ -142,7 +146,10 @@ impl Session {
         response: SurvivalCreateCharacterResponse,
     ) -> CharacterCreationResult {
         if response.success && self.game_modes.current == GAME_MODE_SURVIVAL {
-            self.characters.extend(response.character);
+            if let Some(character) = response.character {
+                self.characters.push(character);
+                self.select_created(self.characters.len() - 1);
+            }
             self.game_modes.survivors.extend(response.survival);
         }
         CharacterCreationResult {
@@ -153,5 +160,16 @@ impl Session {
 
     pub fn receive_survival_session(&mut self, session: SurvivalSession) {
         self.game_modes.session = Some(session);
+    }
+
+    /// The latest skills snapshot of the survivor in the world.
+    pub fn receive_survival_skills(&mut self, skills: SurvivalSkills) {
+        self.game_modes.skills = Some(skills);
+    }
+
+    /// Entering the world with another character: its skills come with it, a standard
+    /// character has none.
+    pub fn begin_enter_world(&mut self) {
+        self.game_modes.skills = None;
     }
 }

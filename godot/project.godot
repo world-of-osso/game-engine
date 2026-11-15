@@ -67,6 +67,10 @@ liquid_animation_time_ms={
 "type": "float",
 "value": 0.0
 }
+survival_snow_cover={
+"type": "float",
+"value": 0.0
+}
 fog_color={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

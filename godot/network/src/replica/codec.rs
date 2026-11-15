@@ -111,6 +111,7 @@ fn shared_codecs() -> Vec<Codec> {
         Codec::of::<UnitIsPet>(),
         Codec::of::<shared::components::DynamicObjectInfo>(),
         Codec::of::<shared::AreaTriggerVisual>(),
+        Codec::of::<shared::protocol::SurvivalLight>(),
     ]
 }
 

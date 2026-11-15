@@ -3,7 +3,7 @@ use game_engine_ui_model::char_create_component::{
     BACK_BUTTON, BACKGROUND_TITLE, CREATE_BUTTON, CREATE_NAME_INPUT, CharCreateAction,
     CharCreateMode, CharCreateUiState, CustomizationCategoryUi, CustomizationChoiceUi,
     CustomizationOptionUi, NEXT_BUTTON, SurvivalBackground, SurvivalCreateUi, background_at,
-    background_card_name, background_index,
+    background_card_name, background_description, background_index,
 };
 use ui_toolkit::frame::{Dimension, WidgetData};
 use ui_toolkit::layout_values::Val;
@@ -227,9 +227,9 @@ fn survival_creation_replaces_the_class_grid_with_labelled_background_cards() {
             label_text(&model, &format!("{card}Name")),
             background.name()
         );
-        assert!(
-            label_text(&model, &format!("{card}Description")).starts_with("Placeholder: "),
-            "{card} description is labelled a placeholder"
+        assert_eq!(
+            label_text(&model, &format!("{card}Description")),
+            background_description(background)
         );
         assert_eq!(
             action(&model, &card),

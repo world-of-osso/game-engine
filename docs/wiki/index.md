@@ -465,6 +465,7 @@ The Bevy client was retired on 2026-10-02 ([log](log.md#2026-10-02--bevy-client-
 
 ## Systems
 
+- [Survival environment](systems/survival-environment.md) — survival world clock replaces the realm time (lit once a real second of it), night ×0.35 on scene light/fog/dome/water, Storm LightParams mix by weather, camera-following rain/snow particles, lightning, replicated light sources as M2-convention omni/spot lights, footprints in snow as alpha-blended FootprintTextures prints, left/right per step; snow cover on terrain, WMO exteriors and world M2s; live night/rain/torch/snow proof 2026-11-15.
 - [Rebuild guard](systems/rebuild-guard.md) — per-category counters of sky, environment, material, shader, mesh, theme and UI rebuilds with first call sites; steady-frame invariant test with a cited allowlist.
 - [Healer ground rings](systems/healer-ground-rings.md) — client-only party health
   arcs draped on the visible surface, DB2-derived dispel ring, off-screen chevrons and

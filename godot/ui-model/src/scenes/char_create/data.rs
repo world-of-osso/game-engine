@@ -440,6 +440,19 @@ pub fn race_can_be_class(race_id: u8, class_id: u8) -> bool {
     race_by_id(race_id).is_some_and(|r| r.available_classes.contains(&class_id))
 }
 
+/// Classes a survival character can be stored with, in preference order: game-server
+/// `server-survival` `CARRIER_CLASSES` (Warrior, Rogue, Hunter).
+const SURVIVAL_CARRIER_CLASSES: [u8; 3] = [1, 4, 3];
+
+/// The engine class the server stores a survival character of `race` with
+/// (`server_survival::characters::carrier_class`). Its customization choices are
+/// stored per class, so creation must offer and index them for this class.
+pub fn survival_carrier_class(race_id: u8) -> Option<u8> {
+    SURVIVAL_CARRIER_CLASSES
+        .into_iter()
+        .find(|&class| race_can_be_class(race_id, class))
+}
+
 /// First available class for a race, or Warrior(1) as fallback.
 pub fn first_available_class(race_id: u8) -> u8 {
     race_by_id(race_id)

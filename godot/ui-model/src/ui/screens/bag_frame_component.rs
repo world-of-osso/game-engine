@@ -70,6 +70,22 @@ const COINBOX_CAP: f32 = 8.0;
 /// The backpack's grid hangs from the money frame's TOPRIGHT (0, 4)
 /// (`ContainerFrameBackpackMixin:GetInitialItemAnchor`, ContainerFrame.lua:2513-2515).
 const BACKPACK_GRID_GAP: f32 = 4.0;
+/// `BackpackTokenFrame` (`BackpackTokenFrameTemplate` 17 high, Blizzard_TokenUI.xml:269-290)
+/// at BOTTOMLEFT (8, 8) / BOTTOMRIGHT (-8, 8); the money frame then sits 3 above it
+/// (`UpdateCurrencyFrames`, ContainerFrame.lua:2484-2497) and the window grows by the
+/// tracker's height (`CalculateExtraHeight`, :2478-2481).
+pub const TOKEN_FRAME: &str = "BackpackTokenFrame";
+const TOKEN_FRAME_H: f32 = 17.0;
+const TOKEN_MONEY_GAP: f32 = 3.0;
+/// `BackpackTokenTemplate` 50×12 (Blizzard_TokenUI.xml:243-267), the first at the
+/// tracker's RIGHT (-17, -1) (`GetInitialTokenAnchor`, Blizzard_TokenUI.lua:681-683).
+const TOKEN_SIZE: (f32, f32) = (50.0, 12.0);
+const TOKEN_RIGHT: f32 = 17.0;
+/// The token's 12×12 `Icon` at its RIGHT (4, 1); the `Count` (`GameFontHighlightSmall`,
+/// 10 high, right-justified) runs from its TOPLEFT to the icon's LEFT.
+const TOKEN_ICON: f32 = 12.0;
+const TOKEN_ICON_RIGHT: f32 = 4.0;
+const TOKEN_COUNT_H: f32 = 10.0;
 
 /// `bag_close:<bag>` on a container's close button (`CloseBag`, ContainerFrame.lua:739-741).
 pub const ACTION_BAG_CLOSE_PREFIX: &str = "bag_close:";
@@ -121,18 +137,22 @@ pub struct BagFrameState {
     /// The player's copper, shown by the backpack's `MoneyFrame` (`MoneyFrame_SetType(self,
     /// "PLAYER")`, ContainerFrame.xml:190-213).
     pub money: u64,
+    /// A survivor's carried weight, watched in the backpack's token tracker like a currency
+    /// (survival "Carry weight"); `None` for standard characters.
+    pub load: Option<crate::survival_items::BackpackLoad>,
 }
 
 impl BagFrameState {
     /// `ContainerFrameMixin:CalculateWidth`/`CalculateHeight` (ContainerFrame.lua:838-847);
-    /// the backpack adds its search box and money rows (:2517-2523).
-    pub fn bag_dimensions(bag_index: usize, slot_count: usize) -> (f32, f32) {
+    /// the backpack adds its search box and money rows (:2517-2523) and a shown token
+    /// tracker (`tracker`).
+    pub fn bag_dimensions(bag_index: usize, slot_count: usize, tracker: bool) -> (f32, f32) {
         let rows = slot_count.div_ceil(GRID_COLS);
         let grid = rows as f32 * SLOT_SIZE + rows.saturating_sub(1) as f32 * SLOT_GAP;
-        let backpack = if bag_index == 0 {
-            SEARCH_ATTIC + MONEY_H
-        } else {
-            0.0
+        let backpack = match (bag_index, tracker) {
+            (0, true) => SEARCH_ATTIC + MONEY_H + TOKEN_FRAME_H,
+            (0, false) => SEARCH_ATTIC + MONEY_H,
+            _ => 0.0,
         };
         (
             CONTAINER_WIDTH,
@@ -164,7 +184,7 @@ pub fn parse_bag_close_action(action: &str) -> Option<usize> {
 }
 
 fn bag_container(bag: &BagContainerState, state: &BagFrameState) -> Element {
-    let size = BagFrameState::bag_dimensions(bag.bag_index, bag.slots.len());
+    let size = BagFrameState::bag_dimensions(bag.bag_index, bag.slots.len(), state.load.is_some());
     let hide = !bag.visible;
     let prefix = format!("ContainerFrame{}", bag.bag_index);
     let close = format!("{ACTION_BAG_CLOSE_PREFIX}{}", bag.bag_index);
@@ -179,9 +199,15 @@ fn bag_container(bag: &BagContainerState, state: &BagFrameState) -> Element {
         children.extend(portrait(&prefix, fdid));
     }
     let backpack = bag.bag_index == 0;
+    // The money frame's bottom inset: above the token tracker when it shows.
+    let mut money_inset = MONEY_INSET;
     if backpack {
         children.extend(search_box(&state.search));
-        children.extend(money_frame(&prefix, state.money, size));
+        if let Some(load) = &state.load {
+            children.extend(token_frame(load, size));
+            money_inset += TOKEN_FRAME_H + TOKEN_MONEY_GAP;
+        }
+        children.extend(money_frame(&prefix, state.money, size, money_inset));
     }
     // `UpdateSearchResults` / `SetMatchesSearch(not isFiltered)` (ContainerFrame.lua:527-533).
     let filtered: Vec<bool> = bag
@@ -190,7 +216,7 @@ fn bag_container(bag: &BagContainerState, state: &BagFrameState) -> Element {
         .map(|slot| slot.icon_fdid != 0 && !matches_search(&slot.name, &state.search))
         .collect();
     let grid_bottom = if backpack {
-        MONEY_INSET + MONEY_H + BACKPACK_GRID_GAP
+        money_inset + MONEY_H + BACKPACK_GRID_GAP
     } else {
         FIRST_BUTTON_OFFSET_Y
     };
@@ -329,10 +355,15 @@ fn search_box(search: &str) -> Element {
 /// `<prefix>MoneyFrame` (`ContainerMoneyFrameTemplate`, ContainerFrame.xml:190-213, 275):
 /// the coin box border across the frame and the player's gold, silver and copper
 /// right-aligned 13 in from its right edge.
-fn money_frame(prefix: &str, copper: u64, (width, height): (f32, f32)) -> Element {
+fn money_frame(
+    prefix: &str,
+    copper: u64,
+    (width, height): (f32, f32),
+    bottom_inset: f32,
+) -> Element {
     let name = format!("{prefix}MoneyFrame");
     let (left, right) = (MONEY_INSET, width - MONEY_INSET);
-    let top = height - MONEY_INSET - MONEY_H;
+    let top = height - bottom_inset - MONEY_H;
     let border_y = top + (MONEY_H - COINBOX_H) / 2.0;
     let mut children = named_atlas_texture(
         format!("{name}BorderLeft"),
@@ -363,6 +394,91 @@ fn money_frame(prefix: &str, copper: u64, (width, height): (f32, f32)) -> Elemen
         false,
     ));
     children
+}
+
+/// `BackpackTokenFrame`: the `common-currencybox` border across the backpack's bottom and
+/// one watched token, the survivor's load, with its count left of its icon. The token
+/// shows its tooltip at `ANCHOR_RIGHT` (`BackpackTokenMixin:OnEnter`,
+/// Blizzard_TokenUI.lua:706-712).
+fn token_frame(load: &crate::survival_items::BackpackLoad, (width, height): (f32, f32)) -> Element {
+    let (left, right) = (MONEY_INSET, width - MONEY_INSET);
+    let top = height - MONEY_INSET - TOKEN_FRAME_H;
+    let mut children = named_atlas_texture(
+        format!("{TOKEN_FRAME}BorderLeft"),
+        "common-currencybox-left",
+        (left, top, COINBOX_CAP, TOKEN_FRAME_H),
+    );
+    children.extend(named_atlas_texture(
+        format!("{TOKEN_FRAME}BorderMiddle"),
+        "_common-currencybox-center",
+        (
+            left + COINBOX_CAP,
+            top,
+            right - left - 2.0 * COINBOX_CAP,
+            TOKEN_FRAME_H,
+        ),
+    ));
+    children.extend(named_atlas_texture(
+        format!("{TOKEN_FRAME}BorderRight"),
+        "common-currencybox-right",
+        (right - COINBOX_CAP, top, COINBOX_CAP, TOKEN_FRAME_H),
+    ));
+    let (token_w, token_h) = TOKEN_SIZE;
+    let token_x = right - TOKEN_RIGHT - token_w;
+    let token_y = top + (TOKEN_FRAME_H - token_h) / 2.0 + 1.0;
+    let icon_x = token_w + TOKEN_ICON_RIGHT - TOKEN_ICON;
+    let icon_y = (token_h - TOKEN_ICON) / 2.0 - 1.0;
+    let name = format!("{TOKEN_FRAME}Token1");
+    let color = rgba(load.color);
+    let font_size = game_font_highlight_small_size();
+    children.extend(rsx! {
+        r#frame {
+            name: {DynName(name.clone())},
+            width: token_w,
+            height: token_h,
+            mouse_enabled: true,
+            tooltip_provider: "survival_load",
+            tooltip_anchor: "ANCHOR_RIGHT",
+            pos_type: "absolute",
+            left: token_x,
+            top: token_y,
+            texture {
+                name: {DynName(format!("{name}Icon"))},
+                width: TOKEN_ICON,
+                height: TOKEN_ICON,
+                texture_fdid: {load.icon_fdid},
+                pos_type: "absolute",
+                left: icon_x,
+                top: icon_y,
+            }
+            fontstring {
+                name: {DynName(format!("{name}Count"))},
+                width: icon_x,
+                height: TOKEN_COUNT_H,
+                text: {load.text.as_str()},
+                font: ui_toolkit::widgets::font_string::GameFont::FrizQuadrata,
+                font_size: font_size,
+                font_color: {color.as_str()},
+                justify_h: "RIGHT",
+                pos_type: "absolute",
+                left: 0.0,
+                top: 0.0,
+            }
+        }
+    });
+    children
+}
+
+/// `GameFontHighlightSmall`: 10 in Retail's Fonts.xml, 12 in Forever's (Fonts.xml:277).
+fn game_font_highlight_small_size() -> f32 {
+    match ui_toolkit::atlas::thread_skin() {
+        ui_toolkit::atlas::ActiveSkin::Modern => 10.0,
+        ui_toolkit::atlas::ActiveSkin::Forever => 12.0,
+    }
+}
+
+fn rgba([r, g, b, a]: [f32; 4]) -> String {
+    format!("{r},{g},{b},{a}")
 }
 
 /// `AnchorUtil.GridLayout` `BottomRightToTopLeft` over the items in reverse slot order

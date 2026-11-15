@@ -198,6 +198,8 @@ pub struct Account {
     pub threat_updates: Vec<shared::protocol::ThreatUpdate>,
     /// The newest `PlayerXpUpdate`: XP into the level and the level's requirement.
     pub xp: Option<shared::protocol::PlayerXpUpdate>,
+    /// Survival item stats and the survivor's load (`SurvivalChannel`).
+    pub survival_items: game_engine_ui_model::survival_items::SurvivalItemsState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
     pub group: GroupState,
     /// The pet action bar of the last `PetSpells`; `None` without a pet (`PetClearSpells`).
@@ -238,6 +240,12 @@ pub enum AccountEvent {
     Calendar(shared::protocol::CalendarStateUpdate),
     /// The realm's game time (`SMSG_LOGIN_SET_TIME_SPEED`).
     GameTime(shared::protocol::LoginSetTimeSpeed),
+    /// A survival world's own clock and weather, instead of the realm's game time.
+    SurvivalClock(shared::protocol::SurvivalClock),
+    /// The survivor's carried lights, and why a light request was refused.
+    SurvivalLights(shared::protocol::SurvivalLightStatus),
+    /// Footprints in snow around the survivor.
+    SurvivalFootprints(shared::protocol::SurvivalFootprints),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -250,6 +258,10 @@ pub enum AccountEvent {
     RosterChanged,
     /// The server listed its game modes (`session.game_modes.modes`).
     GameModesChanged,
+    /// The survivor's skills snapshot changed (`session.game_modes.skills`).
+    SurvivalSkillsChanged,
+    /// The server's answer to a survivor ability, or the end of its cast.
+    SurvivalAbility(shared::protocol::SurvivalAbilityResult),
     /// The server answered a game mode switch: on success the roster is now `mode_id`'s
     /// character list; on failure the roster and current mode stay and `error` says why.
     GameModeCharacters {
@@ -258,6 +270,10 @@ pub enum AccountEvent {
     },
     /// A server breath, fatigue or feign-death bar change.
     MirrorTimer(crate::mirror_timers::MirrorTimerMessage),
+    /// The survivor's condition for the needs HUD.
+    SurvivalStatus(Box<shared::protocol::SurvivalStatus>),
+    /// The survivor's group-mates' ring values.
+    SurvivalPartyNeeds(shared::protocol::SurvivalPartyNeeds),
     /// Server answer to the pending character-creation request.
     CharacterCreated {
         success: bool,
@@ -461,6 +477,7 @@ impl Account {
             damage_meter: None,
             threat_updates: Vec::new(),
             xp: None,
+            survival_items: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
             controlled_unit: None,
@@ -616,10 +633,11 @@ impl Account {
         Ok(())
     }
 
-    pub fn send_enter_world(&self) -> Result<(), SessionError> {
+    pub fn send_enter_world(&mut self) -> Result<(), SessionError> {
         let Some(request) = self.session.select_character() else {
             return Ok(());
         };
+        self.session.begin_enter_world();
         self.bridge()?
             .send::<_, AuthChannel>(request)
             .map_err(SessionError)
@@ -638,6 +656,49 @@ impl Account {
     ) -> Result<(), SessionError> {
         self.bridge()?
             .send::<_, SurvivalChannel>(request)
+            .map_err(SessionError)
+    }
+
+    /// Fill a carried waterskin at open water (`FillWaterskin`).
+    pub fn send_fill_waterskin(&self, item_guid: u64) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::FillWaterskin { item_guid })
+            .map_err(SessionError)
+    }
+
+    /// Whether the player plays a survival character: it was chosen from the survival
+    /// mode's character list.
+    pub fn is_survivor(&self) -> bool {
+        self.session.game_modes.current == shared::protocol::GAME_MODE_SURVIVAL
+    }
+
+    /// Ask the server for the survival stats of the survivor's items not asked for yet.
+    pub fn request_survival_items(
+        &mut self,
+        item_ids: impl IntoIterator<Item = u32>,
+    ) -> Result<(), SessionError> {
+        if !self.is_survivor() {
+            return Ok(());
+        }
+        let bridge = self
+            .bridge
+            .as_ref()
+            .ok_or_else(|| SessionError("No active account connection".into()))?;
+        for request in self.survival_items.requests_for(item_ids) {
+            bridge
+                .send::<_, SurvivalChannel>(request)
+                .map_err(SessionError)?;
+        }
+        Ok(())
+    }
+
+    /// Lights a carried survival light (`Some`) or puts it out (`SurvivalLightRequest`).
+    pub fn send_survival_light(
+        &self,
+        kind: Option<shared::protocol::SurvivalLightKind>,
+    ) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalLightRequest { kind })
             .map_err(SessionError)
     }
 
@@ -1926,6 +1987,14 @@ impl Account {
         if Self::is_mirror_timer_message(&message) {
             return Self::dispatch_mirror_timer_message(message, output);
         }
+        if message.is::<shared::protocol::SurvivalStatus>() {
+            output.push(AccountEvent::SurvivalStatus(Box::new(decode(message)?)));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalPartyNeeds>() {
+            output.push(AccountEvent::SurvivalPartyNeeds(decode(message)?));
+            return Ok(());
+        }
         if message.is::<MailboxContents>() {
             output.push(AccountEvent::Mail(MailMessage::Contents(decode(message)?)));
             return Ok(());
@@ -2104,6 +2173,18 @@ impl Account {
             output.push(AccountEvent::GameTime(decode(message)?));
             return Ok(());
         }
+        if message.is::<shared::protocol::SurvivalClock>() {
+            output.push(AccountEvent::SurvivalClock(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalLightStatus>() {
+            output.push(AccountEvent::SurvivalLights(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalFootprints>() {
+            output.push(AccountEvent::SurvivalFootprints(decode(message)?));
+            return Ok(());
+        }
         if message.is::<shared::protocol::LogXpGain>() {
             output.push(AccountEvent::XpGain(decode(message)?));
             return Ok(());
@@ -2184,6 +2265,8 @@ impl Account {
             || message.is::<DamageMeterSnapshot>()
             || message.is::<shared::protocol::ThreatUpdate>()
             || message.is::<shared::protocol::PlayerXpUpdate>()
+            || message.is::<shared::protocol::SurvivalItemInfo>()
+            || message.is::<shared::protocol::SurvivalLoad>()
     }
 
     fn receive_renown_reply(
@@ -2329,6 +2412,14 @@ impl Account {
         }
         if message.is::<shared::protocol::PlayerXpUpdate>() {
             self.xp = Some(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalItemInfo>() {
+            self.survival_items.receive_info(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalLoad>() {
+            self.survival_items.receive_load(decode(message)?);
             return Ok(());
         }
         if message.is::<shared::protocol::ThreatUpdate>() {
@@ -2484,6 +2575,9 @@ impl Account {
         }
         if Self::is_roster_message(&message) {
             return self.dispatch_roster_message(message, output);
+        }
+        if Self::is_survival_skill_message(&message) {
+            return self.dispatch_survival_skill_message(message, output);
         }
         if message.is::<shared::protocol::GuildInvitation>() {
             output.push(AccountEvent::GuildInvitation(decode(message)?));
@@ -2784,6 +2878,8 @@ impl Account {
             return Ok(self.session.receive_registration(decode(message)?));
         }
         if message.is::<EnterWorldResponse>() {
+            // The entering character's load follows (`SurvivalLoad`).
+            self.survival_items.clear_load();
             return Ok(self.session.receive_enter_world(decode(message)?));
         }
         if message.is::<ForcedDisconnect>() {
@@ -3060,6 +3156,9 @@ mod toys_tests;
 #[cfg(test)]
 #[path = "account_game_modes_tests.rs"]
 mod game_modes_tests;
+
+#[path = "account_survival_skills.rs"]
+mod survival_skills;
 
 #[cfg(test)]
 #[path = "account_housing_tests.rs"]

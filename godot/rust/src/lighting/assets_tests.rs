@@ -152,3 +152,36 @@ fn forever_lighting_missing_keyframes_fails_without_retail_substitution() {
     assert!(error.contains("1.60.1.70205/LightData.csv"), "{error}");
     assert!(catalog.sample(0, [0.0; 3], 1440.0).is_ok());
 }
+
+#[test]
+fn storm_weather_mixes_elwynns_storm_light_params_over_its_clear_ones() {
+    // Goldshire, inside Elwynn's Light 12786: Clear LightParams 6080, Storm 5456 (six
+    // authored LightData keyframes), at 12:00.
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let catalog = LightingCatalog::read(&source).unwrap();
+    let goldshire = [-9465.52, 74.01, 56.78];
+    let clear = catalog.sample(0, goldshire, 1440.0).unwrap();
+    let calm = catalog.sample_weather(0, goldshire, 1440.0, 0.0).unwrap();
+    assert_eq!(format!("{:?}", clear.sky), format!("{:?}", calm.sky));
+    assert_eq!(clear.retail, calm.retail);
+    assert_eq!(clear.fog, calm.fog);
+
+    let storm = catalog.sample_weather(0, goldshire, 1440.0, 1.0).unwrap();
+    let half = catalog.sample_weather(0, goldshire, 1440.0, 0.5).unwrap();
+    assert_ne!(storm.sky.sky_top, clear.sky.sky_top);
+    assert_ne!(storm.retail.direct, clear.retail.direct);
+    for channel in 0..3 {
+        let (low, high) = (
+            clear.sky.sky_top[channel].min(storm.sky.sky_top[channel]),
+            clear.sky.sky_top[channel].max(storm.sky.sky_top[channel]),
+        );
+        let mixed = half.sky.sky_top[channel];
+        assert!(
+            low - 1e-6 <= mixed && mixed <= high + 1e-6,
+            "{mixed} not in {low}..{high}"
+        );
+    }
+    // The storm keeps the clear sky's bodies; only colours and fog change.
+    assert_eq!(storm.planets, clear.planets);
+    assert_eq!(storm.skyboxes, clear.skyboxes);
+}

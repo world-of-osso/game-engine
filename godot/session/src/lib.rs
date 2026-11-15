@@ -371,9 +371,18 @@ impl Session {
         if response.success {
             if let Some(character) = response.character {
                 self.characters.push(character);
+                self.select_created(self.characters.len() - 1);
             }
         }
         result
+    }
+
+    /// Retail `CHARACTER_CREATION_RESULT` stores the new character's GUID in
+    /// `CharacterSelect.selectGuid` (Blizzard_CharacterCreate.lua), and the next
+    /// `UpdateCharacterList` selects it (CharacterSelect.lua): character select returns
+    /// with the created character selected.
+    pub(crate) fn select_created(&mut self, index: usize) {
+        self.selected_index = Some(index);
     }
 
     pub fn receive_character_deleted(&mut self, response: DeleteCharacterResponse) {

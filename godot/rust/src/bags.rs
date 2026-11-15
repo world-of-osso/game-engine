@@ -209,6 +209,7 @@ impl GameClient {
             .local_player_id()
             .and_then(|id| self.replica.unit(id)?.gold())
             .unwrap_or(0);
+        self.request_survival_items()?;
         self.sync_npc_bags();
         self.clear_stale_bag_cursor();
         if self.game_menu_ui.is_none() && self.account.session.gameplay_input_allowed() {
@@ -327,8 +328,42 @@ impl GameClient {
         self.bags.npc_windows = open;
     }
 
+    /// A survivor's carried and looted items whose survival stats the tooltips need.
+    fn request_survival_items(&mut self) -> Result<(), crate::frame_error::SessionError> {
+        if !self.account.is_survivor() {
+            return Ok(());
+        }
+        let inventory = &self.merchant.session.inventory;
+        let owned = inventory
+            .slots
+            .iter()
+            .flatten()
+            .chain(inventory.equipment.values())
+            .map(|slot| slot.item_id);
+        let looted = self
+            .loot
+            .state
+            .slots
+            .iter()
+            .filter_map(|slot| match &slot.content {
+                shared::protocol::LootContent::Item { item_id, .. } => Some(*item_id),
+                shared::protocol::LootContent::Money { .. } => None,
+            });
+        let item_ids: Vec<u32> = owned.chain(looted).collect();
+        self.account.request_survival_items(item_ids)
+    }
+
+    /// The survivor's load in the backpack's token tracker; `None` for standard players.
+    fn backpack_load(&self) -> Option<game_engine_ui_model::survival_items::BackpackLoad> {
+        self.account
+            .is_survivor()
+            .then(|| self.account.survival_items.backpack_load())
+            .flatten()
+    }
+
     fn bags_view(&self) -> BagsView {
         let mut containers = self.merchant.session.bag_state();
+        containers.load = self.backpack_load();
         for bag in &mut containers.bags {
             // NPC windows drawing the backpack keep it; never a second visible copy.
             let npc_backpack = bag.bag_index == 0 && self.npc_backpack_embedded();
@@ -433,6 +468,7 @@ impl GameClient {
         };
         // An NPC canvas drawing the backpack keeps its slot in the stack.
         let embedded = self.npc_backpack_embedded();
+        let tracker = self.backpack_load().is_some();
         let mut bags: Vec<_> = self
             .merchant
             .session
@@ -443,7 +479,7 @@ impl GameClient {
                 self.bags.windows.is_open(WindowId::Bag(bag.index)) || (embedded && bag.index == 0)
             })
             .map(|bag| {
-                let (w, h) = BagFrameState::bag_dimensions(bag.index, bag.size);
+                let (w, h) = BagFrameState::bag_dimensions(bag.index, bag.size, tracker);
                 (bag.index, [w, h])
             })
             .collect();

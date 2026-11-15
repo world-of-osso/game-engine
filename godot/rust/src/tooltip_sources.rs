@@ -234,6 +234,7 @@ impl GameClient {
             "player_aura" => self.player_aura_tooltip(hit),
             "target_aura" => self.target_aura_tooltip(hit),
             "xp_bar" => self.xp_bar_tooltip(hit),
+            "survival_load" => self.survival_load_tooltip(),
             "hud_frame" => self.hud_frame_tooltip(hit),
             unknown => {
                 crate::frame_error::report_once(&format!(
@@ -242,6 +243,17 @@ impl GameClient {
                 None
             }
         }
+    }
+
+    /// The survivor's load watched in the backpack (`BackpackTokenMixin:OnEnter` at
+    /// ANCHOR_RIGHT, Blizzard_TokenUI.lua:706-712).
+    fn survival_load_tooltip(&mut self) -> Option<HoveredTooltip> {
+        if !self.account.is_survivor() {
+            return None;
+        }
+        Some(HoveredTooltip::text(
+            self.account.survival_items.load_tooltip()?,
+        ))
     }
 
     /// TokenEntryMixin:ShowCurrencyTooltip owns its source row at ANCHOR_RIGHT.
@@ -1041,6 +1053,12 @@ impl GameClient {
             item.item_id,
             tooltip.content,
         );
+        if self.account.is_survivor() {
+            tooltip = self
+                .account
+                .survival_items
+                .item_tooltip(item.item_id, item.count, tooltip);
+        }
         HoveredTooltip {
             tooltip,
             item: Some(item),
@@ -1461,8 +1479,27 @@ impl GameClient {
         } else if let Some(rect) = hit("MinimapClusterTrackingBackground") {
             (tracking_tooltip(), rect, OwnerSide::Left)
         } else if let Some(rect) = hit(game_engine_ui_model::minimap::MINIMAP_CLOCK_TEXT) {
-            // No realm clock is replicated: the realm time reads the local time.
-            (clock_tooltip(&time, &time), rect, OwnerSide::Left)
+            // No realm clock is replicated: the realm time reads the local time, a
+            // survivor's its world's clock with the day, season and weather.
+            let mut tooltip = match self.survival_time_of_day() {
+                Some((hour, minute)) => clock_tooltip(&twelve_hour_time(hour, minute), &time),
+                None => clock_tooltip(&time, &time),
+            };
+            if let Some(clock) = self.survival.clock() {
+                let style = tooltip.content.lines[0].clone();
+                for (index, (label, value)) in crate::survival_environment::clock_lines(clock)
+                    .into_iter()
+                    .enumerate()
+                {
+                    let line = game_engine_ui_model::tooltip_presentation::TooltipLineState {
+                        left_text: label,
+                        right_text: value,
+                        ..style.clone()
+                    };
+                    tooltip.content.lines.insert(2 + index, line);
+                }
+            }
+            (tooltip, rect, OwnerSide::Left)
         } else {
             (
                 calendar_tooltip(),

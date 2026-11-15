@@ -14,7 +14,7 @@ use game_engine_core::{
         LightKeyframes, linear_to_authored_rgb, parse_light_csv, parse_light_data_csv,
     },
     retail_fog::{
-        FogKeyframes, FogResult, parse_fog_keyframes, sample_fog_blend, sun_fog_direction,
+        FogKeyframes, FogResult, mix_fog, parse_fog_keyframes, sample_fog_blend, sun_fog_direction,
     },
     retail_light_data::{RetailLightColors, RetailLightData, scene_light},
     sky_bodies::{
@@ -22,7 +22,7 @@ use game_engine_core::{
         LIGHT_PARAMS_SUN_POSITION, PLANET_FDIDS, PlanetDraw, STARS_FDID, SkyboxDraw, planet_draws,
         skybox_draws, stars_alpha,
     },
-    sky_lightdata_data::{RetailFog, SkyColorSet, retail_fog, sample_light_blend},
+    sky_lightdata_data::{RetailFog, SkyColorSet, lerp_color_sets, retail_fog, sample_light_blend},
 };
 
 use crate::assets::creature::{
@@ -82,6 +82,26 @@ pub(crate) struct WaterLight {
     pub specular: [f32; 3],
     pub underwater_fog: RetailFog,
     pub underwater_fog_color: [f32; 3],
+}
+
+impl WaterLight {
+    /// Scales the liquid colours (not their alphas) with the scene light: a survival
+    /// night darkens water as it darkens the land.
+    pub fn scale(&mut self, factor: f32) {
+        for color in [
+            &mut self.river_close,
+            &mut self.river_far,
+            &mut self.ocean_close,
+            &mut self.ocean_far,
+        ] {
+            for channel in &mut color[..3] {
+                *channel *= factor;
+            }
+        }
+        for color in [&mut self.specular, &mut self.underwater_fog_color] {
+            *color = color.map(|channel| channel * factor);
+        }
+    }
 }
 
 impl LightingCatalog {
@@ -145,6 +165,19 @@ impl LightingCatalog {
         wow_position: [f32; 3],
         minutes: f32,
     ) -> Result<LightingSample, String> {
+        self.sample_weather(map_id, wow_position, minutes, 0.0)
+    }
+
+    /// The light at `wow_position` with the Light's Storm LightParams (Light.db2
+    /// `LightParamsID[2]`, wowdev Light: "storm weather") mixed over the Clear ones by
+    /// `storm` (survival weather). At 0 it is [`Self::sample`].
+    pub fn sample_weather(
+        &self,
+        map_id: u32,
+        wow_position: [f32; 3],
+        minutes: f32,
+        storm: f32,
+    ) -> Result<LightingSample, String> {
         if self.forever_maps.contains(&map_id) {
             let catalog = self
                 .forever_catalog
@@ -153,19 +186,25 @@ impl LightingCatalog {
             return catalog
                 .as_ref()
                 .map_err(|error| format!("Forever map {map_id}: {error}"))?
-                .sample(map_id, wow_position, minutes);
+                .sample_weather(map_id, wow_position, minutes, storm);
         }
         let weights = self.blend_weights(map_id, wow_position, LightParamsSlot::Clear)?;
         let mut sky = self.sample_sky(&weights, minutes, map_id, wow_position)?;
         let alphas = self.blend_liquid_alphas(&weights)?;
-        let retail = scene_light(&retail_colors(&sky), minutes);
-        let fog = sample_fog_blend(
+        let mut fog = sample_fog_blend(
             &self.fog_keyframes,
             &self.light_params_flags,
             &weights,
             minutes,
         )
         .ok_or_else(|| format!("No authored fog for map {map_id} at {wow_position:?}"))?;
+        if storm > 0.0
+            && let Some((storm_sky, storm_fog)) = self.sample_storm(map_id, wow_position, minutes)
+        {
+            sky = lerp_color_sets(&sky, &storm_sky, storm, lerp_rgb);
+            fog = mix_fog(&fog, &storm_fog, storm);
+        }
+        let retail = scene_light(&retail_colors(&sky), minutes);
         // getLightResultsFromDB :850-851: the sky's fog band leans toward the end fog colour
         // by farClip / EndFogColorDistance.
         let toward_end = (FOG_FAR_CLIP / fog.end_fog_color_distance).clamp(0.0, 1.0);
@@ -212,6 +251,39 @@ impl LightingCatalog {
                 self.blend_flag(&weights, LIGHT_PARAMS_SUN_POSITION),
             ),
         })
+    }
+
+    /// The Storm LightParams blend's sky and fog. Like the underwater blend it skips
+    /// LightParams without keyframes; with none left there is no storm light.
+    fn sample_storm(
+        &self,
+        map_id: u32,
+        wow_position: [f32; 3],
+        minutes: f32,
+    ) -> Option<(SkyColorSet<[f32; 3]>, FogResult)> {
+        let weights: Vec<_> = light_params_blend(
+            &self.lights,
+            &self.zone_lights,
+            map_id,
+            wow_position,
+            LightParamsSlot::Storm,
+        )
+        .iter()
+        .filter(|light| {
+            self.keyframes
+                .get(&light.light_params_id)
+                .is_some_and(|rows| !rows.is_empty())
+        })
+        .map(|light| (light.light_params_id, light.weight))
+        .collect();
+        let sky = sample_light_blend(&self.keyframes, &weights, minutes, lerp_rgb)?;
+        let fog = sample_fog_blend(
+            &self.fog_keyframes,
+            &self.light_params_flags,
+            &weights,
+            minutes,
+        )?;
+        Some((sky, fog))
     }
 
     /// LightParams flag `flag` as a blendable 0/1 overlaid by weight, as

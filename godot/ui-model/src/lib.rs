@@ -91,6 +91,7 @@ pub mod selection_list;
 pub mod spell_overrides;
 pub mod spell_targeting;
 pub mod summon;
+pub mod survival_items;
 pub mod talents;
 pub mod trainer;
 pub mod trainer_frame;
@@ -176,6 +177,8 @@ pub mod status;
 pub mod damage_meter_component;
 #[path = "damage_meter_data.rs"]
 pub mod damage_meter_data;
+
+pub mod survival_needs_hud;
 
 #[path = "ui/screens/mirror_timer_component.rs"]
 pub mod mirror_timer_component;
@@ -455,6 +458,14 @@ impl UiErrorsModel {
     }
 }
 
+/// The game mode whose character list character select shows.
+#[derive(Clone, Copy, Debug)]
+pub enum RosterMode<'a> {
+    Standard,
+    /// The survival list with the session's survivor details (`SurvivalRoster`).
+    Survival(&'a [shared::protocol::SurvivalCharacterInfo]),
+}
+
 /// Convert the protocol roster and session-selected index into the original character-select UI text.
 /// Selection policy (including first-character default and name preselection) belongs to the session.
 pub fn char_select_state_from_roster(
@@ -462,12 +473,33 @@ pub fn char_select_state_from_roster(
     selected_index: Option<usize>,
     names: &char_select_data::CharSelectNames,
 ) -> Result<CharSelectState, String> {
+    char_select_state_for_mode(characters, selected_index, names, RosterMode::Standard)
+}
+
+/// [`char_select_state_from_roster`] for the list of `mode`: survivors read
+/// "<race> <background>", standard characters "Level <level> <race> <class>".
+pub fn char_select_state_for_mode(
+    characters: &[CharacterListEntry],
+    selected_index: Option<usize>,
+    names: &char_select_data::CharSelectNames,
+    mode: RosterMode,
+) -> Result<CharSelectState, String> {
+    let info = |character: &CharacterListEntry| match mode {
+        RosterMode::Standard => names.info(character.level, character.race, character.class),
+        RosterMode::Survival(survivors) => {
+            let background = survivors
+                .iter()
+                .find(|survivor| survivor.character_id == character.character_id)
+                .map(|survivor| survivor.background);
+            names.survivor_info(character.race, background)
+        }
+    };
     let entries: Vec<CharDisplayEntry> = characters
         .iter()
         .map(|character| {
             Ok(CharDisplayEntry {
                 name: character.name.clone(),
-                info: names.info(character.level, character.race, character.class)?,
+                info: info(character)?,
                 status: "Ready to enter world".to_owned(),
             })
         })

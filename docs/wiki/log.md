@@ -374,3 +374,11 @@ VERIFIED, TEST: The focused `canvas_layer_order::tests` target passes 3/3, cover
 HISTORICAL, LIVE: The initial private Forever capture, before rebasing onto local master with `6cf86c34e`, showed marker entries inline. Its interim crop is `/syncthing/AgentShared/2026-11-13/menu-strata/after-current-inline-markers-3x.png`.
 
 SUPERSEDED: After the rebase, the final Target Marker submenu crop was captured and the shared child-strata fix was verified. See [[registry-ui-host-layer-order]] and [[menu-primitives#raidtarget-row-art-and-child-strata-2026-11-13]].
+
+## 2026-11-15 — survival environment (WP7)
+
+Created [[survival-environment]]: client clock, darkness, weather and light sources for survival worlds; index updated.
+
+## 2026-11-15 — survival snow: client-faithful footprints and snow cover
+
+Updated [[survival-environment]]: footprints follow the client's Footprint pipeline (GxBlend Alpha, VERIFIED from the Forever and Retail images), left/right steps, mirrored and slope-fitted; snow cover on terrain, WMO exteriors and world M2s through the `survival_snow_cover` global.

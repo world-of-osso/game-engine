@@ -2,6 +2,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use shared::protocol::SurvivalBackground;
+
 use crate::csv_records::CsvTable;
 
 const RETAIL_DIR: &str = "db2/active";
@@ -31,6 +33,21 @@ impl CharSelectNames {
         let race = lookup(&self.races, u32::from(race), "race")?;
         let class = lookup(&self.classes, u32::from(class), "class")?;
         Ok(format!("Level {level} {race} {class}"))
+    }
+
+    /// A survivor has a background and no class or level (game-server
+    /// `docs/specs/survival-mode.md` user decisions): "<race> <background>", or the race
+    /// alone until the survival roster gives the background.
+    pub fn survivor_info(
+        &self,
+        race: u8,
+        background: Option<SurvivalBackground>,
+    ) -> Result<String, String> {
+        let race = lookup(&self.races, u32::from(race), "race")?;
+        Ok(match background {
+            Some(background) => format!("{race} {}", background.name()),
+            None => race.to_owned(),
+        })
     }
 }
 

@@ -21,5 +21,10 @@ pub const LIGHT_STEP_HALF_MINUTES: f32 = 1.0 / 32.0;
 
 /// `minutes` (half-minutes) floored to the lit step.
 pub fn light_half_minutes(minutes: f32) -> f32 {
-    (minutes / LIGHT_STEP_HALF_MINUTES).floor() * LIGHT_STEP_HALF_MINUTES
+    light_half_minutes_by(minutes, LIGHT_STEP_HALF_MINUTES)
+}
+
+/// `minutes` (half-minutes) floored to a lit step of `step` half-minutes.
+pub fn light_half_minutes_by(minutes: f32, step: f32) -> f32 {
+    (minutes / step).floor() * step
 }

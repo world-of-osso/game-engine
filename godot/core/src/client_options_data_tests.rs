@@ -213,3 +213,16 @@ fn graphics_quality_defaults_to_high_and_round_trips() {
     let restored: ClientOptionsFile = ron::de::from_str(&saved).unwrap();
     assert_eq!(restored.graphics.graphics_quality, GraphicsQuality::Low);
 }
+
+/// The survival frost/warm screen edge is on unless the saved options turn it off.
+#[test]
+fn survival_screen_edge_defaults_on_and_round_trips_off() {
+    let old: ClientOptionsFile = ron::de::from_str("(hud:(show_minimap:true,show_action_bars:true,show_nameplates:true,show_health_bars:true,show_target_marker:true,show_fps_overlay:false))").unwrap();
+    assert!(old.hud.survival_screen_edge);
+    let mut file = ClientOptionsFile::default();
+    file.hud.survival_screen_edge = false;
+    let saved = ron::ser::to_string(&file).unwrap();
+    assert!(saved.contains("survivalScreenEdge:false"), "{saved}");
+    let restored: ClientOptionsFile = ron::de::from_str(&saved).unwrap();
+    assert!(!restored.hud.survival_screen_edge);
+}
