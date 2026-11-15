@@ -179,7 +179,7 @@ impl UnitEffects {
                 if !mesh.is_instance_valid() {
                     continue;
                 }
-                mesh.set_material_overlay(None);
+                mesh.set_material_overlay(None::<Gd<Material>>);
                 detached += 1;
             }
             if detached > 0 {
