@@ -4,7 +4,9 @@
 //! group's corpse stashes. The row changes only when what it shows changes.
 
 use game_engine_session::SessionScreen;
+use game_engine_ui_model::popup::PopupResult;
 use game_engine_ui_model::survival_conditions::{SurvivalConditions, triage_line};
+use game_engine_ui_model::survival_stashes::StashFlow;
 use godot::prelude::*;
 use shared::protocol::{SurvivalCorpseStashes, SurvivalHealth, SurvivalTriage};
 
@@ -18,6 +20,7 @@ pub(crate) struct SurvivalHealthHud {
     /// The row as last shown.
     shown: Option<SurvivalConditions>,
     pub(crate) stashes: SurvivalCorpseStashes,
+    stash_flow: StashFlow,
 }
 
 impl SurvivalHealthHud {
@@ -40,6 +43,32 @@ impl crate::GameClient {
 
     pub(crate) fn receive_survival_corpse_stashes(&mut self, stashes: SurvivalCorpseStashes) {
         self.survival_health.stashes = stashes;
+        self.survival_health.stash_flow.receive();
+    }
+
+    /// Offer the corpse stash the living survivor stands by (spec 7 "Death").
+    pub(crate) fn sync_stash_popup(&mut self) {
+        let at = self.death_player_position();
+        let alive = !self.death_flow.is_dead() && !self.death_flow.is_ghost();
+        let own = self.account.session.selected_character_id;
+        let hud = &mut self.survival_health;
+        hud.stash_flow.sync_popup(
+            &mut self.group_frames.popups,
+            &hud.stashes,
+            at.as_ref(),
+            alive,
+            own,
+        );
+    }
+
+    pub(crate) fn dispatch_stash_popup_results(
+        &mut self,
+        results: &[PopupResult],
+    ) -> Result<(), crate::frame_error::SessionError> {
+        if let Some(stash) = self.survival_health.stash_flow.popup_results(results) {
+            self.account.send_recover_corpse_stash(stash)?;
+        }
+        Ok(())
     }
 
     /// Show the latest conditions in the world; leaving the world forgets them.
@@ -69,6 +98,11 @@ impl crate::GameClient {
                 let mut ui = crate::ui::RegistryUi::new_alloc();
                 ui.set_name("SurvivalConditions");
                 self.base_mut().add_child(&ui);
+                // Under the needs HUD canvas: its ring tooltips open over this row.
+                if let Some(needs) = self.survival.ui.as_ref() {
+                    let index = needs.get_index();
+                    self.base_mut().move_child(&ui, index);
+                }
                 let shown = ui.bind_mut().show_survival_conditions(conditions.clone());
                 if let Err(error) = shown {
                     ui.free();

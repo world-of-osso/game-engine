@@ -75,7 +75,7 @@ impl GameClient {
         self.death_flow.request_spirit_healer(&player)
     }
 
-    fn death_player_position(&self) -> Option<DeathPositionSnapshot> {
+    pub(crate) fn death_player_position(&self) -> Option<DeathPositionSnapshot> {
         let map_id = u16::try_from(self.world_map_id?).ok()?;
         let position = self.world.local_player_server_position()?;
         Some(DeathPositionSnapshot {

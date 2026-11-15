@@ -195,10 +195,20 @@ pub fn corpse_minimap_blip(
     view: &game_engine_core::minimap_data::MinimapView,
     map_id: u32,
 ) -> Option<crate::minimap::MinimapBlip> {
-    use game_engine_core::minimap_data::MapMask;
     let corpse = flow
         .corpse()
         .filter(|corpse| u32::from(corpse.map_id) == map_id)?;
+    Some(corpse_blip(0, corpse, view))
+}
+
+/// A corpse arrow named for `unit` at `corpse`; a distant one stays on the map edge in its
+/// true direction.
+pub fn corpse_blip(
+    unit: u64,
+    corpse: &DeathPositionSnapshot,
+    view: &game_engine_core::minimap_data::MinimapView,
+) -> crate::minimap::MinimapBlip {
+    use game_engine_core::minimap_data::MapMask;
     let right = (corpse.z - view.center[1]) / view.diameter;
     let down = (view.center[0] - corpse.x) / view.diameter;
     // Keep the entire arrow inside both skins' map masks.
@@ -208,11 +218,11 @@ pub fn corpse_minimap_blip(
         MapMask::Square => right.abs().max(down.abs()),
     };
     let scale = EDGE_OFFSET / distance.max(EDGE_OFFSET);
-    Some(crate::minimap::MinimapBlip {
-        unit: 0,
+    crate::minimap::MinimapBlip {
+        unit,
         kind: crate::minimap::BlipKind::Corpse,
         offset: [right * scale, down * scale],
-    })
+    }
 }
 
 fn in_range(

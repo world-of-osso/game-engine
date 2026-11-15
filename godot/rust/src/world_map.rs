@@ -381,6 +381,23 @@ impl GameClient {
                 y,
             });
         }
+        for stash in &self.survival_health.stashes.stashes {
+            let at = &stash.position;
+            if let Some([x, y]) = data.catalog.map_position(
+                state.map_id,
+                u32::from(at.map_id),
+                engine_to_world([at.x, at.y, at.z]),
+            ) {
+                state.pins.push(MapPin {
+                    pin_type: MapPinType::Corpse,
+                    quest_id: None,
+                    label: game_engine_ui_model::survival_stashes::stash_pin_label(stash),
+                    badge: String::new(),
+                    x,
+                    y,
+                });
+            }
+        }
         Some(state)
     }
 

@@ -76,7 +76,9 @@ pub fn survival_conditions(conditions: &SurvivalConditions, anchor: &HudAnchor) 
                     button_default_skin: false,
                     tooltip_title: {condition.tooltip_title.as_str()},
                     tooltip_text: {condition.tooltip_text.as_str()},
-                    tooltip_anchor: "ANCHOR_BOTTOMLEFT",
+                    // Above the row, clear of the needs HUD under it (Retail's
+                    // DebuffFrame, at the screen's top right, opens its tooltips down).
+                    tooltip_anchor: "ANCHOR_TOP",
                     {contents}
                 }
             }
