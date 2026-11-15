@@ -455,6 +455,14 @@ impl GameObjects {
             }
         }
         let object = self.objects.get_mut(&id).expect("object node placed above");
+        // A renamed object (a survival farm plot's stage) keeps its node.
+        if !changed
+            && object.node.get_meta("game_object_name").to::<GString>() != info.name.as_str()
+        {
+            object
+                .node
+                .set_meta("game_object_name", &info.name.to_variant());
+        }
         object
             .node
             .set_position(Vector3::new(position.x, position.y, position.z));
