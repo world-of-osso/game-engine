@@ -271,10 +271,11 @@ impl GameClient {
         }
         self.talking_head.head.advance(delta);
         self.receive_talking_head_clicks()?;
-        let view = self
+        let mut view = self
             .talking_head
             .head
             .view(self.client_options.hud.extra_action_bars);
+        view.docked_below = self.survival_needs_dock();
         if view.shown && self.talking_head.ui.is_none() {
             self.attach_talking_head(view.clone())?;
         }

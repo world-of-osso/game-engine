@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use game_engine_core::client_options_data::ExtraActionBars;
 use game_engine_ui_model::main_action_bar_component::{MainActionBarState, main_action_bar_screen};
 use game_engine_ui_model::talking_head::{
-    CLOSE_ACTION, FRAME_CLICK_ACTION, MODEL_FRAME, TalkingHead, TalkingHeadLine, TalkingHeadView,
-    talking_head_screen,
+    CLOSE_ACTION, DockedFrame, FRAME_CLICK_ACTION, MODEL_FRAME, TalkingHead, TalkingHeadLine,
+    TalkingHeadView, talking_head_screen,
 };
 use ui_toolkit::atlas::ActiveSkin;
 use ui_toolkit::frame::{Dimension, Frame, WidgetData};
@@ -249,6 +249,47 @@ fn the_frame_docks_15_px_above_the_shown_bottom_action_bars_in_both_skins() {
     // Retail's default layout: the 45 px main bar 45 px up, so 105.
     let registry = render(ActiveSkin::Modern, view_at(2.0));
     assert_eq!(bottom_centre(&registry, "TalkingHeadFrame").0, 105.0);
+}
+
+#[test]
+fn the_frame_stacks_above_a_frame_docked_in_its_place_and_ignores_one_elsewhere() {
+    setup();
+    let at = |docked_below| {
+        let view = TalkingHeadView {
+            docked_below,
+            ..view_at(2.0)
+        };
+        bottom_centre(&render(ActiveSkin::Modern, view), "TalkingHeadFrame").0
+    };
+    // The survival needs HUD bottom-centred above the bars: 15 px above its top.
+    let needs = DockedFrame {
+        left: -150.0,
+        right: 150.0,
+        bottom: 94.0,
+        top: 170.0,
+    };
+    assert_eq!(at(Some(needs)), 185.0);
+    // Moved aside, below the bars or above the frame, it is not in the way.
+    for elsewhere in [
+        DockedFrame {
+            left: 300.0,
+            right: 600.0,
+            ..needs
+        },
+        DockedFrame {
+            bottom: 0.0,
+            top: 40.0,
+            ..needs
+        },
+        DockedFrame {
+            bottom: 400.0,
+            top: 470.0,
+            ..needs
+        },
+    ] {
+        assert_eq!(at(Some(elsewhere)), 105.0, "{elsewhere:?}");
+    }
+    assert_eq!(at(None), 105.0);
 }
 
 #[test]

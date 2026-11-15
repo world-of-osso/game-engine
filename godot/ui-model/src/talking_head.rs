@@ -176,6 +176,7 @@ impl TalkingHead {
             text: line.text.clone(),
             text_size: fitting_text_size(&line.text),
             extra_action_bars,
+            docked_below: None,
             text_background: closable(fades(t, &[(0.4, 0.75, 0.0, 1.0)])),
             portrait: closable(fades(t, &[(0.0, 0.75, 0.0, 1.0)])),
             model: closable(fades(t, &[(0.0, 0.75, 0.0, 1.0)])),
@@ -246,6 +247,16 @@ pub struct Glow {
     pub down: f32,
 }
 
+/// Another frame docked above the bottom action bars (the survival needs HUD), in
+/// `UIParent` units from the screen's bottom centre.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DockedFrame {
+    pub left: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub top: f32,
+}
+
 /// The frame as drawn at one moment.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TalkingHeadView {
@@ -255,6 +266,9 @@ pub struct TalkingHeadView {
     pub text_size: f32,
     /// The bottom action bars the frame docks above.
     pub extra_action_bars: ExtraActionBars,
+    /// A frame docked above the bars too; the talking head stacks above it where it
+    /// would cover it.
+    pub docked_below: Option<DockedFrame>,
     pub text_background: f32,
     pub portrait: f32,
     /// `MainFrame.Model` and its `PortraitBg`.
@@ -269,6 +283,18 @@ pub struct TalkingHeadView {
     pub right_bar: Glow,
 }
 
+/// The frame's bottom above `UIParent`'s: `bars_dock`, or above `below` when the frame
+/// there would cover it, as `UIParentBottomManagedFrameContainer` stacks its frames (the
+/// gap is `BOTTOM_FRAME_CONTAINER_MARGIN` again).
+fn dock_bottom(bars_dock: f32, below: Option<DockedFrame>) -> f32 {
+    below
+        .filter(|frame| frame.left < WIDTH / 2.0 && frame.right > -WIDTH / 2.0)
+        .filter(|frame| frame.bottom < bars_dock + HEIGHT && frame.top > bars_dock)
+        .map_or(bars_dock, |frame| {
+            bars_dock.max(frame.top + BOTTOM_FRAME_CONTAINER_MARGIN)
+        })
+}
+
 struct DynName(String);
 
 impl std::fmt::Display for DynName {
@@ -281,8 +307,10 @@ pub fn talking_head_screen(ctx: &SharedContext) -> Element {
     let view = ctx
         .get::<TalkingHeadView>()
         .expect("TalkingHeadView in SharedContext");
-    let bottom =
-        bottom_action_bars_top(ctx, &view.extra_action_bars) + BOTTOM_FRAME_CONTAINER_MARGIN;
+    let bottom = dock_bottom(
+        bottom_action_bars_top(ctx, &view.extra_action_bars) + BOTTOM_FRAME_CONTAINER_MARGIN,
+        view.docked_below,
+    );
     let hidden = !view.shown;
     let mut children = Element::new();
     children.extend(texture(
