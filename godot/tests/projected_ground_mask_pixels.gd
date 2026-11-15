@@ -10,6 +10,21 @@ const ADDRESS_BITS_PER_SLOT := 3
 const MASK_SAMPLE_MIN_ALPHA := 32.0 / 255.0
 const ENTRY2_LOW_ALPHA_TEXEL := 125.0 / 255.0
 const CORNER_UVS := [Vector2(0.02, 0.02), Vector2(0.98, 0.02), Vector2(0.02, 0.98), Vector2(0.98, 0.98)]
+# AT-DRAW-7 §4: slot 0 BORDER, slot 1 WRAP on both axes, slot 2 BORDER.
+const CONSECRATION_TEXTURE_ADDRESS := ADDRESS_BORDER | (ADDRESS_WRAP_UV << ADDRESS_BITS_PER_SLOT) | (ADDRESS_BORDER << (2 * ADDRESS_BITS_PER_SLOT))
+# Probe coordinates inside the disc, away from the slot borders and the slot-1 wrap seam.
+const PROBE_UVS := [Vector2(0.3, 0.3), Vector2(0.7, 0.35), Vector2(0.4, 0.75), Vector2(0.62, 0.6)]
+# A readback channel of the UV-coded texture against its coordinate: 8-bit, bilinear.
+const UV_READBACK_TOLERANCE := 0.02
+# AT-DRAW-7 §2 rotation keys of batch 0's transforms, at a global time on each key:
+# [global ms, slot, stored quaternion (x, y, z, w), constant XY scale].
+const SLOT_TRANSFORM_KEYS := [
+	[64383, 0, Quaternion(0.0, 0.0, -0.7068843842, 0.7073290944), Vector2.ONE],
+	[74027, 1, Quaternion(0.0, 0.0, 0.7071065903, 0.7071069479), Vector2(1.5, 1.5)],
+]
+# Linear-light tolerance of the blend checks; one 8-bit sRGB step near 0.8 is about 0.004.
+const BLEND_TOLERANCE := 0.008
+const BLEND_GROUND := Color(0.8, 0.8, 0.8)
 const CASES := [
 	{"name": "consecration", "fdid": 1248077, "node": 0, "mask": 1248079},
 	{"name": "death_and_decay_batch_0", "fdid": 1522961, "node": 1, "mask": 1603903},
@@ -18,6 +33,7 @@ const CASES := [
 
 var loader: Object
 var viewport: SubViewport
+var environment: Environment
 var camera: Camera3D
 var white_texture: ImageTexture
 var evidence := ""
@@ -38,7 +54,7 @@ func make_viewport() -> void:
 	viewport.msaa_3d = Viewport.MSAA_DISABLED
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	root.add_child(viewport)
-	var environment := Environment.new()
+	environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = BACKGROUND
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
@@ -116,6 +132,7 @@ func run_case(case: Dictionary) -> bool:
 	if not assert_mapping_is_configured(case, material):
 		model.queue_free()
 		return false
+	var loaded_address := int(material.get_shader_parameter("texture_address"))
 	fit_camera(target)
 	var loaded_opacity = material.get_shader_parameter("transparency")
 	var loaded_weights = material.get_shader_parameter("texture_weights")
@@ -222,6 +239,14 @@ func run_case(case: Dictionary) -> bool:
 		if not await assert_consecration_entry2_retains_low_alpha(case, target, material):
 			model.queue_free()
 			return false
+		if loaded_address != CONSECRATION_TEXTURE_ADDRESS:
+			fail("AT-DRAW-7 §4: Consecration slot addresses %o, expected %o" % [loaded_address, CONSECRATION_TEXTURE_ADDRESS])
+			model.queue_free()
+			return false
+		print("PASS: AT-DRAW-7 §4 slot addresses BORDER / WRAP / BORDER")
+		if not await assert_consecration_receiver_contract(case, model, target, material):
+			model.queue_free()
+			return false
 	model.queue_free()
 	await process_frame
 	return true
@@ -257,6 +282,186 @@ func assert_consecration_entry2_retains_low_alpha(case: Dictionary, target: Mesh
 		if save_error != OK:
 			fail("cannot save AT-DRAW-4 low-alpha evidence: %s" % error_string(save_error))
 			return false
+	return true
+
+# AT-DRAW-7 §1, §2 and §5 against the loaded Consecration batch 0, its real blend-7 variant
+# and its model's material animation.
+func assert_consecration_receiver_contract(case: Dictionary, model: Node3D, target: MeshInstance3D, material: ShaderMaterial) -> bool:
+	material.set_shader_parameter("texture_address", CONSECRATION_TEXTURE_ADDRESS)
+	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
+	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
+	material.set_shader_parameter("mesh_color", Vector3.ONE)
+	material.set_shader_parameter("transparency", 1.0)
+	if not assert_rows_reconstruct_section_uvs(target, material):
+		return false
+	if not await assert_rendered_projection(case, target, material):
+		return false
+	if not await assert_slot_transforms(case, model, target, material):
+		return false
+	if not await assert_blend_attenuation(case, target, material):
+		return false
+	print("PASS: AT-DRAW-7 projection, slot transforms and blend-7 attenuation")
+	return true
+
+# §1: the projector solves the section's authored UVs from its transformed positions. The
+# receivers share that transform, so in the batch's local frame the rows must return every
+# section vertex's own UV: no radius normalisation, axis swap or extra scale.
+func assert_rows_reconstruct_section_uvs(target: MeshInstance3D, material: ShaderMaterial) -> bool:
+	var arrays := target.mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var first: Vector4 = material.get_shader_parameter("projected_uv_row_1")
+	var second: Vector4 = material.get_shader_parameter("projected_uv_row_2")
+	for index in positions.size():
+		var point := Vector4(positions[index].x, positions[index].y, positions[index].z, 1.0)
+		var projected := Vector2(first.dot(point), second.dot(point))
+		if projected.distance_to(uvs[index]) > 1.0e-3:
+			fail("AT-DRAW-7 §1: section vertex %d projects to %s, authored UV %s" % [index, projected, uvs[index]])
+			return false
+	print("PASS: AT-DRAW-7 §1 rows return the authored UV of all %d section vertices" % positions.size())
+	return true
+
+# §1 and §2 on the GPU: slot 2 samples TEXCOORD4 = (u, v) untransformed, so a UV-coded slot 2
+# reads back each probe's own coordinate where the authored quad puts it.
+func assert_rendered_projection(case: Dictionary, target: MeshInstance3D, material: ShaderMaterial) -> bool:
+	bind_slots(material, white_texture, quarter_texture(), uv_texture())
+	var image := await render_frame(case)
+	if image == null:
+		return false
+	for uv in PROBE_UVS:
+		if not assert_reads_uv("AT-DRAW-7 §1 slot 2 at UV %s" % uv, image_pixel_at_uv(target, image, uv), uv):
+			return false
+	print("PASS: AT-DRAW-7 §1 rendered slot 2 reads back the authored UV at %d probes" % PROBE_UVS.size())
+	return true
+
+# §2: the texture-matrix updater pivots on (0.5, 0.5): F(g) = c + R diag(s) (g - c), with
+# R the stored Z quaternion's XY block. At a global time on a rotation key the model's own
+# material animation must bind exactly that F, and the shader must sample the slot through it.
+func assert_slot_transforms(case: Dictionary, model: Node3D, target: MeshInstance3D, material: ShaderMaterial) -> bool:
+	var clock := root.get_node_or_null("M2MaterialClock")
+	var animation := model.get_node_or_null("M2MaterialAnimation")
+	if clock == null or animation == null:
+		fail("AT-DRAW-7 §2: the material clock or the model's material animation is absent")
+		return false
+	for key in SLOT_TRANSFORM_KEYS:
+		var delta: float = float(key[0]) - float(clock.call("elapsed_time_ms"))
+		if delta < 0.0 or not clock.call("advance_time_ms", delta):
+			fail("AT-DRAW-7 §2: material clock is past %d ms" % key[0])
+			return false
+		animation.call("sample_materials")
+		var slot: int = key[1]
+		var matrix: Basis = material.get_shader_parameter("texture_matrix_%d" % (slot + 1))
+		for g in PROBE_UVS:
+			var expected := pivoted_transform(key[2], key[3], g)
+			var bound := matrix * Vector3(g.x, g.y, 1.0)
+			if Vector2(bound.x, bound.y).distance_to(expected) > 1.0e-3:
+				fail("AT-DRAW-7 §2: slot %d at %d ms maps %s to %s, expected %s" % [slot, key[0], g, Vector2(bound.x, bound.y), expected])
+				return false
+		material.set_shader_parameter("mesh_color", Vector3.ONE)
+		material.set_shader_parameter("transparency", 1.0)
+		if slot == 0:
+			bind_slots(material, uv_texture(), white_texture, quarter_texture())
+		else:
+			bind_slots(material, white_texture, uv_texture(), quarter_texture())
+		var image := await render_frame(case)
+		if image == null:
+			return false
+		for g in PROBE_UVS:
+			# Both keys keep every probe inside the unit square, clear of borders and wrap seams.
+			var expected := pivoted_transform(key[2], key[3], g)
+			if not assert_reads_uv("AT-DRAW-7 §2 slot %d at %d ms, UV %s" % [slot, key[0], g], image_pixel_at_uv(target, image, g), expected):
+				return false
+		print("PASS: AT-DRAW-7 §2 slot %d at %d ms binds and samples c + R diag%s (g - c)" % [slot, key[0], key[3]])
+	material.set_shader_parameter("texture_matrix_1", Basis.IDENTITY)
+	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
+	return true
+
+# §5: blend 7 is ONE / INV_SRC_ALPHA on RGB, so over ground G the batch writes
+# Q.rgb + G (1 - Q.a), with Q = h (X, A0) and A0 = 4 T0.a T1.a T2.a, clamped to 1 by the
+# attachment. Black texels (X = 0) leave pure attenuation, which must survive any A0 > 0.
+# The port blends in linear light; the expectations are linear.
+func assert_blend_attenuation(case: Dictionary, target: MeshInstance3D, material: ShaderMaterial) -> bool:
+	environment.background_color = BLEND_GROUND
+	var ground := BLEND_GROUND.srgb_to_linear().r
+	var opaque := Color8(255, 255, 255, 255)
+	var quarter := Color8(64, 64, 64, 64)
+	var half := Color8(128, 128, 128, 128)
+	# [label, T0, T1, T2, h, X (authored), A0]
+	var cases := [
+		["low A0 still attenuates", Color8(0, 0, 0, 255), Color8(0, 0, 0, 64), Color8(0, 0, 0, 16), 1.0],
+		["A0 near one half", Color8(0, 0, 0, 255), Color8(0, 0, 0, 64), Color8(0, 0, 0, 128), 1.0],
+		["A0 = 4 clamps to full attenuation", Color8(0, 0, 0, 255), Color8(0, 0, 0, 255), Color8(0, 0, 0, 255), 1.0],
+		["h scales the attenuation", Color8(0, 0, 0, 255), Color8(0, 0, 0, 64), Color8(0, 0, 0, 128), 0.5],
+		["the source factor is ONE", opaque, quarter, half, 1.0],
+	]
+	var passed := true
+	for entry in cases:
+		var t0: Color = entry[1]
+		var t1: Color = entry[2]
+		var t2: Color = entry[3]
+		var h: float = entry[4]
+		bind_slots(material, texture_of(t0), texture_of(t1), texture_of(t2))
+		material.set_shader_parameter("transparency", h)
+		var x := clampf(4.0 * t0.r * t1.r * t2.r, 0.0, 1.0)
+		var a0 := clampf(4.0 * t0.a * t1.a * t2.a, 0.0, 1.0)
+		var expected := Color(x, x, x).srgb_to_linear().r * h + ground * (1.0 - h * a0)
+		var image := await render_frame(case)
+		if image == null:
+			passed = false
+			break
+		var actual := image_pixel_at_uv(target, image, Vector2(0.5, 0.5)).srgb_to_linear()
+		# The UNORM gamma-space blend of the reference renderer, for comparison only.
+		var gamma_blend := x * h + BLEND_GROUND.r * (1.0 - h * a0)
+		print(
+			"blend case '%s': A0=%.4f h=%.2f actual linear=%.4f expected linear=%.4f; gamma-space blend would read %.4f sRGB vs %.4f"
+			% [entry[0], a0, h, actual.r, expected, gamma_blend, Color(actual.r, actual.r, actual.r).linear_to_srgb().r]
+		)
+		if absf(actual.r - expected) > BLEND_TOLERANCE or absf(actual.g - expected) > BLEND_TOLERANCE or absf(actual.b - expected) > BLEND_TOLERANCE:
+			fail("AT-DRAW-7 §5 %s: expected linear %.4f, got %s" % [entry[0], expected, actual])
+			passed = false
+			break
+	environment.background_color = BACKGROUND
+	material.set_shader_parameter("transparency", 1.0)
+	if passed:
+		print("PASS: AT-DRAW-7 §5 blend 7 writes Q.rgb + G (1 - h A0) with A0 unclipped below 1")
+	return passed
+
+func pivoted_transform(rotation: Quaternion, scale: Vector2, g: Vector2) -> Vector2:
+	var z := rotation.z
+	var w := rotation.w
+	var scaled := (g - Vector2(0.5, 0.5)) * scale
+	return Vector2(0.5, 0.5) + Vector2(
+		(1.0 - 2.0 * z * z) * scaled.x - 2.0 * z * w * scaled.y,
+		2.0 * z * w * scaled.x + (1.0 - 2.0 * z * z) * scaled.y
+	)
+
+func bind_slots(material: ShaderMaterial, first: Texture2D, second: Texture2D, third: Texture2D) -> void:
+	material.set_shader_parameter("base_texture", first)
+	material.set_shader_parameter("second_texture", second)
+	material.set_shader_parameter("third_texture", third)
+
+func texture_of(color: Color) -> ImageTexture:
+	var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	return ImageTexture.create_from_image(image)
+
+# 64/255 in every channel: with a white slot, 4 T0 T1 T2 returns the third slot within 0.4%.
+func quarter_texture() -> ImageTexture:
+	return texture_of(Color8(64, 64, 64, 64))
+
+# Red and green carry the texel's own (u, v); alpha is opaque.
+func uv_texture() -> ImageTexture:
+	const UV_SIZE := 256
+	var image := Image.create(UV_SIZE, UV_SIZE, false, Image.FORMAT_RGBA8)
+	for y in UV_SIZE:
+		for x in UV_SIZE:
+			image.set_pixel(x, y, Color((x + 0.5) / UV_SIZE, (y + 0.5) / UV_SIZE, 0.0, 1.0))
+	return ImageTexture.create_from_image(image)
+
+func assert_reads_uv(label: String, actual: Color, expected: Vector2) -> bool:
+	if absf(actual.r - expected.x) > UV_READBACK_TOLERANCE or absf(actual.g - expected.y) > UV_READBACK_TOLERANCE:
+		fail("%s: read back (%.3f, %.3f), expected (%.3f, %.3f)" % [label, actual.r, actual.g, expected.x, expected.y])
+		return false
 	return true
 
 func render_frame(case: Dictionary) -> Image:
