@@ -19,6 +19,9 @@ use crate::professions::{ProfessionBook, Recipe};
 /// so no spell art or catalog entry matches them.
 pub const SEARCH_CAST_ID: u32 = 0x5355_0000;
 const CRAFT_CAST_BASE: u32 = 0x5356_0000;
+/// Retail `Opening` (spell 3365, chests and lockboxes): its icon is the search's cast
+/// bar art.
+pub const SEARCH_ART_SPELL: u32 = 3365;
 /// GlobalStrings `SEARCHING` (25020): the search's cast bar text.
 pub const SEARCHING: &str = "Searching...";
 /// The ProfessionsFrame title for survival recipes.
@@ -116,6 +119,12 @@ impl SurvivalScavengingState {
 
     pub fn cast(&self) -> Option<&CastState> {
         self.action.as_ref()
+    }
+
+    /// The item a craft's cast bar shows: the output of the recipe behind `cast_id`.
+    pub fn craft_output(&self, cast_id: u32) -> Option<u32> {
+        let recipe = cast_id.checked_sub(CRAFT_CAST_BASE)?;
+        Some(self.recipe(recipe)?.output.item_id)
     }
 
     pub fn take_ended(&mut self) -> Vec<(u32, bool)> {

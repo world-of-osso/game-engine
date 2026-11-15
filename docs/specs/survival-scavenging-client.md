@@ -5,7 +5,7 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 ## What it must do
 
 - [ ] Containers are game objects (`GAMEOBJECT_TYPE_CHEST`, entry `SURVIVAL_CONTAINER_ENTRY`) with their own models; the interact cursor and a right-click send `UseGameObject` as for any chest.
-- [ ] A search or a craft runs on the player cast bar (`PlayerCastingBarFrame`): `SurvivalActionProgress::Started` starts a cast of its duration named `Searching...` (GlobalStrings `SEARCHING`) or the recipe's name, without spell art; `Completed` finishes it (`UNIT_SPELLCAST_STOP`, the finish fade) and `Interrupted` interrupts it (`Interrupted`, the hold fade). A completed craft followed by the next craft of `Create All` finishes the first bar before the next starts.
+- [ ] A search or a craft runs on the player cast bar (`PlayerCastingBarFrame`): `SurvivalActionProgress::Started` starts a cast of its duration named `Searching...` (GlobalStrings `SEARCHING`) or the recipe's name, with the icon of Retail `Opening` (spell 3365, the chest-opening cast) for a search and the output item's icon for a craft; Forever draws its blue fill over the grey track as for any player cast; `Completed` finishes it (`UNIT_SPELLCAST_STOP`, the finish fade) and `Interrupted` interrupts it (`Interrupted`, the hold fade). A completed craft followed by the next craft of `Create All` finishes the first bar before the next starts.
 - [ ] A completed search opens the container's contents in the Retail LootFrame (`SurvivalContainerContents`), anchored like corpse loot. Clicking a slot asks to take it (`SurvivalContainerTake`); closing the frame releases it (`SurvivalContainerRelease`). Auto loot (option, Shift toggle) takes every slot. A slot another survivor took disappears (`SurvivalContainerSlotRemoved`); only the survivor's own takes print `You receive loot:`. `SurvivalContainerClosed` closes the frame. A refusal shows its text in the UIErrorsFrame (`You are carrying too much.`, `It's empty.`, `You are too far away.`).
 - [ ] The ProfessionsFrame opens on survival recipes with the Toggle Professions key (survivors have no profession book) and by right-clicking a survival workbench or campfire (`SURVIVAL_WORKBENCH_ENTRY`, `SURVIVAL_CAMPFIRE_ENTRY`, interact cursor). Its title is `Survival Crafting` with the `INV_Misc_Wrench_01` portrait; only the Recipes tab shows (`ProfessionsFrameMixin:UpdateTabs` hides tabs a profession lacks) and the recipe list has no Recrafting entry. Recipes group by station (`By Hand`, `Campfire`, `Workbench`), known recipes as learned and the others in the unlearned groups. No favorites, cooldowns, quality slots or concentration.
 - [ ] The schematic shows the selected recipe's requirements in `RequiredTools` (RecipeSchematicForm.xml:215, GameFontHighlightSmall2, 392x60 at OutputText BOTTOMLEFT y-3): `PROFESSIONS_REQUIRED_TOOLS` (`Requires:` in `NORMAL_FONT_COLOR`) and the station and tools joined by `, `, unmet ones in `RED_FONT_COLOR` (`StringUtil.JoinAlternatingConditionalColor`).
@@ -26,7 +26,8 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 - `godot/ui-professions/src/professions_frame.rs`, `professions_frame_slots.rs` — `required_tools`, `recipes_only`, `RequiredTools` FontString.
 - `godot/rust/src/account.rs` — `survival_scavenging`, message routing, `LootMessage::Container*`, survival take/release/cancel/craft sends.
 - `godot/rust/src/loot.rs` — container windows in the LootFrame.
-- `godot/rust/src/spells/casting.rs` — the action on the player cast bar; `stop_survival_action` for Escape (`godot/rust/src/lib.rs`).
+- `godot/ui-model/src/ui/screens/casting_bar_frame_component.rs` — Forever's player track is the holder's colour, so a cast after the idle bar keeps its fill on top.
+- `godot/rust/src/spells/casting.rs` — the action on the player cast bar with its art (`survival_cast_art`); `stop_survival_action` for Escape (`godot/rust/src/lib.rs`).
 - `godot/rust/src/professions.rs`, `professions_favorites.rs` — survival crafting in the ProfessionsFrame.
 - `godot/rust/src/game_objects.rs`, `merchant.rs` — station cursor and use.
 - `godot/network/src/lib.rs` — bridge subscriptions.
@@ -35,6 +36,7 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 
 - `godot/ui-model/src/survival_scavenging_tests.rs` — book by station with known recipes learned, craft requests, requirements and their coloured text, the action's cast and its end, Retail error lines.
 - `godot/ui-professions/src/professions_mixed_tests.rs` `professions_recipes_only_book_has_one_tab_no_recrafting_row_and_its_required_tools` — Recipes tab only, no Recrafting row, the RequiredTools line.
+- `godot/ui-model/tests/player_cast_spark.rs` `forever_player_cast_after_an_idle_bar_keeps_its_fill_on_top_of_the_track` — the live order: idle bar, then a player cast.
 - `godot/rust/src/account_game_modes_tests.rs` `survival_scavenging_messages_reach_the_loot_window_cast_bar_and_crafting_state` — container messages travel as loot events, recipes, stations, progress and refusals reach the state.
 
 ## Known gaps (current cycle)

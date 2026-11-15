@@ -164,6 +164,9 @@ fn actions_run_on_the_cast_bar_and_end_completed_or_interrupted() {
     let cast = state.cast().unwrap().clone();
     assert_eq!(cast.spell_name, "Linen Bandage");
     assert_ne!(cast.spell_id, SEARCH_CAST_ID);
+    // The craft's bar shows the bandage it makes; the search has no output.
+    assert_eq!(state.craft_output(cast.spell_id), Some(1251));
+    assert_eq!(state.craft_output(SEARCH_CAST_ID), None);
     state.receive_progress(SurvivalActionProgress {
         action: craft,
         state: SurvivalActionState::Interrupted,

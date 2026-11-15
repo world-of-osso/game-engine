@@ -225,6 +225,17 @@ impl GameClient {
         Ok(())
     }
 
+    /// A survivor's search shows Retail `Opening`'s icon, a craft its output item's.
+    fn survival_cast_art(&self, cast_id: u32) -> Option<u32> {
+        use game_engine_ui_model::survival_scavenging::{SEARCH_ART_SPELL, SEARCH_CAST_ID};
+        if cast_id == SEARCH_CAST_ID {
+            let catalog = self.spells.catalog()?;
+            return catalog.get(SEARCH_ART_SPELL).map(|spell| spell.icon_fdid);
+        }
+        let item = self.account.survival_scavenging.craft_output(cast_id)?;
+        game_engine_ui_model::item_catalog::item_catalog()?.icon_fdid(item)
+    }
+
     /// Retail `ToggleGameMenu`'s `SpellStopCasting` for a survivor's search or craft:
     /// asks the server to stop it; false while none runs.
     pub(crate) fn stop_survival_action(&self) -> bool {
@@ -239,7 +250,8 @@ impl GameClient {
             .spells
             .catalog()
             .and_then(|catalog| catalog.get(spell))
-            .map(|spell| spell.icon_fdid);
+            .map(|spell| spell.icon_fdid)
+            .or_else(|| self.survival_cast_art(spell));
         let icon = art.map(|fdid| self.drawable_fdid(fdid));
         Some(casting_bar_state(self.cast_bars.get(unit)?, icon))
     }
