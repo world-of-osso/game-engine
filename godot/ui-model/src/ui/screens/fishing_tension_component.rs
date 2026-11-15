@@ -1,9 +1,10 @@
 //! The survival fishing tension bar (game-server `docs/specs/survival-mode.md` 14, 19):
 //! Retail's `TugOfWar` UI widget (`Blizzard_UIWidgets/Blizzard_UIWidgetTemplateTugOfWar.lua`
 //! and `.xml`) with texture kit `genericwidgetbar` and frame texture kit `plain`, in
-//! `UIWidgetPowerBarContainerFrame` (`EncounterBar`, a bottom managed frame over the main
-//! action bar). The marker is the line's tension, the neutral zone the window the
-//! survivor must keep it in.
+//! `UIWidgetPowerBarContainerFrame` (`EncounterBar`, a bottom managed frame docked
+//! `BOTTOM_FRAME_CONTAINER_MARGIN` above the shown bottom action bars, and above the
+//! survival needs HUD where that is in its place). The marker is the line's tension, the
+//! neutral zone the window the survivor must keep it in.
 //!
 //! Layout (`UIWidgetTemplateTugOfWarMixin:Setup`): `BarBackgroundMiddle` centred, the
 //! left and right ends on its sides, all at atlas size; without icons the track has no
@@ -18,7 +19,10 @@ use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
 use ui_toolkit::widget_def::Element;
 
-use crate::main_action_bar_component::{BAR_BOTTOM, BUTTON_SIZE};
+use game_engine_core::client_options_data::ExtraActionBars;
+
+use crate::main_action_bar_component::bottom_action_bars_top;
+use crate::talking_head::{BOTTOM_FRAME_CONTAINER_MARGIN, DockedFrame, dock_above};
 use crate::ui::anchor::FrameName;
 use crate::ui::screens::inworld_unit_frames_component::inworld_unit_frames_art::AtlasArt;
 
@@ -51,10 +55,15 @@ impl TugOfWar {
     }
 }
 
-/// What the tension bar shows; `None` hides it.
+/// What the tension bar shows; `shown` `None` hides it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FishingTensionState {
     pub shown: Option<TugOfWar>,
+    /// The bottom action bars the bar docks above.
+    pub extra_action_bars: ExtraActionBars,
+    /// The survival needs HUD, docked above the bars too; the bar stacks above it where
+    /// it would cover it.
+    pub docked_below: Option<DockedFrame>,
 }
 
 /// UiTextureAtlas 2566 (`interface/widgets/genericwidgetbar.blp`, FDID 5334713, 256×128).
@@ -105,6 +114,11 @@ pub fn fishing_tension_screen(ctx: &SharedContext) -> Element {
         .expect("FishingTensionState must be in SharedContext");
     let (width, height) = tension_bar_size();
     let parts: Element = state.shown.map(widget).unwrap_or_default();
+    let bottom = dock_above(
+        bottom_action_bars_top(ctx, &state.extra_action_bars) + BOTTOM_FRAME_CONTAINER_MARGIN,
+        (width, height),
+        state.docked_below,
+    );
     rsx! {
         r#frame {
             name: FISHING_TENSION_BAR,
@@ -114,7 +128,7 @@ pub fn fishing_tension_screen(ctx: &SharedContext) -> Element {
             pos_type: "absolute",
             left: "50%",
             translate_x: "-50%",
-            bottom: {BAR_BOTTOM + BUTTON_SIZE},
+            bottom,
             {parts}
         }
     }

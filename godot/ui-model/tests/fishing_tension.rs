@@ -1,6 +1,10 @@
+use game_engine_core::client_options_data::ExtraActionBars;
 use game_engine_ui_model::fishing_tension_component::{
     FISHING_TENSION_BAR, FishingTensionState, Moved, TugOfWar, fishing_tension_screen,
 };
+use game_engine_ui_model::main_action_bar_component::{MainActionBarState, main_action_bar_screen};
+use game_engine_ui_model::talking_head::DockedFrame;
+use ui_toolkit::atlas::ActiveSkin;
 use ui_toolkit::frame::{Dimension, WidgetData};
 use ui_toolkit::layout_values::Val;
 use ui_toolkit::registry::FrameRegistry;
@@ -10,6 +14,7 @@ use ui_toolkit::widgets::texture::TextureSource;
 fn build(state: FishingTensionState) -> FrameRegistry {
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
     let mut shared = SharedContext::new();
+    shared.insert(ActiveSkin::Forever);
     shared.insert(state);
     Screen::new(fishing_tension_screen).sync(&shared, &mut registry);
     registry
@@ -60,6 +65,83 @@ fn crop(registry: &FrameRegistry, key: &str) -> [f32; 4] {
     }
 }
 
+/// The top of the main action bar (and bars 2 and 3) as the action bar screen draws them.
+fn rendered_bars_top(extra: ExtraActionBars) -> f32 {
+    let mut shared = SharedContext::new();
+    shared.insert(ActiveSkin::Forever);
+    shared.insert(MainActionBarState {
+        extra_action_bars: extra,
+        ..Default::default()
+    });
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    Screen::new(main_action_bar_screen).sync(&shared, &mut registry);
+    ["MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight"]
+        .into_iter()
+        .filter_map(|name| registry.get_by_name(name).and_then(|id| registry.get(id)))
+        .map(|bar| match (bar.position.bottom, bar.height) {
+            (Val::Px(bottom), Dimension::Fixed(height)) => bottom + height,
+            other => panic!("{other:?}"),
+        })
+        .fold(0.0, f32::max)
+}
+
+const HOOKED: TugOfWar = TugOfWar {
+    value: 0.5,
+    neutral_center: 0.5,
+    neutral_size: 0.36,
+    moved: None,
+};
+
+/// `EncounterBar` is a bottom managed frame: 15 px above the shown bottom action bars, and
+/// above the survival needs HUD where that stands in its place.
+#[test]
+fn the_tension_bar_docks_above_the_bars_and_the_needs_hud() {
+    let bottom = |extra_action_bars, docked_below| {
+        let registry = build(FishingTensionState {
+            shown: Some(HOOKED),
+            extra_action_bars,
+            docked_below,
+        });
+        match frame(&registry, FISHING_TENSION_BAR.0).position.bottom {
+            Val::Px(px) => px,
+            other => panic!("{other:?}"),
+        }
+    };
+    let none = ExtraActionBars {
+        action_bar_2: Some(false),
+        action_bar_3: Some(false),
+        ..Default::default()
+    };
+    let both = ExtraActionBars {
+        action_bar_2: Some(true),
+        action_bar_3: Some(true),
+        ..Default::default()
+    };
+    for extra in [ExtraActionBars::default(), none, both] {
+        assert_eq!(
+            bottom(extra, None),
+            rendered_bars_top(extra) + 15.0,
+            "{extra:?}"
+        );
+    }
+    assert!(rendered_bars_top(both) > rendered_bars_top(none));
+    // The needs HUD bottom-centred over the bars' dock: the bar stacks 15 px above it.
+    let dock = rendered_bars_top(none) + 15.0;
+    let needs = DockedFrame {
+        left: -150.0,
+        right: 150.0,
+        bottom: dock - 10.0,
+        top: dock + 66.0,
+    };
+    assert_eq!(bottom(none, Some(needs)), dock + 81.0);
+    let aside = DockedFrame {
+        left: 300.0,
+        right: 600.0,
+        ..needs
+    };
+    assert_eq!(bottom(none, Some(aside)), dock);
+}
+
 /// The tension 0.4 inside a window 0.32-0.68, just moved down: the `genericwidgetbar`
 /// `plain` TugOfWar laid out as `UIWidgetTemplateTugOfWarMixin:Setup` does.
 #[test]
@@ -71,6 +153,7 @@ fn the_tension_bar_is_retails_tug_of_war_widget() {
             neutral_size: 0.36,
             moved: Some(Moved::Left),
         }),
+        ..Default::default()
     });
     let widget = frame(&registry, FISHING_TENSION_BAR.0);
     assert!(!widget.hidden);
@@ -79,7 +162,6 @@ fn the_tension_bar_is_retails_tug_of_war_widget() {
         (widget.width, widget.height),
         (Dimension::Fixed(198.0), Dimension::Fixed(38.0))
     );
-    assert_eq!(widget.position.bottom, Val::Px(90.0), "over the main bar");
 
     assert_eq!(
         rect(&registry, "BarBackgroundMiddle"),
@@ -145,6 +227,7 @@ fn outside_the_window_the_glow_goes_and_arrows_point_the_way() {
             neutral_size: 0.36,
             moved: Some(Moved::Right),
         }),
+        ..Default::default()
     });
     assert!(
         registry

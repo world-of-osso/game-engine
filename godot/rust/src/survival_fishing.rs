@@ -15,7 +15,9 @@ impl crate::GameClient {
     pub(super) fn sync_fishing_tension(&mut self) -> Result<(), String> {
         self.send_reel()?;
         self.show_field_errors()?;
-        let state = self.account.survival_fields.tension_bar();
+        let mut state = self.account.survival_fields.tension_bar();
+        state.extra_action_bars = self.client_options.hud.extra_action_bars;
+        state.docked_below = self.survival_needs_dock();
         if let Some(ui) = self.spells.fishing_ui.as_mut() {
             return ui.bind_mut().set_state(state);
         }

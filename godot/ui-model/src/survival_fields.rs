@@ -317,7 +317,10 @@ impl SurvivalFieldsState {
                 neutral_size: tension.high - tension.low,
                 moved: self.moved.map(|(way, _)| way),
             });
-        FishingTensionState { shown }
+        FishingTensionState {
+            shown,
+            ..FishingTensionState::default()
+        }
     }
 
     /// The reel request when the held state changed while reeling.
