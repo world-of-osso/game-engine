@@ -132,6 +132,7 @@ mod spell_effects;
 mod spell_sounds;
 mod spells;
 mod startup;
+mod survival_hud;
 mod swim;
 mod targeting;
 mod terrain;
@@ -306,6 +307,8 @@ pub struct GameClient {
     loading_ui: Option<Gd<ui::RegistryUi>>,
     errors_ui: Option<Gd<ui::RegistryUi>>,
     mirror_timer_ui: Option<Gd<ui::RegistryUi>>,
+    /// Survival needs HUD and screen edge (`SurvivalStatus`).
+    survival: survival_hud::SurvivalHud,
     chat: chat::Chat,
     encounter: encounter::EncounterHud,
     game_menu_ui: Option<Gd<ui::RegistryUi>>,
@@ -510,6 +513,7 @@ impl INode3D for GameClient {
             loading_ui: None,
             errors_ui: None,
             mirror_timer_ui: None,
+            survival: Default::default(),
             chat: Default::default(),
             encounter: Default::default(),
             game_menu_ui: None,
@@ -2286,6 +2290,7 @@ impl GameClient {
             &mut self.loading_ui,
             &mut self.errors_ui,
             &mut self.mirror_timer_ui,
+            &mut self.survival.ui,
             &mut self.chat.ui,
             &mut self.game_menu_ui,
             &mut self.launcher.ui,
@@ -3013,6 +3018,7 @@ impl GameClient {
             ("Loading", |c, d| c.update_loading_readiness(d)),
             ("World errors", |c, d| Ok(c.update_world_errors(d)?)),
             ("Mirror timers", |c, d| Ok(c.update_mirror_timers(d)?)),
+            ("Survival HUD", |c, _| Ok(c.update_survival_hud()?)),
             ("Delete confirmation", |c, d| {
                 Ok(c.tick_delete_confirmation(d)?)
             }),
@@ -3260,6 +3266,8 @@ impl GameClient {
                 self.receive_creation_result(success, error)?
             }
             AccountEvent::MirrorTimer(message) => self.receive_mirror_timer(message)?,
+            AccountEvent::SurvivalStatus(status) => self.receive_survival_status(*status)?,
+            AccountEvent::SurvivalPartyNeeds(needs) => self.receive_survival_party_needs(needs),
             AccountEvent::TaxiMap(map) => self.open_flight_map(map)?,
             AccountEvent::Npc(message) => {
                 if let account::NpcMessage::Closed(npc) = &message {

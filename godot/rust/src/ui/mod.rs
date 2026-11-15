@@ -94,6 +94,7 @@ mod spellbook_preview;
 mod stack_split_preview;
 #[cfg(debug_assertions)]
 mod static_popup_shadow_preview;
+mod survival_needs;
 mod target_cast_preview;
 mod template_art_preview;
 mod template_blend_preview;

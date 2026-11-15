@@ -246,6 +246,9 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalCreateCharacterResponse>()
             .receive::<protocol::SurvivalRoster>()
             .receive::<protocol::SurvivalSession>()
+            // Survival condition (needs HUD) and group members' ring values.
+            .receive::<protocol::SurvivalStatus>()
+            .receive::<protocol::SurvivalPartyNeeds>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

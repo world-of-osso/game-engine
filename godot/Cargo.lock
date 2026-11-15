@@ -3189,6 +3189,7 @@ dependencies = [
  "game-engine-ui-player-spells",
  "game-engine-ui-professions",
  "game-engine-ui-pvp",
+ "game-engine-ui-survival",
  "glam",
  "godot",
  "image 0.25.10",
@@ -3318,6 +3319,15 @@ dependencies = [
 
 [[package]]
 name = "game-engine-ui-pvp"
+version = "0.1.0"
+dependencies = [
+ "game-engine-ui-model",
+ "shared",
+ "ui-toolkit-core",
+]
+
+[[package]]
+name = "game-engine-ui-survival"
 version = "0.1.0"
 dependencies = [
  "game-engine-ui-model",

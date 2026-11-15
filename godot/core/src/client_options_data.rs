@@ -391,6 +391,10 @@ pub struct HudOptionsFile {
     pub encounter_warnings: bool,
     #[serde(default = "default_enabled")]
     pub encounter_sounds: bool,
+    /// Survival frost and warm screen edges (game-server survival-mode spec 19), on by
+    /// default.
+    #[serde(default = "default_enabled", rename = "survivalScreenEdge")]
+    pub survival_screen_edge: bool,
 }
 
 impl Default for HudOptionsFile {
@@ -418,6 +422,7 @@ impl Default for HudOptionsFile {
             encounter_bars: true,
             encounter_warnings: true,
             encounter_sounds: true,
+            survival_screen_edge: true,
         }
     }
 }
