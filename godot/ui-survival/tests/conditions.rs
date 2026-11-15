@@ -5,7 +5,7 @@ use game_engine_ui_model::survival_conditions::{
     BITTEN_ICON, BLEEDING_ICON, MAX_CONDITIONS, SurvivalConditions,
 };
 use game_engine_ui_survival::conditions_component::{
-    DEFAULT_ANCHOR, HEIGHT, SURVIVAL_CONDITIONS_FRAME, WIDTH, condition_button,
+    HEIGHT, SURVIVAL_CONDITIONS_FRAME, WIDTH, condition_button, default_anchor,
     survival_conditions_screen,
 };
 use game_engine_ui_survival::needs_hud_component;
@@ -47,6 +47,8 @@ fn health() -> SurvivalHealth {
 fn build(conditions: &SurvivalConditions) -> FrameRegistry {
     let mut shared = SharedContext::new();
     shared.insert(conditions.clone());
+    // Every canvas mirrors the active skin; the HUD preset places the needs HUD under it.
+    shared.insert(ui_toolkit::atlas::ActiveSkin::Forever);
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
     let mut screen = Screen::new(survival_conditions_screen);
     screen.sync(&shared, &mut registry);
@@ -70,20 +72,28 @@ fn text(registry: &FrameRegistry, name: &str) -> String {
     text.text.clone()
 }
 
-/// The row holds nine 30×40 cells 5 px apart and sits 6 px over the needs HUD's default
+/// The row holds nine 30×40 cells 5 px apart and sits 6 px over the needs HUD's preset
 /// place; the shown buttons are centred in it.
 #[test]
 fn buttons_centre_in_a_row_over_the_needs_hud() {
     assert_eq!(WIDTH, 9.0 * 35.0 - 5.0);
     assert_eq!(HEIGHT, 40.0);
+    let needs = game_engine_ui_model::hud_layout::FOREVER.survival_needs;
+    let anchor = default_anchor(&needs);
     assert_eq!(
-        DEFAULT_ANCHOR.y,
-        needs_hud_component::DEFAULT_ANCHOR.y + needs_hud_component::HEIGHT + 6.0
+        (anchor.point, anchor.relative, anchor.x),
+        (needs.point, needs.relative, 0.0)
     );
+    assert_eq!(anchor.y, needs.y + needs_hud_component::HEIGHT + 6.0);
     let conditions = SurvivalConditions::from_health(&health());
     let registry = build(&conditions);
     let row = frame(&registry, SURVIVAL_CONDITIONS_FRAME);
     assert_eq!(row.width, Dimension::Fixed(WIDTH));
+    // Bottom-centred: its bottom edge 6 px over the needs HUD's top.
+    assert_eq!(
+        row.position.bottom,
+        Val::Px(needs.y + needs_hud_component::HEIGHT + 6.0)
+    );
     // Two buttons: 65 px wide, starting (310 − 65) / 2 = 122.5 → 123 px into the row.
     for (index, x) in [(0, 123.0), (1, 158.0)] {
         let button = frame(&registry, &condition_button(index));

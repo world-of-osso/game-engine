@@ -7,13 +7,13 @@
 use game_engine_ui_model::buff_frame_component::{
     AURA_H, AURA_W, ICON_PADDING, aura_button_contents,
 };
-use game_engine_ui_model::hud_layout::{HudAnchor, Point};
+use game_engine_ui_model::hud_layout::{HudAnchor, hud_layout};
 use game_engine_ui_model::survival_conditions::{MAX_CONDITIONS, SurvivalConditions};
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
 use ui_toolkit::widget_def::Element;
 
-use crate::needs_hud_component::{self, HEIGHT as NEEDS_HEIGHT};
+use crate::needs_hud_component::HEIGHT as NEEDS_HEIGHT;
 
 pub const SURVIVAL_CONDITIONS_FRAME: &str = "SurvivalConditionsFrame";
 
@@ -22,14 +22,14 @@ pub const HEIGHT: f32 = AURA_H;
 /// Space between the row and the needs HUD under it.
 const GAP: f32 = 6.0;
 
-/// Default place: centred just over the needs HUD's default place (TUNABLE); HUD Edit
-/// Mode moves it.
-pub const DEFAULT_ANCHOR: HudAnchor = HudAnchor {
-    point: Point::Bottom,
-    relative: Point::Center,
-    x: 0.0,
-    y: needs_hud_component::DEFAULT_ANCHOR.y + NEEDS_HEIGHT + GAP,
-};
+/// Default place: centred just over the needs HUD at its preset place
+/// (`HudLayout::survival_needs`); HUD Edit Mode moves it.
+pub fn default_anchor(needs: &HudAnchor) -> HudAnchor {
+    HudAnchor {
+        y: needs.y + NEEDS_HEIGHT + GAP,
+        ..*needs
+    }
+}
 
 struct DynName(String);
 
@@ -48,7 +48,10 @@ pub fn survival_conditions_screen(ctx: &SharedContext) -> Element {
     let conditions = ctx
         .get::<SurvivalConditions>()
         .expect("SurvivalConditions must be in SharedContext");
-    survival_conditions(&conditions, &DEFAULT_ANCHOR)
+    survival_conditions(
+        &conditions,
+        &default_anchor(&hud_layout(ctx).survival_needs),
+    )
 }
 
 pub fn survival_conditions(conditions: &SurvivalConditions, anchor: &HudAnchor) -> Element {
