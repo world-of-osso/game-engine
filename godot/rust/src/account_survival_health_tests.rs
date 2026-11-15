@@ -47,6 +47,7 @@ fn survival_health_messages_reach_the_host() {
             stacks: 2,
             expires_in_secs: 7_000,
         }],
+        reach_yd: 5.0,
     };
     let events = dispatch(&mut account, ProtocolMessage::for_tests(stashes.clone()));
     assert!(
