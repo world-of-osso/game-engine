@@ -3,8 +3,8 @@
 
 The heart and the water drop have no Retail icon, so they are drawn here from geometry
 (no addon or Retail image is copied): godot/ui/survival/heart.png (a standalone heart on
-transparency) and godot/ui/survival/drop.png (a square icon in the Retail icon layout,
-masked round by the HUD like the Retail bowl and fire icons).
+transparency) and godot/ui/survival/drop.png (a round icon, as the HUD shows the Retail
+bowl and fire icons).
 
 Usage: python3 scripts/survival_hud_art.py [out_dir]
 """
@@ -114,7 +114,11 @@ def drop_inside(u: float, v: float, grow: float = 0.0) -> bool:
 
 def drop(u: float, v: float):
     dx, dy = u - 0.5, v - 0.5
-    background = mix((0.12, 0.2, 0.33), (0.03, 0.05, 0.1), math.hypot(dx, dy) / 0.7)
+    distance = math.hypot(dx, dy)
+    # A round icon: the HUD rings frame a disc, so nothing is drawn outside it.
+    if distance > 0.5:
+        return (0.0, 0.0, 0.0, 0.0)
+    background = mix((0.12, 0.2, 0.33), (0.03, 0.05, 0.1), distance / 0.5)
     if not drop_inside(u, v, 0.03):
         return (*background, 1.0)
     if not drop_inside(u, v):
