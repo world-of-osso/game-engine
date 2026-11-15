@@ -14,7 +14,7 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - [x] Party: each group-mate with ring values gets three small ring fills on its portrait and compact party frames.
 - [x] The frame is a HUD Edit Mode element ("Survival Needs") so it moves and locks like the other HUD frames.
 - [ ] Ring frames, fills, the waterskin level and the heart's beat are shader overlays whose uniforms change only when a shown value changes (rebuild guard); the heart beats at the shown rate on the shader clock. Live: rebuild guard idle check in a survival world.
-- [ ] Live proof: a Forever capture of the HUD in Stormwind Countryside with 3× crops of every ring, label, the heart, the waterskin and a breakdown tooltip.
+- [x] Live proof: a Forever capture of the HUD in Stormwind Countryside with 3× crops of every ring, label, the heart, the waterskin and a breakdown tooltip. Goldshire, 1920×1080, survivor at 35.6 °C: `data/diagnostics/survival-wp2-2026-11-15/live5/` (also `/syncthing/AgentShared/2026-11-15/survival-wp2/`) — HUD and per-element 3× crops, side by side with the reference, thirst and warmth tooltips, the waterskin before and after a sip (626 → 853 ml) and the frost edge against a 36.6 °C run.
 
 ## How it works
 
@@ -41,6 +41,8 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - `godot/rust/src/account_game_modes_tests.rs` — survival condition messages reach the host.
 
 ## Known gaps (current cycle)
+
+- [ ] The rebuild guard idle check (`godot/tests/rebuild_guard_live.gd`) has not run in a survival world; the overlays are change-driven by code review and unit tests only.
 
 - [ ] Body weight label (candidate C1) and comforts (candidate C3) wait for design changes on the server; the comforts row is ready but nothing adds a comfort.
 - [ ] The protocol revision is shared-protocol `survival/wp2`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
