@@ -18,6 +18,9 @@ func run_test() -> void:
 	if OS.get_cmdline_user_args().has(CHILD_ARGUMENT):
 		await render_m2_instances()
 		return
+	if load("res://tests/shadowy_effect_live.gd") == null:
+		fail("Could not parse the target-only live fixture")
+		return
 	var output: Array = []
 	var arguments := PackedStringArray([
 		"--path", ProjectSettings.globalize_path("res://"),
@@ -49,8 +52,15 @@ func render_m2_instances() -> void:
 	if shader == null:
 		fail("Could not load the shared M2 shader")
 		return
+	var overlay_shader := load("res://shaders/shadowy_overlay.gdshader") as Shader
+	if overlay_shader == null:
+		fail("Could not load the ShadowyEffect overlay shader")
+		return
 	var material := ShaderMaterial.new()
 	material.shader = shader
+	var overlay_material := ShaderMaterial.new()
+	overlay_material.shader = overlay_shader
+	overlay_material.set_shader_parameter("shadowy_strength", 1.0)
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3.ONE * 0.2
 	var world := Node3D.new()
@@ -69,6 +79,11 @@ func render_m2_instances() -> void:
 			0.0
 		)
 		world.add_child(instance)
+	var overlay_instance := MeshInstance3D.new()
+	overlay_instance.mesh = mesh
+	overlay_instance.material_overlay = overlay_material
+	overlay_instance.position = Vector3(0.0, 0.0, 0.2)
+	world.add_child(overlay_instance)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	print("M2_INSTANCE_CAPACITY_READY count=%d" % INSTANCE_COUNT)
