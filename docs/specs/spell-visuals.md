@@ -4,6 +4,7 @@ The Godot client selects Retail DB2 spell visuals and plays their event kits on 
 
 ## What it must do
 
+- [ ] Area-trigger replay uses only `SpellVisualEvent.TargetType` 3 kits; caster, unit-target and missile kits stay on their authored owners. `SpellXSpellVisual` still selects the visual variant before event routing.
 - [x] Local casts use the latest spellbook specialization from `SpecializationChanged`, mapped from `ChrSpecialization.ID` to zero-based `OrderIndex`, when evaluating `PlayerCondition.ChrSpecializationIndex`. Cast, precast/channel, aura, missile and prefetch selection use the same caster context.
 - [x] With the same two-handed sword, Slam 1464 chooses active12.1.5.70391 Arms visual190513 / cast kit278884 and Fury visual97446 / cast kit128672; animations812/818 remain distinct.
 - [x] Before specialization is received, skip specialization comparison rather than assuming the first spec. For Slam with a two-handed sword, active12.1.5.70391 chooses visual190513 / kit278884. This follows the reference evaluator; direct Retail startup visual timing remains unverified.
@@ -76,6 +77,7 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 
 ## Tests asserting this spec
 
+- `godot/core/tests/spell_visual.rs::area_trigger_and_caster_kits_follow_authored_event_targets`
 - `godot/core/tests/spell_visual.rs::specialization_slam_picks_arms_and_fury_cast_kits_with_the_same_two_handed_sword`
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.
 - `godot/tests/spell_visual_model_scale.gd` — real-data Zandalari/Gnome attached-model scale behavior and optional image capture.

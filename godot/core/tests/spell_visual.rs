@@ -681,13 +681,17 @@ fn area_triggers_hold_display_kits_and_replay_the_burst() {
 fn area_triggers_show_one_visual_variant() {
     let catalog = catalog();
     let cases: [(u32, &[u32], &[u32], u32); 2] = [
-        (26573, &[59234, 59536], &[187938, 189337], 1248077),
-        (43265, &[243682, 243680, 243681], &[230208], 1522961),
+        (26573, &[59234], &[187938, 189337], 1248077),
+        (43265, &[243682, 243681], &[230208], 1522961),
     ];
     for (spell, unconditioned, conditional, disc) in cases {
         let kits = catalog.area_trigger_kits(spell);
         let ids: Vec<u32> = kits.iter().map(|kit| kit.kit_id).collect();
         assert_eq!(ids, unconditioned, "spell {spell}");
+        assert!(
+            kits.iter().all(|kit| kit.target == KitTarget::AreaTrigger),
+            "spell {spell} has a non-trigger kit: {kits:?}"
+        );
         assert!(
             !conditional.iter().any(|kit| ids.contains(kit)),
             "spell {spell}: {ids:?}"
@@ -699,6 +703,33 @@ fn area_triggers_show_one_visual_variant() {
             .count();
         assert_eq!(discs, 1, "spell {spell} draws its ground model once");
     }
+}
+
+#[test]
+fn area_trigger_and_caster_kits_follow_authored_event_targets() {
+    let catalog = catalog();
+    let cases = [(26573, 59536), (43265, 243680)];
+    for (spell, caster_kit_id) in cases {
+        let visual = catalog
+            .visual_for_spell(spell, &CasterContext::default())
+            .expect("unconditioned spell visual");
+        let caster_kits = catalog.kits(visual, VisualEvent::Cast);
+        assert!(
+            caster_kits
+                .iter()
+                .any(|kit| { kit.kit_id == caster_kit_id && kit.target == KitTarget::Caster })
+        );
+        assert!(
+            !catalog
+                .area_trigger_kits(spell)
+                .iter()
+                .any(|kit| kit.kit_id == caster_kit_id),
+            "caster kit {caster_kit_id} must not replay on spell {spell}'s trigger"
+        );
+    }
+    let consecration = catalog.area_trigger_kits(26573);
+    assert_eq!(consecration[0].kit_id, 59234);
+    assert_eq!(consecration[0].target, KitTarget::AreaTrigger);
 }
 
 #[test]

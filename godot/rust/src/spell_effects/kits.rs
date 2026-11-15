@@ -68,7 +68,7 @@ impl SpellEffects {
                 KitTarget::Caster => vec![caster],
                 KitTarget::HitUnits => cast_units.hits.to_vec(),
                 KitTarget::PrimaryTarget => cast_units.target.into_iter().collect(),
-                KitTarget::Other(_) => Vec::new(),
+                KitTarget::AreaTrigger | KitTarget::Missile | KitTarget::Other(_) => Vec::new(),
             };
             for unit in units {
                 let start = KitOnUnit {

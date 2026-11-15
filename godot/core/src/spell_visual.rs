@@ -123,15 +123,15 @@ impl VisualEvent {
     }
 }
 
-/// Unit a kit plays on (`SpellVisualEvent.TargetType`): 1 the caster, 2 every unit
-/// the spell hit (`SpellGo` hit targets: Battle Shout's buffed units), 4 the explicit
-/// target only (melee impacts, whose spells also hit the caster). 3 (area/destination)
-/// and 5 (missile) are not unit kits.
+/// A kit's target (`SpellVisualEvent.TargetType`): 1 caster, 2 every unit the spell hit,
+/// 3 area trigger, 4 explicit target, and 5 missile. Unknown values stay explicit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KitTarget {
     Caster,
     HitUnits,
+    AreaTrigger,
     PrimaryTarget,
+    Missile,
     Other(u32),
 }
 
@@ -140,7 +140,9 @@ impl KitTarget {
         match value {
             1 => Self::Caster,
             2 => Self::HitUnits,
+            3 => Self::AreaTrigger,
             4 => Self::PrimaryTarget,
+            5 => Self::Missile,
             other => Self::Other(other),
         }
     }
@@ -790,6 +792,9 @@ impl SpellVisualCatalog {
         let mut kits: Vec<VisualKit> = Vec::new();
         for held in [true, false] {
             for event in &row.events {
+                if event.target != KitTarget::AreaTrigger {
+                    continue;
+                }
                 let shows = if held {
                     Self::shows_while_held(event)
                 } else {

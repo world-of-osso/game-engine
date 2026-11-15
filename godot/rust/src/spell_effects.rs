@@ -7,8 +7,9 @@
 //!   channel does the same with ChannelStart/ChannelEnd.
 //! - `SpellGo` starts the Cast kits on the caster, then either readies the visual's
 //!   missile or starts the Impact kits right away: TargetType 2 on every hit unit, 4 on
-//!   the explicit target. A ready missile leaves when the caster's cast clip fires its
-//!   `$CSL`/`$CSR`/`$CST` release event (wowdev.wiki/M2 Events), at once when the clip
+//!   the explicit target. TargetType 3 is replayed on an area-trigger anchor, not a unit;
+//!   TargetType 5 belongs to the missile. A ready missile leaves when the caster's cast
+//!   clip fires its `$CSL`/`$CSR`/`$CST` release event (wowdev.wiki/M2 Events), at once when the clip
 //!   has none, and flies attachment to attachment at `SpellMisc.Speed` yd/s (TrinityCore
 //!   `Spell.cpp`: `dist / m_spellInfo->Speed`).
 //! - A kit model sits on its M2 attachment (`None`: the unit's origin), offset and scaled
