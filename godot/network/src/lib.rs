@@ -246,6 +246,9 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalCreateCharacterResponse>()
             .receive::<protocol::SurvivalRoster>()
             .receive::<protocol::SurvivalSession>()
+            // Survival item weights and the survivor's load.
+            .receive::<protocol::SurvivalItemInfo>()
+            .receive::<protocol::SurvivalLoad>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

@@ -157,3 +157,41 @@ fn selecting_a_game_mode_without_a_connection_leaves_nothing_pending() {
     assert!(account.select_game_mode(GAME_MODE_SURVIVAL).is_err());
     assert_eq!(account.session.game_modes.pending, None);
 }
+
+#[test]
+fn survival_item_messages_reach_the_survivors_item_state() {
+    use shared::protocol::{SurvivalItemInfo, SurvivalItemStats, SurvivalLoad, SurvivalLoadState};
+    let mut account = logged_in_account();
+    assert!(!account.is_survivor());
+    // A standard player asks for nothing, even without a connection.
+    assert!(account.request_survival_items([2512]).is_ok());
+    account.session.game_modes.current = GAME_MODE_SURVIVAL;
+    assert!(account.is_survivor());
+    // Without a connection nothing counts as asked: the next frame asks again.
+    assert!(account.request_survival_items([2512]).is_err());
+    assert_eq!(account.survival_items.requests_for([2512]).len(), 1);
+
+    let arrow = SurvivalItemStats {
+        item_id: 2512,
+        weight_grams: 20,
+        clothing: None,
+        backpack_capacity_grams: None,
+    };
+    let load = SurvivalLoad {
+        carried_grams: 4_100,
+        capacity_grams: 23_000,
+        state: SurvivalLoadState::Light,
+    };
+    let events = dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalItemInfo { items: vec![arrow] }),
+    );
+    assert!(events.is_empty());
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(load)).is_empty());
+    assert_eq!(account.survival_items.stats(2512), Some(&arrow));
+    assert_eq!(account.survival_items.load(), Some(load));
+    assert_eq!(
+        account.survival_items.backpack_load().map(|load| load.text),
+        Some("4.1 kg".into())
+    );
+}
