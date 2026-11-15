@@ -14,7 +14,9 @@ use deps::char_create_component::{
     CameraControl, CharCreateAction, CharCreateMode, CharCreateUiState, SurvivalCreateUi,
     background_at,
 };
-use deps::char_create_data::{CLASSES, first_available_class, race_can_be_class};
+use deps::char_create_data::{
+    CLASSES, first_available_class, race_can_be_class, survival_carrier_class,
+};
 
 #[path = "appearance.rs"]
 pub mod appearance;
@@ -92,6 +94,17 @@ pub enum CharCreateEffect {
     /// A survival character: a background and no class.
     SendSurvivalCreate(SurvivalCreateCharacter),
     FocusNameInput,
+}
+
+/// Create for the survival game mode: a background instead of a class. The customization
+/// choices are offered and stored for the class the server stores the survivor with
+/// (`survival_carrier_class`), so they mean the same on the server and in every preview.
+pub fn begin_survival(state: &mut CharCreateState, db: &CustomizationDb) {
+    state.survival = Some(SurvivalCreateUi::default());
+    let race = state.selected_race;
+    if survival_carrier_class(race).is_some_and(|class| class != state.selected_class) {
+        apply_race_change_with_seed(state, race, db, fresh_random_seed());
+    }
 }
 
 /// Default Human Warrior, optionally in a startup mode, with a random appearance.
@@ -305,8 +318,10 @@ pub fn apply_race_change_with_seed(
     state.selected_race = race_id;
     state.visage_active = false;
     state.appearance.visage = None;
+    if state.survival.is_some() {
+        state.selected_class = survival_carrier_class(race_id).unwrap_or(state.selected_class);
     // Forever Skyborne race selection starts on its authored Mage/Shaman default.
-    if matches!(race_id, 95 | 96) || !race_can_be_class(race_id, state.selected_class) {
+    } else if matches!(race_id, 95 | 96) || !race_can_be_class(race_id, state.selected_class) {
         state.selected_class = first_available_class(race_id);
     }
     randomize_appearance_with_seed(state, db, seed);
@@ -319,7 +334,8 @@ pub fn apply_class_change_with_seed(
     db: &CustomizationDb,
     seed: u64,
 ) {
-    if race_can_be_class(state.selected_race, class_id) {
+    // A survivor has no class to pick; its carrier class stays.
+    if state.survival.is_none() && race_can_be_class(state.selected_race, class_id) {
         state.selected_class = class_id;
         randomize_appearance_with_seed(state, db, seed);
         ensure_visage_form(state, db, seed);
