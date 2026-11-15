@@ -72,6 +72,16 @@ impl UiKits {
         self.play_kit(&data_root.join("sounds"), kit, settings)
     }
 
+    /// A world sound kit with its files at `sounds/{fdid}.ogg`, heard without a position.
+    pub fn play_world(
+        &mut self,
+        data_root: &Path,
+        kit: &UiSoundKit,
+        settings: &SoundOptionsFile,
+    ) -> Result<(), String> {
+        self.play_kit(&data_root.join("sounds"), kit, settings)
+    }
+
     fn play_kit(
         &mut self,
         directory: &Path,

@@ -5027,6 +5027,8 @@ textures/7323575.blp
 # Adventure Guide cache and installed source-row642 native fixture.
 cache/adventure_guide.sqlite
 db2/active/AdventureJournal.csv
+# Survival horde moan kit1472, local-CASC zombiepreaggro Ogg (SoundKitEntry2164).
+sounds/565186.ogg
 # Mainline RaidBossEmote warning kit12197 (SoundKitEntry15068).
 sounds/ui/567394.ogg
 # ReadyCheck OnShow kit8960, authenticated local70448 Ogg (SoundKitEntry9401).

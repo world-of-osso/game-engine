@@ -210,6 +210,7 @@ pub mod startup_args_data;
 #[cfg(test)]
 mod startup_args_data_tests;
 pub mod step_clearance;
+pub mod survival_sounds;
 #[path = "rendering/ui/target_selection_data.rs"]
 pub mod target_selection_data;
 #[cfg(test)]

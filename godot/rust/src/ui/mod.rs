@@ -1963,6 +1963,17 @@ impl RegistryUi {
         )
     }
 
+    pub(crate) fn show_talking_head(
+        &mut self,
+        view: game_engine_ui_model::talking_head::TalkingHeadView,
+    ) -> Result<(), String> {
+        self.show_viewport_screen(
+            view,
+            game_engine_ui_model::talking_head::talking_head_screen,
+            ScreenPostsetup::None,
+        )
+    }
+
     pub(crate) fn show_encounter_timeline(
         &mut self,
         state: game_engine_ui_model::encounter_timeline_component::EncounterTimelineScreen,

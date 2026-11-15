@@ -91,8 +91,10 @@ pub mod selection_list;
 pub mod spell_overrides;
 pub mod spell_targeting;
 pub mod summon;
+pub mod survival_horde;
 pub mod survival_items;
 pub mod talents;
+pub mod talking_head;
 pub mod trainer;
 pub mod trainer_frame;
 

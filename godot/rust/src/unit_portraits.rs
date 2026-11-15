@@ -481,7 +481,7 @@ fn model_root(visual: &Gd<Node3D>) -> Option<Gd<Node3D>> {
 }
 
 /// Place `camera` as the model's M2 portrait camera, through the model root's transform.
-fn frame_portrait(camera: &mut Gd<Camera3D>, visual: &Gd<Node3D>) -> Result<(), String> {
+pub(crate) fn frame_portrait(camera: &mut Gd<Camera3D>, visual: &Gd<Node3D>) -> Result<(), String> {
     let root = model_root(visual).ok_or("visual has no M2 model root")?;
     let path = root.get_meta(M2_SOURCE_META).to::<GString>().to_string();
     let bytes = fs::read(&path).map_err(|error| format!("{path}: {error}"))?;

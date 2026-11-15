@@ -136,6 +136,7 @@ mod startup;
 mod survival_environment;
 mod survival_hud;
 mod swim;
+mod talking_head;
 mod targeting;
 mod terrain;
 mod thread_clock;
@@ -316,6 +317,8 @@ pub struct GameClient {
     survival_hud: survival_hud::SurvivalHud,
     chat: chat::Chat,
     encounter: encounter::EncounterHud,
+    /// The TalkingHead frame and its speaker (survival horde radio reports).
+    talking_head: talking_head::TalkingHeadHud,
     game_menu_ui: Option<Gd<ui::RegistryUi>>,
     world_map: world_map::WorldMap,
     flight_map: flight_map::FlightMap,
@@ -524,6 +527,7 @@ impl INode3D for GameClient {
             survival_hud: Default::default(),
             chat: Default::default(),
             encounter: Default::default(),
+            talking_head: Default::default(),
             game_menu_ui: None,
             world_map: world_map::WorldMap::default(),
             flight_map: flight_map::FlightMap::default(),
@@ -2991,6 +2995,7 @@ impl GameClient {
             ("Toy Box", |c, d| c.update_toybox(d)),
             ("Housing", |c, _| c.update_housing()),
             ("Encounter", |c, d| c.update_encounter(d)),
+            ("Talking head", |c, d| c.update_talking_head(d)),
             ("World map", |c, _| c.update_world_map()),
             ("Minimap", |c, _| c.update_minimap()),
             ("Calendar", |c, _| c.update_calendar()),
@@ -3341,6 +3346,9 @@ impl GameClient {
             AccountEvent::CreatureTextSound(sound) => {
                 self.play_creature_text_sound(sound.sound_kit)?
             }
+            AccountEvent::HordeWarning(warning) => self.receive_horde_warning(&warning),
+            AccountEvent::HordeNearby(nearby) => self.receive_horde_nearby(&nearby)?,
+            AccountEvent::HordeEnded(ended) => self.receive_horde_ended(ended),
             AccountEvent::Encounter(message) => self.receive_encounter(message),
             AccountEvent::XpGain(gain) => self.chat.model.receive_xp_gain(
                 &gain,
