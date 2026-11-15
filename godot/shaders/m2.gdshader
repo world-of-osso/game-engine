@@ -289,17 +289,23 @@ void fragment() {
 		}
 		case 36: diffuse *= tex2.rgb; discard_alpha = tex.a * tex2.a; can_discard = true; break; // Mod_Mod_Depth
 		case PROJECTED_THREE_TEXTURE_PIXEL_SHADER: { // Projected_Unlit_Three_Texture
-			// AT-DRAW-4 verifies Consecration batch 0 (flags 132, blend 7) selects
-			// bundle 2977230 entry 2 on the feature-level-11+ route; that program has no discard.
-			// Keep this production path free of a three-alpha cutoff. DnD selection and the
-			// fog/volume terms remain underived.
-			// AT-DRAW-2 §4 (this family's permutation 7): RGB is 4P L with P = T0 T1 T2, and the
-			// unlit vertex program's L is half the uploaded colour, so 4P L = 2P meshColor. The
-			// entry-2 output alpha is not derived; coverage stays the unscaled product alpha (port
-			// choice): a 4P coverage paints dim vein segments as dark cracks, which Retail lacks.
-			vec4 product = tex * tex2 * tex3;
-			diffuse = 2.0 * product.rgb * mesh.rgb;
-			discard_alpha = product.a;
+			// AT-DRAW-4: Consecration batch 0 selects bundle 2977230 entry 2 on the
+			// feature-level-11+ route; that program has no discard. AT-DRAW-5 §3 decodes entry 2
+			// for material mode 4 (blend 7) and lighting mode 0:
+			//   S = 4 T0 T1 T2, X = |2 S.rgb C.rgb| + E, A0 = S.a C.a, Q = h (X, A0).
+			// C is the vertex colour after the vertex program's half scale. An unlit material
+			// (flag 1) uploads (0, 0, 0, 1) and moves the colour track into a tint that entry 2's
+			// lighting mode 0 does not read (§1). E = d sat(n . Df) k (S.rgb K), n = up, for
+			// k >= 0. The live frame-effect vectors are UNKNOWN; the port maps Df to the
+			// direction toward the sun, K to the scene sun colour and k to 1, and takes t = 0
+			// (d = 1), so Q.a = h A0 and A_aux drops out. Desaturation s and projected-Z fz are
+			// taken as 0 and 1.
+			vec4 s = 4.0 * tex * tex2 * tex3;
+			vec3 vertex_rgb = (render_flags & 1) != 0 ? vec3(0.0) : 0.5 * mesh.rgb;
+			float sun_up = clamp(-light_sun_direction().y, 0.0, 1.0);
+			vec3 frame_effect = sun_up * s.rgb * light_direct();
+			diffuse = abs(2.0 * s.rgb * vertex_rgb) + frame_effect;
+			discard_alpha = s.a;
 			can_discard = false;
 			break;
 		}
@@ -333,7 +339,9 @@ void fragment() {
 	camera_position = CAMERA_POSITION_WORLD;
 	if ((render_flags & 1) != 0) {
 		vec3 rgb = color.rgb + authored_specular;
-		if ((render_flags & 2) == 0) {
+		// Material mode 4 scales all of Q by the region attenuation and adds no fog colour
+		// (AT-DRAW-5 §4); the neutral region record's attenuation is 1.
+		if ((render_flags & 2) == 0 && !projected_ground_batch) {
 			rgb = apply_retail_fog(rgb);
 		}
 		EMISSION = blend_output(rgb) * premultiplied;
