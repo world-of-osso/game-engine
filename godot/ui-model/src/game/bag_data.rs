@@ -227,6 +227,26 @@ pub fn container_item_request(
     })
 }
 
+/// Item class 2 (Weapon), subclass 20 (Fishing Poles).
+const FISHING_POLE: (u8, u8) = (2, 20);
+
+/// A survivor's `UseContainerItem` (game-server `docs/specs/survival-mode.md` 14): it
+/// fishes with the rod in its bags, so a fishing pole is used rather than equipped; any
+/// other item as [`container_item_request`].
+pub fn survival_container_item_request(
+    location: ItemLocation,
+    definition: Result<&crate::item_catalog::ItemCatalogEntry, String>,
+) -> Result<InventoryRequest, String> {
+    let definition = definition?;
+    if (definition.class_id, definition.subclass_id) == FISHING_POLE {
+        return Ok(InventoryRequest::Use(UseItem {
+            location,
+            target: None,
+        }));
+    }
+    container_item_request(location, Ok(definition))
+}
+
 #[cfg(test)]
 mod container_use_tests {
     use super::*;
@@ -255,6 +275,45 @@ mod container_use_tests {
                 location,
                 target: None
             }))
+        );
+    }
+
+    #[test]
+    fn a_survivor_uses_its_fishing_pole_where_a_player_equips_it() {
+        let location = ItemLocation::Bag { bag: 0, slot: 5 };
+        let pole = ItemCatalogEntry {
+            class_id: 2,
+            subclass_id: 20,
+            inventory_type: 17,
+            ..Default::default()
+        };
+        let sword = ItemCatalogEntry {
+            class_id: 2,
+            subclass_id: 7,
+            inventory_type: 13,
+            ..Default::default()
+        };
+        let used = InventoryRequest::Use(UseItem {
+            location,
+            target: None,
+        });
+        let equipped = InventoryRequest::Equip(EquipItem { from: location });
+        assert_eq!(
+            survival_container_item_request(location, Ok(&pole)),
+            Ok(used)
+        );
+        assert_eq!(
+            container_item_request(location, Ok(&pole)),
+            Ok(equipped.clone())
+        );
+        assert_eq!(
+            survival_container_item_request(location, Ok(&sword)),
+            Ok(equipped)
+        );
+        let loading = "Retail item 6256: catalog still loading".to_owned();
+        assert_eq!(
+            survival_container_item_request(location, Err(loading.clone())),
+            Err(loading)
         );
     }
 }
@@ -316,6 +375,19 @@ impl InventoryState {
                 .get(usize::from(slot)),
         }
         .filter(|item| !item.is_empty())
+    }
+
+    /// The first bag slot, in bag order, holding `item_id`.
+    pub fn find_in_bags(&self, item_id: u32) -> Option<ItemLocation> {
+        self.slots.iter().enumerate().find_map(|(bag, slots)| {
+            let slot = slots
+                .iter()
+                .position(|item| !item.is_empty() && item.item_id == item_id)?;
+            Some(ItemLocation::Bag {
+                bag: u8::try_from(bag).ok()?,
+                slot: u8::try_from(slot).ok()?,
+            })
+        })
     }
 
     /// Remember `contents`; character bank stacks are also projected for the

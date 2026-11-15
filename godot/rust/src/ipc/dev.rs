@@ -81,6 +81,9 @@ impl crate::GameClient {
             Request::HoverNpc { name } => self
                 .npc_screen_point(&name)
                 .and_then(|point| self.hover_at(point)),
+            Request::HoverGameObject { entry } => self
+                .game_object_screen_point(entry)
+                .and_then(|point| self.hover_at(point)),
             request => return self.world_request(request),
         };
         Ok(match answer {
@@ -282,6 +285,34 @@ impl crate::GameClient {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, point)| point)
             .ok_or_else(|| format!("no NPC named {name} in view"))
+    }
+
+    /// Window position of the nearest game object with template `entry` in front of the
+    /// world camera, at the middle of its model's height.
+    fn game_object_screen_point(&self, entry: u32) -> Result<Vector2, String> {
+        let camera = self
+            .world_camera
+            .camera()
+            .ok_or("no active in-world camera")?;
+        let eye = camera.get_global_position();
+        self.replica
+            .units()
+            .filter(|unit| {
+                unit.get::<shared::protocol::GameObjectInfo>()
+                    .is_some_and(|info| info.entry == entry)
+            })
+            .filter_map(|unit| {
+                let base = self.game_objects.position(unit.server_id)?;
+                let aim = self
+                    .game_objects
+                    .icon_anchor(unit.server_id)
+                    .map_or(base, |top| (base + top) * 0.5);
+                (!camera.is_position_behind(aim))
+                    .then(|| (aim.distance_squared_to(eye), camera.unproject_position(aim)))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, point)| point)
+            .ok_or_else(|| format!("no game object with entry {entry} in view"))
     }
 
     /// Moves the pointer to `point` through the root window's input, so hover-driven UI

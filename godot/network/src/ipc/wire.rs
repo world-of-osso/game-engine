@@ -217,6 +217,10 @@ pub enum Request {
     InventoryWhereis {
         item_id: u32,
     },
+    /// Use the first bag stack of this item as a right-click on its bag slot would.
+    InventoryUse {
+        item_id: u32,
+    },
     QuestList,
     QuestWatch,
     /// Right-click the nearest NPC or game object of this name, else target the player.
@@ -320,6 +324,10 @@ pub enum Request {
     /// Put the cursor on the nearest on-screen NPC with this name.
     HoverNpc {
         name: String,
+    },
+    /// Put the cursor on the nearest on-screen game object with this template entry.
+    HoverGameObject {
+        entry: u32,
     },
     DumpScene {
         filter: Option<String>,
