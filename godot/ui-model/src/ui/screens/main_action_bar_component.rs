@@ -672,9 +672,9 @@ fn action_bar(
     }
 }
 
-/// Retail VehicleLeaveButton.xml:32px exit art; dock above the active bottom bars.
-fn vehicle_leave_button(state: &MainActionBarState, hud: &HudLayout, scale: f32) -> Element {
-    let bottom = [
+/// Top of the shown bottom action bars above `UIParent`'s bottom.
+fn bars_top(hud: &HudLayout, scale: f32) -> f32 {
+    [
         Some(&hud.main_action_bar),
         hud.action_bar_2.as_ref(),
         hud.action_bar_3.as_ref(),
@@ -683,7 +683,24 @@ fn vehicle_leave_button(state: &MainActionBarState, hud: &HudLayout, scale: f32)
     .flatten()
     .map(|bar| bar.anchor.y + bar.size(scale).1)
     .fold(0.0, f32::max)
-        + BUTTON_PADDING;
+}
+
+/// `EditModeUtil:GetBottomActionBarHeight` (EditModeUtil.lua:45-49): the top of the bottom
+/// action bars the canvas's skin and layout show with `extra` bars enabled; bottom-managed
+/// frames dock above it.
+pub fn bottom_action_bars_top(
+    ctx: &SharedContext,
+    extra: &game_engine_core::client_options_data::ExtraActionBars,
+) -> f32 {
+    let skin = *ctx
+        .get::<ActiveSkin>()
+        .expect("canvas carries the active skin");
+    bars_top(&extra_bar_layout(ctx, extra), bar_style(skin).scale)
+}
+
+/// Retail VehicleLeaveButton.xml:32px exit art; dock above the active bottom bars.
+fn vehicle_leave_button(state: &MainActionBarState, hud: &HudLayout, scale: f32) -> Element {
+    let bottom = bars_top(hud, scale) + BUTTON_PADDING;
     let icon = if state.vehicle_leave_pressed {
         237_699u32
     } else {
@@ -722,7 +739,7 @@ pub fn main_action_bar_screen(ctx: &SharedContext) -> Element {
         .get::<ActiveSkin>()
         .expect("canvas carries the active skin");
     let style = bar_style(skin);
-    let hud = extra_bar_layout(ctx, state);
+    let hud = extra_bar_layout(ctx, &state.extra_action_bars);
     let mut elements: Element = ActionBar::ALL
         .into_iter()
         .filter_map(|bar| Some((bar, bar.layout(&hud)?)))
@@ -741,26 +758,19 @@ pub fn main_action_bar_screen(ctx: &SharedContext) -> Element {
     elements
 }
 
-fn extra_bar_layout(ctx: &SharedContext, state: &MainActionBarState) -> HudLayout {
+fn extra_bar_layout(
+    ctx: &SharedContext,
+    extra: &game_engine_core::client_options_data::ExtraActionBars,
+) -> HudLayout {
     let mut hud = hud_layout(ctx);
     let editing = ctx
         .get::<crate::hud_edit::EditModeActive>()
         .is_some_and(|edit| edit.0);
     let mut preview = hud.main_action_bar;
     preview.anchor.y += BUTTON_SIZE + BUTTON_PADDING;
-    hud.action_bar_2 = bottom_bar_layout(
-        hud.action_bar_2,
-        preview,
-        state.extra_action_bars.action_bar_2,
-        editing,
-    );
+    hud.action_bar_2 = bottom_bar_layout(hud.action_bar_2, preview, extra.action_bar_2, editing);
     preview.anchor.y += BUTTON_SIZE + BUTTON_PADDING;
-    hud.action_bar_3 = bottom_bar_layout(
-        hud.action_bar_3,
-        preview,
-        state.extra_action_bars.action_bar_3,
-        editing,
-    );
+    hud.action_bar_3 = bottom_bar_layout(hud.action_bar_3, preview, extra.action_bar_3, editing);
     hud
 }
 

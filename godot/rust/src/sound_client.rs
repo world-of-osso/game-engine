@@ -122,6 +122,20 @@ impl GameClient {
             .play_creature(&self.data_root, kit, &self.client_options.sound)
     }
 
+    /// A world sound kit heard without a position (a survival horde's distant moans).
+    pub(crate) fn play_world_sound_kit(
+        &mut self,
+        kit: &game_engine_core::ui_sound_kits::UiSoundKit,
+    ) -> Result<(), String> {
+        let Some(sound) = &mut self.sound else {
+            return Ok(());
+        };
+        sound
+            .bind_mut()
+            .ui_kits
+            .play_world(&self.data_root, kit, &self.client_options.sound)
+    }
+
     /// UI and creature text sound kits started so far, for automation.
     pub(crate) fn played_ui_sound_kits(&self) -> Vec<u32> {
         self.sound
