@@ -404,3 +404,6 @@ Created [[icon-masks]]: masks move from the frame-name allow-list to a `mask` de
 ## 2026-11-15 — Forever bar fills under common-stat-bar-Mask
 
 Updated [[icon-masks]]: Forever `ColoredProgressBarTemplate` fills declare `ForeverStatBar` and the host clips them with the bar-anchored `common-stat-bar-Mask`. The canonical 8261163 sheet was replaced at 18:19 with the 1.60.1.70938 extraction, whose rounded lower-left border overlapped the unmasked 6px-inset fill and failed `forever_reputation_bars_fit_rows_borders_and_frame_at_both_resolutions` on master.
+## 2026-11-15 — Forever profession atlas and opener
+
+VERIFIED: updated [[forever-data#profession-ui-atlas-rows--2026-11-15]] with the pinned-versus-active atlas4058 crop and candidate provenance. VERIFIED: updated [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]] with the summary-frame missing-quantity root cause and live regression. Before/after1920×1080 captures and3× crops are under `/syncthing/AgentShared/2026-11-15/forever-profession-atlas/`; no `data/` files were committed.

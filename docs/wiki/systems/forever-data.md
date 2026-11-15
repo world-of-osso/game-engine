@@ -6,6 +6,16 @@
 
 Forever `1.60.1.70205` supplies Skyborne character data alongside Retail, not as a replacement. Verified evidence: 2026-10-04; native Skyborne preview acceptance remains in progress.
 
+## Profession UI atlas rows — 2026-11-15
+
+VERIFIED, DATA: pinned Forever `1.60.1.69913` atlas4058 and the available local active `wowf` `1.60.1.70938` export both use FileDataID8164391 at512×128. The BLP bytes match the local CASC extraction (SHA-256 `b324127e4f28c2eb5adea76c5afed29d3677baccae49c3eb1b920cedb54630bc`). Member39296, `profession-ring-frame-c60`, moves from `[119,183)×[51,115)` to `[94,158)×[51,115)`; that is the visible output-slot border correction.
+
+VERIFIED, CANDIDATE: exactly20 atlas4058 member rows differ from the pinned table:18 same-ID updates, member39297 removed and member43791 added; no other atlas rows change. Candidate SHA-256 is `7d14f1775c7979b588d7755675652b7302474cc3e5ce261e6863cb1d84df7537`. It remains a handoff candidate; no `data/` file is committed.
+
+VERIFIED, TABLE DIFF: pinned versus available active exports are Atlas2795→2826 rows (9 same-ID changes,31 active-only), Element20684→20817 (0 same-ID changes,133 active-only), and Member20461→20685 (391 same-ID changes,84 pinned-only,308 active-only). The active `UiTextureAtlasElementSliceData.csv` export was not available locally, so its327 pinned rows remain un-compared; this does not claim the product lacks the table.
+
+VERIFIED, LIVE: before/after Forever frames at1920×1080 show the output-slot crop change from a clipped ring to a centered border. The requested3× output-border, quantity-arrow and recipe-group crops, candidate CSV and comparison receipt are under `/syncthing/AgentShared/2026-11-15/forever-profession-atlas/`. The opener blocker and fix are recorded in [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]].
+
 [Map2991 sky/minimap root causes](../investigations/zephras-sky-minimap.md): listfile-only minimap resolution loses usable MAID FDIDs; sky7345733 uses a wrongly implemented dual-crossfade. Actual local assets match their content keys; scoped RED/GREEN and inspected rebuilt private before/after remove the orange/black region and show terrain minimap. Whole-day sky parity remains unclaimed.
 
 [Product-isolated M2 investigation](../investigations/m2-product-shadowing.md) traces displays139403/139409 to unqualified extracted-file and parsed-model caches plus singleton CASC state. Resolver-boundary RED is recorded; [full-chain contract](../../specs/product-isolated-model-assets.md) approved2026-10-09. Engine runtime remains unchanged; [source observations](../investigations/m2-product-shadowing.md#approved-implementation-source-boundary-2026-10-09) distinguish missing historical70205 material from actual-build per-asset provenance needed for migration.
