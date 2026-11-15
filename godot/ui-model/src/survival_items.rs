@@ -94,7 +94,7 @@ impl SurvivalItemsState {
             .content
             .lines
             .iter()
-            .position(|line| line.left_color == TOOLTIP_DESCRIPTION_COLOR)
+            .position(is_flavor_text)
             .unwrap_or(tooltip.content.lines.len());
         tooltip.content.lines.splice(at..at, lines);
         tooltip
@@ -134,6 +134,12 @@ impl SurvivalItemsState {
             None,
         ))
     }
+}
+
+/// The first line of the item's quoted yellow flavor text (`item_tooltip`'s
+/// `Description_lang`); "Item Level" is yellow too but unquoted.
+fn is_flavor_text(line: &TooltipLineState) -> bool {
+    line.left_color == TOOLTIP_DESCRIPTION_COLOR && line.left_text.starts_with('"')
 }
 
 fn survival_lines(stats: &SurvivalItemStats, count: u32) -> Vec<TooltipLineState> {

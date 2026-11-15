@@ -42,7 +42,9 @@ fn tooltip() -> GameTooltip {
         TooltipPresentation {
             title: "Woolen Cape".into(),
             lines: vec![
+                TooltipLineState::colored("Item Level 2", TOOLTIP_DESCRIPTION_COLOR),
                 TooltipLineState::new("Back"),
+                TooltipLineState::new("Durability 40 / 40"),
                 TooltipLineState::colored("\"Warm.\"", TOOLTIP_DESCRIPTION_COLOR),
                 TooltipLineState::money("Sell Price:", 54),
             ],
@@ -92,7 +94,9 @@ fn item_tooltips_show_survival_stats_before_the_flavor_text_and_no_sell_price() 
     assert_eq!(
         texts(&cape),
         [
+            "Item Level 2",
             "Back",
+            "Durability 40 / 40",
             "Weight: 0.4 kg",
             "Warmth: +3 °C (wet +1.5 °C)",
             "Water Resistance: 30%",
@@ -101,15 +105,23 @@ fn item_tooltips_show_survival_stats_before_the_flavor_text_and_no_sell_price() 
     );
     assert!(cape.content.lines.iter().all(|line| line.money.is_none()));
     let arrows = state.item_tooltip(ROUGH_ARROW, 20, tooltip());
-    assert_eq!(texts(&arrows)[1], "Weight: 0.4 kg (0.02 kg each)");
+    assert_eq!(texts(&arrows)[3], "Weight: 0.4 kg (0.02 kg each)");
     let pack = state.item_tooltip(SMALL_BACKPACK, 1, tooltip());
     assert_eq!(
-        texts(&pack)[1..3],
+        texts(&pack)[3..5],
         ["Weight: 0.5 kg", "Carry Capacity: +8 kg"]
     );
     // Before the server answered: no survival lines, still no vendor price.
     let unknown = SurvivalItemsState::default().item_tooltip(WOOLEN_CAPE, 1, tooltip());
-    assert_eq!(texts(&unknown), ["Back", "\"Warm.\""]);
+    assert_eq!(
+        texts(&unknown),
+        ["Item Level 2", "Back", "Durability 40 / 40", "\"Warm.\""]
+    );
+    // An item without flavor text gets its survival lines last.
+    let mut plain = tooltip();
+    plain.content.lines.truncate(3);
+    let plain = state.item_tooltip(ROUGH_ARROW, 1, plain);
+    assert_eq!(texts(&plain)[3], "Weight: 0.02 kg");
 }
 
 #[test]
