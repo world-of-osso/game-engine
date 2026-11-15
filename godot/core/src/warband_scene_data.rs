@@ -474,7 +474,7 @@ mod db2_header_tests {
         let mut member_count = 0;
         let mut ring_rect = None;
         for row in rows {
-            if crate::csv_util::parse_field(&row, 1).unwrap() != ATLAS_ID {
+            if crate::csv_util::parse_field::<u32>(&row, 1).unwrap() != ATLAS_ID {
                 continue;
             }
             let [left, right, top, bottom] = row[2..]
