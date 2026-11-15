@@ -126,7 +126,7 @@ pub(crate) fn waterskin_click(
 
 impl crate::GameClient {
     fn attach_survival_ui(&mut self) -> Result<(), String> {
-        if self.survival.ui.is_some() {
+        if self.survival_hud.ui.is_some() {
             return Ok(());
         }
         let mut ui = crate::ui::RegistryUi::new_alloc();
@@ -137,41 +137,41 @@ impl crate::GameClient {
             ui.free();
             return Err(error);
         }
-        self.survival.ui = Some(ui);
+        self.survival_hud.ui = Some(ui);
         Ok(())
     }
 
     pub(crate) fn receive_survival_status(&mut self, status: SurvivalStatus) -> Result<(), String> {
         self.attach_survival_ui()?;
-        if self.survival.hud.status.as_ref() != Some(&status) {
-            self.survival.hud.status = Some(status);
-            self.survival.dirty = true;
+        if self.survival_hud.hud.status.as_ref() != Some(&status) {
+            self.survival_hud.hud.status = Some(status);
+            self.survival_hud.dirty = true;
         }
         Ok(())
     }
 
     pub(crate) fn receive_survival_party_needs(&mut self, needs: SurvivalPartyNeeds) {
-        self.survival.party = SurvivalPartyRings::from_needs(&needs);
+        self.survival_hud.party = SurvivalPartyRings::from_needs(&needs);
     }
 
     /// Show the latest status in the world; leaving the world forgets it.
     pub(crate) fn update_survival_hud(&mut self) -> Result<(), String> {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
-        if !in_world && self.survival.hud.status.is_some() {
-            self.survival.hud = SurvivalNeedsHud::default();
-            self.survival.party = SurvivalPartyRings::default();
-            self.survival.dirty = true;
+        if !in_world && self.survival_hud.hud.status.is_some() {
+            self.survival_hud.hud = SurvivalNeedsHud::default();
+            self.survival_hud.party = SurvivalPartyRings::default();
+            self.survival_hud.dirty = true;
         }
-        let Some(ui) = self.survival.ui.as_mut() else {
+        let Some(ui) = self.survival_hud.ui.as_mut() else {
             return Ok(());
         };
         if ui.is_visible() != in_world {
             ui.set_visible(in_world);
         }
-        if self.survival.dirty {
-            let hud = self.survival.hud.clone();
+        if self.survival_hud.dirty {
+            let hud = self.survival_hud.hud.clone();
             ui.bind_mut().update_survival_needs(hud)?;
-            self.survival.dirty = !ui.bind_mut().sync_survival_overlays()?;
+            self.survival_hud.dirty = !ui.bind_mut().sync_survival_overlays()?;
         }
         let action = ui.bind_mut().pop_action().to_string();
         if action == WATERSKIN_ACTION {
@@ -187,23 +187,23 @@ impl crate::GameClient {
         let wanted = party_ring_frames(
             &self.account.group.members,
             self.account.session.selected_character_name.as_deref(),
-            &self.survival.party,
+            &self.survival_hud.party,
         );
-        if wanted.is_empty() && self.survival.shown_party.is_empty() {
+        if wanted.is_empty() && self.survival_hud.shown_party.is_empty() {
             return Ok(());
         }
         let Some(ui) = self.group_frames.frame_ui() else {
             return Ok(());
         };
         let ui = ui.bind();
-        let intact = self.survival.shown_party.iter().all(|(frame, _)| {
+        let intact = self.survival_hud.shown_party.iter().all(|(frame, _)| {
             ui.frame_control(frame)
                 .is_none_or(|control| control.get_node_or_null(PARTY_RINGS_NODE).is_some())
         });
-        if wanted == self.survival.shown_party && intact {
+        if wanted == self.survival_hud.shown_party && intact {
             return Ok(());
         }
-        for (frame, _) in &self.survival.shown_party {
+        for (frame, _) in &self.survival_hud.shown_party {
             if !wanted.iter().any(|(name, _)| name == frame)
                 && let Some(mut node) = ui
                     .frame_control(frame)
@@ -253,12 +253,12 @@ impl crate::GameClient {
             shown.push((frame, fills));
         }
         drop(ui);
-        self.survival.shown_party = shown;
+        self.survival_hud.shown_party = shown;
         Ok(())
     }
 
     fn click_waterskin(&mut self) -> Result<(), String> {
-        let Some(status) = self.survival.hud.status.as_ref() else {
+        let Some(status) = self.survival_hud.hud.status.as_ref() else {
             return Ok(());
         };
         match waterskin_click(status, &self.merchant.session.inventory) {
@@ -273,11 +273,11 @@ impl crate::GameClient {
 
     /// The edge tint follows the body temperature state; it changes only on a state change.
     fn sync_screen_edge(&mut self) -> Result<(), String> {
-        let edge = self.survival.hud.screen_edge();
+        let edge = self.survival_hud.hud.screen_edge();
         let enabled = self.client_options.hud.survival_screen_edge;
         let edge = if enabled { edge } else { ScreenEdge::None };
-        if self.survival.shown_edge == Some(edge) && self.survival.edge.is_some() {
-            if let Some(rect) = self.survival.edge.as_mut() {
+        if self.survival_hud.shown_edge == Some(edge) && self.survival_hud.edge.is_some() {
+            if let Some(rect) = self.survival_hud.edge.as_mut() {
                 let size = rect
                     .get_viewport()
                     .map(|viewport| viewport.get_visible_rect().size);
@@ -289,9 +289,9 @@ impl crate::GameClient {
             }
             return Ok(());
         }
-        if self.survival.edge.is_none() {
+        if self.survival_hud.edge.is_none() {
             if edge == ScreenEdge::None {
-                self.survival.shown_edge = Some(edge);
+                self.survival_hud.shown_edge = Some(edge);
                 return Ok(());
             }
             let mut shader = Shader::new_gd();
@@ -306,9 +306,9 @@ impl crate::GameClient {
             // Under every UI canvas: the edge tints the world, not the HUD.
             self.base_mut().move_child(&rect, 0);
             rebuild_guard::count(Rebuild::UiTree, 1);
-            self.survival.edge = Some(rect);
+            self.survival_hud.edge = Some(rect);
         }
-        let rect = self.survival.edge.as_mut().expect("created above");
+        let rect = self.survival_hud.edge.as_mut().expect("created above");
         if let Some(viewport) = rect.get_viewport() {
             rect.set_size(viewport.get_visible_rect().size);
         }
@@ -322,7 +322,7 @@ impl crate::GameClient {
         material.set_shader_parameter("strength", &strength.to_variant());
         rebuild_guard::count(Rebuild::MaterialRebind, 2);
         rect.set_visible(edge != ScreenEdge::None);
-        self.survival.shown_edge = Some(edge);
+        self.survival_hud.shown_edge = Some(edge);
         Ok(())
     }
 }
