@@ -3,7 +3,8 @@
 
 The active wowf build must be 1.60.1.70938. The DB2 layout hashes and the profession-sheet
 member are pinned below so a later product build cannot silently reuse these table columns.
-Run through scripts/agent/agent-run; no Blizzard CDN access is used.
+Run through scripts/agent/agent-run; no Blizzard CDN access is used. `--tables-only` exports
+all four DB2 tables without changing textures.
 """
 
 import argparse
@@ -236,6 +237,11 @@ def publish_files(files: list[tuple[Path, Path]]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data")
+    parser.add_argument(
+        "--tables-only",
+        action="store_true",
+        help="export all four atlas tables without changing textures",
+    )
     args = parser.parse_args()
     data = args.data.resolve()
     version, build_key = active_product_build()
@@ -251,7 +257,11 @@ def main() -> None:
         tables = staging / "tables"
         table_provenance = export_local_atlas_tables(db2_files, tables)
         texture_ids = set_one_texture_ids(tables / "UiTextureAtlas.csv")
-        texture_files = extract_local_textures(data, staging, texture_ids)
+        texture_files = (
+            []
+            if args.tables_only
+            else extract_local_textures(data, staging, texture_ids)
+        )
         db2_target = data / "db2" / BUILD
         staged_csvs = [(path, db2_target / path.name) for path in sorted(tables.glob("*.csv"))]
         provenance = {
@@ -260,16 +270,21 @@ def main() -> None:
             "build_key": build_key,
             "source": "local CASC",
             "tables": table_provenance,
-            "set_one_texture_count": len(texture_ids),
+            "texture_export": {
+                "mode": "skipped" if args.tables_only else "all set-one textures",
+                "set_one_texture_count": len(texture_ids),
+            },
         }
         provenance_path = tables / "provenance.json"
         provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
         staged_csvs.append((provenance_path, db2_target / "provenance.json"))
         publish_files(staged_csvs + texture_files)
-    print(
-        f"Imported {len(TABLES)} local-CASC DB2 tables for {PRODUCT} {BUILD}; "
-        f"refreshed {len(texture_ids)} set-1 atlas textures"
+    texture_status = (
+        "textures unchanged (tables-only)"
+        if args.tables_only
+        else f"refreshed {len(texture_ids)} set-1 atlas textures"
     )
+    print(f"Imported {len(TABLES)} local-CASC DB2 tables for {PRODUCT} {BUILD}; {texture_status}")
 
 
 if __name__ == "__main__":
