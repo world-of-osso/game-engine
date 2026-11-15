@@ -18,8 +18,10 @@ use crate::tooltip_presentation::{
 pub const MAX_ITEMS_PER_REQUEST: usize = 256;
 /// `ORANGE_FONT_COLOR`.
 pub const ORANGE_FONT_COLOR: [f32; 4] = [1.0, 0.5, 0.25, 1.0];
-/// `Interface/Icons/INV_Stone_WeightStone_01`: the watched load's icon.
-pub const LOAD_ICON: u32 = 135_255;
+/// `Interface/Icons/INV_Crate_01`: the watched load's icon, a laden wooden crate. The
+/// weightstone (135255) shrank at the token's 12×12 to a grey square with a dark knob
+/// that read as a question mark (Wave 1 polish review, 2026-11-15).
+pub const LOAD_ICON: u32 = 132_761;
 
 /// What the server told this survivor about items and its load.
 #[derive(Clone, Debug, Default, PartialEq)]
