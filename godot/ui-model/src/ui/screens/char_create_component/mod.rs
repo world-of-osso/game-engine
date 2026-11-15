@@ -1,8 +1,13 @@
 mod appearance_widgets;
 mod char_create_widgets;
 mod reference_layout;
+mod survival_backgrounds;
 mod view_model;
 
+pub use survival_backgrounds::{
+    BACKGROUND_TITLE, SurvivalBackground, SurvivalCreateUi, background_at, background_card_name,
+    background_description, background_index,
+};
 pub use view_model::*;
 
 use ui_toolkit::rsx;
@@ -181,18 +186,26 @@ pub fn char_create_screen(ctx: &SharedContext) -> Element {
     let state = ctx
         .get::<CharCreateUiState>()
         .expect("CharCreateUiState must be in SharedContext");
-    let content = match state.mode {
-        CharCreateMode::RaceClass => rsx! { {race_grid(state)} {class_grid(state)} },
-        CharCreateMode::Customize => {
+    let content = match (state.mode, &state.survival) {
+        (CharCreateMode::RaceClass, Some(survival)) => rsx! {
+            {race_grid(state)} {survival_backgrounds::background_picker(survival)}
+        },
+        (CharCreateMode::RaceClass, None) => rsx! { {race_grid(state)} {class_grid(state)} },
+        (CharCreateMode::Customize, _) => {
             rsx! { {camera_controls()} {customize_panel(state)} {name_input_field(state)} {support_notice(state)} }
         }
     };
+    // A survival character needs a background before customizing.
+    let forward_enabled = !(state.mode == CharCreateMode::RaceClass
+        && state
+            .survival
+            .is_some_and(|survival| survival.background.is_none()));
     rsx! {
         r#frame { name: CHAR_CREATE_ROOT, width: "fill", height: "fill", strata: FrameStrata::Background,
             {content}
             {body_type_buttons(state)}
             {altered_form_buttons(state)}
-            {bottom_buttons(state.mode)}
+            {bottom_buttons(state.mode, forward_enabled)}
         }
     }
 }
