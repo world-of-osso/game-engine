@@ -584,8 +584,12 @@ const UNKNOWN_LEVEL_DIFFERENCE: u16 = 10;
 
 /// CompactUnitFrame.lua:1794-1815 shows the skull when `UnitLevel` is not positive.
 /// Bosses and the +10 boundary emulate that unknown level with zero here.
-/// Elite classification alone never hides a known level; absent data hides the slot.
+/// Elite classification alone never hides a known level; absent data hides the slot, as
+/// it does for a survivor, which has no level (game-server survival spec, user decisions).
 fn displayed_plate_level(unit: ReplicatedUnit, viewer_level: Option<u8>) -> Option<u8> {
+    if unit.has::<shared::protocol::SurvivorBackground>() {
+        return None;
+    }
     let level = *unit.get::<UnitLevel>()?;
     let effective = level_for_viewer(
         level,
@@ -1438,8 +1442,8 @@ impl GameClient {
         Some(Interrupter {
             name: unit.name()?.to_owned(),
             color: unit
-                .get::<Player>()
-                .map(|player| game_engine_ui_model::damage_meter_data::class_color(player.class)),
+                .display_class()
+                .map(game_engine_ui_model::damage_meter_data::class_color),
         })
     }
 

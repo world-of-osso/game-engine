@@ -421,8 +421,11 @@ fn target_of_target_and_the_target_cast_bar_follow_the_target_frame_size() {
 
 #[test]
 fn unit_frame_font_settings_restyle_that_frame_text_only() {
+    // A standard player with a level: an empty level draws no level text (a survivor's).
+    let mut frames = unit_frames();
+    frames.player.level_text = "80".into();
     for skin in SKINS {
-        let mut hud = vec![model(unit_frames(), inworld_unit_frames_screen)];
+        let mut hud = vec![model(frames.clone(), inworld_unit_frames_screen)];
         sync(&mut hud, skin);
         let player_name = text(&hud, "PlayerName").clone();
         let target_name = text(&hud, "TargetName").clone();

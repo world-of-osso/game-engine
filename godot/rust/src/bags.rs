@@ -2,7 +2,8 @@
 
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_frame_component::{
-    ACTION_BAG_TOGGLE_PREFIX, BagFrameState, SEARCH_BOX, bag_frame_screen, parse_bag_close_action,
+    ACTION_BAG_TOGGLE_PREFIX, BagFrameState, CurrencyRows, SEARCH_BOX, bag_frame_screen,
+    parse_bag_close_action,
 };
 use game_engine_ui_model::bags_bar_component::{
     ACTION_BAG_BAR_EXPAND_TOGGLE, BagBarState, bags_bar_screen,
@@ -364,6 +365,7 @@ impl GameClient {
     fn bags_view(&self) -> BagsView {
         let mut containers = self.merchant.session.bag_state();
         containers.load = self.backpack_load();
+        containers.barter_only = self.account.is_survivor();
         for bag in &mut containers.bags {
             // NPC windows drawing the backpack keep it; never a second visible copy.
             let npc_backpack = bag.bag_index == 0 && self.npc_backpack_embedded();
@@ -468,7 +470,10 @@ impl GameClient {
         };
         // An NPC canvas drawing the backpack keeps its slot in the stack.
         let embedded = self.npc_backpack_embedded();
-        let tracker = self.backpack_load().is_some();
+        let rows = CurrencyRows {
+            tracker: self.backpack_load().is_some(),
+            money: !self.account.is_survivor(),
+        };
         let mut bags: Vec<_> = self
             .merchant
             .session
@@ -479,7 +484,7 @@ impl GameClient {
                 self.bags.windows.is_open(WindowId::Bag(bag.index)) || (embedded && bag.index == 0)
             })
             .map(|bag| {
-                let (w, h) = BagFrameState::bag_dimensions(bag.index, bag.size, tracker);
+                let (w, h) = BagFrameState::bag_dimensions(bag.index, bag.size, rows);
                 (bag.index, [w, h])
             })
             .collect();

@@ -316,6 +316,23 @@ fn nameplate_level_one_dummy_is_known_boss_and_plus_ten_are_unknown() {
     );
 }
 
+/// A survivor's plate has no level slot: its stored level 1 is a server detail.
+#[test]
+fn survivor_plates_show_no_level() {
+    use shared::protocol::{SurvivalBackground, SurvivorBackground};
+    let mut replica = Replica::for_tests();
+    replica.insert(1, UnitLevel(1));
+    assert_eq!(
+        displayed_plate_level(replica.unit(1).unwrap(), Some(1)),
+        Some(1)
+    );
+    replica.insert(1, SurvivorBackground(SurvivalBackground::Builder));
+    assert_eq!(
+        displayed_plate_level(replica.unit(1).unwrap(), Some(1)),
+        None
+    );
+}
+
 #[test]
 fn forever_selected_level_border_does_not_draw_skull_pixels() {
     load_atlas_tables();

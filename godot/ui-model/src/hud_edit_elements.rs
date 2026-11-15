@@ -186,6 +186,14 @@ pub const EDIT_MODE_ELEMENTS: &[EditModeElement] = &[
         "SurvivalNeedsFrame",
         HudAnchor::Bottom,
     ),
+    // game-server survival-mode spec 7, 19: injuries and infections, like the DebuffFrame;
+    // saved relative to the bottom centre it defaults to (over `HudLayout::survival_needs`).
+    element(
+        "survival_conditions",
+        "Survival Conditions",
+        "SurvivalConditionsFrame",
+        HudAnchor::Bottom,
+    ),
 ];
 
 pub fn element_by_key(key: &str) -> Option<&'static EditModeElement> {

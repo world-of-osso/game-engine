@@ -590,9 +590,11 @@ fn backpack_money_row_splits_the_players_copper_into_coins() {
 }
 
 /// A survivor's load is watched in the backpack's `BackpackTokenFrame` (Blizzard_TokenUI.xml
-/// 243-290, ContainerFrame.lua:2478-2497): 17 high at BOTTOMLEFT/BOTTOMRIGHT (±8, 8), the
-/// money frame 3 above it, the window 17 taller, one 50×12 token at the tracker's RIGHT
-/// (-17, -1) with its 12×12 icon at RIGHT (4, 1) and the count left of the icon.
+/// 243-290, ContainerFrame.lua:2478-2497): 17 high at BOTTOMLEFT/BOTTOMRIGHT (±8, 8), one
+/// 50×12 token at the tracker's RIGHT (-17, -1) with its 12×12 icon at RIGHT (4, 1) and the
+/// count left of the icon. A survivor barters (survival spec sections 2 and 15), so its
+/// backpack has no money row, which takes no room like a hidden tracker: the window is 17
+/// taller and 13 shorter, and the slots hang from the tracker's TOPRIGHT (0, 4).
 #[test]
 fn a_survivors_backpack_watches_its_load_in_the_token_tracker() {
     use game_engine_ui_model::survival_items::{BackpackLoad, LOAD_ICON, ORANGE_FONT_COLOR};
@@ -602,21 +604,42 @@ fn a_survivors_backpack_watches_its_load_in_the_token_tracker() {
         set_thread_skin(skin);
         let standard = mount();
         assert!(standard.get_by_name("BackpackTokenFrameToken1").is_none());
-        let survivor = mount_state(BagFrameState {
+        assert!(
+            standard
+                .get_by_name("ContainerFrame0MoneyFrameAmount0")
+                .is_some()
+        );
+        let state = BagFrameState {
             load: Some(BackpackLoad {
                 text: "31.5 kg".into(),
                 color: ORANGE_FONT_COLOR,
                 icon_fdid: LOAD_ICON,
             }),
+            barter_only: true,
             ..backpack()
-        });
+        };
+        let survivor = mount_state(state.clone());
         let plain = rect(frame(&standard, "ContainerFrame0"));
         let window = rect(frame(&survivor, "ContainerFrame0"));
-        assert_eq!(window[3], plain[3] + 17.0, "{skin:?}: the tracker's height");
         assert_eq!(
-            BagFrameState::bag_dimensions(0, SLOTS, true),
+            window[3],
+            plain[3] + 17.0 - 13.0,
+            "{skin:?}: the tracker's height without the money row's"
+        );
+        assert_eq!(
+            BagFrameState::bag_dimensions(0, SLOTS, state.currency_rows()),
             (window[2], window[3])
         );
+        for part in [
+            "BorderLeft",
+            "BorderMiddle",
+            "BorderRight",
+            "Amount0",
+            "Coin0",
+        ] {
+            let name = format!("ContainerFrame0MoneyFrame{part}");
+            assert!(survivor.get_by_name(&name).is_none(), "{skin:?}: no {name}");
+        }
 
         let border = [
             rect(frame(&survivor, "BackpackTokenFrameBorderLeft")),
@@ -627,12 +650,12 @@ fn a_survivors_backpack_watches_its_load_in_the_token_tracker() {
         assert_eq!(border[1], [16.0, window[3] - 25.0, window[2] - 32.0, 17.0]);
         assert_eq!(border[2], [window[2] - 16.0, window[3] - 25.0, 8.0, 17.0]);
 
-        // The money row and the slots moved up by the tracker and its 3 px gap.
-        let money =
-            |registry: &FrameRegistry| rect(frame(registry, "ContainerFrame0MoneyFrameBorderLeft"));
-        assert_eq!(money(&survivor)[1], money(&standard)[1] + 17.0 - 20.0);
+        // The bottom-right slot hangs 4 above the tracker, as it hangs 4 above the money
+        // frame of a standard backpack.
         let slot = |registry: &FrameRegistry| rect(frame(registry, "ContainerFrame0Slot15"));
-        assert_eq!(slot(&survivor)[1], slot(&standard)[1] - 3.0);
+        let slot = slot(&survivor);
+        assert_eq!(slot[1] + slot[3], border[0][1] - 4.0, "{skin:?}");
+        assert_eq!(slot[0] + slot[2], window[2] - 8.0, "{skin:?}");
 
         let token = frame(&survivor, "BackpackTokenFrameToken1");
         let token_rect = rect(token);
@@ -665,6 +688,43 @@ fn a_survivors_backpack_watches_its_load_in_the_token_tracker() {
         assert_eq!(owner.id, token.id);
         assert_eq!(binding.provider.as_deref(), Some("survival_load"));
         assert_eq!(binding.anchor, TooltipAnchor::Right);
+    }
+    set_thread_skin(ActiveSkin::Modern);
+}
+
+/// The token's `Count` inherits `GameFontHighlightSmall` (Blizzard_TokenUI.xml:253), Friz 10
+/// with a (1, -1) black shadow in Retail and in Forever alike (`SystemFont_Shadow_Small`,
+/// wowforever Blizzard_Fonts_Shared/Shared/Fonts.xml:39-46). At Forever's former 12 the
+/// live "11.2 kg" ran 2 px into the 12×12 icon (Wave 1 review, 2026-11-15).
+#[test]
+fn the_load_token_count_uses_game_font_highlight_small_under_both_skins() {
+    use game_engine_ui_model::survival_items::{BackpackLoad, LOAD_ICON, ORANGE_FONT_COLOR};
+    use ui_toolkit::widgets::font_string::GameFont;
+    set_data_root();
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        let survivor = mount_state(BagFrameState {
+            load: Some(BackpackLoad {
+                text: "11.2 kg".into(),
+                color: ORANGE_FONT_COLOR,
+                icon_fdid: LOAD_ICON,
+            }),
+            ..backpack()
+        });
+        let Some(WidgetData::FontString(count)) = frame(&survivor, "BackpackTokenFrameToken1Count")
+            .widget_data
+            .as_ref()
+        else {
+            panic!("{skin:?}: the token count is a FontString");
+        };
+        assert_eq!(count.font, GameFont::FrizQuadrata, "{skin:?}");
+        assert_eq!(count.font_size, 10.0, "{skin:?}");
+        assert_eq!(count.shadow_color, Some([0.0, 0.0, 0.0, 1.0]), "{skin:?}");
+        assert_eq!(count.shadow_offset, [1.0, -1.0], "{skin:?}");
+        assert_eq!(
+            count.color, ORANGE_FONT_COLOR,
+            "{skin:?}: the load state's colour"
+        );
     }
     set_thread_skin(ActiveSkin::Modern);
 }

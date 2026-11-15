@@ -40,6 +40,7 @@ use shared::components::{
 };
 use shared::faction_reaction::FactionTemplateEntry;
 use shared::level_scaling::{LevelScaling, level_for_viewer};
+use shared::protocol::SurvivorBackground;
 
 use crate::auto_attack::player_can_attack;
 use crate::replicated::{UnitFields, is_unit, local_pet};
@@ -320,8 +321,8 @@ fn target_frame_state(
     texts: &BarTexts,
 ) -> UnitFrameState {
     let mut state = UnitFrameState::named(unit_name(unit));
-    state.class_id = unit.get::<Player>().map(|player| player.class);
-    let level = unit.get::<UnitLevel>().map(|&level| {
+    state.class_id = unit.display_class();
+    let level = unit_frame_level(unit).map(|level| {
         level_for_viewer(
             level,
             unit.get::<LevelScaling>(),
@@ -443,19 +444,32 @@ mod tab_target_tests;
 #[path = "unit_frame_dead_tests.rs"]
 mod unit_frame_dead_tests;
 
+#[cfg(test)]
+#[path = "unit_frame_survivor_tests.rs"]
+mod unit_frame_survivor_tests;
+
+/// The level a unit frame's `LevelText` shows. A survivor has none: its stored level only
+/// carries the server's combat rules (game-server `docs/specs/survival-mode.md` user
+/// decisions), so the frame's level slot stays empty.
+fn unit_frame_level(unit: Unit) -> Option<UnitLevel> {
+    if unit.has::<SurvivorBackground>() {
+        return None;
+    }
+    unit.get::<UnitLevel>().copied()
+}
+
 fn player_frame_state(unit: Unit, in_rest_area: bool, texts: &BarTexts) -> UnitFrameState {
     let mut state = UnitFrameState::named(
         unit.get::<Player>()
             .map_or("", |player| player.name.as_str()),
     );
-    state.level_text = unit
-        .get::<UnitLevel>()
+    state.level_text = unit_frame_level(unit)
         .map(|level| level.0.to_string())
         .unwrap_or_default();
     if !state.level_text.is_empty() {
         state.forever_level_color = "1.0,0.82,0.0,1.0".into();
     }
-    state.class_id = unit.get::<Player>().map(|player| player.class);
+    state.class_id = unit.display_class();
     state.show_combat_icon = unit.in_combat();
     state.show_resting_icon = in_rest_area;
     if let Some(health) = unit.get::<Health>() {

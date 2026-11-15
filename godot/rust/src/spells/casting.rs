@@ -6,6 +6,7 @@ use crate::{GameClient, ui::RegistryUi};
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::cast_failed_text::cast_failed_text;
 use game_engine_ui_model::casting_bar_frame_component::CastingBarState;
+use game_engine_ui_model::survival_treatment::TreatmentCast;
 use godot::prelude::*;
 use shared::casting::CastState;
 use shared::components::PowerType;
@@ -191,30 +192,31 @@ impl GameClient {
         }
         let units = [self.world.local_player_id(), self.targeting_target()];
         let player = units[0];
+        self.survival_health.treatment.advance(delta);
         self.account.survival_scavenging.advance(delta);
         self.account.survival_fields.advance(delta);
-        // Ended survival actions finish or interrupt their bar before a next one starts.
+        // An ended treatment, search, craft, field work or fishing channel finishes or
+        // interrupts its bar before a next one starts.
         if let Some(player) = player {
-            let mut ended = self.account.survival_scavenging.take_ended();
+            let mut ended = self.survival_health.treatment.take_ended();
+            ended.extend(self.account.survival_scavenging.take_ended());
             ended.extend(self.account.survival_fields.take_ended());
             for (cast_id, interrupted) in ended {
                 if interrupted {
-                    self.cast_bars.spell_failure(
-                        player,
-                        cast_id,
-                        shared::spell_data::CastFailReason::Interrupted,
-                        None,
-                    );
+                    let reason = shared::spell_data::CastFailReason::Interrupted;
+                    self.cast_bars.spell_failure(player, cast_id, reason, None);
                 } else {
                     self.cast_bars.spell_go(player, cast_id);
                 }
             }
         }
-        // A survivor's search, craft, field work or fishing runs on its own cast bar.
+        // A survivor's treatment, search, craft, field work or fishing runs on its own cast
+        // bar.
         let own = self
-            .account
-            .survival_scavenging
+            .survival_health
+            .treatment
             .cast()
+            .or_else(|| self.account.survival_scavenging.cast())
             .cloned()
             .or_else(|| self.survival_field_cast());
         for id in units.into_iter().flatten() {
@@ -278,6 +280,11 @@ impl GameClient {
             .catalog()
             .and_then(|catalog| catalog.get(spell))
             .map(|spell| spell.icon_fdid)
+            .or_else(|| {
+                // A treatment shows its item's icon.
+                let item = TreatmentCast::item_of(spell)?;
+                game_engine_ui_model::item_catalog::item_catalog()?.icon_fdid(item)
+            })
             .or_else(|| self.survival_cast_art(spell));
         let icon = art.map(|fdid| self.drawable_fdid(fdid));
         Some(casting_bar_state(self.cast_bars.get(unit)?, icon))

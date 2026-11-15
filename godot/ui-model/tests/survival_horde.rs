@@ -26,6 +26,10 @@ fn the_radio_report_names_the_horde_its_route_and_its_times() {
     assert_eq!(line.name, "Marshal Dughan");
     assert_eq!(line.display_id, 1985);
     assert_eq!(
+        line.texture_kit,
+        game_engine_ui_model::talking_head::TextureKit::Neutral
+    );
+    assert_eq!(
         line.text,
         "A horde of some 50 is gathering at Northshire Valley. It moves out on day 3 at \
          20:00, along the Northshire road, the Westbrook road and the Moonbrook road, and \

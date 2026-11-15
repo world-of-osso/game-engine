@@ -1146,10 +1146,13 @@ fn forever_focus_right_of_target_and_tot_under_its_cast_bar_overlap_nothing() {
     }
 }
 
-/// Party and raid members keep the same non-overlapping placement under both skins;
-/// the shared title occupies its existing 14-unit header without moving members.
+/// Party and raid members keep the same non-overlapping placement inside their group frame
+/// under both skins; the shared title occupies its existing 14-unit header without moving
+/// members. Only the party frame itself moves: Forever's preset puts it below the larger
+/// damage meter (hud-edit-mode.md, `FOREVER_PARTY`), the raid keeps Modern's anchor.
 #[test]
 fn group_members_do_not_overlap_and_keep_their_place_under_both_skins() {
+    use game_engine_ui_model::hud_layout::{FOREVER, MODERN};
     set_data_root();
     let five = || {
         (1..=5)
@@ -1192,13 +1195,37 @@ fn group_members_do_not_overlap_and_keep_their_place_under_both_skins() {
                 );
             }
         }
-        let party = rect(&hud, "CompactPartyFrame");
+        let party = rect(&hud, PARTY_FRAME);
+        let raid = rect(&hud, RAID_FRAME);
         let last = rect(&hud, "CompactPartyFrameMember5");
         assert_eq!(last.y + last.height, party.y + party.height, "{skin:?}");
+        let layout = match skin {
+            ActiveSkin::Modern => MODERN,
+            ActiveSkin::Forever => FOREVER,
+        };
+        // TOPLEFT on UIParent's TOPLEFT: WoW's y offset grows upward.
+        assert_eq!(
+            (party.x, party.y),
+            (layout.party.x, -layout.party.y),
+            "{skin:?}"
+        );
+        assert_eq!(
+            (raid.x, raid.y),
+            (layout.raid.x, -layout.raid.y),
+            "{skin:?}"
+        );
         rects.push(
-            placed
+            members
                 .iter()
-                .map(|r| (r.x, r.y, r.width, r.height))
+                .zip(&placed)
+                .map(|(name, r)| {
+                    let group = if name.contains("Party") {
+                        &party
+                    } else {
+                        &raid
+                    };
+                    (r.x - group.x, r.y - group.y, r.width, r.height)
+                })
                 .collect::<Vec<_>>(),
         );
     }

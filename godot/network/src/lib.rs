@@ -259,6 +259,10 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalClock>()
             .receive::<protocol::SurvivalLightStatus>()
             .receive::<protocol::SurvivalFootprints>()
+            // Survival injuries and infections, a Medic's triage, corpse stashes.
+            .receive::<protocol::SurvivalHealth>()
+            .receive::<protocol::SurvivalTriage>()
+            .receive::<protocol::SurvivalCorpseStashes>()
             // Survival horde warnings: the radio report, moans within earshot, its end.
             .receive::<protocol::HordeWarning>()
             .receive::<protocol::HordeNearby>()

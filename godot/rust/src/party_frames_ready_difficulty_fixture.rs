@@ -128,6 +128,7 @@ impl ReadyCheckDifficultyFixture {
             &GroupViewer {
                 local_name: Some("Bob"),
                 target_name: None,
+                survivors: false,
             },
             &|_| 0,
         );

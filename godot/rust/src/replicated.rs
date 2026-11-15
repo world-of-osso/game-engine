@@ -47,6 +47,10 @@ pub(crate) trait UnitFields<'a> {
     fn gold(self) -> Option<u64>;
     /// Server entity bits of the unit that owns this one (`UF SummonedBy`).
     fn summoned_by(self) -> Option<u64>;
+    /// The `ChrClasses` id a player shows (`UnitClass`). A survivor has none (game-server
+    /// `docs/specs/survival-mode.md` user decisions): its stored class only carries the
+    /// server's rules, so its frames take the no-class-colour paths.
+    fn display_class(self) -> Option<u8>;
 }
 
 impl<'a> UnitFields<'a> for Unit<'a> {
@@ -115,6 +119,13 @@ impl<'a> UnitFields<'a> for Unit<'a> {
 
     fn summoned_by(self) -> Option<u64> {
         self.get::<UnitSummonedBy>().map(|owner| owner.0)
+    }
+
+    fn display_class(self) -> Option<u8> {
+        if self.has::<shared::protocol::SurvivorBackground>() {
+            return None;
+        }
+        self.get::<Player>().map(|player| player.class)
     }
 }
 

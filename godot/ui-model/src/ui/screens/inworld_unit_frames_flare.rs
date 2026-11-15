@@ -48,6 +48,8 @@ const FONT_SIZE: f32 = 12.0;
 const NAME_LINE_H: f32 = FONT_SIZE + 2.0;
 /// Room for the level text the name follows (`Name:SetPoint("LEFT", Level, "RIGHT", 3, 0)`).
 const LEVEL_W: f32 = 20.0;
+/// `Name` LEFT on `Level` RIGHT (3, 0), mirrored RIGHT on LEFT (-3, 0) (UnitFrames.lua:1804,1818).
+const LEVEL_NAME_GAP: f32 = 3.0;
 const CLASSIFIED_LEVEL_W: f32 = 32.0;
 /// Room for the percentage the name stops at (`Name:SetPoint("RIGHT", HealthText, "LEFT", -4, 0)`).
 const HEALTH_TEXT_W: f32 = 40.0;
@@ -131,7 +133,9 @@ impl<'a> From<&'a UnitFrameState> for FlareUnit<'a> {
     fn from(unit: &'a UnitFrameState) -> Self {
         Self {
             name: &unit.name,
-            level: Some((unit.level_text.as_str(), unit.forever_level_color.as_str())),
+            level: unit
+                .shown_level()
+                .map(|text| (text, unit.forever_level_color.as_str())),
             classification: unit.classification,
             health_fraction: unit.health_fraction,
             dead: unit.dead,
@@ -389,10 +393,13 @@ fn flare_texts(spec: &FlareFrame, unit: &FlareUnit<'_>, (x, y, width, height): R
     } else {
         LEVEL_W
     };
-    let level_w = if level.is_some() {
-        label_width + 3.0
-    } else {
-        0.0
+    // The name hangs 3 off the `Level` FontString while `showLevel` is on, else from the
+    // health bar's TEXT_INSET (UnitFrames.lua:1816-1821). `Level` has no set width
+    // (:2102-2103), so a unit with no level, a survivor, leaves it 0 wide and the 3 remain.
+    let level_w = match (spec.show_level, level) {
+        (true, Some(_)) => label_width + LEVEL_NAME_GAP,
+        (true, None) => LEVEL_NAME_GAP,
+        (false, _) => 0.0,
     };
     let health_text_shown = spec.health_percent || unit.dead;
     let percent_w = if health_text_shown {

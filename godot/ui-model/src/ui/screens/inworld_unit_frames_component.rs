@@ -182,6 +182,12 @@ impl UnitFrameState {
             raid_target: None,
         }
     }
+
+    /// The level text, absent for a unit without a level (a survivor): its slot then takes
+    /// no room in the frames that size their texts.
+    pub fn shown_level(&self) -> Option<&str> {
+        (!self.level_text.is_empty()).then_some(self.level_text.as_str())
+    }
 }
 
 /// Target-of-target and focus: name, level and health; under Modern target of target
@@ -205,7 +211,9 @@ impl From<&UnitFrameState> for SmallUnitFrameState {
     fn from(unit: &UnitFrameState) -> Self {
         Self {
             name: unit.name.clone(),
-            level: Some((unit.level_text.clone(), unit.level_color.clone())),
+            level: unit
+                .shown_level()
+                .map(|text| (text.to_owned(), unit.level_color.clone())),
             forever_level_color: unit.forever_level_color.clone(),
             classification: unit.classification,
             health_fraction: unit.health_fraction,

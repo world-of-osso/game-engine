@@ -135,6 +135,7 @@ mod spells;
 mod startup;
 mod survival_environment;
 mod survival_fishing;
+mod survival_health_hud;
 mod survival_hud;
 mod swim;
 mod talking_head;
@@ -316,6 +317,8 @@ pub struct GameClient {
     mirror_timer_ui: Option<Gd<ui::RegistryUi>>,
     /// Survival needs HUD and screen edge (`SurvivalStatus`).
     survival_hud: survival_hud::SurvivalHud,
+    /// Survival conditions row, triage and corpse stashes (`SurvivalHealth`).
+    survival_health: survival_health_hud::SurvivalHealthHud,
     chat: chat::Chat,
     encounter: encounter::EncounterHud,
     /// The TalkingHead frame and its speaker (survival horde radio reports).
@@ -526,6 +529,7 @@ impl INode3D for GameClient {
             errors_ui: None,
             mirror_timer_ui: None,
             survival_hud: Default::default(),
+            survival_health: Default::default(),
             chat: Default::default(),
             encounter: Default::default(),
             talking_head: Default::default(),
@@ -2310,6 +2314,7 @@ impl GameClient {
             &mut self.errors_ui,
             &mut self.mirror_timer_ui,
             &mut self.survival_hud.ui,
+            &mut self.survival_health.ui,
             &mut self.talking_head.ui,
             &mut self.chat.ui,
             &mut self.game_menu_ui,
@@ -3059,6 +3064,9 @@ impl GameClient {
             ("World errors", |c, d| Ok(c.update_world_errors(d)?)),
             ("Mirror timers", |c, d| Ok(c.update_mirror_timers(d)?)),
             ("Survival HUD", |c, _| Ok(c.update_survival_hud()?)),
+            ("Survival conditions", |c, _| {
+                Ok(c.update_survival_conditions()?)
+            }),
             ("Delete confirmation", |c, d| {
                 Ok(c.tick_delete_confirmation(d)?)
             }),
@@ -3326,6 +3334,11 @@ impl GameClient {
             AccountEvent::MirrorTimer(message) => self.receive_mirror_timer(message)?,
             AccountEvent::SurvivalStatus(status) => self.receive_survival_status(*status)?,
             AccountEvent::SurvivalPartyNeeds(needs) => self.receive_survival_party_needs(needs),
+            AccountEvent::SurvivalHealth(health) => self.receive_survival_health(*health),
+            AccountEvent::SurvivalTriage(triage) => self.receive_survival_triage(*triage),
+            AccountEvent::SurvivalCorpseStashes(stashes) => {
+                self.receive_survival_corpse_stashes(stashes)
+            }
             AccountEvent::TaxiMap(map) => self.open_flight_map(map)?,
             AccountEvent::Npc(message) => {
                 if let account::NpcMessage::Closed(npc) = &message {
