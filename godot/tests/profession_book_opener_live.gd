@@ -51,6 +51,10 @@ func run_test() -> void:
 	if not await wait_until(func(): return shown("ProfessionsSearchBox") and shown("ProfessionsQuantity"), "recipe list after selecting the opener"):
 		return
 	await capture("2-recipe-list")
+	for name in ["ProfessionsOutputBorder", "ProfessionsQuantityDecrease", "ProfessionsQuantityIncrease", "ProfessionCategory0Left", "ProfessionCategory0Middle", "ProfessionCategory0Right"]:
+		var frame := control(name)
+		if frame != null and frame.is_visible_in_tree():
+			print("ATLAS_CROP_RECT ", name, " ", frame.get_global_rect())
 	print("FIXTURE PROFESSION_BOOK_OPENER_LIVE_DONE")
 	client.free()
 	quit(0)
