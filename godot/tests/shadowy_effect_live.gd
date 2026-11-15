@@ -13,7 +13,9 @@ func run_test() -> void:
 	var account := OS.get_environment("SHADOWY_ACCOUNT")
 	character = OS.get_environment("SHADOWY_CHARACTER")
 	shots = OS.get_environment("SHADOWY_SHOTS")
-	if server == "" or server.ends_with(":5000") or not account.begins_with("fb_shadowy_") or character == "" or shots == "":
+	var ready_path := OS.get_environment("SHADOWY_READY_FILE")
+	var continue_path := OS.get_environment("SHADOWY_CONTINUE_FILE")
+	if server == "" or server.ends_with(":5000") or not account.begins_with("fb_shadowy_") or character == "" or shots == "" or ready_path == "" or continue_path == "":
 		fail("Use the owned private server, fb_shadowy_* account, character and capture directory")
 		return
 	DirAccess.make_dir_recursive_absolute(shots)
@@ -33,6 +35,8 @@ func run_test() -> void:
 	player = client.get_node("WorldUnits/" + character) as Node3D
 	local_id = int(client.account_state().local_player_id)
 	if not await wait_until(func(): return has_unit_mesh(), 60000, "Paladin body mesh"):
+		return
+	if not await wait_for_spell_setup(ready_path, continue_path):
 		return
 	client.set_world_minutes(720.0)
 	client.set_camera_orbit(PI, -0.3, 12.0)
@@ -60,6 +64,19 @@ func run_test() -> void:
 	await capture("shadowy-expired")
 	client.free()
 	quit(0)
+
+func wait_for_spell_setup(ready_path: String, continue_path: String) -> bool:
+	if FileAccess.file_exists(ready_path) or FileAccess.file_exists(continue_path):
+		fail("Spell setup barriers must be new files")
+		return false
+	var ready := FileAccess.open(ready_path, FileAccess.WRITE)
+	if ready == null:
+		fail("Could not create spell setup barrier: " + ready_path)
+		return false
+	ready.store_string("online " + character)
+	ready.close()
+	print("SHADOWY_SETUP_READY character=", character)
+	return await wait_until(func(): return FileAccess.file_exists(continue_path), 120000, "admin spell setup")
 
 func has_unit_mesh() -> bool:
 	return player != null and not player.find_children("*", "MeshInstance3D", true, false).is_empty()
