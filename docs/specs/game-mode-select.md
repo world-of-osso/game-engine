@@ -1,0 +1,79 @@
+# Character-select game mode selector
+
+The Retail game mode selector on character select (Blizzard_GameModeSelect and the
+CharacterSelectNavBar game mode button, as Plunderstorm was shown): the nav bar's MODE
+button opens a drawer of logo buttons for the modes the server hosts, Standard and
+Survival. Choosing a mode switches the roster to that mode's characters, and character
+creation targets the selected mode. State and rendering live in `godot/ui-model`; the
+GDExtension routes actions. The session and network side is
+[game mode session](game-mode-session.md). How it works:
+[game mode select](../wiki/systems/game-mode-select.md).
+
+## What it must do
+
+### Nav bar button
+
+- [x] The MODE button toggles the drawer (`ToggleGameModeDrawer`); it is as wide as its label plus the 28-unit down arrow plus `NavBarButtonWidthBuffer` 70.
+- [x] A closed drawer shows the down arrow after the label: `glues-characterselect-icon-arrowdown`, its `-hover` atlas while hovered and `-disabled` while the button is disabled. An open drawer drops the arrow and boxes the button (`SetLockHighlight`).
+- [x] While an enabled promo mode was never chosen, entering character select forces the drawer open once and shows the `plunderstorm-new-dot-sm` tutorial badge left of the label (`UpdateGameModeSelectionTutorial`). Choosing a promo mode acknowledges it (`g_newGameModeAvailableAcknowledged`): the badge goes and later visits do not force the drawer. A promo that becomes available later runs the tutorial again. A disabled promo mode never forces it.
+- [ ] A press outside the button and drawer (`GLOBAL_MOUSE_DOWN`) and Escape close the drawer; the press still reaches its target.
+
+### Drawer
+
+- [x] The drawer is centred under the MODE button, 20 below it (`SetPoint("TOP", button, "BOTTOM", 0, -20)`), 122 high. Buttons are 244x122 and overlap their neighbour by 24; the `glues-gamemode-bg` nine-slice (UiTextureAtlasElementSliceData 138: 11, 9, 11, 13) is inset 10 on both sides.
+- [x] With one mode the drawer shows `WOWLABS_NO_GAME_MODES_FOUND` ("New Game Modes Coming Soon!") at 250 wide instead of buttons, 270 wide in all.
+- [x] The selected button shows `glues-gamemode-selectarrow` centred 6 above its top, `glues-gamemode-glw-top`/`-glw-bottom` at its top and bottom, alpha 1 and a 0.9 logo scale. Other buttons have alpha 0.5 and a 0.81 logo scale, and brighten to alpha 1 while hovered.
+- [x] Standard (no logo FileDataID or asset) shows this client's expansion logo, `data/glues/common/world-of-osso-logo.ktx2`, fit to the logo height. A FileDataID logo loads `data/textures/<fdid>.blp`; an asset logo loads `data/<asset>`.
+- [x] A disabled mode's logo is desaturated; it never becomes selected, stays at alpha 0.5 under the pointer, ignores clicks and declares the `GAME_MODE_DISABLED_TOOLTIP` title with `ANCHOR_BOTTOM`.
+- [ ] Character select shows the disabled mode's GlueTooltip while the pointer is over its button. Only frame-declared tooltips show on character select.
+- [x] A promo mode's logo shrinks to 82% and rises by half the lost height. Its promo label (the GlobalStrings value of its key, such as `NEW` "New" or `LIMITED_TIME_EVENT`) sits on `glues-gamemode-txtbg` 8 into the logo's bottom, scaled 0.89 unless selected. Two additive copies of the logo pulse 0→1→0 over 0.8 s each way with IN_OUT smoothing while the button is neither selected nor hovered.
+- [x] Survival's logo is `data/ui/game_modes/survival_logo.png`, an explicitly labelled placeholder text logo ("PLACEHOLDER · UNVERIFIED") until art exists.
+
+### Selection and roster
+
+- [x] Clicking an enabled mode other than the current one asks the server for it and marks it selected until the answer. Clicks on the current, a disabled or an unknown mode, or while a switch is in flight, do nothing.
+- [x] The roster becomes the character list the server sends for the asked-for mode; the mode becomes current and the drawer closes. A list for the current mode refreshes the roster; a list for any other mode is ignored.
+- [x] A refused switch keeps the current mode and roster, reselects its button and shows the server's error under the drawer until the next request.
+
+### Character creation
+
+- [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Every description is labelled "Placeholder:" until design text exists.
+- [x] Customize stays disabled until a background is chosen; the chosen card is marked.
+- [x] Creating a survival character sends its name, race, appearance and background and no class. Standard creation is unchanged.
+
+## How it works
+
+- [Game mode select](../wiki/systems/game-mode-select.md)
+- [UI system](../wiki/systems/ui-system.md)
+
+## Implementation inventory
+
+- `godot/ui-model/src/game_mode_select.rs` — mode records, selection, tutorial, roster acceptance, button looks and the pulse curve.
+- `godot/ui-model/src/ui/screens/game_mode_select_component.rs` — drawer, buttons, promo label, disabled tooltip and the post-sync hover pass.
+- `godot/ui-model/src/ui/screens/char_select_top_nav_component.rs` — MODE button label, arrows, tutorial badge and the drawer anchor.
+- `godot/ui-model/src/ui/screens/char_select_component.rs` — `GameModeToggle`/`SelectGameMode` actions; mounts the drawer.
+- `godot/ui-model/src/ui/screens/char_create_component/survival_backgrounds.rs` — survival backgrounds and their picker.
+- `godot/rust/src/game_modes.rs` — drawer actions, Escape and outside-press closing, the server request.
+- `godot/rust/src/ui/projection.rs` — promo pulse alpha on the projected nodes.
+- `godot/rust/src/tooltips.rs` — character-select GlueTooltip.
+- `godot/rust/src/scenes/char_create/logic.rs` — survival background step and survival create request.
+- `godot/rust/src/ui/game_mode_preview.rs` — offline fixture states.
+- `data/ui/game_modes/survival_logo.png` — placeholder Survival logo.
+
+## Tests asserting this spec
+
+- `godot/ui-model/tests/game_mode_select.rs`
+- `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`)
+- `godot/ui-model/tests/char_create.rs` (survival background cases)
+- `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`)
+- `godot/tests/game_mode_select_capture.gd` — live layout, hover, tooltip and pulse states with crops
+
+## Known gaps (current cycle)
+
+- [ ] Live proof against a private survival/foundation server: the drawer lists Standard and Survival and switching shows the survival roster.
+- [ ] Outside-press and Escape closing and the character-select GlueTooltip need a GameClient-level test.
+
+## Out of scope
+
+- Survival logo art: none exists; the placeholder stays until art is provided.
+- Retail's realm reconnection dialog while a mode switch is in flight; the drawer shows only the server's error.

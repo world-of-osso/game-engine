@@ -617,7 +617,9 @@ impl RegistryModel {
                 }
             }
             ScreenPostsetup::Login => apply_login_focus_visual(&mut self.registry),
-            ScreenPostsetup::CharacterSelect => apply_char_select_postsetup(&mut self.registry),
+            ScreenPostsetup::CharacterSelect => {
+                apply_char_select_postsetup(&self.shared, &mut self.registry)
+            }
             ScreenPostsetup::CharacterCreate => {
                 apply_character_create_postsetup(&self.shared, &mut self.registry);
                 self.icon_masks.apply(&mut self.registry);
@@ -1176,6 +1178,7 @@ impl ICanvasLayer for RegistryUi {
             crate::frame_error::report_once(&format!("UI textures: {error}"));
         }
         projection.advance_assisted_highlights(delta, &model.registry);
+        projection.advance_game_mode_pulses(delta, &model.registry);
         projection.advance_housing_glows(&model.registry);
         self.advance_journal_section_flash();
     }

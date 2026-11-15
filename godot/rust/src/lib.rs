@@ -45,6 +45,7 @@ mod foot_ik;
 mod frame_error;
 mod friends_frame;
 mod game_menu;
+mod game_modes;
 mod game_objects;
 mod gameplay;
 mod ground;
@@ -290,6 +291,8 @@ pub struct GameClient {
     create_ui: Option<Gd<ui::RegistryUi>>,
     character_preview: character_select::CharacterPreview,
     campsite: CampsiteState,
+    /// Hosted game modes and the character-select game mode drawer.
+    game_modes: game_engine_ui_model::game_mode_select::GameModeSelectState,
     /// The authored campsites, read off the main thread from the client's start.
     campsites: background_load::BackgroundLoad<Result<CampsiteState, String>>,
     creation_scene: char_create::CreationScene,
@@ -500,6 +503,7 @@ impl INode3D for GameClient {
                 quality.shadow_cascades,
             ),
             campsite: CampsiteState::default(),
+            game_modes: Default::default(),
             campsites: {
                 let data_root = data_root.clone();
                 background_load::BackgroundLoad::start("campsites", move || {
@@ -692,6 +696,7 @@ impl INode3D for GameClient {
             || self.pet_bar_pointer(&event)
             || self.boss_frame_pointer(&event)
             || self.unit_menu_pointer(&event)
+            || self.game_mode_drawer_pointer(&event)
         {
             return;
         }
@@ -2450,15 +2455,18 @@ impl GameClient {
                 self.campsite.panel_visible = false;
                 Ok(self.sync_campsite_state()?)
             }
+            CharSelectAction::GameModeToggle => Ok(self.toggle_game_mode_drawer()?),
+            CharSelectAction::SelectGameMode(id) => Ok(self.select_game_mode(id)?),
         }
     }
 
     /// Original character-select keys: Up/Down navigate, Enter enters or confirms deletion,
-    /// Escape cancels a pending deletion.
+    /// Escape closes the game mode drawer or cancels a pending deletion.
     fn handle_character_select_key(&mut self, key: godot::global::Key) -> Result<(), FrameError> {
         use godot::global::Key;
         let deleting = self.delete_confirmation.target.is_some();
         match key {
+            Key::ESCAPE if self.game_modes.drawer_open => Ok(self.close_game_mode_drawer()?),
             Key::ESCAPE if deleting => {
                 self.delete_confirmation.clear();
                 Ok(self.sync_delete_confirmation()?)
@@ -4066,7 +4074,9 @@ impl GameClient {
             let _span = profile::span(|| "attach.roster_state".to_owned());
             ui.bind_mut().set_state(state)?;
             let _span = profile::span(|| "attach.campsite_state".to_owned());
-            ui.bind_mut().set_state(self.campsite.clone())
+            ui.bind_mut().set_state(self.campsite.clone())?;
+            self.game_modes.enter();
+            ui.bind_mut().set_state(self.game_modes.clone())
         });
         if let Err(error) = result {
             ui.free();

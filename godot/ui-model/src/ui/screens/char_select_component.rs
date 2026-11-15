@@ -20,12 +20,16 @@ use crate::ui::strata::FrameStrata;
 use crate::ui::widgets::font_string::{FontColor, GameFont, JustifyH};
 
 use super::campsite_component::campsite_panel;
-use super::char_select_top_nav_component::{char_select_top_nav, sync_top_nav_tabs};
+use super::char_select_top_nav_component::{
+    char_select_top_nav, mode_tab_center_offset, sync_top_nav_tabs,
+};
 use super::default_button_atlas::{
     DISABLED as BUTTON_ATLAS_DISABLED, HIGHLIGHT as BUTTON_ATLAS_HIGHLIGHT,
     PRESSED as BUTTON_ATLAS_PRESSED, UP as BUTTON_ATLAS_UP,
 };
+use super::game_mode_select_component::{game_mode_drawer, sync_game_mode_drawer};
 use super::trash_button_component::trash_icon_button;
+use crate::game_mode_select::GameModeSelectState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CharSelectAction {
@@ -40,6 +44,8 @@ pub enum CharSelectAction {
     CampsiteToggle,
     SelectCampsite(u32),
     CampsitePage(usize),
+    GameModeToggle,
+    SelectGameMode(u32),
 }
 
 impl fmt::Display for CharSelectAction {
@@ -56,6 +62,8 @@ impl fmt::Display for CharSelectAction {
             Self::CampsiteToggle => f.write_str("campsite_toggle"),
             Self::SelectCampsite(id) => write!(f, "select_campsite:{id}"),
             Self::CampsitePage(page) => write!(f, "campsite_page:{page}"),
+            Self::GameModeToggle => f.write_str("game_mode_toggle"),
+            Self::SelectGameMode(id) => write!(f, "select_game_mode:{id}"),
         }
     }
 }
@@ -71,6 +79,9 @@ impl CharSelectAction {
         if let Some(page) = s.strip_prefix("campsite_page:") {
             return page.parse().ok().map(Self::CampsitePage);
         }
+        if let Some(id) = s.strip_prefix("select_game_mode:") {
+            return id.parse().ok().map(Self::SelectGameMode);
+        }
         match s {
             "enter_world" => Some(Self::EnterWorld),
             "create_toggle" => Some(Self::CreateToggle),
@@ -80,6 +91,7 @@ impl CharSelectAction {
             "back" => Some(Self::Back),
             "menu" => Some(Self::Menu),
             "campsite_toggle" => Some(Self::CampsiteToggle),
+            "game_mode_toggle" => Some(Self::GameModeToggle),
             _ => None,
         }
     }
@@ -165,10 +177,11 @@ pub fn step_selection(selected: Option<usize>, count: usize, forward: bool) -> O
 
 const LIST_PANEL_BG_ATLAS: &str = "glues-characterselect-card-all-bg";
 
-/// Chrome applied after every sync: viewport-sized root, character list backdrop and
-/// top-navigation tab states.
-pub fn apply_char_select_postsetup(registry: &mut FrameRegistry) {
+/// Chrome applied after every sync: viewport-sized root, character list backdrop,
+/// game mode drawer hover looks and top-navigation tab states.
+pub fn apply_char_select_postsetup(shared: &SharedContext, registry: &mut FrameRegistry) {
     size_char_select_root(registry);
+    sync_game_mode_drawer(shared, registry);
     sync_top_nav_tabs(registry);
     if let Some(id) = registry.get_by_name(CHAR_LIST_PANEL.0)
         && let Some(frame) = registry.get_mut(id)
@@ -765,17 +778,22 @@ pub fn char_select_screen(ctx: &SharedContext) -> Element {
         .get::<DeleteConfirmUiState>()
         .cloned()
         .unwrap_or_default();
+    let game_modes = ctx
+        .get::<GameModeSelectState>()
+        .cloned()
+        .unwrap_or_default();
     let has_selection = state.selected_index.is_some();
 
     rsx! {
         r#frame { name: CHAR_SELECT_ROOT, strata: FrameStrata::Background,
             {cs_background()}
             {cs_logo()}
-            {char_select_top_nav()}
+            {char_select_top_nav(&game_modes)}
             {cs_name_area(&state.selected_name, has_selection)}
             {cs_character_list(ctx, &state.characters, state.selected_index)}
             {cs_action_buttons()}
             {cs_status(&state.status_text)}
+            {game_mode_drawer(&game_modes, mode_tab_center_offset())}
             {campsite_ui(campsite)}
             {delete_confirmation_modal(&delete_confirm)}
         }

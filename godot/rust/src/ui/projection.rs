@@ -189,6 +189,10 @@ pub struct UiProjection {
     /// The dynamic texture pixels each frame's parts last drew.
     dynamic_drawn: HashMap<u64, Vec<DynamicTexture>>,
     assisted_elapsed: HashMap<u64, f64>,
+    /// Seconds each shown game mode promo pulse has played.
+    pulse_elapsed: HashMap<u64, f64>,
+    /// Fixture captures hold every pulse at this many seconds.
+    pub pinned_pulse: Option<f64>,
     /// Empty RichTextLabel panel shared across text-only updates.
     rich_text_empty_style: Gd<StyleBoxEmpty>,
 }
@@ -214,6 +218,8 @@ impl UiProjection {
             z_indices: HashMap::new(),
             dynamic_drawn: HashMap::new(),
             assisted_elapsed: HashMap::new(),
+            pulse_elapsed: HashMap::new(),
+            pinned_pulse: None,
             rich_text_empty_style: new_style_box::<StyleBoxEmpty>(),
         }
     }
@@ -247,6 +253,34 @@ impl UiProjection {
                 *elapsed += delta;
                 atlas.set_region(Rect2::new(Vector2::new(x, y), Vector2::new(w, h)));
             }
+        }
+    }
+
+    /// GameModePromoButtonTemplate `PulseAnim`: each shown pulse copy restarts at alpha 0
+    /// (`SetPulsePlaying` plays it from the start) and fades per [`pulse_alpha`].
+    ///
+    /// [`pulse_alpha`]: game_engine_ui_model::game_mode_select::pulse_alpha
+    pub fn advance_game_mode_pulses(&mut self, delta: f64, registry: &FrameRegistry) {
+        use game_engine_ui_model::game_mode_select::pulse_alpha;
+        self.pulse_elapsed
+            .retain(|id, _| self.nodes.contains_key(id));
+        for frame in registry.frames_iter().filter(|frame| {
+            frame.name.as_deref().is_some_and(|name| {
+                name.starts_with("GameModeButton_")
+                    && (name.ends_with("Pulse") || name.ends_with("PulseTwo"))
+            })
+        }) {
+            let Some(node) = self.nodes.get_mut(&frame.id) else {
+                continue;
+            };
+            if !node.is_visible_in_tree() {
+                self.pulse_elapsed.remove(&frame.id);
+                continue;
+            }
+            let elapsed = self.pulse_elapsed.entry(frame.id).or_insert(0.0);
+            let alpha = pulse_alpha(self.pinned_pulse.unwrap_or(*elapsed));
+            *elapsed += delta;
+            node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, frame.alpha * alpha));
         }
     }
 
