@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Run in a private Wayland/Vulkan cage; the parent checks the child renderer's stderr.
+# Run with Godot's headless Vulkan renderer; the parent checks the child renderer's stderr.
 const CHILD_ARGUMENT := "--shadowy-overlay-capacity-child"
 const INSTANCE_COUNT := 4100
 const BOXES_PER_ROW := 64
@@ -23,8 +23,8 @@ func run_test() -> void:
 		return
 	var output: Array = []
 	var arguments := PackedStringArray([
+		"--headless",
 		"--path", ProjectSettings.globalize_path("res://"),
-		"--display-driver", "wayland",
 		"--rendering-driver", "vulkan",
 		"--audio-driver", "Dummy",
 		"--script", ProjectSettings.globalize_path("res://tests/shadowy_overlay_contract.gd"),
