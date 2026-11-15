@@ -28,6 +28,8 @@ const TIMER_W: f32 = 40.0;
 
 const BORDER_BG: &str = "0.0,0.0,0.0,0.8";
 const BAR_BG: &str = "0.15,0.15,0.15,0.9";
+/// Modern draws its track as atlas art over a transparent holder.
+const NO_TRACK: &str = "0,0,0,0";
 const FILL_CAST: &str = "1.0,0.7,0.0,1.0";
 const FILL_CHANNEL: &str = "0.0,0.64,0.0,1.0";
 const FILL_UNINTERRUPTIBLE: &str = "0.63,0.63,0.63,1.0";
@@ -423,13 +425,17 @@ fn player_bar_background(
     } else {
         style.inset
     };
-    let background = if forever {
-        rsx! { r#frame { width, height, background_color: BAR_BG } }
+    // Forever's grey track is the holder's own colour, as on the idle bar: a sibling
+    // frame created after the idle bar's fill has the higher ID, draws above it in the
+    // shared render layer and hid the fill.
+    let (background, track) = if forever {
+        (Element::default(), BAR_BG)
     } else {
-        rsx! { texture {
+        let art = rsx! { texture {
             name: {style.name("BackgroundArt")}, width, height,
             texture_atlas: "ui-castingbar-background",
-        } }
+        } };
+        (art, NO_TRACK)
     };
     let labels = if forever {
         Element::default()
@@ -440,7 +446,7 @@ fn player_bar_background(
             .collect()
     };
     rsx! { r#frame {
-        name: {style.name("Background")}, width, height,
+        name: {style.name("Background")}, width, height, background_color: track,
         pos_type: "absolute", pos_x: x, pos_y: style.inset,
         {background}
         {cast_fill(style, state, fill_w, color)}

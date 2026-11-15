@@ -175,3 +175,42 @@ fn ui_template_blend_player_cast_feedback_authors_source_blend_modes_at_construc
         }
     }
 }
+
+/// The HUD builds the idle bar before the first cast. Native siblings in one render layer
+/// draw in frame-ID order, so nothing coloured created by the cast may sit above the
+/// idle bar's fill.
+#[test]
+fn forever_player_cast_after_an_idle_bar_keeps_its_fill_on_top_of_the_track() {
+    let mut ctx = SharedContext::new();
+    ctx.insert(ActiveSkin::Forever);
+    ctx.insert(CastingBarState::default());
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut screen = Screen::new(casting_bar_frame_screen);
+    screen.sync(&ctx, &mut registry);
+    ctx.insert(CastingBarState {
+        visible: true,
+        spell_name: "Searching...".into(),
+        timer_text: "1.3".into(),
+        progress: 0.5,
+        player_feedback: Some(CastFeedback::Casting),
+        ..Default::default()
+    });
+    screen.sync(&ctx, &mut registry);
+    let fill_id = registry.get_by_name("CastingBarFill").unwrap();
+    let fill = registry.get(fill_id).unwrap();
+    assert_eq!(fill.background_color, Some([0.36, 0.56, 0.78, 1.0]));
+    let track = registry.get(fill.parent_id.unwrap()).unwrap();
+    for sibling in registry.children_of(track.id) {
+        if sibling == fill_id {
+            continue;
+        }
+        let frame = registry.get(sibling).unwrap();
+        let opaque = frame.background_color.is_some_and(|color| color[3] > 0.0);
+        assert!(
+            sibling < fill_id || !opaque,
+            "{:?} draws over the fill",
+            frame.name
+        );
+    }
+    assert_eq!(track.background_color, Some([0.15, 0.15, 0.15, 0.9]));
+}
