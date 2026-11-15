@@ -259,6 +259,10 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalClock>()
             .receive::<protocol::SurvivalLightStatus>()
             .receive::<protocol::SurvivalFootprints>()
+            // Survival horde warnings: the radio report, moans within earshot, its end.
+            .receive::<protocol::HordeWarning>()
+            .receive::<protocol::HordeNearby>()
+            .receive::<protocol::HordeEnded>()
             // Survival searches and crafts, container contents, recipes and stations.
             .receive::<protocol::SurvivalActionProgress>()
             .receive::<protocol::SurvivalContainerContents>()

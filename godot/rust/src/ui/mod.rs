@@ -1963,6 +1963,17 @@ impl RegistryUi {
         )
     }
 
+    pub(crate) fn show_talking_head(
+        &mut self,
+        view: game_engine_ui_model::talking_head::TalkingHeadView,
+    ) -> Result<(), String> {
+        self.show_viewport_screen(
+            view,
+            game_engine_ui_model::talking_head::talking_head_screen,
+            ScreenPostsetup::None,
+        )
+    }
+
     pub(crate) fn show_encounter_timeline(
         &mut self,
         state: game_engine_ui_model::encounter_timeline_component::EncounterTimelineScreen,
@@ -2760,6 +2771,27 @@ impl RegistryUi {
     ) -> Option<game_engine_core::input_bindings_data::InputAction> {
         let model = self.model.as_ref()?;
         options_keybindings::keybinding_button_at(&model.registry, section, point)
+    }
+
+    /// Frame `name` as last laid out while it shows, in UIParent units from the screen's
+    /// bottom centre: `[left, right, bottom, top]`.
+    pub(crate) fn shown_frame_from_bottom_centre(&self, name: &str) -> Option<[f32; 4]> {
+        if !self.frame_control(name)?.is_visible_in_tree() {
+            return None;
+        }
+        let registry = &self.model.as_ref()?.registry;
+        let rect = registry
+            .get(registry.get_by_name(name)?)?
+            .layout_rect
+            .as_ref()?;
+        let centre = registry.screen_width / 2.0;
+        let bottom = registry.screen_height;
+        Some([
+            rect.x - centre,
+            rect.x + rect.width - centre,
+            bottom - rect.y - rect.height,
+            bottom - rect.y,
+        ])
     }
 
     /// Screen rect `[x, y, w, h]` of frame `name` as last laid out (UIParent units times

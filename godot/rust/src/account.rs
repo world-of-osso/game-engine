@@ -335,6 +335,12 @@ pub enum AccountEvent {
     /// A player's social emote, played on its model.
     Emote(EmoteEvent),
     CreatureTextSound(shared::protocol::CreatureTextSound),
+    /// A survival world's radio report of a horde.
+    HordeWarning(shared::protocol::HordeWarning),
+    /// The moans of a horde within earshot.
+    HordeNearby(shared::protocol::HordeNearby),
+    /// A horde dispersed or died.
+    HordeEnded(shared::protocol::HordeEnded),
     /// A group result or notice (`ERR_*`, `READY_CHECK_*`), shown as a system chat line.
     GroupNotice(String),
     /// `MINIMAP_PING`: another group member pinged the minimap.
@@ -2244,6 +2250,18 @@ impl Account {
         }
         if message.is::<shared::protocol::CreatureTextSound>() {
             output.push(AccountEvent::CreatureTextSound(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::HordeWarning>() {
+            output.push(AccountEvent::HordeWarning(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::HordeNearby>() {
+            output.push(AccountEvent::HordeNearby(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::HordeEnded>() {
+            output.push(AccountEvent::HordeEnded(decode(message)?));
             return Ok(());
         }
         if message.is::<EmoteEvent>() {
