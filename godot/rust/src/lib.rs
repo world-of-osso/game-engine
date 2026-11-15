@@ -177,12 +177,13 @@ use game_engine_core::input_bindings_data::InputAction;
 use game_engine_network::replica::{Replica, ReplicationBatch, Schema, UnitChange};
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::{
+    RosterMode,
     char_create_component::{CREATE_NAME_INPUT, CharCreateAction, CharCreateMode},
     char_select_component::{
         CampsiteEntry, CampsitePreview, CampsiteState, CharSelectAction, DELETE_CONFIRM_INPUT,
         DeleteCharacterTarget, DeleteConfirmation, step_selection,
     },
-    char_select_state_from_roster,
+    char_select_state_for_mode,
 };
 use godot::classes::{Engine as GodotEngine, INode3D, Node3D, ProjectSettings, Time};
 use godot::prelude::*;
@@ -2513,11 +2514,15 @@ impl GameClient {
             })
             .as_ref()
             .map_err(Clone::clone)?;
-        char_select_state_from_roster(
-            &self.account.session.characters,
-            self.account.session.selected_index,
-            names,
-        )
+        let session = &self.account.session;
+        let mode = if session.game_modes.current
+            == game_engine_ui_model::game_mode_select::GAME_MODE_SURVIVAL
+        {
+            RosterMode::Survival(&session.game_modes.survivors)
+        } else {
+            RosterMode::Standard
+        };
+        char_select_state_for_mode(&session.characters, session.selected_index, names, mode)
     }
 
     fn sync_character_select_state(&mut self) -> Result<(), String> {

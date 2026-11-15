@@ -1,6 +1,8 @@
 use game_engine_ui_model::char_select_component::{SELECTED_NAME_TEXT, STATUS_TEXT};
 use game_engine_ui_model::char_select_data::CharSelectNames;
-use game_engine_ui_model::{CharacterSelectModel, char_select_state_from_roster};
+use game_engine_ui_model::{
+    CharacterSelectModel, RosterMode, char_select_state_for_mode, char_select_state_from_roster,
+};
 
 fn initialize_roster_assets() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
@@ -13,7 +15,7 @@ fn names() -> CharSelectNames {
         .unwrap()
 }
 use shared::components::{CharacterAppearance, EquipmentAppearance};
-use shared::protocol::CharacterListEntry;
+use shared::protocol::{CharacterListEntry, SurvivalBackground, SurvivalCharacterInfo};
 use ui_toolkit::frame::WidgetData;
 
 fn character(id: u64, name: &str, level: u16, race: u8, class: u8) -> CharacterListEntry {
@@ -173,4 +175,40 @@ fn catalog_names_are_not_hardcoded_and_missing_ids_are_explicit_errors() {
             .contains("class name for ID 99")
     );
     remove_dir_all(root).unwrap();
+}
+
+/// Survivors have a background and no class or level (game-server
+/// `docs/specs/survival-mode.md` user decisions): cards and the line under Enter World
+/// read "<race> <background>" from the survival roster.
+#[test]
+fn survival_roster_reads_race_and_background_without_level_or_class() {
+    initialize_roster_assets();
+    // The server stores survivors with a carrier class (Warrior) and level 1.
+    let roster = [
+        character(301, "Ash", 1, 1, 1),
+        character(302, "Wren", 1, 8, 1),
+    ];
+    let survivors = [SurvivalCharacterInfo {
+        character_id: 301,
+        background: SurvivalBackground::Medic,
+        world_id: 1,
+    }];
+    let state =
+        char_select_state_for_mode(&roster, Some(0), &names(), RosterMode::Survival(&survivors))
+            .unwrap();
+    let mut model = CharacterSelectModel::new(1920.0, 1080.0);
+    model.shared.insert(state);
+    model.sync();
+    assert_eq!(text(&model, "CharCard_0Info"), "Human Medic");
+    // The background arrives with SurvivalRoster, after the list: race alone until then.
+    assert_eq!(text(&model, "CharCard_1Info"), "Troll");
+    assert_eq!(
+        text(&model, STATUS_TEXT.0),
+        "Realm: World of Osso    Human Medic"
+    );
+
+    // The same characters in the standard list keep the standard text.
+    let standard =
+        char_select_state_for_mode(&roster, Some(0), &names(), RosterMode::Standard).unwrap();
+    assert_eq!(standard.characters[0].info, "Level 1 Human Warrior");
 }

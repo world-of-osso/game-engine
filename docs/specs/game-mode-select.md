@@ -38,6 +38,8 @@ GDExtension routes actions. The session and network side is
 - [x] The drawer lists the session's hosted modes (`GameModeList`) in their order, mapping each record's logo FileDataID, logo asset, promo key and enabled state; before the list arrives it knows only Standard.
 - [x] The roster becomes the character list the server sends for the asked-for mode; the mode becomes current and the drawer closes. A list for the current mode refreshes the roster; a list for any other mode is ignored.
 - [x] A refused switch keeps the current mode and roster, reselects its button and shows the server's error under the drawer until the next request.
+- [x] A created character, standard or survivor, is selected when character select returns, so Enter World enters it without a card click. Retail stores its GUID in `CharacterSelect.selectGuid` on `CHARACTER_CREATION_RESULT` (Blizzard_CharacterCreate.lua) and `UpdateCharacterList` selects it (CharacterSelect.lua).
+- [x] In the survival list, cards and the line under Enter World read "<race> <background>" from the session's `SurvivalRoster` details, with no level or class (survivors have neither); the race alone until the details arrive. Standard cards read "Level <level> <race> <class>".
 
 ### Character creation
 
@@ -71,6 +73,8 @@ GDExtension routes actions. The session and network side is
 - `godot/ui-model/tests/game_mode_select.rs`
 - `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`, `enter_world_is_disabled_for_an_empty_roster`)
 - `godot/ui-model/tests/char_create.rs` (survival background cases)
+- `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`)
+- `godot/session/tests/session.rs` (`a_created_character_is_selected`), `godot/session/tests/game_modes.rs` (`a_created_survivor_joins_only_the_survival_list`)
 - `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`)
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
 - `godot/tests/game_mode_select_capture.gd` — live layout (drawer, name on Enter World clear of the drawer), hover, tooltip and pulse states with crops
@@ -86,6 +90,7 @@ GDExtension routes actions. The session and network side is
   - `--run-js-ui-script` clicks drove the run through the normal input route.
   - `game_mode_drawer_close.gd` passed 11/11 against the same server.
   - Crops, UI tree dumps and the driver are in `/syncthing/AgentShared/2026-11-15/game-mode-select/live/`. The first run, at `11dce02e6`, is in `live-before-review/`.
+- 2026-11-15, engine `15e8d8c11` with shared-protocol survival/wp4 `1129ed3`, against a private game-server survival/wp4 `37f85c3e86` with a disposable account that had no characters. A standard character created from the empty roster came back selected ("Level 1 Human Warrior"). After switching to Survival, a Militia survivor came back selected, and its card and the line under Enter World read "Human Militia". Enter World then entered it with no card click: the server logged the survivor entering its world 16 s after creation. Crops are in `/syncthing/AgentShared/2026-11-15/survival-charselect-cards/`.
 
 ## Known gaps (current cycle)
 
