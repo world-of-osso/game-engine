@@ -49,8 +49,8 @@ vec4 need_ring(vec2 p, float r, float aa) {
     float inner_edge = smoothstep(inner - aa, inner, r);
     vec3 color = vec3(0.05, 0.04, 0.035);
     float alpha = 0.94;
-    float band_in = inner + 0.10;
-    float band_out = 0.82;
+    float band_in = inner + 0.04;
+    float band_out = 0.85;
     float band = smoothstep(band_in - aa, band_in, r) * (1.0 - smoothstep(band_out - aa, band_out, r));
     float progress = mod(atan(p.x, -p.y) + 6.28318530718, 6.28318530718) / 6.28318530718;
     float filled = band * step(progress, fill) * step(0.0001, fill);
@@ -58,11 +58,15 @@ vec4 need_ring(vec2 p, float r, float aa) {
     color = mix(color, tint, filled);
     float rim_out = smoothstep(0.86 - aa, 0.86, r);
     color = mix(color, bronze(p, r, 0.93, 0.07), rim_out);
-    float rim_in = 1.0 - smoothstep(inner + 0.05 - aa, inner + 0.05, r);
-    color = mix(color, bronze(p, r, inner + 0.025, 0.025), rim_in);
-    float outline = smoothstep(0.975 - aa, 0.975, r) + (1.0 - smoothstep(0.865 - aa, 0.865, r)) * smoothstep(0.845 - aa, 0.845, r);
+    float rim_in = 1.0 - smoothstep(inner + 0.025 - aa, inner + 0.025, r);
+    color = mix(color, bronze(p, r, inner + 0.0125, 0.0125), rim_in);
+    // The 12 o'clock mark where every fill starts.
+    float tick = (1.0 - smoothstep(0.02 - aa, 0.02, abs(p.x) * 2.0)) * step(p.y, 0.0)
+        * smoothstep(inner - aa, inner, r);
+    color = mix(color, bronze(p, r, 0.93, 0.07), tick);
+    float outline = smoothstep(0.975 - aa, 0.975, r) + (1.0 - smoothstep(0.865 - aa, 0.865, r)) * smoothstep(0.85 - aa, 0.85, r);
     color = mix(color, vec3(0.08, 0.05, 0.02), clamp(outline, 0.0, 1.0) * 0.8);
-    alpha = mix(alpha, 1.0, max(rim_out, rim_in));
+    alpha = mix(alpha, 1.0, max(max(rim_out, rim_in), tick));
     return vec4(color, alpha * inner_edge);
 }
 void fragment() {
