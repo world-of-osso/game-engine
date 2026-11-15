@@ -375,6 +375,7 @@ impl MerchantSession {
             search: self.bag_search.clone(),
             money: self.money,
             load: None,
+            barter_only: false,
         }
     }
 
