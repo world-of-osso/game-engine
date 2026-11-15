@@ -1,63 +1,22 @@
 extends SceneTree
 
-# Run with Godot's headless Vulkan renderer; the parent checks the child renderer's stderr.
-const CHILD_ARGUMENT := "--shadowy-overlay-capacity-child"
 const INSTANCE_COUNT := 4100
 const BOXES_PER_ROW := 64
-const FAILURE_MARKERS := [
-	"Too many instances using shader instance variables",
-	"instance_buffer_pos.has",
-	"Shader compilation failed",
-	"Shader compilation error",
-]
 
 func _initialize() -> void:
 	call_deferred("run_test")
 
 func run_test() -> void:
-	if OS.get_cmdline_user_args().has(CHILD_ARGUMENT):
-		await render_m2_instances()
-		return
 	if load("res://tests/shadowy_effect_live.gd") == null:
 		fail("Could not parse the target-only live fixture")
 		return
-	var output: Array = []
-	var arguments := PackedStringArray([
-		"--headless",
-		"--path", ProjectSettings.globalize_path("res://"),
-		"--rendering-driver", "vulkan",
-		"--audio-driver", "Dummy",
-		"--script", ProjectSettings.globalize_path("res://tests/shadowy_overlay_contract.gd"),
-		"--", CHILD_ARGUMENT,
-	])
-	var exit_code := OS.execute(OS.get_executable_path(), arguments, output, true)
-	var log := ""
-	for line in output:
-		log += str(line) + "\n"
-	if exit_code != 0:
-		fail("M2 renderer capacity child exited %d: %s" % [exit_code, log])
-		return
-	for marker in FAILURE_MARKERS:
-		if log.contains(marker):
-			fail("M2 instance-uniform capacity fixture found renderer failure: " + marker)
-			return
-	if not log.contains("M2_INSTANCE_CAPACITY_READY count=%d" % INSTANCE_COUNT):
-		fail("M2 renderer capacity child did not complete: " + log)
-		return
-	print("SHADOWY_OVERLAY_CONTRACT_PASS m2_instances=%d instance_uniform_overflow=none" % INSTANCE_COUNT)
-	quit(0)
-
-func render_m2_instances() -> void:
-	var shader := load("res://shaders/m2.gdshader") as Shader
-	if shader == null:
-		fail("Could not load the shared M2 shader")
-		return
+	var m2_shader := load("res://shaders/m2.gdshader") as Shader
 	var overlay_shader := load("res://shaders/shadowy_overlay.gdshader") as Shader
-	if overlay_shader == null:
-		fail("Could not load the ShadowyEffect overlay shader")
+	if m2_shader == null or overlay_shader == null:
+		fail("Could not load the shared M2 or ShadowyEffect overlay shader")
 		return
-	var material := ShaderMaterial.new()
-	material.shader = shader
+	var m2_material := ShaderMaterial.new()
+	m2_material.shader = m2_shader
 	var overlay_material := ShaderMaterial.new()
 	overlay_material.shader = overlay_shader
 	overlay_material.set_shader_parameter("shadowy_strength", 1.0)
@@ -72,7 +31,7 @@ func render_m2_instances() -> void:
 	for index in range(INSTANCE_COUNT):
 		var instance := MeshInstance3D.new()
 		instance.mesh = mesh
-		instance.material_override = material
+		instance.material_override = m2_material
 		instance.position = Vector3(
 			(float(index % BOXES_PER_ROW) - 31.5) * 0.4,
 			(float(index / BOXES_PER_ROW) - 31.5) * 0.4,

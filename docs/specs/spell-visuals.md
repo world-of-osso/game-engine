@@ -6,7 +6,7 @@ The Godot client selects Retail DB2 spell visuals and plays their event kits on 
 
 - [x] Area-trigger replay uses only `SpellVisualEvent.TargetType` 3 kits; caster, unit-target and missile kits stay on their authored owners. `SpellXSpellVisual` still selects the visual variant before event routing.
 - [x] Type-7 `SpellVisualKitEffect` rows resolve all exported `ShadowyEffect` fields and expose the inferred timed render envelope; `consecration_caster_kit_resolves_shadowy_effect_1402` asserts the concrete 59536→1402 row and fade values.
-- [ ] The shared M2 shader has no instance uniforms; a Vulkan renderer fixture draws 4,100 meshes with that shader and detects global instance-uniform buffer exhaustion.
+- [ ] The shared M2 shader has no instance uniforms; `shadowy_overlay_contract.gd` draws 4,100 meshes with it, and `test_shadowy_overlay_contract.py` fails on global instance-uniform buffer errors.
 - [ ] While a ShadowyEffect has positive render strength, only its target unit's meshes receive the temporary overlay; the overlay is removed at expiry and when the visual changes. The live fixture asserts target scope and cleanup.
 - [ ] A real Forever Paladin cast of Consecration starts kit 59536 on the caster and produces before/during/after captures for lead review. The view-facing additive rim, color blending and linear fade are inferred; exact `AttachPos`/`CurveID` and Retail pixel parity remain unverified.
 - [x] Local casts use the latest spellbook specialization from `SpecializationChanged`, mapped from `ChrSpecialization.ID` to zero-based `OrderIndex`, when evaluating `PlayerCondition.ChrSpecializationIndex`. Cast, precast/channel, aura, missile and prefetch selection use the same caster context.
@@ -79,7 +79,8 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 - `godot/rust/src/spell_effects/shadowy.rs` — per-unit overlay material and effect lifetime.
 - `godot/shaders/m2.gdshader` — shared M2 shader without ShadowyEffect instance uniforms.
 - `godot/shaders/shadowy_overlay.gdshader` — inferred additive ShadowyEffect rim.
-- `godot/tests/shadowy_overlay_contract.gd` — renderer capacity fixture using 4,100 M2-shader meshes.
+- `godot/tests/shadowy_overlay_contract.gd` — renderer capacity fixture using 4,100 M2-shader meshes and loading the live fixture.
+- `scripts/agent/test_shadowy_overlay_contract.py` — captures Godot output and fails on instance-uniform overflow or shader errors.
 - `godot/tests/shadowy_effect_live.gd` — private Forever cast, target-only overlay assertions and timed captures.
 - `godot/rust/src/spell_effects/casts.rs` — local-only caster context used by visual selection and prefetch.
 - `godot/rust/src/player_spells.rs` / `account.rs` — existing authoritative specialization reception/state; no protocol change.
@@ -88,7 +89,8 @@ Regression: `spell_effects::tests::spell_kit_attach_waits_for_owner_without_rest
 
 - `godot/core/tests/spell_visual.rs::area_trigger_and_caster_kits_follow_authored_event_targets`
 - `godot/core/tests/spell_visual.rs::consecration_caster_kit_resolves_shadowy_effect_1402`
-- `godot/tests/shadowy_overlay_contract.gd` — fails if 4,100 meshes using the shared M2 shader exhaust the global instance-uniform buffer.
+- `godot/tests/shadowy_overlay_contract.gd` — submits 4,100 meshes with the shared M2 shader and exercises the overlay shader.
+- `scripts/agent/test_shadowy_overlay_contract.py` — fails if Godot reports global instance-uniform overflow or shader compilation errors.
 - `godot/tests/shadowy_effect_live.gd` — real private-server Paladin cast, target-only overlay scope, cleanup and before/during/after captures.
 - `godot/core/tests/spell_visual.rs::specialization_slam_picks_arms_and_fury_cast_kits_with_the_same_two_handed_sword`
 - `godot/rust/src/spell_effects/casts.rs::specialization_tests` — fresh spell state, Arms→Fury transition, local-only filtering and missing specialization.

@@ -20,7 +20,7 @@ The overlay remains an inferred view-facing additive rim and linear fade, not ve
 
 ### Proof boundary
 
-`shadowy_overlay_contract.gd` exercises 4,100 mesh instances with the shared M2 shader and fails if the renderer reports instance-uniform buffer exhaustion. `shadowy_effect_live.gd` asserts that the temporary overlay appears only on the caster and is removed after the effect. These fixtures require their targeted execution; the private live server/capture proof remains separately coordinated.
+`shadowy_overlay_contract.gd` exercises 4,100 mesh instances with the shared M2 shader and compiles the overlay shader. `test_shadowy_overlay_contract.py` fails if Godot reports instance-uniform buffer exhaustion or shader errors. `shadowy_effect_live.gd` asserts that the temporary overlay appears only on the caster and is removed after the effect. The private live server/capture proof remains separately coordinated.
 
 ## Sources
 
