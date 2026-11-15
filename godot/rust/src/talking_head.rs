@@ -54,7 +54,7 @@ fn stage(screen: SessionScreen) -> Stage {
 #[derive(Default)]
 pub(crate) struct TalkingHeadHud {
     pub head: TalkingHead,
-    ui: Option<Gd<RegistryUi>>,
+    pub ui: Option<Gd<RegistryUi>>,
     speaker: SpeakerModel,
     /// The horde whose radio report is playing.
     horde: Option<u32>,

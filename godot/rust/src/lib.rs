@@ -2305,6 +2305,7 @@ impl GameClient {
             &mut self.errors_ui,
             &mut self.mirror_timer_ui,
             &mut self.survival_hud.ui,
+            &mut self.talking_head.ui,
             &mut self.chat.ui,
             &mut self.game_menu_ui,
             &mut self.launcher.ui,

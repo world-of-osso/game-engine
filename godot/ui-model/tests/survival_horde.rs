@@ -11,6 +11,8 @@ fn warning() -> HordeWarning {
         // Day 3 at 20:00 and day 4 at 04:00 (and 58 seconds).
         departs_at: 4080.0,
         arrives_at: 4560.976,
+        // The evening before.
+        sent_at: 2650.0,
         speaker_name: "Marshal Dughan".into(),
         speaker_display_id: 1985,
     }
@@ -42,6 +44,22 @@ fn the_radio_report_names_the_horde_its_route_and_its_times() {
         ..warning()
     });
     assert_eq!(long.duration, 20.0);
+}
+
+#[test]
+fn a_report_of_a_horde_already_on_its_way_says_when_it_left() {
+    for sent_at in [4080.0, 4200.5] {
+        let line = radio_line(&HordeWarning {
+            sent_at,
+            ..warning()
+        });
+        assert_eq!(
+            line.text,
+            "A horde of some 50 left Northshire Valley on day 3 at 20:00. It moves along the \
+             Northshire road, the Westbrook road and the Moonbrook road, and reaches \
+             Moonbrook on day 4 at 04:00. Stay clear of its path."
+        );
+    }
 }
 
 #[test]

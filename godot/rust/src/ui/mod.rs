@@ -2780,7 +2780,10 @@ impl RegistryUi {
             return None;
         }
         let registry = &self.model.as_ref()?.registry;
-        let rect = registry.get(registry.get_by_name(name)?)?.layout_rect.as_ref()?;
+        let rect = registry
+            .get(registry.get_by_name(name)?)?
+            .layout_rect
+            .as_ref()?;
         let centre = registry.screen_width / 2.0;
         let bottom = registry.screen_height;
         Some([

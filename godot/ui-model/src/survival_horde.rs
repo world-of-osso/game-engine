@@ -20,18 +20,24 @@ const ROUNDING: f32 = 10.0;
 
 pub const HORDE_ENDED_TEXT: &str = "The radio goes quiet: the horde has dispersed.";
 
-/// The radio report of `warning` as a talking head line.
+/// The radio report of `warning` as a talking head line: a horde gathering, or one that
+/// set out before the report went out (a survivor entering its world meanwhile).
 pub fn radio_line(warning: &HordeWarning) -> TalkingHeadLine {
     let size = (f32::from(warning.size) / ROUNDING).round() * ROUNDING;
-    let text = format!(
-        "A horde of some {size} is gathering at {from}. It moves out on day {depart}, \
-         along {route}, and reaches {to} on day {arrive}. Stay clear of its path.",
-        from = warning.from,
-        depart = world_time(warning.departs_at),
-        route = warning.route,
-        to = warning.to,
-        arrive = world_time(warning.arrives_at),
-    );
+    let (from, depart) = (&warning.from, world_time(warning.departs_at));
+    let (route, to) = (&warning.route, &warning.to);
+    let arrive = world_time(warning.arrives_at);
+    let text = if warning.sent_at >= warning.departs_at {
+        format!(
+            "A horde of some {size} left {from} on day {depart}. It moves along {route}, \
+             and reaches {to} on day {arrive}. Stay clear of its path."
+        )
+    } else {
+        format!(
+            "A horde of some {size} is gathering at {from}. It moves out on day {depart}, \
+             along {route}, and reaches {to} on day {arrive}. Stay clear of its path."
+        )
+    };
     let words = text.split_whitespace().count() as f32;
     let duration =
         (READ_BASE_SECS + words / READ_WORDS_PER_SEC).clamp(READ_MIN_SECS, READ_MAX_SECS);
