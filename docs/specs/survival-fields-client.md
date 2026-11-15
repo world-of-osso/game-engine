@@ -1,0 +1,52 @@
+# Survival farming and fishing (client)
+
+A survivor's farm plots, field work and fishing show in the Retail frames: field work and the fishing wait run on the player cast bar as their Retail spells, farm plots carry their state in the object tooltip, the bobber takes the interact cursor, and a hooked fish shows Retail's `TugOfWar` UI widget while the survivor holds the reel. Rules and numbers: game-server `docs/specs/survival-mode.md` section 13 "Farming", section 14 "Fishing" and section 19 "Client presentation"; work package WP11 in game-server `docs/wiki/design/survival-architecture.md`. Protocol: shared-protocol `src/protocol/survival_wp11_messages.rs` (`SurvivalFarmPlot`, `SurvivalFieldWorkProgress`, `SurvivalFieldWorkFailed`, `SurvivalCancelFieldWork`, `SurvivalFishing`, `SurvivalReelTension`, `SurvivalReel`, `SurvivalStopFishing`).
+
+## What it must do
+
+### Farm plots
+- [x] A plot is a game object (template `SURVIVAL_FARM_PLOT_ENTRY`, GOOBER): the soil (Sunsong Ranch `pa_farmsoil_untilled.m2` / `pa_farmsoil_tilled.m2`) and, from sprouting on, the crop standing on it (`v4w_farmcrops_*`). Both take the interact cursor; a right-click uses the plot, and the server does what it needs next (till, plant, pick pests, water, harvest, clear).
+- [x] The object's name is the server's: "Untilled Soil", "Tilled Soil", then "<Planted|Sprouting|Growing|Ripe|Parched|Infested|Withered> <crop>". A changed name or soil model replicates while the survivor stands nearby.
+- [x] The tooltip shows the name and, from the last `SurvivalFarmPlot` of the soil or its crop, lines under it (white, warnings in `RED_FONT_COLOR`): "Till the soil with a hoe." / "Ready to plant." / "Growth: N%", "Ripe in <time>" and "Watered today" or "Needs water" / "Ready to harvest.", "Withers in <time>" / "The crop has withered."; then "Nothing grows in winter.", "Out of season: not growing", "Infested: half the harvest" and "Covered against frost" as they apply. Times are game time as `SecondsToTime` spells it ("1 Day 4 Hr", "45 Min").
+
+### Field work on the cast bar
+- [x] `SurvivalFieldWorkProgress` `Started` shows the work on the player cast bar for its duration with the Retail spell the server names (`spell`): Till Soil 115344, the seed's plant spell and the crop's "Harvest <crop>" spell, Rusty Watering Can 111108, Vintage Bug Sprayer 115481, Tuskarr Fishing Net 188264. Work without a Retail spell shows its name ("Picking Pests", "Cutting Ice", ...) with its item's icon.
+- [x] `Completed` finishes the bar; `Interrupted` and `SurvivalFieldWorkFailed` show the interrupted bar.
+- [x] Escape (`ToggleGameMenu`'s `SpellStopCasting`) sends `SurvivalCancelFieldWork` while field work runs and `SurvivalStopFishing` while fishing, and opens nothing else.
+
+### Fishing
+- [x] A survivor's right-click on a fishing pole in its bags uses it (the cast) instead of equipping it: Retail poles are profession tools (Item.csv 12.1.5.70448: class 19 "Profession", subclass 9 "Fishing", InventoryType 29), older ones weapons of subclass 20; other players equip them as before.
+- [x] `SurvivalFishing` `Cast` channels Retail Fishing (131476) on the cast bar for the bite wait; the bobber (template `SURVIVAL_FISHING_BOBBER_ENTRY`, FISHINGNODE, display 668) takes the interact cursor and plays its bite animation (153) when a fish bites. A right-click on it hooks the fish.
+- [x] `Reeling` ends the channel and shows the tension bar; the reel is held while the right mouse button or the `INTERACTTARGET` key is down, and each change is sent once as `SurvivalReel`.
+- [x] An end other than a catch, and a refused cast, show their text in the UIErrorsFrame: "Your fish got away!" (`ERR_FISH_ESCAPED`), "No fish are hooked.", "Your line broke!", "Your cast didn't land in fishable water" (`SPELL_FAILED_NOT_FISHABLE`), "Requires Fishing Line", ...; refused field work "Requires <item>" (`SPELL_FAILED_TOTEMS`) or the protocol's text ("It isn't ripe yet.", "Out of range", ...).
+
+### Tension bar
+- [x] Retail `TugOfWar` (`Blizzard_UIWidgetTemplateTugOfWar`) with texture kit `genericwidgetbar` (UiTextureAtlas 2566, `interface/widgets/genericwidgetbar.blp`, 5334713) and frame kit `plain`, in `UIWidgetPowerBarContainerFrame`: the 176-wide middle between its ends, the neutral zone (the tension window) tinted `DARKYELLOW_FONT_COLOR` with its glow while the marker is inside, the marker at the line's tension and an arrow for 1 s on the side it last moved.
+- [x] The bar is a bottom managed frame: `BOTTOM_FRAME_CONTAINER_MARGIN` (15) above the shown bottom action bars, and stacked 15 above the survival needs HUD where that stands in its place.
+- [x] The bar's state comes from `SurvivalReelTension` (10 Hz while reeling) and hides when the fish is landed, lost or the line breaks.
+
+### Leaving
+- [x] Leaving the world forgets the plots, the running work and the fishing state.
+
+## Live evidence
+
+- `data/diagnostics/survival-wp11/` (private server UDP 5854, Farmer survivor Wpeleven, Forever skin, `GAME_SERVER_SURVIVAL_FARM_SPEED=120`): till, plant and water a Maclure Vineyards plot, its tooltip through the stages, the harvest cast bar and two Green Cabbage in the bags; at Crystal Lake the Fishing channel, the bite, the tension bar and a Raw Longjaw Mud Snapper landed (`shots-run3`). 3× crops: `/syncthing/AgentShared/2026-11-15/survival-wp11/`.
+
+## How it works
+
+- game-server `docs/specs/survival-mode.md` sections 13, 14, 19.
+- [Rebuild guard](../wiki/systems/rebuild-guard.md) — the tension bar rebuilds only when its state changes.
+
+## Implementation inventory
+
+- `godot/ui-model/src/survival_fields.rs` (+ `_tests.rs`) — plot, field work, fishing and reel state; cast bar IDs and item art; tooltip lines; refusal text.
+- `godot/ui-model/src/ui/screens/fishing_tension_component.rs`, `godot/ui-model/tests/fishing_tension.rs` — the TugOfWar widget and its docking.
+- `godot/ui-model/src/talking_head.rs` — `dock_above`, shared with the talking head.
+- `godot/ui-model/src/game/bag_data.rs` — `survival_container_item_request`.
+- `godot/rust/src/survival_fishing.rs` — tension bar UI, reel input, UIErrorsFrame lines.
+- `godot/rust/src/spells/casting.rs` — field work and fishing on the player cast bar, `stop_survival_action`.
+- `godot/rust/src/tooltip_units.rs` — `farm_plot_lines`.
+- `godot/rust/src/game_objects.rs`, `godot/rust/src/meeting_stones.rs` — bobber cursor and use.
+- `godot/rust/src/bag_cursor.rs` — a survivor's bag use of a fishing pole.
+- `godot/rust/src/account.rs`, `godot/network/src/lib.rs` — messages, `send_survival_reel`, `send_survival_cancel_field_work`, `send_survival_stop_fishing`.
+- Automation used by the live proof: `ui.mouseDown`/`ui.mouseUp` (`godot/network/src/ui/js_automation.rs`, `godot/rust/src/js_automation.rs`), `hover --gameobject` and `inventory use` (`godot/cli`, `godot/rust/src/ipc/dev.rs`, `godot/rust/src/ipc/items.rs`).
