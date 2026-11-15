@@ -5,7 +5,8 @@ mod survival_backgrounds;
 mod view_model;
 
 pub use survival_backgrounds::{
-    BACKGROUND_TITLE, SurvivalBackground, SurvivalCreateUi, background_card_name,
+    BACKGROUND_TITLE, SurvivalBackground, SurvivalCreateUi, background_at, background_card_name,
+    background_description, background_index,
 };
 pub use view_model::*;
 

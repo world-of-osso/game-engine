@@ -1,7 +1,7 @@
 //! Offline game mode drawer and survival creation states through the production
 //! projection, for tests/game_mode_select_capture.gd. No account or server.
 use game_engine_ui_model::char_create_component::{
-    CharCreateUiState, SurvivalBackground, SurvivalCreateUi,
+    CharCreateUiState, SurvivalCreateUi, background_at,
 };
 use game_engine_ui_model::game_mode_select::{
     GAME_MODE_STANDARD, GAME_MODE_SURVIVAL, GameModeEntry, GameModeLogo, GameModeSelectState,
@@ -146,9 +146,7 @@ impl RegistryUi {
             if !error.is_empty() {
                 return Err(error.to_string());
             }
-            let background = u8::try_from(background)
-                .ok()
-                .and_then(SurvivalBackground::from_index);
+            let background = u8::try_from(background).ok().and_then(background_at);
             self.set_state(CharCreateUiState {
                 survival: Some(SurvivalCreateUi { background }),
                 ..Default::default()

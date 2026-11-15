@@ -595,7 +595,7 @@ fn dracthyr_visage_form_offers_its_customization_options() {
 #[test]
 fn survival_creation_needs_a_background_and_sends_it_instead_of_a_class() {
     use game_engine_ui_model::char_create_component::{
-        CharCreateMode, SurvivalBackground, SurvivalCreateUi,
+        CharCreateMode, SurvivalBackground, SurvivalCreateUi, background_index,
     };
     let names = Err("no names");
     let mut creation = state(HUMAN, 0, WARRIOR);
@@ -617,7 +617,7 @@ fn survival_creation_needs_a_background_and_sends_it_instead_of_a_class() {
         "no background yet"
     );
 
-    let militia = CharCreateAction::SelectBackground(SurvivalBackground::Militia.index());
+    let militia = CharCreateAction::SelectBackground(background_index(SurvivalBackground::Militia));
     reduce(&mut creation, militia, db(), names, "", 1);
     assert_eq!(
         build_ui_state(&creation, db()).survival,

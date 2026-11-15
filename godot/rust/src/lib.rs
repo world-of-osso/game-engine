@@ -2651,13 +2651,7 @@ impl GameClient {
                 Ok(self.account.send_create_character(request)?)
             }
             CharCreateEffect::SendSurvivalCreate(request) => {
-                if let Some(state) = self.creation.as_mut() {
-                    state.error_text = Some(format!(
-                        "Cannot create {}: the server's SurvivalCreateCharacter message is not connected",
-                        request.name
-                    ));
-                }
-                Ok(())
+                Ok(self.account.send_survival_create_character(request)?)
             }
             CharCreateEffect::FocusNameInput => match self.create_ui.as_mut() {
                 Some(ui) if ui.bind().has_frame(CREATE_NAME_INPUT.0) => {
@@ -3275,9 +3269,11 @@ impl GameClient {
                 self.project_replication()?;
             }
             AccountEvent::RosterChanged => self.sync_character_select_state()?,
-            // Game mode select adapter (`account.session.game_modes`): the drawer takes the
-            // listed modes and the outcome of a switch; RosterChanged follows each list.
-            AccountEvent::GameModesChanged | AccountEvent::GameModeCharacters { .. } => {}
+            // RosterChanged follows each mode's character list with the replaced roster.
+            AccountEvent::GameModesChanged => self.mirror_session_game_modes()?,
+            AccountEvent::GameModeCharacters { mode_id, error } => {
+                self.receive_game_mode_characters(mode_id, error)?
+            }
             AccountEvent::CharacterCreated { success, error } => {
                 self.receive_creation_result(success, error)?
             }
@@ -4092,6 +4088,7 @@ impl GameClient {
             ui.bind_mut().set_state(state)?;
             let _span = profile::span(|| "attach.campsite_state".to_owned());
             ui.bind_mut().set_state(self.campsite.clone())?;
+            self.mirror_session_game_modes()?;
             self.game_modes.enter();
             ui.bind_mut().set_state(self.game_modes.clone())
         });

@@ -6,13 +6,13 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use shared::components::{CharacterAppearance, FormAppearance};
-use shared::protocol::CreateCharacter;
+use shared::protocol::{CreateCharacter, SurvivalCreateCharacter};
 
 use super::deps;
 use deps::CustomizationDb;
 use deps::char_create_component::{
-    CameraControl, CharCreateAction, CharCreateMode, CharCreateUiState, SurvivalBackground,
-    SurvivalCreateUi,
+    CameraControl, CharCreateAction, CharCreateMode, CharCreateUiState, SurvivalCreateUi,
+    background_at,
 };
 use deps::char_create_data::{CLASSES, first_available_class, race_can_be_class};
 
@@ -83,22 +83,14 @@ impl Default for CharCreateState {
     }
 }
 
-/// shared-protocol `SurvivalCreateCharacter`: a survival character has no class.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SurvivalCreate {
-    pub name: String,
-    pub race: u8,
-    pub appearance: CharacterAppearance,
-    pub background: SurvivalBackground,
-}
-
 /// Host work requested by a character-creation action.
 #[derive(Debug)]
 pub enum CharCreateEffect {
     ExitToCharSelect,
     SetNameText(String),
     SendCreate(CreateCharacter),
-    SendSurvivalCreate(SurvivalCreate),
+    /// A survival character: a background and no class.
+    SendSurvivalCreate(SurvivalCreateCharacter),
     FocusNameInput,
 }
 
@@ -141,7 +133,7 @@ pub fn reduce(
         CharCreateAction::NextMode => state.mode = CharCreateMode::Customize,
         CharCreateAction::SelectBackground(index) => {
             if let Some(survival) = state.survival.as_mut() {
-                survival.background = SurvivalBackground::from_index(index);
+                survival.background = background_at(index);
             }
         }
         CharCreateAction::Back => {
@@ -163,12 +155,14 @@ pub fn reduce(
         CharCreateAction::CreateConfirm => {
             effects.extend(create_request(state, name).map(|request| {
                 match state.survival.and_then(|survival| survival.background) {
-                    Some(background) => CharCreateEffect::SendSurvivalCreate(SurvivalCreate {
-                        name: request.name,
-                        race: request.race,
-                        appearance: request.appearance,
-                        background,
-                    }),
+                    Some(background) => {
+                        CharCreateEffect::SendSurvivalCreate(SurvivalCreateCharacter {
+                            name: request.name,
+                            race: request.race,
+                            appearance: request.appearance,
+                            background,
+                        })
+                    }
                     None => CharCreateEffect::SendCreate(request),
                 }
             }));

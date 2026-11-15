@@ -121,7 +121,7 @@ impl CharCreateAction {
             ["select_background", index] => index
                 .parse()
                 .ok()
-                .filter(|index| super::SurvivalBackground::from_index(*index).is_some())
+                .filter(|index| super::background_at(*index).is_some())
                 .map(Self::SelectBackground),
             _ => None,
         }

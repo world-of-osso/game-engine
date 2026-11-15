@@ -25,7 +25,7 @@ Character select lists characters by game mode (Retail `C_GameRules`: `GetCurren
 - `godot/session/src/lib.rs` — login/registration reset, reconnect into a non-standard mode, effects.
 - `godot/rust/src/account.rs` — message routing, `select_game_mode`, `send_survival_create_character`, effect sends.
 - `godot/network/src/lib.rs` — bridge subscriptions.
-- `godot/rust/src/lib.rs` — host arm for the game mode events (the drawer adapter).
+- `godot/rust/src/lib.rs` — host arm for the game mode events; `godot/rust/src/game_modes.rs` feeds them to the drawer ([game mode select](game-mode-select.md)).
 
 ## Tests asserting this spec
 
@@ -34,8 +34,6 @@ Character select lists characters by game mode (Retail `C_GameRules`: `GetCurren
 
 ## Known gaps (current cycle)
 
-- [ ] The drawer adapter arm in `godot/rust/src/lib.rs` is a placeholder until the character-select UI feeds `GameModeSelectState` from these events.
-- [ ] Survival character create (background picker) sends `SurvivalCreateCharacter` from the create screen.
 - [ ] The protocol revision is shared-protocol `survival/foundation` (`93089d5`); building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
 
 ## Out of scope

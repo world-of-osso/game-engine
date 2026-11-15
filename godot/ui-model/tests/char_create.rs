@@ -2,7 +2,8 @@ use game_engine_ui_model::CharacterCreateModel;
 use game_engine_ui_model::char_create_component::{
     BACK_BUTTON, BACKGROUND_TITLE, CREATE_BUTTON, CREATE_NAME_INPUT, CharCreateAction,
     CharCreateMode, CharCreateUiState, CustomizationCategoryUi, CustomizationChoiceUi,
-    CustomizationOptionUi, NEXT_BUTTON, SurvivalBackground, SurvivalCreateUi, background_card_name,
+    CustomizationOptionUi, NEXT_BUTTON, SurvivalBackground, SurvivalCreateUi, background_at,
+    background_card_name, background_index,
 };
 use ui_toolkit::frame::{Dimension, WidgetData};
 use ui_toolkit::layout_values::Val;
@@ -232,7 +233,9 @@ fn survival_creation_replaces_the_class_grid_with_labelled_background_cards() {
         );
         assert_eq!(
             action(&model, &card),
-            Some(CharCreateAction::SelectBackground(background.index()))
+            Some(CharCreateAction::SelectBackground(background_index(
+                background
+            )))
         );
         assert!(frame(&model, &format!("{card}Selected")).hidden);
     }
@@ -269,12 +272,10 @@ fn chosen_background_is_marked_and_unlocks_customize() {
 #[test]
 fn background_actions_round_trip_and_reject_unknown_indices() {
     for background in SurvivalBackground::ALL {
-        let action = CharCreateAction::SelectBackground(background.index());
+        let index = background_index(background);
+        let action = CharCreateAction::SelectBackground(index);
         assert_eq!(CharCreateAction::parse(&action.to_string()), Some(action));
-        assert_eq!(
-            SurvivalBackground::from_index(background.index()),
-            Some(background)
-        );
+        assert_eq!(background_at(index), Some(background));
     }
     assert_eq!(CharCreateAction::parse("select_background:6"), None);
 }

@@ -8,73 +8,44 @@ use crate::ui::widgets::font_string::{FontColor, GameFont, JustifyH};
 
 use super::{COLOR_GOLD, CharCreateAction, DynName};
 
-/// shared-protocol `SurvivalBackground` (survival/foundation 93089d5), in its order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SurvivalBackground {
-    Medic,
-    Mechanic,
-    Hunter,
-    Builder,
-    Farmer,
-    Militia,
+pub use shared::protocol::SurvivalBackground;
+
+/// PLACEHOLDER copy, unverified: written from the survival-mode concept's background
+/// list until design text exists. The UI shows the label.
+pub fn background_description(background: SurvivalBackground) -> &'static str {
+    match background {
+        SurvivalBackground::Medic => {
+            "Placeholder: starts with bandages; treats wounds, illness and infection faster."
+        }
+        SurvivalBackground::Mechanic => {
+            "Placeholder: repairs tools and generators; salvages more parts from scrap."
+        }
+        SurvivalBackground::Hunter => {
+            "Placeholder: tracks and hunts wildlife; steadier with bows and aimed shots."
+        }
+        SurvivalBackground::Builder => {
+            "Placeholder: raises and reinforces barricades and shelters with less material."
+        }
+        SurvivalBackground::Farmer => {
+            "Placeholder: grows crops and keeps food fresh longer; knows safe plants."
+        }
+        SurvivalBackground::Militia => {
+            "Placeholder: trained with melee weapons and shoving; starts with sturdier gear."
+        }
+    }
 }
 
-impl SurvivalBackground {
-    pub const ALL: [Self; 6] = [
-        Self::Medic,
-        Self::Mechanic,
-        Self::Hunter,
-        Self::Builder,
-        Self::Farmer,
-        Self::Militia,
-    ];
+/// Position of `background` in `SurvivalBackground::ALL`: its `SelectBackground` index.
+pub fn background_index(background: SurvivalBackground) -> u8 {
+    let position = SurvivalBackground::ALL
+        .iter()
+        .position(|listed| *listed == background)
+        .expect("every background is listed");
+    position as u8
+}
 
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Medic => "Medic",
-            Self::Mechanic => "Mechanic",
-            Self::Hunter => "Hunter",
-            Self::Builder => "Builder",
-            Self::Farmer => "Farmer",
-            Self::Militia => "Militia",
-        }
-    }
-
-    /// PLACEHOLDER copy, unverified: written from the survival-mode concept's
-    /// background list until design text exists. The UI shows the label.
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::Medic => {
-                "Placeholder: starts with bandages; treats wounds, illness and infection faster."
-            }
-            Self::Mechanic => {
-                "Placeholder: repairs tools and generators; salvages more parts from scrap."
-            }
-            Self::Hunter => {
-                "Placeholder: tracks and hunts wildlife; steadier with bows and aimed shots."
-            }
-            Self::Builder => {
-                "Placeholder: raises and reinforces barricades and shelters with less material."
-            }
-            Self::Farmer => {
-                "Placeholder: grows crops and keeps food fresh longer; knows safe plants."
-            }
-            Self::Militia => {
-                "Placeholder: trained with melee weapons and shoving; starts with sturdier gear."
-            }
-        }
-    }
-
-    pub fn index(self) -> u8 {
-        Self::ALL
-            .iter()
-            .position(|background| *background == self)
-            .expect("every background is listed") as u8
-    }
-
-    pub fn from_index(index: u8) -> Option<Self> {
-        Self::ALL.get(usize::from(index)).copied()
-    }
+pub fn background_at(index: u8) -> Option<SurvivalBackground> {
+    SurvivalBackground::ALL.get(usize::from(index)).copied()
 }
 
 /// Survival creation step: `None` until the player picks a background.
@@ -102,7 +73,7 @@ fn card(background: SurvivalBackground, selected: bool, position: [f32; 2]) -> E
     rsx! {
         r#frame {
             name: DynName(name.clone()), width: {CARD_SIZE[0]}, height: {CARD_SIZE[1]},
-            onclick: CharCreateAction::SelectBackground(background.index()),
+            onclick: CharCreateAction::SelectBackground(background_index(background)),
             pos_type: "absolute", left: {position[0]}, top: {position[1]},
             texture {
                 name: DynName(format!("{name}Backdrop")), width: 310.0, height: 89.0,
@@ -124,7 +95,7 @@ fn card(background: SurvivalBackground, selected: bool, position: [f32; 2]) -> E
             }
             fontstring {
                 name: DynName(format!("{name}Description")), width: 280.0, height: 44.0,
-                text: background.description(), font: GameFont::FrizQuadrata, font_size: 12.0,
+                text: background_description(background), font: GameFont::FrizQuadrata, font_size: 12.0,
                 font_color: COLOR_DESCRIPTION, justify_h: JustifyH::Left,
                 pos_type: "absolute", left: 40.0, top: 40.0,
             }

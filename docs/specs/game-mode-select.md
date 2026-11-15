@@ -31,7 +31,8 @@ GDExtension routes actions. The session and network side is
 
 ### Selection and roster
 
-- [x] Clicking an enabled mode other than the current one asks the server for it and marks it selected until the answer. Clicks on the current, a disabled or an unknown mode, or while a switch is in flight, do nothing.
+- [x] Clicking an enabled mode other than the current one asks the server for it (`Account::select_game_mode`) and marks it selected until the answer. Clicks on the current, a disabled or an unknown mode, or while a switch is in flight, do nothing; a request the session declines leaves the current mode selected and one that cannot be sent shows its error.
+- [x] The drawer lists the session's hosted modes (`GameModeList`) in their order, mapping each record's logo FileDataID, logo asset, promo key and enabled state; before the list arrives it knows only Standard.
 - [x] The roster becomes the character list the server sends for the asked-for mode; the mode becomes current and the drawer closes. A list for the current mode refreshes the roster; a list for any other mode is ignored.
 - [x] A refused switch keeps the current mode and roster, reselects its button and shows the server's error under the drawer until the next request.
 
@@ -39,7 +40,7 @@ GDExtension routes actions. The session and network side is
 
 - [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Every description is labelled "Placeholder:" until design text exists.
 - [x] Customize stays disabled until a background is chosen; the chosen card is marked.
-- [x] Creating a survival character sends its name, race, appearance and background and no class. Standard creation is unchanged.
+- [x] Creating a survival character sends `SurvivalCreateCharacter` with its name, race, appearance and background and no class. Standard creation is unchanged.
 
 ## How it works
 
@@ -53,7 +54,7 @@ GDExtension routes actions. The session and network side is
 - `godot/ui-model/src/ui/screens/char_select_top_nav_component.rs` — MODE button label, arrows, tutorial badge and the drawer anchor.
 - `godot/ui-model/src/ui/screens/char_select_component.rs` — `GameModeToggle`/`SelectGameMode` actions; mounts the drawer.
 - `godot/ui-model/src/ui/screens/char_create_component/survival_backgrounds.rs` — survival backgrounds and their picker.
-- `godot/rust/src/game_modes.rs` — drawer actions, Escape and outside-press closing, the server request.
+- `godot/rust/src/game_modes.rs` — drawer actions, Escape and outside-press closing, the session's modes and switch results into the drawer.
 - `godot/rust/src/ui/projection.rs` — promo pulse alpha on the projected nodes.
 - `godot/rust/src/tooltips.rs` — character-select GlueTooltip.
 - `godot/rust/src/scenes/char_create/logic.rs` — survival background step and survival create request.
@@ -66,6 +67,7 @@ GDExtension routes actions. The session and network side is
 - `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`)
 - `godot/ui-model/tests/char_create.rs` (survival background cases)
 - `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`)
+- `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
 - `godot/tests/game_mode_select_capture.gd` — live layout, hover, tooltip and pulse states with crops
 
 ## Known gaps (current cycle)
