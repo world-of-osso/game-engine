@@ -8,7 +8,7 @@ use std::path::Path;
 
 use shared::components::CreatureClassification;
 use shared::faction_reaction::Reaction;
-use shared::protocol::{CreatureTooltip, TooltipItem};
+use shared::protocol::{CreatureTooltip, SurvivalBackground, TooltipItem};
 use shared::transmog::AppearanceCollection;
 
 use super::spell::trim_number;
@@ -182,9 +182,14 @@ pub struct PlayerTooltipInput<'a> {
     pub class: &'a str,
     /// `ChrClasses` id of `class`.
     pub class_id: u8,
+    /// A survivor's replicated background (`SurvivorBackground`); survivors have no level
+    /// or class (game-server `docs/specs/survival-mode.md` user decisions, section 1).
+    pub background: Option<SurvivalBackground>,
 }
 
-/// Name, "<Guild>", "Level %d %s %s (Player)".
+/// Name, "<Guild>", "Level %d %s %s (Player)". A survivor's line keeps the template with
+/// its background in place of the level and class: "<race> <background> (Player)", the
+/// roster card's text with Retail's unit type.
 pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
     let mut lines = Vec::new();
     if let Some(guild) = input.guild {
@@ -193,19 +198,31 @@ pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
             TOOLTIP_WHITE,
         ));
     }
-    let level = input
-        .level
-        .map_or_else(|| "??".to_owned(), |level| level.to_string());
+    let identity = match input.background {
+        Some(background) => format!("{} {}", input.race, background.name()),
+        None => {
+            let level = input
+                .level
+                .map_or_else(|| "??".to_owned(), |level| level.to_string());
+            format!("Level {level} {} {}", input.race, input.class)
+        }
+    };
     lines.push(TooltipLineState::colored(
-        format!("Level {level} {} {} (Player)", input.race, input.class),
+        format!("{identity} (Player)"),
         TOOLTIP_WHITE,
     ));
+    // FlareUI `GetUnitBorderColor`: the class colour, else the reaction (Tooltips.lua:
+    // 108-127); a survivor has no class.
+    let border = match input.background {
+        Some(_) => TooltipBorder::Reaction(input.reaction),
+        None => TooltipBorder::Class(input.class_id),
+    };
     GameTooltip::new(
         TooltipPresentation {
             title: input.name.to_owned(),
             title_color: player_name_color(input.reaction),
             lines,
-            border: TooltipBorder::Class(input.class_id),
+            border,
             ..TooltipPresentation::hidden()
         },
         None,
@@ -610,6 +627,7 @@ mod tests {
             race: "Human",
             class: "Mage",
             class_id: 8,
+            background: None,
         };
         let tooltip = player_tooltip(&input);
         assert_eq!(tooltip.content.title_color, TOOLTIP_WHITE);
@@ -620,6 +638,30 @@ mod tests {
                 (None, "<Osso>", ""),
                 (None, "Level 12 Human Mage (Player)", "")
             ]
+        );
+    }
+
+    /// Waveholt, the Wave 1 live survivor: a Human Builder stored as a level 1 Warrior.
+    #[test]
+    fn survivors_show_race_and_background_without_level_or_class() {
+        super::super::set_test_data_root();
+        let input = PlayerTooltipInput {
+            name: "Waveholt",
+            reaction: Reaction::Friendly,
+            guild: None,
+            level: Some(1),
+            race: "Human",
+            class: "Warrior",
+            class_id: 1,
+            background: Some(SurvivalBackground::Builder),
+        };
+        let tooltip = player_tooltip(&input);
+        assert_eq!(tooltip.content.title, "Waveholt");
+        assert_eq!(rows(&tooltip), [(None, "Human Builder (Player)", "")]);
+        // No Warrior border: the reaction's, as for a player without a class colour.
+        assert_eq!(
+            tooltip.content.border,
+            TooltipBorder::Reaction(Reaction::Friendly)
         );
     }
 

@@ -34,11 +34,11 @@ const DEBUFF_BUTTON: &str = "DebuffButton";
 
 /// Horizontal aura button 30×40 (BuffFrame.lua:139-140), icon 30×30 at its top
 /// (BuffFrameTemplates.xml:5-11).
-const AURA_W: f32 = 30.0;
-const AURA_H: f32 = 40.0;
-const ICON_SIZE: f32 = 30.0;
+pub const AURA_W: f32 = 30.0;
+pub const AURA_H: f32 = 40.0;
+pub const ICON_SIZE: f32 = 30.0;
 /// Edit-mode `IconPadding` 5 (EditModePresetLayouts.lua:423,440) between grid cells.
-const ICON_PADDING: f32 = 5.0;
+pub const ICON_PADDING: f32 = 5.0;
 /// The 15-wide CollapseAndExpandButton sits at BuffFrame's TOPRIGHT and the aura container
 /// hangs off its TOPLEFT (BuffFrame.xml:14-17, BuffFrame.lua:531-534), hidden or not.
 const COLLAPSE_BUTTON_W: f32 = 15.0;
@@ -344,28 +344,12 @@ fn aura_icon(name: &str, fdid: u32) -> Element {
 }
 
 fn aura_button(name: String, (right, top): (f32, f32), icon: &BuffIconState) -> Element {
-    let count = if icon.stacks > 1 {
-        icon.stacks.to_string()
-    } else {
-        String::new()
-    };
-    let duration_color = if icon.timer_warning {
-        DURATION_WARNING_COLOR
-    } else {
-        DURATION_COLOR
-    };
-    let border: Element = icon
-        .dispel
-        .map(|dispel| debuff_border(&name, dispel))
-        .unwrap_or_default();
-    let icon_texture: Element = resolved_icon(icon)
-        .map(|fdid| aura_icon(&name, fdid))
-        .unwrap_or_default();
     let cancel_action = if icon.dispel.is_none() {
         name.clone()
     } else {
         String::new()
     };
+    let contents = aura_button_contents(&name, icon);
     rsx! {
         r#frame {
             name: {DynName(name.clone())},
@@ -378,56 +362,91 @@ fn aura_button(name: String, (right, top): (f32, f32), icon: &BuffIconState) -> 
             pos_type: "absolute",
             right: right,
             top: top,
-            {icon_texture}
-            {border}
-            // `Symbol` TOPLEFT 2,-2 (BuffFrameTemplates.xml:32-36).
-            fontstring {
-                name: {DynName(format!("{name}Symbol"))},
-                width: {ICON_SIZE - 2.0},
-                height: 12.0,
-                text: {icon.symbol},
-                font: "FrizQuadrata",
-                font_size: SYMBOL_FONT_SIZE,
-                font_color: WHITE,
-                outline: "OUTLINE",
-                justify_h: "LEFT",
-                pos_type: "absolute",
-                left: 2.0,
-                top: 2.0,
-            }
-            // `Count` BOTTOMRIGHT of the icon at -2,2 (BuffFrameTemplates.xml:37-41).
-            fontstring {
-                name: {DynName(format!("{name}Count"))},
-                width: {ICON_SIZE - 2.0},
-                height: 14.0,
-                text: {count.as_str()},
-                font: "ArialNarrow",
-                font_size: COUNT_FONT_SIZE,
-                font_color: WHITE,
-                outline: "OUTLINE",
-                justify_h: "RIGHT",
-                pos_type: "absolute",
-                right: 2.0,
-                top: {ICON_SIZE - 2.0 - 14.0},
-            }
-            // `Duration` TOP on the icon's BOTTOM (BuffFrameTemplates.xml:13-17).
-            fontstring {
-                name: {DynName(format!("{name}Duration"))},
-                width: {AURA_W + ICON_PADDING * 2.0},
-                height: {AURA_H - ICON_SIZE},
-                text: {icon.timer_text.as_str()},
-                font: "FrizQuadrata",
-                font_size: DURATION_FONT_SIZE,
-                font_color: duration_color,
-                shadow_color: TEXT_SHADOW,
-                shadow_offset: "1,-1",
-                justify_h: "CENTER",
-                pos_type: "absolute",
-                left: {-ICON_PADDING},
-                top: ICON_SIZE,
-            }
+            {contents}
         }
     }
+}
+
+/// The insides of a 30×40 `AuraButtonTemplate` button named `name` (BuffFrameTemplates.xml):
+/// icon, debuff border, dispel symbol, stack count and duration. Other aura-style rows
+/// (survival conditions) wrap them in their own button.
+pub fn aura_button_contents(name: &str, icon: &BuffIconState) -> Element {
+    let stacks = if icon.stacks > 1 {
+        icon.stacks.to_string()
+    } else {
+        String::new()
+    };
+    let duration_color = if icon.timer_warning {
+        DURATION_WARNING_COLOR
+    } else {
+        DURATION_COLOR
+    };
+    let border: Element = icon
+        .dispel
+        .map(|dispel| debuff_border(name, dispel))
+        .unwrap_or_default();
+    let icon_texture: Element = resolved_icon(icon)
+        .map(|fdid| aura_icon(name, fdid))
+        .unwrap_or_default();
+    // `Symbol` TOPLEFT 2,-2 (BuffFrameTemplates.xml:32-36).
+    let symbol = rsx! {
+        fontstring {
+            name: {DynName(format!("{name}Symbol"))},
+            width: {ICON_SIZE - 2.0},
+            height: 12.0,
+            text: {icon.symbol},
+            font: "FrizQuadrata",
+            font_size: SYMBOL_FONT_SIZE,
+            font_color: WHITE,
+            outline: "OUTLINE",
+            justify_h: "LEFT",
+            pos_type: "absolute",
+            left: 2.0,
+            top: 2.0,
+        }
+    };
+    // `Count` BOTTOMRIGHT of the icon at -2,2 (BuffFrameTemplates.xml:37-41).
+    let count = rsx! {
+        fontstring {
+            name: {DynName(format!("{name}Count"))},
+            width: {ICON_SIZE - 2.0},
+            height: 14.0,
+            text: {stacks.as_str()},
+            font: "ArialNarrow",
+            font_size: COUNT_FONT_SIZE,
+            font_color: WHITE,
+            outline: "OUTLINE",
+            justify_h: "RIGHT",
+            pos_type: "absolute",
+            right: 2.0,
+            top: {ICON_SIZE - 2.0 - 14.0},
+        }
+    };
+    // `Duration` TOP on the icon's BOTTOM (BuffFrameTemplates.xml:13-17).
+    let duration = rsx! {
+        fontstring {
+            name: {DynName(format!("{name}Duration"))},
+            width: {AURA_W + ICON_PADDING * 2.0},
+            height: {AURA_H - ICON_SIZE},
+            text: {icon.timer_text.as_str()},
+            font: "FrizQuadrata",
+            font_size: DURATION_FONT_SIZE,
+            font_color: duration_color,
+            shadow_color: TEXT_SHADOW,
+            shadow_offset: "1,-1",
+            justify_h: "CENTER",
+            pos_type: "absolute",
+            left: {-ICON_PADDING},
+            top: ICON_SIZE,
+        }
+    };
+    icon_texture
+        .into_iter()
+        .chain(border)
+        .chain(symbol)
+        .chain(count)
+        .chain(duration)
+        .collect()
 }
 
 fn debuff_border(button: &str, dispel: DebuffType) -> Element {

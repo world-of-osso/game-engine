@@ -259,6 +259,23 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalClock>()
             .receive::<protocol::SurvivalLightStatus>()
             .receive::<protocol::SurvivalFootprints>()
+            // Survival injuries and infections, a Medic's triage, corpse stashes.
+            .receive::<protocol::SurvivalHealth>()
+            .receive::<protocol::SurvivalTriage>()
+            .receive::<protocol::SurvivalCorpseStashes>()
+            // Survival horde warnings: the radio report, moans within earshot, its end.
+            .receive::<protocol::HordeWarning>()
+            .receive::<protocol::HordeNearby>()
+            .receive::<protocol::HordeEnded>()
+            // Survival searches and crafts, container contents, recipes and stations.
+            .receive::<protocol::SurvivalActionProgress>()
+            .receive::<protocol::SurvivalContainerContents>()
+            .receive::<protocol::SurvivalContainerSlotRemoved>()
+            .receive::<protocol::SurvivalContainerClosed>()
+            .receive::<protocol::SurvivalContainerFailed>()
+            .receive::<protocol::SurvivalRecipeList>()
+            .receive::<protocol::SurvivalStationsNearby>()
+            .receive::<protocol::SurvivalCraftResult>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

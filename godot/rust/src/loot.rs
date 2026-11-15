@@ -36,6 +36,10 @@ pub(crate) struct Loot {
     history_requested: bool,
     anchor_corpse: Option<u64>,
     anchor: [f32; 2],
+    /// The open window is a searched survival container's, not a corpse's.
+    container: Option<u64>,
+    /// Container slots this client asked to take; only those report "You receive loot".
+    taking: HashSet<(u64, u8)>,
 }
 
 impl Loot {
@@ -101,8 +105,72 @@ impl GameClient {
                     );
                 }
             }
+            LootMessage::ContainerOpened(contents) => self.open_survival_container(contents)?,
+            LootMessage::ContainerRemoved(removed) => {
+                self.remove_container_slot(removed.object, removed.slot);
+            }
+            LootMessage::ContainerClosed(closed) => self.close_survival_container(closed.object),
+            LootMessage::ContainerFailed(failed) => {
+                self.loot
+                    .taking
+                    .retain(|(object, _)| *object != failed.object);
+                self.add_world_error(failed.error.message())?;
+            }
         }
         Ok(())
+    }
+
+    /// A completed search opens the container's shared contents in the LootFrame; auto
+    /// loot takes them all (`LOOT_OPENED isAutoLoot`).
+    fn open_survival_container(
+        &mut self,
+        contents: shared::protocol::SurvivalContainerContents,
+    ) -> Result<(), String> {
+        let shift = self.physical_input.gameplay_state(true).shift_held();
+        let auto = auto_loot(self.client_options.hud.auto_loot, shift);
+        self.loot.container = Some(contents.object);
+        if auto {
+            for slot in &contents.slots {
+                self.take_container_slot(contents.object, slot.slot)
+                    .map_err(|error| error.to_string())?;
+            }
+        }
+        self.loot.state.open(shared::protocol::LootResponse {
+            corpse: contents.object,
+            auto,
+            slots: contents.slots,
+        });
+        Ok(())
+    }
+
+    /// A slot anyone took leaves the window; only this client's own takes print
+    /// `You receive loot:`.
+    fn remove_container_slot(&mut self, object: u64, slot: u8) {
+        let content = self.loot.state.remove(object, slot);
+        let own = self.loot.taking.remove(&(object, slot));
+        if let Some(content) = content.filter(|_| own) {
+            game_engine_ui_model::chat_frame::add_system_line(
+                &mut self.chat.model.log,
+                &loot_chat_text(&content),
+            );
+        }
+    }
+
+    fn close_survival_container(&mut self, object: u64) {
+        self.loot.state.close(object);
+        if self.loot.container == Some(object) {
+            self.loot.container = None;
+        }
+        self.loot.taking.retain(|(taken, _)| *taken != object);
+    }
+
+    fn take_container_slot(
+        &mut self,
+        object: u64,
+        slot: u8,
+    ) -> Result<(), crate::frame_error::SessionError> {
+        self.loot.taking.insert((object, slot));
+        self.account.send_survival_container_take(object, slot)
     }
 
     /// True means this is a lootable NPC corpse, including an out-of-range one.
@@ -227,10 +295,20 @@ impl GameClient {
         Ok(())
     }
 
-    fn send_loot_frame_action(&self, action: &str) -> Result<(), FrameError> {
+    fn send_loot_frame_action(&mut self, action: &str) -> Result<(), FrameError> {
         let Some(corpse) = self.loot.state.corpse else {
             return Ok(());
         };
+        if self.loot.container == Some(corpse) {
+            match request_for_action(action) {
+                Some(LootFrameAction::Release) => {
+                    self.account.send_survival_container_release(corpse)?
+                }
+                Some(LootFrameAction::Take { slot }) => self.take_container_slot(corpse, slot)?,
+                None => {}
+            }
+            return Ok(());
+        }
         match request_for_action(action) {
             Some(LootFrameAction::Release) => self.account.send_loot_release(corpse)?,
             Some(LootFrameAction::Take { slot }) => self.account.send_loot_slot(corpse, slot)?,

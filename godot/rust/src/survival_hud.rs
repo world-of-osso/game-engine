@@ -6,7 +6,8 @@
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_data::InventoryState;
 use game_engine_ui_model::survival_needs_hud::{ScreenEdge, SurvivalNeedsHud, SurvivalPartyRings};
-use game_engine_ui_survival::needs_hud_component::WATERSKIN_ACTION;
+use game_engine_ui_model::talking_head::DockedFrame;
+use game_engine_ui_survival::needs_hud_component::{SURVIVAL_NEEDS_FRAME, WATERSKIN_ACTION};
 use godot::classes::{ColorRect, Shader};
 use godot::prelude::*;
 use shared::protocol::{ItemLocation, SurvivalPartyNeeds, SurvivalStatus, UseItem};
@@ -148,6 +149,21 @@ impl crate::GameClient {
             self.survival_hud.dirty = true;
         }
         Ok(())
+    }
+
+    /// The needs HUD while it shows, for the bottom frames that dock above the action bars
+    /// beside it (the talking head).
+    pub(crate) fn survival_needs_dock(&self) -> Option<DockedFrame> {
+        let ui = self.survival_hud.ui.as_ref()?;
+        let [left, right, bottom, top] = ui
+            .bind()
+            .shown_frame_from_bottom_centre(SURVIVAL_NEEDS_FRAME)?;
+        Some(DockedFrame {
+            left,
+            right,
+            bottom,
+            top,
+        })
     }
 
     pub(crate) fn receive_survival_party_needs(&mut self, needs: SurvivalPartyNeeds) {

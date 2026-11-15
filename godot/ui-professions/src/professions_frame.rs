@@ -89,6 +89,12 @@ pub struct ProfessionView {
     pub recipe_cooldown_secs: Option<u32>,
     pub craftable: u32,
     pub status: String,
+    /// `PROFESSIONS_REQUIRED_TOOLS` text of the selected recipe's requirements (its
+    /// station and tools, unmet ones red); empty hides `RequiredTools`.
+    pub required_tools: String,
+    /// A profession without specializations or crafting orders shows only its Recipes
+    /// tab (`ProfessionsFrameMixin:UpdateTabs`): survival crafting.
+    pub recipes_only: bool,
 }
 
 /// QualityDialog.lua Setup desaturates unowned tiers and disables their numeric input.
@@ -151,7 +157,7 @@ pub fn professions_screen(ctx: &SharedContext) -> Element {
         ProfessionPage::Orders => children.extend(orders::crafter_page(ctx, view)),
         ProfessionPage::Specializations => {}
     }
-    children.extend(page_tabs(view.page));
+    children.extend(page_tabs(view.page, view.recipes_only));
     children.extend(quality::dialog(view));
     children.extend(favorites::favorite_menu(view));
     game_engine_ui_model::panel_lifecycle::bind_close(
@@ -212,8 +218,9 @@ fn skill_bar(view: &ProfessionView) -> Element {
     out
 }
 
-fn page_tabs(page: ProfessionPage) -> Element {
+fn page_tabs(page: ProfessionPage, recipes_only: bool) -> Element {
     let mut out = Vec::new();
+    let tabs = if recipes_only { 1 } else { 3 };
     for (key, caption, selected, left, width, action) in [
         (
             "Recipes",
@@ -239,7 +246,10 @@ fn page_tabs(page: ProfessionPage) -> Element {
             148.0,
             "profession:tab:orders",
         ),
-    ] {
+    ]
+    .into_iter()
+    .take(tabs)
+    {
         use ui_toolkit::tab_art::{TabArtSpec, TabLayout, tab_art};
         let mut children = tab_art(
             &format!("Professions{key}Tab"),

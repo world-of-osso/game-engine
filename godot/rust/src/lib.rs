@@ -134,8 +134,10 @@ mod spell_sounds;
 mod spells;
 mod startup;
 mod survival_environment;
+mod survival_health_hud;
 mod survival_hud;
 mod swim;
+mod talking_head;
 mod targeting;
 mod terrain;
 mod thread_clock;
@@ -314,8 +316,12 @@ pub struct GameClient {
     mirror_timer_ui: Option<Gd<ui::RegistryUi>>,
     /// Survival needs HUD and screen edge (`SurvivalStatus`).
     survival_hud: survival_hud::SurvivalHud,
+    /// Survival conditions row, triage and corpse stashes (`SurvivalHealth`).
+    survival_health: survival_health_hud::SurvivalHealthHud,
     chat: chat::Chat,
     encounter: encounter::EncounterHud,
+    /// The TalkingHead frame and its speaker (survival horde radio reports).
+    talking_head: talking_head::TalkingHeadHud,
     game_menu_ui: Option<Gd<ui::RegistryUi>>,
     world_map: world_map::WorldMap,
     flight_map: flight_map::FlightMap,
@@ -522,8 +528,10 @@ impl INode3D for GameClient {
             errors_ui: None,
             mirror_timer_ui: None,
             survival_hud: Default::default(),
+            survival_health: Default::default(),
             chat: Default::default(),
             encounter: Default::default(),
+            talking_head: Default::default(),
             game_menu_ui: None,
             world_map: world_map::WorldMap::default(),
             flight_map: flight_map::FlightMap::default(),
@@ -828,6 +836,10 @@ impl INode3D for GameClient {
             }
             // The slow-purchase popup owns Escape without closing vendor or hidden panels.
             if self.dismiss_trading_slow_purchase() {
+                self.mark_viewport_input_handled();
+                return;
+            }
+            if self.stop_survival_action() {
                 self.mark_viewport_input_handled();
                 return;
             }
@@ -2301,6 +2313,8 @@ impl GameClient {
             &mut self.errors_ui,
             &mut self.mirror_timer_ui,
             &mut self.survival_hud.ui,
+            &mut self.survival_health.ui,
+            &mut self.talking_head.ui,
             &mut self.chat.ui,
             &mut self.game_menu_ui,
             &mut self.launcher.ui,
@@ -2991,6 +3005,7 @@ impl GameClient {
             ("Toy Box", |c, d| c.update_toybox(d)),
             ("Housing", |c, _| c.update_housing()),
             ("Encounter", |c, d| c.update_encounter(d)),
+            ("Talking head", |c, d| c.update_talking_head(d)),
             ("World map", |c, _| c.update_world_map()),
             ("Minimap", |c, _| c.update_minimap()),
             ("Calendar", |c, _| c.update_calendar()),
@@ -3048,6 +3063,9 @@ impl GameClient {
             ("World errors", |c, d| Ok(c.update_world_errors(d)?)),
             ("Mirror timers", |c, d| Ok(c.update_mirror_timers(d)?)),
             ("Survival HUD", |c, _| Ok(c.update_survival_hud()?)),
+            ("Survival conditions", |c, _| {
+                Ok(c.update_survival_conditions()?)
+            }),
             ("Delete confirmation", |c, d| {
                 Ok(c.tick_delete_confirmation(d)?)
             }),
@@ -3315,6 +3333,11 @@ impl GameClient {
             AccountEvent::MirrorTimer(message) => self.receive_mirror_timer(message)?,
             AccountEvent::SurvivalStatus(status) => self.receive_survival_status(*status)?,
             AccountEvent::SurvivalPartyNeeds(needs) => self.receive_survival_party_needs(needs),
+            AccountEvent::SurvivalHealth(health) => self.receive_survival_health(*health),
+            AccountEvent::SurvivalTriage(triage) => self.receive_survival_triage(*triage),
+            AccountEvent::SurvivalCorpseStashes(stashes) => {
+                self.receive_survival_corpse_stashes(stashes)
+            }
             AccountEvent::TaxiMap(map) => self.open_flight_map(map)?,
             AccountEvent::Npc(message) => {
                 if let account::NpcMessage::Closed(npc) = &message {
@@ -3341,6 +3364,9 @@ impl GameClient {
             AccountEvent::CreatureTextSound(sound) => {
                 self.play_creature_text_sound(sound.sound_kit)?
             }
+            AccountEvent::HordeWarning(warning) => self.receive_horde_warning(&warning),
+            AccountEvent::HordeNearby(nearby) => self.receive_horde_nearby(&nearby)?,
+            AccountEvent::HordeEnded(ended) => self.receive_horde_ended(ended),
             AccountEvent::Encounter(message) => self.receive_encounter(message),
             AccountEvent::XpGain(gain) => self.chat.model.receive_xp_gain(
                 &gain,

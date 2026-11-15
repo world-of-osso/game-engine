@@ -50,7 +50,8 @@ pub(super) fn recipe_list(ctx: &SharedContext, view: &ProfessionView) -> Element
 fn tree_rows(view: &ProfessionView) -> (Element, f32) {
     let mut content = Vec::new();
     let mut y = 0.0;
-    if !view.book.recipes.is_empty() {
+    // A book without recrafting (Recipes tab only) lists no Recrafting entry.
+    if !view.book.recipes.is_empty() && !view.recipes_only {
         let children = text(
             "ProfessionsRecraftRecipeText",
             "Recrafting",

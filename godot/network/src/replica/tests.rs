@@ -623,6 +623,22 @@ fn unit_vignette_reaches_the_replica_and_leaves_it() {
     });
 }
 
+/// A survivor's player entity carries its background (game-server survival spec section 1),
+/// which reaches the native replica so tooltips and unit frames read it.
+#[test]
+fn survivor_background_reaches_the_replica() {
+    use shared::protocol::{SurvivalBackground, SurvivorBackground};
+    let mut session = Session::start(9106);
+    let survivor = session.spawn((
+        position(7.0),
+        SurvivorBackground(SurvivalBackground::Builder),
+    ));
+    session.until("survivor spawn", survivor, |unit| {
+        unit.and_then(|unit| unit.get::<SurvivorBackground>().copied())
+            == Some(SurvivorBackground(SurvivalBackground::Builder))
+    });
+}
+
 /// A hunter's wolf (creature_template 299) carries its owner's server entity bits in
 /// `UnitSummonedBy` (UF `SummonedBy`) until it is dismissed.
 #[test]

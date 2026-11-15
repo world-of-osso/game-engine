@@ -1,3 +1,7 @@
+## Forever player cast fill hidden after the idle bar — 2026-11-15
+
+VERIFIED, LIVE + TEST: in Forever, a player cast that starts after the idle cast bar was built showed no fill. A track frame created after the fill has the higher frame ID and draws over it in the shared render layer. The track is now the holder's own colour. See [[player-cast-feedback#forever-fill-hidden-after-the-idle-bar-2026-11-15]].
+
 ## Consecration receiver UV contract (AT-DRAW-7) — 2026-11-14
 
 VERIFIED, TEST: `projected_ground_mask_pixels.gd` checks AT-DRAW-7 against the real Consecration batch 0 and its blend-7 variant. Every check passes, and no rendering change was needed:
@@ -382,3 +386,7 @@ Created [[survival-environment]]: client clock, darkness, weather and light sour
 ## 2026-11-15 — survival snow: client-faithful footprints and snow cover
 
 Updated [[survival-environment]]: footprints follow the client's Footprint pipeline (GxBlend Alpha, VERIFIED from the Forever and Retail images), left/right steps, mirrored and slope-fitted; snow cover on terrain, WMO exteriors and world M2s through the `survival_snow_cover` global.
+
+## 2026-11-15 — survival hordes client (WP8)
+
+Created [[survival-hordes]]: horde warnings through the TalkingHead port, moans and end lines; spec docs/specs/survival-hordes-client.md; index updated.

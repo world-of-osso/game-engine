@@ -17,7 +17,7 @@ use std::time::Duration;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::aura_display_data::DebuffType;
 use game_engine_ui_model::compact_unit_frame_component::{
-    CompactDebuffView, CompactUnitView, UnitStatus,
+    CompactDebuffView, CompactUnitView, FRIENDLY_HEALTH_RGB, UnitStatus,
 };
 use game_engine_ui_model::damage_meter_data::class_color;
 use game_engine_ui_model::group_frames_component::{GroupFramesState, RAID_GROUPS};
@@ -97,6 +97,9 @@ impl GroupFramesHud {
 pub(crate) struct GroupViewer<'a> {
     pub local_name: Option<&'a str>,
     pub target_name: Option<&'a str>,
+    /// The viewer is a survivor. A survival group holds only survivors of one world
+    /// (game-server `docs/specs/survival-mode.md` section 3), and survivors have no class.
+    pub survivors: bool,
 }
 
 /// Party mode lists the player first, then the others in roster order (`CRFSort_Group`);
@@ -147,7 +150,7 @@ fn portrait_party_state(
         .members
         .iter()
         .filter(|member| Some(member.name.as_str()) != viewer.local_name)
-        .map(|member| portrait_member_view(group, member))
+        .map(|member| portrait_member_view(group, viewer, member))
         .collect();
     PortraitPartyFrameState {
         members,
@@ -157,14 +160,21 @@ fn portrait_party_state(
 
 fn portrait_member_view(
     group: &GroupState,
+    viewer: &GroupViewer,
     member: &GroupMemberSnapshot,
 ) -> game_engine_ui_model::portrait_party_frame_component::PortraitPartyMemberView {
     use game_engine_ui_model::portrait_party_frame_component::PortraitPartyMemberView;
     let live = group.live.get(&member.name).filter(|_| member.online);
     let power = live.and_then(|state| state.power.as_ref());
+    let named = PortraitPartyMemberView::named(&member.name);
     PortraitPartyMemberView {
         name: member.name.clone(),
-        class_rgb: class_color(member.class),
+        // A survivor's name keeps the frame's default colour: it has no class colour.
+        class_rgb: if viewer.survivors {
+            named.class_rgb
+        } else {
+            class_color(member.class)
+        },
         health_fraction: live.map_or(0.0, |state| {
             fraction(i64::from(state.health), i64::from(state.max_health))
         }),
@@ -176,7 +186,7 @@ fn portrait_member_view(
         role: member.role,
         offline: !member.online,
         dead: live.is_some_and(|state| matches!(state.death, DeathState::Dead | DeathState::Ghost)),
-        ..PortraitPartyMemberView::named(&member.name)
+        ..named
     }
 }
 
@@ -196,7 +206,11 @@ fn member_view(
     };
     CompactUnitView {
         name: member.name.clone(),
-        class_rgb: class_color(member.class),
+        class_rgb: if viewer.survivors {
+            FRIENDLY_HEALTH_RGB
+        } else {
+            class_color(member.class)
+        },
         health_fraction: live.map(|l| fraction(i64::from(l.health), i64::from(l.max_health))),
         power: live.and_then(|l| l.power.as_ref()).map(|power| {
             (
@@ -376,6 +390,7 @@ impl GameClient {
         }
         self.poll_group_frame_actions()?;
         self.sync_death_popups();
+        self.sync_stash_popup();
         self.update_summon_popup(Duration::from_secs_f32(delta.max(0.0)));
         self.auction
             .session
@@ -392,6 +407,7 @@ impl GameClient {
         self.dispatch_housing_popup_results(&results)?;
         self.dispatch_mail_popup_results(&results)?;
         self.dispatch_death_popup_results(&results)?;
+        self.dispatch_stash_popup_results(&results)?;
         self.dispatch_summon_popup_results(&results)?;
         self.hide_stale_bag_destroy_popups();
         for accept in invite_answers(&results) {
@@ -454,6 +470,7 @@ impl GameClient {
         let viewer = GroupViewer {
             local_name: local_name.as_deref(),
             target_name: target_name.as_deref(),
+            survivors: self.account.is_survivor(),
         };
         let catalog = self.spells.catalog();
         let icon = |spell_id: u32| {
@@ -695,6 +712,7 @@ mod tests {
         let viewer = GroupViewer {
             local_name: Some("Bob"),
             target_name: None,
+            survivors: false,
         };
         let frames = group_frames_state(&group, &viewer, &|_| 0);
         assert!(frames.ready_check.visible);
@@ -706,6 +724,7 @@ mod tests {
         let leader = GroupViewer {
             local_name: Some("Ann"),
             target_name: None,
+            survivors: false,
         };
         assert!(
             !group_frames_state(&group, &leader, &|_| 0)
@@ -738,6 +757,7 @@ mod tests {
                 &GroupViewer {
                     local_name,
                     target_name: None,
+                    survivors: false,
                 },
                 &|_| 0,
             )
@@ -871,6 +891,7 @@ mod tests {
         let viewer = GroupViewer {
             local_name: Some("Bob"),
             target_name: Some("Ann"),
+            survivors: false,
         };
         let state = group_frames_state(&group, &viewer, &|_| 0);
         let names: Vec<_> = state.party.iter().map(|v| v.name.as_str()).collect();
@@ -882,6 +903,26 @@ mod tests {
         assert_eq!(ann.health_fraction, Some(0.75));
         assert_eq!(ann.power, Some((0.25, [0.0, 0.0, 1.0])));
         assert_eq!(bob.class_rgb, [0.25, 0.78, 0.92], "mage RAID_CLASS_COLORS");
+        // Survivors have no class: Retail's friendly custom health colour and the portrait
+        // name's default gold instead of the stored Mage/Paladin colours.
+        let survivors = GroupViewer {
+            survivors: true,
+            ..viewer
+        };
+        let survival = group_frames_state(&group, &survivors, &|_| 0);
+        assert!(
+            survival
+                .party
+                .iter()
+                .all(|member| member.class_rgb == FRIENDLY_HEALTH_RGB)
+        );
+        assert!(
+            survival
+                .portrait_party
+                .members
+                .iter()
+                .all(|member| member.class_rgb == [1.0, 0.82, 0.0])
+        );
         assert!(ann.selected && !bob.selected);
         assert!(ann.in_range);
         assert_eq!(cid.status, UnitStatus::Dead);
@@ -990,6 +1031,7 @@ mod tests {
         let viewer = GroupViewer {
             local_name: Some("Bob"),
             target_name: None,
+            survivors: false,
         };
         let roster = |members: Vec<GroupMemberSnapshot>| GroupRosterSnapshot {
             is_raid: false,

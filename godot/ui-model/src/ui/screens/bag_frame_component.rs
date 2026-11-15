@@ -82,7 +82,9 @@ const TOKEN_MONEY_GAP: f32 = 3.0;
 const TOKEN_SIZE: (f32, f32) = (50.0, 12.0);
 const TOKEN_RIGHT: f32 = 17.0;
 /// The token's 12×12 `Icon` at its RIGHT (4, 1); the `Count` (`GameFontHighlightSmall`,
-/// 10 high, right-justified) runs from its TOPLEFT to the icon's LEFT.
+/// 10 high, right-justified) runs from its TOPLEFT to the icon's LEFT. Forever's token uses
+/// the same template and font object (wowforever Blizzard_TokenUI.xml:243-267, Friz 10 in
+/// `SystemFont_Shadow_Small`, Blizzard_Fonts_Shared/Shared/Fonts.xml:39-46).
 const TOKEN_ICON: f32 = 12.0;
 const TOKEN_ICON_RIGHT: f32 = 4.0;
 const TOKEN_COUNT_H: f32 = 10.0;
@@ -140,19 +142,39 @@ pub struct BagFrameState {
     /// A survivor's carried weight, watched in the backpack's token tracker like a currency
     /// (survival "Carry weight"); `None` for standard characters.
     pub load: Option<crate::survival_items::BackpackLoad>,
+    /// A survivor has no currencies and trades by barter only (game-server survival spec
+    /// sections 2 and 15), so its backpack has no money row.
+    pub barter_only: bool,
+}
+
+/// The backpack's currency rows (`UpdateCurrencyFrames`, ContainerFrame.lua:2484-2501): the
+/// token tracker while it watches a token, the money frame unless the character barters. A
+/// hidden row takes no room, as Retail's hidden tracker takes none
+/// (`GetTokenTrackerIfShown`, :2300-2303, `CalculateExtraHeight`, :2478-2481).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CurrencyRows {
+    pub tracker: bool,
+    pub money: bool,
 }
 
 impl BagFrameState {
+    pub fn currency_rows(&self) -> CurrencyRows {
+        CurrencyRows {
+            tracker: self.load.is_some(),
+            money: !self.barter_only,
+        }
+    }
+
     /// `ContainerFrameMixin:CalculateWidth`/`CalculateHeight` (ContainerFrame.lua:838-847);
-    /// the backpack adds its search box and money rows (:2517-2523) and a shown token
-    /// tracker (`tracker`).
-    pub fn bag_dimensions(bag_index: usize, slot_count: usize, tracker: bool) -> (f32, f32) {
-        let rows = slot_count.div_ceil(GRID_COLS);
-        let grid = rows as f32 * SLOT_SIZE + rows.saturating_sub(1) as f32 * SLOT_GAP;
-        let backpack = match (bag_index, tracker) {
-            (0, true) => SEARCH_ATTIC + MONEY_H + TOKEN_FRAME_H,
-            (0, false) => SEARCH_ATTIC + MONEY_H,
-            _ => 0.0,
+    /// the backpack adds its search box (:2517-2519) and its shown currency rows (:2521-2523).
+    pub fn bag_dimensions(bag_index: usize, slot_count: usize, rows: CurrencyRows) -> (f32, f32) {
+        let grid_rows = slot_count.div_ceil(GRID_COLS);
+        let grid = grid_rows as f32 * SLOT_SIZE + grid_rows.saturating_sub(1) as f32 * SLOT_GAP;
+        let backpack = if bag_index == 0 {
+            let shown = |row: bool, height: f32| if row { height } else { 0.0 };
+            SEARCH_ATTIC + shown(rows.money, MONEY_H) + shown(rows.tracker, TOKEN_FRAME_H)
+        } else {
+            0.0
         };
         (
             CONTAINER_WIDTH,
@@ -184,7 +206,7 @@ pub fn parse_bag_close_action(action: &str) -> Option<usize> {
 }
 
 fn bag_container(bag: &BagContainerState, state: &BagFrameState) -> Element {
-    let size = BagFrameState::bag_dimensions(bag.bag_index, bag.slots.len(), state.load.is_some());
+    let size = BagFrameState::bag_dimensions(bag.bag_index, bag.slots.len(), state.currency_rows());
     let hide = !bag.visible;
     let prefix = format!("ContainerFrame{}", bag.bag_index);
     let close = format!("{ACTION_BAG_CLOSE_PREFIX}{}", bag.bag_index);
@@ -198,16 +220,21 @@ fn bag_container(bag: &BagContainerState, state: &BagFrameState) -> Element {
     if let Some(fdid) = bag.portrait_fdid {
         children.extend(portrait(&prefix, fdid));
     }
-    let backpack = bag.bag_index == 0;
-    // The money frame's bottom inset: above the token tracker when it shows.
-    let mut money_inset = MONEY_INSET;
-    if backpack {
+    // The backpack's shown currency rows stack up from its bottom inset; the grid hangs
+    // from the topmost one's TOPRIGHT, or from the bag's own anchor when none shows.
+    let mut top_row = None;
+    if bag.bag_index == 0 {
         children.extend(search_box(&state.search));
+        let mut row_bottom = MONEY_INSET;
         if let Some(load) = &state.load {
             children.extend(token_frame(load, size));
-            money_inset += TOKEN_FRAME_H + TOKEN_MONEY_GAP;
+            top_row = Some(row_bottom + TOKEN_FRAME_H);
+            row_bottom += TOKEN_FRAME_H + TOKEN_MONEY_GAP;
         }
-        children.extend(money_frame(&prefix, state.money, size, money_inset));
+        if state.currency_rows().money {
+            children.extend(money_frame(&prefix, state.money, size, row_bottom));
+            top_row = Some(row_bottom + MONEY_H);
+        }
     }
     // `UpdateSearchResults` / `SetMatchesSearch(not isFiltered)` (ContainerFrame.lua:527-533).
     let filtered: Vec<bool> = bag
@@ -215,12 +242,10 @@ fn bag_container(bag: &BagContainerState, state: &BagFrameState) -> Element {
         .iter()
         .map(|slot| slot.icon_fdid != 0 && !matches_search(&slot.name, &state.search))
         .collect();
-    let grid_bottom = if backpack {
-        money_inset + MONEY_H + BACKPACK_GRID_GAP
-    } else {
-        FIRST_BUTTON_OFFSET_Y
+    let (grid_right, grid_bottom) = match top_row {
+        Some(top) => (MONEY_INSET, top + BACKPACK_GRID_GAP),
+        None => (GRID_RIGHT, FIRST_BUTTON_OFFSET_Y),
     };
-    let grid_right = if backpack { MONEY_INSET } else { GRID_RIGHT };
     children.extend(bag_slot_grid(
         bag.bag_index,
         &bag.slots,
@@ -430,7 +455,6 @@ fn token_frame(load: &crate::survival_items::BackpackLoad, (width, height): (f32
     let icon_y = (token_h - TOKEN_ICON) / 2.0 - 1.0;
     let name = format!("{TOKEN_FRAME}Token1");
     let color = rgba(load.color);
-    let font_size = game_font_highlight_small_size();
     children.extend(rsx! {
         r#frame {
             name: {DynName(name.clone())},
@@ -456,8 +480,7 @@ fn token_frame(load: &crate::survival_items::BackpackLoad, (width, height): (f32
                 width: icon_x,
                 height: TOKEN_COUNT_H,
                 text: {load.text.as_str()},
-                font: ui_toolkit::widgets::font_string::GameFont::FrizQuadrata,
-                font_size: font_size,
+                font_object: "GameFontHighlightSmall",
                 font_color: {color.as_str()},
                 justify_h: "RIGHT",
                 pos_type: "absolute",
@@ -467,14 +490,6 @@ fn token_frame(load: &crate::survival_items::BackpackLoad, (width, height): (f32
         }
     });
     children
-}
-
-/// `GameFontHighlightSmall`: 10 in Retail's Fonts.xml, 12 in Forever's (Fonts.xml:277).
-fn game_font_highlight_small_size() -> f32 {
-    match ui_toolkit::atlas::thread_skin() {
-        ui_toolkit::atlas::ActiveSkin::Modern => 10.0,
-        ui_toolkit::atlas::ActiveSkin::Forever => 12.0,
-    }
 }
 
 fn rgba([r, g, b, a]: [f32; 4]) -> String {

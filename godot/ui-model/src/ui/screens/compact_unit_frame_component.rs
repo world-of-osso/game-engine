@@ -45,6 +45,11 @@ const READY_SIZE: f32 = 20.0;
 pub const OUT_OF_RANGE_ALPHA: f32 = 0.5;
 /// Offline health colour (`CompactUnitFrame_UpdateHealthColor`, :656-658).
 const OFFLINE_RGB: [f32; 3] = [0.5, 0.5, 0.5];
+/// A friendly member without a class colour (`RAID_CLASS_COLORS[class]` nil) takes
+/// `CompactUnitFrame_GetOptionCustomHealthBarColors` (:666-691, 1646-1648), the default
+/// `COMPACT_UNIT_FRAME_FRIENDLY_HEALTH_COLOR` (CompactUnitFrameOptions.lua:5, GlobalColor 363,
+/// 0xFF2B9305).
+pub const FRIENDLY_HEALTH_RGB: [f32; 3] = [43.0 / 255.0, 147.0 / 255.0, 5.0 / 255.0];
 /// Background tint `COMPACT_UNIT_FRAME_FRIENDLY_HEALTH_COLOR_BG` (GlobalColor 379,
 /// 0xFF141414), applied to the white `raidframe-hp-bg-white` (CUF:709-711).
 const BACKGROUND_RGB: [f32; 3] = [20.0 / 255.0, 20.0 / 255.0, 20.0 / 255.0];
