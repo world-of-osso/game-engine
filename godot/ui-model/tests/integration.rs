@@ -41,6 +41,7 @@ mod forever_small_windows;
 mod forever_unit_reference;
 mod friends_frame_component;
 mod game_menu;
+mod game_mode_select;
 mod golden_layer_census;
 mod group_countdown;
 mod guild_charters;

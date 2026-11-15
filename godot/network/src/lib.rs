@@ -240,6 +240,12 @@ impl NetworkBridge {
             .receive::<CreateCharacterResponse>()
             .receive::<DeleteCharacterResponse>()
             .receive::<EnterWorldResponse>()
+            // Character select game modes and survival characters.
+            .receive::<protocol::GameModeList>()
+            .receive::<protocol::GameModeCharacterList>()
+            .receive::<protocol::SurvivalCreateCharacterResponse>()
+            .receive::<protocol::SurvivalRoster>()
+            .receive::<protocol::SurvivalSession>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.
