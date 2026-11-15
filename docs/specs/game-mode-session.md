@@ -39,9 +39,13 @@ Character select lists characters by game mode (Retail `C_GameRules`: `GetCurren
 - `godot/rust/src/account_survival_skills.rs` tests — skills and ability results through `Account::dispatch_message`.
 - `godot/ui-model/tests/character_skills.rs` — groups, ability lines, actions, tabs and list in both presets, abilities and the active toggle.
 
+## Current proof
+
+- 2026-11-15, engine `0b9bddd7a` (+ shared-protocol `1129ed3`), private game-server `37f85c3e86` on loopback UDP 5844 with a fresh account, Forever skin, 1280×720. Character select switched to Survival, the background picker created a Militia survivor, the survivor entered Stormwind Countryside at Goldshire, and the Character frame's Skills tab showed Militia's starting levels (Firearms 2, Blunt 1, Athletics 1), the selected skill's detail, the collapsed groups and the abilities. Clicking Sprint switched it on through the server's ability pipeline (the row shows the active highlight from the next `SurvivalSkills`). Captures, 3× crops and the reference crops are in `/syncthing/AgentShared/2026-11-15/survival-wp4/`; the driver and server log are in `data/diagnostics/survival-wp4/`.
+
 ## Known gaps (current cycle)
 
-- [ ] The protocol revision is shared-protocol `survival/foundation` (`93089d5`); building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands. The skills messages are on `survival/wp4` (`3212541`).
+- [ ] The protocol revision is shared-protocol `survival/foundation` (`93089d5`); building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands. The skills messages are on shared-protocol `survival/wp4` (`3212541`, merged with `survival/wp2` at `1129ed3`).
 - [ ] Survival abilities have no action bar buttons yet; they are used from the Skills tab.
 
 ## Out of scope
