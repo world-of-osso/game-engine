@@ -121,7 +121,11 @@ impl UnitEffects {
             self.clear_overlay();
             return;
         }
-        let effect_changed = self.applied_effect != Some(active.effect.id);
+        self.update_overlay(active.effect, strength, shader);
+    }
+
+    fn update_overlay(&mut self, effect: ShadowyEffect, strength: f32, shader: &Gd<Shader>) {
+        let effect_changed = self.applied_effect != Some(effect.id);
         let strength_changed = self
             .applied_strength
             .is_none_or(|last| last.to_bits() != strength.to_bits());
@@ -130,16 +134,14 @@ impl UnitEffects {
         }
         let creating_overlay = self.overlay.is_none();
         if creating_overlay {
-            let mut material = rebuild_guard::new_shader_material();
-            material.set_shader(shader);
-            self.overlay = Some(material);
+            self.create_overlay_material(shader);
         }
         let material = self
             .overlay
             .as_mut()
             .expect("created ShadowyEffect overlay");
         if effect_changed {
-            apply_colors(material, active.effect);
+            apply_colors(material, effect);
         }
         if strength_changed {
             set_float(material, "shadowy_strength", strength);
@@ -148,8 +150,14 @@ impl UnitEffects {
         if creating_overlay {
             self.attach_overlay();
         }
-        self.applied_effect = Some(active.effect.id);
+        self.applied_effect = Some(effect.id);
         self.applied_strength = Some(strength);
+    }
+
+    fn create_overlay_material(&mut self, shader: &Gd<Shader>) {
+        let mut material = rebuild_guard::new_shader_material();
+        material.set_shader(shader);
+        self.overlay = Some(material);
     }
 
     fn attach_overlay(&mut self) {
