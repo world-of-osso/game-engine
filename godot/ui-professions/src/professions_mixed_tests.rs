@@ -436,3 +436,58 @@ fn professions_recipe_cooldown_category_comes_from_spell_categories() {
     // Berserker Rage is a class spell, not a recipe.
     assert!(!catalog.cooldown_categories.contains_key(&18499));
 }
+
+#[test]
+fn professions_recipes_only_book_has_one_tab_no_recrafting_row_and_its_required_tools() {
+    use crate::professions_frame::{ProfessionView, professions_screen};
+    use ui_toolkit::{
+        atlas::{ActiveSkin, set_thread_skin},
+        frame::WidgetData,
+        registry::FrameRegistry,
+        screen::{Screen, SharedContext},
+    };
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    set_thread_skin(ActiveSkin::Forever);
+    let sync = |view: ProfessionView| {
+        let mut shared = SharedContext::new();
+        shared.insert(ActiveSkin::Forever);
+        shared.insert(view);
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(professions_screen).sync(&shared, &mut registry);
+        registry
+    };
+    let full = sync(ProfessionView {
+        book: book(),
+        ..Default::default()
+    });
+    for name in ["ProfessionsRecraftRecipe", "ProfessionsOrdersTab"] {
+        assert!(full.get_by_name(name).is_some(), "{name}");
+    }
+    assert!(full.get_by_name("ProfessionsRequiredTools").is_none());
+
+    let requires = "|cffffd100Requires:|r Workbench";
+    let survival = sync(ProfessionView {
+        book: book(),
+        recipes_only: true,
+        required_tools: requires.into(),
+        ..Default::default()
+    });
+    for name in [
+        "ProfessionsRecraftRecipe",
+        "ProfessionsSpecializationsTab",
+        "ProfessionsOrdersTab",
+    ] {
+        assert!(survival.get_by_name(name).is_none(), "{name}");
+    }
+    assert!(survival.get_by_name("ProfessionsRecipesTab").is_some());
+    let tools = survival
+        .get(survival.get_by_name("ProfessionsRequiredTools").unwrap())
+        .unwrap();
+    assert!(
+        matches!(tools.widget_data.as_ref(), Some(WidgetData::FontString(text)) if text.text == requires)
+    );
+    set_thread_skin(ActiveSkin::Modern);
+}
