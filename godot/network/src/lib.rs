@@ -255,6 +255,10 @@ impl NetworkBridge {
             // Survival item weights and the survivor's load.
             .receive::<protocol::SurvivalItemInfo>()
             .receive::<protocol::SurvivalLoad>()
+            // A survival world's own clock and weather, and the survivor's carried lights.
+            .receive::<protocol::SurvivalClock>()
+            .receive::<protocol::SurvivalLightStatus>()
+            .receive::<protocol::SurvivalFootprints>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

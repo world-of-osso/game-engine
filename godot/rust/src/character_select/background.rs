@@ -171,6 +171,7 @@ impl Background {
             wow_position(self.scene.position),
             minutes,
             self.objects.camera_fog(camera).as_ref(),
+            None,
         )? {
             if self.light.is_none() {
                 if let Some(model) = model {

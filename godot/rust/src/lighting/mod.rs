@@ -14,6 +14,7 @@ use game_engine_core::{
     retail_fog::{FogResult, FogUniforms, blend_wmo_fog, fog_uniforms, wmo_fog},
     retail_light_data::RetailLightData,
     sky_cubemap_data::{self, sky_dome_profile},
+    survival_sky::{SurvivalSky, SurvivalSkyClock},
     world_time,
 };
 use godot::{
@@ -223,8 +224,8 @@ pub(crate) struct WorldLighting {
     planets: Option<planets::Planets>,
     fog_cone: Option<fog_cone::FogCone>,
     previous: Option<LightValues>,
-    /// The map, position, lit time and WMO fog `previous` was sampled for.
-    sampled: Option<(u32, Vector3, f32, Option<WmoFogBlend>)>,
+    /// The map, position, lit time, WMO fog and survival sky `previous` was sampled for.
+    sampled: Option<(u32, Vector3, f32, Option<WmoFogBlend>, Option<SurvivalSky>)>,
     /// The sky cubemap and the dome stops it was built from.
     cube: Option<(Gd<Cubemap>, SkyStops)>,
 }
@@ -250,7 +251,9 @@ impl WorldLighting {
     }
 
     /// Samples the authored light at `position`; `wmo_fog` is the MFOG fog of the WMO
-    /// interior the camera is in.
+    /// interior the camera is in. A survival world's clock (and a lightning flash) changes
+    /// the lit step, darkens its night and draws its weather (`survival_sky`).
+    #[allow(clippy::too_many_arguments)]
     pub fn sync(
         &mut self,
         parent: &mut Gd<Node3D>,
@@ -259,15 +262,26 @@ impl WorldLighting {
         position: Vector3,
         minutes: f32,
         wmo_fog: Option<&WmoFogBlend>,
+        survival: Option<(&SurvivalSkyClock, bool)>,
     ) -> Result<Option<TerrainLight>, String> {
-        let minutes = world_time::light_half_minutes(minutes);
-        let inputs = Some((map_id, position, minutes, wmo_fog.copied()));
+        let minutes = match survival {
+            Some((clock, _)) => world_time::light_half_minutes_by(minutes, clock.light_step()),
+            None => world_time::light_half_minutes(minutes),
+        };
+        let survival_sky = survival.map(|(clock, lightning)| clock.sky(minutes, lightning));
+        let inputs = Some((map_id, position, minutes, wmo_fog.copied(), survival_sky));
         if self.previous.is_some() && self.sampled == inputs {
             return Ok(None);
         }
-        let sample = catalog.sample(map_id, [position.x, -position.z, position.y], minutes)?;
+        let storm = survival_sky.map_or(0.0, |sky| sky.storm);
+        let mut sample = catalog.sample_weather(
+            map_id,
+            [position.x, -position.z, position.y],
+            minutes,
+            storm,
+        )?;
         let sky = &sample.sky;
-        let stops = [
+        let mut stops = [
             sky.sky_top,
             sky.sky_middle,
             sky.sky_band1,
@@ -276,7 +290,11 @@ impl WorldLighting {
             sky.fog_color,
             sky.fog_color,
         ];
-        let fog = apply_wmo_fog(&sample.fog, wmo_fog);
+        let mut fog = apply_wmo_fog(&sample.fog, wmo_fog);
+        if let Some(survival_sky) = survival_sky {
+            survival_sky.apply(&mut sample.retail, &mut fog, &mut stops);
+            sample.water.scale(survival_sky.light_scale);
+        }
         let stars_alpha = sample.stars_alpha;
         let values = (
             sample.retail.clone(),
