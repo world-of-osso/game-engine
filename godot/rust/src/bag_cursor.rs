@@ -47,10 +47,18 @@ pub(crate) enum BagInput {
     },
 }
 
+/// What a dragged action button payload is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DragAction {
+    Spell(u32),
+    /// A survivor's ability from its Skills tab (game-server survival-mode spec 4).
+    Survival(shared::protocol::SurvivalAbilityId),
+}
+
 pub(crate) struct SpellDrag {
     pub(crate) owner: i64,
     pub(crate) origin: Vector2,
-    pub(crate) spell_id: u32,
+    pub(crate) action: DragAction,
     pub(crate) icon_fdid: u32,
 }
 
@@ -136,6 +144,9 @@ impl GameClient {
             return Ok(());
         }
         if self.spell_cursor_press(owner, action, click, at)? {
+            return Ok(());
+        }
+        if self.survival_ability_cursor_press(owner, action, click, at) {
             return Ok(());
         }
         let was_empty = self.bags.cursor.item.is_empty();

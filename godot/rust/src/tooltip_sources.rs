@@ -820,7 +820,11 @@ impl GameClient {
         let (bar, index) = read_owner(ui.registry()?, hit.frame, |frame| {
             parse_action_button(frame.onclick.as_deref()?)
         })?;
-        match self.action_slot(self.bar_slot(bar, index))? {
+        let slot = self.bar_slot(bar, index);
+        if let Some(tooltip) = self.survival_slot_tooltip(slot) {
+            return Some(HoveredTooltip::text(tooltip));
+        }
+        match self.action_slot(slot)? {
             ActionRef::Spell(spell_id) => Some(HoveredTooltip::text(
                 self.spell_game_tooltip(spell_id, None),
             )),

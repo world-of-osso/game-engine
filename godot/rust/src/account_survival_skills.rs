@@ -19,7 +19,9 @@ impl Account {
         output: &mut Vec<AccountEvent>,
     ) -> Result<(), String> {
         if message.is::<SurvivalSkills>() {
-            self.session.receive_survival_skills(decode(message)?);
+            let skills: SurvivalSkills = decode(message)?;
+            self.survival_combat.receive_skills(&skills);
+            self.session.receive_survival_skills(skills);
             output.push(AccountEvent::SurvivalSkillsChanged);
             return Ok(());
         }

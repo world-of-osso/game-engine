@@ -3247,6 +3247,9 @@ impl GameClient {
             // The character frame reads the snapshot from the session every frame.
             AccountEvent::SurvivalSkillsChanged => {}
             AccountEvent::SurvivalAbility(result) => self.receive_survival_ability(result)?,
+            AccountEvent::SurvivalCombatError(reason) => self.add_world_error(
+                game_engine_ui_model::survival_combat::combat_error_text(reason),
+            )?,
             AccountEvent::Combat(message) => self.receive_combat_message(message)?,
             AccountEvent::Mail(message) => self.receive_mail(message)?,
             AccountEvent::Trade(update) => self.receive_trade(update)?,

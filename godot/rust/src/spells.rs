@@ -17,6 +17,7 @@ mod floating_text;
 mod ground_target;
 mod snapshot;
 mod spellbook;
+mod survival_bar;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -327,6 +328,7 @@ impl GameClient {
         }
         self.spells.poll_catalog(&self.data_root);
         self.account.spells.tick(delta);
+        self.account.survival_combat.tick(delta);
         self.update_assisted_combat();
         for spell_id in self
             .spells

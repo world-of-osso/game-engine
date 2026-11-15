@@ -200,6 +200,8 @@ pub struct Account {
     pub xp: Option<shared::protocol::PlayerXpUpdate>,
     /// Survival item stats and the survivor's load (`SurvivalChannel`).
     pub survival_items: game_engine_ui_model::survival_items::SurvivalItemsState,
+    /// The survivor's abilities on its action bar, ammunition and noise (`SurvivalChannel`).
+    pub survival_combat: game_engine_ui_model::survival_combat::SurvivalCombatState,
     /// The survivor's searches and crafts, recipes and nearby stations (`SurvivalChannel`).
     pub survival_scavenging: game_engine_ui_model::survival_scavenging::SurvivalScavengingState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
@@ -264,6 +266,8 @@ pub enum AccountEvent {
     SurvivalSkillsChanged,
     /// The server's answer to a survivor ability, or the end of its cast.
     SurvivalAbility(shared::protocol::SurvivalAbilityResult),
+    /// The server held back a survivor's attack (out of ammunition, broken weapon, ...).
+    SurvivalCombatError(shared::protocol::SurvivalCombatRefusal),
     /// The server answered a game mode switch: on success the roster is now `mode_id`'s
     /// character list; on failure the roster and current mode stay and `error` says why.
     GameModeCharacters {
@@ -497,6 +501,7 @@ impl Account {
             threat_updates: Vec::new(),
             xp: None,
             survival_items: Default::default(),
+            survival_combat: Default::default(),
             survival_scavenging: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
@@ -2682,6 +2687,9 @@ impl Account {
         if Self::is_survival_skill_message(&message) {
             return self.dispatch_survival_skill_message(message, output);
         }
+        if Self::is_survival_combat_message(&message) {
+            return self.dispatch_survival_combat_message(message, output);
+        }
         if message.is::<shared::protocol::GuildInvitation>() {
             output.push(AccountEvent::GuildInvitation(decode(message)?));
             return Ok(());
@@ -2983,6 +2991,7 @@ impl Account {
         if message.is::<EnterWorldResponse>() {
             // The entering character's load, recipes and stations follow.
             self.survival_items.clear_load();
+            self.survival_combat.clear();
             self.survival_scavenging = Default::default();
             return Ok(self.session.receive_enter_world(decode(message)?));
         }
@@ -3263,6 +3272,9 @@ mod game_modes_tests;
 
 #[path = "account_survival_skills.rs"]
 mod survival_skills;
+
+#[path = "account_survival_combat.rs"]
+mod survival_combat;
 
 #[cfg(test)]
 #[path = "account_survival_health_tests.rs"]

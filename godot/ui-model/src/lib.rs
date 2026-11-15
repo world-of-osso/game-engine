@@ -91,6 +91,7 @@ pub mod selection_list;
 pub mod spell_overrides;
 pub mod spell_targeting;
 pub mod summon;
+pub mod survival_combat;
 pub mod survival_horde;
 pub mod survival_items;
 pub mod survival_scavenging;
