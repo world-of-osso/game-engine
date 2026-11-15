@@ -4,6 +4,8 @@
 //! head; the moans of a horde within earshot are a boss emote, a chat line and the zombie
 //! moan; a horde's end is a system line and closes its report.
 
+use std::collections::HashMap;
+
 use game_engine_core::survival_sounds::HORDE_MOAN;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::chat_frame::add_system_line;
@@ -27,7 +29,8 @@ use crate::world::WorldUnits;
 use crate::world_models::UnitAppearance;
 
 /// `Emotes.db2` 1 `ONESHOT_TALK(DNR)`: AnimID 60 (EmoteTalk), looped while the line plays
-/// (`TalkingHeadFrameModelMixin:SetupAnimations` loops the line's animation).
+/// (`TalkingHeadFrameModelMixin:SetupAnimations` loops the line's animation); a model
+/// without it plays its `AnimationData` fallback (60 falls back to Stand).
 const ANIM_EMOTE_TALK: u16 = 60;
 /// Stand: the model's idle once the line closes (`IdleAnim`).
 const ANIM_STAND: u16 = 0;
@@ -41,13 +44,15 @@ enum Stage {
     Clear,
 }
 
-/// A line plays in the world; one that comes while the world loads (a survival report
-/// sent on entering) waits for it; leaving the world drops it.
-fn stage(screen: SessionScreen) -> Stage {
+/// A line plays in the world; leaving the world drops it. One that comes while the world
+/// loads, or just before (a survival report sent as the survivor spawns can beat the
+/// world entry response), waits for it.
+fn stage(screen: SessionScreen, was_in_world: bool) -> Stage {
     match screen {
         SessionScreen::InWorld => Stage::Play,
         SessionScreen::Loading => Stage::Hold,
-        _ => Stage::Clear,
+        _ if was_in_world => Stage::Clear,
+        _ => Stage::Hold,
     }
 }
 
@@ -58,6 +63,8 @@ pub(crate) struct TalkingHeadHud {
     speaker: SpeakerModel,
     /// The horde whose radio report is playing.
     horde: Option<u32>,
+    /// The session was in the world (or loading it) on the last update.
+    in_world: bool,
 }
 
 /// The speaker's model drawn into `MainFrame.Model`.
@@ -119,7 +126,7 @@ impl SpeakerModel {
         self.attach_loaded(world)?;
         if closing && !self.standing {
             self.standing = true;
-            self.play(ANIM_STAND)?;
+            self.play(ANIM_STAND, world.animation_fallbacks())?;
         }
         Ok(())
     }
@@ -162,11 +169,11 @@ impl SpeakerModel {
         }
         let rays = -scene.camera.get_global_basis().col_c();
         crate::character_frame::preview::bind_preview_light(&model, rays);
-        self.play(ANIM_EMOTE_TALK)
+        self.play(ANIM_EMOTE_TALK, world.animation_fallbacks())
     }
 
-    /// Loop clip `id` on the shown model.
-    fn play(&mut self, id: u16) -> Result<(), String> {
+    /// Loop clip `id` on the shown model, or the first clip of its fallback chain it has.
+    fn play(&mut self, id: u16, fallbacks: &HashMap<u16, u16>) -> Result<(), String> {
         let Some(model) = self.scene.as_ref().and_then(|scene| scene.model.as_ref()) else {
             return Ok(());
         };
@@ -179,7 +186,7 @@ impl SpeakerModel {
         {
             node.cast::<WowAnimationPlayer>()
                 .bind_mut()
-                .play_clip(id, true)?;
+                .play_plain_clip(id, true, fallbacks)?;
         }
         Ok(())
     }
@@ -285,7 +292,10 @@ impl GameClient {
     /// Per frame: advance the line, close it on its button or a right click, and draw the
     /// frame and its speaker while it plays.
     pub(crate) fn update_talking_head(&mut self, delta: f32) -> Result<(), FrameError> {
-        let stage = stage(self.account.session.screen);
+        let screen = self.account.session.screen;
+        let stage = stage(screen, self.talking_head.in_world);
+        self.talking_head.in_world =
+            matches!(screen, SessionScreen::InWorld | SessionScreen::Loading);
         if stage == Stage::Clear {
             self.clear_talking_head();
         }
@@ -380,16 +390,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_line_plays_in_the_world_waits_while_it_loads_and_ends_outside_it() {
-        assert_eq!(stage(SessionScreen::InWorld), Stage::Play);
-        assert_eq!(stage(SessionScreen::Loading), Stage::Hold);
+    fn a_line_plays_in_the_world_waits_while_it_loads_and_ends_on_leaving_it() {
+        for was_in_world in [false, true] {
+            assert_eq!(stage(SessionScreen::InWorld, was_in_world), Stage::Play);
+            assert_eq!(stage(SessionScreen::Loading, was_in_world), Stage::Hold);
+        }
         for screen in [
             SessionScreen::Login,
             SessionScreen::CharacterSelect,
             SessionScreen::CharacterCreate,
             SessionScreen::GameMenu,
         ] {
-            assert_eq!(stage(screen), Stage::Clear, "{screen:?}");
+            assert_eq!(stage(screen, true), Stage::Clear, "leaving for {screen:?}");
+            // A report that beats the world entry response waits for the world.
+            assert_eq!(
+                stage(screen, false),
+                Stage::Hold,
+                "before entering from {screen:?}"
+            );
         }
     }
 }

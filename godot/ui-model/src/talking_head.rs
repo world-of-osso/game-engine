@@ -152,8 +152,10 @@ impl TalkingHead {
     /// closes, so an unchanged frame is not rebuilt.
     pub fn view(&self, extra_action_bars: ExtraActionBars) -> TalkingHeadView {
         let Some(line) = &self.line else {
+            // Hidden, the text keeps a font size: the projection refuses a 0 one.
             return TalkingHeadView {
                 extra_action_bars,
+                text_size: TEXT_SIZE,
                 ..TalkingHeadView::default()
             };
         };

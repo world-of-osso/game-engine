@@ -10,8 +10,9 @@ A survival world's hordes reach the client as a radio report in Retail's Talking
 - [x] Long lines shrink from 16 to no less than 12 to fit (`AutoScalingFontStringMixin`).
 - [x] It docks bottom-centred `BOTTOM_FRAME_CONTAINER_MARGIN` (15) above the shown bottom action bars in both skins, and 15 above another frame docked in its place (the survival needs HUD), not above one moved elsewhere.
 - [x] The close button and a right click on the frame close it at once (`CloseImmediately`); a left click does not.
-- [ ] The speaker's model plays its talk animation (`Emotes.db2` 1 `ONESHOT_TALK`: AnimID 60) looped while the line shows and stands once it closes (seen live, no automated test).
-- [x] A line that comes while the world loads waits, hidden, and plays once the world shows; leaving the world drops it.
+- [ ] The speaker's model plays its talk animation (`Emotes.db2` 1 `ONESHOT_TALK`: AnimID 60), or the first clip of its `AnimationData` fallback chain the model has (60 falls back to Stand), looped while the line shows, and stands once it closes (seen live, no automated test).
+- [x] A line that comes while the world loads, or just before it (a survival report sent as the survivor spawns can beat the world entry response), waits hidden and plays once the world shows; leaving the world drops it.
+- [x] Hidden, the frame's text keeps its 16 font size (the projection refuses a 0 one).
 - [ ] The frame follows the HUD's UI scale like the other in-world canvases (seen live: it docked far above the needs HUD while it laid out at UIParent scale).
 
 ### Horde warnings

@@ -21,7 +21,9 @@ fn line(text: &str, duration: f32) -> TalkingHeadLine {
     }
 }
 
+/// A line `age` seconds in. Its view measures the text, so the fonts are set up first.
 fn playing(text: &str, duration: f32, age: f32) -> TalkingHead {
+    setup();
     let mut head = TalkingHead::default();
     head.play(line(text, duration));
     head.advance(age);
@@ -346,4 +348,10 @@ fn the_frame_lays_out_the_retail_regions() {
         TalkingHead::default().view(ExtraActionBars::default()),
     );
     assert!(frame(&registry, "TalkingHeadFrame").hidden);
+    // Hidden, its text keeps the 16 font size: the projection refuses 0.
+    let Some(WidgetData::FontString(text)) = &frame(&registry, "TalkingHeadFrameText").widget_data
+    else {
+        panic!("text");
+    };
+    assert_eq!(text.font_size, 16.0);
 }

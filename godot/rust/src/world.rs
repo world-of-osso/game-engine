@@ -1376,6 +1376,11 @@ impl WorldUnits {
         self.units.get(&self.local_player_id?)?.appearance.as_ref()
     }
 
+    /// `AnimationData.Fallback`, for scenes outside the world that pick clips themselves.
+    pub(crate) fn animation_fallbacks(&mut self) -> &HashMap<u16, u16> {
+        combat::load_fallbacks(&mut self.anim_fallbacks, &self.data_root)
+    }
+
     /// Load `appearance` for a scene outside the world; `take_detached_visual` hands it out.
     pub fn request_detached_visual(&mut self, appearance: &UnitAppearance) -> u64 {
         let id = self.models.request(appearance, SheathState::Unarmed);
