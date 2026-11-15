@@ -62,10 +62,11 @@ pub fn world_time(game_minutes: f64) -> String {
 }
 
 /// The moans of a horde within earshot, as a raid boss emote.
+/// Short enough for one `RaidWarningFrame` line.
 pub fn nearby_emote(nearby: &HordeNearby) -> String {
     let yards = (nearby.distance / ROUNDING).round() * ROUNDING;
     format!(
-        "The moans of a horde carry from the {}, some {yards} yards away.",
+        "A horde moans {yards} yards to the {}.",
         compass(nearby.bearing)
     )
 }

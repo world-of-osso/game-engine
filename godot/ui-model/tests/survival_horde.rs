@@ -1,5 +1,7 @@
 use game_engine_ui_model::survival_horde::{compass, nearby_emote, radio_line, world_time};
+use game_engine_ui_model::ui::widgets::font_string::GameFont;
 use shared::protocol::{HordeNearby, HordeWarning};
+use ui_toolkit::text_measure::measure_text;
 
 fn warning() -> HordeWarning {
     HordeWarning {
@@ -93,8 +95,23 @@ fn moans_name_the_compass_point_and_rounded_distance() {
         distance: 284.5,
         bearing: 5.5,
     });
-    assert_eq!(
-        emote,
-        "The moans of a horde carry from the north-east, some 280 yards away."
-    );
+    assert_eq!(emote, "A horde moans 280 yards to the north-east.");
+}
+
+#[test]
+fn every_moan_fits_one_raid_warning_line() {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    // RaidWarningFrame lines: Friz Quadrata 30 in 800 (raid_warning.rs).
+    for eighth in 0..8 {
+        let emote = nearby_emote(&HordeNearby {
+            horde_id: 2,
+            distance: 300.0,
+            bearing: eighth as f32 * std::f32::consts::FRAC_PI_4,
+        });
+        let (width, _) = measure_text(&emote, GameFont::FrizQuadrata, 30.0).expect("font");
+        assert!(width < 800.0, "{emote}: {width}");
+    }
 }
