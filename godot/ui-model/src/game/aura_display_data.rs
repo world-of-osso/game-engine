@@ -89,14 +89,20 @@ impl AuraInstance {
         if self.is_permanent() {
             return String::new();
         }
-        let secs = self.remaining.max(0.0);
-        for (unit, label) in [(86_400.0, "d"), (3_600.0, "h"), (60.0, "m")] {
-            if secs >= unit * 1.5 {
-                return format!("{} {label}", (secs / unit).ceil() as u32);
-            }
-        }
-        format!("{} s", secs as u32)
+        seconds_to_time_abbrev(self.remaining)
     }
+}
+
+/// Retail `SecondsToTimeAbbrev` ("2 h", "5 m", "89 s"): a unit is used from 1.5 of it and
+/// rounds up (TimeUtil.lua:463-483).
+pub fn seconds_to_time_abbrev(secs: f32) -> String {
+    let secs = secs.max(0.0);
+    for (unit, label) in [(86_400.0, "d"), (3_600.0, "h"), (60.0, "m")] {
+        if secs >= unit * 1.5 {
+            return format!("{} {label}", (secs / unit).ceil() as u32);
+        }
+    }
+    format!("{} s", secs as u32)
 }
 
 /// Who cast an aura, relative to the viewing client.

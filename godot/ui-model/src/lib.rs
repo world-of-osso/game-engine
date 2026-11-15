@@ -175,6 +175,7 @@ pub mod damage_meter_component;
 #[path = "damage_meter_data.rs"]
 pub mod damage_meter_data;
 
+pub mod survival_conditions;
 pub mod survival_needs_hud;
 
 #[path = "ui/screens/mirror_timer_component.rs"]

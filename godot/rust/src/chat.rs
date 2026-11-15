@@ -101,6 +101,11 @@ impl ChatModel {
         });
     }
 
+    /// A line the client reports on its own (survival triage), as a system line.
+    pub fn receive_system_line(&mut self, text: &str) {
+        add_system_line(&mut self.log, text);
+    }
+
     /// A group result or notice from the server, as a localized system line.
     pub fn receive_group_notice(&mut self, text: &str) {
         let text = game_engine_ui_model::follower_dungeons::localize_error(text);

@@ -249,6 +249,10 @@ impl NetworkBridge {
             // Survival condition (needs HUD) and group members' ring values.
             .receive::<protocol::SurvivalStatus>()
             .receive::<protocol::SurvivalPartyNeeds>()
+            // Survival injuries and infections, a Medic's triage, corpse stashes.
+            .receive::<protocol::SurvivalHealth>()
+            .receive::<protocol::SurvivalTriage>()
+            .receive::<protocol::SurvivalCorpseStashes>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.
