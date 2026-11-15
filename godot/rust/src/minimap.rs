@@ -598,6 +598,11 @@ impl GameClient {
                 &view,
                 map_id,
             ));
+            blips.extend(game_engine_ui_model::survival_stashes::stash_minimap_blips(
+                &self.survival_health.stashes,
+                &view,
+                map_id,
+            ));
         }
         if let Some(Ok(catalogs)) = self.minimap.catalogs.loaded() {
             let sightings = crate::vignettes::sightings(&self.replica, &catalogs.vignettes)?;

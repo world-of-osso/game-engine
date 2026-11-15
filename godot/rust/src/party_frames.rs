@@ -390,6 +390,7 @@ impl GameClient {
         }
         self.poll_group_frame_actions()?;
         self.sync_death_popups();
+        self.sync_stash_popup();
         self.update_summon_popup(Duration::from_secs_f32(delta.max(0.0)));
         self.auction
             .session
@@ -406,6 +407,7 @@ impl GameClient {
         self.dispatch_housing_popup_results(&results)?;
         self.dispatch_mail_popup_results(&results)?;
         self.dispatch_death_popup_results(&results)?;
+        self.dispatch_stash_popup_results(&results)?;
         self.dispatch_summon_popup_results(&results)?;
         self.hide_stale_bag_destroy_popups();
         for accept in invite_answers(&results) {

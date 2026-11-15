@@ -274,6 +274,12 @@ pub enum AccountEvent {
     SurvivalStatus(Box<shared::protocol::SurvivalStatus>),
     /// The survivor's group-mates' ring values.
     SurvivalPartyNeeds(shared::protocol::SurvivalPartyNeeds),
+    /// The survivor's injuries, illness and infections.
+    SurvivalHealth(Box<shared::protocol::SurvivalHealth>),
+    /// A Medic's triage of a survivor.
+    SurvivalTriage(Box<shared::protocol::SurvivalTriage>),
+    /// The corpse stashes of the survivor and its group.
+    SurvivalCorpseStashes(shared::protocol::SurvivalCorpseStashes),
     /// Server answer to the pending character-creation request.
     CharacterCreated {
         success: bool,
@@ -699,6 +705,13 @@ impl Account {
     ) -> Result<(), SessionError> {
         self.bridge()?
             .send::<_, SurvivalChannel>(shared::protocol::SurvivalLightRequest { kind })
+            .map_err(SessionError)
+    }
+
+    /// Take a corpse stash's contents back into the bags (`RecoverCorpseStash`).
+    pub fn send_recover_corpse_stash(&self, stash_id: u64) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::RecoverCorpseStash { stash_id })
             .map_err(SessionError)
     }
 
@@ -1995,6 +2008,18 @@ impl Account {
             output.push(AccountEvent::SurvivalPartyNeeds(decode(message)?));
             return Ok(());
         }
+        if message.is::<shared::protocol::SurvivalHealth>() {
+            output.push(AccountEvent::SurvivalHealth(Box::new(decode(message)?)));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalTriage>() {
+            output.push(AccountEvent::SurvivalTriage(Box::new(decode(message)?)));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalCorpseStashes>() {
+            output.push(AccountEvent::SurvivalCorpseStashes(decode(message)?));
+            return Ok(());
+        }
         if message.is::<MailboxContents>() {
             output.push(AccountEvent::Mail(MailMessage::Contents(decode(message)?)));
             return Ok(());
@@ -3159,6 +3184,10 @@ mod game_modes_tests;
 
 #[path = "account_survival_skills.rs"]
 mod survival_skills;
+
+#[cfg(test)]
+#[path = "account_survival_health_tests.rs"]
+mod survival_health_tests;
 
 #[cfg(test)]
 #[path = "account_housing_tests.rs"]
