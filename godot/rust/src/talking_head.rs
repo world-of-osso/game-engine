@@ -32,6 +32,25 @@ const ANIM_EMOTE_TALK: u16 = 60;
 /// Stand: the model's idle once the line closes (`IdleAnim`).
 const ANIM_STAND: u16 = 0;
 
+/// What the talking head does on a session screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stage {
+    Play,
+    /// Keep the line, hidden and not advancing.
+    Hold,
+    Clear,
+}
+
+/// A line plays in the world; one that comes while the world loads (a survival report
+/// sent on entering) waits for it; leaving the world drops it.
+fn stage(screen: SessionScreen) -> Stage {
+    match screen {
+        SessionScreen::InWorld => Stage::Play,
+        SessionScreen::Loading => Stage::Hold,
+        _ => Stage::Clear,
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct TalkingHeadHud {
     pub head: TalkingHead,
@@ -266,15 +285,21 @@ impl GameClient {
     /// Per frame: advance the line, close it on its button or a right click, and draw the
     /// frame and its speaker while it plays.
     pub(crate) fn update_talking_head(&mut self, delta: f32) -> Result<(), FrameError> {
-        if self.account.session.screen != SessionScreen::InWorld {
+        let stage = stage(self.account.session.screen);
+        if stage == Stage::Clear {
             self.clear_talking_head();
         }
-        self.talking_head.head.advance(delta);
-        self.receive_talking_head_clicks()?;
-        let mut view = self
-            .talking_head
-            .head
-            .view(self.client_options.hud.extra_action_bars);
+        let playing = stage == Stage::Play;
+        if playing {
+            self.talking_head.head.advance(delta);
+            self.receive_talking_head_clicks()?;
+        }
+        let extra_action_bars = self.client_options.hud.extra_action_bars;
+        let mut view = if playing {
+            self.talking_head.head.view(extra_action_bars)
+        } else {
+            TalkingHead::default().view(extra_action_bars)
+        };
         view.docked_below = self.survival_needs_dock();
         if view.shown && self.talking_head.ui.is_none() {
             self.attach_talking_head(view.clone())?;
@@ -288,6 +313,7 @@ impl GameClient {
             .talking_head
             .head
             .line()
+            .filter(|_| playing)
             .map(|line| (line.display_id, self.talking_head.head.is_closing()));
         let host = ui.bind().frame_control(MODEL_FRAME);
         let hud = &mut self.talking_head;
@@ -301,7 +327,7 @@ impl GameClient {
             _ if !shown => hud.speaker.set_rendering(false),
             _ => {}
         }
-        if !shown {
+        if playing && !shown {
             hud.horde = None;
         }
         Ok(())
@@ -346,5 +372,24 @@ impl GameClient {
         self.talking_head.head.close_immediately();
         self.talking_head.speaker.clear(&mut self.world);
         self.talking_head.horde = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_plays_in_the_world_waits_while_it_loads_and_ends_outside_it() {
+        assert_eq!(stage(SessionScreen::InWorld), Stage::Play);
+        assert_eq!(stage(SessionScreen::Loading), Stage::Hold);
+        for screen in [
+            SessionScreen::Login,
+            SessionScreen::CharacterSelect,
+            SessionScreen::CharacterCreate,
+            SessionScreen::GameMenu,
+        ] {
+            assert_eq!(stage(screen), Stage::Clear, "{screen:?}");
+        }
     }
 }
