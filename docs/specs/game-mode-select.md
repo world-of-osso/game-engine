@@ -77,7 +77,14 @@ GDExtension routes actions. The session and network side is
 
 ## Current proof
 
-- 2026-11-15, engine `11dce02e6` with shared-protocol `93089d5`, against a private game-server `578d45c383` on loopback UDP with a disposable account holding one standard character. The server's list put Standard and Survival in the drawer, and the unacknowledged NEW mode opened the drawer by itself. Choosing Survival showed the empty survival roster and cleared the badge; choosing Standard brought the standard character back. `--run-js-ui-script` clicks drove it through the normal input route. Crops, UI tree dumps and the driver are in `/syncthing/AgentShared/2026-11-15/game-mode-select/live/`.
+- 2026-11-15, engine `dce066e46` with shared-protocol `93089d5`, against a private game-server `578d45c383` on loopback UDP. The account was disposable and held one standard character.
+  - The server's list put Standard and Survival in the drawer, and the unacknowledged NEW mode opened the drawer by itself.
+  - Choosing Survival showed the empty survival roster on the campsite and cleared the tutorial badge; the promo label stayed.
+  - Choosing Standard brought the standard character back.
+  - The name sat on Enter World, clear of the open drawer.
+  - `--run-js-ui-script` clicks drove the run through the normal input route.
+  - `game_mode_drawer_close.gd` passed 11/11 against the same server.
+  - Crops, UI tree dumps and the driver are in `/syncthing/AgentShared/2026-11-15/game-mode-select/live/`. The first run, at `11dce02e6`, is in `live-before-review/`.
 
 ## Known gaps (current cycle)
 
