@@ -1,3 +1,15 @@
+## Consecration receiver UV contract (AT-DRAW-7) — 2026-11-14
+
+VERIFIED, TEST: `projected_ground_mask_pixels.gd` checks AT-DRAW-7 against the real Consecration batch 0 and its blend-7 variant. Every check passes, and no rendering change was needed:
+- section rows return the authored UVs;
+- slot 0 rotates, and slot 1 rotates with a 1.5 scale, both centred on (0.5, 0.5) at 64383 ms and 74027 ms through the model's own material animation;
+- slot addresses are BORDER / WRAP / BORDER;
+- destination attenuation is 1 - h A0 with no cut below A0 = 1.
+
+VERIFIED, PRIVATE LIVE: the draped mesh projects within 0.00006 of its interpolated UVs at all 1122 vertices.
+
+UNVERIFIED: the port blends in linear light. A scratch gamma-space attenuation run doubled the measured darkening, but only in halos around the veins; cell interiors were unchanged. See [[spell-visuals#projected-ground-quads-corrected-retail-evidence-2026-11-14]].
+
 ## Consecration projected ground-mask evidence — 2026-11-14
 
 VERIFIED, DECOMP: Retail 12.1.5.70688 selects the projected three-texture family for Consecration batch 0 and Death and Decay batches 0/1; its inspected pixel payload multiplies three samples and discards product alpha below 0.1254902. The payload-to-effect mapping remains INFERRED. VERIFIED, ASSET/TEST: all eight unique slot BLPs are DXT5 with alphaDepth 8; CPU/GPU decoded RGBA differs by at most one level per texel. After freezing animation before diagnostic overrides, mipmapped and mip-0 GPU mask metrics agree within 0.07 percentage points. These are RGB-threshold counts, not alpha coverage.
