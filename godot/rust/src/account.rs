@@ -94,6 +94,10 @@ use shared::protocol::{
 };
 use shared::protocol::{ControlUpdate, PetAction, PetClearSpells, PetSpellAutocast, PetSpells};
 use shared::protocol::{
+    GameModeCharacterList, GameModeList, GameModeListRequest, SurvivalChannel,
+    SurvivalCreateCharacter, SurvivalCreateCharacterResponse, SurvivalRoster, SurvivalSession,
+};
+use shared::protocol::{
     MailChannel, MailFailed, MailRequest, MailSent, MailboxContents, PendingMail, SendMail,
     UseGameObject,
 };
@@ -244,6 +248,14 @@ pub enum AccountEvent {
     ReplicationEnded,
     /// The character roster changed through a server update or response.
     RosterChanged,
+    /// The server listed its game modes (`session.game_modes.modes`).
+    GameModesChanged,
+    /// The server answered a game mode switch: on success the roster is now `mode_id`'s
+    /// character list; on failure the roster and current mode stay and `error` says why.
+    GameModeCharacters {
+        mode_id: u32,
+        error: Option<String>,
+    },
     /// A server breath, fatigue or feign-death bar change.
     MirrorTimer(crate::mirror_timers::MirrorTimerMessage),
     /// Server answer to the pending character-creation request.
@@ -617,6 +629,31 @@ impl Account {
         self.bridge()?
             .send::<_, AuthChannel>(request)
             .map_err(SessionError)
+    }
+
+    /// A survival character: race and background, no class (`SurvivalCreateCharacter`).
+    pub fn send_survival_create_character(
+        &self,
+        request: SurvivalCreateCharacter,
+    ) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(request)
+            .map_err(SessionError)
+    }
+
+    /// Character select's game mode button (`AutoConnectToGameModeRealm`): asks the server
+    /// for `mode_id`'s character list. Returns whether a request was sent; unknown,
+    /// disabled or current modes and a switch in flight send nothing.
+    pub fn select_game_mode(&mut self, mode_id: u32) -> Result<bool, SessionError> {
+        self.bridge()?;
+        let Some(request) = self.session.select_game_mode(mode_id) else {
+            return Ok(false);
+        };
+        if let Err(error) = self.bridge()?.send::<_, AuthChannel>(request) {
+            self.session.game_modes.pending = None;
+            return Err(SessionError(error));
+        }
+        Ok(true)
     }
 
     pub fn send_delete_character(&self, character_id: u64) -> Result<(), SessionError> {
@@ -2553,6 +2590,54 @@ impl Account {
         message.is::<CharacterListUpdate>()
             || message.is::<DeleteCharacterResponse>()
             || message.is::<CreateCharacterResponse>()
+            || Self::is_game_mode_message(message)
+    }
+
+    fn is_game_mode_message(message: &ProtocolMessage) -> bool {
+        message.is::<GameModeList>()
+            || message.is::<GameModeCharacterList>()
+            || message.is::<SurvivalRoster>()
+            || message.is::<SurvivalCreateCharacterResponse>()
+            || message.is::<SurvivalSession>()
+    }
+
+    /// Game modes and survival characters (game-server docs/specs/survival-mode.md).
+    fn dispatch_game_mode_message(
+        &mut self,
+        message: ProtocolMessage,
+        output: &mut Vec<AccountEvent>,
+    ) -> Result<(), String> {
+        if message.is::<GameModeList>() {
+            self.session.receive_game_mode_list(decode(message)?);
+            output.push(AccountEvent::GameModesChanged);
+            return Ok(());
+        }
+        if message.is::<GameModeCharacterList>() {
+            let list: GameModeCharacterList = decode(message)?;
+            let (mode_id, error) = (list.mode_id, list.error.clone());
+            let effects = self.session.receive_game_mode_characters(list);
+            output.push(AccountEvent::GameModeCharacters { mode_id, error });
+            output.push(AccountEvent::RosterChanged);
+            return self.apply_effects(effects, output);
+        }
+        if message.is::<SurvivalRoster>() {
+            self.session.receive_survival_roster(decode(message)?);
+            output.push(AccountEvent::RosterChanged);
+            return Ok(());
+        }
+        if message.is::<SurvivalSession>() {
+            self.session.receive_survival_session(decode(message)?);
+            return Ok(());
+        }
+        let result = self
+            .session
+            .receive_survival_character_created(decode(message)?);
+        output.push(AccountEvent::RosterChanged);
+        output.push(AccountEvent::CharacterCreated {
+            success: result.success,
+            error: result.error,
+        });
+        Ok(())
     }
 
     fn dispatch_roster_message(
@@ -2560,6 +2645,9 @@ impl Account {
         message: ProtocolMessage,
         output: &mut Vec<AccountEvent>,
     ) -> Result<(), String> {
+        if Self::is_game_mode_message(&message) {
+            return self.dispatch_game_mode_message(message, output);
+        }
         if message.is::<CharacterListUpdate>() {
             self.session.receive_character_update(decode(message)?);
             output.push(AccountEvent::RosterChanged);
@@ -2737,6 +2825,12 @@ impl Account {
                 }
                 SessionEffect::Transition(screen) => output.push(AccountEvent::Screen(screen)),
                 SessionEffect::ShowFeedback => output.push(AccountEvent::Feedback),
+                SessionEffect::RequestGameModes => self
+                    .connected_bridge()?
+                    .send::<_, AuthChannel>(GameModeListRequest)?,
+                SessionEffect::SelectGameMode(request) => {
+                    self.connected_bridge()?.send::<_, AuthChannel>(request)?
+                }
             }
         }
         Ok(())
@@ -2962,6 +3056,10 @@ mod auth_stale_token_tests;
 #[cfg(test)]
 #[path = "account_toys_tests.rs"]
 mod toys_tests;
+
+#[cfg(test)]
+#[path = "account_game_modes_tests.rs"]
+mod game_modes_tests;
 
 #[cfg(test)]
 #[path = "account_housing_tests.rs"]

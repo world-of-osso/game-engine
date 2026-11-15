@@ -1,0 +1,159 @@
+use super::*;
+use shared::components::{CharacterAppearance, EquipmentAppearance};
+use shared::protocol::{
+    CharacterListEntry, GAME_MODE_STANDARD, GAME_MODE_SURVIVAL, GameModeRecord, SurvivalBackground,
+    SurvivalCharacterInfo,
+};
+
+fn character(id: u64, name: &str) -> CharacterListEntry {
+    CharacterListEntry {
+        tabard: None,
+        character_id: id,
+        name: name.into(),
+        level: 1,
+        race: 1,
+        class: 1,
+        appearance: CharacterAppearance::default(),
+        equipment_appearance: EquipmentAppearance::default(),
+    }
+}
+
+fn record(id: u32, tag: &str) -> GameModeRecord {
+    GameModeRecord {
+        id,
+        tag: tag.into(),
+        name: tag.into(),
+        logo_file_data_id: None,
+        logo_asset: None,
+        promo: None,
+        enabled: true,
+    }
+}
+
+fn dispatch(account: &mut Account, message: ProtocolMessage) -> Vec<AccountEvent> {
+    let mut events = vec![];
+    account.dispatch_message(message, &mut events).unwrap();
+    events
+}
+
+fn logged_in_account() -> Account {
+    let mut account = Account::new(PathBuf::from("/unused-game-mode-data"));
+    account.session.receive_login(
+        LoginResponse {
+            success: true,
+            token: "token".into(),
+            characters: vec![character(1, "Stormy")],
+            error: None,
+        },
+        SessionOptions::default(),
+    );
+    account
+}
+
+#[test]
+fn game_mode_wire_messages_reach_the_session_and_the_host() {
+    let mut account = logged_in_account();
+    let events = dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(GameModeList {
+            modes: vec![
+                record(GAME_MODE_STANDARD, "standard"),
+                record(GAME_MODE_SURVIVAL, "survival"),
+            ],
+            current: GAME_MODE_STANDARD,
+        }),
+    );
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::GameModesChanged]
+    ));
+    assert!(account.session.game_modes.shows_selector());
+
+    account
+        .session
+        .select_game_mode(GAME_MODE_SURVIVAL)
+        .unwrap();
+    let events = dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(GameModeCharacterList {
+            mode_id: GAME_MODE_SURVIVAL,
+            characters: vec![character(2, "Wren")],
+            error: None,
+        }),
+    );
+    assert!(matches!(
+        events.as_slice(),
+        [
+            AccountEvent::GameModeCharacters {
+                mode_id: GAME_MODE_SURVIVAL,
+                error: None
+            },
+            AccountEvent::RosterChanged
+        ]
+    ));
+    assert_eq!(account.session.characters, vec![character(2, "Wren")]);
+
+    let info = SurvivalCharacterInfo {
+        character_id: 2,
+        background: SurvivalBackground::Builder,
+        world_id: 1,
+    };
+    let events = dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalRoster {
+            characters: vec![info.clone()],
+        }),
+    );
+    assert!(matches!(events.as_slice(), [AccountEvent::RosterChanged]));
+    assert_eq!(account.session.game_modes.survivor(2), Some(&info));
+
+    let events = dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalCreateCharacterResponse {
+            success: true,
+            character: Some(character(3, "Ash")),
+            survival: Some(SurvivalCharacterInfo {
+                character_id: 3,
+                ..info.clone()
+            }),
+            error: None,
+        }),
+    );
+    assert!(matches!(
+        events.as_slice(),
+        [
+            AccountEvent::RosterChanged,
+            AccountEvent::CharacterCreated {
+                success: true,
+                error: None
+            }
+        ]
+    ));
+    assert_eq!(account.session.characters.len(), 2);
+
+    let session = SurvivalSession {
+        world_id: 1,
+        world_name: "Stormwind Countryside".into(),
+        map_id: 0,
+        background: SurvivalBackground::Builder,
+    };
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(session.clone())).is_empty());
+    assert_eq!(account.session.game_modes.session, Some(session));
+}
+
+#[test]
+fn selecting_a_game_mode_without_a_connection_leaves_nothing_pending() {
+    let mut account = logged_in_account();
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(GameModeList {
+            modes: vec![
+                record(GAME_MODE_STANDARD, "standard"),
+                record(GAME_MODE_SURVIVAL, "survival"),
+            ],
+            current: GAME_MODE_STANDARD,
+        }),
+    );
+    assert!(account.select_game_mode(GAME_MODE_SURVIVAL).is_err());
+    assert_eq!(account.session.game_modes.pending, None);
+}
