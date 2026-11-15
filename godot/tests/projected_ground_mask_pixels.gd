@@ -124,6 +124,11 @@ func run_case(case: Dictionary) -> bool:
 		"%s: loaded opacity=%s weights=%s color=%s"
 		% [case.name, loaded_opacity, loaded_weights, loaded_color]
 	)
+	# The model's material animation re-samples its tracks whenever they change, which would
+	# overwrite the fixture's inputs below mid-case (Death and Decay's opacity starts at 0).
+	var material_animation := model.get_node_or_null("M2MaterialAnimation")
+	if material_animation != null:
+		material_animation.call("set_sampling", false)
 	for child in model.get_children():
 		if child is MeshInstance3D:
 			var child_material := child.get_active_material(0) as ShaderMaterial

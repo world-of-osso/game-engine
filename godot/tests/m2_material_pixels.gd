@@ -13,6 +13,7 @@ var viewport: SubViewport
 var material: ShaderMaterial
 var sun: DirectionalLight3D
 var fixture_mesh: MeshInstance3D
+var environment: Environment
 
 func _initialize() -> void:
 	call_deferred("run_cases")
@@ -57,7 +58,7 @@ func fixture() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.own_world_3d = true
 	root.add_child(viewport)
-	var environment := Environment.new()
+	environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color.BLACK
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
@@ -200,6 +201,7 @@ func assert_projected_ground_mask() -> bool:
 	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
 	material.set_shader_parameter("third_texture", radial_mask())
 	material.set_shader_parameter("gx_blend", 13)
+	# C is half the packed mesh colour (1), so RGB is 2 S C = 4P without lightning.
 	if not await assert_pixel_at("projected mask keeps quad corners transparent", 4, 4, Color.BLACK):
 		return false
 	if not await assert_pixel_at("projected mask keeps quad centre", SIZE / 2, SIZE / 2, Color.WHITE):
@@ -208,9 +210,9 @@ func assert_projected_ground_mask() -> bool:
 	if not await assert_pixel_at("projected slot 2 ignores slot 1 transform", SIZE / 2, SIZE / 2, Color.WHITE):
 		return false
 	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
-	# Stripes below half intensity stay unsaturated under the 2P colour gain.
-	var dim_red := Color(0.4, 0.0, 0.0)
-	var dim_green := Color(0.0, 0.4, 0.0)
+	# Stripes below a quarter intensity stay unsaturated under the 4P colour gain.
+	var dim_red := Color(0.2, 0.0, 0.0)
+	var dim_green := Color(0.0, 0.2, 0.0)
 	material.set_shader_parameter("base_texture", stripe(dim_red, dim_green))
 	material.set_shader_parameter("texture_matrix_1", offset_matrix(Vector2(0.25, 0.0)))
 	material.set_shader_parameter("third_texture", texture_color(Color.WHITE))
@@ -225,39 +227,52 @@ func assert_projected_ground_mask() -> bool:
 	material.set_shader_parameter("texture_matrix_2", Basis.IDENTITY)
 	material.set_shader_parameter("second_texture", texture_color(Color.WHITE))
 	material.set_shader_parameter("third_texture", radial_mask())
-	# AT-DRAW-2 §4: RGB is 4P times the unlit vertex colour (half the mesh colour), premultiplied
-	# by the draw alpha h only. P = 0.5 * 1.0 * 0.6 = 0.3 with alpha 0.125, so RGB is 0.6 and the
-	# coverage 0.125. This raw shader keeps Godot's blend_mix, which multiplies by that coverage
-	# once more; premultiplying by the product alpha as well would give 0.3 * 0.125^2.
-	material.set_shader_parameter("base_texture", texture_color(Color(0.5, 0.5, 0.5, 0.5)))
-	material.set_shader_parameter("second_texture", texture_color(Color(1.0, 1.0, 1.0, 0.5)))
-	material.set_shader_parameter("third_texture", texture_color(Color(0.6, 0.6, 0.6, 0.5)))
-	if not await assert_pixel(
-		"projected colour is 2P times the mesh colour, not dimmed by texture alpha",
-		over_black(Color(0.6, 0.6, 0.6), 0.125)
-	):
-		return false
-	# h = 0.5 premultiplies RGB and halves the coverage.
-	material.set_shader_parameter("transparency", 0.5)
-	if not await assert_pixel(
-		"projected colour is premultiplied by the draw alpha",
-		over_black(Color(0.6, 0.6, 0.6), 0.03125)
-	):
-		return false
-	material.set_shader_parameter("transparency", 0.0)
-	if not await assert_pixel_at(
-		"projected zero uploaded material alpha suppresses the batch",
-		SIZE / 2,
-		SIZE / 2,
-		Color.BLACK
-	):
+	if not await assert_entry2_terms():
 		return false
 	material.set_shader_parameter("transparency", 1.0)
 	fixture_mesh.mesh = original_mesh
 	material.set_shader_parameter("projected_ground_batch", false)
 	material.set_shader_parameter("projected_uv_row_1", Vector4.ZERO)
 	material.set_shader_parameter("projected_uv_row_2", Vector4.ZERO)
-	print("PASS: projected ground mask keeps transparent corners and draw-alpha premultiplication")
+	print("PASS: projected ground mask keeps transparent corners and the AT-DRAW-5 entry-2 terms")
+	return true
+
+# Q.rgb + ground * (1 - Q.a) in linear light. The binder's blend-13 variant blends
+# ONE / ONE_MINUS_SRC_ALPHA; this raw shader keeps blend_mix, which multiplies Q.rgb by Q.a once more.
+func over_ground(rgb: Color, h: float, coverage: float, ground: Color) -> Color:
+	var linear := rgb.srgb_to_linear() * h * coverage + ground.srgb_to_linear() * (1.0 - coverage)
+	return Color(linear.r, linear.g, linear.b).linear_to_srgb()
+
+# AT-DRAW-5 §3 entry 2, material mode 4, lighting mode 0, with the AT-DRAW-6 inputs: C is half
+# the packed colour track (AT-DRAW-6 §2) and E is zero without lightning (§3), so
+# X = 2 S.rgb C.rgb = S.rgb PackExpand(D), A0 = S.a, Q = h (X, A0), over a grey ground.
+# Texels 0.5 give P = 0.125, so S = 0.5 and A0 = 0.5.
+func assert_entry2_terms() -> bool:
+	var ground := Color(0.5, 0.5, 0.5)
+	environment.background_color = ground
+	var half := texture_color(Color(0.5, 0.5, 0.5, 0.5))
+	for slot in ["base_texture", "second_texture", "third_texture"]:
+		material.set_shader_parameter(slot, half)
+	var track := Vector3(1.0, 0.8, 0.6)
+	var cases := [
+		["C is the packed colour track: X = S.rgb D", track, Vector3.ZERO, 1.0, Color(0.5, 0.4, 0.3)],
+		["the packed colour clamps each channel to 1", Vector3(1.5, 1.5, 1.5), Vector3.ZERO, 1.0, Color(0.5, 0.5, 0.5)],
+		["a zero colour track leaves only the A0 = 4 P.a darkening", Vector3.ZERO, Vector3.ZERO, 1.0, Color.BLACK],
+		["E is zero without lightning: the scene sun adds nothing", track, Vector3.ONE, 1.0, Color(0.5, 0.4, 0.3)],
+		["h premultiplies X and scales the coverage", track, Vector3.ZERO, 0.5, Color(0.5, 0.4, 0.3)],
+		["zero draw alpha leaves the ground untouched", track, Vector3.ZERO, 0.0, Color(0.5, 0.4, 0.3)],
+	]
+	material.set_shader_parameter("sun_direction", Vector3.DOWN)
+	for case in cases:
+		material.set_shader_parameter("mesh_color", case[1])
+		material.set_shader_parameter("direct", case[2])
+		material.set_shader_parameter("transparency", case[3])
+		if not await assert_pixel(case[0], over_ground(case[4], case[3], 0.5 * case[3], ground)):
+			environment.background_color = Color.BLACK
+			return false
+	environment.background_color = Color.BLACK
+	material.set_shader_parameter("mesh_color", Vector3.ONE)
+	material.set_shader_parameter("direct", Vector3.ZERO)
 	return true
 
 func run_cases() -> void:
