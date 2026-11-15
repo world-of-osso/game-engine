@@ -34,21 +34,18 @@ vec3 bronze(vec2 p, float r, float centre, float half_width) {
     vec3 bright = vec3(0.86, 0.66, 0.38);
     return mix(dark, bright, clamp(0.25 + 0.45 * ridge + 0.4 * light, 0.0, 1.0));
 }
-void fragment() {
-    vec2 p = UV - vec2(0.5);
-    float r = length(p) * 2.0;
-    float aa = fwidth(r) * 1.2;
-    float outer_edge = 1.0 - smoothstep(1.0 - aa, 1.0, r);
-    if (level) {
-        // A round icon in a thin rim; its water tints it from the bottom up.
-        float height = clamp((0.5 + 0.5 * inner - UV.y) / inner, 0.0, 1.0);
-        float inside = 1.0 - smoothstep(inner - aa, inner, r);
-        float water = inside * step(height, fill) * step(0.0001, fill);
-        float rim = smoothstep(inner - aa, inner, r);
-        vec3 shade = mix(fill_color, bronze(p, r, 0.5 * (inner + 1.0), 0.5 * (1.0 - inner)), rim);
-        COLOR = vec4(shade, max(water * 0.38, rim) * outer_edge);
-        return;
-    }
+// A round icon in a thin rim; its water tints it from the bottom up.
+vec4 level_ring(vec2 uv, vec2 p, float r, float aa) {
+    float height = clamp((0.5 + 0.5 * inner - uv.y) / inner, 0.0, 1.0);
+    float inside = 1.0 - smoothstep(inner - aa, inner, r);
+    float water = inside * step(height, fill) * step(0.0001, fill);
+    float rim = smoothstep(inner - aa, inner, r);
+    vec3 shade = mix(fill_color, bronze(p, r, 0.5 * (inner + 1.0), 0.5 * (1.0 - inner)), rim);
+    return vec4(shade, max(water * 0.38, rim));
+}
+// Dark track, clockwise fill from 12 o'clock, bronze outer and inner rims; clear over
+// the icon disc.
+vec4 need_ring(vec2 p, float r, float aa) {
     float inner_edge = smoothstep(inner - aa, inner, r);
     vec3 color = vec3(0.05, 0.04, 0.035);
     float alpha = 0.94;
@@ -66,7 +63,15 @@ void fragment() {
     float outline = smoothstep(0.975 - aa, 0.975, r) + (1.0 - smoothstep(0.865 - aa, 0.865, r)) * smoothstep(0.845 - aa, 0.845, r);
     color = mix(color, vec3(0.08, 0.05, 0.02), clamp(outline, 0.0, 1.0) * 0.8);
     alpha = mix(alpha, 1.0, max(rim_out, rim_in));
-    COLOR = vec4(color, alpha * outer_edge * inner_edge);
+    return vec4(color, alpha * inner_edge);
+}
+void fragment() {
+    vec2 p = UV - vec2(0.5);
+    float r = length(p) * 2.0;
+    float aa = fwidth(r) * 1.2;
+    float outer_edge = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+    vec4 shown = level ? level_ring(UV, p, r, aa) : need_ring(p, r, aa);
+    COLOR = vec4(shown.rgb, shown.a * outer_edge);
 }
 "#;
 
