@@ -11,6 +11,7 @@ mod currency;
 mod reputation;
 mod reputation_catalog;
 mod reputation_detail;
+mod skills;
 
 pub use currency::{
     ACTION_CURRENCY_COLLAPSE, CurrencyRow, TOKEN_SCROLL, currency_rows, currency_tooltip,
@@ -20,6 +21,11 @@ pub use reputation_catalog::enrich_reputation_rows;
 pub use reputation_detail::{
     ACTION_REPUTATION_DETAIL_CLOSE, REPUTATION_DESCRIPTION_SCROLL,
     reputation_description_pan_extent, reputation_selection,
+};
+pub use skills::{
+    ABILITIES_HEADER, AbilityRow, SKILLS_SCROLL, SkillRow, SkillsEntry, SkillsView, ability_action,
+    ability_detail, ability_icon, parse_ability_action, parse_header_action, parse_skill_action,
+    refusal_text, skill_action, skills_art_fdids, skills_view,
 };
 
 use game_engine_core::spell_catalog::PrimaryStat;
@@ -98,6 +104,7 @@ pub const ACTION_CLOSE: &str = "character_close";
 pub const ACTION_TAB_CHARACTER: &str = "character_tab:character";
 pub const ACTION_TAB_REPUTATION: &str = "character_tab:reputation";
 pub const ACTION_TAB_CURRENCY: &str = "character_tab:currency";
+pub const ACTION_TAB_SKILLS: &str = "character_tab:skills";
 /// The model scene: left-drag rotates it (`PanningModelSceneMixin`).
 pub const ACTION_MODEL: &str = "character_model";
 /// The PaperDollFrame outside its buttons (`enableMouse`): it blocks the world.
@@ -343,6 +350,9 @@ pub enum CharacterTab {
     Reputation,
     /// Retail CharacterFrameTab3 and Forever ModeTab5; visible only with discovered entries.
     Currency,
+    /// A survivor's skills (Classic `SkillFrame`, Forever `SkillsFrame` ModeTab3); survivors
+    /// have it instead of Reputation and Currency.
+    Skills,
 }
 
 impl CharacterTab {
@@ -352,6 +362,7 @@ impl CharacterTab {
             ACTION_TAB_CHARACTER => Some(Self::PaperDoll),
             ACTION_TAB_REPUTATION => Some(Self::Reputation),
             ACTION_TAB_CURRENCY => Some(Self::Currency),
+            ACTION_TAB_SKILLS => Some(Self::Skills),
             _ => None,
         }
     }
@@ -367,6 +378,8 @@ pub struct CharacterFrameView {
     pub selected_reputation: Option<u32>,
     pub has_currencies: bool,
     pub currencies: Vec<CurrencyRow>,
+    /// A survivor's skills: the frame shows Character and Skills tabs only.
+    pub skills: Option<SkillsView>,
     pub currency_collapsed: bool,
     /// `UnitPVPName("player")`.
     pub title: String,
@@ -552,7 +565,9 @@ pub fn character_frame_screen(ctx: &SharedContext) -> Element {
         ActiveSkin::Forever => read_character_layout().size,
         ActiveSkin::Modern => match view.tab {
             CharacterTab::PaperDoll => read_character_layout().size,
-            CharacterTab::Reputation => reputation::frame_size(read_character_layout().size),
+            CharacterTab::Reputation | CharacterTab::Skills => {
+                reputation::frame_size(read_character_layout().size)
+            }
             CharacterTab::Currency => (currency::WIDTH, FRAME_H),
         },
     };
@@ -560,6 +575,7 @@ pub fn character_frame_screen(ctx: &SharedContext) -> Element {
         CharacterTab::PaperDoll => &view.title,
         CharacterTab::Reputation => reputation::TITLE,
         CharacterTab::Currency => "Currency",
+        CharacterTab::Skills => skills::TITLE,
     };
     let mut children = match thread_skin() {
         ActiveSkin::Modern => window_chrome(FRAME_NAME, (width, height), title, ACTION_CLOSE),
@@ -569,6 +585,10 @@ pub fn character_frame_screen(ctx: &SharedContext) -> Element {
     children.extend(window_portrait(&PORTRAIT));
     if paperdoll {
         children.extend(paperdoll_frame(view));
+    } else if let (CharacterTab::Skills, Some(skills)) = (view.tab, &view.skills) {
+        children.extend(reputation::backgrounds());
+        children.extend(skills::entries(skills, ctx.scroll_first_row(SKILLS_SCROLL)));
+        children.extend(skills::detail(skills.selected.as_ref()));
     } else if view.tab == CharacterTab::Currency {
         children.extend(currency::backgrounds());
         children.extend(currency::entries(
@@ -588,7 +608,7 @@ pub fn character_frame_screen(ctx: &SharedContext) -> Element {
             .find(|row| Some(row.faction_id) == view.selected_reputation);
         children.extend(reputation_detail::detail(selected, ctx));
     }
-    children.extend(tabs(view.tab, view.has_currencies, (width, height)));
+    children.extend(tabs(view.tab, TabSet::of(view), (width, height)));
     crate::panel_lifecycle::bind_close(
         rsx! {
             r#frame {
@@ -655,18 +675,20 @@ fn apply_named_chrome(registry: &mut FrameRegistry, tab: CharacterTab) {
             "CharacterFrameTopTileStreaks",
             "_UI-Frame-TopTileStreaks",
         );
-        for (index, tab_of) in [
-            (1, CharacterTab::PaperDoll),
-            (2, CharacterTab::Reputation),
-            (3, CharacterTab::Currency),
-        ] {
+        // A survivor's Tab2 is Skills, everyone else's Reputation.
+        let selected_index = match tab {
+            CharacterTab::PaperDoll => 1,
+            CharacterTab::Reputation | CharacterTab::Skills => 2,
+            CharacterTab::Currency => 3,
+        };
+        for index in 1..=3 {
             if registry
                 .get_by_name(&format!("CharacterFrameTab{index}"))
                 .is_none()
             {
                 continue; // Tab3 is intentionally absent for an empty wallet.
             }
-            let prefix = if tab_of == tab {
+            let prefix = if index == selected_index {
                 "uiframe-activetab"
             } else {
                 "uiframe-tab"
@@ -1085,11 +1107,38 @@ fn slot_icon(button: &PaperDollButton, view: &PaperDollSlotView) -> Element {
     children
 }
 
+/// Which tabs the frame has: a survivor's Character and Skills, else Character,
+/// Reputation and, with discovered entries, Currency.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TabSet {
+    survivor: bool,
+    has_currencies: bool,
+}
+
+impl TabSet {
+    fn of(view: &CharacterFrameView) -> Self {
+        Self {
+            survivor: view.skills.is_some(),
+            has_currencies: view.has_currencies,
+        }
+    }
+
+    fn shows(self, tab: CharacterTab) -> bool {
+        match tab {
+            CharacterTab::PaperDoll => true,
+            CharacterTab::Reputation => !self.survivor,
+            CharacterTab::Currency => !self.survivor && self.has_currencies,
+            CharacterTab::Skills => self.survivor,
+        }
+    }
+}
+
 /// CF.xml: first BOTTOMLEFT11,2; `SetNumTabs` replaces later XML +1 anchors with +3.
-/// CF.lua67–73/TokenUI.lua: undiscovered wallets do not expose Currency.
-fn tabs(selected: CharacterTab, has_currencies: bool, size: (f32, f32)) -> Element {
+/// CF.lua67–73/TokenUI.lua: undiscovered wallets do not expose Currency. A survivor's
+/// second tab is Skills.
+fn tabs(selected: CharacterTab, set: TabSet, size: (f32, f32)) -> Element {
     if thread_skin() == ActiveSkin::Forever {
-        return forever_tabs(selected, size.0, has_currencies);
+        return forever_tabs(selected, size.0, set);
     }
     let definitions = [
         (
@@ -1104,11 +1153,12 @@ fn tabs(selected: CharacterTab, has_currencies: bool, size: (f32, f32)) -> Eleme
             CharacterTab::Reputation,
             ACTION_TAB_REPUTATION,
         ),
+        (2, skills::TITLE, CharacterTab::Skills, ACTION_TAB_SKILLS),
         (3, "Currency", CharacterTab::Currency, ACTION_TAB_CURRENCY),
     ];
     let tabs: Vec<_> = definitions
         .into_iter()
-        .filter(|(id, _, _, _)| *id != 3 || has_currencies)
+        .filter(|(_, _, which, _)| set.shows(*which))
         .map(|(id, title, which, action)| {
             PanelTab::new(
                 format!("CharacterFrameTab{id}"),
@@ -1127,7 +1177,7 @@ fn tabs(selected: CharacterTab, has_currencies: bool, size: (f32, f32)) -> Eleme
 }
 
 /// Forever `CharacterFrameModeSideTabTemplate` tabs backed by the supported Character states.
-fn forever_tabs(selected: CharacterTab, frame_width: f32, has_currencies: bool) -> Element {
+fn forever_tabs(selected: CharacterTab, frame_width: f32, set: TabSet) -> Element {
     const ICON_SIZE: f32 = 50.0;
     const ICON_CENTER_OFFSET_X: f32 = -3.0;
     const TAB_ART_VERTICAL_TRIM: f32 = 5.0;
@@ -1155,6 +1205,13 @@ fn forever_tabs(selected: CharacterTab, frame_width: f32, has_currencies: bool) 
             Some(819_7103),
         ),
         (
+            3,
+            skills::TITLE,
+            CharacterTab::Skills,
+            ACTION_TAB_SKILLS,
+            Some(skills::SKILLS_TAB_ICON),
+        ),
+        (
             5,
             "Currency",
             CharacterTab::Currency,
@@ -1163,7 +1220,7 @@ fn forever_tabs(selected: CharacterTab, frame_width: f32, has_currencies: bool) 
         ),
     ]
     .into_iter()
-    .filter(|(_, _, tab, _, _)| *tab != CharacterTab::Currency || has_currencies)
+    .filter(|(_, _, tab, _, _)| set.shows(*tab))
     .enumerate()
     .flat_map(|(position, (index, tooltip, tab, action, icon_fdid))| {
         let name = format!("CharacterFrameTab{index}");

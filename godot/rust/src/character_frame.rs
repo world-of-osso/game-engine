@@ -3,6 +3,7 @@
 //! docs/specs/character-frame.md.
 
 pub(crate) mod preview;
+mod survival_skills;
 
 use game_engine_core::input_bindings_data::InputAction;
 use game_engine_session::SessionScreen;
@@ -46,6 +47,7 @@ pub(crate) struct CharacterFrame {
     tab: CharacterTab,
     selected_reputation: Option<u32>,
     currency_collapsed: bool,
+    skills: survival_skills::SkillsTabState,
     ui: Option<Gd<RegistryUi>>,
     micro_ui: Option<Gd<RegistryUi>>,
     /// Left button went down on the model scene and has not been released.
@@ -64,6 +66,7 @@ impl CharacterFrame {
         self.tab = CharacterTab::PaperDoll;
         self.selected_reputation = None;
         self.currency_collapsed = false;
+        self.skills = Default::default();
         self.rotating = false;
     }
 
@@ -139,6 +142,7 @@ impl GameClient {
     /// `CharacterFrame:ShowSubFrame` (CharacterFrame.lua:75-88) for a tab click: hiding
     /// the PaperDollFrame drops its model scene.
     fn toggle_character_tab(&mut self, tab: CharacterTab) {
+        let tab = self.survivor_tab(tab);
         if self.character_frame.open && self.character_frame.tab == tab {
             self.close_character_window();
             return;
@@ -196,6 +200,9 @@ impl GameClient {
         action: &str,
         click: Click,
     ) -> Result<(), FrameError> {
+        if let Some(result) = self.survival_skills_click(action, click) {
+            return result;
+        }
         if let Some(slot) = parse_equipment_slot_action(action) {
             if click.shift {
                 return Ok(());
@@ -222,7 +229,7 @@ impl GameClient {
             return Ok(());
         }
         if let Some(tab) = CharacterTab::from_action(action) {
-            self.show_character_tab(tab);
+            self.show_character_tab(self.survivor_tab(tab));
             return Ok(());
         }
         if !click.right
@@ -432,7 +439,9 @@ impl GameClient {
             slot.icon_fdid = self.drawable_fdid(slot.icon_fdid);
         }
         self.draw_character_backdrops(race_id, class_id);
-        let tab = self.character_frame.tab;
+        let tab = self.survivor_tab(self.character_frame.tab);
+        self.character_frame.tab = tab;
+        let skills = self.survival_skills_view();
         let mut reputation = match (tab, &self.reputation) {
             (CharacterTab::Reputation, Some(snapshot)) => reputation_rows(&snapshot.entries),
             _ => Vec::new(),
@@ -475,6 +484,7 @@ impl GameClient {
             has_currencies,
             currencies,
             currency_collapsed: self.character_frame.currency_collapsed,
+            skills,
             title,
             level: self.character_level_line(level, class_id),
             slots,
@@ -532,7 +542,7 @@ impl GameClient {
         let list_open = self.character_frame.open
             && matches!(
                 self.character_frame.tab,
-                CharacterTab::Reputation | CharacterTab::Currency
+                CharacterTab::Reputation | CharacterTab::Currency | CharacterTab::Skills
             );
         if self.game_menu_ui.is_some() || !list_open {
             return false;

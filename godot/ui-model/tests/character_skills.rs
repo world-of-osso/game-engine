@@ -1,0 +1,303 @@
+//! A survivor's Skills tab (game-server docs/specs/survival-mode.md section 4; Classic
+//! SkillFrame skinned by Forever's Camelot SkillsFrame), over the skills a Militia survivor
+//! starts with (Firearms 2, Blunt 1, Athletics 1) after some First Aid practice.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use game_engine_ui_model::character_frame::{
+    ABILITIES_HEADER, ACTION_TAB_SKILLS, CharacterFrameView, CharacterTab, PAPERDOLL_BUTTONS,
+    PaperDollSlotView, SkillsEntry, ability_action, ability_detail,
+    apply_character_frame_postsetup, character_frame_screen, parse_ability_action,
+    parse_header_action, parse_skill_action, refusal_text, skill_action, skills_view,
+};
+use shared::protocol::{
+    SurvivalAbilityId, SurvivalAbilityInfo, SurvivalAbilityRefusal, SurvivalSkillId,
+    SurvivalSkillProgress, SurvivalSkills,
+};
+use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
+use ui_toolkit::frame::WidgetData;
+use ui_toolkit::registry::FrameRegistry;
+use ui_toolkit::screen::{Screen, SharedContext};
+
+fn ability(
+    ability: SurvivalAbilityId,
+    stamina: f32,
+    cast_ms: u32,
+    cooldown_ms: u32,
+) -> SurvivalAbilityInfo {
+    SurvivalAbilityInfo {
+        ability,
+        stamina_cost: stamina,
+        cast_ms,
+        cooldown_ms,
+        cooldown_left_ms: 0,
+        active: false,
+    }
+}
+
+fn militia() -> SurvivalSkills {
+    let level = |skill| match skill {
+        SurvivalSkillId::Firearms => 2,
+        SurvivalSkillId::Blunt | SurvivalSkillId::Athletics => 1,
+        _ => 0,
+    };
+    SurvivalSkills {
+        skills: SurvivalSkillId::ALL
+            .into_iter()
+            .map(|skill| SurvivalSkillProgress {
+                skill,
+                level: level(skill),
+                experience: if skill == SurvivalSkillId::FirstAid {
+                    60
+                } else {
+                    0
+                },
+                next_level: [100, 283, 520][usize::from(level(skill))],
+            })
+            .collect(),
+        abilities: vec![
+            ability(SurvivalAbilityId::Shove, 12.0, 0, 4000),
+            ability(SurvivalAbilityId::AimedShot, 15.0, 1500, 0),
+            ability(SurvivalAbilityId::Bandage, 0.0, 2500, 0),
+            SurvivalAbilityInfo {
+                active: true,
+                ..ability(SurvivalAbilityId::Sprint, 8.0, 0, 0)
+            },
+            ability(SurvivalAbilityId::Barricade, 0.0, 6000, 0),
+            ability(SurvivalAbilityId::Dodge, 15.0, 0, 2000),
+            ability(SurvivalAbilityId::SteadyAim, 15.0, 750, 0),
+        ],
+        known_recipes: Vec::new(),
+    }
+}
+
+fn view(tab: CharacterTab, collapsed: &BTreeSet<u8>) -> CharacterFrameView {
+    CharacterFrameView {
+        visible: true,
+        tab,
+        skills: Some(skills_view(&militia(), collapsed, None)),
+        title: "Wren".into(),
+        slots: vec![PaperDollSlotView::default(); PAPERDOLL_BUTTONS.len()],
+        race_id: 1,
+        class_id: 1,
+        ..CharacterFrameView::default()
+    }
+}
+
+fn build(view: CharacterFrameView) -> FrameRegistry {
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut shared = SharedContext::new();
+    let tab = view.tab;
+    shared.insert(view);
+    Screen::new(character_frame_screen).sync(&shared, &mut registry);
+    apply_character_frame_postsetup(&mut registry, tab);
+    registry
+}
+
+fn text(registry: &FrameRegistry, name: &str) -> String {
+    let frame = registry
+        .get(
+            registry
+                .get_by_name(name)
+                .unwrap_or_else(|| panic!("no {name}")),
+        )
+        .unwrap();
+    match frame.widget_data.as_ref() {
+        Some(WidgetData::FontString(text)) => text.text.clone(),
+        other => panic!("{name} is {other:?}"),
+    }
+}
+
+fn onclick(registry: &FrameRegistry, name: &str) -> String {
+    registry
+        .get(
+            registry
+                .get_by_name(name)
+                .unwrap_or_else(|| panic!("no {name}")),
+        )
+        .unwrap()
+        .onclick
+        .clone()
+        .unwrap_or_default()
+}
+
+fn set_data_root() {
+    game_engine_ui_model::paths::set_data_root(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn skills_are_grouped_like_classic_skill_categories_and_abilities_follow() {
+    let view = skills_view(&militia(), &BTreeSet::new(), None);
+    let headers: Vec<_> = view
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            SkillsEntry::Header { name, .. } => Some(*name),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        headers,
+        [
+            "Survival Skills",
+            "Weapon Skills",
+            "Professions",
+            "Secondary Skills",
+            "Abilities"
+        ]
+    );
+    let skills: Vec<_> = view
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            SkillsEntry::Skill(row) => Some(row.skill),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(skills.len(), 15);
+    assert_eq!(skills[0], SurvivalSkillId::Athletics);
+    let abilities = view
+        .entries
+        .iter()
+        .filter(|entry| matches!(entry, SkillsEntry::Ability(_)))
+        .count();
+    assert_eq!(abilities, 7);
+    // SelectFirstSkillIfNoneSelected: the first skill row, Athletics 1.
+    let selected = view.selected.unwrap();
+    assert_eq!(
+        (selected.skill, selected.level),
+        (SurvivalSkillId::Athletics, 1)
+    );
+
+    // Collapsing Weapon Skills and Abilities drops their rows only.
+    let collapsed = BTreeSet::from([1, ABILITIES_HEADER]);
+    let view = skills_view(&militia(), &collapsed, Some(SurvivalSkillId::FirstAid));
+    assert_eq!(view.entries.len(), 5 + 15 - 5);
+    assert!(
+        view.entries
+            .iter()
+            .all(|entry| !matches!(entry, SkillsEntry::Ability(_)))
+    );
+    let selected = view.selected.unwrap();
+    assert_eq!((selected.experience, selected.next_level), (60, 100));
+}
+
+#[test]
+fn ability_lines_read_like_spell_tooltips() {
+    let abilities = militia().abilities;
+    let lines: Vec<_> = abilities.iter().map(ability_detail).collect();
+    assert_eq!(
+        lines,
+        [
+            "12 Stamina, Instant, 4 sec cooldown",
+            "15 Stamina, 1.5 sec cast",
+            "2.5 sec cast",
+            "8 Stamina per sec, Instant",
+            "6 sec cast",
+            "15 Stamina, Instant, 2 sec cooldown",
+            "15 Stamina, 0.75 sec cast",
+        ]
+    );
+    assert_eq!(
+        refusal_text(&SurvivalAbilityRefusal::Cooldown),
+        "Ability is not ready yet."
+    );
+    assert_eq!(
+        refusal_text(&SurvivalAbilityRefusal::Other(
+            "Too exhausted to sprint".into()
+        )),
+        "Too exhausted to sprint"
+    );
+}
+
+#[test]
+fn actions_round_trip_and_reject_unknown_indices() {
+    for skill in SurvivalSkillId::ALL {
+        assert_eq!(parse_skill_action(&skill_action(skill)), Some(skill));
+    }
+    for id in SurvivalAbilityId::ALL {
+        assert_eq!(parse_ability_action(&ability_action(id)), Some(id));
+    }
+    assert_eq!(parse_skill_action("survival_skill:15"), None);
+    assert_eq!(parse_ability_action("survival_ability:12"), None);
+    assert_eq!(parse_header_action("survival_skills_header:4"), Some(4));
+    assert_eq!(parse_header_action("survival_skills_header:5"), None);
+}
+
+#[test]
+fn a_survivor_has_character_and_skills_tabs_and_the_skills_list_in_both_presets() {
+    set_data_root();
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        // Forever ModeTab3 is Skills (Camelot CHARACTER_FRAME_TAB.Skills); Modern's second
+        // tab is Skills. No Reputation or Currency. A selected Modern tab takes no click.
+        let skills_tab = match skin {
+            ActiveSkin::Forever => "CharacterFrameTab3",
+            ActiveSkin::Modern => "CharacterFrameTab2",
+        };
+        let paperdoll = build(view(CharacterTab::PaperDoll, &BTreeSet::new()));
+        assert_eq!(
+            onclick(&paperdoll, skills_tab),
+            ACTION_TAB_SKILLS,
+            "{skin:?}"
+        );
+        let registry = build(view(CharacterTab::Skills, &BTreeSet::new()));
+        let present = |name: &str| registry.get_by_name(name).is_some();
+        assert!(present(skills_tab), "{skin:?}");
+        assert!(present("CharacterFrameTab1"), "{skin:?}");
+        if skin == ActiveSkin::Forever {
+            assert!(!present("CharacterFrameTab2"), "no Reputation");
+        }
+        assert!(!present("CharacterFrameTab5"), "no Currency");
+        assert_eq!(text(&registry, "CharacterFrameTitleText"), "Skills");
+        assert_eq!(text(&registry, "SkillsEntry1Name"), "Survival Skills");
+        assert_eq!(text(&registry, "SkillsEntry2Name"), "Athletics");
+        assert_eq!(text(&registry, "SkillsEntry2SkillsBarBarText"), "1 / 10");
+        assert_eq!(
+            onclick(&registry, "SkillsEntry2"),
+            skill_action(SurvivalSkillId::Athletics)
+        );
+        // Selected Athletics in the detail pane, with its experience.
+        assert_eq!(text(&registry, "SkillDetailFrameTitle"), "Athletics");
+        assert_eq!(text(&registry, "SkillDetailFrameRankBarBarText"), "1 / 10");
+        assert_eq!(
+            text(&registry, "SkillDetailFrameExperience"),
+            "Experience: 0 / 283"
+        );
+        assert!(!present("ReputationScrollBox"), "{skin:?}");
+    }
+}
+
+#[test]
+fn scrolling_down_reaches_the_abilities_and_clicking_one_uses_it() {
+    set_data_root();
+    set_thread_skin(ActiveSkin::Forever);
+    // Collapse the four skill groups so the abilities are on screen.
+    let collapsed = BTreeSet::from([0, 1, 2, 3]);
+    let registry = build(view(CharacterTab::Skills, &collapsed));
+    assert_eq!(text(&registry, "SkillsEntry5Name"), "Abilities");
+    assert_eq!(text(&registry, "SkillsEntry6Name"), "Shove");
+    assert_eq!(
+        text(&registry, "SkillsEntry6Detail"),
+        "12 Stamina, Instant, 4 sec cooldown"
+    );
+    assert_eq!(
+        onclick(&registry, "SkillsEntry6"),
+        ability_action(SurvivalAbilityId::Shove)
+    );
+    // Sprint is on: highlighted like a selected row.
+    assert!(
+        registry
+            .get_by_name("SkillsEntry9HighlightMiddle")
+            .is_some()
+    );
+    assert!(
+        registry
+            .get_by_name("SkillsEntry6HighlightMiddle")
+            .is_none()
+    );
+}

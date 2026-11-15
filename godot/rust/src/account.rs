@@ -250,6 +250,10 @@ pub enum AccountEvent {
     RosterChanged,
     /// The server listed its game modes (`session.game_modes.modes`).
     GameModesChanged,
+    /// The survivor's skills snapshot changed (`session.game_modes.skills`).
+    SurvivalSkillsChanged,
+    /// The server's answer to a survivor ability, or the end of its cast.
+    SurvivalAbility(shared::protocol::SurvivalAbilityResult),
     /// The server answered a game mode switch: on success the roster is now `mode_id`'s
     /// character list; on failure the roster and current mode stay and `error` says why.
     GameModeCharacters {
@@ -616,10 +620,11 @@ impl Account {
         Ok(())
     }
 
-    pub fn send_enter_world(&self) -> Result<(), SessionError> {
+    pub fn send_enter_world(&mut self) -> Result<(), SessionError> {
         let Some(request) = self.session.select_character() else {
             return Ok(());
         };
+        self.session.begin_enter_world();
         self.bridge()?
             .send::<_, AuthChannel>(request)
             .map_err(SessionError)
@@ -2485,6 +2490,9 @@ impl Account {
         if Self::is_roster_message(&message) {
             return self.dispatch_roster_message(message, output);
         }
+        if Self::is_survival_skill_message(&message) {
+            return self.dispatch_survival_skill_message(message, output);
+        }
         if message.is::<shared::protocol::GuildInvitation>() {
             output.push(AccountEvent::GuildInvitation(decode(message)?));
             return Ok(());
@@ -3060,6 +3068,9 @@ mod toys_tests;
 #[cfg(test)]
 #[path = "account_game_modes_tests.rs"]
 mod game_modes_tests;
+
+#[path = "account_survival_skills.rs"]
+mod survival_skills;
 
 #[cfg(test)]
 #[path = "account_housing_tests.rs"]

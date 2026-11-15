@@ -38,7 +38,7 @@ GDExtension routes actions. The session and network side is
 
 ### Character creation
 
-- [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Every description is labelled "Placeholder:" until design text exists.
+- [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Each description gives the background's starting skills, kit and signature action (game-server survival spec section 4).
 - [x] Customize stays disabled until a background is chosen; the chosen card is marked.
 - [x] Creating a survival character sends `SurvivalCreateCharacter` with its name, race, appearance and background and no class. Standard creation is unchanged.
 

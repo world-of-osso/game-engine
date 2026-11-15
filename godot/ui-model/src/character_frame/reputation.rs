@@ -106,13 +106,13 @@ pub(super) fn frame_size(paperdoll: (f32, f32)) -> (f32, f32) {
 
 /// The scroll box content rect `(left, top, right, bottom)` inside its padding of 10
 /// (RF.lua:67-69, CRF.lua:70-72), the entry height and the bar size.
-struct ListLayout {
-    rect: (f32, f32, f32, f32),
-    entry_h: f32,
-    bar: (f32, f32),
+pub(super) struct ListLayout {
+    pub rect: (f32, f32, f32, f32),
+    pub entry_h: f32,
+    pub bar: (f32, f32),
 }
 
-fn list_layout() -> ListLayout {
+pub(super) fn list_layout() -> ListLayout {
     match thread_skin() {
         // ScrollBox Inset +4,-4 / -22,+2 (RF.xml:256-261); the Inset TOPLEFT 4,-60 and,
         // off the paper doll, BOTTOMRIGHT -6,4 (CharacterFrame.lua:123-141); entry 22
@@ -143,7 +143,7 @@ fn list_layout() -> ListLayout {
 }
 
 /// `elementSpacing` (RF.lua:68, CRF.lua:71).
-const ENTRY_SPACING: f32 = 3.0;
+pub(super) const ENTRY_SPACING: f32 = 3.0;
 /// `ColoredProgressBarTemplate.FillArea` is inset by 6px on both sides (Camelot XML:8-12).
 const FOREVER_FILL_INSET: f32 = 6.0;
 /// `common-stat-bar-BG` `UiTextureAtlasElementSliceData` (Forever 1.60.1 row 378, element
@@ -151,7 +151,7 @@ const FOREVER_FILL_INSET: f32 = 6.0;
 /// art's border keeps its 5px inner edge, just outside `FillArea`, at any bar width.
 const FOREVER_BAR_CAPS: (f32, f32) = (29.0, 14.0);
 /// A top-level entry's indent (`SetElementIndentCalculator`, RF.lua:34-46).
-const ENTRY_INDENT: f32 = 2.0;
+pub(super) const ENTRY_INDENT: f32 = 2.0;
 
 /// The pane behind the list: Modern's Inset `character-panel-background` widened to the
 /// frame (CharacterFrame.lua:136-139); Forever keeps its full-width panes without the
@@ -261,9 +261,36 @@ pub(super) fn reputation_bar(
     row: &ReputationRow,
     rect: (f32, f32, f32, f32),
 ) -> Element {
+    progress_bar(
+        &format!("{entry}ReputationBar"),
+        row.standing,
+        BarFill {
+            fraction: row.fill,
+            color: row.color,
+            forever_atlas: "common-stat-bar-white",
+        },
+        rect,
+    )
+}
+
+/// How a bar fills: Modern's `UI-Character-Skills-Bar` and Forever's
+/// `ColoredProgressBarTemplate` fill atlas (`SetFillTextureByColorType`), tinted `color`.
+pub(super) struct BarFill<'a> {
+    pub fraction: f32,
+    pub color: &'a str,
+    pub forever_atlas: &'static str,
+}
+
+/// The `ReputationBarTemplate` / `ColoredProgressBarTemplate` art of [`reputation_bar`]
+/// with any text and fill.
+pub(super) fn progress_bar(
+    name: &str,
+    bar_text: &str,
+    fill: BarFill,
+    rect: (f32, f32, f32, f32),
+) -> Element {
     let (x, y, width, height) = rect;
-    let name = format!("{entry}ReputationBar");
-    let fill_w = width * row.fill;
+    let fill_w = width * fill.fraction;
     let (mut children, font_size) = match thread_skin() {
         ActiveSkin::Modern => {
             // `Background` `BLACK_FONT_COLOR` setAllPoints (RF.xml:78-82).
@@ -282,8 +309,8 @@ pub(super) fn reputation_bar(
                 format!("{name}Fill"),
                 SKILLS_BAR,
                 (x, y, fill_w, height),
-                &format!("0,{},0,1", row.fill),
-                row.color,
+                &format!("0,{},0,1", fill.fraction),
+                fill.color,
             ));
             children.extend(texture(
                 format!("{name}LeftTexture"),
@@ -303,26 +330,26 @@ pub(super) fn reputation_bar(
         }
         ActiveSkin::Forever => {
             let mut children = forever_bar_background(&format!("{name}Background"), rect);
-            let fill = resolve_art("common-stat-bar-white");
-            let fill_width = (width - 2.0 * FOREVER_FILL_INSET) * row.fill;
+            let art = resolve_art(fill.forever_atlas);
+            let fill_width = (width - 2.0 * FOREVER_FILL_INSET) * fill.fraction;
             children.extend(texture(
                 format!("{name}Fill"),
-                fill.fdid,
+                art.fdid,
                 (
                     x + FOREVER_FILL_INSET,
                     y + (height - 15.0) / 2.0,
                     fill_width,
                     15.0,
                 ),
-                &fill.tex_coords(row.fill),
-                row.color,
+                &art.tex_coords(fill.fraction),
+                fill.color,
             ));
             (children, 12.0)
         }
     };
     children.extend(text(
         format!("{name}BarText"),
-        row.standing,
+        bar_text,
         rect,
         (font_size, HIGHLIGHT_FONT_COLOR),
         "CENTER",
