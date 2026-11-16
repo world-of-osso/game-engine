@@ -126,7 +126,9 @@ impl GameClient {
                         self.show_npc_line(line)?;
                     }
                 }
-                Err(error) => godot_error!("{error}"),
+                Err(error) => {
+                    godot_error!("{error}");
+                }
             },
             M::RescueEnded(ended) => {
                 let line = client.rescue_ended(&ended);
