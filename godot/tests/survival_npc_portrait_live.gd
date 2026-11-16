@@ -139,7 +139,7 @@ func earn_recruit_trust() -> bool:
 	if not await teleport([0, -10508.8, 1045.23, 60.52]):
 		return false
 	for _mission_index in range(2):
-		if not client.quest_state().frame_open and not await interact_with_npc(TRUST_NPC):
+		if not await ensure_npc_dialog(TRUST_NPC):
 			return false
 		if not await complete_trust_mission():
 			return false
@@ -163,6 +163,8 @@ func complete_trust_mission() -> bool:
 	):
 		return false
 	await click_control(control("QuestFrameUI", "QuestFrameAcceptButton"))
+	if not await ensure_npc_dialog(TRUST_NPC):
+		return false
 	if not await wait_until(
 		func(): return control("QuestFrameUI", "QuestTitleButton1Text") != null,
 		10000,
@@ -184,11 +186,21 @@ func complete_trust_mission() -> bool:
 	):
 		return false
 	await click_control(control("QuestFrameUI", "QuestFrameCompleteQuestButton"))
+	if not await ensure_npc_dialog(TRUST_NPC):
+		return false
 	return await wait_until(
 		func(): return control("QuestFrameUI", "QuestTitleButton1Text") != null,
 		10000,
 		"greeting after mission completion",
 	)
+
+func ensure_npc_dialog(npc_name: String) -> bool:
+	var state: Dictionary = client.quest_state()
+	if state.frame_open and state.npc_name == npc_name:
+		return true
+	if state.frame_open:
+		await close_dialog()
+	return await interact_with_npc(npc_name)
 
 func talk_to_bot() -> bool:
 	for attempt in range(10):
