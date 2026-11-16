@@ -1,6 +1,10 @@
+### Forever atlas post-master verification — 2026-11-16 UTC
+
+VERIFIED, REBASE: branch `fix/forever-profession-atlas` now includes master `62234b6a`, which contains portrait-mask commit `803c21ad9`; the mask guard passes. VERIFIED, TESTS: `forever_atlas_data` 2/2, all-set-one bounds 1/1 with 10 cited missing-path exemptions and one separately asserted zero-area row, ui-model integration 806 passed/6 ignored, and `portrait_mask_guard` 2/2. VERIFIED, LIVE: the post-master profession-opener fixture passes against a matching b8ea server; two captures and the client log are recorded in [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]]. VERIFIED, CASC: 0/12 requested BLPs extracted; the active local resolver index has no archive locations for their keys, and no candidate was produced. See [[forever-data#local-casc-archive-gaps-2026-11-16-utc]] and the local test logs.
+
 ## Forever atlas snapshot and coverage — 2026-11-15
 
-VERIFIED: the full local `wowf` 1.60.1.70938 atlas tables and provenance are active; 67 atlas IDs are in the changed-row audit. Six changed SetID 1 BLPs remain unverified, and the all-set-one real-BLP test stops at missing FDID 8285995. The unit-frame preview changes; Auction attribution is unverified; minimap and nameplate captures are pixel-identical. See [[forever-data#profession-ui-atlas-rows--2026-11-15]] and the local audit receipts.
+VERIFIED: the full local `wowf` 1.60.1.70938 atlas tables and provenance are active; 67 atlas IDs are in the changed-row audit. Six changed SetID 1 BLPs remain unverified, and the initial all-set-one real-BLP test stopped at missing FDID 8285995. The unit-frame preview changes; Auction attribution is unverified; minimap and nameplate captures are pixel-identical. See [[forever-data#profession-ui-atlas-rows--2026-11-15]] and the local audit receipts.
 
 ## Forever player cast fill hidden after the idle bar — 2026-11-15
 
