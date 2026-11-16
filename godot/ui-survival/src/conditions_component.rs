@@ -7,7 +7,7 @@
 use game_engine_ui_model::buff_frame_component::{
     AURA_H, AURA_W, ICON_PADDING, aura_button_contents,
 };
-use game_engine_ui_model::hud_layout::{HudAnchor, hud_layout};
+use game_engine_ui_model::hud_layout::HudAnchor;
 use game_engine_ui_model::survival_conditions::{MAX_CONDITIONS, SurvivalConditions};
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
@@ -22,8 +22,8 @@ pub const HEIGHT: f32 = AURA_H;
 /// Space between the row and the needs HUD under it.
 const GAP: f32 = 6.0;
 
-/// Default place: centred just over the needs HUD at its preset place
-/// (`HudLayout::survival_needs`); HUD Edit Mode moves it.
+/// Default place: centred just over the needs HUD at its default place (the preset's, or
+/// docked above the vehicle bar); HUD Edit Mode moves it.
 pub fn default_anchor(needs: &HudAnchor) -> HudAnchor {
     HudAnchor {
         y: needs.y + NEEDS_HEIGHT + GAP,
@@ -50,7 +50,7 @@ pub fn survival_conditions_screen(ctx: &SharedContext) -> Element {
         .expect("SurvivalConditions must be in SharedContext");
     survival_conditions(
         &conditions,
-        &default_anchor(&hud_layout(ctx).survival_needs),
+        &default_anchor(&crate::needs_hud_component::needs_anchor(ctx)),
     )
 }
 

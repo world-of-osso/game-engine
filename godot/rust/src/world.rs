@@ -56,6 +56,9 @@ mod emotes;
 mod mount;
 #[path = "world_stand.rs"]
 pub(crate) mod stand;
+#[cfg(debug_assertions)]
+#[path = "world_survival_portrait_fixture.rs"]
+mod survival_portrait_fixture;
 #[path = "world_unit_admission_fixture.rs"]
 mod unit_admission_fixture;
 #[path = "world_unit_transform_fixture.rs"]
@@ -554,7 +557,7 @@ fn request_unit_visual(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldMo
     unit.appearance = appearance;
     unit.loading = unit.appearance.as_ref().map(|appearance| {
         let sheath = unit_sheath(snapshot);
-        let request = models.request(appearance, sheath);
+        let request = models.request_world(appearance, sheath);
         log_visual_request(appearance, snapshot.server_id, request, existing_appearance);
         (request, sheath)
     });
@@ -2782,6 +2785,44 @@ mod tests {
             assert!(monitor.observe(replica.unit(PLAYER_ID), 0.02).is_none());
         }
         assert!(monitor.observe(replica.unit(PLAYER_ID), 0.02).is_some());
+    }
+
+    #[test]
+    fn recruited_transient_uses_the_unchanged_creature_display_path() {
+        let id = 42;
+        let mut replica = Replica::for_tests();
+        replica.insert(
+            id,
+            Npc {
+                template_id: 42383,
+                name: "Transient".into(),
+            },
+        );
+        replica.insert(id, ModelDisplay { display_id: 32816 });
+        replica.insert(id, UnitFlags(33024));
+        replica.insert(id, shared::components::UnitFlags2(2048));
+        let expected = Some(UnitAppearance::Creature {
+            display_id: 32816,
+            items: EquipmentAppearance::default(),
+        });
+        for position in [
+            Position {
+                x: -10504.7,
+                y: 60.6,
+                z: -1042.87,
+            },
+            Position {
+                x: -9952.0,
+                y: 33.574837,
+                z: -70.005844,
+            },
+        ] {
+            replica.insert(id, position);
+            let unit = replica.unit(id).unwrap();
+            assert!(!unit.has::<Player>());
+            assert!(!unit.has::<CharacterVisual>());
+            assert_eq!(unit_appearance(unit, None), expected);
+        }
     }
 
     #[test]

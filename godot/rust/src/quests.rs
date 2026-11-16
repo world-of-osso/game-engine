@@ -495,7 +495,7 @@ impl GameClient {
         let effects = quest_ui_action(action, &mut self.account.quests, &mut self.quests.ui);
         for effect in effects {
             match effect {
-                QuestUiEffect::Send(request) => self.account.send_quest_request(request)?,
+                QuestUiEffect::Send(request) => self.send_npc_interaction(request)?,
                 QuestUiEffect::OpenLog => self.open_quest_details()?,
                 QuestUiEffect::CloseLog => self.close_world_map(),
                 QuestUiEffect::ConfirmAbandon { quest_id, popup } => {
@@ -531,8 +531,7 @@ impl GameClient {
         {
             let quest_id = self.quests.pending_abandon.take();
             if let (PopupOutcome::Accepted, Some(quest_id)) = (result.outcome, quest_id) {
-                self.account
-                    .send_quest_request(NpcInteractionRequest::Abandon { quest_id })?;
+                self.send_npc_interaction(NpcInteractionRequest::Abandon { quest_id })?;
             }
         }
         Ok(())
@@ -558,8 +557,7 @@ impl GameClient {
     pub(super) fn close_quest_windows(&mut self) -> Result<bool, FrameError> {
         let mut closed = false;
         if let Some(dialog) = self.account.quests.dialog.take() {
-            self.account
-                .send_quest_request(NpcInteractionRequest::Close { npc: dialog.npc })?;
+            self.send_npc_interaction(NpcInteractionRequest::Close { npc: dialog.npc })?;
             closed = true;
         }
         Ok(closed)

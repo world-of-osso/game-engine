@@ -142,7 +142,7 @@ impl WowAssetLoader {
     }
 
     /// `display_id` holding `items` placed for `sheath`, through the world's visual request
-    /// (`WorldModels::request` then `poll` in the same call): `ready` is whether it was
+    /// (`WorldModels::request_world` then `poll` in the same call): `ready` is whether it was
     /// ready at once, which only a template's answer is (a worker load arrives in a later
     /// frame), and `node` its visual when it was.
     #[func]
@@ -163,7 +163,7 @@ impl WowAssetLoader {
                     items: player_request::equipment(&items)?,
                 };
                 let sheath = player_request::sheath_state(sheath)?;
-                let request = models.request(&appearance, sheath);
+                let request = models.request_world(&appearance, sheath);
                 let ready = models.poll().into_iter().find(|(id, _)| *id == request);
                 ready
                     .map(|(_, parts)| {

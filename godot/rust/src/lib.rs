@@ -138,6 +138,7 @@ mod survival_environment;
 mod survival_fishing;
 mod survival_health_hud;
 mod survival_hud;
+mod survival_npcs;
 mod survival_roofs;
 mod swim;
 mod talking_head;
@@ -373,6 +374,8 @@ pub struct GameClient {
     world_lighting: lighting::WorldLighting,
     /// A survival world's clock, weather and lights (`SurvivalClock`).
     survival: survival_environment::SurvivalEnvironment,
+    /// Survival traders, missions, bot survivors and the survivor's vehicle.
+    survival_npcs: survival_npcs::SurvivalNpcs,
     /// `Map.db2` ID of the map whose terrain is loaded; lighting selects its Light rows.
     world_map_id: Option<u32>,
     /// Witness rays for casts over the LOS bake.
@@ -575,6 +578,7 @@ impl INode3D for GameClient {
             wmo_collision: wmo::collision::WmoCollisionBodies::default(),
             world_lighting: lighting::WorldLighting::new(quality.shadow_cascades),
             survival: Default::default(),
+            survival_npcs: Default::default(),
             world_map_id: None,
             line_of_sight: line_of_sight::LineOfSight::new(&data_root),
             world_camera: camera::WorldCamera::new(quality.far_clip),
@@ -2407,6 +2411,7 @@ impl GameClient {
             visit(ui)?;
         }
         self.group_frames.visit_uis(&mut visit)?;
+        self.survival_npcs.visit_uis(&mut visit)?;
         self.entrance_bar.visit_uis(&mut visit)
     }
 
@@ -3016,6 +3021,8 @@ impl GameClient {
             ("Soft interact", |c, _| c.update_soft_interact()),
             ("Raid target keys", |c, _| c.update_raid_target_keys()),
             ("Mailbox", |c, _| c.update_mailbox()),
+            // Before the TradeFrame and LootFrame show its barter, stock and cargo.
+            ("Survival NPCs", |c, _| c.update_survival_npcs()),
             ("Trade", |c, _| c.update_trade()),
             ("Banks", |c, _| c.update_banks()),
             ("CombatPetStable", |c, _| c.update_combat_stable()),
@@ -3277,6 +3284,7 @@ impl GameClient {
             // The character frame reads the snapshot from the session every frame.
             AccountEvent::SurvivalSkillsChanged => {}
             AccountEvent::SurvivalAbility(result) => self.receive_survival_ability(result)?,
+            AccountEvent::SurvivalNpc(message) => self.receive_survival_npc(*message)?,
             AccountEvent::SurvivalCombatError(reason) => self.add_world_error(
                 game_engine_ui_model::survival_combat::combat_error_text(reason),
             )?,

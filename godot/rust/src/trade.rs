@@ -6,7 +6,7 @@ use game_engine_ui_model::cursor_item::{CursorItem, CursorTarget};
 use game_engine_ui_model::trade::{
     NativeTradeView, TradeRequest, TradeSession, money_texts, parse_money,
 };
-use game_engine_ui_model::trade_frame_component::MONEY_BOXES;
+use game_engine_ui_model::trade_frame_component::{ACTION_RECIPIENT_SLOT_PREFIX, MONEY_BOXES};
 use godot::prelude::*;
 use shared::components::Player;
 use shared::protocol::{TradePartySnapshot, TradeStateUpdate};
@@ -77,11 +77,15 @@ impl GameClient {
         Ok(())
     }
 
+    /// A TradeFrame request: a survival barter's goes to the trader instead.
     pub(crate) fn send_trade(&mut self, request: Option<TradeRequest>) -> Result<(), SessionError> {
-        match request {
-            Some(request) => self.account.send_trade(request),
-            None => Ok(()),
+        let Some(request) = request else {
+            return Ok(());
+        };
+        if self.send_barter_trade_request(&request)? {
+            return Ok(());
         }
+        self.account.send_trade(request)
     }
 
     /// `UnitPopupTradeButtonMixin:OnClick` / `/trade`: `InitiateTrade(unit)`.
@@ -185,9 +189,10 @@ impl GameClient {
     }
 
     fn show_trade(&mut self) -> Result<(), String> {
-        let view = NativeTradeView {
-            frame: self.trade.session.view(),
-        };
+        let mut frame = self.trade.session.view();
+        frame.barter = self.barter_values();
+        let bartering = frame.barter.is_some();
+        let view = NativeTradeView { frame };
         let scale = self.effective_ui_scale();
         if self.trade.ui.is_none() {
             let mut ui = RegistryUi::new_alloc();
@@ -204,6 +209,10 @@ impl GameClient {
         let typed = read_money(&ui);
         ui.bind_mut().set_ui_scale(scale)?;
         ui.bind_mut().set_state(view)?;
+        if bartering {
+            // A barter has no money entry.
+            return Ok(());
+        }
         // `PLAYER_TRADE_MONEY`: the entry shows the offer unless it is being typed.
         let shown = match typed {
             Some((texts, true)) => texts,
@@ -226,7 +235,12 @@ impl GameClient {
         if !error.is_empty() {
             return Err(error.to_string().into());
         }
-        let (texts, focused) = read_money(&ui).ok_or("Trade money boxes missing")?;
+        let bartering = self.barter_values().is_some();
+        let (texts, focused) = match read_money(&ui) {
+            Some(money) => money,
+            None if bartering => (Default::default(), false),
+            None => return Err("Trade money boxes missing".to_string().into()),
+        };
         let blurred = self.trade.money_focused && !focused;
         self.trade.money_focused = focused;
         let mut submit = blurred;
@@ -239,10 +253,17 @@ impl GameClient {
                 submit = true;
                 continue;
             }
+            if let Some(slot) = action
+                .strip_prefix(ACTION_RECIPIENT_SLOT_PREFIX)
+                .and_then(|slot| slot.parse().ok())
+            {
+                self.return_barter_item(slot)?;
+                continue;
+            }
             let request = self.trade.session.click(&action);
             self.send_trade(request)?;
         }
-        if submit {
+        if submit && !bartering {
             self.submit_trade_money(texts)?;
         }
         Ok(())
