@@ -171,38 +171,55 @@ impl SurvivalNpcClient {
     }
 
     /// What a recruit, supply, dismiss or collect choice said, about the NPC `name`.
-    pub fn npc_line(result: &SurvivalNpcResult, name: &str) -> NpcLine {
-        match result.outcome {
-            SurvivalNpcOutcome::Recruited => NpcLine::Chat(format!("{name} joins your base.")),
-            SurvivalNpcOutcome::Supplied => NpcLine::Chat(format!("{name} eats and drinks.")),
-            SurvivalNpcOutcome::Dismissed => NpcLine::Chat(format!("{name} leaves your base.")),
-            SurvivalNpcOutcome::Collected => {
-                NpcLine::Chat(format!("You collect what {name} made."))
-            }
-            SurvivalNpcOutcome::Failed(error) => NpcLine::Error(error.message().into()),
+    pub fn npc_line(result: &SurvivalNpcResult, name: &str) -> Result<NpcLine, String> {
+        if let SurvivalNpcOutcome::Failed(error) = result.outcome {
+            return Ok(NpcLine::Error(error.message().into()));
         }
+        if name.trim().is_empty() {
+            return Err(format!(
+                "Survival NPC {} has no name for {:?}",
+                result.npc, result.outcome
+            ));
+        }
+        let text = match result.outcome {
+            SurvivalNpcOutcome::Recruited => format!("{name} joins your base."),
+            SurvivalNpcOutcome::Supplied => format!("{name} eats and drinks."),
+            SurvivalNpcOutcome::Dismissed => format!("{name} leaves your base."),
+            SurvivalNpcOutcome::Collected => format!("You collect what {name} made."),
+            SurvivalNpcOutcome::Failed(_) => unreachable!("failure returned above"),
+        };
+        Ok(NpcLine::Chat(text))
     }
 
     /// A bot under siege: every survivor of the world hears where.
-    pub fn rescue_alert(&mut self, alert: &SurvivalRescueAlert) -> Vec<NpcLine> {
+    pub fn rescue_alert(&mut self, alert: &SurvivalRescueAlert) -> Result<Vec<NpcLine>, String> {
+        if alert.survivor_name.trim().is_empty() || alert.place_name.trim().is_empty() {
+            return Err(format!(
+                "Rescue event {} lacks a survivor name or named location",
+                alert.event
+            ));
+        }
         self.sieges.insert(alert.event, alert.survivor_name.clone());
         let text = format!(
-            "{} is under attack {}!",
+            "{} is under attack near {}!",
             alert.survivor_name, alert.place_name
         );
-        vec![NpcLine::Info(text.clone()), NpcLine::Chat(text)]
+        Ok(vec![NpcLine::Info(text.clone()), NpcLine::Chat(text)])
     }
 
-    pub fn rescue_ended(&mut self, ended: &SurvivalRescueEnded) -> NpcLine {
-        let name = self
-            .sieges
-            .remove(&ended.event)
-            .unwrap_or_else(|| "The survivor".into());
-        if ended.rescued {
-            NpcLine::Chat(format!("{name} was rescued."))
+    pub fn rescue_ended(&mut self, ended: &SurvivalRescueEnded) -> Result<NpcLine, String> {
+        let name = self.sieges.remove(&ended.event).ok_or_else(|| {
+            format!(
+                "Rescue event {} ended without a known survivor name",
+                ended.event
+            )
+        })?;
+        let text = if ended.rescued {
+            format!("{name} was rescued.")
         } else {
-            NpcLine::Chat(format!("{name} was lost to the dead."))
-        }
+            format!("{name} didn't make it.")
+        };
+        Ok(NpcLine::Chat(text))
     }
 
     /// A barter opened or changed; `None` once it closed.
@@ -428,7 +445,7 @@ mod tests {
             outcome: SurvivalNpcOutcome::Failed(SurvivalNpcError::BaseFull),
         };
         assert!(matches!(
-            SurvivalNpcClient::npc_line(&refused, "Transient"),
+            SurvivalNpcClient::npc_line(&refused, "Transient").unwrap(),
             NpcLine::Error(_)
         ));
     }
@@ -439,14 +456,14 @@ mod tests {
         let alert = SurvivalRescueAlert {
             event: 3,
             survivor_name: "Transient".into(),
-            place_name: "near Goldshire".into(),
+            place_name: "Goldshire".into(),
             place: shared::protocol::SurvivalMapPoint {
                 x: 0.0,
                 y: 0.0,
                 z: 0.0,
             },
         };
-        let lines = client.rescue_alert(&alert);
+        let lines = client.rescue_alert(&alert).unwrap();
         assert_eq!(
             lines[0],
             NpcLine::Info("Transient is under attack near Goldshire!".into())
@@ -456,9 +473,45 @@ mod tests {
             rescued: true,
         };
         assert_eq!(
-            client.rescue_ended(&ended),
+            client.rescue_ended(&ended).unwrap(),
             NpcLine::Chat("Transient was rescued.".into())
         );
+    }
+
+    #[test]
+    fn missing_npc_or_rescue_names_produce_errors_not_player_lines() {
+        for outcome in [
+            SurvivalNpcOutcome::Recruited,
+            SurvivalNpcOutcome::Supplied,
+            SurvivalNpcOutcome::Dismissed,
+            SurvivalNpcOutcome::Collected,
+        ] {
+            let result = SurvivalNpcResult { npc: 9, outcome };
+            assert!(SurvivalNpcClient::npc_line(&result, "").is_err());
+            assert!(SurvivalNpcClient::npc_line(&result, " ").is_err());
+        }
+        let mut client = SurvivalNpcClient::default();
+        for (name, place) in [("", "Goldshire"), ("Transient", ""), (" ", "Goldshire")] {
+            let alert = SurvivalRescueAlert {
+                event: 3,
+                survivor_name: name.into(),
+                place_name: place.into(),
+                place: shared::protocol::SurvivalMapPoint {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            };
+            assert!(client.rescue_alert(&alert).is_err());
+            assert!(
+                client
+                    .rescue_ended(&SurvivalRescueEnded {
+                        event: 3,
+                        rescued: false
+                    })
+                    .is_err()
+            );
+        }
     }
 
     #[test]

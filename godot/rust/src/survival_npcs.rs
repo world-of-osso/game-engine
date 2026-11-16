@@ -75,13 +75,14 @@ impl GameClient {
             .map_or_else(String::new, |player| player.name.clone())
     }
 
-    /// The replica's name of `npc`, else `fallback`.
-    fn survival_npc_name(&self, npc: u64, fallback: &str) -> String {
-        let name = self.npc_name(npc);
-        if name.is_empty() {
-            fallback.to_string()
-        } else {
-            name
+    /// Invalid presentation data is logged, never replaced with an invented name.
+    fn show_valid_npc_line(&mut self, line: Result<NpcLine, String>) -> Result<(), String> {
+        match line {
+            Ok(line) => self.show_npc_line(line),
+            Err(error) => {
+                godot_error!("{error}");
+                Ok(())
+            }
         }
     }
 
@@ -95,8 +96,8 @@ impl GameClient {
         match message {
             M::Dialog(dialog) => client.open_dialog(&dialog, quests),
             M::Result(result) => {
-                let name = self.survival_npc_name(result.npc, "They");
-                return self.show_npc_line(SurvivalNpcClient::npc_line(&result, &name));
+                let name = self.npc_name(result.npc);
+                return self.show_valid_npc_line(SurvivalNpcClient::npc_line(&result, &name));
             }
             M::Closed(closed) => client.close_dialog(closed.npc, quests),
             M::Barter(state) => self.open_barter(state),
@@ -109,7 +110,7 @@ impl GameClient {
                 }
             }
             M::Mission(detail) => {
-                let name = self.survival_npc_name(detail.npc, "");
+                let name = self.npc_name(detail.npc);
                 let client = &mut self.survival_npcs.client;
                 client.show_mission(&detail, name, &mut self.account.quests);
             }
@@ -119,14 +120,17 @@ impl GameClient {
                 let line = client.mission_line(&result);
                 return self.show_npc_line(line);
             }
-            M::RescueAlert(alert) => {
-                for line in client.rescue_alert(&alert) {
-                    self.show_npc_line(line)?;
+            M::RescueAlert(alert) => match client.rescue_alert(&alert) {
+                Ok(lines) => {
+                    for line in lines {
+                        self.show_npc_line(line)?;
+                    }
                 }
-            }
+                Err(error) => godot_error!("{error}"),
+            },
             M::RescueEnded(ended) => {
                 let line = client.rescue_ended(&ended);
-                return self.show_npc_line(line);
+                return self.show_valid_npc_line(line);
             }
             M::Vehicle(state) => client.receive_vehicle(Some(state)),
             M::VehicleGone(_) => client.receive_vehicle(None),
