@@ -2900,6 +2900,7 @@ impl Account {
         message.is::<GameModeList>()
             || message.is::<GameModeCharacterList>()
             || message.is::<SurvivalRoster>()
+            || message.is::<shared::protocol::SurvivalPrestigeRoster>()
             || message.is::<SurvivalCreateCharacterResponse>()
             || message.is::<SurvivalSession>()
     }
