@@ -447,6 +447,11 @@ mod db2_header_tests {
     const EXPECTED_SET_ONE_ATLASES: usize = 239;
     const EXPECTED_MEMBER_ROWS: usize = 20_685;
     const EXPECTED_SET_ONE_MEMBERS: usize = 1_961;
+    // Atlas4300 is a zero-size sentinel with no members; its CASC BLP is 4x4.
+    const EMPTY_SET_ONE_ATLAS_ID: u32 = 4_300;
+    const EMPTY_SET_ONE_ATLAS_FDID: u32 = 8_452_068;
+    const EMPTY_SET_ONE_ATLAS_DIMENSIONS: [u32; 2] = [0, 0];
+    const EMPTY_SET_ONE_BLP_DIMENSIONS: [u32; 2] = [4, 4];
     const PROFESSION_ATLAS: u32 = 4058;
     const PROFESSION_RING_MEMBER: u32 = 39_296;
     const PROFESSION_SHEET_FDID: u32 = 8_164_391;
@@ -475,10 +480,15 @@ mod db2_header_tests {
             }
             let atlas_id = crate::csv_util::parse_field::<u32>(&row, 0).unwrap();
             let [fdid, width, height] = sizes[&atlas_id];
-            assert!(
-                width > 0 && height > 0,
-                "atlas {atlas_id} has empty dimensions"
-            );
+            if atlas_id == EMPTY_SET_ONE_ATLAS_ID {
+                assert_eq!(fdid, EMPTY_SET_ONE_ATLAS_FDID);
+                assert_eq!([width, height], EMPTY_SET_ONE_ATLAS_DIMENSIONS);
+            } else {
+                assert!(
+                    width > 0 && height > 0,
+                    "atlas {atlas_id} has empty dimensions"
+                );
+            }
             assert!(
                 sheets
                     .insert(
@@ -559,6 +569,19 @@ mod db2_header_tests {
             std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         let image = crate::blp::decode_rgba(&bytes)
             .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        if atlas_id == EMPTY_SET_ONE_ATLAS_ID {
+            assert!(
+                members.is_empty(),
+                "zero-dimension atlas {atlas_id} must not have member bounds"
+            );
+            assert_eq!(
+                [image.width, image.height],
+                EMPTY_SET_ONE_BLP_DIMENSIONS,
+                "empty atlas sentinel FDID {}",
+                sheet.fdid
+            );
+            return;
+        }
         assert_eq!(
             [image.width, image.height],
             sheet.dimensions,
@@ -577,9 +600,9 @@ mod db2_header_tests {
         }
     }
 
-    /// Checks every pinned Forever set-1 atlas member against its decoded BLP.
+    /// Checks every Forever set-one member against real BLPs, including atlas4300's empty sentinel.
     #[test]
-    fn forever_profession_atlas_members_fit_the_real_blp() {
+    fn forever_set_one_atlas_members_fit_real_blps() {
         let data_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
         let dir = data_root.join(FOREVER_UI_DB2_DIR);
         let sizes = read_atlas_sizes(&dir).unwrap();
