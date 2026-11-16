@@ -97,9 +97,6 @@ fn attach_survival_fire_sound(
     player.set_max_distance(SURVIVAL_FIRE_SOUND_MAX_DISTANCE);
     player.set_volume_linear(gain);
     parent.add_child(&player);
-    if gain > 0.0 {
-        player.play();
-    }
     player
 }
 
@@ -370,7 +367,7 @@ impl GameObjects {
         }
     }
 
-    fn fire_sound_stream(&mut self) -> Result<Gd<AudioStream>, String> {
+    fn load_or_cache_fire_sound_stream(&mut self) -> Result<Gd<AudioStream>, String> {
         if let Some(stream) = &self.fire_sound_stream {
             return stream.clone();
         }
@@ -554,7 +551,7 @@ impl GameObjects {
             let mut node = Node3D::new_alloc();
             node.set_name(&format!("Mailbox_{id}"));
             let fire_sound = if info.entry == SURVIVAL_FIRE_ENTRY {
-                let stream = self.fire_sound_stream()?;
+                let stream = self.load_or_cache_fire_sound_stream()?;
                 Some(attach_survival_fire_sound(
                     &mut node,
                     &stream,
@@ -571,6 +568,11 @@ impl GameObjects {
                 &(info.display_id as i64).to_variant(),
             );
             parent.add_child(&node);
+            if self.fire_sound_gain.is_some_and(|gain| gain > 0.0)
+                && let Some(player) = fire_sound.as_mut()
+            {
+                player.play();
+            }
             self.objects.insert(
                 id,
                 ObjectNode {
