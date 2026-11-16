@@ -92,6 +92,7 @@ func run_test() -> void:
 		fail("Countdown logout retained world or left overlay active")
 		return
 	print("FIXTURE LOGOUT_EXPIRED")
+	await wait_frames(3)
 	var ui := client.get_node_or_null("CharacterSelectUI")
 	# This fixture's roster puts the unequipped character first; select Input Fixture.
 	var card = ui.find_child("CharCard_1", true, false) if ui != null else null
@@ -99,6 +100,7 @@ func run_test() -> void:
 		fail("Relogin roster missing Input Fixture card")
 		return
 	await click(card)
+	await wait_frames(2)
 	var enter = ui.find_child("EnterWorld", true, false) if ui != null else null
 	if not enter is Button:
 		fail("Relogin roster missing Enter World")
@@ -118,6 +120,7 @@ func run_test() -> void:
 		fail("Rest-area logout did not return immediately to character select")
 		return
 	print("FIXTURE LOGOUT_REST_DONE")
+	await wait_frames(3)
 	ui = client.get_node_or_null("CharacterSelectUI")
 	card = ui.find_child("CharCard_1", true, false) if ui != null else null
 	enter = ui.find_child("EnterWorld", true, false) if ui != null else null
@@ -125,6 +128,7 @@ func run_test() -> void:
 		fail("Prestige reset fixture needs its authenticated roster")
 		return
 	await click(card)
+	await wait_frames(2)
 	await click(enter)
 	if not await wait_screen(client, "Loading", 15000):
 		return
