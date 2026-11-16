@@ -1,4 +1,4 @@
-extends "res://tests/frame_benchmark.gd"
+extends "res://tests/_fps_reprofile_frame_benchmark.gd"
 
 func enter_world(character: String) -> bool:
 	var deadline := Time.get_ticks_msec() + 60000
