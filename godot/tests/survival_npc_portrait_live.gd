@@ -157,21 +157,26 @@ func complete_trust_mission() -> bool:
 		return false
 	await click_control(control("QuestFrameUI", "QuestTitleButton1Text"))
 	if not await wait_until(
-		func(): return control("QuestFrameUI", "QuestFrameAcceptButton") != null,
+		func():
+			return (
+				control("QuestFrameUI", "QuestFrameAcceptButton") != null
+				or control("QuestFrameUI", "QuestFrameCompleteButton") != null
+			),
 		10000,
-		"mission accept button",
+		"mission detail action",
 	):
 		return false
-	await click_control(control("QuestFrameUI", "QuestFrameAcceptButton"))
-	if not await ensure_npc_dialog(TRUST_NPC):
-		return false
-	if not await wait_until(
-		func(): return control("QuestFrameUI", "QuestTitleButton1Text") != null,
-		10000,
-		"accepted mission greeting",
-	):
-		return false
-	await click_control(control("QuestFrameUI", "QuestTitleButton1Text"))
+	if control("QuestFrameUI", "QuestFrameAcceptButton") != null:
+		await click_control(control("QuestFrameUI", "QuestFrameAcceptButton"))
+		if not await ensure_npc_dialog(TRUST_NPC):
+			return false
+		if not await wait_until(
+			func(): return control("QuestFrameUI", "QuestTitleButton1Text") != null,
+			10000,
+			"accepted mission greeting",
+		):
+			return false
+		await click_control(control("QuestFrameUI", "QuestTitleButton1Text"))
 	if not await wait_until(
 		func(): return control("QuestFrameUI", "QuestFrameCompleteButton") != null,
 		10000,
