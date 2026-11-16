@@ -116,7 +116,7 @@ pub(crate) struct SurvivalEnvironment {
     pub footprints: footprints::Footprints,
     /// Snow lying on the ground and the tops of the world.
     snow: snow_cover::SnowCover,
-    /// Snow kept off the ground under the base's roofs.
+    /// Rain and snow kept off the ground under the base's roofs.
     pub roof_snow: roof_snow::RoofSnow,
     /// The survivor's sight factor from a watchtower's deck; `None` on the ground.
     sight: Option<f32>,
@@ -140,11 +140,6 @@ impl SurvivalEnvironment {
         if let Some((_, sky)) = &mut self.clock {
             sky.sight = sight;
         }
-    }
-
-    /// Whether snow lies on the ground now (its cover's written step above bare).
-    pub fn snow_lies(&self) -> bool {
-        self.snow.shown() > 0.0
     }
 
     pub fn clock(&self) -> Option<&SurvivalClock> {

@@ -1,11 +1,13 @@
-//! No snow under a base's roofs (game-server `docs/specs/survival-mode.md` section 12
-//! "Roofs and heights"): the server keeps footprints off the ground under its covers, and
-//! the client draws no lying snow there. While snow lies, the covers around the survivor
-//! (the shared `SurvivalCover` rules over the structures the client knows) are drawn into
-//! a height map: each texel holds the underside of the highest roof over it, Godot y. The
-//! snow shaders (`shaders/survival_snow.gdshaderinc`) skip whatever lies below it; a roof's
-//! own top stays snowed. The map and its area are global shader parameters written only
-//! when the covers change or the survivor walks away from the area's middle.
+//! No rain or snow under a base's roofs (game-server `docs/specs/survival-mode.md` section
+//! 12 "Roofs and heights"): the server keeps survivors dry and footprints off the ground
+//! under its covers, and the client draws no falling drops and no lying snow there. The
+//! covers around the survivor (the shared `SurvivalCover` rules over the structures the
+//! client knows) are drawn into a height map: each texel holds the underside of the
+//! highest roof over it, Godot y. The snow and precipitation shaders
+//! (`shaders/survival_snow.gdshaderinc` `survival_snow_open`) skip whatever lies below it;
+//! a roof's own top stays snowed and wet. The map and its area are global shader
+//! parameters written only when the covers change or the survivor walks away from the
+//! area's middle.
 
 use godot::classes::image::Format;
 use godot::classes::{Image, ImageTexture, RenderingServer};
@@ -142,11 +144,8 @@ impl RoofSnow {
 }
 
 impl crate::GameClient {
-    /// While snow lies, keep the base's roofs' map current for the snow shaders.
+    /// Keep the base's roofs' map current for the snow and precipitation shaders.
     pub(crate) fn update_roof_snow(&mut self) {
-        if !self.survival.snow_lies() {
-            return;
-        }
         let Some(survivor) = self.world.local_player_server_position() else {
             return;
         };

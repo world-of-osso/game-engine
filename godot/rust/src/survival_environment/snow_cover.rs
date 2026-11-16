@@ -67,11 +67,6 @@ impl SnowCover {
         })
     }
 
-    /// The cover's step last written to the shaders.
-    pub fn shown(&self) -> f32 {
-        self.written
-    }
-
     /// No survival world: the cover goes, and is written bare if it was not.
     pub fn reset(&mut self) -> Option<f32> {
         self.cover = None;

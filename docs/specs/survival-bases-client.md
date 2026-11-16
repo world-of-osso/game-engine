@@ -21,7 +21,7 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 12 "Bases", 17 "M
 - [x] Roofs and the lean-to take no ground in the placement check: structures go up under them.
 - [x] Climbing a watchtower's ladder runs on the player cast bar as field work (`Climb Up` 74922, `Climb Down` 74974). On the deck (`SurvivalLookout`) the fog draws back by the lookout's sight factor (lighting relit once on the change).
 - [x] The camera: the survivor's own base's roofs, lean-tos and watchtowers fade (mesh transparency 0.7) while they stand between the camera and the survivor's head, and the camera's collision passes through them, so they never zoom it in. Other bases' roofs, other structures and the world collide as before; nothing else about the camera changes. Fades are written only when a roof starts or stops hiding the survivor or its model is rebuilt (`rebuild_guard` MaterialRebind).
-- [x] While snow lies, no snow covers the ground, grass or models under a roof: a height map of the roofs' undersides (`survival_snow_roofs`, `survival_snow_roof_area`) masks the snow shaders below them, redrawn only when the covers change or the survivor walks 32 yd off its middle (`rebuild_guard` ShaderBroadcast). Standard play never writes it; its area's side 0 skips it.
+- [x] No rain or snow falls and no snow lies on the ground, grass or models under a roof: a height map of the roofs' undersides (`survival_snow_roofs`, `survival_snow_roof_area`) masks the snow and precipitation shaders below them, redrawn only when the covers change or the survivor walks 32 yd off its middle (`rebuild_guard` ShaderBroadcast). Standard play never writes it; its area's side 0 skips it.
 
 ## How it works
 

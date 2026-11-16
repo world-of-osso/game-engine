@@ -20,7 +20,7 @@ Roofs, the lean-to and the watchtower are ordinary structures with shapes (`Surv
 
 - The watchtower's deck is the model's authored collision. The server makes it ground with `ModeSolidObject` (its hull joins `LiveHulls` of its copy only); the client's game-object collision layer already carries it. The ladder is not walkable: climbing is a field work that ends in `mode_rules::move_within_copy` (a near teleport to the ladder's top or foot).
 - The camera's ray excludes the own roofs' collision RIDs (`camera_passes`); roofs have no collision anyway (`GameObjectCollision(false)`), the watchtower does. The fade sets `GeometryInstance3D.transparency` on the model's meshes, which `m2.gdshader` folds into ALPHA without a material write.
-- The roof snow mask compares a fragment's height with the highest cover underside over its texel: the ground, grass and anything lower stays bare, the roof's own top stays snowed.
+- The roof mask compares a fragment's (or a falling drop's) height with the highest cover underside over its texel: the ground, grass and anything lower stays bare and dry, the roof's own top stays snowed.
 
 ### Gotchas
 
