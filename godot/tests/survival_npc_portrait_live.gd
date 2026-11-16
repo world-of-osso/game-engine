@@ -129,18 +129,29 @@ func talk_to_bot() -> bool:
 		if not await teleport([0, bot.x + 0.8, -bot.z, bot.y + 0.3], 2):
 			return false
 		await wait_frames(45)
-		var output := []
-		var code := OS.execute(cli, ["--socket", socket, "quest", "interact", "--npc", NPC_NAME], output, true)
-		if code == 0:
+		var thread := Thread.new()
+		var start_error := thread.start(Callable(self, "run_npc_interaction").bind(cli, socket))
+		if start_error != OK:
+			fail("Could not start Transient interaction: %s" % [start_error])
+			return false
+		while thread.is_alive():
+			await process_frame
+		var result: Array = thread.wait_to_finish()
+		if result[0] == 0:
 			for frame_index in range(300):
 				await process_frame
 				var dialog: Dictionary = client.quest_state()
 				if dialog.frame_open and dialog.npc_name == NPC_NAME:
 					return true
-		print("Transient interact attempt %d failed: %s %s" % [attempt + 1, code, output])
+		print("Transient interact attempt %d failed: %s" % [attempt + 1, result])
 		await wait_frames(45)
 	fail("Could not open Transient's dialog after 10 attempts")
 	return false
+
+func run_npc_interaction(cli: String, socket: String) -> Array:
+	var output := []
+	var code := OS.execute(cli, ["--socket", socket, "quest", "interact", "--npc", NPC_NAME], output, true)
+	return [code, output]
 
 func server_bot_position() -> Vector3:
 	var output := []
