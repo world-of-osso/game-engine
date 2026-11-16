@@ -235,7 +235,7 @@ const MODERN_MAIN_ACTION_BAR: ActionBarLayout = ActionBarLayout {
 
 /// A frame above the bottom stack sits 4 above its topmost bar, as the pet action bar does
 /// (`Shared/EditModeManager.lua:664-672,703-718`).
-const ABOVE_BOTTOM_STACK: f32 = 4.0;
+pub const ABOVE_BOTTOM_STACK: f32 = 4.0;
 
 pub const MODERN: HudLayout = HudLayout {
     // EditModePresetLayouts.lua:231-257.
