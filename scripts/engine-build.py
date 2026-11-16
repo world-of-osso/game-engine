@@ -96,6 +96,15 @@ def allowed(repo_name, path, tracked):
         and path.suffix in {".tsv", ".csv"}
     ):
         return True
+    # Tracked fixtures referenced by Rust test sources are build inputs too.
+    if (
+        tracked
+        and repo_name == ROOT_NAME
+        and parts[0] == "godot"
+        and "tests" in parts
+        and path.suffix in {".csv", ".gd", ".json", ".txt"}
+    ):
+        return True
     # material.rs embeds the ribbon shader with include_str!.
     if tracked and repo_name == ROOT_NAME and parts[:2] == ("godot", "shaders"):
         return path.suffix in {".gdshader", ".gdshaderinc"}

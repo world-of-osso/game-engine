@@ -296,8 +296,12 @@ impl GameClient {
 
     pub(super) fn sync_action_bar(&mut self) -> Result<(), String> {
         let state = self.action_bar_state();
+        // A ridden survival vehicle's OverrideActionBar replaces the bars.
+        let shown = self.client_options.hud.show_action_bars && !self.riding_survival_vehicle();
         if let Some(ui) = self.spells.bar_ui.as_mut() {
-            ui.set_visible(self.client_options.hud.show_action_bars);
+            if ui.is_visible() != shown {
+                ui.set_visible(shown);
+            }
             let mut host = ui.bind_mut();
             host.set_state(state.clone())?;
             return sync_action_bar_swipes(&mut host, &state);
@@ -307,12 +311,12 @@ impl GameClient {
         ui.set_name("MainActionBarUI");
         ui.bind_mut().set_canvas_layer_base(2);
         self.base_mut().add_child(&ui);
-        let shown = ui.bind_mut().show_main_action_bar(state.clone());
-        if let Err(error) = shown {
+        let created = ui.bind_mut().show_main_action_bar(state.clone());
+        if let Err(error) = created {
             ui.free();
             return Err(error);
         }
-        ui.set_visible(self.client_options.hud.show_action_bars);
+        ui.set_visible(shown);
         ui.bind_mut().enable_cursor_inputs();
         sync_action_bar_swipes(&mut ui.bind_mut(), &state)?;
         self.spells.bar_ui = Some(ui);

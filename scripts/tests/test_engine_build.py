@@ -1,9 +1,13 @@
 """Behavioral tests for source-only container builds without network or Cargo."""
 
+import ast
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -60,6 +64,95 @@ fixture = options.get('FIXTURE')
 if fixture and not os.environ.get('FAKE_DOCKER_MISSING_FIXTURE'):
     (output / (fixture + '.gz')).write_bytes(b'bad gzip' if os.environ.get('FAKE_DOCKER_CORRUPT_FIXTURE') else gzip.compress(os.environ.get('FAKE_DOCKER_FIXTURE', 'fixture binary').encode()))
 """
+
+INCLUDE_CALL = re.compile(
+    r'\b(?P<name>include_str|include_bytes|include)!\s*\(\s*'
+    r'(?P<argument>"(?:\\.|[^"\\])*"|concat!\s*\((?P<concat>[^()]*)\))',
+    re.DOTALL,
+)
+RUST_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+SCRIPT_DIR = str(SCRIPT.parent)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+ENGINE_BUILD_SPEC = importlib.util.spec_from_file_location("engine_build", SCRIPT)
+ENGINE_BUILD = importlib.util.module_from_spec(ENGINE_BUILD_SPEC)
+ENGINE_BUILD_SPEC.loader.exec_module(ENGINE_BUILD)
+
+
+def split_macro_arguments(arguments):
+    parts = []
+    start = 0
+    depth = 0
+    in_string = False
+    escaped = False
+    for index, character in enumerate(arguments):
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+        elif character == '"':
+            in_string = True
+        elif character in "([{":
+            depth += 1
+        elif character in ")]}":
+            depth -= 1
+        elif character == "," and depth == 0:
+            parts.append(arguments[start:index].strip())
+            start = index + 1
+    parts.append(arguments[start:].strip())
+    return parts
+
+
+def rust_string(value):
+    value = value.strip()
+    if RUST_STRING.fullmatch(value) is None:
+        return None
+    try:
+        decoded = ast.literal_eval(value)
+    except (SyntaxError, ValueError):
+        return None
+    return decoded if isinstance(decoded, str) else None
+
+
+def relative_include(source, value):
+    return Path(os.path.normpath((source.parent / value).as_posix()))
+
+
+def include_targets(source, argument, tracked):
+    literal = rust_string(argument)
+    if literal is not None:
+        return [relative_include(source, literal)]
+
+    concat = re.fullmatch(r"concat!\s*\((.*)\)", argument, re.DOTALL)
+    if concat is None:
+        return []
+
+    parts = split_macro_arguments(concat.group(1))
+    values = [rust_string(part) for part in parts]
+    if all(value is not None for value in values):
+        return [relative_include(source, "".join(values))]
+
+    first_dynamic = next(index for index, value in enumerate(values) if value is None)
+    last_dynamic = len(values) - 1 - next(
+        index for index, value in enumerate(reversed(values)) if value is None
+    )
+    prefix = "".join(values[:first_dynamic])
+    suffix = "".join(values[last_dynamic + 1 :])
+    prefix_path = relative_include(source, prefix).as_posix()
+    directory_prefix = not prefix or prefix.endswith("/")
+    return sorted(
+        path
+        for path in tracked
+        if (
+            path.as_posix().startswith(prefix_path.rstrip("/") + "/")
+            if directory_prefix
+            else path.as_posix().startswith(prefix_path)
+        )
+        and path.as_posix().endswith(suffix)
+    )
 
 
 class EngineBuildTests(unittest.TestCase):
@@ -217,6 +310,37 @@ class EngineBuildTests(unittest.TestCase):
             for index, arg in enumerate(args)
             if arg == "--build-arg"
         )
+
+    def test_tracked_rust_includes_pass_the_release_context_filter(self):
+        repo = SCRIPT.parents[1]
+        tracked = set(ENGINE_BUILD.git_files(repo, [Path("godot")], True))
+        rust_sources = sorted(path for path in tracked if path.suffix == ".rs")
+        resolved = set()
+        rejected = []
+
+        for source in rust_sources:
+            contents = (repo / source).read_text()
+            for match in INCLUDE_CALL.finditer(contents):
+                line = contents.count("\n", 0, match.start()) + 1
+                for target in include_targets(source, match.group("argument"), tracked):
+                    if target not in tracked:
+                        continue
+                    resolved.add(target)
+                    if not ENGINE_BUILD.allowed(ENGINE_BUILD.ROOT_NAME, target, True):
+                        rejected.append(
+                            f"{source}:{line}: {match.group('name')}! includes {target}"
+                        )
+
+        self.assertIn(Path("godot/ui-model/src/game/defined_items.tsv"), resolved)
+        survival_tables = {
+            path
+            for path in tracked
+            if path.parent == Path("godot/core/src/talent_data/survival_talents")
+            and path.suffix == ".csv"
+        }
+        self.assertTrue(survival_tables)
+        self.assertTrue(survival_tables <= resolved)
+        self.assertEqual(rejected, [], "\n".join(rejected))
 
     def test_saved_host_builds(self):
         result = self.build()

@@ -1,9 +1,10 @@
 //! The camera and a base's roofs (game-server `docs/specs/survival-mode.md` section 12
 //! "Roofs and heights"; game-engine `docs/specs/survival-bases-client.md`): the survivor's
-//! own base's roofs, lean-tos and watchtowers fade while they stand between the camera
-//! and the survivor (World of Warcraft fades what hides the player the same way), and the
-//! camera's collision passes through them so they never pull it in. Nothing else about
-//! the camera changes: other structures, the world and other bases collide as before.
+//! own base's roofs, lean-tos and watchtowers fade while one of their roofs (from its
+//! underside up, over the survivor's head) stands between the camera and the head (World
+//! of Warcraft fades what hides the player the same way), and the camera's collision
+//! passes through them so they never pull it in. Nothing else about the camera changes:
+//! other structures, the world and other bases collide as before.
 //!
 //! A roof's fade is its meshes' `GeometryInstance3D.transparency`, written only when it
 //! starts or stops hiding the survivor or its model is rebuilt, and counted by
@@ -20,33 +21,6 @@ use crate::rebuild_guard::{self, Rebuild};
 pub(crate) const FADED: f32 = 0.7;
 /// The survivor's head over its feet, where the camera looks (yards).
 const HEAD_HEIGHT: f32 = 2.0;
-
-/// Whether the sight line from `eye` to `target` passes through the box `(min, max)`
-/// (slab test).
-pub(crate) fn blocks_view(
-    eye: glam::Vec3,
-    target: glam::Vec3,
-    (min, max): (glam::Vec3, glam::Vec3),
-) -> bool {
-    let direction = target - eye;
-    let (mut near, mut far) = (0.0_f32, 1.0_f32);
-    for axis in 0..3 {
-        let (start, step) = (eye[axis], direction[axis]);
-        if step.abs() < 1e-6 {
-            if start < min[axis] || start > max[axis] {
-                return false;
-            }
-            continue;
-        }
-        let (a, b) = ((min[axis] - start) / step, (max[axis] - start) / step);
-        near = near.max(a.min(b));
-        far = far.min(a.max(b));
-        if near > far {
-            return false;
-        }
-    }
-    true
-}
 
 /// A roof's fade as last written: whether it hides the survivor, and the model it was
 /// written to (a rebuilt model starts opaque).
@@ -107,15 +81,14 @@ impl crate::GameClient {
             return Ok(());
         };
         let feet = player.get_global_position();
-        let eye = glam::Vec3::new(eye.x, eye.y, eye.z);
-        let head = glam::Vec3::new(feet.x, feet.y + HEAD_HEIGHT, feet.z);
+        // WoW axes, as the structures' shapes.
+        let eye = [eye.x, -eye.z, eye.y];
+        let head = [feet.x, -feet.z, feet.y + HEAD_HEIGHT];
+        let bases = &self.account.survival_bases;
         let roofs: Vec<(u64, bool, Option<InstanceId>)> = own
             .iter()
             .map(|&object| {
-                let hides = self
-                    .game_objects
-                    .world_bounds(object)
-                    .is_some_and(|bounds| blocks_view(eye, head, bounds));
+                let hides = bases.hides_survivor(object, eye, head);
                 (object, hides, self.game_objects.model_instance(object))
             })
             .collect();
@@ -144,28 +117,6 @@ impl crate::GameClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Vec3;
-
-    #[test]
-    fn a_roof_hides_the_survivor_only_when_it_crosses_the_sight_line() {
-        // A roof 3 yd up over the survivor, 6 yd square.
-        let roof = (Vec3::new(-3.0, 3.0, -3.0), Vec3::new(3.0, 3.6, 3.0));
-        let head = Vec3::new(0.0, 2.0, 0.0);
-        assert!(
-            blocks_view(Vec3::new(8.0, 9.0, 0.0), head, roof),
-            "the camera above and behind looks down through the roof"
-        );
-        assert!(
-            !blocks_view(Vec3::new(12.0, 2.5, 0.0), head, roof),
-            "a level camera under the eaves sees the survivor"
-        );
-        assert!(
-            !blocks_view(Vec3::new(8.0, 9.0, 0.0), Vec3::new(20.0, 2.0, 0.0), roof),
-            "the survivor away from the roof"
-        );
-        // Straight down onto the roof.
-        assert!(blocks_view(Vec3::new(0.5, 20.0, 0.5), head, roof));
-    }
 
     #[test]
     fn fades_are_written_only_when_a_roof_starts_or_stops_hiding_or_its_model_changes() {

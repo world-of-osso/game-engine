@@ -295,6 +295,27 @@ fn build_mode_picks_learned_structures_rotates_previews_and_places_valid_ones() 
 }
 
 #[test]
+fn an_idle_wheel_leaves_the_preview_facing_as_it_was() {
+    let mut state = state();
+    assert!(state.pick(SurvivalStructureKind::Barricade));
+    for _ in 0..60 {
+        state.rotate_by_input(0.0, 0.0);
+    }
+    assert_eq!(state.mode.facing, 0.0, "a second of frames without input");
+    state.rotate_by_input(2.0, 0.0);
+    assert!(
+        (state.mode.facing - ROTATE_STEP).abs() < 1e-5,
+        "one step per wheel turn"
+    );
+    state.rotate_by_input(-0.5, -1.0);
+    let back = std::f32::consts::TAU - ROTATE_STEP;
+    assert!(
+        (state.mode.facing - back).abs() < 1e-5,
+        "the wheel and a key together"
+    );
+}
+
+#[test]
 fn a_structure_clicked_in_build_mode_opens_its_panel() {
     let mut state = state();
     state.receive_structures(SurvivalStructures {
@@ -655,7 +676,7 @@ fn the_panel_offers_barricade_on_an_unboarded_door_and_quick_brace_to_survivors_
 /// `data/structure_shapes.tsv`).
 fn shapes() -> SurvivalStructureShapes {
     use shared::protocol::{SurvivalCoverBox, SurvivalLadder, SurvivalRoofSnap};
-    let (min, max) = ([-3.7818, -2.673, -0.4884], [3.7686, 2.8314, 0.1056]);
+    let (min, max) = ([-0.4431, -2.9772, -0.2526], [3.4996, 2.4748, 4.5934]);
     let deck = SurvivalCoverBox {
         min: [-2.45, -4.1],
         max: [5.46, 4.59],
@@ -665,9 +686,9 @@ fn shapes() -> SurvivalStructureShapes {
         shapes: vec![
             SurvivalStructureShape {
                 kind: SurvivalStructureKind::WoodWall,
-                scale: 1.0,
-                min: [-1.17, -2.7, -0.15],
-                max: [1.52, 2.79, 3.08],
+                scale: 0.55,
+                min: [-1.356745, -2.723081, -0.311164],
+                max: [1.193246, 2.724106, 2.485904],
                 snap: None,
                 covers: Vec::new(),
                 deck: None,
@@ -675,14 +696,14 @@ fn shapes() -> SurvivalStructureShapes {
             },
             SurvivalStructureShape {
                 kind: SurvivalStructureKind::FlatRoof,
-                scale: 0.66,
+                scale: 0.8,
                 min,
                 max,
-                snap: Some(SurvivalRoofSnap::Along),
+                snap: Some(SurvivalRoofSnap::Out([-0.26104, -0.22192, 3.2536])),
                 covers: vec![SurvivalCoverBox {
-                    min: [min[0], min[1]],
-                    max: [max[0], max[1]],
-                    height: min[2],
+                    min: [0.24, -2.48],
+                    max: [3.04, 1.92],
+                    height: 2.96,
                 }],
                 deck: None,
                 ladder: None,
@@ -693,10 +714,17 @@ fn shapes() -> SurvivalStructureShapes {
                 min: [-5.36, -6.21, -0.02],
                 max: [7.33, 6.69, 14.53],
                 snap: None,
-                covers: vec![SurvivalCoverBox {
-                    height: 8.0,
-                    ..deck
-                }],
+                covers: vec![
+                    SurvivalCoverBox {
+                        height: 8.0,
+                        ..deck
+                    },
+                    SurvivalCoverBox {
+                        min: [-4.21, -6.23],
+                        max: [7.0, 6.68],
+                        height: 11.6,
+                    },
+                ],
                 deck: Some(deck),
                 ladder: Some(SurvivalLadder {
                     foot: [6.2, 0.3],
@@ -736,7 +764,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     state.set_preview(Some((SITE.0 + 6.0, SITE.1 + 0.5, 40.0)), builder, flat);
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
-    // The shared snap: model x along the wall, its eave on the wall's top (40 + 3.08).
+    // The shared snap: model x extends outward from the wall's top (40 + 2.485904).
     let walls = [shapes()
         .get(SurvivalStructureKind::WoodWall)
         .unwrap()
@@ -758,7 +786,19 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         (preview.x, preview.y, preview.z, preview.facing),
         (expected.x, expected.y, expected.z, expected.facing)
     );
-    assert!((preview.z - (43.08 + 0.4884)).abs() < 0.001);
+    assert!(
+        (preview.z + 3.2536 - 42.485904).abs() < 0.001,
+        "rear beam on the wall"
+    );
+    let cover = shapes()
+        .get(SurvivalStructureKind::FlatRoof)
+        .unwrap()
+        .covers[0];
+    let underside = preview.z + cover.height;
+    assert!(
+        (2.1..2.3).contains(&(underside - wall.z)),
+        "canopy stays just above head height"
+    );
     assert_eq!(
         state.place(),
         Some(SurvivalPlaceStructure {
@@ -786,7 +826,7 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
     let roof = SurvivalStructureInfo {
         facing: std::f32::consts::FRAC_PI_2,
         z: 43.57,
-        ..structure(31, SurvivalStructureKind::FlatRoof, SITE.0 + 7.0, SITE.1)
+        ..structure(31, SurvivalStructureKind::FlatRoof, SITE.0 + 5.0, SITE.1)
     };
     let tower = structure(32, SurvivalStructureKind::Watchtower, SITE.0 - 20.0, SITE.1);
     let foreign = SurvivalStructureInfo {
@@ -805,15 +845,19 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
     });
     let covers = state.covers();
     let roof_cover = covers.iter().find(|(object, _)| *object == 31).unwrap().1;
-    assert!(roof_cover.shelters([SITE.0 + 7.0, SITE.1, 40.0], 10.0));
-    assert!(!roof_cover.shelters([SITE.0 + 12.0, SITE.1, 40.0], 10.0));
-    assert_eq!(covers.iter().filter(|(object, _)| *object == 32).count(), 1);
+    assert!(roof_cover.shelters([SITE.0 + 5.0, SITE.1 + 1.0, 40.0], 10.0));
+    assert!(!roof_cover.shelters([SITE.0 + 10.0, SITE.1, 40.0], 10.0));
+    assert_eq!(
+        covers.iter().filter(|(object, _)| *object == 32).count(),
+        2,
+        "under its deck and its canopy"
+    );
     assert_eq!(
         state.own_roofs(),
         vec![31, 32],
         "not another base's, not a chest"
     );
-    assert_eq!(state.scale(SurvivalStructureKind::FlatRoof), 0.66);
+    assert_eq!(state.scale(SurvivalStructureKind::FlatRoof), 0.8);
     assert_eq!(state.scale(SurvivalStructureKind::Bed), 1.0);
     // Ground goes up under a roof: its footprint takes none; a chest's does.
     state.receive_claims(SurvivalClaims {
@@ -843,4 +887,60 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
     assert_eq!(state.sight_factor(), 1.5);
     state.receive_lookout(SurvivalLookout::default());
     assert_eq!(state.lookout, None);
+}
+
+#[test]
+fn a_roof_hides_the_survivor_only_while_it_is_over_the_head_and_crosses_the_sight_line() {
+    let mut state = state();
+    state.receive_shapes(shapes());
+    let roof = SurvivalStructureInfo {
+        z: 39.2323,
+        ..structure(31, SurvivalStructureKind::FlatRoof, SITE.0 - 1.5, SITE.1)
+    };
+    let tower = structure(32, SurvivalStructureKind::Watchtower, SITE.0 - 30.0, SITE.1);
+    state.receive_structures(SurvivalStructures {
+        structures: vec![roof, tower],
+        removed: Vec::new(),
+    });
+    // Under the roof (feet at 40, head 2 yd up).
+    let head = [SITE.0, SITE.1, 42.0];
+    assert!(
+        state.hides_survivor(31, [SITE.0 + 4.0, SITE.1, 52.0], head),
+        "the camera above and behind looks down through it"
+    );
+    assert!(
+        !state.hides_survivor(31, [SITE.0 + 12.0, SITE.1, 42.05], head),
+        "a level camera under its eaves"
+    );
+    assert!(
+        !state.hides_survivor(
+            31,
+            [SITE.0 + 4.0, SITE.1, 52.0],
+            [SITE.0 + 20.0, SITE.1, 42.0]
+        ),
+        "the survivor away from it"
+    );
+    // At the ladder's foot, under the canopy's edge: neither a low camera nor one behind
+    // the posts and below the deck is hidden by it.
+    let foot = [SITE.0 - 30.0 + 6.2, SITE.1 + 0.3, 42.0];
+    assert!(!state.hides_survivor(32, [foot[0] + 15.0, foot[1], 44.6], foot));
+    assert!(!state.hides_survivor(32, [foot[0] - 20.0, foot[1], 45.0], foot));
+    // On the deck: the deck underfoot never hides the survivor, the canopy overhead does
+    // from above.
+    let deck = [SITE.0 - 30.0 + 4.4, SITE.1 + 0.3, 40.0 + 9.2 + 2.0];
+    assert!(state.hides_survivor(32, [deck[0] - 14.0, deck[1], deck[2] + 5.0], deck));
+    assert!(
+        !state.hides_survivor(32, [deck[0] + 20.0, deck[1], deck[2] + 0.2], deck),
+        "a level camera under the canopy"
+    );
+}
+
+#[test]
+fn a_segment_crosses_a_box_only_through_it() {
+    let roof = ([-3.0, -3.0, 3.0], [3.0, 3.0, 3.6]);
+    let head = [0.0, 0.0, 2.0];
+    assert!(crosses_box([8.0, 0.0, 9.0], head, roof));
+    assert!(!crosses_box([12.0, 0.0, 2.5], head, roof));
+    assert!(!crosses_box([8.0, 0.0, 9.0], [20.0, 0.0, 2.0], roof));
+    assert!(crosses_box([0.5, 0.5, 20.0], head, roof), "straight down");
 }

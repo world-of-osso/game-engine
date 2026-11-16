@@ -18,8 +18,9 @@ float survival_snow_open(vec3 world_position) {
 	if (uv.x < 0.0 || uv.y < 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
 		return 1.0;
 	}
-	ivec2 size = textureSize(survival_snow_roofs, 0);
-	float underside = texelFetch(survival_snow_roofs, ivec2(uv * vec2(size)), 0).r;
+	// Not `size`: the precipitation shader that includes this has a uniform of that name.
+	ivec2 roof_texels = textureSize(survival_snow_roofs, 0);
+	float underside = texelFetch(survival_snow_roofs, ivec2(uv * vec2(roof_texels)), 0).r;
 	return world_position.y < underside - 0.05 ? 0.0 : 1.0;
 }
 

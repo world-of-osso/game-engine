@@ -1,6 +1,15 @@
 ## Survival world-event client, part 1 — 2026-11-16
 
 VERIFIED, TEST: on `survival/wp7b`, `game-engine-core --test survival_flood` passes 2/2 geometry cases, `game-engine-ui-model --test integration -- survival_world_events` passes 6/6, `game-engine-godot --lib -- account_game_modes_tests::world_event_news_floods_and_douse_refusals_reach_the_host survival_environment` passes 19/19, and `game-engine-network -- full_wire_fingerprint missing_registered_codec unknown_wire_codec` passes 3/3. The client receives `WorldEventNews`, `SurvivalFlood` and `SurvivalDouseRefused`; it routes event reports through the approved event lines, displays douse refusals in the error frame, and draws flood zones with the existing Slow Water material. Flood height updates only the surface transform; meshes are released before map liquid-material caches reset. Commits `8c255b1b4`, `d42fcf0a8`, `19f40207d`. Test logs: `/home/osso/.worktrees/logs/survival-wp7b/e5-{core,uimodel,godot,network}.log`. Live crops remain pending; no live proof is claimed.
+## White NPC portrait after template caching — 2026-11-16
+
+VERIFIED: the server keeps Transient's display and appearance fields across recruitment. The direct cold/warm portrait fixture reproduces a white head at mean RGBA difference 0.401582 and passes at 0.000000 when detached requests retain the prepared NPC appearance. See [[portrait-world-template]].
+
+## Roof canopy support point — 2026-11-16
+
+VERIFIED (native M2/SKIN): display 90529 has a horizontal canopy. Its post feet were incorrectly snapped to the wall top, which raised the canopy and left posts hanging above the wall. Explicit beam/eave support points and a canopy-only cover rectangle replace the GeoBox-minimum snap; native geometry tests compare the rendered roof with the shelter samples. See [[survival-bases#roofs-and-heights-wp10b]]. VERIFIED, LIVE: the 10 yd elevated side view and inspected 3× crop frame the horizontal cover, wall, sheltered survivor and warmth tooltip together; see [[survival-bases#canopy-support-live-proof--2026-11-16]].
+
+## Survival roofs and heights (WP10b) — 2026-11-16
 
 ### Forever atlas post-master verification — 2026-11-16 UTC
 

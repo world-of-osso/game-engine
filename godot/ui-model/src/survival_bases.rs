@@ -40,6 +40,28 @@ const HIGHLIGHT_CODE: &str = "|cffffffff";
 const RED_CODE: &str = "|cffff2020";
 const GREEN_CODE: &str = "|cff20ff20";
 
+/// Whether the segment from `from` to `to` passes through the box `(min, max)` (slab
+/// test).
+pub fn crosses_box(from: [f32; 3], to: [f32; 3], (min, max): ([f32; 3], [f32; 3])) -> bool {
+    let (mut near, mut far) = (0.0_f32, 1.0_f32);
+    for axis in 0..3 {
+        let (start, step) = (from[axis], to[axis] - from[axis]);
+        if step.abs() < 1e-6 {
+            if start < min[axis] || start > max[axis] {
+                return false;
+            }
+            continue;
+        }
+        let (a, b) = ((min[axis] - start) / step, (max[axis] - start) / step);
+        near = near.max(a.min(b));
+        far = far.min(a.max(b));
+        if near > far {
+            return false;
+        }
+    }
+    true
+}
+
 /// Where a structure stands.
 fn pose(structure: &SurvivalStructureInfo) -> SurvivalPose {
     SurvivalPose {
@@ -169,6 +191,34 @@ impl SurvivalBasesState {
             })
             .map(|structure| structure.object)
             .collect()
+    }
+
+    /// Whether own structure `object` hides the survivor's head from the camera's eye
+    /// (both WoW): the sight line crosses one of its roofs, from the roof's underside up
+    /// to the structure's top, that is over the head. A watchtower's posts, a deck the
+    /// survivor stands on and anything under the roofs do not hide it.
+    pub fn hides_survivor(&self, object: u64, eye: [f32; 3], head: [f32; 3]) -> bool {
+        let Some(structure) = self.structures.get(&object) else {
+            return false;
+        };
+        let Some(shape) = self.shape(structure.kind) else {
+            return false;
+        };
+        let pose = pose(structure);
+        let local = |[x, y, z]: [f32; 3]| {
+            let [lx, ly] = pose.to_local(x, y);
+            [lx, ly, z - pose.z]
+        };
+        let (eye, head) = (local(eye), local(head));
+        shape
+            .covers
+            .iter()
+            .filter(|cover| cover.height > head[2])
+            .any(|cover| {
+                let min = [cover.min[0], cover.min[1], cover.height];
+                let max = [cover.max[0], cover.max[1], shape.max[2].max(cover.height)];
+                crosses_box(eye, head, (min, max))
+            })
     }
 
     /// The game-object scale `kind` stands at.
@@ -373,6 +423,21 @@ impl SurvivalBasesState {
     pub fn cancel_placement(&mut self) -> bool {
         self.mode.preview = None;
         self.mode.placing.take().is_some()
+    }
+
+    /// Turn the structure being placed by one frame's rotate inputs: a step per wheel
+    /// direction (none while the wheel is idle) plus the housing rotate keys' `keys` steps
+    /// (positive turns left).
+    pub fn rotate_by_input(&mut self, wheel: f32, keys: f32) {
+        // Not `f32::signum`, which is 1 for an idle wheel's 0.
+        let wheel = if wheel > 0.0 {
+            1.0
+        } else if wheel < 0.0 {
+            -1.0
+        } else {
+            0.0
+        };
+        self.rotate(wheel + keys);
     }
 
     /// Turn the structure being placed by `steps` rotate inputs (positive turns left).
