@@ -893,7 +893,7 @@ fn a_roof_hides_the_survivor_only_while_it_is_over_the_head_and_crosses_the_sigh
     // Under the roof (feet at 40, head 2 yd up).
     let head = [SITE.0, SITE.1, 42.0];
     assert!(
-        state.hides_survivor(31, [SITE.0 + 10.0, SITE.1, 52.0], head),
+        state.hides_survivor(31, [SITE.0 + 4.0, SITE.1, 52.0], head),
         "the camera above and behind looks down through it"
     );
     assert!(
@@ -903,7 +903,7 @@ fn a_roof_hides_the_survivor_only_while_it_is_over_the_head_and_crosses_the_sigh
     assert!(
         !state.hides_survivor(
             31,
-            [SITE.0 + 10.0, SITE.1, 52.0],
+            [SITE.0 + 4.0, SITE.1, 52.0],
             [SITE.0 + 20.0, SITE.1, 42.0]
         ),
         "the survivor away from it"

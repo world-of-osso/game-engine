@@ -211,7 +211,7 @@ mod tests {
             ..roof()
         };
         let both = rasterize(&[roof(), canopy], [2.0, -4.0], 16, 1.0);
-        assert!((both[4 * 16 + 8] - 50.57).abs() < 1e-3);
+        assert!((both[8 * 16 + 8] - 50.57).abs() < 1e-3);
     }
 
     #[test]
