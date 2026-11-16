@@ -18,6 +18,7 @@ use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 use ui_toolkit::frame::WidgetData;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
+use ui_toolkit::widgets::texture::TextureSource;
 
 fn data_root() {
     game_engine_ui_model::paths::set_data_root(
@@ -45,7 +46,7 @@ fn card(id: u32, can_contribute: bool) -> ContributionCardView {
         mine: 2,
         group: 5,
     };
-    ContributionCardView::new(card, "Simple Wood".into(), 133124)
+    ContributionCardView::new(card, 133_124)
 }
 
 fn offer() -> SurvivalPrestigeOffer {
@@ -107,8 +108,6 @@ fn the_collector_uses_retail_contribution_geometry_and_actions() {
             viewport: [1920.0, 1080.0],
             collector: Some(ContributionFrameView {
                 viewport: [1920.0, 1080.0],
-                object: 99,
-                name: "Lion's Pride Stockpile".into(),
                 cards: vec![card(102, true), card(103, false)],
             }),
             ..Default::default()
@@ -118,14 +117,50 @@ fn the_collector_uses_retail_contribution_geometry_and_actions() {
             .get(registry.get_by_name(CONTRIBUTION_FRAME).unwrap())
             .unwrap();
         assert_eq!((frame.width.value(), frame.height.value()), (869.0, 579.0));
+        assert!(!has(&registry, "ContributionCollectionTitle"));
+        let first_header = registry
+            .get(registry.get_by_name("Contribution0Header").unwrap())
+            .unwrap();
+        let second_header = registry
+            .get(registry.get_by_name("Contribution1Header").unwrap())
+            .unwrap();
+        assert_eq!(first_header.top.value() - frame.top.value(), 62.0);
+        assert_eq!(first_header.left.value() - frame.left.value(), 47.5);
+        let state_border = registry
+            .get(registry.get_by_name("Contribution0StateBorder").unwrap())
+            .unwrap();
+        let state_icon = registry
+            .get(registry.get_by_name("Contribution0StateIcon").unwrap())
+            .unwrap();
+        let description = registry
+            .get(registry.get_by_name("Contribution0Description").unwrap())
+            .unwrap();
+        let status_fill = registry
+            .get(registry.get_by_name("Contribution0StatusFill").unwrap())
+            .unwrap();
+        let contribute_button = registry
+            .get(registry.get_by_name("Contribution0Contribute").unwrap())
+            .unwrap();
+        assert_eq!(state_border.top.value() - frame.top.value(), 95.0);
+        assert_eq!(state_icon.top.value() - frame.top.value(), 102.0);
+        assert_eq!(state_icon.height.value(), 83.0);
+        assert_eq!(description.top.value() - frame.top.value(), 248.0);
+        assert_eq!(status_fill.left.value() - frame.left.value(), 64.0);
+        assert_eq!(status_fill.top.value() - frame.top.value(), 473.0);
         assert_eq!(
-            text(&registry, "ContributionCollectionTitle"),
-            "Lion's Pride Stockpile"
+            (status_fill.width.value(), status_fill.height.value()),
+            (56.0, 15.0)
+        );
+        assert_eq!(contribute_button.top.value() - frame.top.value(), 512.0);
+        assert_eq!(
+            second_header.left.value() - first_header.left.value(),
+            264.0
         );
         let first = registry
             .get(registry.get_by_name("Contribution0HeaderText").unwrap())
             .unwrap();
         assert_eq!(first.width.value(), 203.0);
+        assert_eq!(first.height.value(), 22.0);
         assert_eq!(
             text(&registry, "Contribution0HeaderText"),
             "Story project 102"
@@ -139,14 +174,48 @@ fn the_collector_uses_retail_contribution_geometry_and_actions() {
             Some(format!("{CONTRIBUTE_PREFIX}102").as_str())
         );
         assert_eq!(
+            text(&registry, "Contribution0ContributeText"),
+            "Contribute 1"
+        );
+        assert_eq!(text(&registry, "Contribution1ContributeText"), "Contribute");
+        assert_eq!(
             onclick(&registry, "Contribution1Contribute").as_deref(),
             Some("")
         );
+        assert!(has(&registry, "Contribution0ContributeIcon"));
+        assert!(!has(&registry, "Contribution1ContributeIcon"));
+        let icon = registry
+            .get(registry.get_by_name("Contribution0ContributeIcon").unwrap())
+            .unwrap();
+        let Some(WidgetData::Texture(icon)) = &icon.widget_data else {
+            panic!("the Retail contribute button item icon must render as a texture");
+        };
+        assert_eq!(icon.source, TextureSource::FileDataId(133_124));
+        assert!(!has(&registry, "Contribution0RequiredItemIcon"));
+        assert!(!has(&registry, "Contribution0RequiredItem"));
+        assert!(!has(&registry, "Contribution0StatusText"));
         assert_eq!(
             onclick(&registry, "ContributionCollectionClose").as_deref(),
             Some(CLOSE_ACTION)
         );
     }
+}
+
+#[test]
+fn a_contribution_without_a_state_hides_unavailable_atlas_art() {
+    set_thread_skin(ActiveSkin::Forever);
+    let mut data = card(104, false).card;
+    data.state = SurvivalContributionState::None;
+    let registry = sync(SurvivalStoryView {
+        viewport: [1920.0, 1080.0],
+        collector: Some(ContributionFrameView {
+            viewport: [1920.0, 1080.0],
+            cards: vec![ContributionCardView::new(data, 133_124)],
+        }),
+        ..Default::default()
+    });
+    assert!(!has(&registry, "Contribution0StateIcon"));
+    assert!(!has(&registry, "Contribution0StatusFill"));
 }
 
 #[test]

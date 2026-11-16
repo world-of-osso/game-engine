@@ -157,25 +157,13 @@ impl GameClient {
                     .cards
                     .iter()
                     .map(|card| {
-                        let item = catalog.get(card.item_id).ok_or_else(|| {
-                            format!("story contribution item {} is not installed", card.item_id)
-                        })?;
-                        let icon = catalog.icon_fdid(card.item_id).ok_or_else(|| {
+                        let item_icon_fdid = catalog.icon_fdid(card.item_id).ok_or_else(|| {
                             format!("story contribution item {} has no icon", card.item_id)
                         })?;
-                        Ok(ContributionCardView::new(
-                            card.clone(),
-                            item.name.clone(),
-                            icon,
-                        ))
+                        Ok(ContributionCardView::new(card.clone(), item_icon_fdid))
                     })
                     .collect::<Result<Vec<_>, String>>()?;
-                Some(ContributionFrameView {
-                    viewport,
-                    object: collector.object,
-                    name: collector.name.clone(),
-                    cards,
-                })
+                Some(ContributionFrameView { viewport, cards })
             }
             None => None,
         };
@@ -235,17 +223,23 @@ impl GameClient {
         if self.survival_story.shown.as_ref() == Some(&view) {
             return Ok(());
         }
-        let icons: Vec<u32> = view
+        let contribution_icons = view
             .collector
             .iter()
-            .flat_map(|collector| collector.cards.iter().map(|card| card.item_icon_fdid))
-            .chain(view.choice.iter().flat_map(|choice| {
+            .flat_map(|collector| collector.cards.iter())
+            .filter(|card| card.card.state == shared::protocol::SurvivalContributionState::Building)
+            .map(|card| card.item_icon_fdid);
+        let icons: Vec<u32> = view
+            .choice
+            .iter()
+            .flat_map(|choice| {
                 choice
                     .offer
                     .choices
                     .iter()
                     .map(|choice| choice.icon_file_data_id)
-            }))
+            })
+            .chain(contribution_icons)
             .chain(view.toast.iter().map(|toast| toast.icon_file_data_id))
             .collect();
         self.extract_art(&icons);

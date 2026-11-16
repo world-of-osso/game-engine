@@ -5,7 +5,9 @@
 //! Retail frame labels and send only IDs to the server.
 
 use game_engine_ui_model::bank_art::{WHITE, texture};
-use game_engine_ui_model::quest_art::{DynName, named_atlas_texture, panel_button};
+use game_engine_ui_model::quest_art::{
+    DynName, HIGHLIGHT_FONT_COLOR, named_atlas_texture, panel_button,
+};
 use game_engine_ui_model::survival_story::{
     ContributionCardView, ContributionFrameView, LegacyChoiceView, ResetConfirmView,
     StoryChapterToastView, SurvivalStoryView,
@@ -33,7 +35,59 @@ pub const RESET_CANCEL: &str = "survival:story:reset:cancel";
 const CONTRIBUTION_WIDTH: f32 = 869.0;
 const CONTRIBUTION_HEIGHT: f32 = 579.0;
 const CONTRIBUTION_CARD_WIDTH: f32 = 256.0;
+const CONTRIBUTION_CARD_HEIGHT: f32 = 455.0;
 const CONTRIBUTION_CARD_GAP: f32 = 8.0;
+const CONTRIBUTION_LEFT_PADDING: f32 = 45.0;
+const CONTRIBUTION_TOP_PADDING: f32 = 62.0;
+const CONTRIBUTION_HEADER_WIDTH: f32 = 251.0;
+const CONTRIBUTION_HEADER_HEIGHT: f32 = 39.0;
+const CONTRIBUTION_HEADER_TEXT_HORIZONTAL_INSET: f32 = 24.0;
+const CONTRIBUTION_HEADER_TEXT_TOP_INSET: f32 = 4.0;
+const CONTRIBUTION_HEADER_TEXT_BOTTOM_INSET: f32 = 13.0;
+const CONTRIBUTION_HEADER_TEXT_WIDTH: f32 =
+    CONTRIBUTION_HEADER_WIDTH - 2.0 * CONTRIBUTION_HEADER_TEXT_HORIZONTAL_INSET;
+const CONTRIBUTION_HEADER_TEXT_HEIGHT: f32 = CONTRIBUTION_HEADER_HEIGHT
+    - CONTRIBUTION_HEADER_TEXT_TOP_INSET
+    - CONTRIBUTION_HEADER_TEXT_BOTTOM_INSET;
+const CONTRIBUTION_STATE_HEADER_OVERLAP: f32 = 6.0;
+const CONTRIBUTION_STATE_TOP: f32 = CONTRIBUTION_HEADER_HEIGHT - CONTRIBUTION_STATE_HEADER_OVERLAP;
+const CONTRIBUTION_STATE_HEIGHT: f32 = 150.0;
+const CONTRIBUTION_STATE_BORDER_WIDTH: f32 = 205.0;
+const CONTRIBUTION_STATE_BORDER_HEIGHT: f32 = 97.0;
+const CONTRIBUTION_STATE_ICON_INSET: f32 = 7.0;
+const CONTRIBUTION_STATE_ICON_WIDTH: f32 =
+    CONTRIBUTION_STATE_BORDER_WIDTH - 2.0 * CONTRIBUTION_STATE_ICON_INSET;
+const CONTRIBUTION_STATE_ICON_HEIGHT: f32 =
+    CONTRIBUTION_STATE_BORDER_HEIGHT - 2.0 * CONTRIBUTION_STATE_ICON_INSET;
+const CONTRIBUTION_STATE_TEXT_BACKGROUND_WIDTH: f32 = 207.0;
+const CONTRIBUTION_STATE_TEXT_BACKGROUND_HEIGHT: f32 = 30.0;
+const CONTRIBUTION_STATE_TEXT_BACKGROUND_OFFSET: f32 = 10.0;
+const CONTRIBUTION_DESCRIPTION_WIDTH: f32 = 204.0;
+const CONTRIBUTION_DESCRIPTION_HEIGHT: f32 = 103.0;
+const CONTRIBUTION_DESCRIPTION_LEFT_INSET: f32 = 26.0;
+const CONTRIBUTION_DESCRIPTION_TOP_INSET: f32 = 3.0;
+const CONTRIBUTION_STATUS_WIDTH: f32 = 224.0;
+const CONTRIBUTION_STATUS_HEIGHT: f32 = 15.0;
+const CONTRIBUTION_STATUS_BOTTOM_INSET: f32 = 29.0;
+const CONTRIBUTION_STATUS_TOP: f32 =
+    CONTRIBUTION_CARD_HEIGHT - CONTRIBUTION_STATUS_BOTTOM_INSET - CONTRIBUTION_STATUS_HEIGHT;
+const CONTRIBUTION_STATUS_X_OFFSET: f32 = 3.0;
+const CONTRIBUTION_STATUS_BACKGROUND_OUTSET: f32 = 2.0;
+const CONTRIBUTION_STATUS_FRAME_OUTSET: f32 = 8.0;
+const CONTRIBUTION_STATUS_FRAME_WIDTH: f32 =
+    CONTRIBUTION_STATUS_WIDTH + 2.0 * CONTRIBUTION_STATUS_FRAME_OUTSET;
+const CONTRIBUTION_STATUS_FRAME_HEIGHT: f32 =
+    CONTRIBUTION_STATUS_HEIGHT + 2.0 * CONTRIBUTION_STATUS_FRAME_OUTSET;
+const CONTRIBUTION_STATUS_SPARK_WIDTH: f32 = 8.0;
+const CONTRIBUTION_STATUS_SPARK_HEIGHT: f32 = 32.0;
+const CONTRIBUTION_STATUS_SPARK_TOP_OFFSET: f32 =
+    (CONTRIBUTION_STATUS_HEIGHT - CONTRIBUTION_STATUS_SPARK_HEIGHT) / 2.0;
+const CONTRIBUTION_BUTTON_WIDTH: f32 = 169.0;
+const CONTRIBUTION_BUTTON_HEIGHT: f32 = 24.0;
+const CONTRIBUTION_BUTTON_STATUS_OFFSET: f32 = 24.0;
+const CONTRIBUTION_BUTTON_TOP: f32 =
+    CONTRIBUTION_STATUS_TOP + CONTRIBUTION_STATUS_HEIGHT + CONTRIBUTION_BUTTON_STATUS_OFFSET;
+const CONTRIBUTION_BUTTON_ICON_SIZE: f32 = 16.0;
 const CHOICE_WIDTH: f32 = 600.0;
 const CHOICE_HEIGHT: f32 = 544.0;
 const CHOICE_TILE_WIDTH: f32 = 232.0;
@@ -58,20 +112,14 @@ pub fn survival_story_screen(ctx: &SharedContext) -> Element {
 }
 
 fn contribution_frame(view: &ContributionFrameView) -> Element {
-    let card_count = view.cards.len();
-    let content_width = card_count as f32 * CONTRIBUTION_CARD_WIDTH
-        + card_count.saturating_sub(1) as f32 * CONTRIBUTION_CARD_GAP;
-    let left = (CONTRIBUTION_WIDTH - content_width) / 2.0;
     let cards: Element = view
         .cards
         .iter()
         .enumerate()
         .map(|(index, card)| {
-            contribution_card(
-                card,
-                left + index as f32 * (CONTRIBUTION_CARD_WIDTH + CONTRIBUTION_CARD_GAP),
-                index,
-            )
+            let left = CONTRIBUTION_LEFT_PADDING
+                + index as f32 * (CONTRIBUTION_CARD_WIDTH + CONTRIBUTION_CARD_GAP);
+            contribution_card(card, left, index)
         })
         .flatten()
         .collect();
@@ -80,27 +128,18 @@ fn contribution_frame(view: &ContributionFrameView) -> Element {
         "Legionfall_Background",
         (0.0, 0.0, CONTRIBUTION_WIDTH, CONTRIBUTION_HEIGHT),
     );
+    let close_left = CONTRIBUTION_WIDTH - 15.0 - 32.0;
+    let close_top = 18.0;
+    let close_background = named_atlas_texture(
+        "ContributionCollectionCloseBackground".into(),
+        "Legionfall_ExitFrame",
+        (close_left - 0.5, close_top, 33.0, 32.0),
+    );
     let close = close_button(
         "ContributionCollectionClose",
-        (CONTRIBUTION_WIDTH - 52.0, 10.0),
+        (close_left, close_top),
         CLOSE_ACTION,
     );
-    let title = rsx! {
-        fontstring {
-            name: "ContributionCollectionTitle",
-            width: 650.0,
-            height: 28.0,
-            text: {view.name.as_str()},
-            font: GameFont::FrizQuadrata,
-            font_size: 22.0,
-            font_color: "0.12,0.08,0.04,1",
-            justify_h: "CENTER",
-            pos_type: "absolute",
-            left: "50%",
-            translate_x: "-50%",
-            top: 17.0,
-        }
-    };
     rsx! {
         r#frame {
             name: {DynName(CONTRIBUTION_FRAME.into())},
@@ -111,10 +150,10 @@ fn contribution_frame(view: &ContributionFrameView) -> Element {
             top: "50%",
             translate_x: "-50%",
             translate_y: "-50%",
-            strata: FrameStrata::Dialog,
+            strata: FrameStrata::High,
             {background}
-            {title}
             {cards}
+            {close_background}
             {close}
         }
     }
@@ -124,16 +163,48 @@ fn contribution_frame(view: &ContributionFrameView) -> Element {
 /// 103 px high, status bar 224×15 and ContributeButton 169×24.
 fn contribution_card(card: &ContributionCardView, left: f32, index: usize) -> Element {
     let prefix = format!("Contribution{index}");
+    let top = CONTRIBUTION_TOP_PADDING;
+    let action = format!("{CONTRIBUTE_PREFIX}{}", card.card.contribution_id);
+    let contribute = contribution_button(
+        card,
+        format!("{prefix}Contribute"),
+        &action,
+        (
+            left + (CONTRIBUTION_CARD_WIDTH - CONTRIBUTION_BUTTON_WIDTH) / 2.0,
+            top + CONTRIBUTION_BUTTON_TOP,
+            CONTRIBUTION_BUTTON_WIDTH,
+            CONTRIBUTION_BUTTON_HEIGHT,
+        ),
+    );
+    [
+        contribution_header(card, &prefix, left, top),
+        contribution_state(card, &prefix, left, top),
+        contribution_description(card, &prefix, left, top),
+        contribution_progress(card, &prefix, left, top),
+        contribute,
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn contribution_header(card: &ContributionCardView, prefix: &str, left: f32, top: f32) -> Element {
+    let header_left = (CONTRIBUTION_CARD_WIDTH - CONTRIBUTION_HEADER_WIDTH) / 2.0;
     let header = named_atlas_texture(
         format!("{prefix}Header"),
         card.state_banner_atlas,
-        (left + 2.5, 0.0, 251.0, 39.0),
+        (
+            left + header_left,
+            top,
+            CONTRIBUTION_HEADER_WIDTH,
+            CONTRIBUTION_HEADER_HEIGHT,
+        ),
     );
     let header_text = rsx! {
         fontstring {
             name: {DynName(format!("{prefix}HeaderText"))},
-            width: 203.0,
-            height: 28.0,
+            width: CONTRIBUTION_HEADER_TEXT_WIDTH,
+            height: CONTRIBUTION_HEADER_TEXT_HEIGHT,
             text: {card.card.name.as_str()},
             font: GameFont::FrizQuadrata,
             font_size: 16.0,
@@ -141,45 +212,111 @@ fn contribution_card(card: &ContributionCardView, left: f32, index: usize) -> El
             justify_h: "CENTER",
             justify_v: "MIDDLE",
             pos_type: "absolute",
-            left: {left + 26.5},
-            top: 4.0,
+            left: {left + header_left + CONTRIBUTION_HEADER_TEXT_HORIZONTAL_INSET},
+            top: {top + CONTRIBUTION_HEADER_TEXT_TOP_INSET},
         }
     };
-    let state_border = named_atlas_texture(
+    [header, header_text].into_iter().flatten().collect()
+}
+
+fn contribution_state(card: &ContributionCardView, prefix: &str, left: f32, top: f32) -> Element {
+    let border = contribution_state_art(card, prefix, left, top);
+    let label = contribution_state_label(card, prefix, left, top);
+    [border, label].into_iter().flatten().collect()
+}
+
+fn contribution_state_art(
+    card: &ContributionCardView,
+    prefix: &str,
+    left: f32,
+    top: f32,
+) -> Element {
+    let border_left = (CONTRIBUTION_CARD_WIDTH - CONTRIBUTION_STATE_BORDER_WIDTH) / 2.0;
+    let border_top = top + CONTRIBUTION_STATE_TOP;
+    let border = named_atlas_texture(
         format!("{prefix}StateBorder"),
         card.state_border_atlas,
-        (left + 25.5, 45.0, 205.0, 97.0),
+        (
+            left + border_left,
+            border_top,
+            CONTRIBUTION_STATE_BORDER_WIDTH,
+            CONTRIBUTION_STATE_BORDER_HEIGHT,
+        ),
     );
-    let state_icon = named_atlas_texture(
+    let icon = optional_named_atlas_texture(
         format!("{prefix}StateIcon"),
         card.state_icon_atlas,
-        (left + 29.0, 48.0, 198.0, 90.0),
+        (
+            left + border_left + CONTRIBUTION_STATE_ICON_INSET,
+            border_top + CONTRIBUTION_STATE_ICON_INSET,
+            CONTRIBUTION_STATE_ICON_WIDTH,
+            CONTRIBUTION_STATE_ICON_HEIGHT,
+        ),
     );
-    let state_text_background = named_atlas_texture(
+    let text_background_left =
+        (CONTRIBUTION_CARD_WIDTH - CONTRIBUTION_STATE_TEXT_BACKGROUND_WIDTH) / 2.0;
+    let text_background_top =
+        border_top + CONTRIBUTION_STATE_BORDER_HEIGHT + CONTRIBUTION_STATE_TEXT_BACKGROUND_OFFSET;
+    let text_background = named_atlas_texture(
         format!("{prefix}StateTextBackground"),
         "Legionfall_BuildingInfoBackground",
-        (left + 24.5, 132.0, 207.0, 30.0),
+        (
+            left + text_background_left,
+            text_background_top,
+            CONTRIBUTION_STATE_TEXT_BACKGROUND_WIDTH,
+            CONTRIBUTION_STATE_TEXT_BACKGROUND_HEIGHT,
+        ),
     );
-    let state_name = rsx! {
+    [border, icon, text_background]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+fn contribution_state_label(
+    card: &ContributionCardView,
+    prefix: &str,
+    left: f32,
+    top: f32,
+) -> Element {
+    let label_left = (CONTRIBUTION_CARD_WIDTH - CONTRIBUTION_STATE_TEXT_BACKGROUND_WIDTH) / 2.0;
+    let label_top = top
+        + CONTRIBUTION_STATE_TOP
+        + CONTRIBUTION_STATE_BORDER_HEIGHT
+        + CONTRIBUTION_STATE_TEXT_BACKGROUND_OFFSET;
+    rsx! {
         fontstring {
             name: {DynName(format!("{prefix}StateName"))},
-            width: 224.0,
-            height: 20.0,
+            width: CONTRIBUTION_STATE_TEXT_BACKGROUND_WIDTH,
+            height: CONTRIBUTION_STATE_TEXT_BACKGROUND_HEIGHT,
             text: {card.state_text},
             font: GameFont::FrizQuadrata,
             font_size: 13.0,
             font_color: "0.12,0.08,0.04,1",
             justify_h: "CENTER",
+            justify_v: "MIDDLE",
             pos_type: "absolute",
-            left: {left + 16.0},
-            top: 150.0,
+            left: {left + label_left},
+            top: label_top,
         }
-    };
-    let description = rsx! {
+    }
+}
+
+fn contribution_description(
+    card: &ContributionCardView,
+    prefix: &str,
+    left: f32,
+    top: f32,
+) -> Element {
+    let description_top = top
+        + CONTRIBUTION_STATE_TOP
+        + CONTRIBUTION_STATE_HEIGHT
+        + CONTRIBUTION_DESCRIPTION_TOP_INSET;
+    rsx! {
         fontstring {
             name: {DynName(format!("{prefix}Description"))},
-            width: 204.0,
-            height: 103.0,
+            width: CONTRIBUTION_DESCRIPTION_WIDTH,
+            height: CONTRIBUTION_DESCRIPTION_HEIGHT,
             text: {card.card.description.as_str()},
             font: GameFont::FrizQuadrata,
             font_size: 12.0,
@@ -188,108 +325,216 @@ fn contribution_card(card: &ContributionCardView, left: f32, index: usize) -> El
             justify_v: "TOP",
             word_wrap: true,
             pos_type: "absolute",
-            left: {left + 26.0},
-            top: 192.0,
+            left: {left + CONTRIBUTION_DESCRIPTION_LEFT_INSET},
+            top: description_top,
         }
-    };
-    let item_icon = texture(
-        format!("{prefix}RequiredItemIcon"),
-        card.item_icon_fdid,
-        (left + 28.0, 305.0, 36.0, 36.0),
-        WHITE,
-    );
-    let required = format!("{} × {}", card.card.item_count, card.item_name);
-    let item_line = rsx! {
-        fontstring {
-            name: {DynName(format!("{prefix}RequiredItem"))},
-            width: 172.0,
-            height: 38.0,
-            text: {required.as_str()},
-            font: GameFont::FrizQuadrata,
-            font_size: 12.0,
-            font_color: "0.10,0.08,0.05,1",
-            justify_h: "LEFT",
-            justify_v: "MIDDLE",
-            word_wrap: true,
-            pos_type: "absolute",
-            left: {left + 72.0},
-            top: 304.0,
-        }
-    };
-    let bar_background = named_atlas_texture(
+    }
+}
+
+fn contribution_progress(
+    card: &ContributionCardView,
+    prefix: &str,
+    left: f32,
+    top: f32,
+) -> Element {
+    let status_left = left
+        + (CONTRIBUTION_CARD_WIDTH - CONTRIBUTION_STATUS_WIDTH) / 2.0
+        + CONTRIBUTION_STATUS_X_OFFSET;
+    let status_top = top + CONTRIBUTION_STATUS_TOP;
+    let background = named_atlas_texture(
         format!("{prefix}StatusBackground"),
         "Legionfall_BarBackground",
-        (left + 16.0, 365.0, 224.0, 15.0),
+        (
+            status_left - CONTRIBUTION_STATUS_BACKGROUND_OUTSET,
+            status_top - CONTRIBUTION_STATUS_BACKGROUND_OUTSET,
+            CONTRIBUTION_STATUS_WIDTH + 2.0 * CONTRIBUTION_STATUS_BACKGROUND_OUTSET,
+            CONTRIBUTION_STATUS_HEIGHT + 2.0 * CONTRIBUTION_STATUS_BACKGROUND_OUTSET,
+        ),
     );
     let percent = card.card.state_amount.clamp(0.0, 1.0);
-    let fill = named_atlas_texture(
+    let fill = optional_named_atlas_texture(
         format!("{prefix}StatusFill"),
         card.state_bar_atlas,
-        (left + 16.0, 365.0, 224.0 * percent, 15.0),
+        (
+            status_left,
+            status_top,
+            CONTRIBUTION_STATUS_WIDTH * percent,
+            CONTRIBUTION_STATUS_HEIGHT,
+        ),
     );
-    let bar_frame = named_atlas_texture(
+    let border = named_atlas_texture(
         format!("{prefix}StatusFrame"),
         "Legionfall_BarFrame",
-        (left + 8.0, 357.0, 240.0, 31.0),
+        (
+            status_left - CONTRIBUTION_STATUS_FRAME_OUTSET,
+            status_top - CONTRIBUTION_STATUS_FRAME_OUTSET,
+            CONTRIBUTION_STATUS_FRAME_WIDTH,
+            CONTRIBUTION_STATUS_FRAME_HEIGHT,
+        ),
     );
-    let spark = if card.card.state == shared::protocol::SurvivalContributionState::Building
-        && percent > 0.0
-        && percent < 1.0
-    {
-        named_atlas_texture(
-            format!("{prefix}StatusSpark"),
-            "Legionfall_BarSpark",
-            (left + 16.0 + 224.0 * percent - 4.0, 356.0, 8.0, 32.0),
-        )
-    } else {
+    let spark = contribution_status_spark(card, prefix, status_left, status_top, percent);
+    [background, fill, border, spark]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+fn contribution_status_spark(
+    card: &ContributionCardView,
+    prefix: &str,
+    status_left: f32,
+    status_top: f32,
+    percent: f32,
+) -> Element {
+    if card.card.state != shared::protocol::SurvivalContributionState::Building {
+        return Element::default();
+    }
+    if percent <= 0.0 || percent >= 1.0 {
+        return Element::default();
+    }
+    named_atlas_texture(
+        format!("{prefix}StatusSpark"),
+        "Legionfall_BarSpark",
+        (
+            status_left + CONTRIBUTION_STATUS_WIDTH * percent
+                - CONTRIBUTION_STATUS_SPARK_WIDTH / 2.0,
+            status_top + CONTRIBUTION_STATUS_SPARK_TOP_OFFSET,
+            CONTRIBUTION_STATUS_SPARK_WIDTH,
+            CONTRIBUTION_STATUS_SPARK_HEIGHT,
+        ),
+    )
+}
+
+fn optional_named_atlas_texture(
+    name: String,
+    atlas: &str,
+    (left, top, width, height): (f32, f32, f32, f32),
+) -> Element {
+    if atlas.is_empty() {
         Element::default()
+    } else {
+        named_atlas_texture(name, atlas, (left, top, width, height))
+    }
+}
+
+fn read_contribution_button_text(card: &ContributionCardView) -> String {
+    if card.card.state == shared::protocol::SurvivalContributionState::Building {
+        game_engine_ui_model::global_strings::require("CONTIBUTION_REQUIRED_ITEM")
+            .replace("%s", &card.card.item_count.to_string())
+    } else {
+        game_engine_ui_model::global_strings::require("CONTRIBUTION_DISABLED").to_owned()
+    }
+}
+
+fn measure_contribution_button_label(
+    text: &str,
+    button_width: f32,
+    show_item_icon: bool,
+) -> (f32, f32, f32) {
+    let font = GameFont::FrizQuadrata;
+    let font_size = 12.0;
+    let label_width = ui_toolkit::text_measure::measure_text(text, font, font_size)
+        .expect("Retail contribution button label metrics")
+        .0;
+    let icon_gap = if show_item_icon {
+        ui_toolkit::text_measure::measure_text(" ", font, font_size)
+            .expect("Retail contribution button spacing metrics")
+            .0
+    } else {
+        0.0
     };
-    let status = format!("{}/{}", card.card.current, card.card.required);
-    let status_text = rsx! {
+    let icon_width = if show_item_icon {
+        CONTRIBUTION_BUTTON_ICON_SIZE
+    } else {
+        0.0
+    };
+    let label_left = (button_width - label_width - icon_gap - icon_width) / 2.0;
+    (label_width, label_left, label_left + label_width + icon_gap)
+}
+
+fn build_contribution_button_label(
+    card: &ContributionCardView,
+    name: &str,
+    (button_width, button_height): (f32, f32),
+) -> (Element, f32) {
+    let show_item_icon = card.card.state == shared::protocol::SurvivalContributionState::Building;
+    let text = read_contribution_button_text(card);
+    let (label_width, label_left, icon_left) =
+        measure_contribution_button_label(&text, button_width, show_item_icon);
+    let label_color = if card.card.can_contribute {
+        HIGHLIGHT_FONT_COLOR
+    } else {
+        "0.5,0.5,0.5,1.0"
+    };
+    let label = rsx! {
         fontstring {
-            name: {DynName(format!("{prefix}StatusText"))},
-            width: 224.0,
-            height: 15.0,
-            text: {status.as_str()},
+            name: {DynName(format!("{name}Text"))},
+            width: label_width,
+            height: button_height,
+            text: {text.as_str()},
             font: GameFont::FrizQuadrata,
-            font_size: 11.0,
-            font_color: "1,1,1,1",
-            justify_h: "CENTER",
+            font_size: 12.0,
+            font_color: label_color,
+            justify_h: "LEFT",
             justify_v: "MIDDLE",
             pos_type: "absolute",
-            left: {left + 16.0},
-            top: 365.0,
+            left: label_left,
+            top: 0.0,
         }
     };
-    let count = format!("{} × {}", card.card.item_count, card.item_name);
-    let action = format!("{CONTRIBUTE_PREFIX}{}", card.card.contribution_id);
-    let contribute = panel_button(
-        format!("{prefix}Contribute"),
-        &count,
-        &action,
-        card.card.can_contribute,
-        (left + 43.5, 402.0, 169.0, 24.0),
-    );
-    [
-        header,
-        header_text,
-        state_border,
-        state_icon,
-        state_text_background,
-        state_name,
-        description,
-        item_icon,
-        item_line,
-        bar_background,
-        fill,
-        bar_frame,
-        spark,
-        status_text,
-        contribute,
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    (label, icon_left)
+}
+
+fn contribution_button_item_icon(
+    card: &ContributionCardView,
+    name: &str,
+    icon_left: f32,
+    button_height: f32,
+) -> Element {
+    if card.card.state != shared::protocol::SurvivalContributionState::Building {
+        return Element::default();
+    }
+    texture(
+        format!("{name}Icon"),
+        card.item_icon_fdid,
+        (
+            icon_left,
+            (button_height - CONTRIBUTION_BUTTON_ICON_SIZE) / 2.0,
+            CONTRIBUTION_BUTTON_ICON_SIZE,
+            CONTRIBUTION_BUTTON_ICON_SIZE,
+        ),
+        WHITE,
+    )
+}
+
+fn contribution_button(
+    card: &ContributionCardView,
+    name: String,
+    action: &str,
+    (left, top, width, height): (f32, f32, f32, f32),
+) -> Element {
+    let enabled = card.card.can_contribute;
+    let disabled = !enabled;
+    let action = if enabled { action } else { "" };
+    let (label, icon_left) = build_contribution_button_label(card, &name, (width, height));
+    let icon = contribution_button_item_icon(card, &name, icon_left, height);
+    rsx! {
+        button {
+            name: {DynName(name)},
+            width,
+            height,
+            text: "",
+            onclick: action,
+            disabled,
+            strata: FrameStrata::High,
+            button_template: "UIPanelButtonTemplate",
+            pos_type: "absolute",
+            left,
+            top,
+            {label}
+            {icon}
+        }
+    }
 }
 
 /// Retail PlayerChoiceFrame: 600×544, with the neutral choice art and a paged 2×3 grid of
@@ -768,7 +1013,7 @@ fn close_button(name: &str, (left, top): (f32, f32), action: &str) -> Element {
             top,
             onclick: action,
             tooltip_title: "Close",
-            strata: FrameStrata::Dialog,
+            strata: FrameStrata::High,
             {texture}
         }
     }

@@ -11,11 +11,10 @@ use shared::protocol::{
     SurvivalPrestigeReset, SurvivalPrestigeResult, SurvivalStoryChapterEnded,
 };
 
-/// One Retail ContributionTemplate card, plus the local item label and icon.
+/// One Retail ContributionTemplate card, with the item icon used by its contribute button.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContributionCardView {
     pub card: SurvivalContributionCard,
-    pub item_name: String,
     pub item_icon_fdid: u32,
     /// Retail ContributionStyle.StateName, e.g. "Under Construction".
     pub state_text: &'static str,
@@ -26,7 +25,7 @@ pub struct ContributionCardView {
 }
 
 impl ContributionCardView {
-    pub fn new(card: SurvivalContributionCard, item_name: String, item_icon_fdid: u32) -> Self {
+    pub fn new(card: SurvivalContributionCard, item_icon_fdid: u32) -> Self {
         use shared::protocol::SurvivalContributionState as State;
         let (state_icon_atlas, state_border_atlas, state_banner_atlas, state_bar_atlas) =
             match card.state {
@@ -59,7 +58,6 @@ impl ContributionCardView {
         Self {
             state_text: contribution_state_text(card.state),
             card,
-            item_name,
             item_icon_fdid,
             state_icon_atlas,
             state_border_atlas,
@@ -84,8 +82,6 @@ pub fn contribution_state_text(state: shared::protocol::SurvivalContributionStat
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContributionFrameView {
     pub viewport: [f32; 2],
-    pub object: u64,
-    pub name: String,
     pub cards: Vec<ContributionCardView>,
 }
 
