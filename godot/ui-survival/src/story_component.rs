@@ -902,10 +902,10 @@ fn legacy_choice_tile(
             {tile}
             {border}
             {icon}
-            {description}
             {selected_art}
             {gradient}
             {title}
+            {description}
         }
     }
 }

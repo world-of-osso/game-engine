@@ -183,7 +183,7 @@ fn catalog_names_are_not_hardcoded_and_missing_ids_are_explicit_errors() {
 /// `docs/specs/survival-mode.md` user decisions): cards and the line under Enter World
 /// read "<race> <background>" from the survival roster.
 #[test]
-fn survival_roster_reads_race_and_background_without_level_or_class() {
+fn survival_roster_reads_level_race_and_background_without_class() {
     initialize_roster_assets();
     // The server stores survivors with a carrier class (Warrior) and level 1.
     let roster = [
