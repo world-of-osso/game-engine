@@ -172,12 +172,12 @@ mod tests {
     use shared::protocol::{SurvivalCoverBox, SurvivalPose};
 
     /// The Plank Roof's wooden-awning cover (game-server `structure_shapes.tsv` at scale
-    /// 0.8) over WoW (10, -4), its underside 47.09 yd up.
+    /// 0.8) over the texel center at WoW (10.5, -4.5), its underside 47.09 yd up.
     fn roof() -> SurvivalCover {
         SurvivalCover {
             pose: SurvivalPose {
-                x: 10.0,
-                y: -4.0,
+                x: 10.5,
+                y: -4.5,
                 z: 43.57,
                 facing: std::f32::consts::FRAC_PI_2,
             },
