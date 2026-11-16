@@ -147,6 +147,11 @@ func run_test() -> void:
 	var systems_s := OS.get_environment("BENCH_SYSTEMS_S")
 	if systems_s != "":
 		await measure("idle_systems", float(systems_s), func(_t: float): pass, true)
+	if OS.get_environment("BENCH_IDLE_ONLY") == "1":
+		print("FIXTURE FRAME_BENCHMARK_DONE")
+		client.free()
+		quit(0)
+		return
 	await measure("orbit", segment_s, func(t: float):
 		client.set_camera_orbit(yaw + TAU * t / segment_s, PITCH, DISTANCE))
 	client.set_camera_orbit(yaw, PITCH, DISTANCE)
