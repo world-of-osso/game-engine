@@ -7,6 +7,7 @@
 
 pub(crate) mod footprints;
 pub(crate) mod precipitation;
+pub(crate) mod roof_snow;
 pub(crate) mod snow_cover;
 pub(crate) mod unit_lights;
 pub(crate) mod world_events;
@@ -73,6 +74,7 @@ pub(crate) fn sky_clock(clock: &SurvivalClock, events: &[SurvivalWorldEvent]) ->
         daylight: clock.daylight,
         daylight_per_minute: clock.daylight_per_minute,
         weather: event_look(weather_look(clock.weather), events),
+        sight: 1.0,
     }
 }
 
@@ -152,6 +154,10 @@ pub(crate) struct SurvivalEnvironment {
     events: Vec<SurvivalWorldEvent>,
     /// Warnings and reports waiting for the world to show.
     pub pending_shows: Vec<EventShow>,
+    /// Rain and snow kept off the ground under the base's roofs.
+    pub roof_snow: roof_snow::RoofSnow,
+    /// The survivor's sight factor from a watchtower's deck; `None` on the ground.
+    sight: Option<f32>,
 }
 
 impl SurvivalEnvironment {
@@ -159,8 +165,21 @@ impl SurvivalEnvironment {
     /// world time runs on.
     pub fn receive_clock(&mut self, clock: SurvivalClock) -> (u32, f32) {
         self.snow.receive(&clock);
-        self.clock = Some((clock, sky_clock(&clock, &self.events)));
+        let sky = SurvivalSkyClock {
+            sight: self.sight.unwrap_or(1.0),
+            ..sky_clock(&clock, &self.events)
+        };
+        self.clock = Some((clock, sky));
         (clock.second_of_day(), clock.minutes_per_second)
+    }
+
+    /// The survivor's sight factor (spec 12 "Roofs and heights": a watchtower's lookout
+    /// sees farther through the fog); the sky relights when it changes.
+    pub fn set_sight(&mut self, sight: f32) {
+        self.sight = (sight != 1.0).then_some(sight);
+        if let Some((_, sky)) = &mut self.clock {
+            sky.sight = sight;
+        }
     }
 
     /// A blizzard is under way.
@@ -180,7 +199,10 @@ impl SurvivalEnvironment {
         let before = std::mem::replace(&mut self.events, events);
         self.snow.drive(self.blizzard());
         if let Some((clock, sky)) = self.clock.as_mut() {
-            *sky = sky_clock(clock, &self.events);
+            *sky = SurvivalSkyClock {
+                sight: sky.sight,
+                ..sky_clock(clock, &self.events)
+            };
         }
         before
     }
@@ -235,6 +257,7 @@ impl SurvivalEnvironment {
         if let Some(bare) = self.snow.reset() {
             snow_cover::write(bare);
         }
+        self.roof_snow.reset();
     }
 }
 
@@ -292,6 +315,8 @@ impl crate::GameClient {
             snow_cover::write(cover);
         }
         self.show_world_event_news();
+        let sight = self.account.survival_bases.sight_factor();
+        self.survival.set_sight(sight);
     }
 
     /// Footprints the server sent, fading on the world's clock.

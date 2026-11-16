@@ -369,6 +369,57 @@ impl GameObjects {
             body.force_update_transform();
         }
     }
+    /// The loaded model node of object `id`.
+    fn model_node(&self, id: u64) -> Option<Gd<Node3D>> {
+        self.objects
+            .get(&id)?
+            .node
+            .get_node_or_null("GameObjectModel")?
+            .try_cast::<Node3D>()
+            .ok()
+    }
+
+    /// The world box of object `id`'s loaded model (its M2 bounds where it stands).
+    pub(crate) fn world_bounds(&self, id: u64) -> Option<(glam::Vec3, glam::Vec3)> {
+        let model = self.model_node(id)?;
+        let bounds = model.get_meta(M2_BOUNDS_META).try_to::<Aabb>().ok()?;
+        let min = glam::Vec3::new(bounds.position.x, bounds.position.y, bounds.position.z);
+        let max = min + glam::Vec3::new(bounds.size.x, bounds.size.y, bounds.size.z);
+        Some(world_box(model.get_global_transform(), (min, max)))
+    }
+
+    /// Object `id`'s loaded model, to tell when it is rebuilt.
+    pub(crate) fn model_instance(&self, id: u64) -> Option<InstanceId> {
+        self.model_node(id).map(|model| model.instance_id())
+    }
+
+    /// Fade object `id`'s meshes to `transparency` (`GeometryInstance3D`, 0 opaque); the
+    /// meshes it set.
+    pub(crate) fn set_transparency(&self, id: u64, transparency: f32) -> usize {
+        let Some(model) = self.model_node(id) else {
+            return 0;
+        };
+        let meshes = model
+            .find_children_ex("*")
+            .type_("MeshInstance3D")
+            .owned(false)
+            .done();
+        for mesh in meshes.iter_shared() {
+            mesh.cast::<godot::classes::MeshInstance3D>()
+                .set_transparency(transparency);
+        }
+        meshes.len()
+    }
+
+    /// Object `id`'s authored collision body.
+    pub(crate) fn collision_rid(&self, id: u64) -> Option<Rid> {
+        self.model_node(id)?
+            .get_node_or_null("M2Collision")?
+            .try_cast::<StaticBody3D>()
+            .ok()
+            .map(|body| body.get_rid())
+    }
+
     /// The top centre of the object's model bounds, where its soft target icon sits.
     pub fn icon_anchor(&self, id: u64) -> Option<Vector3> {
         let model = self

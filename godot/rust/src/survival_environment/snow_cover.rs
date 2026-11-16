@@ -208,11 +208,17 @@ mod tests {
                 "{shader}"
             );
         }
-        // Grass keeps its visibility at a bare 0: 1 - 0.85 * 0 is exactly 1.
-        assert!(
-            read("shaders/ground_detail.gdshader")
-                .contains("detail_visibility *= 1.0 - 0.85 * survival_snow_cover;")
-        );
+        // Grass keeps its visibility at a bare 0: the snow is behind the cover guard, and
+        // under a base's roof no snow buries it (`survival_snow_open`).
+        let detail = read("shaders/ground_detail.gdshader");
+        let guard = detail.find("if (survival_snow_cover > 0.0)").unwrap();
+        let bury = detail
+            .find("detail_visibility *= 1.0 - 0.85 * survival_snow_cover * survival_snow_open(")
+            .unwrap();
+        assert!(bury > guard && !detail[guard..bury].contains('}'));
+        // The roof map is read only inside the snow weight, which only snowy writes use.
+        let include = read("shaders/survival_snow.gdshaderinc");
+        assert!(include.contains("if (survival_snow_roof_area.z <= 0.0) {\n\t\treturn 1.0;"));
     }
 
     #[test]

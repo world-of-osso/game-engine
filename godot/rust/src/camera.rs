@@ -137,12 +137,15 @@ impl WorldCamera {
         self.teleport_anchor = Default::default();
     }
 
+    /// Follow `player`; the camera's collision passes through the bodies `passes` (a
+    /// survivor's own base's roofs, `survival_roofs`).
     pub fn sync(
         &mut self,
         parent: &mut Gd<Node3D>,
         player: &Gd<Node3D>,
         delta: f32,
         epoch: Option<u32>,
+        passes: &[Rid],
     ) -> Result<(), String> {
         let mut camera = self
             .node
@@ -175,6 +178,7 @@ impl WorldCamera {
                     Vector3::new(origin.x, origin.y, origin.z),
                     Vector3::new(direction.x, direction.y, direction.z) * length,
                     player,
+                    passes,
                 )
             },
         );
@@ -228,17 +232,21 @@ fn spawn_camera(parent: &mut Gd<Node3D>, far_clip: f32) -> Gd<Camera3D> {
 }
 
 /// Nearest hit on visible terrain, on WMO collision, which is solid whether or not the WMO
-/// group is drawn, or on a drawn doodad's collision.
+/// group is drawn, or on a drawn doodad's collision; never on the bodies `passes`.
 fn raycast_solid(
     space: &mut Gd<PhysicsDirectSpaceState3D>,
     origin: Vector3,
     ray: Vector3,
     player: &Gd<Node3D>,
+    passes: &[Rid],
 ) -> Option<f32> {
     let mut query = PhysicsRayQueryParameters3D::create(origin, origin + ray)
         .expect("Godot could not allocate camera ray parameters");
     query.set_collision_mask(TERRAIN_LAYER | WMO_LAYER | DOODAD_LAYER);
-    let mut excluded = Array::new();
+    let mut excluded: Array<Rid> = passes.iter().copied().collect();
+    if !excluded.is_empty() {
+        query.set_exclude(&excluded);
+    }
     loop {
         let hit = space.intersect_ray(&query);
         if hit.is_empty() {

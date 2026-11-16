@@ -5,6 +5,9 @@ VERIFIED, REBASE: branch `fix/forever-profession-atlas` is rebased onto master `
 ## Forever atlas snapshot and coverage — 2026-11-15
 
 VERIFIED: the full local `wowf` 1.60.1.70938 atlas tables and provenance are active; 67 atlas IDs are in the changed-row audit. Six changed SetID 1 BLPs remain unverified, and the initial all-set-one real-BLP test stopped at missing FDID 8285995. The unit-frame preview changes; Auction attribution is unverified; minimap and nameplate captures are pixel-identical. See [[forever-data#profession-ui-atlas-rows--2026-11-15]] and the local audit receipts.
+## Survival roofs and heights (WP10b) — 2026-11-16
+
+Roofs, the lean-to and the watchtower reach the client as shaped structures. The preview snaps a roof onto a wall top with the server's own rule. The own base's roofs fade and let the camera pass, snow stays off the ground under them, and a lookout's fog draws back. See [[survival-bases#roofs-and-heights-wp10b]].
 
 ## Forever player cast fill hidden after the idle bar — 2026-11-15
 

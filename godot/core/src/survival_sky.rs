@@ -6,8 +6,10 @@
 //! scene light, fog and sky dome scale toward [`NIGHT_LIGHT_SCALE`] as daylight goes. Its
 //! weather draws the Light's Storm LightParams (Light.db2 `LightParamsID[2]`, wowdev
 //! Light: "storm weather") over the Clear ones, thickens the fog and brings rain or snow.
-//! A blizzard (a severe weather event, spec section 10 "Severe weather events") whites the
-//! fog out outdoors. The extension maps the protocol's weather to a [`WeatherLook`].
+//! A blizzard (a severe weather event, spec section 10 "World events") whites the fog
+//! out outdoors. The extension maps the protocol's weather to a [`WeatherLook`]. A survivor
+//! on a watchtower's deck sees farther: its fog draws back by the lookout's sight factor
+//! (spec section 12 "Roofs and heights"); a whiteout still closes in on it.
 
 use crate::retail_fog::FogResult;
 use crate::retail_light_data::RetailLightData;
@@ -79,6 +81,9 @@ pub struct SurvivalSky {
     pub whiteout: f32,
     /// A blood moon's red night: 0 none, 1 full.
     pub blood_moon: f32,
+    /// Factor on how far the survivor sees: 1 on the ground, the lookout's from a
+    /// watchtower's deck.
+    pub sight: f32,
 }
 
 impl SurvivalSky {
@@ -113,6 +118,14 @@ impl SurvivalSky {
             fog.fog_scaler = mix(fog.fog_scaler, 0.0);
             fog.fog_density = mix(fog.fog_density, WEATHER_FOG_DENSITY.max(fog.fog_density));
             fog.legacy_fog_scalar = mix(fog.legacy_fog_scalar, 1.0);
+        }
+        if self.sight != 1.0 {
+            fog.fog_density /= self.sight;
+            fog.main_fog_start *= self.sight;
+            fog.main_fog_end *= self.sight;
+            fog.end_fog_color_distance *= self.sight;
+            light.fog_start *= self.sight;
+            light.fog_end *= self.sight;
         }
         if self.whiteout > 0.0 {
             self.white_out(light, fog, sky);
@@ -195,6 +208,8 @@ pub struct SurvivalSkyClock {
     pub daylight: f32,
     pub daylight_per_minute: f32,
     pub weather: WeatherLook,
+    /// The survivor's sight factor (its lookout's, else 1).
+    pub sight: f32,
 }
 
 impl SurvivalSkyClock {
@@ -228,6 +243,7 @@ impl SurvivalSkyClock {
             fog: self.weather.fog,
             whiteout: self.weather.whiteout,
             blood_moon: self.weather.blood_moon,
+            sight: self.sight,
         }
     }
 }

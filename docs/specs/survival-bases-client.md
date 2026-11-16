@@ -15,6 +15,14 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 12 "Bases", 17 "M
 - [x] An open storage shows its slots as item buttons (`UI-Backpack-EmptySlot` when empty) with the stored weight and capacity; clicking a stack takes it (`SurvivalStorageWithdraw`), right-clicking a bag item stores it (`SurvivalStorageDeposit`). Closing the panel closes the storage (`SurvivalStorageClosed`); the server closing it closes the panel.
 - [x] Entering the world drops the previous character's bases state.
 
+### Roofs and heights (game-server spec 12 "Roofs and heights", WP10b)
+
+- [x] The build list comes with `SurvivalStructureShapes`; the drawer offers the Plank Roof, Canvas Roof, Watchtower and Lean-to like every structure. A roof's preview snaps onto the top of the base's wall nearest the pointer (within the shapes' snap reach), on the pointer's side and turned as the wall, at the roof's game-object scale; it runs `survival_roof_placement`, the server's own snap, so the request carries exactly the pose the server accepts. Away from every wall top it is red with `A roof must rest on top of a wall.`
+- [x] Roofs and the lean-to take no ground in the placement check: structures go up under them.
+- [x] Climbing a watchtower's ladder runs on the player cast bar as field work (`Climb Up` 74922, `Climb Down` 74974). On the deck (`SurvivalLookout`) the fog draws back by the lookout's sight factor (lighting relit once on the change).
+- [x] The camera: the survivor's own base's roofs, lean-tos and watchtowers fade (mesh transparency 0.7) while they stand between the camera and the survivor's head, and the camera's collision passes through them, so they never zoom it in. Other bases' roofs, other structures and the world collide as before; nothing else about the camera changes. Fades are written only when a roof starts or stops hiding the survivor or its model is rebuilt (`rebuild_guard` MaterialRebind).
+- [x] No rain or snow falls and no snow lies on the ground, grass or models under a roof: a height map of the roofs' undersides (`survival_snow_roofs`, `survival_snow_roof_area`) masks the snow and precipitation shaders below them, redrawn only when the covers change or the survivor walks 32 yd off its middle (`rebuild_guard` ShaderBroadcast). Standard play never writes it; its area's side 0 skips it.
+
 ## How it works
 
 - `game_engine_ui_model::survival_bases::SurvivalBasesState` (`Account::survival_bases`) keeps the build list, claims, structures, build mode, the running build as a `CastState`, refusals, the open panel and storage; it runs the placement check, builds the drawer and panel views and the requests.
@@ -34,17 +42,19 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 12 "Bases", 17 "M
 - `godot/rust/src/spells/casting.rs` — builds on the player cast bar and Escape's stop.
 - `godot/rust/src/bags.rs` — right-click deposits; `godot/rust/src/input.rs` `take_scroll`.
 - `godot/network/src/lib.rs` — bridge subscriptions.
+- WP10b: `godot/rust/src/survival_roofs.rs` (own-roof fade and camera pass-through), `godot/rust/src/survival_environment/roof_snow.rs` (roof snow map), `godot/rust/src/camera.rs` `sync(.., passes)`, `godot/rust/src/game_objects.rs` (`world_bounds`, `model_instance`, `set_transparency`, `collision_rid`), `godot/shaders/survival_snow.gdshaderinc` `survival_snow_open`, `godot/core/src/survival_sky.rs` `sight`, `godot/ui-model/src/survival_fields.rs` climb texts.
 
 ## Tests asserting this spec
 
 - `godot/ui-model/src/survival_bases_tests.rs` — build list, claims and structures following the server; placement against the shared check (claim, exclusion, reach, water, slope, overlap); picking, rotating, placing and cancelling; selecting in build mode; builds and repairs on the cast bar and the refusals; storage take, deposit and both closes; tooltips, panel lines, drawer and panel views with what each survivor may do.
 - `godot/ui-survival/tests/bases.rs` — build controls, drawer tiles, instructions while placing and the invalid reason; the base panel's lines, actions, grants and storage in both skins.
 - `godot/rust/src/account_game_modes_tests.rs` `survival_bases_messages_reach_the_bases_state` — every bases message reaches the state.
+- WP10b: `survival_bases_tests.rs` `a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does`, `roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade`; `rust/src/survival_roofs.rs` tests (sight-line test, fades written only on change); `rust/src/survival_environment/roof_snow.rs` tests (undersides per texel, redraw only on change); `core/tests/survival_sky.rs` `a_lookout_sees_half_again_as_far_through_the_fog`; `snow_cover.rs` `standard_play_skips_the_snow_in_every_covered_shader`.
 - Live proof: `data/diagnostics/survival-wp10-2026-11-15/` (shots and 3× crops) — Builder survivor claims a base, places a chest over the stake (refused, red), a chest and a campfire (green), builds on the cast bar, stores items and opens the Claim Stake panel.
 
 ## Known gaps (current cycle)
 
-- [ ] The protocol revision is shared-protocol `survival/wp10`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] The protocol revision is shared-protocol `survival/wp10b`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
 - [ ] Moving the wagon follows the vehicles package (WP12); the client has no wagon driving yet.
 
 ## Out of scope

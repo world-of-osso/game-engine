@@ -14,6 +14,14 @@ The preview reuses the game-object model pipeline: `GameObjects::preview_visual(
 
 Validity runs `survival_placement_error` — the function the server runs — over the client's claims and structures and a ground sampler built on `TerrainGround` without game-object floors (the server's `GroundMap` has none either). Water comes from `TerrainGround::water_surface`. The overlay tint is one of two shared materials and is swapped only when validity changes, so moving the pointer costs a raycast and a node move, never a material.
 
+### Roofs and heights (WP10b)
+
+Roofs, the lean-to and the watchtower are ordinary structures with shapes (`SurvivalStructureShapes`, from game-server `data/structure_shapes.tsv`: GeoBox, scale, covers, deck, ladder). One set of rules in shared-protocol `survival_wp10b_messages.rs` serves every side: `SurvivalStructureShape::on_wall` puts a roof on a wall top (the preview's `survival_roof_placement`, the server's `survival_roof_at` accepts only those poses), `SurvivalCover::shelters` decides shelter on the server and draws the client's roof snow map, `on_deck` decides the server's lookout.
+
+- The watchtower's deck is the model's authored collision. The server makes it ground with `ModeSolidObject` (its hull joins `LiveHulls` of its copy only); the client's game-object collision layer already carries it. The ladder is not walkable: climbing is a field work that ends in `mode_rules::move_within_copy` (a near teleport to the ladder's top or foot).
+- The camera's ray excludes the own roofs' collision RIDs (`camera_passes`); roofs have no collision anyway (`GameObjectCollision(false)`), the watchtower does. The fade sets `GeometryInstance3D.transparency` on the model's meshes, which `m2.gdshader` folds into ALPHA without a material write.
+- The roof mask compares a fragment's (or a falling drop's) height with the highest cover underside over its texel: the ground, grass and anything lower stays bare and dry, the roof's own top stays snowed.
+
 ### Gotchas
 
 - HUD canvases are laid out in UIParent units (`UiParent::for_viewport`: height 768), not window size ÷ `effective_ui_scale`. Using the latter put the instructions off-screen and the JS "screen centre" click off-centre in the first live run.
