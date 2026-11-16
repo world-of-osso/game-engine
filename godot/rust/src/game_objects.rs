@@ -1273,8 +1273,10 @@ mod tests {
                 "beam, not post feet, touches wall"
             );
             let cover = roof.covers_at(pose).next().unwrap();
-            for x in [0.3, 1.6, 3.8] {
-                for y in [-3.1, 0.0, 2.4] {
+            // Stay just inside the cover edges: a round trip through world f32 axes
+            // may put an exact boundary coordinate a few micrometers outside.
+            for x in [0.31, 1.6, 3.79] {
+                for y in [-3.09, 0.0, 2.39] {
                     let height = triangles
                         .iter()
                         .filter_map(|points| triangle_roof_height(*points, [x, y]))
@@ -1287,7 +1289,10 @@ mod tests {
                         (2.1..3.3).contains(&(rendered.y - wall.pose.z)),
                         "roof above human head"
                     );
-                    assert!(cover.shelters([wx, wy, wall.pose.z], 10.0));
+                    assert!(
+                        cover.shelters([wx, wy, wall.pose.z], 10.0),
+                        "sample ({x}, {y}) at facing {facing}"
+                    );
                     assert!(
                         rendered.y >= cover.underside(),
                         "shelter height never exceeds visible roof"

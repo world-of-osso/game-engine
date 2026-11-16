@@ -845,7 +845,7 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
     });
     let covers = state.covers();
     let roof_cover = covers.iter().find(|(object, _)| *object == 31).unwrap().1;
-    assert!(roof_cover.shelters([SITE.0 + 5.0, SITE.1, 40.0], 10.0));
+    assert!(roof_cover.shelters([SITE.0 + 5.0, SITE.1 + 1.0, 40.0], 10.0));
     assert!(!roof_cover.shelters([SITE.0 + 10.0, SITE.1, 40.0], 10.0));
     assert_eq!(
         covers.iter().filter(|(object, _)| *object == 32).count(),
