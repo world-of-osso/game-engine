@@ -20,7 +20,7 @@ fn texts() -> BarTexts {
     }
 }
 
-/// Waveholt, the Wave 1 live survivor: a Human stored as a level 1 Warrior.
+/// Waveholt, the Wave 1 live survivor: a Human stored as a Warrior, at survival level 12.
 fn waveholt() -> Replica {
     let mut replica = Replica::for_tests();
     replica.insert(
@@ -32,7 +32,7 @@ fn waveholt() -> Replica {
             appearance: Default::default(),
         },
     );
-    replica.insert(WAVEHOLT, UnitLevel(1));
+    replica.insert(WAVEHOLT, UnitLevel(12));
     replica.insert(
         WAVEHOLT,
         Health {
@@ -43,78 +43,49 @@ fn waveholt() -> Replica {
     replica
 }
 
-/// A survivor has no level or class (game-server survival spec, user decisions), so the
-/// player, target and target-of-target frames leave its level and class colour out; a
-/// standard level 1 Warrior keeps both.
+/// Survivors level 1-60 from survival experience (game-server survival spec section 21,
+/// lead 2026-11-16): the player, target and target-of-target frames show a survivor's
+/// level like a standard player's, and leave out its class colour (it has no class).
 #[test]
-fn survivor_unit_frames_show_no_level() {
+fn survivor_unit_frames_show_their_level_without_a_class() {
     let mut replica = waveholt();
     let unit = replica.unit(WAVEHOLT).unwrap();
-    assert_eq!(player_frame_state(unit, false, &texts()).level_text, "1");
+    assert_eq!(player_frame_state(unit, false, &texts()).level_text, "12");
     assert_eq!(player_frame_state(unit, false, &texts()).class_id, Some(1));
-    assert_eq!(
-        target_frame_state(unit, Some(1), 1.0, &texts()).level_text,
-        "1"
-    );
 
     replica.insert(WAVEHOLT, SurvivorBackground(SurvivalBackground::Builder));
     let unit = replica.unit(WAVEHOLT).unwrap();
     let player = player_frame_state(unit, false, &texts());
-    let target = target_frame_state(unit, Some(1), 1.0, &texts());
-    assert_eq!(player.level_text, "");
-    assert_eq!(target.level_text, "");
-    assert_eq!(SmallUnitFrameState::from(&target).level, None);
+    let target = target_frame_state(unit, Some(12), 1.0, &texts());
+    assert_eq!(player.level_text, "12");
+    assert_eq!(target.level_text, "12");
+    assert!(SmallUnitFrameState::from(&target).level.is_some());
     // No Warrior class: the Forever health bar takes the reaction colour (FlareUI
     // `GetHealthColor`, UnitFrames.lua:254-267).
     assert_eq!((player.class_id, target.class_id), (None, None));
 }
 
-/// Rendered, the survivor's frames carry no level text under either skin. Forever's name
-/// keeps FlareUI's 3 after the empty, zero-wide `Level` (UnitFrames.lua:1816-1818,
-/// 2102-2103): 3 in from where the level starts, mirrored on the target.
+/// Rendered, the survivor's frames carry its level text under both skins, as a standard
+/// player's do.
 #[test]
-fn survivor_frames_render_without_level_text() {
+fn survivor_frames_render_their_level_text() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    let standard = waveholt();
     let mut survivor = waveholt();
     survivor.insert(WAVEHOLT, SurvivorBackground(SurvivalBackground::Builder));
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         ui_toolkit::atlas::set_thread_skin(skin);
-        let frames = |replica: &Replica| {
-            let unit = replica.unit(WAVEHOLT).unwrap();
-            render(
-                skin,
-                player_frame_state(unit, false, &texts()),
-                target_frame_state(unit, Some(1), 1.0, &texts()),
-            )
-        };
-        let (standard, survivor) = (frames(&standard), frames(&survivor));
+        let unit = survivor.unit(WAVEHOLT).unwrap();
+        let frames = render(
+            skin,
+            player_frame_state(unit, false, &texts()),
+            target_frame_state(unit, Some(12), 1.0, &texts()),
+        );
         for prefix in ["Player", "Target"] {
             let level = format!("{prefix}LevelText");
-            assert_eq!(text(&standard, &level).as_deref(), Some("1"), "{skin:?}");
-            assert!(
-                text(&survivor, &level).is_none_or(|text| text.is_empty()),
-                "{skin:?} {level}"
-            );
-        }
-        if skin == ActiveSkin::Forever {
-            let (level, name) = (
-                span(&standard, "PlayerLevelText"),
-                span(&survivor, "PlayerName"),
-            );
-            assert_eq!(name.0, level.0 + 3.0, "player name 3 after the empty level");
-            let (level, name) = (
-                span(&standard, "TargetLevelText"),
-                span(&survivor, "TargetName"),
-            );
-            assert_eq!(
-                name.1,
-                level.1 - 3.0,
-                "target name 3 before the empty level"
-            );
+            assert_eq!(text(&frames, &level).as_deref(), Some("12"), "{skin:?}");
         }
     }
     ui_toolkit::atlas::set_thread_skin(ActiveSkin::Modern);
@@ -147,16 +118,4 @@ fn text(registry: &FrameRegistry, name: &str) -> Option<String> {
         Some(WidgetData::FontString(text)) => Some(text.text.clone()),
         _ => None,
     }
-}
-
-/// Left and right edge of an absolutely placed, fixed-width frame.
-fn span(registry: &FrameRegistry, name: &str) -> (f32, f32) {
-    let frame = registry.get(registry.get_by_name(name).unwrap()).unwrap();
-    let ui_toolkit::layout_values::Val::Px(x) = frame.position.left else {
-        panic!("{name} is not placed in px");
-    };
-    let ui_toolkit::frame::Dimension::Fixed(width) = frame.width else {
-        panic!("{name} has no fixed width");
-    };
-    (x, x + width)
 }

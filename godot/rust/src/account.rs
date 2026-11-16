@@ -2980,12 +2980,12 @@ impl Account {
         } else if message.is::<SpecializationChanged>() {
             let spec_id = decode::<SpecializationChanged>(message)?.spec_id;
             spells.set_spec(spec_id);
-            if self
-                .talents
-                .snapshot
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.spec_id != spec_id)
-            {
+            // A survival background tree's config is keyed by its tree, not a spec, and can
+            // arrive before the survivor's initial-spec echo.
+            if self.talents.snapshot.as_ref().is_some_and(|snapshot| {
+                snapshot.spec_id != spec_id
+                    && !game_engine_core::talent_data::survival::is_survival_tree(snapshot.tree_id)
+            }) {
                 self.talents = Default::default();
             }
         } else if message.is::<shared::protocol::TraitConfigSnapshot>() {
