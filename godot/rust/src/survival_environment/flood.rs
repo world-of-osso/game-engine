@@ -194,13 +194,17 @@ fn zone_geometry(zone: &SurvivalFloodZone, terrain: &StreamedTerrain) -> WaterGe
         [zone.min_x, zone.min_y],
         [zone.max_x, zone.max_y],
         zone.flood_level,
-        |x, y| {
-            let z = -y;
-            let tile = game_engine_core::terrain_height_data::bevy_to_tile_coords(x, z);
-            terrain.parsed_tiles.get(&tile)?;
-            terrain
-                .height_at(x, z)
-                .or_else(|| terrain.water_surface_at(x, z))
-        },
+        |x, y| sample_flood_ground(terrain, x, y),
     )
+}
+
+fn sample_flood_ground(terrain: &StreamedTerrain, x: f32, y: f32) -> Option<f32> {
+    let z = -y;
+    let tile = game_engine_core::terrain_height_data::bevy_to_tile_coords(x, z);
+    terrain.parsed_tiles.get(&tile)?;
+    if let Some(ground) = terrain.height_at(x, z) {
+        return Some(ground);
+    }
+    // Terrain holes have no ground height; use the authored MH2O surface only when present.
+    terrain.water_surface_at(x, z)
 }

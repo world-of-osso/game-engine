@@ -9,8 +9,8 @@ use crate::adt::WaterGeometry;
 /// Yards on a side of a map chunk (`1600 / 3 / 16`): MH2O's texture repeat.
 const CHUNK_SIZE: f32 = 1600.0 / 3.0 / 16.0;
 
-/// Retail LiquidType 5 "Slow Water": the inland water of every flood zone (the server's
-/// survey of map 0's MH2O).
+/// Retail LiquidType 5 "Slow Water": the inland water in flood zones surveyed from MH2O
+/// and WMO liquid surfaces.
 pub const FLOOD_LIQUID_TYPE: u16 = 5;
 
 /// Samples half a terrain quad per cell. This gives the shoreline enough resolution to
