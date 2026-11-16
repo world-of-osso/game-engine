@@ -1694,6 +1694,13 @@ impl Account {
             .map_err(SessionError)
     }
 
+    /// Stop felling a tree (`SpellStopCasting` on Harvesting Timber).
+    pub fn send_survival_cancel_woodcutting(&self) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalCancelWoodcutting)
+            .map_err(SessionError)
+    }
+
     /// Stop fishing (`SpellStopCasting` on the Fishing channel).
     pub fn send_survival_stop_fishing(&self) -> Result<(), SessionError> {
         self.bridge()?
@@ -2406,6 +2413,8 @@ impl Account {
             || message.is::<shared::protocol::SurvivalFieldWorkFailed>()
             || message.is::<shared::protocol::SurvivalFishing>()
             || message.is::<shared::protocol::SurvivalReelTension>()
+            || message.is::<shared::protocol::SurvivalWoodcuttingProgress>()
+            || message.is::<shared::protocol::SurvivalWoodcuttingFailed>()
     }
 
     fn receive_renown_reply(
@@ -2600,6 +2609,14 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalReelTension>() {
             self.survival_fields.receive_tension(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalWoodcuttingProgress>() {
+            self.survival_fields.receive_felling(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalWoodcuttingFailed>() {
+            self.survival_fields.receive_felling_failed(decode(message)?);
             return Ok(());
         }
         if message.is::<shared::protocol::ThreatUpdate>() {

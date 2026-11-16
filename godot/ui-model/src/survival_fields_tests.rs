@@ -285,3 +285,61 @@ fn a_landed_fish_is_kept_for_its_loot_line_and_other_ends_are_not() {
     assert_eq!(state.take_caught(), [6291, 6303]);
     assert!(state.take_caught().is_empty(), "printed once");
 }
+
+/// Felling a tree runs Harvesting Timber on the cast bar; a refusal waits for the error
+/// frame and the felling's end finishes or interrupts the bar.
+#[test]
+fn felling_runs_harvesting_timber_on_the_cast_bar() {
+    use shared::protocol::{
+        SURVIVAL_FELLING_SPELL, SurvivalWoodcuttingError, SurvivalWoodcuttingFailed,
+        SurvivalWoodcuttingProgress,
+    };
+    const TREE: u64 = 0x4_0000_0007;
+    let mut state = SurvivalFieldsState::default();
+    state.receive_felling_failed(SurvivalWoodcuttingFailed {
+        tree: TREE,
+        error: SurvivalWoodcuttingError::NoAxe,
+    });
+    assert_eq!(state.take_errors(|_| String::new()), ["Requires Axe"]);
+    assert!(state.cast().is_none());
+
+    state.receive_felling(SurvivalWoodcuttingProgress {
+        tree: TREE,
+        state: SurvivalActionState::Started {
+            duration_ms: 10_500,
+        },
+        spell: SURVIVAL_FELLING_SPELL,
+    });
+    let (cast, item) = state.cast().unwrap();
+    assert_eq!((cast.spell_id, cast.duration, item), (269_331, 10.5, None));
+    assert_eq!(cast.cast_type, CastType::Normal);
+    assert!(state.felling());
+    assert!(
+        !state.working(),
+        "Escape cancels the felling, not field work"
+    );
+    state.advance(4.0);
+    assert_eq!(state.cast().unwrap().0.elapsed, 4.0);
+
+    state.receive_felling(SurvivalWoodcuttingProgress {
+        tree: TREE,
+        state: SurvivalActionState::Interrupted,
+        spell: SURVIVAL_FELLING_SPELL,
+    });
+    assert!(state.cast().is_none());
+    assert!(!state.felling());
+    assert_eq!(state.take_ended(), [(269_331, true)]);
+
+    state.receive_felling(SurvivalWoodcuttingProgress {
+        tree: TREE,
+        state: SurvivalActionState::Started { duration_ms: 3000 },
+        spell: SURVIVAL_FELLING_SPELL,
+    });
+    state.receive_felling(SurvivalWoodcuttingProgress {
+        tree: TREE,
+        state: SurvivalActionState::Completed,
+        spell: SURVIVAL_FELLING_SPELL,
+    });
+    assert_eq!(state.take_ended(), [(269_331, false)]);
+    assert!(state.cast().is_none());
+}

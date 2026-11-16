@@ -272,12 +272,15 @@ impl GameClient {
         game_engine_ui_model::item_catalog::item_catalog()?.icon_fdid(item)
     }
 
-    /// Retail `ToggleGameMenu`'s `SpellStopCasting` for a survivor's search, craft, field
-    /// work, fishing, build or repair: asks the server to stop it; false while none runs.
+    /// Retail `ToggleGameMenu`'s `SpellStopCasting` for a survivor's search, craft, felling,
+    /// field work, fishing, build or repair: asks the server to stop it; false while none runs.
     pub(crate) fn stop_survival_action(&self) -> bool {
         let account = &self.account;
         if account.survival_scavenging.cast().is_some() {
             return account.send_survival_cancel_action().is_ok();
+        }
+        if account.survival_fields.felling() {
+            return account.send_survival_cancel_woodcutting().is_ok();
         }
         if account.survival_fields.working() {
             return account.send_survival_cancel_field_work().is_ok();
