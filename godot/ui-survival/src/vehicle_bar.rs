@@ -57,13 +57,16 @@ impl VehicleButtonAction {
         }
     }
 
-    fn tooltip(self) -> &'static str {
+    fn tooltip(self, kind: SurvivalVehicleKind) -> &'static str {
         match self {
             Self::Refuel => "Refuel\nFill the tank from the fuel in your bags.",
             Self::Feed => "Feed\nGive your horse food from your bags.",
             Self::Water => "Water\nGive your horse a drink from your bags.",
-            Self::Calm => "Calm\nSteady your horse near the dead.",
-            Self::Cargo => "Cargo\nOpen the saddlebags.",
+            Self::Calm => "Calm\nSettle your horse when the dead are close.",
+            Self::Cargo => match kind {
+                SurvivalVehicleKind::Horse => "Cargo\nOpen the saddlebags.",
+                SurvivalVehicleKind::Motorcycle => "Cargo\nOpen the cargo box.",
+            },
         }
     }
 }
@@ -111,7 +114,7 @@ pub fn bar_state(state: &SurvivalVehicleState) -> VehicleBarState {
         .iter()
         .map(|action| VehicleButton {
             icon_fdid: action.icon(),
-            tooltip: action.tooltip().into(),
+            tooltip: action.tooltip(state.kind).into(),
         })
         .collect();
     VehicleBarState {
@@ -169,6 +172,7 @@ mod tests {
         assert_eq!((bar.power.value, bar.power.max), (2.6, 8.0));
         assert_eq!(bar.power.tooltip(), "Fuel\n3/8 (33%)");
         assert_eq!(bar.buttons.len(), 2);
+        assert_eq!(bar.buttons[1].tooltip, "Cargo\nOpen the cargo box.");
         assert_eq!(
             button_request(SurvivalVehicleKind::Motorcycle, 0),
             Some(SurvivalVehicleAction::Refuel)
@@ -195,6 +199,11 @@ mod tests {
         assert_eq!(bar.power.label, "Stamina");
         assert_eq!(bar.health.value, 25.0);
         assert_eq!(bar.buttons[2].icon_fdid, CALM_ICON);
+        assert_eq!(
+            bar.buttons[2].tooltip,
+            "Calm\nSettle your horse when the dead are close."
+        );
+        assert_eq!(bar.buttons[3].tooltip, "Cargo\nOpen the saddlebags.");
         let requests: Vec<_> = (0..4)
             .filter_map(|index| button_request(SurvivalVehicleKind::Horse, index))
             .collect();
