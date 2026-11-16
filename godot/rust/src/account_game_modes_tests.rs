@@ -205,6 +205,7 @@ fn survival_item_messages_reach_the_survivors_item_state() {
         weight_grams: 20,
         clothing: None,
         backpack_capacity_grams: None,
+        food: None,
     };
     let load = SurvivalLoad {
         carried_grams: 4_100,
