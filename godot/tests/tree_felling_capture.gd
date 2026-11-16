@@ -9,8 +9,11 @@ extends SceneTree
 ##                     frame_view); the shared videos use "third:115,close:-1"
 ## TREE_FELLING_PROBE  "1": log the scene and save one still per view (also "overview"), no felling
 ## TREE_FELLING_SIZE   viewport "WxH" (default 1920x1080)
+## TREE_FELLING_NODE   option B instead of felling: gather a lumber node and regrow it, one of
+##                     "fallenlog", "lumberpile" or "woodstack" (see NODES)
 
 const FellAnimation := preload("res://world/fell_animation.gd")
+const GatherNodeAnimation := preload("res://world/gather_node_animation.gd")
 
 const MAP := "azeroth"
 ## Elwynn Forest near Eastvale Logging Camp, azeroth MDDF uniqueId 20934: elwynntreemid01.m2
@@ -33,6 +36,23 @@ const TIMBER_VISUAL := 70228
 const CHOP_KIT := 97409
 const CHOP_KIT_DELAY := 1.0
 const DUST_KIT := 99849
+
+## Option B nodes, all gathered at the spot of the real fallen log below.
+## Elwynn ADT doodad uniqueId 65387 (azeroth_34_50_obj0): redridgefallentree01.m2, scale 2.19,
+## WoW (-9675.4, -1509.6, 49.1), 16 yd downhill of the felled tree.
+const LOG_UID := 65387
+const NODES := {
+	# The placed log itself: real map art gathered in place.
+	"fallenlog": 0,
+	# world/generic/human/passive doodads/lumberpiles/deadminelumberpilelarge.m2: the model of
+	# the gatherable "Lumber Pile" GameObject 181686 (type 3, lock 57; display 1109).
+	"lumberpile": 198339,
+	# world/expansion10/doodads/arathor/11at_arathor_woodstack01.m2: Retail GameObject "Lumber"
+	# (GameObjects.csv, display 85225, map 2601).
+	"woodstack": 5010352,
+}
+## The yield the node splits into: firewoodpile03.m2, as option A's log pile.
+const YIELD_FDID := LOGS_FDID
 
 const STEP := 1.0 / 30.0
 ## The chopper loops EmoteWork (AnimationData 62, the loop Harvesting Timber's SpellVisualAnim
@@ -79,6 +99,17 @@ var trunk_radius := 0.5
 var stand: Vector3
 var rest_angle := 0.0
 
+var node_kind := ""
+var node: Node3D
+var node_start: Transform3D
+var node_fade: RefCounted
+var node_half := 1.0
+var node_height := 1.0
+var yield_node: Node3D
+var yield_start: Transform3D
+var yield_fade: RefCounted
+var caption: Label
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -116,6 +147,9 @@ func run() -> void:
 		return
 	if not measure():
 		return
+	node_kind = OS.get_environment("TREE_FELLING_NODE")
+	if node_kind != "" and not setup_node():
+		return
 	place_character()
 	await prepare_kits()
 	hide_ui(client)
@@ -136,7 +170,10 @@ func run() -> void:
 	for view in views.split(","):
 		var dir := "%s/%s" % [out, view.replace(":", "_")]
 		DirAccess.make_dir_recursive_absolute(dir)
-		await capture(view, dir)
+		if node_kind == "":
+			await capture(view, dir)
+		else:
+			await capture_node(view, dir)
 	var log := FileAccess.open("%s/events.txt" % out, FileAccess.WRITE)
 	log.store_string("\n".join(events) + "\n")
 	print("TREE_FELLING_DONE ", out)
@@ -287,6 +324,13 @@ func frame_view(view: String) -> void:
 		camera.fov = 70.0
 		camera.position = base + side * 22.0 - fall_dir * 4.0 + Vector3.UP * 18.0
 		camera.look_at(base + fall_dir * 5.0)
+	elif parts[0] == "close" and node_kind != "":
+		# Beside the node, a little behind the chopper: the hits, the split and the regrow.
+		var sign := float(parts[1]) if parts.size() > 1 else 1.0
+		camera.fov = 60.0
+		camera.position = base + side * sign * 6.0 - fall_dir * (node_half + 3.0) + Vector3.UP * 2.2
+		camera.position.y = maxf(camera.position.y, ground_at(camera.position.x, camera.position.z, base.y + 10.0) + 1.6)
+		camera.look_at(base + Vector3.UP * 0.6)
 	elif parts[0] == "close":
 		# Low beside the trunk, a little downhill of it: the cut, the hinge, the trunk sweeping
 		# across and the stump swap fill the frame.
@@ -302,10 +346,22 @@ func frame_view(view: String) -> void:
 		var focus := stand + Vector3.UP * FOCUS_HEIGHT
 		var behind := (-fall_dir).rotated(Vector3.UP, orbit)
 		camera.fov = GAMEPLAY_FOV
-		camera.position = focus + behind * cos(GAMEPLAY_PITCH) * GAMEPLAY_DISTANCE \
-			+ Vector3.UP * -sin(GAMEPLAY_PITCH) * GAMEPLAY_DISTANCE
+		var arm := behind * cos(GAMEPLAY_PITCH) + Vector3.UP * -sin(GAMEPLAY_PITCH)
+		camera.position = focus + arm * terrain_clear_distance(focus, arm, GAMEPLAY_DISTANCE)
 		camera.look_at(focus)
 	camera.current = true
+
+## How far the camera arm reaches from `focus` before the terrain blocks it, kept 0.5 yd
+## clear, as the in-world camera's collision pulls in on a hillside.
+func terrain_clear_distance(focus: Vector3, arm: Vector3, distance: float) -> float:
+	var step := 0.25
+	var reach := step
+	while reach <= distance:
+		var at := focus + arm * reach
+		if ground_at(at.x, at.z, at.y + 20.0) > at.y - 0.5:
+			return maxf(reach - step, 2.0)
+		reach += step
+	return distance
 
 func settle(frames: int) -> void:
 	for frame in frames:
@@ -383,6 +439,156 @@ func capture(view: String, dir: String) -> void:
 	print("TREE_FELLING_CAPTURED view=%s frames=%d engine_frames=%d dir=%s" % [
 		view, frames, Engine.get_process_frames() - first_frame, dir])
 
+## Option B: the node at the fallen log's spot, its yield, and the chopper's stand uphill of it.
+## Cameras frame `base` (the node centre) along `fall_dir` (the chopper's facing).
+func setup_node() -> bool:
+	if not NODES.has(node_kind):
+		fail("TREE_FELLING_NODE must be one of %s" % [NODES.keys()])
+		return false
+	var log := client.find_child("Doodad%d" % LOG_UID, true, false) as Node3D
+	if log == null:
+		fail("fallen log Doodad%d did not spawn" % LOG_UID)
+		return false
+	var log_box := world_box(log)
+	var center := log_box.get_center()
+	center.y = ground_at(center.x, center.z, center.y + 10.0)
+	var along := long_axis(world_vertices(log), center)
+	if NODES[node_kind] == 0:
+		node = log
+		node_fade = ClassDB.instantiate("WowSceneryFadeProbe")
+		node_fade.track(node)
+	else:
+		log.visible = false
+		var built := build_model(NODES[node_kind])
+		if built.is_empty():
+			fail("node model %d failed to load" % NODES[node_kind])
+			return false
+		node = built[0]
+		node_fade = built[1]
+		node_fade.set_opacity(1.0)
+		# Lumber piles lie along their model X.
+		var up := surface_normal(center, 1.5)
+		var x := along.slide(up).normalized()
+		node.global_transform = Transform3D(Basis(x, up, x.cross(up)).orthonormalized(), center)
+	var box := world_box(node)
+	node_height = box.end.y - center.y
+	var side := Vector3.UP.cross(along).normalized()
+	# The chopper stands on the uphill side, facing the node across its long axis.
+	var verts := world_vertices(node)
+	node_half = 0.0
+	for vertex in verts:
+		node_half = maxf(node_half, absf((vertex - center).dot(side)))
+	var reach := node_half + CHOP_REACH
+	var a := center + side * reach
+	var b := center - side * reach
+	var facing := -side if ground_at(a.x, a.z, center.y + 10.0) >= ground_at(b.x, b.z, center.y + 10.0) else side
+	base = center
+	fall_dir = facing
+	stand = center - facing * reach
+	stand.y = ground_at(stand.x, stand.z, center.y + 10.0)
+	node_start = node.global_transform
+	var built_yield := build_model(YIELD_FDID)
+	if built_yield.is_empty():
+		fail("yield model %d failed to load" % YIELD_FDID)
+		return false
+	yield_node = built_yield[0]
+	yield_fade = built_yield[1]
+	var up := surface_normal(center, 1.5)
+	var x := along.slide(up).normalized()
+	yield_node.global_transform = Transform3D(Basis(x, up, x.cross(up)).orthonormalized(), center)
+	yield_start = yield_node.global_transform
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	caption = Label.new()
+	caption.text = "respawn wait (time compressed)"
+	caption.add_theme_font_size_override("font_size", maxi(16, root.size.y / 36))
+	caption.add_theme_color_override("font_color", Color(1.0, 0.95, 0.8))
+	caption.add_theme_color_override("font_outline_color", Color.BLACK)
+	caption.add_theme_constant_override("outline_size", 6)
+	caption.position = Vector2(root.size.x * 0.03, root.size.y * 0.92)
+	caption.visible = false
+	layer.add_child(caption)
+	print("TREE_FELLING_NODE kind=%s fdid=%d center=%s half_width=%.2f height=%.2f facing=%s stand=%s box=%s" % [
+		node_kind, NODES[node_kind], center, node_half, node_height, facing, stand, box])
+	return true
+
+## The horizontal direction along which `vertices` spread furthest from `center`.
+func long_axis(vertices: PackedVector3Array, center: Vector3) -> Vector3:
+	var best := Vector3.RIGHT
+	var best_extent := -1.0
+	for degrees in range(0, 180, 2):
+		var direction := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(degrees))
+		var low := INF
+		var high := -INF
+		for vertex in vertices:
+			var along := (vertex - center).dot(direction)
+			low = minf(low, along)
+			high = maxf(high, along)
+		if high - low > best_extent:
+			best_extent = high - low
+			best = direction
+	return best
+
+## Plays one gathering of the node for `view`: chops, split into the yield, despawn, regrow.
+func capture_node(view: String, dir: String) -> void:
+	reset_scene()
+	node.global_transform = node_start
+	yield_node.global_transform = yield_start
+	frame_view(view)
+	var gather := GatherNodeAnimation.new()
+	root.add_child(gather)
+	gather.set_process(false)
+	gather.setup(node, base, fall_dir, node_fade.set_opacity, yield_node, yield_fade.set_opacity)
+	await settle(30)
+	var first_frame := Engine.get_process_frames()
+	var hit_at := base - fall_dir * node_half * 0.8 + Vector3.UP * minf(node_height * 0.6, 1.0)
+	var kits_started := 0
+	var chopped := 0
+	var split := false
+	var standing := false
+	var seen := {}
+	var frames := int(round(END_TIME / STEP))
+	for frame in frames:
+		var t := frame * STEP
+		if kits_started < CHOP_TIMES.size() and t + 1e-4 >= CHOP_TIMES[kits_started] - CHOP_KIT_DELAY:
+			start_kit(CHOP_KIT, hit_at)
+			kits_started += 1
+		if chopped < CHOP_TIMES.size() and t + 1e-4 >= CHOP_TIMES[chopped]:
+			gather.chop()
+			chopped += 1
+			events.append("%s chop %d frame %d" % [view, chopped, frame])
+		if not split and t + 1e-4 >= FALL_TIME:
+			gather.split()
+			split = true
+			start_kit(DUST_KIT, base + Vector3.UP * 0.3)
+		gather.advance(STEP)
+		var phase_name: String = GatherNodeAnimation.Phase.keys()[gather.phase]
+		if not seen.has(phase_name):
+			seen[phase_name] = frame
+			events.append("%s %s frame %d" % [view, phase_name.to_lower(), frame])
+		caption.visible = gather.phase == GatherNodeAnimation.Phase.EMPTY \
+			or gather.phase == GatherNodeAnimation.Phase.REGROWING
+		var clip := -1
+		var advance := 0.0
+		if frame == 0:
+			clip = WORK_ANIM
+			advance = fposmod(IMPACT_PHASE - CHOP_TIMES[0], WORK_LOOP)
+		elif not standing and t >= CHOP_TIMES[-1] + 0.45:
+			clip = 0
+			standing = true
+		if clip >= 0:
+			var clip_error: String = client.preview_character_clip(0, clip, advance * 1000.0)
+			if clip_error != "":
+				print("TREE_FELLING_WARNING clip %d: %s" % [clip, clip_error])
+		camera.current = true
+		await process_frame
+		root.get_texture().get_image().save_png("%s/frame_%04d.png" % [dir, frame])
+	caption.visible = false
+	gather.queue_free()
+	print("TREE_FELLING_CAPTURED view=%s node=%s frames=%d engine_frames=%d dir=%s" % [
+		view, node_kind, frames, Engine.get_process_frames() - first_frame, dir])
+
 ## The stump on the trunk base and the log pile beside it, faded in under the falling tree.
 func spawn_remains() -> void:
 	var side := Vector3.UP.cross(fall_dir).normalized()
@@ -401,12 +607,23 @@ func spawn_remains() -> void:
 		logs.global_transform = Transform3D(Basis(across, up, across.cross(up)).orthonormalized(), at)
 
 func load_model(fdid: int) -> Node3D:
+	var built := build_model(fdid)
+	if built.is_empty():
+		return null
+	built[1].set_opacity(0.0)
+	spawned.append(built[0])
+	spawned_fades.append(built[1])
+	print("TREE_FELLING_REMAINS fdid=%d box=%s" % [fdid, world_box(built[0])])
+	return built[0]
+
+## A loader-built model lit like a placed doodad, and the fade that drives it: [node, fade].
+func build_model(fdid: int) -> Array:
 	if loader == null:
 		loader = ClassDB.instantiate("WowAssetLoader")
 	var loaded: Dictionary = loader.load_m2("res://../data/models/%d.m2" % fdid)
 	if loaded.has("error"):
 		print("TREE_FELLING_WARNING model %d: %s" % [fdid, loaded.error])
-		return null
+		return []
 	var missing: PackedInt32Array = loaded.get("missing_texture_fdids", PackedInt32Array())
 	if not missing.is_empty():
 		print("TREE_FELLING_WARNING model %d missing textures %s" % [fdid, missing])
@@ -415,12 +632,7 @@ func load_model(fdid: int) -> Node3D:
 	bind_scene_light(node)
 	var probe: RefCounted = ClassDB.instantiate("WowSceneryFadeProbe")
 	probe.track(node)
-	probe.set_opacity(0.0)
-	spawned.append(node)
-	spawned_fades.append(probe)
-	var box := world_box(node)
-	print("TREE_FELLING_REMAINS fdid=%d box=%s" % [fdid, box])
-	return node
+	return [node, probe]
 
 ## What the world's `TerrainLight::bind_model` (lighting/mod.rs) does to placed doodads: read
 ## the scene light and fog. A loader-built model otherwise keeps its full-bright defaults.
