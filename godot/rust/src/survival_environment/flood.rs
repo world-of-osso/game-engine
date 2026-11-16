@@ -59,15 +59,23 @@ impl FloodWater {
         });
     }
 
-    /// Remove the active water meshes.
-    pub fn reset(&mut self) {
-        if let Some(active) = self.active.take() {
-            for mut surface in active.surfaces {
-                if let Some(node) = surface.node.as_mut() {
-                    node.free();
-                }
+    /// Free the meshes before their map's liquid-material cache is reset.
+    pub fn release_surfaces(&mut self) {
+        let Some(active) = &mut self.active else {
+            return;
+        };
+        for surface in &mut active.surfaces {
+            if let Some(mut node) = surface.node.take() {
+                node.free();
             }
+            surface.level_bits = None;
         }
+    }
+
+    /// Remove the flood and its water meshes.
+    pub fn reset(&mut self) {
+        self.release_surfaces();
+        self.active = None;
     }
 
     /// Attach the surfaces after the map's water material is available, and move each one
@@ -130,9 +138,10 @@ fn sync_surface(
     map_id: u32,
 ) -> Result<(), String> {
     if zone.map_id != map_id {
-        if let Some(node) = surface.node.as_mut() {
-            node.set_visible(false);
+        if let Some(mut node) = surface.node.take() {
+            node.free();
         }
+        surface.level_bits = None;
         return Ok(());
     }
     if surface.node.is_none() {

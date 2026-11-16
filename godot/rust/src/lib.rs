@@ -3546,6 +3546,7 @@ impl GameClient {
             self.mailbox.close();
             drop(span);
             let span = profile::span(|| "terrain.enter_loading.reset_terrain".to_owned());
+            self.survival.flood.release_surfaces();
             self.terrain_materials.reset();
             self.world_objects.reset();
             self.ground_detail.reset();
@@ -3565,6 +3566,7 @@ impl GameClient {
         self.teleport_ground = gameplay::TeleportGroundWait::default();
         self.terrain.reset()?;
         self.world_camera.reset();
+        self.survival.flood.release_surfaces();
         self.terrain_materials.reset();
         self.world_objects.reset();
         self.ground_detail.reset();

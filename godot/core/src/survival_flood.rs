@@ -16,19 +16,41 @@ pub const FLOOD_LIQUID_TYPE: u16 = 5;
 
 /// The water over the WoW rectangle `min`..`max` (x, y), at height 0.
 pub fn flood_geometry(min: [f32; 2], max: [f32; 2]) -> WaterGeometry {
-    let span = |axis: usize| (max[axis] - min[axis]).max(0.0);
-    let cells = |axis: usize| ((span(axis) / CHUNK_SIZE).ceil() as usize).max(1);
-    let (columns, rows) = (cells(0), cells(1));
-    let mut positions = Vec::with_capacity((columns + 1) * (rows + 1));
-    let mut uvs = Vec::with_capacity(positions.capacity());
+    let spans = [0, 1].map(|axis| (max[axis] - min[axis]).max(0.0));
+    let cells = spans.map(|span| ((span / CHUNK_SIZE).ceil() as usize).max(1));
+    let (positions, uvs) = grid_vertices(min, spans, cells);
+    let indices = grid_indices(cells);
+    let count = positions.len();
+    WaterGeometry {
+        positions,
+        normals: vec![[0.0, 1.0, 0.0]; count],
+        uvs,
+        colors: vec![[1.0; 4]; count],
+        indices,
+    }
+}
+
+fn grid_vertices(
+    min: [f32; 2],
+    spans: [f32; 2],
+    cells: [usize; 2],
+) -> (Vec<[f32; 3]>, Vec<[f32; 2]>) {
+    let [columns, rows] = cells;
+    let vertex_count = (columns + 1) * (rows + 1);
+    let mut positions = Vec::with_capacity(vertex_count);
+    let mut uvs = Vec::with_capacity(vertex_count);
     for j in 0..=rows {
         for i in 0..=columns {
-            let x = min[0] + span(0) * i as f32 / columns as f32;
-            let y = min[1] + span(1) * j as f32 / rows as f32;
+            let x = min[0] + spans[0] * i as f32 / columns as f32;
+            let y = min[1] + spans[1] * j as f32 / rows as f32;
             positions.push([x, 0.0, -y]);
             uvs.push([x / CHUNK_SIZE, y / CHUNK_SIZE]);
         }
     }
+    (positions, uvs)
+}
+
+fn grid_indices([columns, rows]: [usize; 2]) -> Vec<u32> {
     let corner = |i: usize, j: usize| (j * (columns + 1) + i) as u32;
     let mut indices = Vec::with_capacity(columns * rows * 6);
     for j in 0..rows {
@@ -42,12 +64,5 @@ pub fn flood_geometry(min: [f32; 2], max: [f32; 2]) -> WaterGeometry {
             indices.extend([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]);
         }
     }
-    let count = positions.len();
-    WaterGeometry {
-        positions,
-        normals: vec![[0.0, 1.0, 0.0]; count],
-        uvs,
-        colors: vec![[1.0; 4]; count],
-        indices,
-    }
+    indices
 }
