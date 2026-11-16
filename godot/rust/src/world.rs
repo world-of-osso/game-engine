@@ -56,6 +56,9 @@ mod emotes;
 mod mount;
 #[path = "world_stand.rs"]
 pub(crate) mod stand;
+#[cfg(debug_assertions)]
+#[path = "world_survival_portrait_fixture.rs"]
+mod survival_portrait_fixture;
 #[path = "world_unit_admission_fixture.rs"]
 mod unit_admission_fixture;
 #[path = "world_unit_transform_fixture.rs"]
