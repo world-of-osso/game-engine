@@ -51,13 +51,11 @@ impl MetalTopLeft {
         }
     }
 
-    /// Forever `ContainerFrameTemplate` uses `HeldBagLayout`; Modern keeps its existing
-    /// `PortraitFrameTemplate` corner.
+    /// `ContainerFrameTemplate` uses `HeldBagLayout` in both skins (ContainerFrame.xml:220,
+    /// NineSliceLayouts.lua:364): its small corner rings the 36px bag portrait, which the
+    /// large `PortraitFrameTemplate` corner leaves off-centre and past its rim.
     pub fn container_frame() -> Self {
-        match thread_skin() {
-            ActiveSkin::Modern => Self::Portrait,
-            ActiveSkin::Forever => Self::HeldBag,
-        }
+        Self::HeldBag
     }
 
     /// `NineSliceLayouts.PortraitFrameTemplate` / `.ButtonFrameTemplateNoPortrait` corner

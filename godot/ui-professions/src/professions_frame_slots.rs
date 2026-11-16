@@ -1,6 +1,7 @@
 //! Schematic output/reagent slots and bottom-right creation controls.
 use super::{HEIGHT, ProfessionView, QUANTITY, art, text};
 use game_engine_ui_model::bank_art::{HIGHLIGHT_FONT_COLOR, cropped, edit_box, label, texture};
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::merchant_data::quality_color;
 use game_engine_ui_model::quest_art::{DynName, panel_button, panel_button_fit_to_text_width};
 use ui_toolkit::{rsx, widget_def::Element};
@@ -244,12 +245,17 @@ fn quality_reagent_cells(view: &ProfessionView) -> Element {
     out
 }
 
+/// `ProfessionsOutputButtonTemplate` inherits `CircularGiantItemButtonTemplate`
+/// (Blizzard_ProfessionsTemplates.xml:285, ItemButtonTemplate.xml:23-41).
 fn output_slot(item: &super::ItemDisplay, count: u32) -> Element {
-    let mut children = cropped(
-        "ProfessionsOutputIcon".into(),
-        item.icon_fdid,
-        "0.078125,0.921875,0.078125,0.921875",
-        (4.0, 4.0, 46.0, 46.0),
+    let mut children = masked(
+        cropped(
+            "ProfessionsOutputIcon".into(),
+            item.icon_fdid,
+            "0.078125,0.921875,0.078125,0.921875",
+            (4.0, 4.0, 46.0, 46.0),
+        ),
+        IconMask::CircularGiantItem,
     );
     children.extend(art::tinted(
         "ProfessionsOutputBorder",

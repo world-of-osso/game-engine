@@ -5,12 +5,13 @@
 //! rings; each element's value label under it. Layout and behaviour follow the Gnomnom
 //! addon; the art is Retail icons and this project's own (never the addon's images).
 //!
-//! Icons are round (the extension masks every `SurvivalNeeds*Icon` FileDataID texture
-//! with `TempPortraitAlphaMask`). The rings' bronze frames and radial fills, the
+//! Icons are round: each FileDataID icon declares the `TempPortraitAlphaMask` circle
+//! ([`IconMask::Circle`]). The rings' bronze frames and radial fills, the
 //! waterskin's level and the beating heart are native shader overlays the extension attaches to the named frames
 //! ([`overlay_frames`]); they change only when a shown value changes.
 
 use game_engine_ui_model::hud_layout::{HudAnchor, hud_layout};
+use game_engine_ui_model::icon_mask::IconMask;
 use game_engine_ui_model::survival_needs_hud::{
     COMFORT_PX, HEART_PX, NeedRing, RING_PX, SurvivalNeedsHud, WATERSKIN_PX, comfort_label,
 };
@@ -207,6 +208,7 @@ fn ring_icon(ring: NeedRing, name: String, size: f32) -> Element {
                     height: icon,
                     texture_fdid: fdid,
                     tex_coords: ICON_TRIM,
+                    mask: IconMask::Circle,
                     pos_type: "absolute",
                     pos_x: inset,
                     pos_y: inset,
@@ -283,6 +285,7 @@ fn waterskin(hud: &SurvivalNeedsHud) -> Element {
                 height: icon,
                 texture_fdid: WATERSKIN_ICON,
                 tex_coords: ICON_TRIM,
+                mask: IconMask::Circle,
                 desaturated: empty,
                 pos_type: "absolute",
                 pos_x: inset,
@@ -335,6 +338,7 @@ fn comforts(hud: &SurvivalNeedsHud) -> Element {
                         height: icon,
                         texture_fdid: fdid,
                         tex_coords: ICON_TRIM,
+                        mask: IconMask::Circle,
                         pos_type: "absolute",
                         pos_x: inset,
                         pos_y: inset,

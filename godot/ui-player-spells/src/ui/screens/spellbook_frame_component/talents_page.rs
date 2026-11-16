@@ -446,6 +446,9 @@ fn entry_icon(
         vertex_color: tint, width: {width*scale}, height: {icon_size*scale},
         pos_type: "absolute", pos_x: {inset*scale}, pos_y: {inset*scale},
     } };
+    if let (_, Some(mask)) = icon_style(node, entry.id, view) {
+        icon = masked(icon, mask);
+    }
     let fdid = view.icons[&entry.id];
     if fdid != 0 && !view.missing_icons.contains(&fdid) {
         let WidgetChild::Widget(widget) = &mut icon[0] else {
@@ -547,20 +550,30 @@ fn is_capstone(node: &TalentNode) -> bool {
 fn node_size(node: &TalentNode) -> f32 {
     if is_capstone(node) { 64.0 } else { BUTTON_SIZE }
 }
-fn icon_name(node: &TalentNode, entry: u32, view: &TalentView) -> String {
-    let suffix = if node.node_type == 2 && node.flags & 1 != 0 {
+/// The entry icon's name suffix and its `TalentButtonArt` icon mask. An unchosen choice
+/// node overlays both icons under complementary masks (Blizzard_TalentButtonSelect.xml:20-30);
+/// circle nodes use `talents-node-circle-mask` (Blizzard_TalentButtonArt.lua:24).
+fn icon_style(
+    node: &TalentNode,
+    entry: u32,
+    view: &TalentView,
+) -> (&'static str, Option<IconMask>) {
+    if node.node_type == 2 && node.flags & 1 != 0 {
         if view.node_rank(node) > 0 {
-            "ChoiceIcon"
+            ("ChoiceIcon", Some(IconMask::TalentChoice))
         } else if node.entries[0].id == entry {
-            "ChoiceLeftIcon"
+            ("ChoiceLeftIcon", Some(IconMask::TalentChoiceLeft))
         } else {
-            "ChoiceRightIcon"
+            ("ChoiceRightIcon", Some(IconMask::TalentChoiceRight))
         }
     } else if matches!(node.entries[0].entry_type, 2 | 3 | 13) {
-        "RoundIcon"
+        ("RoundIcon", Some(IconMask::TalentCircle))
     } else {
-        "Icon"
-    };
+        ("Icon", None)
+    }
+}
+fn icon_name(node: &TalentNode, entry: u32, view: &TalentView) -> String {
+    let (suffix, _) = icon_style(node, entry, view);
     format!("TalentNode{}Entry{entry}{suffix}", node.id)
 }
 pub(super) fn apply_talents_postsetup(state: &SpellbookFrameState, registry: &mut FrameRegistry) {
@@ -815,10 +828,11 @@ fn choice_option(
         .editor
         .can_purchase(view, view.level, node.id, entry.id);
     let selected = view.entry_rank(node, entry.id) > 0;
-    let shape = if matches!(entry.entry_type, 2 | 3 | 13) {
-        "circle"
+    // TalentButtonLargeCircle/LargeSquare `iconMask` (Blizzard_TalentButtonArt.lua:81-97).
+    let (shape, mask) = if matches!(entry.entry_type, 2 | 3 | 13) {
+        ("circle", IconMask::TalentCircle)
     } else {
-        "square"
+        ("square", IconMask::TalentChoiceFlyout)
     };
     let color = if selected {
         "yellow"
@@ -828,11 +842,14 @@ fn choice_option(
         "gray"
     };
     let atlas = format!("talents-node-choiceflyout-{shape}-{color}");
-    let mut children = file_texture(
-        format!("TalentChoiceEntry{}Icon", entry.id),
-        fdid,
-        [x, 0.0, 64.0, 64.0],
-        scale,
+    let mut children = masked(
+        file_texture(
+            format!("TalentChoiceEntry{}Icon", entry.id),
+            fdid,
+            [x, 0.0, 64.0, 64.0],
+            scale,
+        ),
+        mask,
     );
     children.extend(retail_atlas(
         &format!("TalentChoiceEntry{}Border", entry.id),

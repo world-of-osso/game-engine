@@ -11,6 +11,7 @@ use ui_toolkit::widget_def::Element;
 use ui_toolkit::widgets::font_string::GameFont;
 use ui_toolkit::widgets::texture::BlendMode;
 
+use crate::icon_mask::IconMask;
 use crate::panel_style_data::MetalTopLeft;
 use crate::ui::screens::inworld_unit_frames_component::inworld_unit_frames_art::AtlasArt;
 use crate::ui::screens::inworld_unit_frames_component::{FULL_PORTRAIT, PortraitSlot};
@@ -237,8 +238,8 @@ pub fn window_portrait(slot: &PortraitSlot) -> Element {
     }
 }
 
-/// Static `SetPortraitToAsset` art in the same mask bounds as a live portrait.
-/// The native icon-mask pass rounds these texture frames.
+/// Static `SetPortraitToAsset` art in the same mask bounds as a live portrait, rounded by
+/// the template's `CircleMask`.
 pub fn window_portrait_texture(slot: &PortraitSlot, fdid: u32) -> Element {
     let (left, top, width, height) = slot.mask_rect;
     rsx! {
@@ -248,6 +249,26 @@ pub fn window_portrait_texture(slot: &PortraitSlot, fdid: u32) -> Element {
             height,
             frame_level: 400.0,
             texture_fdid: fdid,
+            mask: IconMask::Circle,
+            pos_type: "absolute",
+            left,
+            top,
+        }
+    }
+}
+
+/// `SetPortraitAtlasRaw` art (PortraitFrame.lua:63-65) in the same mask bounds, rounded by
+/// the same `CircleMask`.
+pub fn window_portrait_atlas(slot: &PortraitSlot, atlas: &str) -> Element {
+    let (left, top, width, height) = slot.mask_rect;
+    rsx! {
+        texture {
+            name: {DynName(slot.frame.into())},
+            width,
+            height,
+            frame_level: 400.0,
+            texture_atlas: atlas,
+            mask: IconMask::Circle,
             pos_type: "absolute",
             left,
             top,

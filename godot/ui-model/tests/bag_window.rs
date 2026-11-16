@@ -25,6 +25,7 @@ const RING_RADIUS_TENTHS_PER_PIXEL: f32 = 10.0;
 const GOLD_PIXEL_MIN_ALPHA: u8 = 80;
 const GOLD_RED_GREEN_RATIO: f32 = 1.25;
 const GOLD_GREEN_BLUE_RATIO: f32 = 1.15;
+const YELLOW_GOLD_RED_BLUE_RATIO: f32 = 1.6;
 
 fn backpack() -> BagFrameState {
     BagFrameState {
@@ -248,19 +249,24 @@ fn open_backpack_draws_a_container_window_under_both_skins() {
 }
 
 #[test]
-fn forever_held_bag_ring_matches_the_masked_portrait_circle() {
+fn held_bag_ring_matches_the_masked_portrait_circle_in_both_skins() {
     set_data_root();
-    set_thread_skin(ActiveSkin::Forever);
+    // ContainerFrame.xml:220 `HeldBagLayout` in both skins.
+    for skin in [ActiveSkin::Forever, ActiveSkin::Modern] {
+        assert_held_bag_ring_matches_the_portrait(skin);
+    }
+    set_thread_skin(ActiveSkin::Modern);
+}
+
+fn assert_held_bag_ring_matches_the_portrait(skin: ActiveSkin) {
+    set_thread_skin(skin);
     let registry = mount();
     let portrait = frame(&registry, "ContainerFrame0Portrait");
     let ring = frame(&registry, "ContainerFrame0PortraitRing");
     let ring_rect = rect(ring);
     let portrait_rect = rect(portrait);
-    let region = resolve_region(
-        "ui-frame-portraitmetal-cornertopleftsmall",
-        ActiveSkin::Forever,
-    )
-    .expect("Forever HeldBagLayout portrait corner");
+    let region = resolve_region("ui-frame-portraitmetal-cornertopleftsmall", skin)
+        .expect("HeldBagLayout portrait corner");
     let AtlasSource::FileDataId(fdid) = region.source else {
         panic!("HeldBagLayout corner is not FileDataID-backed")
     };
@@ -283,17 +289,25 @@ fn forever_held_bag_ring_matches_the_masked_portrait_circle() {
         (ring_circle_center[0] - portrait_circle_center[0]).abs(),
         (ring_circle_center[1] - portrait_circle_center[1]).abs(),
     ];
-    assert!(center_error.into_iter().all(|error| error <= 1.0));
-    let ring_diameter = measure_held_bag_ring_diameter(fdid, region, ring_rect[2]);
+    assert!(
+        center_error.into_iter().all(|error| error <= 1.0),
+        "{skin:?}: ring centre {ring_circle_center:?}, portrait centre {portrait_circle_center:?}"
+    );
+    let ring_diameter = measure_held_bag_ring_diameter(skin, fdid, region, ring_rect[2]);
     let diameter_error = (ring_diameter - portrait_rect[2]).abs();
     assert!(
         diameter_error <= 1.0,
-        "ring diameter {ring_diameter:.2}, portrait diameter {:.2}",
+        "{skin:?}: ring diameter {ring_diameter:.2}, portrait diameter {:.2}",
         portrait_rect[2]
     );
 }
 
-fn measure_held_bag_ring_diameter(fdid: u32, region: AtlasRegion, display_width: f32) -> f32 {
+fn measure_held_bag_ring_diameter(
+    skin: ActiveSkin,
+    fdid: u32,
+    region: AtlasRegion,
+    display_width: f32,
+) -> f32 {
     let path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../data/textures/{fdid}.blp"));
     let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
@@ -308,7 +322,7 @@ fn measure_held_bag_ring_diameter(fdid: u32, region: AtlasRegion, display_width:
         .map(|angle| {
             let angle = angle as f32 * std::f32::consts::TAU / HELD_BAG_RING_ANGLE_SAMPLES as f32;
             let [inner, outer] =
-                held_bag_gold_radius_bounds(&image.pixels, image.width, origin, angle)
+                held_bag_gold_radius_bounds(skin, &image.pixels, image.width, origin, angle)
                     .expect("gold ring pixels around every angle");
             (inner + outer) / 2.0
         })
@@ -317,6 +331,7 @@ fn measure_held_bag_ring_diameter(fdid: u32, region: AtlasRegion, display_width:
 }
 
 fn held_bag_gold_radius_bounds(
+    skin: ActiveSkin,
     pixels: &[u8],
     image_width: u32,
     origin: [i32; 2],
@@ -330,7 +345,7 @@ fn held_bag_gold_radius_bounds(
         let radius = step as f32 / RING_RADIUS_TENTHS_PER_PIXEL;
         let x = origin[0] + (center[0] + radius * cos).round() as i32;
         let y = origin[1] + (center[1] + radius * sin).round() as i32;
-        if held_bag_gold_pixel(pixels, image_width, x, y) {
+        if held_bag_gold_pixel(skin, pixels, image_width, x, y) {
             inner.get_or_insert(radius);
             outer = Some(radius);
         }
@@ -338,12 +353,16 @@ fn held_bag_gold_radius_bounds(
     Some([inner?, outer?])
 }
 
-fn held_bag_gold_pixel(pixels: &[u8], image_width: u32, x: i32, y: i32) -> bool {
+/// Forever's c60 ring is orange gold; Retail's (2406979) is yellow gold, red near green.
+fn held_bag_gold_pixel(skin: ActiveSkin, pixels: &[u8], image_width: u32, x: i32, y: i32) -> bool {
     let offset = ((y as u32 * image_width + x as u32) * 4) as usize;
     let [red, green, blue, alpha]: [u8; 4] = pixels[offset..offset + 4].try_into().unwrap();
-    alpha > GOLD_PIXEL_MIN_ALPHA
-        && red as f32 > green as f32 * GOLD_RED_GREEN_RATIO
-        && green as f32 > blue as f32 * GOLD_GREEN_BLUE_RATIO
+    let (red, green, blue) = (red as f32, green as f32, blue as f32);
+    let warm = match skin {
+        ActiveSkin::Forever => red > green * GOLD_RED_GREEN_RATIO,
+        ActiveSkin::Modern => red >= green && red > blue * YELLOW_GOLD_RED_BLUE_RATIO,
+    };
+    alpha > GOLD_PIXEL_MIN_ALPHA && warm && green > blue * GOLD_GREEN_BLUE_RATIO
 }
 
 #[test]

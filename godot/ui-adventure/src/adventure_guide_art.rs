@@ -3,6 +3,7 @@
 use crate::adventure_guide::{Page, Tab, View};
 use game_engine_core::adventure_guide::{Encounter, Instance};
 use game_engine_ui_model::bank_art::{WHITE, cropped, label};
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::quest_art::{
     DynName, named_atlas_texture, window_portrait_slot, window_portrait_texture,
 };
@@ -700,12 +701,16 @@ pub(crate) fn instance_header(view: &View, instance: &Instance) -> Element {
     content
 }
 
+/// `instanceButton.icon:SetMask(TempPortraitAlphaMask)` (Blizzard_EncounterJournal.lua:1282).
 pub fn instance_button(instance: &Instance) -> Element {
-    let mut parts = cropped(
-        "EncounterJournalInstanceButtonIcon".into(),
-        instance.button,
-        "0,0.68359375,0,0.7421875",
-        (12., 10.5, 40., 40.),
+    let mut parts = masked(
+        cropped(
+            "EncounterJournalInstanceButtonIcon".into(),
+            instance.button,
+            "0,0.68359375,0,0.7421875",
+            (12., 10.5, 40., 40.),
+        ),
+        IconMask::Circle,
     );
     parts.extend(art(
         "EncounterJournalInstanceButtonRing".into(),

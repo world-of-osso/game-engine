@@ -8,6 +8,7 @@ use ui_toolkit::{
 
 use crate::adventure_guide::text;
 use game_engine_ui_model::bank_art::{WHITE, texture};
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::quest_art::{
     DynName, line_height, named_atlas_texture, wrapped_line_count_with_font,
 };
@@ -229,17 +230,22 @@ fn suggestion_card(
     rsx! { r#frame { name: {DynName(format!("JournalSuggestion{id}"))}, left: 0., top: 0., width, height, pos_type: "absolute", {body} } }
 }
 
+/// The large pane's icon declares `TempPortraitAlphaMask` (Blizzard_EncounterJournal.xml:2087);
+/// the small panes' get it from `SetMask` (Blizzard_EncounterJournal.lua:3228-3231).
 fn suggestion_icon(suggestion: &AdventureSuggestion, primary: bool) -> Element {
     if suggestion.texture_fdid == 0 {
         return Element::default();
     }
     let id = suggestion.id;
     let left = if primary { 135. } else { -10. };
-    let mut icon = texture(
-        format!("JournalSuggestion{id}Texture"),
-        suggestion.texture_fdid,
-        (left, 2., 64., 64.),
-        WHITE,
+    let mut icon = masked(
+        texture(
+            format!("JournalSuggestion{id}Texture"),
+            suggestion.texture_fdid,
+            (left, 2., 64., 64.),
+            WHITE,
+        ),
+        IconMask::Circle,
     );
     icon.extend(named_atlas_texture(
         format!("JournalSuggestion{id}Ring"),

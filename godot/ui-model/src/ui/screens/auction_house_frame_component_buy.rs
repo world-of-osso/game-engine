@@ -1,6 +1,7 @@
 //! Buy mode: search bar, categories, browse results, item buy frame and buy dialog.
 
 use super::*;
+use crate::icon_mask::IconMask;
 use crate::minimal_scroll_bar::{MinimalScrollBar, Unscrollable, scroll_list_attr};
 use ui_toolkit::text_measure::measure_text;
 use ui_toolkit::widgets::scroll_list::ScrollGeometry;
@@ -480,6 +481,7 @@ pub(super) fn item_display(prefix: &str, item: &ItemLine, (x, y): (f32, f32)) ->
                 height: 46.0,
                 texture_fdid: {item.icon_fdid},
                 tex_coords: "0.078125,0.921875,0.078125,0.921875",
+                mask: IconMask::CircularGiantItem,
                 pos_type: "absolute",
                 left: {bx + 4.0},
                 top: {by + 4.0},

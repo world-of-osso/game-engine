@@ -77,6 +77,7 @@ pub mod guild_tabard_frame;
 pub mod guild_tabards;
 #[path = "healer_ground_ring.rs"]
 pub mod healer_ground_ring;
+pub mod icon_mask;
 pub mod menu_template_art;
 pub mod mythic_mentor;
 pub(crate) mod mythic_plus_page_component;
