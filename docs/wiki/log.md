@@ -1,3 +1,11 @@
+### Forever atlas post-master verification — 2026-11-16 UTC
+
+VERIFIED, REBASE: branch `fix/forever-profession-atlas` is rebased onto master `387ea523`; `git merge-base` is that SHA. Its history includes portrait-mask commit `803c21ad9` and defined-items build-input commit `6ff1840`. VERIFIED, TESTS: `forever_atlas_data` 2/2, set-one bounds 1/1 with 10 cited missing-path exemptions and one separately asserted zero-area row, ui-model integration 806 passed/6 ignored, `portrait_mask_guard` 2/2, and engine-build source-staging tests 41/41; the native extension build also passes. VERIFIED, LIVE: the current-master profession-opener fixture passes against matching server/protocol builds; captures and the client log are recorded in [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]], and both client and server are stopped. VERIFIED, CASC: the local probe extracted 0/12 requested BLPs because the active local resolver index has no archive locations for their keys; it produced no candidate BLPs. See [[forever-data#local-casc-archive-gaps-2026-11-16-utc]] and the current-master test logs.
+
+## Forever atlas snapshot and coverage — 2026-11-15
+
+VERIFIED: the full local `wowf` 1.60.1.70938 atlas tables and provenance are active; 67 atlas IDs are in the changed-row audit. Six changed SetID 1 BLPs remain unverified, and the initial all-set-one real-BLP test stopped at missing FDID 8285995. The unit-frame preview changes; Auction attribution is unverified; minimap and nameplate captures are pixel-identical. See [[forever-data#profession-ui-atlas-rows--2026-11-15]] and the local audit receipts.
+
 ## Forever player cast fill hidden after the idle bar — 2026-11-15
 
 VERIFIED, LIVE + TEST: in Forever, a player cast that starts after the idle cast bar was built showed no fill. A track frame created after the fill has the higher frame ID and draws over it in the shared render layer. The track is now the holder's own colour. See [[player-cast-feedback#forever-fill-hidden-after-the-idle-bar-2026-11-15]].
@@ -404,3 +412,6 @@ Created [[icon-masks]]: masks move from the frame-name allow-list to a `mask` de
 ## 2026-11-15 — Forever bar fills under common-stat-bar-Mask
 
 Updated [[icon-masks]]: Forever `ColoredProgressBarTemplate` fills declare `ForeverStatBar` and the host clips them with the bar-anchored `common-stat-bar-Mask`. The canonical 8261163 sheet was replaced at 18:19 with the 1.60.1.70938 extraction, whose rounded lower-left border overlapped the unmasked 6px-inset fill and failed `forever_reputation_bars_fit_rows_borders_and_frame_at_both_resolutions` on master.
+## 2026-11-15 — Forever profession atlas and opener
+
+VERIFIED: updated [[forever-data#profession-ui-atlas-rows--2026-11-15]] with the pinned-versus-active atlas4058 crop and candidate provenance. VERIFIED: updated [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]] with the summary-frame missing-quantity root cause and live regression. Before/after1920×1080 captures and3× crops are under `/syncthing/AgentShared/2026-11-15/forever-profession-atlas/`; no `data/` files were committed.

@@ -25,8 +25,8 @@ fn rect(region: &AtlasRegion, sheet: [f32; 2]) -> [f32; 4] {
 }
 
 /// `UI-HUD-UnitFrame-Player-PortraitOn` (element 19918): Retail member 16110 on
-/// `uiunitframe.blp` (UiTextureAtlas 2060, 1024x512), Forever set-1 member 38478 on
-/// `uiunitframec60.blp` (UiTextureAtlas 3960, 256x512). Both 1x, 198x71.
+/// `uiunitframe.blp` (atlas 2060, 1024x512); Forever 1.60.1.70938 member 43964 on
+/// FileDataID 8036204 (atlas 3960, 1024x512). Both 1x, 198x71.
 #[test]
 fn player_portrait_on_resolves_to_retail_art_under_modern_and_c60_art_under_forever() {
     load_atlas_tables();
@@ -39,7 +39,7 @@ fn player_portrait_on_resolves_to_retail_art_under_modern_and_c60_art_under_fore
 
     let forever = resolve_region(name, ActiveSkin::Forever).expect("Forever region");
     assert_eq!(forever.source, AtlasSource::FileDataId(8_036_204));
-    assert_eq!(rect(&forever, [256.0, 512.0]), [1.0, 246.0, 199.0, 317.0]);
+    assert_eq!(rect(&forever, [1024.0, 512.0]), [605.0, 1.0, 803.0, 72.0]);
     assert_eq!((forever.width, forever.height), (198.0, 71.0));
 }
 
