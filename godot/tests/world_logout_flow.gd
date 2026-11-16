@@ -95,7 +95,8 @@ func run_test() -> void:
 		fail("Countdown logout retained world or left overlay active")
 		return
 	print("FIXTURE LOGOUT_EXPIRED")
-	await wait_frames(3)
+	if not await wait_roster_visible(client):
+		return
 	var ui := client.get_node_or_null("CharacterSelectUI")
 	# This fixture's roster puts the unequipped character first; select Input Fixture.
 	var card = ui.find_child("CharCard_1", true, false) if ui != null else null
@@ -104,15 +105,12 @@ func run_test() -> void:
 		return
 	await click(card)
 	await wait_frames(2)
+	if not await wait_roster_visible(client):
+		return
 	var enter = ui.find_child("EnterWorld", true, false) if ui != null else null
 	if not enter is Button:
 		fail("Relogin roster missing Enter World")
 		return
-	print(
-		"ROSTER_REENTRY card=", card.get_global_rect(),
-		" visible=", card.is_visible_in_tree(),
-		" enter=", enter.get_global_rect(), " disabled=", enter.disabled
-	)
 	await click(enter)
 	if not await wait_screen(client, "Loading", 15000):
 		return
@@ -128,7 +126,8 @@ func run_test() -> void:
 		fail("Rest-area logout did not return immediately to character select")
 		return
 	print("FIXTURE LOGOUT_REST_DONE")
-	await wait_frames(3)
+	if not await wait_roster_visible(client):
+		return
 	ui = client.get_node_or_null("CharacterSelectUI")
 	card = ui.find_child("CharCard_1", true, false) if ui != null else null
 	enter = ui.find_child("EnterWorld", true, false) if ui != null else null
@@ -137,6 +136,8 @@ func run_test() -> void:
 		return
 	await click(card)
 	await wait_frames(2)
+	if not await wait_roster_visible(client):
+		return
 	await click(enter)
 	if not await wait_screen(client, "Loading", 15000):
 		return
@@ -154,6 +155,18 @@ func run_test() -> void:
 		await process_frame
 	print("FIXTURE LOGOUT_DONE")
 	quit(0)
+
+func wait_roster_visible(client: Node) -> bool:
+	var deadline := Time.get_ticks_msec() + WORLD_WAIT_MS
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var ui := client.get_node_or_null("CharacterSelectUI")
+		var card := ui.find_child("CharCard_1", true, false) as Control if ui != null else null
+		var enter := ui.find_child("EnterWorld", true, false) as Button if ui != null else null
+		if card != null and enter != null and card.is_visible_in_tree() and enter.is_visible_in_tree():
+			return true
+	fail("Authenticated character scene did not reveal its roster: " + str(client.account_state()))
+	return false
 
 func death_escape_opens_menu(client: Node) -> bool:
 	var deadline := Time.get_ticks_msec() + MENU_WAIT_MS
