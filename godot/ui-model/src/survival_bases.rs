@@ -375,6 +375,21 @@ impl SurvivalBasesState {
         self.mode.placing.take().is_some()
     }
 
+    /// Turn the structure being placed by one frame's rotate inputs: a step per wheel
+    /// direction (none while the wheel is idle) plus the housing rotate keys' `keys` steps
+    /// (positive turns left).
+    pub fn rotate_by_input(&mut self, wheel: f32, keys: f32) {
+        // Not `f32::signum`, which is 1 for an idle wheel's 0.
+        let wheel = if wheel > 0.0 {
+            1.0
+        } else if wheel < 0.0 {
+            -1.0
+        } else {
+            0.0
+        };
+        self.rotate(wheel + keys);
+    }
+
     /// Turn the structure being placed by `steps` rotate inputs (positive turns left).
     pub fn rotate(&mut self, steps: f32) {
         if self.mode.placing.is_some() {

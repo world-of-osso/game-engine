@@ -231,12 +231,9 @@ impl crate::GameClient {
         let wheel = if self.survival_build_frames_contain(pointer) {
             0.0
         } else {
-            scroll.signum()
+            scroll
         };
-        let steps = wheel + keys;
-        if steps != 0.0 {
-            self.account.survival_bases.rotate(steps);
-        }
+        self.account.survival_bases.rotate_by_input(wheel, keys);
     }
 
     /// Per frame in the world: the build canvas, the preview, the base panel, their

@@ -295,6 +295,27 @@ fn build_mode_picks_learned_structures_rotates_previews_and_places_valid_ones() 
 }
 
 #[test]
+fn an_idle_wheel_leaves_the_preview_facing_as_it_was() {
+    let mut state = state();
+    assert!(state.pick(SurvivalStructureKind::Barricade));
+    for _ in 0..60 {
+        state.rotate_by_input(0.0, 0.0);
+    }
+    assert_eq!(state.mode.facing, 0.0, "a second of frames without input");
+    state.rotate_by_input(2.0, 0.0);
+    assert!(
+        (state.mode.facing - ROTATE_STEP).abs() < 1e-5,
+        "one step per wheel turn"
+    );
+    state.rotate_by_input(-0.5, -1.0);
+    let back = std::f32::consts::TAU - ROTATE_STEP;
+    assert!(
+        (state.mode.facing - back).abs() < 1e-5,
+        "the wheel and a key together"
+    );
+}
+
+#[test]
 fn a_structure_clicked_in_build_mode_opens_its_panel() {
     let mut state = state();
     state.receive_structures(SurvivalStructures {
