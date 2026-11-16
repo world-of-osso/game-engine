@@ -4,7 +4,7 @@ pub mod search;
 #[path = "talent_editor.rs"]
 mod talent_editor;
 use game_engine_core::spell_catalog::{SPELL_DB2_BUILD, SpellCatalogData};
-use game_engine_core::talent_data::{TalentNode, TalentPage, load_talent_page_and_rules};
+use game_engine_core::talent_data::{TalentNode, TalentPage, load_talent_page_and_rules, survival};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 const HIDE_MAX_RANK: u32 = 64;
@@ -224,6 +224,28 @@ impl TalentView {
         }
         Some(tooltip)
     }
+    /// The tooltip of a definition without a spell: its name and description
+    /// (`TalentDisplayMixin:AddTooltipTitle`/`AddTooltipDescription`).
+    pub fn definition_tooltip(&self, entry_id: u32) -> Option<crate::game_tooltip::GameTooltip> {
+        use crate::tooltip_presentation::{
+            TOOLTIP_DESCRIPTION_COLOR, TOOLTIP_WHITE, TooltipPresentation, description_lines,
+        };
+        let name = self.names.get(&entry_id).filter(|name| !name.is_empty())?;
+        let description = self
+            .descriptions
+            .get(&entry_id)
+            .cloned()
+            .unwrap_or_default();
+        Some(crate::game_tooltip::GameTooltip::new(
+            TooltipPresentation {
+                title: name.clone(),
+                title_color: TOOLTIP_WHITE,
+                lines: description_lines(&description, TOOLTIP_DESCRIPTION_COLOR),
+                ..TooltipPresentation::hidden()
+            },
+            None,
+        ))
+    }
     pub fn node_rank(&self, node: &TalentNode) -> u32 {
         if self.editor.snapshot.is_some() {
             self.editor.node_rank(node.id)
@@ -269,6 +291,29 @@ pub fn load_talent_view(
     }
     let (graph, rules) =
         load_talent_page_and_rules(&data.join("db2").join(SPELL_DB2_BUILD), class, spec)?;
+    describe_talent_view(data, graph, rules, catalog, Some(spec))
+}
+
+/// The talent view of a survival background tree (game-server spec "Background talent
+/// trees"): definition-only perks named, described and drawn from their `TraitDefinition`.
+pub fn load_survival_talent_view(
+    data: &Path,
+    tree_id: u32,
+    catalog: &SpellCatalogData,
+) -> Result<TalentView, String> {
+    let (graph, rules) = survival::load_survival_talent_page_and_rules(tree_id)?;
+    describe_talent_view(data, graph, rules, catalog, None)
+}
+
+/// Names, descriptions and icons of a loaded page. A definition without a spell uses its
+/// `TraitDefinition` overrides (`TalentUtil.GetTalentName`/`GetTalentDescription`).
+fn describe_talent_view(
+    data: &Path,
+    graph: TalentPage,
+    rules: game_engine_core::talent_data::rule_data::TraitTree,
+    catalog: &SpellCatalogData,
+    spec: Option<u32>,
+) -> Result<TalentView, String> {
     let mut view = TalentView {
         graph,
         rules: Some(rules),
@@ -294,7 +339,7 @@ pub fn load_talent_view(
             } else if entry.spell_id == 0 {
                 // Local Mainline contains undefined Monk entries. Keep their
                 // graph identity/ranks, but do not invent a spell name or art.
-                String::new()
+                entry.override_name.clone()
             } else {
                 catalog
                     .get(entry.spell_id)
@@ -307,7 +352,7 @@ pub fn load_talent_view(
         })
         .collect::<Result<_, String>>()?;
     let context = game_engine_core::spell_catalog::SpellTextContext {
-        spec_id: Some(spec),
+        spec_id: spec,
         ..Default::default()
     };
     view.descriptions = view
@@ -320,6 +365,8 @@ pub fn load_talent_view(
                     .iter()
                     .find(|tree| tree.id == entry.subtree_id)
                     .map(|tree| tree.description.clone())
+            } else if entry.spell_id == 0 {
+                Some(entry.override_description.clone()).filter(|text| !text.is_empty())
             } else {
                 catalog.render_description(entry.spell_id, &context)
             };

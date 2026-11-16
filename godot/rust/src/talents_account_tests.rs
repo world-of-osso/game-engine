@@ -101,3 +101,32 @@ fn talents_account_same_spec_echo_preserves_committed_configuration() {
     assert_eq!(account.talents.snapshot, Some(snapshot));
     assert_eq!(account.talents.rank(62121, 80180), 1);
 }
+
+#[test]
+fn talents_account_survival_tree_snapshot_survives_the_initial_spec_echo() {
+    let mut account = Account::new(PathBuf::new());
+    let mut events = Vec::new();
+    // A Medic survivor's background tree config, then its carrier's initial spec.
+    let snapshot = TraitConfigSnapshot {
+        spec_id: 900001,
+        tree_id: 900001,
+        entries: vec![TraitEntrySelection {
+            node_id: 901005,
+            entry_id: 901010,
+            rank: 2,
+        }],
+        unspent: vec![(900001, 8), (900002, 10)],
+    };
+    account
+        .dispatch_message(ProtocolMessage::for_tests(snapshot.clone()), &mut events)
+        .unwrap();
+    account
+        .dispatch_message(
+            ProtocolMessage::for_tests(SpecializationChanged { spec_id: 1446 }),
+            &mut events,
+        )
+        .unwrap();
+    assert_eq!(account.spells.spec(), Some(1446));
+    assert_eq!(account.talents.snapshot, Some(snapshot));
+    assert_eq!(account.talents.rank(901005, 901010), 2);
+}

@@ -183,7 +183,7 @@ impl UnitFrameState {
         }
     }
 
-    /// The level text, absent for a unit without a level (a survivor): its slot then takes
+    /// The level text, absent for a unit without a level: its slot then takes
     /// no room in the frames that size their texts.
     pub fn shown_level(&self) -> Option<&str> {
         (!self.level_text.is_empty()).then_some(self.level_text.as_str())

@@ -13,6 +13,9 @@ pub(super) fn bottom_tabs(state: &SpellbookFrameState, s: f32) -> Element {
     let mut left = 22.0;
     let mut children = Vec::new();
     for (index, tab) in PlayerSpellsTab::ALL.into_iter().enumerate() {
+        if state.spec_tab_hidden && tab == PlayerSpellsTab::Specialization {
+            continue;
+        }
         let frame = format!("PlayerSpellsTab{}", index + 1);
         let width = tab_width(tab.title());
         let selected = state.tab == tab;

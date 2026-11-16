@@ -3,6 +3,7 @@ use ui_toolkit::widget_def::Element;
 
 use crate::char_create_data::{FULL_ICON, Faction, RACE_ICON_ATLAS, RaceInfo, race_atlas_crop};
 use crate::icon_mask::IconMask;
+use crate::survival_races::survival_race_text;
 use crate::ui::screens::default_button_atlas::{
     DISABLED as BUTTON_ATLAS_DISABLED, HIGHLIGHT as BUTTON_ATLAS_HIGHLIGHT,
     PRESSED as BUTTON_ATLAS_PRESSED, UP as BUTTON_ATLAS_UP,
@@ -92,7 +93,8 @@ fn tile_label(
     }
 }
 
-fn race_button(race: &RaceInfo, selected: bool, position: [f32; 2]) -> Element {
+/// `label` is the race's name; survival creation shows its survival name.
+fn race_button(race: &RaceInfo, label: &str, selected: bool, position: [f32; 2]) -> Element {
     let frame_name = format!("Race_{}", race.id);
     let ring_atlas = match race.faction {
         Faction::Alliance => "charactercreate-ring-alliance",
@@ -109,7 +111,12 @@ fn race_button(race: &RaceInfo, selected: bool, position: [f32; 2]) -> Element {
             {icon(&frame_name, race.icon_fdid, race.icon_crop, 79.0, false)}
             {ring(&frame_name, ring_atlas, [139.0, 140.0])}
             {selection_ring(&frame_name, 118.0, selected)}
-            {tile_label(&frame_name, race.name, [112.0, 40.0], 12.0, 72.0, COLOR_GOLD, !selected)}
+            // Retail's RaceName is a child Frame holding the OVERLAY FontString
+            // (Blizzard_CharacterCreate.xml:90-104), a level above the next race's icon.
+            r#frame { name: DynName(format!("{frame_name}RaceName")), width: 79.0, height: 79.0,
+                pos_type: "absolute", left: 0.0, top: 0.0,
+                {tile_label(&frame_name, label, [112.0, 40.0], 12.0, 72.0, COLOR_GOLD, !selected)}
+            }
         }
     }
 }
@@ -153,7 +160,12 @@ fn build_faction_race_buttons(faction: Faction, state: &CharCreateUiState) -> El
             let column = usize::from(allied);
             let position = calculate_race_button_position(faction, allied, counts[column], step);
             counts[column] += 1;
-            race_button(race, race.id == state.selected_race, position)
+            let label = if state.survival.is_some() {
+                survival_race_text(race.id, race.name)
+            } else {
+                race.name
+            };
+            race_button(race, label, race.id == state.selected_race, position)
         })
         .collect()
 }
