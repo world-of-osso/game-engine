@@ -1,3 +1,7 @@
+## Forever atlas snapshot and coverage — 2026-11-15
+
+VERIFIED: the full local `wowf` 1.60.1.70938 atlas tables and provenance are active; 67 atlas IDs are in the changed-row audit. Six changed SetID 1 BLPs remain unverified, and the all-set-one real-BLP test stops at missing FDID 8285995. The unit-frame preview changes; Auction attribution is unverified; minimap and nameplate captures are pixel-identical. See [[forever-data#profession-ui-atlas-rows--2026-11-15]] and the local audit receipts.
+
 ## Forever player cast fill hidden after the idle bar — 2026-11-15
 
 VERIFIED, LIVE + TEST: in Forever, a player cast that starts after the idle cast bar was built showed no fill. A track frame created after the fill has the higher frame ID and draws over it in the shared render layer. The track is now the holder's own colour. See [[player-cast-feedback#forever-fill-hidden-after-the-idle-bar-2026-11-15]].
