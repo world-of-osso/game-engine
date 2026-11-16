@@ -1,5 +1,6 @@
 use shared::protocol::{
-    SurvivalExclusion, SurvivalItemCount, SurvivalPlacementRules, SurvivalStoredStack,
+    SurvivalExclusion, SurvivalItemCount, SurvivalPlacementCheckResult, SurvivalPlacementRules,
+    SurvivalStoredStack,
 };
 
 use super::*;
@@ -230,6 +231,51 @@ fn placement_follows_the_server_check_over_the_known_claims_and_structures() {
         state.placement(barricade, SITE, builder, flat),
         Err(SurvivalBuildError::Overlap)
     );
+}
+
+#[test]
+fn server_placement_verdict_updates_the_preview_and_ignores_stale_results() {
+    let mut state = state();
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(true)],
+    });
+    assert!(state.pick(SurvivalStructureKind::Barricade));
+    let builder = (SITE.0, SITE.1);
+    state.set_preview(Some((SITE.0, SITE.1, 40.0)), builder, flat);
+    let first = state.request_placement_check(builder).unwrap();
+    assert_eq!(first.place.kind, SurvivalStructureKind::Barricade);
+    assert_eq!(
+        state.request_placement_check(builder),
+        None,
+        "unchanged check is not resent"
+    );
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: first.request_id,
+        error: Some(SurvivalBuildError::Overlap),
+    });
+    assert_eq!(
+        state.mode.preview.unwrap().error,
+        Some(SurvivalBuildError::Overlap)
+    );
+
+    state.set_preview(Some((SITE.0 + 1.0, SITE.1, 40.0)), builder, flat);
+    let second = state.request_placement_check(builder).unwrap();
+    assert_ne!(first.request_id, second.request_id);
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: first.request_id,
+        error: Some(SurvivalBuildError::Overlap),
+    });
+    assert_eq!(
+        state.mode.preview.unwrap().error,
+        None,
+        "stale result ignored"
+    );
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: second.request_id,
+        error: None,
+    });
+    assert_eq!(state.mode.preview.unwrap().error, None);
+    assert!(state.place().is_some());
 }
 
 #[test]

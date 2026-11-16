@@ -301,6 +301,7 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalStructures>()
             .receive::<protocol::SurvivalBuildProgress>()
             .receive::<protocol::SurvivalBuildResult>()
+            .receive::<protocol::SurvivalPlacementCheckResult>()
             .receive::<protocol::SurvivalStructureRefused>()
             .receive::<protocol::SurvivalStructureOpened>()
             .receive::<protocol::SurvivalStorageContents>()
