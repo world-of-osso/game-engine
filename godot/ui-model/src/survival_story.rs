@@ -18,6 +18,7 @@ pub struct ContributionCardView {
     pub item_icon_fdid: u32,
     /// Retail ContributionStyle.StateName, e.g. "Under Construction".
     pub state_text: &'static str,
+    pub state_color: [f32; 4],
     pub state_icon_atlas: &'static str,
     pub state_border_atlas: &'static str,
     pub state_banner_atlas: &'static str,
@@ -57,6 +58,7 @@ impl ContributionCardView {
             };
         Self {
             state_text: contribution_state_text(card.state),
+            state_color: contribution_state_color(card.state),
             card,
             item_icon_fdid,
             state_icon_atlas,
@@ -76,6 +78,26 @@ pub fn contribution_state_text(state: shared::protocol::SurvivalContributionStat
         State::UnderAttack => "Under Attack",
         State::Destroyed => "Destroyed",
     }
+}
+
+/// ContributionStyle rows 1–4, StateColor (packed RGB); Blizzard_Contribution.lua uses
+/// this colour for the state label, not the black parchment description colour.
+fn contribution_state_color(state: shared::protocol::SurvivalContributionState) -> [f32; 4] {
+    use shared::protocol::SurvivalContributionState as State;
+    let rgb = match state {
+        State::None => 0x00ff_ffff_u32,
+        State::Building => 0x00ff_d100,
+        State::Active => 0x001a_ff1a,
+        State::UnderAttack => 0x00ff_1a1a,
+        State::Destroyed => 0x007f_7f7f,
+    };
+    let byte_max = f32::from(u8::MAX);
+    [
+        ((rgb >> 16) & 0xff) as f32 / byte_max,
+        ((rgb >> 8) & 0xff) as f32 / byte_max,
+        (rgb & 0xff) as f32 / byte_max,
+        1.0,
+    ]
 }
 
 /// Retail ContributionCollectionFrame: 869 × 579, with one ContributionTemplate per card.

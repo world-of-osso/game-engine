@@ -177,6 +177,19 @@ fn the_collector_uses_retail_contribution_geometry_and_actions() {
             "Contribute 1"
         );
         assert_eq!(text(&registry, "Contribution1ContributeText"), "Contribute");
+        for (name, expected) in [
+            ("Contribution0StateName", [1.0, 209.0 / 255.0, 0.0, 1.0]),
+            (
+                "Contribution1StateName",
+                [26.0 / 255.0, 1.0, 26.0 / 255.0, 1.0],
+            ),
+        ] {
+            let frame = registry.get(registry.get_by_name(name).unwrap()).unwrap();
+            let Some(WidgetData::FontString(label)) = &frame.widget_data else {
+                panic!("{name} must show the contribution state");
+            };
+            assert_eq!(label.color, expected);
+        }
         assert_eq!(
             onclick(&registry, "Contribution1Contribute").as_deref(),
             Some("")

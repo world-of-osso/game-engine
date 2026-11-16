@@ -18,7 +18,7 @@ use shared::protocol::SurvivalLegacyChoice;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
 use ui_toolkit::widget_def::Element;
-use ui_toolkit::widgets::font_string::GameFont;
+use ui_toolkit::widgets::font_string::{FontColor, GameFont};
 
 pub const CONTRIBUTION_FRAME: &str = "ContributionCollectionFrame";
 pub const PLAYER_CHOICE_FRAME: &str = "PlayerChoiceFrame";
@@ -292,7 +292,7 @@ fn contribution_state_label(
             text: {card.state_text},
             font: GameFont::FrizQuadrata,
             font_size: 13.0,
-            font_color: "0.12,0.08,0.04,1",
+            font_color: {FontColor(card.state_color)},
             justify_h: "CENTER",
             justify_v: "MIDDLE",
             pos_type: "absolute",
