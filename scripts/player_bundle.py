@@ -36,6 +36,10 @@ KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS = frozenset({
     3307666, 6227333,
     # Forever 1.60.1.70888 atlas sheets whose content keys are absent from the local wowf archives.
     8198433, 8281588, 8285995, 8344036, 8396515, 8396517, 8452065,
+    # Forever 1.60.1.70938 atlas sheets: local wowf casc-local 'Archive location not found for
+    # encoding key'; absent from the retail build too (logs/forever-profession-atlas/
+    # missing-blps-casc-local-2026-11-16.md).
+    8503321, 8524953, 8526234,
 })
 LIBRARIES = {
     'linux-x86_64': ('linux.x86_64', 'libgame_engine_godot.so'),
