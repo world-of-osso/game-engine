@@ -1,0 +1,43 @@
+# Survival story and prestige client
+
+The client presents the world-shared survival story and prestige decisions from game-server `docs/specs/survival-mode.md` section 22. [The system page](../wiki/systems/survival-story.md) describes the native hosts and wire routing.
+
+## What it must do
+
+- [x] Present server story progress in the existing scenario tracker, approved radio lines in TalkingHead, and chapter rewards in the invasion alert toast.
+- [x] Use the Retail ContributionCollectionFrame layout, per-state artwork and state colours. Fit the complete project name within its banner without truncation; send only an available contribution ID and close the active collector by object identity.
+- [x] Page the offered legacy choices through PlayerChoiceFrame. Show each approved, value-filled effect description on the card body. Use lung/stamina artwork for Steady Breathing and boots/sprint artwork for Road Legs. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
+- [x] Show `Level N <race> <background>`, campaign and reset rank in character select, and reset rank in the player tooltip.
+- [x] Route story, prestige roster and replicated reset-rank data through the native account and replica codec paths. Standard characters do not receive survival presentation.
+- [x] A successful prestige reset uses the full host logout path: detach the character world, retain account authentication and remain at character select without auto-entry.
+
+## How it works
+
+- [Survival story](../wiki/systems/survival-story.md)
+- [Survival hordes](../wiki/systems/survival-hordes.md) — shared TalkingHead host
+
+## Implementation inventory
+
+- `godot/ui-model/src/survival_story.rs` — collector and prestige state, offered-choice validation and server radio projection.
+- `godot/ui-survival/src/story_component.rs` — collector, legacy choices, reset confirmation and chapter toast.
+- `godot/rust/src/survival_story.rs` and `ui/survival_story.rs` — native state sync and input dispatch.
+- `godot/rust/src/account.rs`, `talking_head.rs`, `tooltip_units.rs` — message routing and existing HUD integrations.
+- `godot/session/src/game_modes.rs` and `godot/network/src/replica/codec.rs` — roster metadata and replicated reset rank.
+
+## Tests asserting this spec
+
+- `godot/ui-survival/tests/story.rs` — layouts, local child coordinates, state colours, paging and popup actions.
+- `godot/ui-model/src/survival_story.rs` tests — collector identity, approved server radio and offered legacy selection.
+- `godot/rust/src/account_game_modes_tests.rs` — real decoded messages reach the correct client state.
+- `godot/ui-model/tests/roster_mapping.rs` — campaign/reset card mapping.
+- `godot/network/src/replica` tests — full fingerprint and missing/unknown codec errors.
+- `godot/core/tests/survival_story_radio.rs` — the real Argent Healer 27305/display 24936 has an imported profile, ten authored choices and a decodable body bake.
+- `godot/network/examples/native_input_fixture/logout.rs` and `godot/tests/world_logout_flow.gd` — actual UDP prestige result, token re-authentication and 18 seconds of detached character select.
+
+## Known gaps (current cycle)
+
+- [ ] Connect story event requests/outcomes to live siege scheduling and story flags to refuge/NPC changes. WP12 and WP16 are merged, but the story's production event/flag consumers are not wired; injected outcomes prove only the typed contracts.
+
+## Out of scope
+
+Acts II–V content, and new player magic. Story and prestige prose remains owned by the server's approved `story_strings.tsv` table.

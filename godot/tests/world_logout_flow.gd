@@ -21,6 +21,8 @@ func run_test() -> void:
 		fail("Native world and camera missing")
 		return
 
+	if not await wait_story_count(client, 13):
+		return
 	print("FIXTURE LOGOUT_DEATH_READY")
 	if not await death_escape_opens_menu(client):
 		return
@@ -60,6 +62,9 @@ func run_test() -> void:
 	if OS.get_environment("GODOT_TEST_VISUAL") == "1":
 		await RenderingServer.frame_post_draw
 		var path := ProjectSettings.globalize_path("res://../data/diagnostics/godot-conversion/logout-countdown.png")
+		if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
+			fail("Could not create logout screenshot directory")
+			return
 		if root.get_texture().get_image().save_png(path) != OK:
 			fail("Could not capture logout countdown")
 			return
@@ -77,7 +82,7 @@ func run_test() -> void:
 	if not await wait_countdown(client):
 		return
 	var original := countdown_seconds(client)
-	await wait_frames(150)
+	await create_timer(2.5).timeout
 	if not await open_logout_menu(client):
 		return
 	await click_menu_action(client, "MenuBtnLogout")
@@ -92,6 +97,8 @@ func run_test() -> void:
 		fail("Countdown logout retained world or left overlay active")
 		return
 	print("FIXTURE LOGOUT_EXPIRED")
+	if not await wait_roster_visible(client):
+		return
 	var ui := client.get_node_or_null("CharacterSelectUI")
 	# This fixture's roster puts the unequipped character first; select Input Fixture.
 	var card = ui.find_child("CharCard_1", true, false) if ui != null else null
@@ -99,6 +106,9 @@ func run_test() -> void:
 		fail("Relogin roster missing Input Fixture card")
 		return
 	await click(card)
+	await wait_frames(2)
+	if not await wait_roster_visible(client):
+		return
 	var enter = ui.find_child("EnterWorld", true, false) if ui != null else null
 	if not enter is Button:
 		fail("Relogin roster missing Enter World")
@@ -109,6 +119,8 @@ func run_test() -> void:
 	print("FIXTURE LOGOUT_RELOADING")
 	if not await wait_world(client):
 		return
+	if not await wait_story_count(client, 0):
+		return
 	print("FIXTURE LOGOUT_REST_TRUE_FINAL")
 	await wait_frames(50)
 	if not await open_logout_menu(client):
@@ -117,8 +129,59 @@ func run_test() -> void:
 	if not await wait_screen(client, "CharacterSelect", MENU_WAIT_MS) or countdown(client) != "" or client.account_state().world_attached:
 		fail("Rest-area logout did not return immediately to character select")
 		return
+	print("FIXTURE LOGOUT_REST_DONE")
+	if not await wait_roster_visible(client):
+		return
+	ui = client.get_node_or_null("CharacterSelectUI")
+	card = ui.find_child("CharCard_1", true, false) if ui != null else null
+	enter = ui.find_child("EnterWorld", true, false) if ui != null else null
+	if not card is Control or not enter is Button:
+		fail("Prestige reset fixture needs its authenticated roster")
+		return
+	await click(card)
+	await wait_frames(2)
+	if not await wait_roster_visible(client):
+		return
+	await click(enter)
+	if not await wait_screen(client, "Loading", 15000):
+		return
+	print("FIXTURE LOGOUT_PRESTIGE_RELOADING")
+	if not await wait_world(client):
+		return
+	print("FIXTURE LOGOUT_PRESTIGE_READY")
+	if not await wait_screen(client, "CharacterSelect", MENU_WAIT_MS):
+		return
+	var stable_until := Time.get_ticks_msec() + 18000
+	while Time.get_ticks_msec() < stable_until:
+		if client.account_state().screen != "CharacterSelect" or client.account_state().world_attached:
+			fail("Prestige reset retained or re-entered the character world")
+			return
+		await process_frame
 	print("FIXTURE LOGOUT_DONE")
 	quit(0)
+
+func wait_story_count(client: Node, expected: int) -> bool:
+	var deadline := Time.get_ticks_msec() + MENU_WAIT_MS
+	var expected_text := "%d/30 Zombies killed in Goldshire" % expected
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var line := client.find_child("ScenarioCriteria0Text", true, false) as Label
+		if line != null and line.is_visible_in_tree() and line.text == expected_text:
+			return true
+	fail("Scenario tracker did not replace its copy-scoped count with: " + expected_text)
+	return false
+
+func wait_roster_visible(client: Node) -> bool:
+	var deadline := Time.get_ticks_msec() + WORLD_WAIT_MS
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var ui := client.get_node_or_null("CharacterSelectUI")
+		var card := ui.find_child("CharCard_1", true, false) as Control if ui != null else null
+		var enter := ui.find_child("EnterWorld", true, false) as Button if ui != null else null
+		if card != null and enter != null and card.is_visible_in_tree() and enter.is_visible_in_tree():
+			return true
+	fail("Authenticated character scene did not reveal its roster: " + str(client.account_state()))
+	return false
 
 func death_escape_opens_menu(client: Node) -> bool:
 	var deadline := Time.get_ticks_msec() + MENU_WAIT_MS

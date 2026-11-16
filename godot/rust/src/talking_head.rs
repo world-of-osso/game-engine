@@ -11,6 +11,7 @@ use game_engine_core::survival_sounds::HORDE_MOAN;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::chat_frame::add_system_line;
 use game_engine_ui_model::survival_horde::{HORDE_ENDED_TEXT, nearby_emote, radio_line};
+use game_engine_ui_model::survival_story::radio_line as story_radio_line;
 use game_engine_ui_model::survival_world_events::forecast_line;
 use game_engine_ui_model::talking_head::TalkingHeadLine;
 use game_engine_ui_model::talking_head::{
@@ -23,7 +24,8 @@ use godot::classes::{Camera3D, Control, DirectionalLight3D, Node3D, SubViewport,
 use godot::prelude::*;
 use shared::components::EquipmentAppearance;
 use shared::protocol::{
-    ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning, WorldEventForecast,
+    ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning, SurvivalRadio,
+    WorldEventForecast,
 };
 
 use crate::GameClient;
@@ -278,6 +280,12 @@ impl GameClient {
     /// A world event's radio forecast plays in the TalkingHead frame.
     pub(crate) fn receive_world_event_forecast(&mut self, forecast: &WorldEventForecast) {
         self.play_radio(forecast_line(forecast));
+    }
+
+    /// A story line uses the same Retail TalkingHead frame, without owning the horde's
+    /// close message.
+    pub(crate) fn receive_survival_radio(&mut self, radio: &SurvivalRadio) {
+        self.play_radio(story_radio_line(radio));
     }
 
     /// A radio report other than a horde's plays in the TalkingHead frame in place of any

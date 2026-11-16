@@ -188,6 +188,8 @@ pub struct PlayerTooltipInput<'a> {
     /// A survivor's replicated background (`SurvivorBackground`); survivors have no class
     /// (game-server `docs/specs/survival-mode.md` user decisions, section 1).
     pub background: Option<SurvivalBackground>,
+    /// A survivor's prestige reset rank (`SurvivorResets`); omitted on standard units.
+    pub resets: Option<&'a str>,
 }
 
 /// Name, "<Guild>", "Level %d %s %s (Player)" (`TOOLTIP_UNIT_LEVEL_RACE_CLASS`). A
@@ -217,6 +219,9 @@ pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
         format!("{identity} (Player)"),
         TOOLTIP_WHITE,
     ));
+    if let Some(resets) = input.resets {
+        lines.push(TooltipLineState::colored(resets.to_owned(), TOOLTIP_WHITE));
+    }
     // FlareUI `GetUnitBorderColor`: the class colour, else the reaction (Tooltips.lua:
     // 108-127); a survivor has no class.
     let border = match input.background {
@@ -635,6 +640,7 @@ mod tests {
             class: "Mage",
             class_id: 8,
             background: None,
+            resets: None,
         };
         let tooltip = player_tooltip(&input);
         assert_eq!(tooltip.content.title_color, TOOLTIP_WHITE);
@@ -662,12 +668,16 @@ mod tests {
             class: "Warrior",
             class_id: 1,
             background: Some(SurvivalBackground::Builder),
+            resets: Some("Reset 3"),
         };
         let tooltip = player_tooltip(&input);
         assert_eq!(tooltip.content.title, "Waveholt");
         assert_eq!(
             rows(&tooltip),
-            [(None, "Level 1 Human Builder (Player)", "")]
+            [
+                (None, "Level 1 Human Builder (Player)", ""),
+                (None, "Reset 3", ""),
+            ]
         );
         // No Warrior border: the reaction's, as for a player without a class colour.
         assert_eq!(
@@ -692,6 +702,7 @@ mod tests {
             class: "Paladin",
             class_id: 2,
             background,
+            resets: None,
         };
         let sunborn = survivor("Blood Elf", 10, Some(SurvivalBackground::Militia));
         assert_eq!(

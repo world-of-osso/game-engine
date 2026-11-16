@@ -31,8 +31,30 @@ fn record(id: u32, tag: &str) -> GameModeRecord {
 }
 
 fn dispatch(account: &mut Account, message: ProtocolMessage) -> Vec<AccountEvent> {
+    dispatch_named(account, message, "protocol message")
+}
+
+fn dispatch_named(
+    account: &mut Account,
+    message: ProtocolMessage,
+    label: &str,
+) -> Vec<AccountEvent> {
     let mut events = vec![];
-    account.dispatch_message(message, &mut events).unwrap();
+    account
+        .dispatch_message(message, &mut events)
+        .unwrap_or_else(|error| panic!("{label}: {error}"));
+    events
+}
+
+fn dispatch_world_named(
+    account: &mut Account,
+    message: ProtocolMessage,
+    label: &str,
+) -> Vec<AccountEvent> {
+    let mut events = vec![];
+    account
+        .dispatch_world_message(message, &mut events)
+        .unwrap_or_else(|error| panic!("{label}: {error}"));
     events
 }
 
@@ -508,4 +530,93 @@ fn survival_bases_messages_reach_the_bases_state() {
     assert!(dispatch(&mut account, ProtocolMessage::for_tests(closed)).is_empty());
     assert_eq!(account.survival_bases.storage, None);
     assert_eq!(account.survival_bases.panel, None);
+}
+
+#[test]
+fn survival_story_and_prestige_messages_reach_their_client_state() {
+    let mut account = logged_in_account();
+    account.session.game_modes.current = GAME_MODE_SURVIVAL;
+    let collector = shared::protocol::SurvivalContributionCollector {
+        object: 55,
+        name: "Lion's Pride Stockpile".into(),
+        cards: Vec::new(),
+    };
+    assert!(
+        dispatch_named(
+            &mut account,
+            ProtocolMessage::for_tests(collector.clone()),
+            "contribution collector",
+        )
+        .is_empty()
+    );
+    assert_eq!(account.survival_story.collector.as_ref(), Some(&collector));
+
+    let offer = shared::protocol::SurvivalPrestigeOffer {
+        object: 56,
+        title: "Choose a Legacy".into(),
+        confirm: "You start over at level 1.".into(),
+        choices: Vec::new(),
+    };
+    assert!(
+        dispatch_named(
+            &mut account,
+            ProtocolMessage::for_tests(offer.clone()),
+            "prestige offer",
+        )
+        .is_empty()
+    );
+    assert_eq!(account.survival_story.prestige_offer.as_ref(), Some(&offer));
+
+    let card = shared::protocol::SurvivalPrestigeCard {
+        character_id: 7,
+        resets: 3,
+        rank_label: "Reset 3".into(),
+        campaign_label: "Campaign 2".into(),
+    };
+    let roster = shared::protocol::SurvivalPrestigeRoster {
+        cards: vec![card.clone()],
+    };
+    let events = dispatch_world_named(
+        &mut account,
+        ProtocolMessage::for_tests(roster),
+        "prestige roster",
+    );
+    assert_eq!(account.session.game_modes.prestige, vec![card]);
+    assert!(matches!(events.as_slice(), [AccountEvent::RosterChanged]));
+
+    let radio = shared::protocol::SurvivalRadio {
+        world_id: 1,
+        sent_at: 12.0,
+        speaker_name: "Marshal Dughan".into(),
+        speaker_display_id: 1985,
+        text: "This is Marshal Dughan in Goldshire.".into(),
+    };
+    let events = dispatch_named(
+        &mut account,
+        ProtocolMessage::for_tests(radio.clone()),
+        "radio",
+    );
+    assert!(matches!(events.as_slice(), [AccountEvent::SurvivalRadio(line)] if *line == radio));
+
+    let chapter = shared::protocol::SurvivalStoryChapterEnded {
+        world_id: 1,
+        story: "After the Harvest".into(),
+        act: 1,
+        chapter: "Take Back Goldshire".into(),
+        place: "Goldshire".into(),
+        experience: 200,
+        items: vec![(253518, 2)],
+        points: 20,
+        top_contributors: vec!["Wren".into()],
+        chat_line: "Most of the work was done by Wren.".into(),
+    };
+    assert!(
+        dispatch_named(
+            &mut account,
+            ProtocolMessage::for_tests(chapter.clone()),
+            "chapter end",
+        )
+        .is_empty()
+    );
+    assert_eq!(account.survival_story.chapter_ends, vec![chapter]);
 }

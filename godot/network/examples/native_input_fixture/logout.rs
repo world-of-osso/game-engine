@@ -3,8 +3,9 @@ use super::*;
 use shared::{
     components::CombatStatus,
     protocol::{
-        DeathChannel, DeathSnapshot, DeathStateSnapshot, DeathStateUpdate, RestChannel,
-        RestSnapshot, RestStateUpdate,
+        AchievementCriterionLine, DeathChannel, DeathSnapshot, DeathStateSnapshot,
+        DeathStateUpdate, InstanceChannel, RestChannel, RestSnapshot, RestStateUpdate,
+        ScenarioProgress, ScenarioStage, SurvivalChannel, SurvivalPrestigeResult,
     },
 };
 
@@ -25,6 +26,9 @@ enum Stage {
     Relogin,
     Reloading,
     RestFinal,
+    PrestigeRelogin,
+    PrestigeReloading,
+    PrestigeReset,
     Done,
 }
 
@@ -94,7 +98,7 @@ pub(super) fn run(
             fs::remove_file(&token_path)
                 .map_err(|error| format!("Remove fixture-only saved token: {error}"))?;
             println!(
-                "PASS: replicated combat/rest, cancelled and retained 20s countdown, authenticated character select and token re-entry over UDP"
+                "PASS: replicated combat/rest, cancelled and retained 20s countdown, token re-entry and prestige reset with detached character select over UDP"
             );
             return Ok(());
         }
@@ -117,7 +121,11 @@ fn check_login_requests(app: &mut App, progress: &mut Progress) -> Result<(), St
             && request.token.as_deref() == Some("fixture-only-token");
         if progress.stage == Stage::Loading && credentials {
             // Initial startup still uses the original fixture credentials.
-        } else if matches!(progress.stage, Stage::Repeated | Stage::RestFinal) && token {
+        } else if matches!(
+            progress.stage,
+            Stage::Repeated | Stage::RestFinal | Stage::PrestigeReset
+        ) && token
+        {
             // This fixture broadcasts replicas to All; remove the logged-out character
             // before authenticating the replacement transport, as the real server does.
             despawn_characters(app, progress);
@@ -172,6 +180,40 @@ fn send_death_state(app: &mut App, state: DeathStateSnapshot) {
     );
 }
 
+fn send_story_progress(app: &mut App, copy: u32, current: u64) {
+    send::<_, InstanceChannel>(
+        app,
+        ScenarioProgress {
+            map_id: 0,
+            instance_id: copy,
+            difficulty_id: 0,
+            scenario: Some(ScenarioStage {
+                scenario_id: 900001,
+                name: "After the Harvest".into(),
+                kind: 0,
+                flags: 0,
+                step_id: 101,
+                stage: 1,
+                num_stages: 2,
+                title: "Static on the Line: Take Back Goldshire".into(),
+                description: String::new(),
+                completed: false,
+                criteria: vec![AchievementCriterionLine {
+                    tree_id: 101,
+                    order_index: 0,
+                    criteria_id: 101,
+                    description: "Zombies killed in Goldshire".into(),
+                    flags: 0,
+                    current,
+                    required: 30,
+                    completed: false,
+                    progress_supported: true,
+                }],
+            }),
+        },
+    );
+}
+
 fn verify_token(path: &Path, expected: Option<&[u8]>) -> Result<(), String> {
     let actual = fs::read(path)
         .map_err(|error| format!("Read fixture-only saved token {}: {error}", path.display()))?;
@@ -200,6 +242,7 @@ fn advance_marker(
                     initial_tile_x: 48,
                 },
             );
+            send_story_progress(app, 4001, 13);
             progress.stage = Stage::World;
         }
         (Stage::World, "FIXTURE LOGOUT_DEATH_READY") => {
@@ -278,6 +321,7 @@ fn advance_marker(
                     initial_tile_x: 48,
                 },
             );
+            send_story_progress(app, 4002, 0);
             progress.stage = Stage::Reloading;
         }
         (Stage::Reloading, "FIXTURE LOGOUT_REST_TRUE_FINAL") => {
@@ -292,7 +336,34 @@ fn advance_marker(
             );
             progress.stage = Stage::RestFinal;
         }
-        (Stage::RestFinal, "FIXTURE LOGOUT_DONE") => progress.stage = Stage::Done,
+        (Stage::RestFinal, "FIXTURE LOGOUT_REST_DONE") => {
+            progress.saw_token_login = false;
+            progress.stage = Stage::PrestigeRelogin;
+        }
+        (Stage::PrestigeRelogin, "FIXTURE LOGOUT_PRESTIGE_RELOADING") => {
+            send::<_, TerrainChannel>(
+                app,
+                LoadTerrain {
+                    map_name: "azeroth".into(),
+                    initial_tile_y: 32,
+                    initial_tile_x: 48,
+                },
+            );
+            progress.stage = Stage::PrestigeReloading;
+        }
+        (Stage::PrestigeReloading, "FIXTURE LOGOUT_PRESTIGE_READY") => {
+            send::<_, SurvivalChannel>(
+                app,
+                SurvivalPrestigeResult {
+                    ok: true,
+                    error: String::new(),
+                },
+            );
+            progress.stage = Stage::PrestigeReset;
+        }
+        (Stage::PrestigeReset, "FIXTURE LOGOUT_DONE") if progress.saw_token_login => {
+            progress.stage = Stage::Done;
+        }
         (_, line) if line.starts_with("FIXTURE LOGOUT_") => {
             return Err(format!(
                 "Out-of-order logout marker {:?}: {line}",
