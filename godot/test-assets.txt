@@ -3373,6 +3373,7 @@ textures/132336.blp
 textures/132338.blp
 textures/132339.blp
 textures/132341.blp
+textures/134343.blp
 textures/132344.blp
 textures/132345.blp
 textures/132346.blp
@@ -5352,3 +5353,6 @@ textures/374155.blp
 textures/8197103.blp
 textures/8197078.blp
 textures/8254784.blp
+
+# Survival story radio: Argent Healer 27305 / display 24936, authored body bake.
+textures/1009630.blp

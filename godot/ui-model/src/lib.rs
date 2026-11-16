@@ -190,6 +190,7 @@ pub mod damage_meter_data;
 pub mod survival_conditions;
 pub mod survival_needs_hud;
 pub mod survival_stashes;
+pub mod survival_story;
 pub mod survival_treatment;
 
 #[path = "ui/screens/mirror_timer_component.rs"]
@@ -478,8 +479,12 @@ impl UiErrorsModel {
 #[derive(Clone, Copy, Debug)]
 pub enum RosterMode<'a> {
     Standard,
-    /// The survival list with the session's survivor details (`SurvivalRoster`).
-    Survival(&'a [shared::protocol::SurvivalCharacterInfo]),
+    /// The survival list with survivor details and campaign/prestige (`SurvivalRoster`,
+    /// `SurvivalPrestigeRoster`).
+    Survival {
+        survivors: &'a [shared::protocol::SurvivalCharacterInfo],
+        prestige: &'a [shared::protocol::SurvivalPrestigeCard],
+    },
 }
 
 /// Convert the protocol roster and session-selected index into the original character-select UI text.
@@ -502,13 +507,26 @@ pub fn char_select_state_for_mode(
 ) -> Result<CharSelectState, String> {
     let info = |character: &CharacterListEntry| match mode {
         RosterMode::Standard => names.info(character.level, character.race, character.class),
-        RosterMode::Survival(survivors) => {
+        RosterMode::Survival { survivors, .. } => {
             let background = survivors
                 .iter()
                 .find(|survivor| survivor.character_id == character.character_id)
                 .map(|survivor| survivor.background);
-            names.survivor_info(character.race, background)
+            names.survivor_info(character.level, character.race, background)
         }
+    };
+    let status = |character: &CharacterListEntry| match mode {
+        RosterMode::Standard => "Ready to enter world".to_owned(),
+        RosterMode::Survival { prestige, .. } => prestige
+            .iter()
+            .find(|card| card.character_id == character.character_id)
+            .map_or_else(
+                || "Ready to enter world".to_owned(),
+                |card| match card.rank_label.is_empty() {
+                    true => card.campaign_label.clone(),
+                    false => format!("{} · {}", card.campaign_label, card.rank_label),
+                },
+            ),
     };
     let entries: Vec<CharDisplayEntry> = characters
         .iter()
@@ -516,7 +534,7 @@ pub fn char_select_state_for_mode(
             Ok(CharDisplayEntry {
                 name: character.name.clone(),
                 info: info(character)?,
-                status: "Ready to enter world".to_owned(),
+                status: status(character),
             })
         })
         .collect::<Result<_, String>>()?;
