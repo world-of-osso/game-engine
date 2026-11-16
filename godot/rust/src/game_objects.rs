@@ -379,15 +379,6 @@ impl GameObjects {
             .ok()
     }
 
-    /// The world box of object `id`'s loaded model (its M2 bounds where it stands).
-    pub(crate) fn world_bounds(&self, id: u64) -> Option<(glam::Vec3, glam::Vec3)> {
-        let model = self.model_node(id)?;
-        let bounds = model.get_meta(M2_BOUNDS_META).try_to::<Aabb>().ok()?;
-        let min = glam::Vec3::new(bounds.position.x, bounds.position.y, bounds.position.z);
-        let max = min + glam::Vec3::new(bounds.size.x, bounds.size.y, bounds.size.z);
-        Some(world_box(model.get_global_transform(), (min, max)))
-    }
-
     /// Object `id`'s loaded model, to tell when it is rebuilt.
     pub(crate) fn model_instance(&self, id: u64) -> Option<InstanceId> {
         self.model_node(id).map(|model| model.instance_id())
