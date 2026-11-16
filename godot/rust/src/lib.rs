@@ -141,6 +141,7 @@ mod survival_hud;
 mod survival_npcs;
 mod survival_wood;
 mod survival_roofs;
+mod survival_story;
 mod swim;
 mod talking_head;
 mod targeting;
@@ -325,6 +326,8 @@ pub struct GameClient {
     survival_health: survival_health_hud::SurvivalHealthHud,
     /// Survival build mode, placement preview, base panel and storage.
     survival_bases: survival_bases::SurvivalBasesHud,
+    /// Survival story collector, prestige choice/reset and chapter toast.
+    survival_story: survival_story::SurvivalStoryHud,
     chat: chat::Chat,
     encounter: encounter::EncounterHud,
     /// The TalkingHead frame and its speaker (survival horde radio reports).
@@ -543,6 +546,7 @@ impl INode3D for GameClient {
             survival_hud: Default::default(),
             survival_health: Default::default(),
             survival_bases: Default::default(),
+            survival_story: Default::default(),
             chat: Default::default(),
             encounter: Default::default(),
             talking_head: Default::default(),
@@ -810,6 +814,10 @@ impl INode3D for GameClient {
             return;
         }
         if key.get_keycode() == godot::global::Key::ESCAPE && self.cancel_ground_target() {
+            self.mark_viewport_input_handled();
+            return;
+        }
+        if key.get_keycode() == godot::global::Key::ESCAPE && self.cancel_survival_story() {
             self.mark_viewport_input_handled();
             return;
         }
@@ -2567,7 +2575,10 @@ impl GameClient {
         let mode = if session.game_modes.current
             == game_engine_ui_model::game_mode_select::GAME_MODE_SURVIVAL
         {
-            RosterMode::Survival(&session.game_modes.survivors)
+            RosterMode::Survival {
+                survivors: &session.game_modes.survivors,
+                prestige: &session.game_modes.prestige,
+            }
         } else {
             RosterMode::Standard
         };
@@ -3113,6 +3124,7 @@ impl GameClient {
                 Ok(c.update_survival_conditions()?)
             }),
             ("Survival bases", |c, _| Ok(c.update_survival_bases()?)),
+            ("Survival story", |c, _| Ok(c.update_survival_story()?)),
             ("Delete confirmation", |c, d| {
                 Ok(c.tick_delete_confirmation(d)?)
             }),
@@ -3381,6 +3393,13 @@ impl GameClient {
             AccountEvent::GameModeCharacters { mode_id, error } => {
                 self.receive_game_mode_characters(mode_id, error)?
             }
+            AccountEvent::PrestigeResetCompleted(result) => {
+                if result.ok {
+                    self.finish_logout()?;
+                } else if !result.error.is_empty() {
+                    self.add_world_error(&result.error)?;
+                }
+            }
             AccountEvent::CharacterCreated { success, error } => {
                 self.receive_creation_result(success, error)?
             }
@@ -3419,6 +3438,7 @@ impl GameClient {
                 self.play_creature_text_sound(sound.sound_kit)?
             }
             AccountEvent::HordeWarning(warning) => self.receive_horde_warning(&warning),
+            AccountEvent::SurvivalRadio(radio) => self.receive_survival_radio(&radio),
             AccountEvent::HordeNearby(nearby) => self.receive_horde_nearby(&nearby)?,
             AccountEvent::HordeEnded(ended) => self.receive_horde_ended(ended),
             AccountEvent::Encounter(message) => self.receive_encounter(message),

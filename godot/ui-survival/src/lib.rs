@@ -7,6 +7,7 @@ pub mod conditions_component;
 pub mod needs_hud_component;
 pub mod npc_client;
 pub mod npc_dialogs;
+pub mod story_component;
 pub mod vehicle_bar;
 pub mod vehicle_bar_component;
 

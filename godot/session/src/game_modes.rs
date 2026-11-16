@@ -5,8 +5,8 @@
 
 use shared::protocol::{
     GAME_MODE_STANDARD, GAME_MODE_SURVIVAL, GameModeCharacterList, GameModeList, GameModeRecord,
-    SelectGameMode, SurvivalCharacterInfo, SurvivalCreateCharacterResponse, SurvivalRoster,
-    SurvivalSession, SurvivalSkills,
+    SelectGameMode, SurvivalCharacterInfo, SurvivalCreateCharacterResponse, SurvivalPrestigeCard,
+    SurvivalPrestigeRoster, SurvivalRoster, SurvivalSession, SurvivalSkills,
 };
 
 use crate::{
@@ -28,6 +28,8 @@ pub struct GameModes {
     pub session: Option<SurvivalSession>,
     /// The survivor's skills, abilities and recipes in its world (`SurvivalSkills`).
     pub skills: Option<SurvivalSkills>,
+    /// Campaign and prestige of every listed survivor (`SurvivalPrestigeRoster`).
+    pub prestige: Vec<SurvivalPrestigeCard>,
 }
 
 impl Default for GameModes {
@@ -39,6 +41,7 @@ impl Default for GameModes {
             survivors: Vec::new(),
             session: None,
             skills: None,
+            prestige: Vec::new(),
         }
     }
 }
@@ -66,6 +69,7 @@ impl GameModes {
         self.survivors.clear();
         self.session = None;
         self.skills = None;
+        self.prestige.clear();
     }
 }
 
@@ -114,6 +118,7 @@ impl Session {
         self.game_modes.current = list.mode_id;
         if list.mode_id != GAME_MODE_SURVIVAL {
             self.game_modes.survivors.clear();
+            self.game_modes.prestige.clear();
         }
         self.characters = list.characters;
         let reconnecting = self.reconnect_phase != ReconnectPhase::Inactive;
@@ -138,6 +143,10 @@ impl Session {
 
     pub fn receive_survival_roster(&mut self, roster: SurvivalRoster) {
         self.game_modes.survivors = roster.characters;
+    }
+
+    pub fn receive_survival_prestige_roster(&mut self, roster: SurvivalPrestigeRoster) {
+        self.game_modes.prestige = roster.cards;
     }
 
     /// A created survivor joins the roster when the survival list is shown.
