@@ -12,7 +12,10 @@ use godot::{
 };
 use shared::protocol::{SurvivalFlood, SurvivalFloodZone};
 
-use crate::terrain::{objects::TerrainObjects, streaming::StreamedTerrain};
+use crate::terrain::{
+    objects::TerrainObjects,
+    streaming::{StreamedTerrain, TerrainHeights},
+};
 
 struct Surface {
     node: Option<Gd<MeshInstance3D>>,
@@ -189,19 +192,26 @@ fn rebuild_surface(
 }
 
 fn zone_geometry(zone: &SurvivalFloodZone, terrain: &StreamedTerrain) -> WaterGeometry {
+    let heights = terrain.heights_snapshot(
+        glam::Vec2::new(zone.min_x, -zone.max_y),
+        glam::Vec2::new(zone.max_x, -zone.min_y),
+    );
     flood_geometry(
         [zone.min_x, zone.min_y],
         [zone.max_x, zone.max_y],
         zone.flood_level,
-        |x, y| sample_flood_ground(terrain, x, y),
+        |x, y| sample_flood_ground(terrain, &heights, x, y),
     )
 }
 
-fn sample_flood_ground(terrain: &StreamedTerrain, x: f32, y: f32) -> Option<f32> {
+fn sample_flood_ground(
+    terrain: &StreamedTerrain,
+    heights: &TerrainHeights,
+    x: f32,
+    y: f32,
+) -> Option<f32> {
     let z = -y;
-    let tile = game_engine_core::terrain_height_data::bevy_to_tile_coords(x, z);
-    terrain.parsed_tiles.get(&tile)?;
-    if let Some(ground) = terrain.height_at(x, z) {
+    if let Some(ground) = heights.height_at(x, z) {
         return Some(ground);
     }
     // Terrain holes have no ground height; use the authored MH2O surface only when present.
