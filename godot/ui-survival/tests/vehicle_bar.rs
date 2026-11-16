@@ -147,3 +147,75 @@ fn a_horse_wears_the_natural_skin_and_a_hidden_bar_stays_hidden() {
     };
     assert!(frame(&build(&hidden), VEHICLE_BAR_FRAME).hidden);
 }
+
+/// While the vehicle bar shows, the needs HUD and the conditions row over it dock above it
+/// as they dock above the action bars: `ABOVE_BOTTOM_STACK` over the bar's art under the
+/// centre (Divider2's top, the frame's 100 plus 12), clear of every centred part of it;
+/// hidden, they return to the preset's place.
+#[test]
+fn the_needs_hud_and_conditions_dock_above_the_vehicle_bar_while_it_shows() {
+    use game_engine_ui_model::hud_layout::{ABOVE_BOTTOM_STACK, FOREVER};
+    use game_engine_ui_model::survival_needs_hud::SurvivalNeedsHud;
+    use game_engine_ui_survival::conditions_component::survival_conditions_screen;
+    use game_engine_ui_survival::needs_hud_component::{
+        self, SURVIVAL_NEEDS_FRAME, VehicleBarDock, survival_needs_hud_screen,
+    };
+    use game_engine_ui_survival::vehicle_bar_component::TOP_UNDER_CENTRE;
+    use ui_toolkit::screen::Screen;
+
+    let bar = build(&state(VehicleSkin::Mechanical));
+    // Every chrome part over the needs HUD's span tops out at or under TOP_UNDER_CENTRE.
+    let half = needs_hud_component::WIDTH / 2.0;
+    let centre = WIDTH / 2.0;
+    let parts = [
+        "EndCapL",
+        "EndCapR",
+        "Divider2",
+        "Divider3",
+        "BG",
+        "MicroBGL",
+        "MicroBGMid",
+        "MicroBGR",
+        "ButtonBGR",
+        "ButtonBGMid",
+        "ButtonBGL",
+        "Border",
+    ];
+    for part in parts {
+        let name = format!("{VEHICLE_BAR_FRAME}{part}");
+        let (x, y, w, _) = rect(&bar, &name);
+        if x < centre + half && x + w > centre - half {
+            assert!(
+                HEIGHT - y <= TOP_UNDER_CENTRE,
+                "{name} tops out {}",
+                HEIGHT - y
+            );
+        }
+    }
+    let place = |screen: fn(&SharedContext) -> ui_toolkit::widget_def::Element,
+                 name: &str,
+                 docked: bool| {
+        let mut shared = SharedContext::new();
+        shared.insert(SurvivalNeedsHud::default());
+        shared.insert(game_engine_ui_model::survival_conditions::SurvivalConditions::default());
+        shared.insert(ui_toolkit::atlas::ActiveSkin::Forever);
+        shared.insert(VehicleBarDock(docked));
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(screen).sync(&shared, &mut registry);
+        frame(&registry, name).position.bottom
+    };
+    let docked = TOP_UNDER_CENTRE + ABOVE_BOTTOM_STACK;
+    assert_eq!(
+        place(survival_needs_hud_screen, SURVIVAL_NEEDS_FRAME, true),
+        Val::Px(docked)
+    );
+    assert_eq!(
+        place(survival_needs_hud_screen, SURVIVAL_NEEDS_FRAME, false),
+        Val::Px(FOREVER.survival_needs.y)
+    );
+    let row = game_engine_ui_survival::conditions_component::SURVIVAL_CONDITIONS_FRAME;
+    assert_eq!(
+        place(survival_conditions_screen, row, true),
+        Val::Px(docked + needs_hud_component::HEIGHT + 6.0)
+    );
+}

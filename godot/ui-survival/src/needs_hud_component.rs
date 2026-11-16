@@ -10,7 +10,7 @@
 //! waterskin's level and the beating heart are native shader overlays the extension attaches to the named frames
 //! ([`overlay_frames`]); they change only when a shown value changes.
 
-use game_engine_ui_model::hud_layout::{HudAnchor, hud_layout};
+use game_engine_ui_model::hud_layout::{ABOVE_BOTTOM_STACK, HudAnchor, hud_layout};
 use game_engine_ui_model::icon_mask::IconMask;
 use game_engine_ui_model::survival_needs_hud::{
     COMFORT_PX, HEART_PX, NeedRing, RING_PX, SurvivalNeedsHud, WATERSKIN_PX, comfort_label,
@@ -80,11 +80,35 @@ fn row_x(index: usize) -> f32 {
     widths[..index].iter().map(|width| width + GAP).sum()
 }
 
+/// Whether the vehicle bar (`OverrideActionBar`) shows: it stands in for the action bars,
+/// so the needs HUD and the conditions row over it dock above it as they do above them
+/// (Retail moves the frames it manages above `OverrideActionBar` while it shows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct VehicleBarDock(pub bool);
+
+/// The needs HUD's place: the preset's (`HudLayout::survival_needs`), or the same distance
+/// above the vehicle bar while it shows. HUD Edit Mode's saved place overrides either.
+pub fn needs_anchor(ctx: &SharedContext) -> HudAnchor {
+    let preset = hud_layout(ctx).survival_needs;
+    match ctx.get::<VehicleBarDock>() {
+        Some(VehicleBarDock(true)) => above_vehicle_bar(&preset),
+        _ => preset,
+    }
+}
+
+/// `needs` moved to stand `ABOVE_BOTTOM_STACK` over the vehicle bar's art.
+pub fn above_vehicle_bar(needs: &HudAnchor) -> HudAnchor {
+    HudAnchor {
+        y: crate::vehicle_bar_component::TOP_UNDER_CENTRE + ABOVE_BOTTOM_STACK,
+        ..*needs
+    }
+}
+
 pub fn survival_needs_hud_screen(ctx: &SharedContext) -> Element {
     let hud = ctx
         .get::<SurvivalNeedsHud>()
         .expect("SurvivalNeedsHud must be in SharedContext");
-    survival_needs_hud(&hud, &hud_layout(ctx).survival_needs)
+    survival_needs_hud(&hud, &needs_anchor(ctx))
 }
 
 pub fn survival_needs_hud(hud: &SurvivalNeedsHud, anchor: &HudAnchor) -> Element {

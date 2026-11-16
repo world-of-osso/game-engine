@@ -24,6 +24,10 @@ pub const MAX_BUTTONS: usize = 6;
 pub const WIDTH: f32 = 930.0;
 /// OAB.xml:22 `<Size x="1000" y="100"/>`.
 pub const HEIGHT: f32 = 100.0;
+/// Top of the bar's art under frames centred above it: Divider2 (112 tall, BOTTOM-anchored
+/// at `DIVIDER_ANCHOR`, 36-84 right of the centre) rises 12 above the 100-tall frame; the
+/// end caps rise higher but only at the ends.
+pub const TOP_UNDER_CENTRE: f32 = 112.0;
 const DIVIDER_ANCHOR: f32 = 60.0;
 const BUTTON_ANCHOR: (f32, f32) = (-277.0, 17.0);
 const BUTTON_SIZE: f32 = 45.0;

@@ -11,6 +11,7 @@
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::quest_runtime::NpcInteractionRequest;
 use game_engine_ui_model::trade_frame_component::{FRAME_LEFT, FRAME_TOP, FRAME_W};
+use game_engine_ui_survival::needs_hud_component::VehicleBarDock;
 use game_engine_ui_survival::npc_client::{NpcLine, SurvivalLootWindow, SurvivalNpcClient};
 use game_engine_ui_survival::npc_dialogs::{SurvivalNpcRequest, route};
 use game_engine_ui_survival::vehicle_bar::{bar_state, button_request};
@@ -352,11 +353,26 @@ impl GameClient {
             .as_ref()
             .map(bar_state)
             .unwrap_or_default();
+        let docked = VehicleBarDock(bar.visible);
         self.sync_vehicle_bar(bar)?;
+        self.dock_survival_hud(docked)?;
         let interactive =
             self.game_menu_ui.is_none() && self.account.session.gameplay_input_allowed();
         if interactive {
             self.poll_vehicle_bar()?;
+        }
+        Ok(())
+    }
+
+    /// The needs HUD and the conditions row over it stand above the vehicle bar while it
+    /// shows (unchanged docks do not resync).
+    fn dock_survival_hud(&mut self, dock: VehicleBarDock) -> Result<(), String> {
+        let uis = [
+            self.survival_hud.ui.as_mut(),
+            self.survival_health.ui.as_mut(),
+        ];
+        for ui in uis.into_iter().flatten() {
+            ui.bind_mut().set_state(dock)?;
         }
         Ok(())
     }
