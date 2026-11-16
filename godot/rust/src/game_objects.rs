@@ -67,6 +67,14 @@ const SURVIVAL_FIRE_SOUND_VOLUME: f32 = 0.4;
 const SURVIVAL_FIRE_SOUND_MIN_DISTANCE: f32 = 8.0;
 const SURVIVAL_FIRE_SOUND_MAX_DISTANCE: f32 = 30.0;
 
+fn calculate_survival_fire_sound_gain(settings: &SoundOptionsFile) -> f32 {
+    if settings.muted {
+        0.0
+    } else {
+        SURVIVAL_FIRE_SOUND_VOLUME * settings.master_volume * settings.effects_volume
+    }
+}
+
 fn load_survival_fire_sound(data_root: &Path) -> Result<Gd<AudioStream>, String> {
     let path = data_root.join(format!("sounds/{SURVIVAL_FIRE_SOUND_FILE_DATA_ID}.ogg"));
     let bytes = std::fs::read(&path)
@@ -345,11 +353,7 @@ impl GameObjects {
     }
 
     pub(crate) fn sync_fire_sound_gain(&mut self, settings: &SoundOptionsFile) {
-        let gain = if settings.muted {
-            0.0
-        } else {
-            SURVIVAL_FIRE_SOUND_VOLUME * settings.master_volume * settings.effects_volume
-        };
+        let gain = calculate_survival_fire_sound_gain(settings);
         if self.fire_sound_gain == Some(gain) {
             return;
         }
@@ -1280,6 +1284,16 @@ mod tests {
     use super::*;
     use godot::builtin::EulerOrder;
     use sha2::Digest;
+
+    #[test]
+    fn survival_fire_sound_gain_uses_effect_and_master_volume_and_respects_mute() {
+        let mut settings = SoundOptionsFile::default();
+        settings.master_volume = 0.5;
+        settings.effects_volume = 0.25;
+        assert!((calculate_survival_fire_sound_gain(&settings) - 0.05).abs() < 1e-6);
+        settings.muted = true;
+        assert_eq!(calculate_survival_fire_sound_gain(&settings), 0.0);
+    }
 
     /// The model node's global transform as `upsert` places it: the object node at the
     /// replicated position, yaw (orientation + pi/2, game-server `game_object_bundle`) and
