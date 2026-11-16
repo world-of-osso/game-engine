@@ -3,7 +3,9 @@
 //! `docs/specs/survival-bases-client.md`): what the survivor may build, the claims and
 //! structures around it, build mode with its placement preview (Retail House Editor Basic
 //! Decor mode), a build or repair on the player cast bar, the base panel with its storage,
-//! and the refusals the UIErrorsFrame shows.
+//! and the refusals the UIErrorsFrame shows. Roofs rest on the tops of the base's walls,
+//! and the base's roofs cover the ground under them (spec 12 "Roofs and heights": the
+//! shared rules of `survival_wp10b_messages`).
 
 use std::collections::BTreeMap;
 
@@ -16,6 +18,10 @@ use shared::protocol::{
     SurvivalStorageWithdraw, SurvivalStructureFootprint, SurvivalStructureInfo,
     SurvivalStructureKind, SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
     survival_placement_error,
+};
+use shared::protocol::{
+    SurvivalCover, SurvivalLookout, SurvivalPose, SurvivalRoofSite, SurvivalStructureShape,
+    SurvivalStructureShapes, SurvivalWallTop, survival_roof_placement,
 };
 
 /// Cast bar spell IDs of builds and repairs: server-defined like the scavenging actions'
@@ -33,6 +39,38 @@ const NORMAL_CODE: &str = "|cffffd100";
 const HIGHLIGHT_CODE: &str = "|cffffffff";
 const RED_CODE: &str = "|cffff2020";
 const GREEN_CODE: &str = "|cff20ff20";
+
+/// Whether the segment from `from` to `to` passes through the box `(min, max)` (slab
+/// test).
+pub fn crosses_box(from: [f32; 3], to: [f32; 3], (min, max): ([f32; 3], [f32; 3])) -> bool {
+    let (mut near, mut far) = (0.0_f32, 1.0_f32);
+    for axis in 0..3 {
+        let (start, step) = (from[axis], to[axis] - from[axis]);
+        if step.abs() < 1e-6 {
+            if start < min[axis] || start > max[axis] {
+                return false;
+            }
+            continue;
+        }
+        let (a, b) = ((min[axis] - start) / step, (max[axis] - start) / step);
+        near = near.max(a.min(b));
+        far = far.min(a.max(b));
+        if near > far {
+            return false;
+        }
+    }
+    true
+}
+
+/// Where a structure stands.
+fn pose(structure: &SurvivalStructureInfo) -> SurvivalPose {
+    SurvivalPose {
+        x: structure.x,
+        y: structure.y,
+        z: structure.z,
+        facing: structure.facing,
+    }
+}
 
 fn kind_index(kind: SurvivalStructureKind) -> u32 {
     SurvivalStructureKind::ALL
@@ -81,6 +119,10 @@ pub struct SurvivalBasesState {
     ended: Vec<(u32, bool)>,
     /// Refusals the UIErrorsFrame has not shown yet.
     refusals: Vec<SurvivalBuildError>,
+    /// The shapes roofs rest on and shelter by.
+    pub shapes: Option<SurvivalStructureShapes>,
+    /// What standing on a watchtower's deck gives the survivor, while it stands there.
+    pub lookout: Option<SurvivalLookout>,
 }
 
 impl SurvivalBasesState {
@@ -95,6 +137,126 @@ impl SurvivalBasesState {
 
     pub fn receive_claims(&mut self, claims: SurvivalClaims) {
         self.claims = claims.claims;
+    }
+
+    pub fn receive_shapes(&mut self, shapes: SurvivalStructureShapes) {
+        self.shapes = Some(shapes);
+    }
+
+    /// The survivor stepped onto a watchtower's deck or off it.
+    pub fn receive_lookout(&mut self, lookout: SurvivalLookout) {
+        self.lookout = lookout.tower.is_some().then_some(lookout);
+    }
+
+    /// The sight factor of the survivor's height: its lookout's, else 1.
+    pub fn sight_factor(&self) -> f32 {
+        self.lookout.map_or(1.0, |lookout| lookout.sight_factor)
+    }
+
+    fn shape(&self, kind: SurvivalStructureKind) -> Option<&SurvivalStructureShape> {
+        self.shapes.as_ref()?.get(kind)
+    }
+
+    /// The tops of the walls of the survivor's base it knows.
+    fn wall_tops(&self) -> Vec<SurvivalWallTop> {
+        self.structures
+            .values()
+            .filter(|wall| wall.kind.holds_roofs() && wall.may_use && wall.claim_id.is_some())
+            .filter_map(|wall| Some(self.shape(wall.kind)?.wall_top(wall.object, pose(wall))))
+            .collect()
+    }
+
+    /// The roofs over the ground the client knows: each structure object and its covers.
+    pub fn covers(&self) -> Vec<(u64, SurvivalCover)> {
+        self.structures
+            .values()
+            .filter_map(|structure| Some((structure, self.shape(structure.kind)?)))
+            .flat_map(|(structure, shape)| {
+                shape
+                    .covers_at(pose(structure))
+                    .map(move |cover| (structure.object, cover))
+            })
+            .collect()
+    }
+
+    /// The structures of the survivor's own base that hold roofs over it (roofs, lean-tos,
+    /// watchtowers): the camera fades them between it and the survivor and does not zoom
+    /// for them.
+    pub fn own_roofs(&self) -> Vec<u64> {
+        self.structures
+            .values()
+            .filter(|structure| structure.may_use)
+            .filter(|structure| {
+                structure.kind.is_overhead() || structure.kind == SurvivalStructureKind::Watchtower
+            })
+            .map(|structure| structure.object)
+            .collect()
+    }
+
+    /// Whether own structure `object` hides the survivor's head from the camera's eye
+    /// (both WoW): the sight line crosses one of its roofs, from the roof's underside up
+    /// to the structure's top, that is over the head. A watchtower's posts, a deck the
+    /// survivor stands on and anything under the roofs do not hide it.
+    pub fn hides_survivor(&self, object: u64, eye: [f32; 3], head: [f32; 3]) -> bool {
+        let Some(structure) = self.structures.get(&object) else {
+            return false;
+        };
+        let Some(shape) = self.shape(structure.kind) else {
+            return false;
+        };
+        let pose = pose(structure);
+        let local = |[x, y, z]: [f32; 3]| {
+            let [lx, ly] = pose.to_local(x, y);
+            [lx, ly, z - pose.z]
+        };
+        let (eye, head) = (local(eye), local(head));
+        shape
+            .covers
+            .iter()
+            .filter(|cover| cover.height > head[2])
+            .any(|cover| {
+                let min = [cover.min[0], cover.min[1], cover.height];
+                let max = [cover.max[0], cover.max[1], shape.max[2].max(cover.height)];
+                crosses_box(eye, head, (min, max))
+            })
+    }
+
+    /// The game-object scale `kind` stands at.
+    pub fn scale(&self, kind: SurvivalStructureKind) -> f32 {
+        self.shape(kind).map_or(1.0, |shape| shape.scale)
+    }
+
+    /// Where roof `kind` rests for the pointer at `at` with the builder at `builder`: the
+    /// server's own snap over the base's walls the client knows.
+    pub fn roof_placement(
+        &self,
+        kind: SurvivalStructureKind,
+        at: (f32, f32),
+        builder: (f32, f32),
+    ) -> Result<SurvivalPose, SurvivalBuildError> {
+        let list = self
+            .build_list
+            .as_ref()
+            .ok_or(SurvivalBuildError::OutsideWorld)?;
+        let shapes = self.shapes.as_ref().ok_or(SurvivalBuildError::NoWall)?;
+        let roof = shapes.get(kind).ok_or(SurvivalBuildError::InvalidTarget)?;
+        let walls = self.wall_tops();
+        let roofs: Vec<SurvivalCover> = self
+            .structures
+            .values()
+            .filter(|other| other.kind.is_roof())
+            .filter_map(|other| Some((other, self.shape(other.kind)?)))
+            .flat_map(|(other, shape)| shape.covers_at(pose(other)).collect::<Vec<_>>())
+            .collect();
+        let site = SurvivalRoofSite {
+            roof,
+            walls: &walls,
+            roofs: &roofs,
+            builder,
+            reach: list.rules.reach,
+            snap_reach: shapes.snap_reach,
+        };
+        survival_roof_placement(&site, at)
     }
 
     /// Changed structures replace their old state; removed ones close their panel.
@@ -263,6 +425,21 @@ impl SurvivalBasesState {
         self.mode.placing.take().is_some()
     }
 
+    /// Turn the structure being placed by one frame's rotate inputs: a step per wheel
+    /// direction (none while the wheel is idle) plus the housing rotate keys' `keys` steps
+    /// (positive turns left).
+    pub fn rotate_by_input(&mut self, wheel: f32, keys: f32) {
+        // Not `f32::signum`, which is 1 for an idle wheel's 0.
+        let wheel = if wheel > 0.0 {
+            1.0
+        } else if wheel < 0.0 {
+            -1.0
+        } else {
+            0.0
+        };
+        self.rotate(wheel + keys);
+    }
+
     /// Turn the structure being placed by `steps` rotate inputs (positive turns left).
     pub fn rotate(&mut self, steps: f32) {
         if self.mode.placing.is_some() {
@@ -322,14 +499,19 @@ impl SurvivalBasesState {
         self.claims.iter().map(circle).collect()
     }
 
-    /// The known structures' footprints as the placement check sees them.
+    /// The known structures' footprints as the placement check sees them; roofs and the
+    /// lean-to take no ground.
     fn footprints(&self) -> Vec<SurvivalStructureFootprint> {
         let footprint = |structure: &SurvivalStructureInfo| SurvivalStructureFootprint {
             x: structure.x,
             y: structure.y,
             radius: structure.footprint,
         };
-        self.structures.values().map(footprint).collect()
+        self.structures
+            .values()
+            .filter(|structure| !structure.kind.is_overhead())
+            .map(footprint)
+            .collect()
     }
 
     /// Show the structure being placed at `at` (pointer on the ground, WoW coordinates)
@@ -345,6 +527,30 @@ impl SurvivalBasesState {
             self.mode.preview = None;
             return;
         };
+        if kind.is_roof() {
+            // A roof snaps onto the wall top nearest the pointer, turned as the wall.
+            let (pose, error) = match self.roof_placement(kind, (x, y), builder) {
+                Ok(pose) => (pose, None),
+                Err(error) => (
+                    SurvivalPose {
+                        x,
+                        y,
+                        z,
+                        facing: self.mode.facing,
+                    },
+                    Some(error),
+                ),
+            };
+            self.mode.preview = Some(Preview {
+                kind,
+                x: pose.x,
+                y: pose.y,
+                z: pose.z,
+                facing: pose.facing,
+                error,
+            });
+            return;
+        }
         let (z, error) = match self.placement(kind, (x, y), builder, ground) {
             Ok(height) => (height, None),
             Err(error) => (z, Some(error)),
