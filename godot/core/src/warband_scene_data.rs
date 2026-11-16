@@ -452,6 +452,11 @@ mod db2_header_tests {
     const EMPTY_SET_ONE_ATLAS_FDID: u32 = 8_452_068;
     const EMPTY_SET_ONE_ATLAS_DIMENSIONS: [u32; 2] = [0, 0];
     const EMPTY_SET_ONE_BLP_DIMENSIONS: [u32; 2] = [4, 4];
+    // 70938's sole SetID 1 member with an empty name and zero committed rectangle.
+    const ZERO_AREA_MEMBER_ATLAS_ID: u32 = 4_351;
+    const ZERO_AREA_MEMBER_ID: u32 = 44_044;
+    const ZERO_AREA_MEMBER_ELEMENT_ID: u32 = 37_860;
+    const ZERO_AREA_MEMBER_RECT: [u32; 4] = [0; 4];
     const CASC_GAP_LOG: &str =
         "/home/osso/.worktrees/logs/forever-profession-atlas/casc-atlas-blps-70938.log";
 
@@ -610,13 +615,14 @@ mod db2_header_tests {
         dir: &Path,
         sizes: &HashMap<u32, [u32; 3]>,
         sheets: &HashMap<u32, AtlasSheet>,
-    ) -> HashMap<u32, Vec<(u32, String, [u32; 4])>> {
+    ) -> HashMap<u32, Vec<(u32, String, u32, [u32; 4])>> {
         let rows = read_columns(
             &dir.join("UiTextureAtlasMember.csv"),
             &[
                 "CommittedName",
                 "ID",
                 "UiTextureAtlasID",
+                "UiTextureAtlasElementID",
                 "CommittedLeft",
                 "CommittedRight",
                 "CommittedTop",
@@ -626,7 +632,7 @@ mod db2_header_tests {
         .unwrap();
         assert_eq!(rows.len(), EXPECTED_MEMBER_ROWS);
         let mut member_ids = HashSet::new();
-        let mut members_by_atlas: HashMap<u32, Vec<(u32, String, [u32; 4])>> = HashMap::new();
+        let mut members_by_atlas: HashMap<u32, Vec<(u32, String, u32, [u32; 4])>> = HashMap::new();
         let mut set_one_member_count = 0;
         for row in rows {
             let member_id = crate::csv_util::parse_field::<u32>(&row, 1).unwrap();
@@ -642,16 +648,19 @@ mod db2_header_tests {
             if !sheets.contains_key(&atlas_id) {
                 continue;
             }
-            let rect = row[3..]
+            let element_id = crate::csv_util::parse_field::<u32>(&row, 3).unwrap();
+            let rect = row[4..]
                 .iter()
                 .map(|field| field.parse::<u32>().unwrap())
                 .collect::<Vec<_>>()
                 .try_into()
                 .unwrap();
-            members_by_atlas
-                .entry(atlas_id)
-                .or_default()
-                .push((member_id, row[0].clone(), rect));
+            members_by_atlas.entry(atlas_id).or_default().push((
+                member_id,
+                row[0].clone(),
+                element_id,
+                rect,
+            ));
             set_one_member_count += 1;
         }
         assert_eq!(set_one_member_count, EXPECTED_SET_ONE_MEMBERS);
@@ -662,7 +671,7 @@ mod db2_header_tests {
         data_root: &Path,
         atlas_id: u32,
         sheet: AtlasSheet,
-        members: &[(u32, String, [u32; 4])],
+        members: &[(u32, String, u32, [u32; 4])],
     ) -> Option<(u32, u32)> {
         let path = data_root.join(format!("textures/{}.blp", sheet.fdid));
         let gap = SET_ONE_CASC_GAPS
@@ -699,7 +708,13 @@ mod db2_header_tests {
             "atlas {atlas_id} FDID {}",
             sheet.fdid
         );
-        for (member_id, name, [left, right, top, bottom]) in members {
+        for (member_id, name, element_id, [left, right, top, bottom]) in members {
+            // This exact empty-name, zero-rectangle row is asserted before the bounds loop.
+            if *member_id == ZERO_AREA_MEMBER_ID {
+                assert_eq!(atlas_id, ZERO_AREA_MEMBER_ATLAS_ID);
+                assert_eq!(*element_id, ZERO_AREA_MEMBER_ELEMENT_ID);
+                continue;
+            }
             assert!(
                 *left < *right && *right <= image.width,
                 "atlas {atlas_id} member {member_id} {name}: x={left}..{right}"
@@ -712,7 +727,7 @@ mod db2_header_tests {
         None
     }
 
-    /// Checks every available Forever set-one BLP; cited local CASC gaps are listed and reported.
+    /// Checks available Forever set-one BLP bounds and reports local gaps and one zero-area row.
     #[test]
     fn forever_set_one_atlas_members_fit_real_blps() {
         let data_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
@@ -721,6 +736,21 @@ mod db2_header_tests {
         assert_eq!(sizes.len(), EXPECTED_ATLAS_ROWS);
         let sheets = read_set_one_atlas_sheets(&dir, &sizes);
         let members = read_set_one_members(&dir, &sizes, &sheets);
+        let zero_area_member = members[&ZERO_AREA_MEMBER_ATLAS_ID]
+            .iter()
+            .find(|(member_id, _, _, _)| *member_id == ZERO_AREA_MEMBER_ID)
+            .expect("70938 zero-area member");
+        assert!(zero_area_member.1.is_empty());
+        assert_eq!(zero_area_member.2, ZERO_AREA_MEMBER_ELEMENT_ID);
+        assert_eq!(zero_area_member.3, ZERO_AREA_MEMBER_RECT);
+        println!(
+            "ZERO_AREA_MEMBER_BOUNDS_EXEMPTION atlas={} member={} element={} committed_name=<empty> rect={:?} source={}",
+            ZERO_AREA_MEMBER_ATLAS_ID,
+            ZERO_AREA_MEMBER_ID,
+            ZERO_AREA_MEMBER_ELEMENT_ID,
+            ZERO_AREA_MEMBER_RECT,
+            dir.join("UiTextureAtlasMember.csv").display()
+        );
         for gap in SET_ONE_CASC_GAPS {
             assert_eq!(
                 sheets.get(&gap.atlas_id).map(|sheet| sheet.fdid),
@@ -789,10 +819,10 @@ mod db2_header_tests {
         assert_eq!(profession_sheet.fdid, PROFESSION_SHEET_FDID);
         let ring = members[&PROFESSION_ATLAS]
             .iter()
-            .find(|(member_id, _, _)| *member_id == PROFESSION_RING_MEMBER)
+            .find(|(member_id, _, _, _)| *member_id == PROFESSION_RING_MEMBER)
             .unwrap();
         assert_eq!(ring.1, "profession-ring-frame-c60");
-        assert_eq!(ring.2, PROFESSION_RING_RECT);
+        assert_eq!(ring.3, PROFESSION_RING_RECT);
         let art =
             read_forever_atlas_art(&data_root, &["auctionhouse-itemicon-border-white"]).unwrap();
         let [width, height] = profession_sheet.dimensions;
