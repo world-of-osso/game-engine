@@ -676,7 +676,7 @@ fn the_panel_offers_barricade_on_an_unboarded_door_and_quick_brace_to_survivors_
 /// `data/structure_shapes.tsv`).
 fn shapes() -> SurvivalStructureShapes {
     use shared::protocol::{SurvivalCoverBox, SurvivalLadder, SurvivalRoofSnap};
-    let (min, max) = ([-2.8732, -2.8687, -0.1590], [2.5911, 2.6367, 4.8598]);
+    let (min, max) = ([-0.4431, -2.9772, -0.2526], [3.4996, 2.4748, 4.5934]);
     let deck = SurvivalCoverBox {
         min: [-2.45, -4.1],
         max: [5.46, 4.59],
@@ -696,14 +696,14 @@ fn shapes() -> SurvivalStructureShapes {
             },
             SurvivalStructureShape {
                 kind: SurvivalStructureKind::FlatRoof,
-                scale: 0.87,
+                scale: 0.8,
                 min,
                 max,
-                snap: Some(SurvivalRoofSnap::Along),
+                snap: Some(SurvivalRoofSnap::Out),
                 covers: vec![SurvivalCoverBox {
                     min: [min[0], min[1]],
                     max: [max[0], max[1]],
-                    height: 4.0,
+                    height: 3.52,
                 }],
                 deck: None,
                 ladder: None,
@@ -764,7 +764,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     state.set_preview(Some((SITE.0 + 6.0, SITE.1 + 0.5, 40.0)), builder, flat);
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
-    // The shared snap: model x along the wall, its eave on the wall's top (40 + 2.485904).
+    // The shared snap: model x extends outward from the wall's top (40 + 2.485904).
     let walls = [shapes()
         .get(SurvivalStructureKind::WoodWall)
         .unwrap()
@@ -786,7 +786,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         (preview.x, preview.y, preview.z, preview.facing),
         (expected.x, expected.y, expected.z, expected.facing)
     );
-    assert!((preview.z - (42.485904 - (-0.1590))).abs() < 0.001);
+    assert!((preview.z - (42.485904 - (-0.2526))).abs() < 0.001);
     assert_eq!(
         state.place(),
         Some(SurvivalPlaceStructure {
@@ -814,7 +814,7 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
     let roof = SurvivalStructureInfo {
         facing: std::f32::consts::FRAC_PI_2,
         z: 43.57,
-        ..structure(31, SurvivalStructureKind::FlatRoof, SITE.0 + 7.0, SITE.1)
+        ..structure(31, SurvivalStructureKind::FlatRoof, SITE.0 + 5.0, SITE.1)
     };
     let tower = structure(32, SurvivalStructureKind::Watchtower, SITE.0 - 20.0, SITE.1);
     let foreign = SurvivalStructureInfo {
@@ -833,8 +833,8 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
     });
     let covers = state.covers();
     let roof_cover = covers.iter().find(|(object, _)| *object == 31).unwrap().1;
-    assert!(roof_cover.shelters([SITE.0 + 7.0, SITE.1, 40.0], 10.0));
-    assert!(!roof_cover.shelters([SITE.0 + 12.0, SITE.1, 40.0], 10.0));
+    assert!(roof_cover.shelters([SITE.0 + 5.0, SITE.1, 40.0], 10.0));
+    assert!(!roof_cover.shelters([SITE.0 + 10.0, SITE.1, 40.0], 10.0));
     assert_eq!(
         covers.iter().filter(|(object, _)| *object == 32).count(),
         2,
@@ -845,7 +845,7 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
         vec![31, 32],
         "not another base's, not a chest"
     );
-    assert_eq!(state.scale(SurvivalStructureKind::FlatRoof), 0.87);
+    assert_eq!(state.scale(SurvivalStructureKind::FlatRoof), 0.8);
     assert_eq!(state.scale(SurvivalStructureKind::Bed), 1.0);
     // Ground goes up under a roof: its footprint takes none; a chest's does.
     state.receive_claims(SurvivalClaims {
