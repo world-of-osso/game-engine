@@ -82,7 +82,9 @@ pub(crate) struct Minimap {
     quest_areas: (Vec<Vec<[f32; 2]>>, usize),
     /// The latest ping, the local player's or a member's, until it expires.
     ping: Option<MinimapPingMark>,
-    info_bar_labels: MinimapInfoBarLabels,
+    /// GlobalStrings labels of the info bar, read when it first draws: the data root is
+    /// the host's to set, after the minimap exists.
+    info_bar_labels: Option<MinimapInfoBarLabels>,
     info_bar: MinimapInfoBarState,
     info_bar_last_sample: Option<Instant>,
 }
@@ -129,7 +131,7 @@ impl Minimap {
             drawn: None,
             quest_areas: (Vec::new(), 0),
             ping: None,
-            info_bar_labels: MinimapInfoBarLabels::localized(),
+            info_bar_labels: None,
             info_bar: MinimapInfoBarState::default(),
             info_bar_last_sample: None,
         }
@@ -878,7 +880,10 @@ impl GameClient {
         let fps = Engine::singleton().get_frames_per_second();
         let round_trip_time = self.account.measured_round_trip_time();
         let inventory = &self.merchant.session.inventory;
-        let labels = &self.minimap.info_bar_labels;
+        let labels = self
+            .minimap
+            .info_bar_labels
+            .get_or_insert_with(MinimapInfoBarLabels::localized);
         let next = MinimapInfoBarState::from_sources(inventory, fps, round_trip_time, labels);
         self.minimap.info_bar_last_sample = Some(now);
         if self.minimap.info_bar == next {

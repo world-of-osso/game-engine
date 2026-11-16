@@ -66,6 +66,16 @@ impl crate::GameClient {
 /// The unit under `screen_point`: the nearest visible unit triangle on the camera ray
 /// in front of the first visible world surface.
 pub(crate) fn pick_unit(camera: &Gd<Camera3D>, screen_point: Vector2) -> Option<u64> {
+    pick_unit_where(camera, screen_point, |_| true)
+}
+
+/// The nearest unit under `screen_point` that `accept` takes, so a nearer one it rejects
+/// (the player in front of its structure) does not hide it.
+pub(crate) fn pick_unit_where(
+    camera: &Gd<Camera3D>,
+    screen_point: Vector2,
+    accept: impl Fn(u64) -> bool,
+) -> Option<u64> {
     let started = Instant::now();
     let ray = Ray {
         origin: camera.project_ray_origin(screen_point),
@@ -75,6 +85,7 @@ pub(crate) fn pick_unit(camera: &Gd<Camera3D>, screen_point: Vector2) -> Option<
     let count = candidates.len() as u32;
     let picked = candidates
         .into_iter()
+        .filter(|(id, _)| accept(*id))
         .filter_map(|(id, visual)| Some((id, nearest_triangle(&visual, &ray)?)))
         .filter(|&(_, distance)| distance < world_distance)
         .min_by(|a, b| a.1.total_cmp(&b.1))

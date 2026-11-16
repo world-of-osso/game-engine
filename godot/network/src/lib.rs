@@ -294,6 +294,17 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalRecipeList>()
             .receive::<protocol::SurvivalStationsNearby>()
             .receive::<protocol::SurvivalCraftResult>()
+            // Survival bases: build list, claims and structures in view, builds and repairs,
+            // refusals, the base panel and its storage.
+            .receive::<protocol::SurvivalBuildList>()
+            .receive::<protocol::SurvivalClaims>()
+            .receive::<protocol::SurvivalStructures>()
+            .receive::<protocol::SurvivalBuildProgress>()
+            .receive::<protocol::SurvivalBuildResult>()
+            .receive::<protocol::SurvivalStructureRefused>()
+            .receive::<protocol::SurvivalStructureOpened>()
+            .receive::<protocol::SurvivalStorageContents>()
+            .receive::<protocol::SurvivalStorageClosed>()
             // Survival farming and fishing: plots, field work, the fishing cast and its reel.
             .receive::<protocol::SurvivalFarmPlot>()
             .receive::<protocol::SurvivalFieldWorkProgress>()

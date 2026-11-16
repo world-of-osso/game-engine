@@ -46,4 +46,4 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 
 ## Out of scope
 
-- Building, base storage and the mobile base's workbench — WP10.
+- Building, base storage and the mobile base's workbench — WP10 ([survival bases](survival-bases-client.md)); base campfires and workbenches open crafting through the same station entries.

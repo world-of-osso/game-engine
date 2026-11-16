@@ -1,0 +1,52 @@
+# Survival bases on the client
+
+A survivor (game-server `docs/specs/survival-mode.md` sections 12 "Bases", 17 "Mobile base" and 19 "Interaction UI") claims a base, builds structures in the world, stores items in chests and grants other survivors access. The server owns claims, structures, builds, storage and access (`survival_wp10_messages.rs`); the client shows them in a build mode modelled on Retail's House Editor Basic Decor mode, a base panel and the player cast bar. Standard characters see no change.
+
+## What it must do
+
+- [x] A survivor that received `SurvivalBuildList` sees the owner bar of Retail `HousingControlsFrame` at the top centre (`controls-frame` behind the 68×68 `decor-controls-decoratemode-*` button, Blizzard_HousingControls.xml); clicking it enters and leaves build mode. Others see nothing.
+- [x] Build mode opens the build drawer: the `HouseEditorStorageFrame` chest art with one `HousingCatalogEntry`-style tile per structure (`house-chest-list-item-default`, active while placed), the structure's icon and name, and a status line naming the survivor's base or asking for a Claim Stake. A tile whose skills are missing is disabled; one whose materials or tools are not in the bags is dimmed. The tooltip lists materials as `have/need` (short ones in `RED_FONT_COLOR`), tools, skills, build time and health.
+- [x] Picking a tile places that structure: its model (the build list's `GameObjectDisplayInfo` ID, loaded like a placed game object) follows the visible ground under the pointer, turned by the mouse wheel or the housing Rotate Left/Right bindings in 15° steps, tinted green where it may stand and red where it may not. Validity is `survival_placement_error` over the claims and structures the server sent and the client's own ground (water and slope), so the preview refuses what the server refuses.
+- [x] The instructions follow `HouseEditorBasicDecorModeTemplate.Instructions` (HouseEditorInstructionTemplate rows, RIGHT -30): `Select Structure` while nothing is placed; `Place Structure` (left click), `Rotate Left`, `Rotate Right` (bound keys, else `Mouse Wheel Up/Down`) and `Cancel` (`Escape`) while placing, and the red reason under them while the preview is invalid.
+- [x] A left click on the world places a valid preview (`SurvivalPlaceStructure`) and ends placing; an invalid one stays and shows its reason in the UIErrorsFrame. A right click or Escape drops the placement; Escape then closes the base panel, then leaves build mode, before it stops a running action or closes windows. A left click on a structure in build mode while nothing is placed opens its panel.
+- [x] A build or repair runs on the player cast bar (`SurvivalBuildProgress`): `Building <structure>` / `Repairing <structure>` with the structure's drawer icon; completed finishes the bar, interrupted interrupts it. Escape stops it (`SurvivalCancelBuild`).
+- [x] Refusals (`SurvivalBuildResult` errors other than `Interrupted`, `SurvivalStructureRefused`) show their text in the UIErrorsFrame.
+- [x] Using a structure the server opens (`SurvivalStructureOpened`, `SurvivalStorageContents`) shows the base panel: a `ButtonFrameTemplate` window with the structure's icon as portrait, its health (with Quick Brace's share), owner, lock state, collected rain, whether the survivor respawns there and, for a Claim Stake, the claim radius, decay and granted survivors. Repair is enabled while damaged and usable, Take Down for the structure's or claim's owner, Lock/Unlock for the owner of a door, chest or wagon. The owner of a Claim Stake or wagon types a name and grants access, and removes a granted survivor. A survivor who knows Barricade sees it on a door it may use that no barricade boards yet; one who knows Quick Brace sees it on any structure it may use but debris. Both send `SurvivalAbility` with the structure's object as the target: Retail targets only units (the client's targeting filters picks to units), so the panel is where a structure becomes an ability's target.
+- [x] An open storage shows its slots as item buttons (`UI-Backpack-EmptySlot` when empty) with the stored weight and capacity; clicking a stack takes it (`SurvivalStorageWithdraw`), right-clicking a bag item stores it (`SurvivalStorageDeposit`). Closing the panel closes the storage (`SurvivalStorageClosed`); the server closing it closes the panel.
+- [x] Entering the world drops the previous character's bases state.
+
+## How it works
+
+- `game_engine_ui_model::survival_bases::SurvivalBasesState` (`Account::survival_bases`) keeps the build list, claims, structures, build mode, the running build as a `CastState`, refusals, the open panel and storage; it runs the placement check, builds the drawer and panel views and the requests.
+- `GameClient::update_survival_bases` (`rust/src/survival_bases.rs`) syncs the build canvas and the panel canvas when their views change, moves the preview node (`GameObjects::preview_visual`) and re-tints it only when its validity changes, and dispatches frame actions. `update_survival_build_input` runs before the camera so the wheel turns the preview instead of zooming.
+- World clicks reach `survival_build_pointer` in `unhandled_input` after ground spells; Escape reaches `cancel_survival_build` after ground targeting.
+- Both canvases are laid out in UIParent units (`UiParent::for_viewport`); the panel registers the portrait `metal_frame` style like the quest windows (`show_quest_window`).
+- The drawer stands 150 UIParent units from the top, below the damage and threat meters (chosen: Retail hides the HUD in the house editor, survival build mode keeps it); the base panel stands at the left like other UIPanel windows.
+
+## Implementation inventory
+
+- `godot/ui-model/src/survival_bases.rs` — state, placement, views, requests, tooltip and panel lines.
+- `godot/ui-survival/src/bases_component.rs` — build controls, drawer, instructions and base panel screens.
+- `godot/rust/src/survival_bases.rs` — host: canvases, preview, input, actions, deposits.
+- `godot/rust/src/ui/survival_bases.rs` — `RegistryUi::show_survival_build`, `show_survival_base_panel`.
+- `godot/rust/src/game_objects.rs` — `preview_visual`: a display's model without collision, pick area or emitters.
+- `godot/rust/src/account.rs` — `survival_bases`, message routing, `send_survival_base`.
+- `godot/rust/src/spells/casting.rs` — builds on the player cast bar and Escape's stop.
+- `godot/rust/src/bags.rs` — right-click deposits; `godot/rust/src/input.rs` `take_scroll`.
+- `godot/network/src/lib.rs` — bridge subscriptions.
+
+## Tests asserting this spec
+
+- `godot/ui-model/src/survival_bases_tests.rs` — build list, claims and structures following the server; placement against the shared check (claim, exclusion, reach, water, slope, overlap); picking, rotating, placing and cancelling; selecting in build mode; builds and repairs on the cast bar and the refusals; storage take, deposit and both closes; tooltips, panel lines, drawer and panel views with what each survivor may do.
+- `godot/ui-survival/tests/bases.rs` — build controls, drawer tiles, instructions while placing and the invalid reason; the base panel's lines, actions, grants and storage in both skins.
+- `godot/rust/src/account_game_modes_tests.rs` `survival_bases_messages_reach_the_bases_state` — every bases message reaches the state.
+- Live proof: `data/diagnostics/survival-wp10-2026-11-15/` (shots and 3× crops) — Builder survivor claims a base, places a chest over the stake (refused, red), a chest and a campfire (green), builds on the cast bar, stores items and opens the Claim Stake panel.
+
+## Known gaps (current cycle)
+
+- [ ] The protocol revision is shared-protocol `survival/wp10`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] Moving the wagon follows the vehicles package (WP12); the client has no wagon driving yet.
+
+## Out of scope
+
+- Farm plot actions (tilling, planting, watering) — WP11 field work.

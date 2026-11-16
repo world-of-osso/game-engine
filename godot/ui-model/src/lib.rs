@@ -92,6 +92,7 @@ pub mod spell_overrides;
 pub mod spell_targeting;
 pub mod summon;
 pub mod survival_ability_cast;
+pub mod survival_bases;
 pub mod survival_combat;
 pub mod survival_fields;
 pub mod survival_horde;

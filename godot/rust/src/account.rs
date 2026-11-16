@@ -204,6 +204,9 @@ pub struct Account {
     pub survival_combat: game_engine_ui_model::survival_combat::SurvivalCombatState,
     /// The survivor's searches and crafts, recipes and nearby stations (`SurvivalChannel`).
     pub survival_scavenging: game_engine_ui_model::survival_scavenging::SurvivalScavengingState,
+    /// The survivor's build list, claims and structures in view, build mode, builds and
+    /// repairs, base panel and storage (`SurvivalChannel`).
+    pub survival_bases: game_engine_ui_model::survival_bases::SurvivalBasesState,
     /// The survivor's field work, nearby farm plots and fishing (`SurvivalChannel`).
     pub survival_fields: game_engine_ui_model::survival_fields::SurvivalFieldsState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
@@ -505,6 +508,7 @@ impl Account {
             survival_items: Default::default(),
             survival_combat: Default::default(),
             survival_scavenging: Default::default(),
+            survival_bases: Default::default(),
             survival_fields: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
@@ -1665,6 +1669,17 @@ impl Account {
             .map_err(SessionError)
     }
 
+    /// A survival bases request (`survival_wp10_messages`): placing, repairing and taking
+    /// down structures, stopping a build, locks, grants and storage.
+    pub fn send_survival_base<M: game_engine_network::WireMessage>(
+        &self,
+        message: M,
+    ) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(message)
+            .map_err(SessionError)
+    }
+
     /// Stop the survivor's search or craft (`SpellStopCasting`).
     pub fn send_survival_cancel_action(&self) -> Result<(), SessionError> {
         self.bridge()?
@@ -2385,6 +2400,7 @@ impl Account {
             || message.is::<shared::protocol::SurvivalRecipeList>()
             || message.is::<shared::protocol::SurvivalStationsNearby>()
             || message.is::<shared::protocol::SurvivalCraftResult>()
+            || is_survival_bases_message(message)
             || message.is::<shared::protocol::SurvivalFarmPlot>()
             || message.is::<shared::protocol::SurvivalFieldWorkProgress>()
             || message.is::<shared::protocol::SurvivalFieldWorkFailed>()
@@ -2562,6 +2578,10 @@ impl Account {
                 .receive_craft_result(decode(message)?);
             return Ok(());
         }
+        let message = match self.receive_survival_bases(message)? {
+            Ok(()) => return Ok(()),
+            Err(message) => message,
+        };
         if message.is::<shared::protocol::SurvivalFarmPlot>() {
             self.survival_fields.receive_plot(decode(message)?);
             return Ok(());
@@ -3045,6 +3065,7 @@ impl Account {
             self.survival_items.clear_load();
             self.survival_combat.clear();
             self.survival_scavenging = Default::default();
+            self.survival_bases = Default::default();
             self.survival_fields = Default::default();
             return Ok(self.session.receive_enter_world(decode(message)?));
         }
@@ -4013,6 +4034,54 @@ fn receive_loot_message(message: ProtocolMessage) -> Result<LootMessage, String>
         return Ok(LootMessage::Closed(decode(message)?));
     }
     Ok(LootMessage::Failed(decode(message)?))
+}
+
+/// The survival bases messages (`survival_wp10_messages`) the server sends.
+fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
+    use shared::protocol as p;
+    message.is::<p::SurvivalBuildList>()
+        || message.is::<p::SurvivalClaims>()
+        || message.is::<p::SurvivalStructures>()
+        || message.is::<p::SurvivalBuildProgress>()
+        || message.is::<p::SurvivalBuildResult>()
+        || message.is::<p::SurvivalStructureRefused>()
+        || message.is::<p::SurvivalStructureOpened>()
+        || message.is::<p::SurvivalStorageContents>()
+        || message.is::<p::SurvivalStorageClosed>()
+}
+
+impl Account {
+    /// A survival bases message into `survival_bases`; any other message comes back.
+    fn receive_survival_bases(
+        &mut self,
+        message: ProtocolMessage,
+    ) -> Result<Result<(), ProtocolMessage>, String> {
+        use shared::protocol as p;
+        let bases = &mut self.survival_bases;
+        if message.is::<p::SurvivalBuildList>() {
+            bases.receive_build_list(decode(message)?);
+        } else if message.is::<p::SurvivalClaims>() {
+            bases.receive_claims(decode(message)?);
+        } else if message.is::<p::SurvivalStructures>() {
+            bases.receive_structures(decode(message)?);
+        } else if message.is::<p::SurvivalBuildProgress>() {
+            bases.receive_progress(decode(message)?);
+        } else if message.is::<p::SurvivalBuildResult>() {
+            bases.receive_result(decode(message)?);
+        } else if message.is::<p::SurvivalStructureRefused>() {
+            bases.receive_refused(decode(message)?);
+        } else if message.is::<p::SurvivalStructureOpened>() {
+            bases.receive_opened(decode(message)?);
+        } else if message.is::<p::SurvivalStorageContents>() {
+            bases.receive_storage(decode(message)?);
+        } else if message.is::<p::SurvivalStorageClosed>() {
+            let closed: p::SurvivalStorageClosed = decode(message)?;
+            bases.receive_storage_closed(closed.object);
+        } else {
+            return Ok(Err(message));
+        }
+        Ok(Ok(()))
+    }
 }
 
 pub(crate) fn decode<M: game_engine_network::WireMessage>(
