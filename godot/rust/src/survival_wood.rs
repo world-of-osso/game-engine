@@ -61,6 +61,13 @@ const SAPLING: f32 = 0.15;
 const WOOD_EFFECT_SECS: f32 = 6.0;
 /// Felled parts are drawn to this distance (yards).
 const DRAW_DISTANCE: f32 = 300.0;
+/// The landing effect sits 60% of the tree height along its fall.
+const FALL_LANDING_EFFECT_FRACTION: f32 = 0.6;
+/// Check for obstacles at two heights above the hinge, over most of the trunk length.
+const FALL_OBSTACLE_RAY_HEIGHTS: [f32; 2] = [1.5, 4.0];
+const FALL_OBSTACLE_RAY_LENGTH_FRACTION: f32 = 0.85;
+/// Missing terrain samples are treated as a 50-yard drop.
+const NO_GROUND_DROP_YARDS: f32 = -50.0;
 
 /// The ground and obstacles a fall is fitted to.
 pub(crate) struct FallSite<'a> {
@@ -691,7 +698,13 @@ fn build_felled(
 ) -> Result<Felled, String> {
     let batches = batch_surfaces(node);
     let surfaces: Vec<Surface> = batches.iter().map(|(_, surface)| surface.clone()).collect();
-    let scale = rest.basis.get_scale().x.max(1e-3);
+    let scale = rest.basis.get_scale().x;
+    if !scale.is_finite() || scale <= 0.0 {
+        return Err(format!(
+            "tree {} has invalid scale {scale}",
+            node.get_name()
+        ));
+    }
     let (axis, cut_y) = tree_felling::trunk_cut(&surfaces, CUT_HEIGHT / scale)
         .ok_or("the doodad has no batch meshes")?;
     let splits: Vec<_> = surfaces
@@ -810,7 +823,7 @@ fn build_felled(
         .iter()
         .map(|point| point.y - hinge.y)
         .fold(0.0_f32, f32::max);
-    let land = hinge + direction * height * 0.6;
+    let land = hinge + direction * height * FALL_LANDING_EFFECT_FRACTION;
     let landing = Vector3::new(
         land.x,
         (site.height)(land.x, land.z).unwrap_or(hinge.y),
@@ -942,7 +955,7 @@ fn fit_fall(
     let profile: Vec<f32> = (0..samples)
         .map(|index| {
             let at = hinge + direction * (index as f32 * PROFILE_SPACING);
-            (site.height)(at.x, at.z).map_or(-50.0, |height| height - hinge.y)
+            (site.height)(at.x, at.z).map_or(NO_GROUND_DROP_YARDS, |height| height - hinge.y)
         })
         .collect();
     let side = Vector3::UP.cross(direction);
@@ -966,9 +979,10 @@ fn fit_fall(
         }
     }
     let blocked = site.space.as_ref().is_some_and(|space| {
-        [1.5_f32, 4.0].into_iter().any(|lift| {
+        FALL_OBSTACLE_RAY_HEIGHTS.into_iter().any(|lift| {
             let from = hinge + Vector3::UP * lift;
-            ray_blocked(space, from, from + direction * length * 0.85, source_body)
+            let ray_length = length * FALL_OBSTACLE_RAY_LENGTH_FRACTION;
+            ray_blocked(space, from, from + direction * ray_length, source_body)
         })
     });
     let turned = (yaw - preferred).abs();
