@@ -1,9 +1,9 @@
-//! Felling a placed tree (game-server `docs/specs/survival-mode.md` "Wood gathering"; client
-//! `docs/specs/survival-wood-client.md`): the geometry and motion a felled map tree is drawn
+//! Felling a placed tree (game-server `docs/specs/survival-mode.md`, section 22): the
+//! geometry and motion a felled map tree is drawn
 //! with. Engine-free so it is tested without Godot.
 //!
-//! Retail never fells a placed tree by script; its felled trees are authored M2 animations
-//! (`creature/tree/ashenvaletreefalling01.m2`). Here the doodad's own meshes are cut at chop
+//! This client builds the fall from the doodad's own meshes instead of a separate authored
+//! animation: the meshes are cut at chop
 //! height ([`split_at_height`]): the part below stays as the stump from the moment the tree
 //! falls, the part above hinges on the cut's far edge and falls ([`FellMotion`]) onto the
 //! terrain, landing at the first angle its own vertices touch the ground
