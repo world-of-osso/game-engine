@@ -50,6 +50,16 @@ const FOREVER_HOTKEY_ANCHOR: (f32, f32) = (4.0, 4.0);
 const FOREVER_HOTKEY_COLOR: &str = "0.82,0.82,0.82,1.0";
 /// `CooldownFrameTemplate` countdown numbers.
 const COOLDOWN_TEXT_COLOR: &str = "1.0,1.0,1.0,1.0";
+/// `Count` (`ActionButtonTemplate.xml:92-96`): `NumberFontNormal` (ARIALN 14 outline,
+/// `HIGHLIGHT_FONT_COLOR` white, Fonts.xml:874-877, FontStyles.xml:389-391) at BOTTOMRIGHT
+/// -5,5, `justifyH="RIGHT"`. FlareUI `countFont` (Core.lua:225): Arial Narrow 14 OUTLINE at
+/// BOTTOMRIGHT -4,4 with a black 1,-1 shadow (Modules/ActionBars.lua:279-284), colour unset.
+const COUNT_ANCHOR: (f32, f32) = (5.0, 5.0);
+const FOREVER_COUNT_ANCHOR: (f32, f32) = (4.0, 4.0);
+const COUNT_FONT_SIZE: f32 = 14.0;
+const COUNT_COLOR: &str = "1.0,1.0,1.0,1.0";
+/// `CheckedTexture` (`ActionButtonTemplate.xml:164-169`): the mouseover atlas at 46×45.
+const CHECKED: &str = "UI-HUD-ActionBar-IconFrame-Mouseover";
 
 /// Every chrome sheet the Modern bar draws (`uiactionbar`), for hosts that copy art out
 /// of local CASC.
@@ -103,6 +113,28 @@ fn bar_style(skin: ActiveSkin) -> BarStyle {
     }
 }
 
+/// `ActionBarActionButtonMixin:UpdateUsable` (ActionButton.lua:679-692): the icon's vertex
+/// colour.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Usability {
+    #[default]
+    Usable,
+    /// `notEnoughMana`: 0.5, 0.5, 1.0.
+    NotEnoughPower,
+    /// Not usable: 0.4, 0.4, 0.4.
+    Unusable,
+}
+
+impl Usability {
+    pub fn vertex_color(self) -> &'static str {
+        match self {
+            Self::Usable => "1.0,1.0,1.0,1.0",
+            Self::NotEnoughPower => "0.5,0.5,1.0,1.0",
+            Self::Unusable => "0.4,0.4,0.4,1.0",
+        }
+    }
+}
+
 /// One button's contents.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ActionButtonView {
@@ -120,6 +152,13 @@ pub struct ActionButtonView {
     pub hovered: bool,
     /// The button's binding; its `HotKey` shows it abbreviated per skin, nothing when unbound.
     pub hotkey: Option<InputBinding>,
+    /// `Count` (`UpdateCount`): the uses left of an action that consumes something, e.g.
+    /// the ammunition a shot fires; empty for none.
+    pub count: String,
+    /// `UpdateUsable`: the icon's colour.
+    pub usability: Usability,
+    /// `UpdateState`: a current or toggled-on action shows its `CheckedTexture`.
+    pub checked: bool,
 }
 
 /// The action bars this client draws.
@@ -375,7 +414,7 @@ fn layered_art(
     }
 }
 
-fn icon(name: String, fdid: u32, size: f32) -> Element {
+fn icon(name: String, fdid: u32, size: f32, usability: Usability) -> Element {
     // Retail ActionButton.lua:620-628 draws an icon only when the action has a texture.
     if fdid == 0 {
         return Vec::new();
@@ -386,6 +425,7 @@ fn icon(name: String, fdid: u32, size: f32) -> Element {
             width: size,
             height: size,
             texture_fdid: {fdid},
+            vertex_color: {usability.vertex_color()},
             draw_layer: SLOT_LAYER,
             pos_type: "absolute",
             pos_x: 0.0,
@@ -484,6 +524,52 @@ pub(crate) fn hotkey(
     }
 }
 
+/// Button `name`'s `Count` showing `text` at the skin's anchor.
+fn count(name: &str, text: &str, skin: ActiveSkin, scale: f32) -> Element {
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let name = DynName(format!("{name}Count"));
+    let (width, height) = (BUTTON_SIZE * scale, (COUNT_FONT_SIZE + 2.0) * scale);
+    let font_size = COUNT_FONT_SIZE * scale;
+    match skin {
+        ActiveSkin::Modern => rsx! {
+            fontstring {
+                name,
+                width,
+                height,
+                text,
+                font: GameFont::ArialNarrow,
+                font_size,
+                font_color: COUNT_COLOR,
+                outline: "OUTLINE",
+                justify_h: "RIGHT",
+                pos_type: "absolute",
+                right: {COUNT_ANCHOR.0 * scale},
+                bottom: {COUNT_ANCHOR.1 * scale},
+            }
+        },
+        ActiveSkin::Forever => rsx! {
+            fontstring {
+                name,
+                width,
+                height,
+                text,
+                font: GameFont::ArialNarrow,
+                font_size,
+                font_color: COUNT_COLOR,
+                outline: "OUTLINE",
+                shadow_color: "0.0,0.0,0.0,1.0",
+                shadow_offset: "1,-1",
+                justify_h: "RIGHT",
+                pos_type: "absolute",
+                right: {FOREVER_COUNT_ANCHOR.0 * scale},
+                bottom: {FOREVER_COUNT_ANCHOR.1 * scale},
+            }
+        },
+    }
+}
+
 /// Button `index` of `bar` at `(x, y)` inside it, drawn at `scale`.
 fn button(
     (bar, index): (ActionBar, usize),
@@ -505,7 +591,7 @@ fn button(
             SLOT_LAYER,
         ),
         layered_art(format!("{name}SlotArt"), SLOT_ART, cell, false, SLOT_LAYER),
-        icon(format!("{name}Icon"), view.icon_fdid, size),
+        icon(format!("{name}Icon"), view.icon_fdid, size, view.usability),
         cooldown(&name, view, scale),
         art(
             format!("{name}NormalTexture"),
@@ -525,12 +611,19 @@ fn button(
             frame_art,
             !view.hovered,
         ),
+        art(
+            format!("{name}CheckedTexture"),
+            CHECKED,
+            frame_art,
+            !view.checked,
+        ),
         crate::assisted_highlight::highlight(
             format!("{name}AssistedHighlight"),
             size,
             !view.assisted_highlight,
         ),
         hotkey(&name, view.hotkey, style.skin, scale, HOTKEY_ANCHOR),
+        count(&name, &view.count, style.skin, scale),
     ]
     .into_iter()
     .flatten()

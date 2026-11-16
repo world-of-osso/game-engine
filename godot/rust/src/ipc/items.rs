@@ -44,6 +44,7 @@ impl crate::GameClient {
             Request::InventoryWhereis { item_id } => {
                 Ok(format_inventory_whereis(&self.stored_items(), item_id))
             }
+            Request::InventoryUse { item_id } => self.use_bag_item(item_id),
             Request::GuildVaultStatus => Ok(format_storage_list(
                 "guild_vault",
                 &self.guild_vault_items(),
@@ -57,6 +58,21 @@ impl crate::GameClient {
             Ok(text) => Response::Text(text),
             Err(error) => Response::Error(error),
         })
+    }
+
+    /// The bag slot's use (`C_Container.UseContainerItem`) of the first stack of
+    /// `item_id`.
+    fn use_bag_item(&self, item_id: u32) -> Result<String, String> {
+        let inventory = &self.merchant.session.inventory;
+        let location = inventory
+            .find_in_bags(item_id)
+            .ok_or_else(|| format!("no item {item_id} in the bags"))?;
+        let name = inventory
+            .item_at(location)
+            .map_or_else(String::new, |item| item.name.clone());
+        self.send_bag_use_request(location)
+            .map_err(|error| error.to_string())?;
+        Ok(format!("use {name} (item {item_id}) at {location:?}"))
     }
 
     /// Occupied bag slots in bag order with the item's required level, and the

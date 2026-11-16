@@ -19,11 +19,15 @@ impl Account {
         output: &mut Vec<AccountEvent>,
     ) -> Result<(), String> {
         if message.is::<SurvivalSkills>() {
-            self.session.receive_survival_skills(decode(message)?);
+            let skills: SurvivalSkills = decode(message)?;
+            self.survival_combat.receive_skills(&skills);
+            self.session.receive_survival_skills(skills);
             output.push(AccountEvent::SurvivalSkillsChanged);
             return Ok(());
         }
-        output.push(AccountEvent::SurvivalAbility(decode(message)?));
+        let result: SurvivalAbilityResult = decode(message)?;
+        self.survival_combat.receive_ability_result(&result);
+        output.push(AccountEvent::SurvivalAbility(result));
         Ok(())
     }
 
@@ -95,5 +99,17 @@ mod tests {
             events.as_slice(),
             [AccountEvent::SurvivalAbility(result)] if *result == refused
         ));
+
+        // A started aim is the survivor's cast for the player cast bar.
+        let started = SurvivalAbilityResult {
+            ability: SurvivalAbilityId::AimedShot,
+            outcome: SurvivalAbilityOutcome::Started { cast_ms: 1_500 },
+        };
+        dispatch(&mut account, ProtocolMessage::for_tests(started));
+        let cast = account.survival_combat.cast().expect("an aim");
+        assert_eq!(
+            (cast.spell_name.as_str(), cast.duration),
+            ("Aimed Shot", 1.5)
+        );
     }
 }

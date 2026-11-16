@@ -764,8 +764,8 @@ fn survivor_and_standard_with_the_same_choices_round_trip_identically() {
 /// indices into a class-dependent list.
 #[test]
 fn survival_creation_customizes_for_the_carrier_class() {
-    use game_engine_ui_model::char_create_data::{RACES, survival_carrier_class};
-    for race in RACES.iter().map(|race| race.id) {
+    use game_engine_ui_model::char_create_data::survival_carrier_class;
+    for race in shared::protocol::SURVIVAL_RACES {
         let mut creation = state_with_race(race, 0, WARRIOR);
         super::begin_survival(&mut creation, db());
         let carrier = survival_carrier_class(race).expect("every playable race has a carrier");
@@ -785,7 +785,8 @@ fn survival_creation_customizes_for_the_carrier_class() {
             "race {race}: no class pick"
         );
     }
-    // Skyborne's standard default is Mage; its survivor is a Warrior.
+    // Skyborne's standard default is Mage; survivors cannot be Skyborne, so survival
+    // creation starts on a Human Warrior.
     let mut skyborne = state_with_race(95, 0, WARRIOR);
     super::apply_race_change_with_seed(&mut skyborne, 95, db(), 1);
     assert_eq!(
@@ -793,5 +794,48 @@ fn survival_creation_customizes_for_the_carrier_class() {
         "standard Skyborne starts on Mage"
     );
     super::begin_survival(&mut skyborne, db());
-    assert_eq!(skyborne.selected_class, WARRIOR);
+    assert_eq!(
+        (skyborne.selected_race, skyborne.selected_class),
+        (HUMAN, WARRIOR)
+    );
+}
+
+/// User decision 2026-11-15: survivors are Human, Blood Elf, Void Elf, Kul Tiran or
+/// Haranir. Survival creation starts on Human from any other race and ignores a pick of
+/// one; standard creation keeps every race.
+#[test]
+fn survival_creation_keeps_to_the_survivor_races() {
+    let names = Err("no names");
+    let orc = 2;
+    let mut creation = state_with_race(orc, 0, WARRIOR);
+    super::begin_survival(&mut creation, db());
+    assert_eq!(creation.selected_race, HUMAN, "an Orc gives way to Human");
+    reduce(
+        &mut creation,
+        CharCreateAction::SelectRace(orc),
+        db(),
+        names,
+        "",
+        1,
+    );
+    assert_eq!(creation.selected_race, HUMAN, "an Orc pick is ignored");
+    reduce(
+        &mut creation,
+        CharCreateAction::SelectRace(91),
+        db(),
+        names,
+        "",
+        1,
+    );
+    assert_eq!(creation.selected_race, 91, "the Horde Haranir");
+    let mut standard = state(HUMAN, 0, WARRIOR);
+    reduce(
+        &mut standard,
+        CharCreateAction::SelectRace(orc),
+        db(),
+        names,
+        "",
+        1,
+    );
+    assert_eq!(standard.selected_race, orc);
 }

@@ -343,6 +343,10 @@ impl crate::GameClient {
             })
             .min_by(|a, b| a.2.total_cmp(&b.2));
         let (id, info, _) = object.ok_or_else(|| format!("no game object with entry {entry}"))?;
+        // A survival workbench or campfire opens the crafting window, as a right-click does.
+        if self.use_survival_station(id) {
+            return Ok(format!("use {} (entry {entry})", info.name));
+        }
         self.account
             .send_use_game_object(id)
             .map_err(|error| error.to_string())?;

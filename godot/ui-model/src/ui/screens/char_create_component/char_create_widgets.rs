@@ -1,9 +1,7 @@
 use ui_toolkit::rsx;
 use ui_toolkit::widget_def::Element;
 
-use crate::char_create_data::{
-    FULL_ICON, Faction, RACE_ICON_ATLAS, RACES, RaceInfo, race_atlas_crop,
-};
+use crate::char_create_data::{FULL_ICON, Faction, RACE_ICON_ATLAS, RaceInfo, race_atlas_crop};
 use crate::icon_mask::IconMask;
 use crate::ui::screens::default_button_atlas::{
     DISABLED as BUTTON_ATLAS_DISABLED, HIGHLIGHT as BUTTON_ATLAS_HIGHLIGHT,
@@ -133,8 +131,7 @@ fn calculate_race_button_position(
 }
 
 fn build_faction_race_buttons(faction: Faction, state: &CharCreateUiState) -> Element {
-    let races: Vec<_> = RACES
-        .iter()
+    let races: Vec<_> = crate::char_create_data::offered_races(state.survival.is_some())
         .filter(|race| race.faction == faction)
         .collect();
     let base_count = races.iter().filter(|race| race.id < 27).count();

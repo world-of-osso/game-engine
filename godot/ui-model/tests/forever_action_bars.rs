@@ -1326,3 +1326,81 @@ fn sidebarbinds_spell_and_item_drops_target_the_retail_slot() {
             .is_none()
     );
 }
+
+/// Retail `ActionButtonTemplate.xml`: `Count` (NumberFontNormal at BOTTOMRIGHT -5,5; FlareUI
+/// `countFont` Arial Narrow 14 OUTLINE at -4,4 with a 1,-1 shadow) shows the uses left of an
+/// action that consumes something, e.g. a survivor's shot's ammunition; `CheckedTexture`
+/// (the mouseover atlas at 46×45) shows on a toggled-on action; `UpdateUsable` tints the
+/// icon 0.4 grey when unusable and 0.5,0.5,1.0 when power is short.
+#[test]
+fn action_buttons_show_their_count_checked_state_and_usability() {
+    use game_engine_ui_model::main_action_bar_component::Usability;
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        let mut state = bar_state();
+        state.buttons[0] = ActionButtonView {
+            icon_fdid: 135_130,
+            count: "20".into(),
+            usability: Usability::Unusable,
+            ..Default::default()
+        };
+        state.buttons[1] = ActionButtonView {
+            icon_fdid: 132_307,
+            checked: true,
+            usability: Usability::NotEnoughPower,
+            ..Default::default()
+        };
+        let registry = build(skin, state, main_action_bar_screen);
+        let Some(WidgetData::FontString(count)) =
+            frame(&registry, "ActionButton1Count").widget_data.as_ref()
+        else {
+            panic!("ActionButton1Count is not a FontString");
+        };
+        let scale = match skin {
+            ActiveSkin::Modern => 1.0,
+            ActiveSkin::Forever => game_engine_ui_model::hud_layout::FOREVER_ACTION_BUTTON_SCALE,
+        };
+        assert_eq!(count.text, "20");
+        assert_eq!(count.font, GameFont::ArialNarrow);
+        assert!((count.font_size - 14.0 * scale).abs() < 1e-3, "{skin:?}");
+        assert_eq!(count.color, [1.0, 1.0, 1.0, 1.0]);
+        let count_frame = frame(&registry, "ActionButton1Count");
+        let anchor = match skin {
+            ActiveSkin::Modern => 5.0,
+            ActiveSkin::Forever => 4.0,
+        };
+        assert_eq!(
+            count_frame.position.right,
+            Val::Px(anchor * scale),
+            "{skin:?}"
+        );
+        assert_eq!(
+            count_frame.position.bottom,
+            Val::Px(anchor * scale),
+            "{skin:?}"
+        );
+        assert_eq!(
+            count.shadow_color.is_some(),
+            skin == ActiveSkin::Forever,
+            "FlareUI's shadow"
+        );
+        assert!(
+            paint_order(&registry, "ActionButton1", "ActionButton1Icon")
+                < paint_order(&registry, "ActionButton1", "ActionButton1Count")
+        );
+        // No count, no Count region.
+        assert!(registry.get_by_name("ActionButton2Count").is_none());
+        assert!(frame(&registry, "ActionButton1CheckedTexture").hidden);
+        assert!(!frame(&registry, "ActionButton2CheckedTexture").hidden);
+        assert_eq!(
+            drawn(&registry, "ActionButton2CheckedTexture", skin),
+            drawn(&registry, "ActionButton2HighlightTexture", skin),
+            "{skin:?}: the mouseover atlas"
+        );
+        let tint = |name: &str| match frame(&registry, name).widget_data.as_ref() {
+            Some(WidgetData::Texture(texture)) => texture.vertex_color,
+            other => panic!("{name}: {other:?}"),
+        };
+        assert_eq!(tint("ActionButton1Icon"), [0.4, 0.4, 0.4, 1.0]);
+        assert_eq!(tint("ActionButton2Icon"), [0.5, 0.5, 1.0, 1.0]);
+    }
+}

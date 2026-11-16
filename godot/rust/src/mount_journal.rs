@@ -107,7 +107,7 @@ impl GameClient {
             self.bags.cursor.spell_drag = Some(SpellDrag {
                 owner,
                 origin,
-                spell_id: RANDOM_FAVORITE_MOUNT_SPELL_ID,
+                action: crate::bag_cursor::DragAction::Spell(RANDOM_FAVORITE_MOUNT_SPELL_ID),
                 icon_fdid,
             });
         } else {
