@@ -590,11 +590,11 @@ mod db2_header_tests {
         );
         for (member_id, name, [left, right, top, bottom]) in members {
             assert!(
-                left < right && right <= image.width,
+                *left < *right && *right <= image.width,
                 "atlas {atlas_id} member {member_id} {name}: x={left}..{right}"
             );
             assert!(
-                top < bottom && bottom <= image.height,
+                *top < *bottom && *bottom <= image.height,
                 "atlas {atlas_id} member {member_id} {name}: y={top}..{bottom}"
             );
         }
