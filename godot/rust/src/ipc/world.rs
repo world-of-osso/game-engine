@@ -14,7 +14,7 @@ use game_engine_ui_model::{
     loot_data::{NpcRightClick, loot_chat_text, npc_right_click},
 };
 use shared::{
-    components::{Health, Npc, Player},
+    components::{Health, Npc, Player, Position},
     protocol::{EmoteIntent, GAMEOBJECT_TYPE_MAILBOX, GameObjectInfo},
 };
 
@@ -337,7 +337,15 @@ impl crate::GameClient {
                 if info.entry != entry {
                     return None;
                 }
-                let position = self.game_objects.position(unit.server_id)?;
+                // Felling trees have no GameObjects node; their Unit carries the position.
+                let position = match self.game_objects.position(unit.server_id) {
+                    Some(position) => position,
+                    None if self.survival_wood.is_tree(unit.server_id) => {
+                        let position = unit.get::<Position>()?;
+                        godot::prelude::Vector3::new(position.x, position.y, position.z)
+                    }
+                    None => return None,
+                };
                 let distance = (position.x - player.x).powi(2) + (position.z - player.z).powi(2);
                 Some((unit.server_id, info.clone(), distance))
             })
