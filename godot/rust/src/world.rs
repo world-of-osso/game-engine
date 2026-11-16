@@ -557,7 +557,7 @@ fn request_unit_visual(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldMo
     unit.appearance = appearance;
     unit.loading = unit.appearance.as_ref().map(|appearance| {
         let sheath = unit_sheath(snapshot);
-        let request = models.request(appearance, sheath);
+        let request = models.request_world(appearance, sheath);
         log_visual_request(appearance, snapshot.server_id, request, existing_appearance);
         (request, sheath)
     });

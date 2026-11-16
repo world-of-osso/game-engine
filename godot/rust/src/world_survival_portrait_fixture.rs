@@ -93,6 +93,11 @@ impl SurvivalNpcPortraitFixture {
     }
 
     #[func]
+    fn portrait_ready(&self) -> bool {
+        self.portrait.model_ready()
+    }
+
+    #[func]
     fn portrait_state(&self) -> VarDictionary {
         self.portrait.snapshot()
     }

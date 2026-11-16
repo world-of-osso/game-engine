@@ -51,8 +51,7 @@ func wait_for_portrait() -> void:
 	while Time.get_ticks_msec() < deadline:
 		check_error(fixture.tick())
 		await process_frame
-		var state: Dictionary = fixture.portrait_state()
-		if state.get("model_shown", false) and state.get("mask_loaded", false) and not state.get("pending", true):
+		if fixture.portrait_ready():
 			for _frame in range(4):
 				await process_frame
 				await RenderingServer.frame_post_draw

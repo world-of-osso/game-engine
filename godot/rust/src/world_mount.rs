@@ -216,7 +216,7 @@ pub(super) fn sync_mount(unit: &mut UnitNode, mounted: Option<&Mounted>, models:
     unit.mount = wanted.map(|display_id| UnitMount {
         mount_id: mounted.map_or(0, |state| state.mount_id),
         display_id,
-        request: Some(models.request(
+        request: Some(models.request_world(
             &UnitAppearance::Creature {
                 display_id,
                 items: Default::default(),

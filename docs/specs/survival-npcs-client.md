@@ -9,7 +9,8 @@ Dialogs and missions
 - [x] Clicking a mission asks for its page; `SurvivalMissionDetail` shows the QuestFrame detail (offer), progress or reward page, its story ending with the trust it earns, its required items as objectives and its reward items with no money. Accept, Continue and Complete send the mission request; Decline and Goodbye close the frame without a request.
 - [x] Active missions (`SurvivalMissionLog`) are the quest log under a `Missions` header and are all tracked in the objective tracker with their objective counts; abandoning one from the log (`ABANDON_QUEST` popup) sends `SurvivalMissionAbandon`.
 - [x] Mission events print Retail's lines: `Quest accepted: %s`, `%s completed.`, `%s (Complete)` in chat; refusals (`Your quest log is full.`, `You are already on that quest.`, `You don't have the required items with you.  Check storage.`) in the UIErrorsFrame. A turned-in mission closes its reward page.
-- [x] Recruit, Give supplies, Collect and Dismiss print what happened (`Transient joins your base.`) or the refusal in the UIErrorsFrame.
+- [x] Recruit, Give supplies, Collect and Dismiss print what happened (`Transient joins your base.`) or the refusal in the UIErrorsFrame. Recruitment retains the NPC's textured QuestFrame portrait when its world model is already cached.
+- [x] NPC and rescue notifications require a real survivor name. Rescue alerts require a named location. Missing data is logged as an error and produces no substitute player-facing line.
 - [x] A rescue alert names the bot and the place in the UIErrorsFrame info line and chat (`Transient is under attack near Goldshire!`); its end says whether the bot was rescued.
 
 Barter
