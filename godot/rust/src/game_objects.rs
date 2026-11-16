@@ -546,17 +546,23 @@ impl GameObjects {
             .objects
             .get(&id)
             .is_none_or(|old| old.display_id != info.display_id);
+        let mut fire_sound_error = None;
         if changed {
             self.remove(id);
             let mut node = Node3D::new_alloc();
             node.set_name(&format!("Mailbox_{id}"));
             let fire_sound = if info.entry == SURVIVAL_FIRE_ENTRY {
-                let stream = self.load_or_cache_fire_sound_stream()?;
-                Some(attach_survival_fire_sound(
-                    &mut node,
-                    &stream,
-                    self.fire_sound_gain.unwrap_or(0.0),
-                ))
+                match self.load_or_cache_fire_sound_stream() {
+                    Ok(stream) => Some(attach_survival_fire_sound(
+                        &mut node,
+                        &stream,
+                        self.fire_sound_gain.unwrap_or(0.0),
+                    )),
+                    Err(error) => {
+                        fire_sound_error = Some(error);
+                        None
+                    }
+                }
             } else {
                 None
             };
@@ -658,6 +664,9 @@ impl GameObjects {
                         .insert(id, crate::transport_motion::TransportView::new(state)?);
                 }
             }
+        }
+        if let Some(error) = fire_sound_error {
+            return Err(error);
         }
         Ok(())
     }
