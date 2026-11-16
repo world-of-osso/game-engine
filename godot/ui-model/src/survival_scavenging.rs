@@ -30,21 +30,18 @@ pub const SURVIVAL_CRAFTING: &str = "Survival Crafting";
 const NORMAL_CODE: &str = "|cffffd100";
 const RED_CODE: &str = "|cffff2020";
 
-/// The station a recipe needs, as the recipe list groups it and the schematic names it.
+/// The station a recipe needs, as the recipe list groups it and the schematic names it
+/// (the protocol's names: "By Hand", "Campfire", "Forge", ...).
 pub fn station_name(station: SurvivalCraftStation) -> &'static str {
-    match station {
-        SurvivalCraftStation::Hand => "By Hand",
-        SurvivalCraftStation::Campfire => "Campfire",
-        SurvivalCraftStation::Workbench => "Workbench",
-    }
+    station.name()
 }
 
+/// By hand first, then the stations in the protocol's order.
 fn station_order(station: SurvivalCraftStation) -> i32 {
-    match station {
-        SurvivalCraftStation::Hand => 0,
-        SurvivalCraftStation::Campfire => 1,
-        SurvivalCraftStation::Workbench => 2,
-    }
+    SurvivalCraftStation::STATIONS
+        .iter()
+        .position(|each| *each == station)
+        .map_or(0, |index| index as i32 + 1)
 }
 
 /// What the server told this survivor about its actions, recipes and stations.
@@ -239,15 +236,12 @@ impl SurvivalScavengingState {
         let Some(recipe) = self.recipe(recipe) else {
             return Vec::new();
         };
-        let station = match recipe.station {
-            SurvivalCraftStation::Hand => None,
-            SurvivalCraftStation::Campfire => {
-                Some(("Campfire".to_string(), self.stations.campfire))
-            }
-            SurvivalCraftStation::Workbench => {
-                Some(("Workbench".to_string(), self.stations.workbench))
-            }
-        };
+        let station = (recipe.station != SurvivalCraftStation::Hand).then(|| {
+            (
+                station_name(recipe.station).to_string(),
+                self.stations.serves(recipe.station),
+            )
+        });
         station
             .into_iter()
             .chain(

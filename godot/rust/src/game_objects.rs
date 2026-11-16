@@ -203,12 +203,15 @@ pub(crate) fn is_seaforium_bomb(info: &GameObjectInfo) -> bool {
     info.go_type == 6 && matches!(info.entry, 195235 | 195331)
 }
 
-/// A survival workbench or campfire: using it opens the survivor's crafting window.
+/// A survival crafting station (workbench, campfire, forge, anvil, stove, tanning rack,
+/// loom, alchemy table, smokehouse): using it opens the survivor's crafting window.
 pub(crate) fn is_survival_station(info: &GameObjectInfo) -> bool {
     info.go_type == GAMEOBJECT_TYPE_SPELL_FOCUS
         && matches!(
             info.entry,
-            shared::protocol::SURVIVAL_WORKBENCH_ENTRY | shared::protocol::SURVIVAL_CAMPFIRE_ENTRY
+            shared::protocol::SURVIVAL_WORKBENCH_ENTRY
+                | shared::protocol::SURVIVAL_CAMPFIRE_ENTRY
+                | shared::protocol::SURVIVAL_STATION_ENTRY
         )
 }
 
