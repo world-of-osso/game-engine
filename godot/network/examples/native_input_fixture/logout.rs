@@ -180,7 +180,7 @@ fn send_death_state(app: &mut App, state: DeathStateSnapshot) {
     );
 }
 
-fn send_story_progress(app: &mut App, copy: u32, current: u32) {
+fn send_story_progress(app: &mut App, copy: u32, current: u64) {
     send::<_, InstanceChannel>(
         app,
         ScenarioProgress {
