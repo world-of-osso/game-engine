@@ -268,6 +268,10 @@ pub struct SpellbookFrameState {
     pub specializations: Vec<SpecializationChoice>,
     pub can_activate_spec: bool,
     pub talents: Option<game_engine_ui_model::talents::TalentView>,
+    /// The player cannot use the specialization UI (`CanPlayerUseTalentSpecUI` false: a
+    /// survivor's background is its class), so the Specialization tab is not shown
+    /// (`PlayerSpellsFrameMixin:IsTabAvailable`, Blizzard_PlayerSpellsFrame.lua:189-201).
+    pub spec_tab_hidden: bool,
 }
 
 impl SpellbookFrameState {

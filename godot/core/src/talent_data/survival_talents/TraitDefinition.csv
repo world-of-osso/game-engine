@@ -1,0 +1,197 @@
+OverrideName_lang,OverrideSubtext_lang,OverrideDescription_lang,ID,SpellID,OverrideIcon,OverridesSpellID,VisibleSpellID
+Long Strides,,You move 2% faster per rank.,901001,0,136103,0,0
+Second Wind,,Stamina regenerates 6% faster per rank.,901002,0,132344,0,0
+Iron Stomach,,Hunger rises 5% slower per rank.,901003,0,133970,0,0
+Water Discipline,,Thirst rises 8% slower.,901004,0,132794,0,0
+Conditioning,,Maximum stamina increased by 4% per rank.,901005,0,135987,0,0
+Pack Mule,,You carry 2 kg more per rank.,901006,0,133639,0,0
+Night Owl,,Fatigue rises 10% slower while you are awake.,901007,0,136090,0,0
+Light Tread,,Your footsteps and actions make 4% less noise per rank.,901008,0,132320,0,0
+Thick Skin,,"While you are cold, you feel 1.5 °C warmer.",901009,0,135843,0,0
+Hardy Constitution,,Spoiled food and unboiled water are 25% less likely to make you ill.,901010,0,136066,0,0
+Steady Hands,,"Searching, crafting, building and treating take 4% less time per rank.",901011,0,132347,0,0
+Efficient Movement,,Actions cost 6% less stamina.,901012,0,136078,0,0
+Field Hygiene,,Wounds are 12% less likely to become infected per rank.,901013,0,133685,0,0
+Quick Learner,,Your skills gain 5% more experience per rank.,901014,0,133741,0,0
+Brisk Pace,,You move 3% faster.,901015,0,132307,0,0
+Tough as Nails,,Hits are 15% less likely to make you bleed per rank.,901016,0,132341,0,0
+Scrounger,,Searching a container takes 8% less time.,901017,0,133628,0,0
+Runner's Lungs,,Sprint is 5% faster.,901018,0,132120,0,0
+Dodge Reflexes,,Dodge costs 30% less stamina.,901019,0,132294,0,0
+Ration Discipline,,Thirst rises 5% slower per rank.,901020,0,132820,0,0
+Low Profile,,Zombies see you from 5% closer per rank.,901021,0,132089,0,0
+Iron Lungs,,Maximum stamina increased by 8%.,901022,0,135919,0,0
+Bite Guard,,Zombie bites are 20% less likely.,901023,0,133730,0,0
+Scent Masking,,Zombies smell you from 30% closer.,901024,0,132288,0,0
+Endurance,,Stamina regenerates 10% faster.,901025,0,136107,0,0
+Pack Rat,,You carry 3 kg more per rank.,901026,0,133655,0,0
+Long Haul,,Fatigue rises 8% slower per rank while you are awake.,901027,0,132535,0,0
+Unbreakable,,Actions cost 10% less stamina.,901028,0,135871,0,0
+Field Dressing,,Bandages heal 8% more per rank.,902101,0,133682,0,0
+Practiced Hands,,Treatments take 6% less time per rank.,902102,0,135953,0,0
+Clinical Eye,,Triage reaches 6 yd farther per rank.,902103,0,135934,0,0
+Clean Technique,,Wounds are 20% less likely to become infected.,902104,0,136067,0,0
+Medical Training,,First Aid gains 10% more experience per rank.,902105,0,135907,0,0
+Steady Pulse,,Bandage channels 10% faster per rank.,902106,0,136041,0,0
+Reach Out,,You treat a group member from 2 yd farther.,902107,0,135928,0,0
+Pharmacist,,First Aid recipes take 10% less time per rank.,902108,0,136240,0,0
+Clinic Scavenger,,Medical containers give 1 more loot roll.,902109,0,134803,0,0
+Herbal Lore,,Spoiled food and unboiled water are 30% less likely to make you ill.,902110,0,134187,0,0
+Calm Under Fire,,Triage takes 15% less time per rank.,902111,0,135966,0,0
+Pressure Points,,Hits are 20% less likely to make you bleed.,902112,0,132350,0,0
+Combat Medic,,"Searching, crafting, building and treating take 3% less time per rank.",902113,0,135915,0,0
+Healing Touch,,Bandages heal 6% more per rank.,902114,0,136081,0,0
+Triage Protocol,,Triage reaches 8 yd farther.,902115,0,134441,0,0
+Surgeon,,Treatments take 8% less time per rank.,902116,0,134376,0,0
+Antiseptic,,Wounds are 25% less likely to become infected.,902117,0,134799,0,0
+Field Pharmacy,,Hospital containers give 1 more loot roll.,902118,0,132761,0,0
+Quick Stitch,,Bandage channels 20% faster.,902119,0,1119937,0,0
+Bedside Calm,,Your footsteps and actions make 5% less noise per rank.,902120,0,136175,0,0
+Field Medicine,,First Aid gains 10% more experience per rank.,902121,0,135987,0,0
+Emergency Care,,You treat a group member from 3 yd farther.,902122,0,132301,0,0
+Miracle Worker,,Bandages heal 20% more.,902123,0,135928,0,0
+Rapid Response,,You move 5% faster.,902124,0,132307,0,0
+Immunology,,Spoiled food and unboiled water are 30% less likely to make you ill.,902125,0,136066,0,0
+Trauma Surgeon,,Treatments take 8% less time per rank.,902126,0,135953,0,0
+Plague Doctor,,Zombie bites are 10% less likely per rank.,902127,0,237273,0,0
+Angel of Mercy,,Bandages heal 25% more.,902128,0,135871,0,0
+Tinkerer,,Mechanics recipes take 8% less time per rank.,902201,0,136243,0,0
+Grease Monkey,,Mechanics gains 10% more experience per rank.,902202,0,134520,0,0
+Toolbelt,,You carry 2 kg more per rank.,902203,0,133639,0,0
+Salvager,,Workshop containers give 1 more loot roll.,902204,0,134063,0,0
+Field Engineer,,Field Repair's cooldown is 10% shorter per rank.,902205,0,132281,0,0
+Quick Fix,,Field Repair takes 10% less time per rank.,902206,0,133057,0,0
+Scrap Hunter,,Warehouse containers give 1 more loot roll.,902207,0,132761,0,0
+Steady Wrench,,"Searching, crafting, building and treating take 4% less time per rank.",902208,0,132347,0,0
+Machinist,,Mechanics recipes take 15% less time.,902209,0,133859,0,0
+Junk Sense,,Store containers give 1 more loot roll.,902210,0,133628,0,0
+Mechanical Aptitude,,Mechanics gains 8% more experience per rank.,902211,0,132995,0,0
+Quiet Tools,,Your footsteps and actions make 10% less noise.,902212,0,132320,0,0
+Heavy Lifter,,You carry 2 kg more per rank.,902213,0,133655,0,0
+Rigging,,Actions cost 4% less stamina per rank.,902214,0,1119937,0,0
+Night Shift,,Fatigue rises 10% slower while you are awake.,902215,0,134249,0,0
+Engine Whisperer,,Your mounts tire 6% slower per rank.,902216,0,132261,0,0
+Gearhead,,Field Repair's cooldown is 20% shorter.,902217,0,134063,0,0
+Workshop Rat,,Workshop containers give 1 more loot roll.,902218,0,135436,0,0
+Assembly Line,,"Searching, crafting, building and treating take 8% less time.",902219,0,134376,0,0
+Gunsmith,,Your weapons deal 3% more damage per rank.,902220,0,135610,0,0
+Mechanics Mastery,,Mechanics gains 8% more experience per rank.,902221,0,136243,0,0
+Torque,,Maximum stamina increased by 6%.,902222,0,135987,0,0
+Jury Rig,,Field Repair takes 25% less time.,902223,0,133056,0,0
+Pack Engineer,,You carry 4 kg more.,902224,0,133639,0,0
+Scrapper,,Mechanics recipes take 10% less time.,902225,0,134708,0,0
+Master Mechanic,,Mechanics recipes take 8% less time per rank.,902226,0,133859,0,0
+Mechanic's Grit,,Stamina regenerates 5% faster per rank.,902227,0,132344,0,0
+Chief Engineer,,Mechanics gains 20% more experience.,902228,0,132995,0,0
+Silent Step,,Your footsteps make 8% less noise per rank.,902301,0,132320,0,0
+Keen Eye,,Your weapon hit chance increased by 1.5% per rank.,902302,0,132212,0,0
+Tracker,,Track's cooldown is 15% shorter per rank.,902303,0,132328,0,0
+Woodcraft,,Zombies smell you from 20% closer.,902304,0,134200,0,0
+Archery Practice,,Archery gains 10% more experience per rank.,902305,0,135495,0,0
+Patient Aim,,Aimed Shot aims 10% faster per rank.,902306,0,132157,0,0
+Poacher,,Farm containers give 1 more loot roll.,902307,0,134366,0,0
+Hunter's Stride,,You move 2% faster per rank.,902308,0,136095,0,0
+Camouflage,,Zombies see you from 15% closer.,902309,0,461113,0,0
+Downwind,,Zombies smell you from 30% closer.,902310,0,136023,0,0
+Sharp Arrows,,Your weapons deal 4% more damage per rank.,902311,0,132381,0,0
+Stalker,,Sneaking gains 15% more experience.,902312,0,132089,0,0
+Light Pack,,Actions cost 4% less stamina per rank.,902313,0,133628,0,0
+Steady Breath,,Aimed Shot costs 15% less stamina per rank.,902314,0,132222,0,0
+Survivalist,,Hunger rises 8% slower.,902315,0,133950,0,0
+Predator,,Your weapons deal 4% more damage per rank.,902316,0,134298,0,0
+Fieldcraft,,"While you are cold, you feel 1.5 °C warmer.",902317,0,135805,0,0
+Ghost,,Your footsteps and actions make 15% less noise.,902318,0,135994,0,0
+Quick Draw,,Aimed Shot aims 20% faster.,902319,0,132157,0,0
+Endurance Runner,,Stamina regenerates 5% faster per rank.,902320,0,132120,0,0
+Hide,,Zombies see you from 6% closer per rank.,902321,0,132288,0,0
+Fisher's Patience,,Your reel tension window is 10% wider.,902322,0,132932,0,0
+Deadeye,,Your weapon hit chance increased by 3%.,902323,0,132222,0,0
+Lone Wolf,,Your skills gain 8% more experience.,902324,0,136095,0,0
+Hunter's Instinct,,Track's cooldown is 20% shorter.,902325,0,132328,0,0
+Apex Predator,,Your weapons deal 5% more damage per rank.,902326,0,132212,0,0
+Shadow,,Your footsteps make 8% less noise per rank.,902327,0,132320,0,0
+Master Hunter,,Your weapons deal 10% more damage.,902328,0,135495,0,0
+Carpenter,,Carpentry recipes take 8% less time per rank.,902401,0,133057,0,0
+Strong Back,,You carry 2 kg more per rank.,902402,0,133655,0,0
+Framing,,Carpentry gains 10% more experience per rank.,902403,0,132395,0,0
+Hammer Rhythm,,Barricade takes 15% less time.,902404,0,133056,0,0
+Bracing,,Quick Brace's cooldown is 10% shorter per rank.,902405,0,132362,0,0
+Hard Labor,,Actions cost 4% less stamina per rank.,902406,0,132344,0,0
+Lumberjack,,Warehouse containers give 1 more loot roll.,902407,0,132761,0,0
+Measure Twice,,"Searching, crafting, building and treating take 4% less time per rank.",902408,0,134376,0,0
+Fortify,,Quick Brace takes 25% less time.,902409,0,132341,0,0
+Barricader,,Barricade takes 25% less time.,902410,0,134952,0,0
+Builder's Lore,,Carpentry gains 8% more experience per rank.,902411,0,133741,0,0
+Hardy Builder,,"While you are cold, you feel 1.5 °C warmer.",902412,0,135805,0,0
+Pack Hauler,,You carry 2 kg more per rank.,902413,0,133639,0,0
+Calloused Hands,,Hits are 10% less likely to make you bleed per rank.,902414,0,132269,0,0
+Hearty Appetite,,Hunger rises 10% slower.,902415,0,133971,0,0
+Joiner,,Carpentry recipes take 8% less time per rank.,902416,0,135436,0,0
+Shoring,,Quick Brace's cooldown is 20% shorter.,902417,0,132357,0,0
+Stonemason,,Stamina regenerates 10% faster.,902418,0,134708,0,0
+Quiet Hammer,,Your footsteps and actions make 15% less noise.,902419,0,132320,0,0
+Endurance Worker,,Fatigue rises 6% slower per rank while you are awake.,902420,0,136090,0,0
+Site Foreman,,Your skills gain 4% more experience per rank.,902421,0,132333,0,0
+Heavy Lifting,,Maximum stamina increased by 8%.,902422,0,135987,0,0
+Production Line,,Carpentry recipes take 15% less time.,902423,0,136243,0,0
+House Clearer,,Residential containers give 1 more loot roll.,902424,0,133628,0,0
+Steady Footing,,You move 3% faster.,902425,0,132535,0,0
+Architect,,Carpentry recipes take 6% less time per rank.,902426,0,134441,0,0
+Iron Grip,,Weapon swings and shots cost 5% less stamina per rank.,902427,0,132363,0,0
+Master Builder,,"Searching, crafting, building and treating take 10% less time.",902428,0,133057,0,0
+Green Thumb,,Your crops yield 6% more per rank.,902501,0,134187,0,0
+Home Cook,,Your cooked food restores 6% more per rank.,902502,0,134005,0,0
+Farmhand,,Farming gains 10% more experience per rank.,902503,0,136246,0,0
+Forager,,Forage takes 15% less time.,902504,0,133939,0,0
+Kitchen Craft,,Cooking recipes take 10% less time per rank.,902505,0,133989,0,0
+Hardy Stock,,Hunger rises 5% slower per rank.,902506,0,133970,0,0
+Barn Rat,,Farm containers give 1 more loot roll.,902507,0,132761,0,0
+Early Riser,,Fatigue rises 6% slower per rank while you are awake.,902508,0,136090,0,0
+Preserver,,Spoiled food and unboiled water are 30% less likely to make you ill.,902509,0,134015,0,0
+Angler,,Your reel tension window is 12% wider.,902510,0,136245,0,0
+Plough,,Actions cost 4% less stamina per rank.,902511,0,132344,0,0
+Well Water,,Thirst rises 10% slower.,902512,0,132794,0,0
+Harvester,,Your crops yield 6% more per rank.,902513,0,134200,0,0
+Seasoned Chef,,Cooking gains 10% more experience per rank.,902514,0,133971,0,0
+Country Walk,,You move 3% faster.,902515,0,132535,0,0
+Pantry,,You carry 2 kg more per rank.,902516,0,133639,0,0
+Patient Angler,,Fishing gains 15% more experience.,902517,0,132932,0,0
+Field Rations,,Hunger rises 10% slower.,902518,0,133950,0,0
+Horse Sense,,Your mounts tire 15% slower.,902519,0,134227,0,0
+Sun-Hardened,,"While you are cold, you feel 1 °C warmer per rank.",902520,0,135818,0,0
+Cook's Instinct,,Your cooked food restores 6% more per rank.,902521,0,133989,0,0
+Farmer's Grit,,Stamina regenerates 10% faster.,902522,0,136078,0,0
+Bumper Crop,,Your crops yield 15% more.,902523,0,136081,0,0
+Quick Forage,,Forage takes 30% less time.,902524,0,133939,0,0
+Root Cellar,,Store containers give 1 more loot roll.,902525,0,133628,0,0
+Breadbasket,,Your crops yield 5% more per rank.,902526,0,133970,0,0
+Iron Gut,,Spoiled food and unboiled water are 15% less likely to make you ill per rank.,902527,0,136067,0,0
+Provider,,Your skills gain 10% more experience.,902528,0,134015,0,0
+Drill,,Your weapons deal 3% more damage per rank.,902601,0,132355,0,0
+Marksmanship,,Your weapon hit chance increased by 1.5% per rank.,902602,0,132222,0,0
+Forced March,,Maximum stamina increased by 4% per rank.,902603,0,132535,0,0
+Steady Aim Drill,,Steady Aim aims 15% faster.,902604,0,132212,0,0
+Weapons Training,,Firearms gains 10% more experience per rank.,902605,0,135610,0,0
+Shove Drill,,Shove's cooldown is 15% shorter per rank.,902606,0,132357,0,0
+Armory Access,,Armory containers give 1 more loot roll.,902607,0,132761,0,0
+Combat Stamina,,Weapon swings and shots cost 5% less stamina per rank.,902608,0,132344,0,0
+Sharpshooter,,Aimed Shot aims 20% faster.,902609,0,132157,0,0
+Brawler,,Shove costs 30% less stamina.,902610,0,132337,0,0
+Veteran,,Hits are 10% less likely to make you bleed per rank.,902611,0,132341,0,0
+March Discipline,,You move 3% faster.,902612,0,136103,0,0
+Hold the Line,,Zombie bites are 8% less likely per rank.,902613,0,132362,0,0
+Heavy Hitter,,Your weapons deal 3% more damage per rank.,902614,0,132338,0,0
+Ammo Discipline,,Military containers give 1 more loot roll.,902615,0,132383,0,0
+Battle Hardened,,Stamina regenerates 5% faster per rank.,902616,0,135919,0,0
+Quick Feet,,Dodge's cooldown is 20% shorter.,902617,0,132294,0,0
+Gunner,,Firearms gains 15% more experience.,902618,0,135610,0,0
+Bruiser,,Blunt gains 15% more experience.,902619,0,133056,0,0
+Steel Nerves,,Your weapon hit chance increased by 1% per rank.,902620,0,132347,0,0
+Iron Discipline,,Actions cost 4% less stamina per rank.,902621,0,132333,0,0
+Sentry,,Fatigue rises 10% slower while you are awake.,902622,0,134249,0,0
+Executioner,,Your weapons deal 8% more damage.,902623,0,132350,0,0
+Bulwark,,Zombie bites are 20% less likely.,902624,0,134952,0,0
+Rearguard,,Zombies see you from 10% closer.,902625,0,132089,0,0
+Commando,,Weapon swings and shots cost 5% less stamina per rank.,902626,0,132147,0,0
+Field Commander,,Your skills gain 4% more experience per rank.,902627,0,135274,0,0
+Last Line,,Your weapons deal 10% more damage.,902628,0,132363,0,0

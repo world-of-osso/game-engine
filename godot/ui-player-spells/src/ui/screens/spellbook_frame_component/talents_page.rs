@@ -46,11 +46,13 @@ pub(super) fn talents(state: &SpellbookFrameState, scale: f32) -> Element {
 fn page_contents(view: &TalentView, scale: f32) -> Element {
     let graph = &view.graph;
     let slug = |name: &str| name.to_lowercase().replace(' ', "");
-    let atlas = format!(
-        "talents-background-{}-{}",
-        slug(&graph.class.name),
-        slug(&graph.spec.name)
-    );
+    let atlas = graph.background_atlas.clone().unwrap_or_else(|| {
+        format!(
+            "talents-background-{}-{}",
+            slug(&graph.class.name),
+            slug(&graph.spec.name)
+        )
+    });
     let mut children = retail_atlas(
         "TalentSpecBackground",
         &atlas,
@@ -73,7 +75,7 @@ fn page_contents(view: &TalentView, scale: f32) -> Element {
         [BOOK_W - 401.0, 45.0],
         scale,
     ));
-    let pan = class_pan_offset(&graph.class.name);
+    let pan = class_pan_offset(layout_class(graph));
     children.extend(render_tree(
         &graph.class,
         view,
@@ -116,6 +118,10 @@ fn heading(name: &str, font_object: &str, text: &str, center: [f32; 2], scale: f
 struct TreeLayout {
     centers: BTreeMap<u32, [f32; 2]>,
     node_scale: f32,
+}
+/// The class whose pan offset centres the page's trees.
+fn layout_class(graph: &game_engine_core::talent_data::TalentPage) -> &str {
+    graph.layout_class.as_deref().unwrap_or(&graph.class.name)
 }
 fn class_pan_offset(class: &str) -> [f32; 2] {
     // ClassTalentUtil.lua ClassVisuals and ClassTalentsFrame.lua UpdateClassVisuals:
@@ -801,7 +807,7 @@ fn choice_flyout(view: &TalentView, scale: f32) -> Element {
 fn choice_node_center(view: &TalentView, node: &TalentNode) -> ([f32; 2], f32) {
     for tree in [&view.graph.class, &view.graph.spec] {
         if tree.nodes.iter().any(|candidate| candidate.id == node.id) {
-            let pan = class_pan_offset(&view.graph.class.name);
+            let pan = class_pan_offset(layout_class(&view.graph));
             return (main_tree_layout(tree, pan).centers[&node.id], 1.0);
         }
     }

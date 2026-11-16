@@ -11,6 +11,8 @@ pub mod rule_data;
 mod rule_loader;
 #[path = "talent_data/rules.rs"]
 pub mod rules;
+#[path = "talent_data/survival.rs"]
+pub mod survival;
 pub use rule_loader::load_trait_rules;
 
 const VISIBLE: u32 = 1;
@@ -25,6 +27,10 @@ pub struct TalentEntry {
     pub id: u32,
     pub spell_id: u32,
     pub override_icon: u32,
+    /// `TraitDefinition.OverrideName_lang` / `OverrideDescription_lang`: the text of a
+    /// definition without a spell (Retail `TalentUtil.GetTalentName`).
+    pub override_name: String,
+    pub override_description: String,
     pub max_ranks: u32,
     pub entry_type: u32,
     pub subtree_id: u32,
@@ -63,6 +69,11 @@ pub struct TalentPage {
     pub hero_selection: Option<TalentNode>,
     /// Provenance only: allocations are never applied to this read-only projection.
     pub starter_loadout_id: Option<u32>,
+    /// The page background atlas when it is not `talents-background-<class>-<spec>`.
+    pub background_atlas: Option<String>,
+    /// The class whose `ClassVisuals` pan offset centres the trees, when it is not
+    /// the class tree's own name.
+    pub layout_class: Option<String>,
 }
 
 struct Row {
@@ -87,42 +98,58 @@ impl Row {
             .map_err(|err| format!("{}: {field}: {err}", self.source))
     }
 }
+/// The DB2 tables a talent page and its rules read.
+const TABLE_NAMES: [&str; 27] = [
+    "ChrClasses",
+    "ChrSpecialization",
+    "SkillLine",
+    "SpecSetMember",
+    "SkillLineXTraitTree",
+    "TraitTree",
+    "TraitNode",
+    "TraitNodeEntry",
+    "TraitDefinition",
+    "TraitEdge",
+    "TraitNodeGroup",
+    "TraitNodeGroupXTraitNode",
+    "TraitNodeGroupXTraitCond",
+    "TraitNodeGroupXTraitCost",
+    "TraitNodeXTraitNodeEntry",
+    "TraitNodeXTraitCond",
+    "TraitNodeEntryXTraitCond",
+    "TraitCond",
+    "TraitCost",
+    "TraitCurrency",
+    "TraitCurrencySource",
+    "TraitTreeXTraitCurrency",
+    "TraitNodeXTraitCost",
+    "TraitNodeEntryXTraitCost",
+    "TraitSubTree",
+    "TraitTreeLoadout",
+    "TraitTreeLoadoutEntry",
+];
 struct Tables(HashMap<&'static str, BTreeMap<u32, Row>>);
 impl Tables {
     fn load(dir: &Path) -> Result<Self, String> {
-        let names = [
-            "ChrClasses",
-            "ChrSpecialization",
-            "SkillLine",
-            "SpecSetMember",
-            "SkillLineXTraitTree",
-            "TraitTree",
-            "TraitNode",
-            "TraitNodeEntry",
-            "TraitDefinition",
-            "TraitEdge",
-            "TraitNodeGroup",
-            "TraitNodeGroupXTraitNode",
-            "TraitNodeGroupXTraitCond",
-            "TraitNodeGroupXTraitCost",
-            "TraitNodeXTraitNodeEntry",
-            "TraitNodeXTraitCond",
-            "TraitNodeEntryXTraitCond",
-            "TraitCond",
-            "TraitCost",
-            "TraitCurrency",
-            "TraitCurrencySource",
-            "TraitTreeXTraitCurrency",
-            "TraitNodeXTraitCost",
-            "TraitNodeEntryXTraitCost",
-            "TraitSubTree",
-            "TraitTreeLoadout",
-            "TraitTreeLoadoutEntry",
-        ];
-        let tables = names
+        let tables = TABLE_NAMES
             .into_iter()
             .map(|name| Ok((name, read_rows(&dir.join(format!("{name}.csv")))?)))
             .collect::<Result<_, String>>()?;
+        Ok(Self(tables))
+    }
+    /// Tables from embedded CSV `texts` (DB2 name, contents); every other table empty.
+    fn embedded(texts: &[(&'static str, &'static str)]) -> Result<Self, String> {
+        let mut tables: HashMap<&'static str, BTreeMap<u32, Row>> = TABLE_NAMES
+            .into_iter()
+            .map(|name| (name, BTreeMap::new()))
+            .collect();
+        for &(name, text) in texts {
+            let path = Path::new(name);
+            let rows = rows_of(CsvTable::parse(path, text)?, path)?;
+            if tables.insert(name, rows).is_none() {
+                return Err(format!("{name}: not a talent table"));
+            }
+        }
         Ok(Self(tables))
     }
     fn rows(&self, name: &str) -> impl Iterator<Item = &Row> {
@@ -145,7 +172,9 @@ impl Tables {
     }
 }
 fn read_rows(path: &Path) -> Result<BTreeMap<u32, Row>, String> {
-    let table = CsvTable::read(path)?;
+    rows_of(CsvTable::read(path)?, path)
+}
+fn rows_of(table: CsvTable, path: &Path) -> Result<BTreeMap<u32, Row>, String> {
     // CsvTable keeps RFC4180 quoting, including localized embedded newlines.
     let names = table.headers();
     let mut rows = BTreeMap::new();
@@ -289,19 +318,23 @@ impl<'a> Projection<'a> {
             return Ok(None);
         }
         let definition = row.number("TraitDefinitionID")?;
-        let (spell_id, override_icon) = if definition == 0 {
-            (0, 0)
+        let (spell_id, override_icon, override_name, override_description) = if definition == 0 {
+            (0, 0, String::new(), String::new())
         } else {
             let definition = self.tables.row("TraitDefinition", definition)?;
             (
                 definition.number("SpellID")?,
                 definition.number("OverrideIcon")?,
+                definition.text("OverrideName_lang")?.to_string(),
+                definition.text("OverrideDescription_lang")?.to_string(),
             )
         };
         Ok(Some(TalentEntry {
             id,
             spell_id,
             override_icon,
+            override_name,
+            override_description,
             max_ranks: row.number("MaxRanks")?,
             entry_type: row.number("NodeEntryType")?,
             subtree_id: row.number("TraitSubTreeID")?,
