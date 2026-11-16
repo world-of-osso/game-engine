@@ -113,7 +113,12 @@ fn race_button(race: &RaceInfo, label: &str, selected: bool, position: [f32; 2])
             {icon(&frame_name, race.icon_fdid, race.icon_crop, 79.0, false)}
             {ring(&frame_name, ring_atlas, [139.0, 140.0])}
             {selection_ring(&frame_name, 118.0, selected)}
-            {tile_label(&frame_name, label, [112.0, 40.0], 12.0, 72.0, COLOR_GOLD, !selected)}
+            // Retail's RaceName is a child Frame holding the OVERLAY FontString
+            // (Blizzard_CharacterCreate.xml:90-104), a level above the next race's icon.
+            r#frame { name: DynName(format!("{frame_name}RaceName")), width: 79.0, height: 79.0,
+                pos_type: "absolute", left: 0.0, top: 0.0,
+                {tile_label(&frame_name, label, [112.0, 40.0], 12.0, 72.0, COLOR_GOLD, !selected)}
+            }
         }
     }
 }
