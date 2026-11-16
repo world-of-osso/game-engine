@@ -1,7 +1,5 @@
 extends "res://tests/frame_benchmark.gd"
 
-const CharacterSelectReveal = preload("res://tests/character_select_reveal.gd")
-
 func enter_world(character: String) -> bool:
 	var deadline := Time.get_ticks_msec() + 60000
 	var ui: Node
