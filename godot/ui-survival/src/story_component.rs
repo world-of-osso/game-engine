@@ -1,4 +1,4 @@
-//! Survival story's native frames (game-server `docs/specs/survival-mode.md` section 22):
+//! Survival story's native frames (game-server `docs/specs/survival-mode.md` section 23):
 //! the Retail ContributionCollectionFrame (`Blizzard_Contribution.xml`), PlayerChoiceFrame
 //! (`Blizzard_PlayerChoice.xml`) and StaticPopup (`Blizzard_StaticPopup_Game/GameDialog.xml`)
 //! shapes. Their story and prestige lines come from the approved strings table; buttons use
