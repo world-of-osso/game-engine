@@ -340,6 +340,7 @@ fn survival_scavenging_messages_reach_the_loot_window_cast_bar_and_crafting_stat
     let stations = SurvivalStationsNearby {
         campfire: true,
         workbench: false,
+        ..Default::default()
     };
     let started = SurvivalActionProgress {
         action: SurvivalAction::Craft {

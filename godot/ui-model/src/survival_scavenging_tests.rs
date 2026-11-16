@@ -117,6 +117,7 @@ fn requirements_name_the_station_and_tools_and_colour_the_unmet_ones_red() {
     state.receive_stations(SurvivalStationsNearby {
         campfire: false,
         workbench: true,
+        ..Default::default()
     });
     owned.insert(BLACKSMITH_HAMMER, 1);
     assert!(state.requirements_met(9, &owned));
@@ -214,4 +215,99 @@ fn craft_refusals_become_retail_error_lines_with_the_recipes_names() {
         ]
     );
     assert!(state.take_errors(&owned, name).is_empty());
+}
+
+/// Smelt Copper (game-server `data/recipes.tsv` 10): a Forge recipe (WP16).
+fn smelt_copper() -> SurvivalRecipeInfo {
+    SurvivalRecipeInfo {
+        id: 10,
+        name: "Smelt Copper".into(),
+        station: SurvivalCraftStation::Forge,
+        skill: 9,
+        skill_level: 0,
+        craft_ms: 1_500,
+        output: count(COPPER_BAR, 1),
+        reagents: vec![count(2770, 1)],
+        tools: Vec::new(),
+        known: true,
+    }
+}
+
+#[test]
+fn a_station_recipe_shows_requires_forge_red_until_a_forge_is_in_reach() {
+    let mut state = SurvivalScavengingState::default();
+    let mut list = recipes();
+    list.recipes.push(smelt_copper());
+    state.receive_recipes(list);
+    let owned = BTreeMap::new();
+    let requirements = state.requirements(10, &owned, name);
+    assert_eq!(requirements, vec![("Forge".to_string(), false)]);
+    assert_eq!(
+        required_tools_text(&requirements),
+        "|cffffd100Requires:|r |cffff2020Forge|r"
+    );
+    assert!(!state.requirements_met(10, &owned));
+
+    // An anvil or a workbench in reach does not serve a Forge recipe.
+    state.receive_stations(SurvivalStationsNearby {
+        workbench: true,
+        anvil: true,
+        ..Default::default()
+    });
+    assert!(!state.requirements_met(10, &owned));
+    state.receive_stations(SurvivalStationsNearby {
+        forge: true,
+        ..Default::default()
+    });
+    assert!(state.requirements_met(10, &owned));
+    assert_eq!(
+        required_tools_text(&state.requirements(10, &owned, name)),
+        "|cffffd100Requires:|r Forge"
+    );
+    assert_eq!(
+        state.craft_error_text(
+            10,
+            SurvivalCraftError::NeedsStation(SurvivalCraftStation::Forge),
+            &owned,
+            &name
+        ),
+        "Requires Forge"
+    );
+
+    // The recipe list groups it under its station, after the hand and workbench groups.
+    let groups: Vec<String> = state
+        .book()
+        .groups()
+        .into_iter()
+        .map(|(category, _)| category)
+        .collect();
+    assert_eq!(groups, ["By Hand", "Forge", "Workbench"]);
+}
+
+#[test]
+fn every_station_names_its_group_in_the_protocol_order() {
+    let names: Vec<&str> = SurvivalCraftStation::STATIONS
+        .into_iter()
+        .map(station_name)
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "Campfire",
+            "Workbench",
+            "Forge",
+            "Anvil",
+            "Stove",
+            "Tanning Rack",
+            "Loom",
+            "Alchemy Table",
+            "Smokehouse"
+        ]
+    );
+    let orders: Vec<i32> = SurvivalCraftStation::STATIONS
+        .into_iter()
+        .map(station_order)
+        .collect();
+    assert!(orders.windows(2).all(|pair| pair[0] < pair[1]));
+    assert_eq!(station_order(SurvivalCraftStation::Hand), 0);
 }
