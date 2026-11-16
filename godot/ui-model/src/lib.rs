@@ -512,7 +512,7 @@ pub fn char_select_state_for_mode(
                 .iter()
                 .find(|survivor| survivor.character_id == character.character_id)
                 .map(|survivor| survivor.background);
-            names.survivor_info(character.race, background)
+            names.survivor_info(character.level, character.race, background)
         }
     };
     let status = |character: &CharacterListEntry| match mode {

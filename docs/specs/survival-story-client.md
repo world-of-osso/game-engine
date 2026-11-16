@@ -5,9 +5,9 @@ The client presents the world-shared survival story and prestige decisions from 
 ## What it must do
 
 - [x] Present server story progress in the existing scenario tracker, approved radio lines in TalkingHead, and chapter rewards in the invasion alert toast.
-- [x] Use the Retail ContributionCollectionFrame layout, per-state artwork and state colours; send only an available contribution ID and close the active collector by object identity.
-- [x] Page the offered legacy choices through PlayerChoiceFrame. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
-- [x] Show the survivor's campaign and reset rank in character select and its reset rank in the player tooltip.
+- [ ] Use the Retail ContributionCollectionFrame layout, per-state artwork and state colours. Fit the complete project name within its banner without truncation; send only an available contribution ID and close the active collector by object identity.
+- [ ] Page the offered legacy choices through PlayerChoiceFrame. Show each approved, value-filled effect description on the card body. Use lung/stamina artwork for Steady Breathing and boots/sprint artwork for Road Legs. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
+- [ ] Show `Level N <race> <background>`, campaign and reset rank in character select, and reset rank in the player tooltip.
 - [x] Route story, prestige roster and replicated reset-rank data through the native account and replica codec paths. Standard characters do not receive survival presentation.
 - [ ] A successful prestige reset uses the full host logout path: detach the character world, retain account authentication and remain at character select without auto-entry.
 

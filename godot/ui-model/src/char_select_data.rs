@@ -36,20 +36,18 @@ impl CharSelectNames {
         Ok(format!("Level {level} {race} {class}"))
     }
 
-    /// A survivor has a background and no class; its card shows no level (game-server
-    /// `docs/specs/survival-mode.md` user decisions): "<race> <background>", or the race
-    /// alone until the survival roster gives the background. The race reads its survival
-    /// name ([`survival_race_text`]).
+    /// A survivor's level, survival race name and background, without its carrier class.
     pub fn survivor_info(
         &self,
+        level: u16,
         race: u8,
         background: Option<SurvivalBackground>,
     ) -> Result<String, String> {
         let name = lookup(&self.races, u32::from(race), "race")?;
         let race = survival_race_text(race, name);
         Ok(match background {
-            Some(background) => format!("{race} {}", background.name()),
-            None => race.to_owned(),
+            Some(background) => format!("Level {level} {race} {}", background.name()),
+            None => format!("Level {level} {race}"),
         })
     }
 }

@@ -214,6 +214,32 @@ fn the_collector_uses_retail_contribution_geometry_and_actions() {
 }
 
 #[test]
+fn the_collector_fits_its_full_long_project_name() {
+    set_thread_skin(ActiveSkin::Forever);
+    let mut project = card(102, true);
+    project.card.name = "Supplies for the Lion's Pride".into();
+    let registry = sync(SurvivalStoryView {
+        viewport: [1920.0, 1080.0],
+        collector: Some(ContributionFrameView {
+            viewport: [1920.0, 1080.0],
+            cards: vec![project],
+        }),
+        ..Default::default()
+    });
+    let header = registry
+        .get(registry.get_by_name("Contribution0HeaderText").unwrap())
+        .unwrap();
+    let Some(WidgetData::FontString(label)) = &header.widget_data else {
+        panic!("Contribution header must show its project name");
+    };
+    assert_eq!(label.text, "Supplies for the Lion's Pride");
+    let (text_width, _) =
+        ui_toolkit::text_measure::measure_text(&label.text, label.font, label.font_size)
+            .expect("Contribution font is loaded");
+    assert!(text_width <= header.width.value());
+}
+
+#[test]
 fn a_contribution_without_a_state_hides_unavailable_atlas_art() {
     set_thread_skin(ActiveSkin::Forever);
     let mut data = card(104, false).card;
@@ -266,8 +292,17 @@ fn the_legacy_picker_is_a_paged_retail_player_choice_frame() {
             .unwrap();
         assert_eq!(tile.position.left, Val::Px(0.0));
         assert_eq!(tile.position.top, Val::Px(0.0));
-        assert_eq!(icon.position.left, Val::Px(92.0));
+        assert_eq!(icon.position.left, Val::Px(16.0));
         assert_eq!(icon.position.top, Val::Px(16.0));
+    }
+    for index in 0..6 {
+        assert_eq!(
+            text(
+                &registry,
+                &format!("PlayerChoiceOption_legacy_{index}Description")
+            ),
+            format!("Legacy effect {index}.")
+        );
     }
     assert_eq!(text(&registry, "PlayerChoiceTitle"), "Choose a Legacy");
     assert_eq!(text(&registry, "PlayerChoicePageText"), "Page 1/2");

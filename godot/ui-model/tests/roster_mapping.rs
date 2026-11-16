@@ -208,12 +208,12 @@ fn survival_roster_reads_race_and_background_without_level_or_class() {
     let mut model = CharacterSelectModel::new(1920.0, 1080.0);
     model.shared.insert(state);
     model.sync();
-    assert_eq!(text(&model, "CharCard_0Info"), "Human Medic");
-    // The background arrives with SurvivalRoster, after the list: race alone until then.
-    assert_eq!(text(&model, "CharCard_1Info"), "Troll");
+    assert_eq!(text(&model, "CharCard_0Info"), "Level 1 Human Medic");
+    // The background arrives with SurvivalRoster after the character list.
+    assert_eq!(text(&model, "CharCard_1Info"), "Level 1 Troll");
     assert_eq!(
         text(&model, STATUS_TEXT.0),
-        "Realm: World of Osso    Human Medic"
+        "Realm: World of Osso    Level 1 Human Medic"
     );
 
     // The same characters in the standard list keep the standard text.
@@ -253,7 +253,7 @@ fn survival_roster_shows_campaign_and_reset_rank_on_the_card() {
     let mut model = CharacterSelectModel::new(1920.0, 1080.0);
     model.shared.insert(state);
     model.sync();
-    assert_eq!(text(&model, "CharCard_0Info"), "Human Medic");
+    assert_eq!(text(&model, "CharCard_0Info"), "Level 60 Human Medic");
     assert_eq!(text(&model, "CharCard_0Status"), "Campaign 2 · Reset 3");
 }
 
@@ -288,11 +288,11 @@ fn survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn() {
     let mut model = CharacterSelectModel::new(1920.0, 1080.0);
     model.shared.insert(state);
     model.sync();
-    assert_eq!(text(&model, "CharCard_0Info"), "Sunborn Militia");
-    assert_eq!(text(&model, "CharCard_1Info"), "Shadowborn Medic");
+    assert_eq!(text(&model, "CharCard_0Info"), "Level 1 Sunborn Militia");
+    assert_eq!(text(&model, "CharCard_1Info"), "Level 1 Shadowborn Medic");
     assert_eq!(
         text(&model, STATUS_TEXT.0),
-        "Realm: World of Osso    Sunborn Militia"
+        "Realm: World of Osso    Level 1 Sunborn Militia"
     );
 
     let standard =

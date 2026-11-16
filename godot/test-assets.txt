@@ -3373,6 +3373,7 @@ textures/132336.blp
 textures/132338.blp
 textures/132339.blp
 textures/132341.blp
+textures/134343.blp
 textures/132344.blp
 textures/132345.blp
 textures/132346.blp

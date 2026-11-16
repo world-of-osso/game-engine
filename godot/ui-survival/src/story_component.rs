@@ -208,6 +208,14 @@ fn contribution_header(card: &ContributionCardView, prefix: &str, left: f32, top
             CONTRIBUTION_HEADER_HEIGHT,
         ),
     );
+    let (name_width, _) =
+        ui_toolkit::text_measure::measure_text(&card.card.name, GameFont::FrizQuadrata, 16.0)
+            .expect("Contribution header font is loaded");
+    let font_size = if name_width > CONTRIBUTION_HEADER_TEXT_WIDTH {
+        16.0 * CONTRIBUTION_HEADER_TEXT_WIDTH / name_width
+    } else {
+        16.0
+    };
     let header_text = rsx! {
         fontstring {
             name: {DynName(format!("{prefix}HeaderText"))},
@@ -215,7 +223,7 @@ fn contribution_header(card: &ContributionCardView, prefix: &str, left: f32, top
             height: CONTRIBUTION_HEADER_TEXT_HEIGHT,
             text: {card.card.name.as_str()},
             font: GameFont::FrizQuadrata,
-            font_size: 16.0,
+            font_size,
             font_color: "0,0,0,1",
             justify_h: "CENTER",
             justify_v: "MIDDLE",
@@ -839,9 +847,26 @@ fn legacy_choice_tile(
     let icon = texture(
         format!("{frame_name}Icon"),
         choice.icon_file_data_id,
-        (92.0, 16.0, 48.0, 48.0),
+        (16.0, 16.0, 48.0, 48.0),
         WHITE,
     );
+    let description = rsx! {
+        fontstring {
+            name: {DynName(format!("{frame_name}Description"))},
+            width: 140.0,
+            height: 60.0,
+            text: {choice.description.as_str()},
+            font: GameFont::FrizQuadrata,
+            font_size: 12.0,
+            font_color: "0,0,0,1",
+            justify_h: "LEFT",
+            justify_v: "MIDDLE",
+            word_wrap: true,
+            pos_type: "absolute",
+            left: 72.0,
+            top: 12.0,
+        }
+    };
     let gradient = named_atlas_texture(
         format!("{frame_name}TextBackground"),
         "ui-frame-neutral-subtitle",
@@ -877,6 +902,7 @@ fn legacy_choice_tile(
             {tile}
             {border}
             {icon}
+            {description}
             {selected_art}
             {gradient}
             {title}
