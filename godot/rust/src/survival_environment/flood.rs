@@ -98,12 +98,21 @@ impl FloodWater {
 }
 
 fn same_course(current: &SurvivalFlood, incoming: &SurvivalFlood) -> bool {
-    current.world_id == incoming.world_id
-        && current.zones == incoming.zones
-        && current.rises_at == incoming.rises_at
-        && current.full_at == incoming.full_at
-        && current.recedes_at == incoming.recedes_at
-        && current.dry_at == incoming.dry_at
+    (
+        current.world_id,
+        &current.zones,
+        current.rises_at,
+        current.full_at,
+        current.recedes_at,
+        current.dry_at,
+    ) == (
+        incoming.world_id,
+        &incoming.zones,
+        incoming.rises_at,
+        incoming.full_at,
+        incoming.recedes_at,
+        incoming.dry_at,
+    )
 }
 
 fn running_minutes(active: &ActiveFlood) -> f64 {
