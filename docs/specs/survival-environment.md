@@ -45,7 +45,7 @@ Rules and numbers: game-server `docs/specs/survival-mode.md` section 10 "World e
 - [x] The needs HUD's warmth tooltip shows the shelter status ([needs HUD spec](survival-needs-hud.md)).
 - [x] A migration or fire report (`WorldEventNews`) uses the notice it carries: radio reports play in TalkingHead; raid warnings show and sound like event arrivals.
 - [x] Flood zones (`WORLD_EVENT_FLOOD`, `SurvivalFlood`) draw as the map's Slow Water material across each server-defined low-ground rectangle. The client advances water height from the sent clock and rate, and changes only the surface transform as the level rises or falls. Zones draw only on their map; no mesh or material rebuild runs per frame.
-- [x] Fire patches use replicated game objects with the cited Retail fire display (4452, FileDataID 204055, `stratholmefiresmokeemberm.m2`). A failed douse displays the server's `SurvivalDouseRefused.text` in the UI error frame.
+- [ ] Fire patches use replicated game objects with Retail GameObjectDisplayInfo 200 (FileDataID 189118, `world/azeroth/burningsteppes/passivedoodads/bonfire/orcbonfire.m2`), show their flames at 20 yd, and play the associated SoundKit 3244 loop (FileDataID 566129, 8–30 yd); the fire effect does not tint the full scene. A failed douse displays the server's `SurvivalDouseRefused.text` in the UI error frame.
 
 ### Rebuild guard
 - [x] Darkness and weather go through the change-driven world light (`environment`, `sky_cubemap`, `shader_broadcast` counters); the precipitation's materials are built when the precipitation changes and its tint written when the light scale changes (`shader_material`, `material_rebind`); each frame only moves the emitter. Footprint instances count `mesh_build` when rewritten.
