@@ -24,8 +24,7 @@ use godot::classes::{Camera3D, Control, DirectionalLight3D, Node3D, SubViewport,
 use godot::prelude::*;
 use shared::components::EquipmentAppearance;
 use shared::protocol::{
-    ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning, SurvivalRadio,
-    WorldEventForecast,
+    ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning, SurvivalRadio, WorldEventForecast,
 };
 
 use crate::GameClient;
