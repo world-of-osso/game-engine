@@ -65,6 +65,7 @@ const SURVIVAL_FIRE_SOUND_FILE_DATA_ID: u32 = 566129;
 /// SoundKit 3244 VolumeFloat and minimum distance.
 const SURVIVAL_FIRE_SOUND_VOLUME: f32 = 0.4;
 const SURVIVAL_FIRE_SOUND_MIN_DISTANCE: f32 = 8.0;
+/// SoundKit 3244 DistanceCutoff.
 const SURVIVAL_FIRE_SOUND_MAX_DISTANCE: f32 = 30.0;
 
 fn calculate_survival_fire_sound_gain(settings: &SoundOptionsFile) -> f32 {
