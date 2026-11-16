@@ -10,6 +10,7 @@ use game_engine_core::survival_sounds::HORDE_MOAN;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::chat_frame::add_system_line;
 use game_engine_ui_model::survival_horde::{HORDE_ENDED_TEXT, nearby_emote, radio_line};
+use game_engine_ui_model::survival_story::radio_line as story_radio_line;
 use game_engine_ui_model::talking_head::{
     CLOSE_ACTION, FRAME_CLICK_ACTION, MODEL_FRAME, TalkingHead, TalkingHeadView,
 };
@@ -19,7 +20,9 @@ use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{Camera3D, Control, DirectionalLight3D, Node3D, SubViewport, TextureRect};
 use godot::prelude::*;
 use shared::components::EquipmentAppearance;
-use shared::protocol::{ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning};
+use shared::protocol::{
+    ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning, SurvivalRadio,
+};
 
 use crate::GameClient;
 use crate::animation::WowAnimationPlayer;
@@ -268,6 +271,13 @@ impl GameClient {
     pub(crate) fn receive_horde_warning(&mut self, warning: &HordeWarning) {
         self.talking_head.head.play(radio_line(warning));
         self.talking_head.horde = Some(warning.horde_id);
+    }
+
+    /// A story line uses the same Retail TalkingHead frame, without owning the horde's
+    /// close message.
+    pub(crate) fn receive_survival_radio(&mut self, radio: &SurvivalRadio) {
+        self.talking_head.head.play(story_radio_line(radio));
+        self.talking_head.horde = None;
     }
 
     /// The moans of a horde within earshot: a boss emote and its chat line, and the moan.

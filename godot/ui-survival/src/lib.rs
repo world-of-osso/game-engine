@@ -4,3 +4,4 @@
 pub mod bases_component;
 pub mod conditions_component;
 pub mod needs_hud_component;
+pub mod story_component;

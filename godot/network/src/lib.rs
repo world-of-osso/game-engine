@@ -258,6 +258,7 @@ impl NetworkBridge {
             .receive::<protocol::GameModeCharacterList>()
             .receive::<protocol::SurvivalCreateCharacterResponse>()
             .receive::<protocol::SurvivalRoster>()
+            .receive::<protocol::SurvivalPrestigeRoster>()
             .receive::<protocol::SurvivalSession>()
             // Survival skills and ability outcomes of the survivor in its world.
             .receive::<protocol::SurvivalSkills>()
@@ -285,6 +286,15 @@ impl NetworkBridge {
             .receive::<protocol::HordeWarning>()
             .receive::<protocol::HordeNearby>()
             .receive::<protocol::HordeEnded>()
+            // Survival story radio, ContributionCollectionFrame, chapter toast and prestige.
+            .receive::<protocol::SurvivalRadio>()
+            .receive::<protocol::SurvivalContributionCollector>()
+            .receive::<protocol::SurvivalContributionCollectorClosed>()
+            .receive::<protocol::SurvivalContributionResult>()
+            .receive::<protocol::SurvivalPrestigeOffer>()
+            .receive::<protocol::SurvivalPrestigeRefused>()
+            .receive::<protocol::SurvivalPrestigeResult>()
+            .receive::<protocol::SurvivalStoryChapterEnded>()
             // Survival searches and crafts, container contents, recipes and stations.
             .receive::<protocol::SurvivalActionProgress>()
             .receive::<protocol::SurvivalContainerContents>()

@@ -207,6 +207,8 @@ pub struct Account {
     /// The survivor's build list, claims and structures in view, build mode, builds and
     /// repairs, base panel and storage (`SurvivalChannel`).
     pub survival_bases: game_engine_ui_model::survival_bases::SurvivalBasesState,
+    /// The world-shared story's contribution collector and the survivor's prestige reset.
+    pub survival_story: game_engine_ui_model::survival_story::SurvivalStoryState,
     /// The survivor's field work, nearby farm plots and fishing (`SurvivalChannel`).
     pub survival_fields: game_engine_ui_model::survival_fields::SurvivalFieldsState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
@@ -352,6 +354,10 @@ pub enum AccountEvent {
     CreatureTextSound(shared::protocol::CreatureTextSound),
     /// A survival world's radio report of a horde.
     HordeWarning(shared::protocol::HordeWarning),
+    /// A survival story's radio line (the same Retail TalkingHead frame).
+    SurvivalRadio(shared::protocol::SurvivalRadio),
+    /// A prestige reset completed; return the client to character select.
+    PrestigeResetCompleted(shared::protocol::SurvivalPrestigeResult),
     /// The moans of a horde within earshot.
     HordeNearby(shared::protocol::HordeNearby),
     /// A horde dispersed or died.
@@ -509,6 +515,7 @@ impl Account {
             survival_combat: Default::default(),
             survival_scavenging: Default::default(),
             survival_bases: Default::default(),
+            survival_story: Default::default(),
             survival_fields: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
@@ -1680,6 +1687,16 @@ impl Account {
             .map_err(SessionError)
     }
 
+    /// A survival story delivery or prestige reset (`survival_wp15_messages`).
+    pub fn send_survival_story<M: game_engine_network::WireMessage>(
+        &self,
+        message: M,
+    ) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(message)
+            .map_err(SessionError)
+    }
+
     /// Stop the survivor's search or craft (`SpellStopCasting`).
     pub fn send_survival_cancel_action(&self) -> Result<(), SessionError> {
         self.bridge()?
@@ -2328,6 +2345,10 @@ impl Account {
             output.push(AccountEvent::HordeWarning(decode(message)?));
             return Ok(());
         }
+        if message.is::<shared::protocol::SurvivalRadio>() {
+            output.push(AccountEvent::SurvivalRadio(decode(message)?));
+            return Ok(());
+        }
         if message.is::<shared::protocol::HordeNearby>() {
             output.push(AccountEvent::HordeNearby(decode(message)?));
             return Ok(());
@@ -2400,6 +2421,7 @@ impl Account {
             || message.is::<shared::protocol::SurvivalRecipeList>()
             || message.is::<shared::protocol::SurvivalStationsNearby>()
             || message.is::<shared::protocol::SurvivalCraftResult>()
+            || is_survival_story_message(message)
             || is_survival_bases_message(message)
             || message.is::<shared::protocol::SurvivalFarmPlot>()
             || message.is::<shared::protocol::SurvivalFieldWorkProgress>()
@@ -2578,6 +2600,10 @@ impl Account {
                 .receive_craft_result(decode(message)?);
             return Ok(());
         }
+        let message = match self.receive_survival_story(message, output)? {
+            Ok(()) => return Ok(()),
+            Err(message) => message,
+        };
         let message = match self.receive_survival_bases(message)? {
             Ok(()) => return Ok(()),
             Err(message) => message,
@@ -2899,6 +2925,12 @@ impl Account {
         }
         if message.is::<SurvivalRoster>() {
             self.session.receive_survival_roster(decode(message)?);
+            output.push(AccountEvent::RosterChanged);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalPrestigeRoster>() {
+            self.session
+                .receive_survival_prestige_roster(decode(message)?);
             output.push(AccountEvent::RosterChanged);
             return Ok(());
         }
@@ -4036,6 +4068,18 @@ fn receive_loot_message(message: ProtocolMessage) -> Result<LootMessage, String>
     Ok(LootMessage::Failed(decode(message)?))
 }
 
+/// The survival story and prestige messages (`survival_wp15_messages`) the server sends.
+fn is_survival_story_message(message: &ProtocolMessage) -> bool {
+    use shared::protocol as p;
+    message.is::<p::SurvivalContributionCollector>()
+        || message.is::<p::SurvivalContributionCollectorClosed>()
+        || message.is::<p::SurvivalContributionResult>()
+        || message.is::<p::SurvivalPrestigeOffer>()
+        || message.is::<p::SurvivalPrestigeRefused>()
+        || message.is::<p::SurvivalPrestigeResult>()
+        || message.is::<p::SurvivalStoryChapterEnded>()
+}
+
 /// The survival bases messages (`survival_wp10_messages`) the server sends.
 fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
     use shared::protocol as p;
@@ -4051,6 +4095,39 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
 }
 
 impl Account {
+    /// A survival story/prestige message into `survival_story`; any other message comes back.
+    fn receive_survival_story(
+        &mut self,
+        message: ProtocolMessage,
+        output: &mut Vec<AccountEvent>,
+    ) -> Result<Result<(), ProtocolMessage>, String> {
+        use shared::protocol as p;
+        if message.is::<p::SurvivalContributionCollector>() {
+            self.survival_story.receive_collector(decode(message)?);
+        } else if message.is::<p::SurvivalContributionCollectorClosed>() {
+            self.survival_story
+                .receive_collector_closed(decode(message)?);
+        } else if message.is::<p::SurvivalContributionResult>() {
+            self.survival_story
+                .receive_contribution_result(decode(message)?);
+        } else if message.is::<p::SurvivalPrestigeOffer>() {
+            self.survival_story.receive_prestige_offer(decode(message)?);
+        } else if message.is::<p::SurvivalPrestigeRefused>() {
+            let refused: p::SurvivalPrestigeRefused = decode(message)?;
+            self.survival_story.receive_prestige_refusal(refused.reason);
+        } else if message.is::<p::SurvivalPrestigeResult>() {
+            let result: p::SurvivalPrestigeResult = decode(message)?;
+            self.survival_story.receive_prestige_result(result.clone());
+            output.push(AccountEvent::PrestigeResetCompleted(result));
+        } else if message.is::<p::SurvivalStoryChapterEnded>() {
+            let chapter: p::SurvivalStoryChapterEnded = decode(message)?;
+            self.survival_story.receive_chapter_end(chapter);
+        } else {
+            return Ok(Err(message));
+        }
+        Ok(Ok(()))
+    }
+
     /// A survival bases message into `survival_bases`; any other message comes back.
     fn receive_survival_bases(
         &mut self,

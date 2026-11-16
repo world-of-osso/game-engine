@@ -15,7 +15,9 @@ fn names() -> CharSelectNames {
         .unwrap()
 }
 use shared::components::{CharacterAppearance, EquipmentAppearance};
-use shared::protocol::{CharacterListEntry, SurvivalBackground, SurvivalCharacterInfo};
+use shared::protocol::{
+    CharacterListEntry, SurvivalBackground, SurvivalCharacterInfo, SurvivalPrestigeCard,
+};
 use ui_toolkit::frame::WidgetData;
 
 fn character(id: u64, name: &str, level: u16, race: u8, class: u8) -> CharacterListEntry {
@@ -193,9 +195,16 @@ fn survival_roster_reads_race_and_background_without_level_or_class() {
         background: SurvivalBackground::Medic,
         world_id: 1,
     }];
-    let state =
-        char_select_state_for_mode(&roster, Some(0), &names(), RosterMode::Survival(&survivors))
-            .unwrap();
+    let state = char_select_state_for_mode(
+        &roster,
+        Some(0),
+        &names(),
+        RosterMode::Survival {
+            survivors: &survivors,
+            prestige: &[],
+        },
+    )
+    .unwrap();
     let mut model = CharacterSelectModel::new(1920.0, 1080.0);
     model.shared.insert(state);
     model.sync();
@@ -217,6 +226,38 @@ fn survival_roster_reads_race_and_background_without_level_or_class() {
 /// "Sunborn", a Void Elf's "Shadowborn", female characters too; the standard list keeps
 /// the ChrRaces names.
 #[test]
+fn survival_roster_shows_campaign_and_reset_rank_on_the_card() {
+    initialize_roster_assets();
+    let roster = [character(401, "Aldric", 60, 1, 1)];
+    let survivors = [SurvivalCharacterInfo {
+        character_id: 401,
+        background: SurvivalBackground::Medic,
+        world_id: 2,
+    }];
+    let prestige = [SurvivalPrestigeCard {
+        character_id: 401,
+        resets: 3,
+        rank_label: "Reset 3".into(),
+        campaign_label: "Campaign 2".into(),
+    }];
+    let state = char_select_state_for_mode(
+        &roster,
+        Some(0),
+        &names(),
+        RosterMode::Survival {
+            survivors: &survivors,
+            prestige: &prestige,
+        },
+    )
+    .unwrap();
+    let mut model = CharacterSelectModel::new(1920.0, 1080.0);
+    model.shared.insert(state);
+    model.sync();
+    assert_eq!(text(&model, "CharCard_0Info"), "Human Medic");
+    assert_eq!(text(&model, "CharCard_0Status"), "Campaign 2 · Reset 3");
+}
+
+#[test]
 fn survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn() {
     initialize_roster_assets();
     let mut female = character(312, "Lyra", 1, 29, 1);
@@ -234,9 +275,16 @@ fn survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn() {
             world_id: 1,
         },
     ];
-    let state =
-        char_select_state_for_mode(&roster, Some(0), &names(), RosterMode::Survival(&survivors))
-            .unwrap();
+    let state = char_select_state_for_mode(
+        &roster,
+        Some(0),
+        &names(),
+        RosterMode::Survival {
+            survivors: &survivors,
+            prestige: &[],
+        },
+    )
+    .unwrap();
     let mut model = CharacterSelectModel::new(1920.0, 1080.0);
     model.shared.insert(state);
     model.sync();
