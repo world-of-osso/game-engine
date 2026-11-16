@@ -65,6 +65,8 @@ pub(crate) struct SpellsHud {
     cooldowns: CooldownHud,
     bar_ui: Option<Gd<RegistryUi>>,
     pub(crate) vigor_ui: Option<Gd<RegistryUi>>,
+    /// The survival fishing tension bar (`survival_fishing.rs`).
+    pub(crate) fishing_ui: Option<Gd<RegistryUi>>,
     cast_ui: Option<Gd<RegistryUi>>,
     book_ui: Option<Gd<RegistryUi>>,
     prefetched_book_ui: Option<Gd<RegistryUi>>,
@@ -117,6 +119,7 @@ impl Default for SpellsHud {
             cooldowns: CooldownHud::default(),
             bar_ui: None,
             vigor_ui: None,
+            fishing_ui: None,
             cast_ui: None,
             book_ui: None,
             prefetched_book_ui: None,
@@ -165,6 +168,7 @@ impl SpellsHud {
         for ui in [
             &mut self.bar_ui,
             &mut self.vigor_ui,
+            &mut self.fishing_ui,
             &mut self.cast_ui,
             &mut self.book_ui,
             &mut self.prefetched_book_ui,
@@ -208,6 +212,7 @@ impl SpellsHud {
         for ui in [
             self.bar_ui.take(),
             self.vigor_ui.take(),
+            self.fishing_ui.take(),
             self.cast_ui.take(),
             self.book_ui.take(),
             self.prefetched_book_ui.take(),
@@ -346,6 +351,7 @@ impl GameClient {
         self.sync_action_bar()?;
         self.update_cooldown_viewer();
         self.sync_vigor_bar()?;
+        self.sync_fishing_tension()?;
         self.sync_cast_bar()?;
         self.sync_spellbook()?;
         self.float_combat_text(delta);

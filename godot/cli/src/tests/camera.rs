@@ -47,14 +47,20 @@ fn camera_set_requires_an_axis() {
 }
 
 #[test]
-fn hover_takes_an_npc_name_or_a_window_point() {
+fn hover_takes_an_npc_name_a_game_object_or_a_window_point() {
     let parse = |args: &[&str]| {
         let mut command = vec!["game-engine-cli", "hover"];
         command.extend(args);
-        let Cmd::Hover { npc, x, y } = Cli::try_parse_from(command).unwrap().command else {
+        let Cmd::Hover {
+            npc,
+            gameobject,
+            x,
+            y,
+        } = Cli::try_parse_from(command).unwrap().command
+        else {
             panic!("expected hover command");
         };
-        hover_request(npc, x, y)
+        hover_request(npc, gameobject, x, y)
     };
     assert_eq!(
         parse(&["--npc", "Corina Steele"]),
@@ -65,6 +71,21 @@ fn hover_takes_an_npc_name_or_a_window_point() {
     assert_eq!(
         parse(&["--x", "640", "--y", "360"]),
         Request::HoverAt { x: 640.0, y: 360.0 }
+    );
+    assert_eq!(
+        parse(&["--gameobject", "1398079745"]),
+        Request::HoverGameObject { entry: 1398079745 }
+    );
+    assert!(
+        Cli::try_parse_from([
+            "game-engine-cli",
+            "hover",
+            "--gameobject",
+            "1",
+            "--npc",
+            "A"
+        ])
+        .is_err()
     );
     assert!(Cli::try_parse_from(["game-engine-cli", "hover", "--x", "640"]).is_err());
     assert!(Cli::try_parse_from(["game-engine-cli", "hover"]).is_err());

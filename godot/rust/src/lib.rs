@@ -135,6 +135,7 @@ mod spells;
 mod startup;
 mod survival_bases;
 mod survival_environment;
+mod survival_fishing;
 mod survival_health_hud;
 mod survival_hud;
 mod swim;

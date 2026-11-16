@@ -205,6 +205,8 @@ pub struct Account {
     /// The survivor's build list, claims and structures in view, build mode, builds and
     /// repairs, base panel and storage (`SurvivalChannel`).
     pub survival_bases: game_engine_ui_model::survival_bases::SurvivalBasesState,
+    /// The survivor's field work, nearby farm plots and fishing (`SurvivalChannel`).
+    pub survival_fields: game_engine_ui_model::survival_fields::SurvivalFieldsState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
     pub group: GroupState,
     /// The pet action bar of the last `PetSpells`; `None` without a pet (`PetClearSpells`).
@@ -502,6 +504,7 @@ impl Account {
             survival_items: Default::default(),
             survival_scavenging: Default::default(),
             survival_bases: Default::default(),
+            survival_fields: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
             controlled_unit: None,
@@ -1679,6 +1682,30 @@ impl Account {
             .map_err(SessionError)
     }
 
+    /// Stop the survivor's field work (`SpellStopCasting`).
+    pub fn send_survival_cancel_field_work(&self) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalCancelFieldWork)
+            .map_err(SessionError)
+    }
+
+    /// Stop fishing (`SpellStopCasting` on the Fishing channel).
+    pub fn send_survival_stop_fishing(&self) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalStopFishing)
+            .map_err(SessionError)
+    }
+
+    /// Hold or release the reel while a fish is on the line.
+    pub fn send_survival_reel(
+        &self,
+        reel: shared::protocol::SurvivalReel,
+    ) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(reel)
+            .map_err(SessionError)
+    }
+
     /// Craft a survival recipe (the ProfessionsFrame's Create / Create All).
     pub fn send_survival_craft(
         &self,
@@ -2369,6 +2396,11 @@ impl Account {
             || message.is::<shared::protocol::SurvivalStationsNearby>()
             || message.is::<shared::protocol::SurvivalCraftResult>()
             || is_survival_bases_message(message)
+            || message.is::<shared::protocol::SurvivalFarmPlot>()
+            || message.is::<shared::protocol::SurvivalFieldWorkProgress>()
+            || message.is::<shared::protocol::SurvivalFieldWorkFailed>()
+            || message.is::<shared::protocol::SurvivalFishing>()
+            || message.is::<shared::protocol::SurvivalReelTension>()
     }
 
     fn receive_renown_reply(
@@ -2545,6 +2577,26 @@ impl Account {
             Ok(()) => return Ok(()),
             Err(message) => message,
         };
+        if message.is::<shared::protocol::SurvivalFarmPlot>() {
+            self.survival_fields.receive_plot(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalFieldWorkProgress>() {
+            self.survival_fields.receive_progress(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalFieldWorkFailed>() {
+            self.survival_fields.receive_failed(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalFishing>() {
+            self.survival_fields.receive_fishing(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalReelTension>() {
+            self.survival_fields.receive_tension(decode(message)?);
+            return Ok(());
+        }
         if message.is::<shared::protocol::ThreatUpdate>() {
             self.threat_updates.push(decode(message)?);
             return Ok(());
@@ -3005,6 +3057,7 @@ impl Account {
             self.survival_items.clear_load();
             self.survival_scavenging = Default::default();
             self.survival_bases = Default::default();
+            self.survival_fields = Default::default();
             return Ok(self.session.receive_enter_world(decode(message)?));
         }
         if message.is::<ForcedDisconnect>() {

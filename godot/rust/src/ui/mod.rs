@@ -1665,6 +1665,18 @@ impl RegistryUi {
         )
     }
 
+    /// Initialize a dedicated RegistryUi instance for the survival fishing tension bar.
+    pub fn show_fishing_tension(
+        &mut self,
+        state: game_engine_ui_model::fishing_tension_component::FishingTensionState,
+    ) -> Result<(), String> {
+        self.show_viewport_screen(
+            state,
+            game_engine_ui_model::fishing_tension_component::fishing_tension_screen,
+            ScreenPostsetup::None,
+        )
+    }
+
     /// Initialize a dedicated RegistryUi instance for the Skyriding vigor widget.
     pub fn show_vigor_bar(
         &mut self,

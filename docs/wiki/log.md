@@ -394,3 +394,6 @@ Created [[survival-hordes]]: horde warnings through the TalkingHead port, moans 
 ## 2026-11-15 — survival bases client (WP10)
 
 Created [[survival-bases]]: build mode, placement preview, cast-bar builds, base panel and storage; spec docs/specs/survival-bases-client.md; index updated.
+## 2026-11-15 — survival farming and fishing client (WP11)
+
+Created [[survival-fields]]: plot tooltips, field work and fishing on the cast bar, the TugOfWar tension bar and its docking, the reel input and the live harness; spec docs/specs/survival-fields-client.md; index updated.
