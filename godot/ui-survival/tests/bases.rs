@@ -232,3 +232,58 @@ fn the_base_panel_shows_state_actions_grants_and_storage() {
         );
     }
 }
+
+/// Seventeen structures (with the WP10b roofs, watchtower and lean-to) fill four rows: the
+/// drawer shows three, as tall as before, and scrolls to the fourth beside a
+/// `MinimalScrollBar` (Retail `HouseEditorStorageFrame` scrolls its catalog grid).
+#[test]
+fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
+    use game_engine_ui_survival::bases_component::TILE_LIST;
+    data_root();
+    set_thread_skin(ActiveSkin::Forever);
+    let kinds: Vec<SurvivalStructureKind> = SurvivalStructureKind::ALL
+        .into_iter()
+        .filter(|kind| *kind != SurvivalStructureKind::Debris)
+        .collect();
+    assert_eq!(kinds.len(), 17);
+    let view = SurvivalBuildView {
+        tiles: kinds.iter().map(|&kind| tile(kind, true, false)).collect(),
+        ..build_view(true, false)
+    };
+    let mut shared = SharedContext::new();
+    shared.insert(view);
+    let mut registry = FrameRegistry::new(1366.0, 768.0);
+    let mut screen = Screen::new(survival_build_screen);
+    screen.sync(&shared, &mut registry);
+    let rect = |registry: &FrameRegistry, name: &str| {
+        let id = registry.get_by_name(name).unwrap();
+        let frame = registry.get(id).unwrap();
+        (frame.width.clone(), frame.height.clone())
+    };
+    // Three rows of 97 px tiles 107 apart under the 101 px header, 20 px padding: 432.
+    use ui_toolkit::frame::Dimension;
+    assert_eq!(
+        rect(&registry, "SurvivalBuildDrawer"),
+        (Dimension::Fixed(545.0), Dimension::Fixed(432.0))
+    );
+    assert!(!has(&registry, "SurvivalBuildTileLeanTo"));
+    assert!(!has(&registry, "SurvivalBuildTileWatchtower"));
+    assert!(
+        has(&registry, "SurvivalBuildTileSlopedRoof"),
+        "the 15th tile ends row three"
+    );
+    assert!(has(&registry, &format!("{TILE_LIST}ScrollThumb")));
+    assert!(registry.scroll_lists.scroll_to(TILE_LIST, 1));
+    screen.sync(&shared, &mut registry);
+    assert!(
+        !has(&registry, "SurvivalBuildTileClaimStake"),
+        "row one scrolled away"
+    );
+    assert_eq!(
+        onclick(&registry, "SurvivalBuildTileWatchtower").as_deref(),
+        Some(format!("{BUILD_PICK_PREFIX}Watchtower").as_str())
+    );
+    assert!(has(&registry, "SurvivalBuildTileLeanTo"));
+    // It stops at its last row.
+    assert!(!registry.scroll_lists.scroll_to(TILE_LIST, 5));
+}

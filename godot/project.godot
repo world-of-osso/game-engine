@@ -71,6 +71,14 @@ survival_snow_cover={
 "type": "float",
 "value": 0.0
 }
+survival_snow_roofs={
+"type": "sampler2D",
+"value": ""
+}
+survival_snow_roof_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 fog_color={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
