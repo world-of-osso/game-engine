@@ -36,9 +36,18 @@ The draw follows the client's: Forever 1.60.1.70707 builds the `Footprint` and `
 
 `/light torch|flashlight|lantern|off` (chat, before the slash parser) sends `SurvivalLightRequest`; the server answers `SurvivalLightStatus`, whose refusal goes to the error frame.
 
+### World events
+
+The server sends the forecast, arrival, end and any mid-event news; the client queues these until it enters the world. Radio news becomes the same Neutral TalkingHead line as a forecast or horde report. Raid warnings use the Retail warning frame, sound and chat line; end notices use system chat.
+
+A flood sends its low-ground zones and the running clock time/rate of the message. `survival_environment/flood.rs` builds one flat map-chunk-UV mesh per matching zone with the terrain's LiquidType 5 Slow Water material. It moves the surface node as the server-clock interpolation raises and lowers the water; it does not rebuild the mesh or material per frame. It frees the surfaces when the flood ends or the map's liquid-material cache resets. Fire patches arrive as ordinary replicated game objects, using Retail GameObjectDisplayInfo 4452 / FileDataID 204055 (`stratholmefiresmokeemberm.m2`); the server's refusal text for a failed douse goes to the UI error frame.
+
 ## Sources
 
-- game-server `docs/specs/survival-mode.md` sections 10 and 19 — clock, darkness ×0.35, weather states, light radii.
+- [game-server survival spec](../../specs/survival-mode.md) sections 10 and 19 — world events, clock, darkness ×0.35, weather states, light radii, flood zones and fire behavior.
+- [Flood geometry](../../../godot/core/src/survival_flood.rs), `godot/rust/src/survival_environment/flood.rs` and `godot/rust/src/terrain/{objects.rs,wmo_liquid.rs}` — zone mesh, map material and clocked water height.
+- game-server (separate repo) `crates/server-survival/data/world_event_lines.tsv` — approved client-visible world-event lines.
+- VERIFIED from local `community-listfile.csv` and game-server `world.db`: FileDataID 204055 resolves from GameObjectDisplayInfo 4452 (`stratholmefiresmokeemberm.m2`), used by the replicated fire game object.
 - Light.db2 / `data/Light.csv` — `LightParamsID_2` storm slot (Light 12786: 6080 clear, 5456 storm).
 - community listfile — `textures/weather/raindrop01.blp` 186226 (16 × 128), `snowflake01.blp` 186228.
 - Godot 4.7.2 `servers/rendering/renderer_rd/shaders/particles.glsl` — velocity integration after `process()`.
@@ -48,3 +57,4 @@ The draw follows the client's: Forever 1.60.1.70707 builds the `Footprint` and `
 - [[retail-lighting]] — LightParams blend and scene light the weather mix extends.
 - [[rebuild-guard]] — counters the darkness, weather and precipitation changes go through.
 - [[skybox]] — sky dome and cubemap rebuilt when the stops change.
+- [[survival-hordes]] — horde radio warnings and reports use the same TalkingHead surface.
