@@ -291,3 +291,32 @@ fn equipment_snapshot_and_deltas_fill_the_equipped_slots() {
         Some(25)
     );
 }
+
+#[test]
+fn find_in_bags_returns_the_first_slot_holding_the_item() {
+    let mut inv = InventoryState::default();
+    inv.bags.push(BagInfo {
+        index: 1,
+        name: "Brown Leather Satchel".into(),
+        size: 4,
+        icon_fdid: 0,
+    });
+    inv.slots.push(vec![InventorySlot::default(); 4]);
+    let pole = InventorySlot {
+        item_id: 6256,
+        icon_fdid: 132932,
+        count: 1,
+        ..Default::default()
+    };
+    inv.slots[1][2] = pole.clone();
+    assert_eq!(
+        inv.find_in_bags(6256),
+        Some(ItemLocation::Bag { bag: 1, slot: 2 })
+    );
+    inv.slots[0][9] = pole;
+    assert_eq!(
+        inv.find_in_bags(6256),
+        Some(ItemLocation::Bag { bag: 0, slot: 9 })
+    );
+    assert_eq!(inv.find_in_bags(6365), None);
+}

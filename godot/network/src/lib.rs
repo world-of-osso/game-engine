@@ -294,6 +294,12 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalRecipeList>()
             .receive::<protocol::SurvivalStationsNearby>()
             .receive::<protocol::SurvivalCraftResult>()
+            // Survival farming and fishing: plots, field work, the fishing cast and its reel.
+            .receive::<protocol::SurvivalFarmPlot>()
+            .receive::<protocol::SurvivalFieldWorkProgress>()
+            .receive::<protocol::SurvivalFieldWorkFailed>()
+            .receive::<protocol::SurvivalFishing>()
+            .receive::<protocol::SurvivalReelTension>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

@@ -390,3 +390,7 @@ Updated [[survival-environment]]: footprints follow the client's Footprint pipel
 ## 2026-11-15 — survival hordes client (WP8)
 
 Created [[survival-hordes]]: horde warnings through the TalkingHead port, moans and end lines; spec docs/specs/survival-hordes-client.md; index updated.
+
+## 2026-11-15 — survival farming and fishing client (WP11)
+
+Created [[survival-fields]]: plot tooltips, field work and fishing on the cast bar, the TugOfWar tension bar and its docking, the reel input and the live harness; spec docs/specs/survival-fields-client.md; index updated.

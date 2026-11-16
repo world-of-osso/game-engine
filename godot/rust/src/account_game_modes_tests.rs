@@ -315,3 +315,77 @@ fn survival_scavenging_messages_reach_the_loot_window_cast_bar_and_crafting_stat
     let errors = state.take_errors(&Default::default(), |_| String::new());
     assert_eq!(errors, vec!["Interrupted".to_string()]);
 }
+
+#[test]
+fn survival_farming_and_fishing_messages_reach_the_fields_state() {
+    use game_engine_ui_model::survival_fields::FishingPhase;
+    use shared::protocol::{
+        SurvivalActionState, SurvivalFarmPlot, SurvivalFieldError, SurvivalFieldWork,
+        SurvivalFieldWorkFailed, SurvivalFieldWorkProgress, SurvivalFishing, SurvivalFishingState,
+        SurvivalPlotStage, SurvivalReelTension,
+    };
+    let mut account = logged_in_account();
+    let plot = SurvivalFarmPlot {
+        object: 300,
+        crop_object: Some(301),
+        stage: SurvivalPlotStage::Ripe,
+        crop: Some(74840),
+        growth: 1.0,
+        ripens_in: None,
+        withers_in: Some(7_000),
+        watered: true,
+        infested: false,
+        covered: false,
+        stall: None,
+    };
+    let work = SurvivalFieldWork::Harvest { object: 300 };
+    for message in [
+        ProtocolMessage::for_tests(plot),
+        ProtocolMessage::for_tests(SurvivalFieldWorkProgress {
+            work,
+            state: SurvivalActionState::Started { duration_ms: 2_000 },
+            spell: Some(111_123),
+        }),
+        ProtocolMessage::for_tests(SurvivalFieldWorkFailed {
+            work,
+            error: SurvivalFieldError::TooFar,
+        }),
+    ] {
+        assert!(dispatch(&mut account, message).is_empty());
+    }
+    let fields = &mut account.survival_fields;
+    assert_eq!(
+        fields.plot(301),
+        Some(&plot),
+        "the crop object finds its plot"
+    );
+    assert_eq!(fields.cast().map(|(cast, _)| cast.spell_id), Some(111_123));
+    assert_eq!(fields.take_errors(|_| String::new()), ["Out of range"]);
+
+    for message in [
+        ProtocolMessage::for_tests(SurvivalFishing {
+            state: SurvivalFishingState::Reeling { bobber: 400 },
+        }),
+        ProtocolMessage::for_tests(SurvivalReelTension {
+            tension: 0.4,
+            low: 0.32,
+            high: 0.68,
+            landed: 0.2,
+            pulling: true,
+        }),
+    ] {
+        assert!(dispatch(&mut account, message).is_empty());
+    }
+    assert_eq!(
+        account.survival_fields.fishing(),
+        Some(FishingPhase::Reeling)
+    );
+    assert_eq!(
+        account
+            .survival_fields
+            .tension_bar()
+            .shown
+            .map(|bar| bar.value),
+        Some(0.4)
+    );
+}

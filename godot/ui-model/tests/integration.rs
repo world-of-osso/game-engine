@@ -27,6 +27,7 @@ mod cursor_icon;
 mod damage_meter_types;
 mod dungeonclient;
 mod extra_action_bars;
+mod fishing_tension;
 mod focus_frame;
 mod follower_dungeons;
 mod forever_action_bars;

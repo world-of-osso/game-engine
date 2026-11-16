@@ -17,12 +17,34 @@ pub enum UiAutomationAction {
     ShiftClickFrame(String),
     TypeText(String),
     PressKey(KeyChord),
+    /// Press a mouse button at the window's centre and keep it held (e.g. the survival
+    /// fishing reel); InWorld only.
+    MouseDown(AutomationMouseButton),
+    /// Release a held mouse button at the window's centre; InWorld only.
+    MouseUp(AutomationMouseButton),
     WaitForState(GameState, f32),
     WaitForFrame(String, f32),
     /// Pause the script for this many seconds.
     Wait(f32),
     DumpTree,
     DumpUiTree,
+}
+
+/// A mouse button `ui.mouseDown`/`ui.mouseUp` press or release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutomationMouseButton {
+    Left,
+    Right,
+}
+
+impl AutomationMouseButton {
+    pub fn parse(name: &str) -> Result<Self, String> {
+        match name.to_ascii_lowercase().as_str() {
+            "left" => Ok(Self::Left),
+            "right" => Ok(Self::Right),
+            other => Err(format!("unknown mouse button '{other}' (left or right)")),
+        }
+    }
 }
 
 /// A key press with held modifiers, e.g. `Shift+M`.
@@ -97,6 +119,8 @@ impl UiAutomationAction {
                 | Self::ShiftClickFrame(_)
                 | Self::TypeText(_)
                 | Self::PressKey(_)
+                | Self::MouseDown(_)
+                | Self::MouseUp(_)
         )
     }
 }

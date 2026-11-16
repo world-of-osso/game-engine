@@ -1,0 +1,15 @@
+# Survival server-defined items (design survival-architecture "Item additions"): items the
+# mode needs that Retail does not have. IDs 9000001-9009999 are reserved for them, above
+# every Retail item (Item.db2 12.1.5.70448 ends at 287078); append rows, never reuse an ID.
+# Each item copies its template Retail item's Item and ItemSparse rows (sound, material,
+# flags, level) and replaces the fields below. `crates/server-survival/sql/defined_items.sql`
+# adds them to world.db (item, item_sparse, content_item); it is generated from this table
+# (`DefinedItems::sql`) and a test keeps it current. game-engine keeps an identical copy in
+# `godot/ui-model/src/game/defined_items.tsv` for the client's item catalog.
+# class/subclass: Item.db2 ClassID/SubclassID. quality: OverallQualityID. icon: an existing
+# Retail icon FileDataID. sell/buy: copper. Requested by the user 2026-11-15 (Spinach
+# Soufflé, spec section 13 crop and section 5 food).
+id	name	template	class	subclass	quality	stack	sell	buy	icon	description
+9000001	Spinach Seeds	79102	0	8	1	50	25	100	656445	Can be planted in tilled soil.
+9000002	Spinach	74840	7	8	1	200	20	80	237424	A bunch of fresh spinach leaves.
+9000003	Spinach Soufflé	6888	0	5	1	20	60	240	3671897	Light and fluffy, baked from eggs, milk and spinach.
