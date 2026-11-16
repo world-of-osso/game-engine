@@ -1,3 +1,7 @@
+## White NPC portrait after template caching — 2026-11-16
+
+VERIFIED: the server keeps Transient's display and appearance fields across recruitment. The direct cold/warm portrait fixture reproduces a white head at mean RGBA difference 0.401582 and passes at 0.000000 when detached requests retain the prepared NPC appearance. See [[portrait-world-template]].
+
 ### Forever atlas post-master verification — 2026-11-16 UTC
 
 VERIFIED, REBASE: branch `fix/forever-profession-atlas` is rebased onto master `387ea523`; `git merge-base` is that SHA. Its history includes portrait-mask commit `803c21ad9` and defined-items build-input commit `6ff1840`. VERIFIED, TESTS: `forever_atlas_data` 2/2, set-one bounds 1/1 with 10 cited missing-path exemptions and one separately asserted zero-area row, ui-model integration 806 passed/6 ignored, `portrait_mask_guard` 2/2, and engine-build source-staging tests 41/41; the native extension build also passes. VERIFIED, LIVE: the current-master profession-opener fixture passes against matching server/protocol builds; captures and the client log are recorded in [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]], and both client and server are stopped. VERIFIED, CASC: the local probe extracted 0/12 requested BLPs because the active local resolver index has no archive locations for their keys; it produced no candidate BLPs. See [[forever-data#local-casc-archive-gaps-2026-11-16-utc]] and the current-master test logs.

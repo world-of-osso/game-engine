@@ -41,3 +41,4 @@ All four post-fix Human/Orc warlock process logs have zero scoped player/Imp/Tar
 
 - [[m2-product-shadowing]] — product-qualified render chains.
 - [[offline-asset-closure]] — full-catalog shipping remains a separate gate.
+- [[portrait-world-template]] — a separate white-head failure after a world template is cached.
