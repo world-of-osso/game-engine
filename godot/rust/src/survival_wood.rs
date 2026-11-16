@@ -1,5 +1,5 @@
-//! Survival wood gathering in the world (game-server `docs/specs/survival-mode.md` "Wood
-//! gathering"; `docs/specs/survival-wood-client.md`). A fellable tree is a server object
+//! Survival wood gathering in the world (game-server `docs/specs/survival-mode.md`, section
+//! 22). A fellable tree is a server object
 //! bound to the map doodad it stands for (`SurvivalTree::doodad`, the ADT MDDF uniqueId):
 //! the doodad takes the object's pick area, shakes and throws chips at each strike, and once
 //! the tree is felled it is hidden and its own meshes are cut at chop height
