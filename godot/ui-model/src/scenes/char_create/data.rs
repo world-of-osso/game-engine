@@ -53,6 +53,17 @@ const HARANIR_CLASSES: &[u8] = &[1, 3, 4, 5, 7, 8, 9, 10, 11];
 /// CharBaseInfo classes of both Dracthyr races, default class first.
 const DRACTHYR_CLASSES: &[u8] = &[13, 1, 3, 4, 5, 8, 9];
 
+/// The races character create offers: every race, or for a survivor only the survivor
+/// races (shared-protocol `SURVIVAL_RACES`, user decision 2026-11-15). Retail draws one
+/// race button per `C_CharacterCreation.GetAvailableRaces()` entry
+/// (`CharacterCreateRaceAndClassMixin:UpdateRaceButtons`, Blizzard_CharacterCreate.lua:
+/// 1809-1835), so a race a mode does not offer has no button rather than a greyed one.
+pub fn offered_races(survival: bool) -> impl Iterator<Item = &'static RaceInfo> {
+    RACES
+        .iter()
+        .filter(move |race| !survival || shared::protocol::is_survival_race(race.id))
+}
+
 pub static RACES: &[RaceInfo] = &[
     // Alliance classics
     RaceInfo {

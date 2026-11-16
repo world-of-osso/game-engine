@@ -279,3 +279,29 @@ fn background_actions_round_trip_and_reject_unknown_indices() {
     }
     assert_eq!(CharCreateAction::parse("select_background:6"), None);
 }
+
+/// Race buttons the model drew, by ChrRaces ID.
+fn race_buttons(model: &CharacterCreateModel) -> Vec<u8> {
+    let mut races: Vec<u8> = game_engine_ui_model::char_create_data::RACES
+        .iter()
+        .map(|race| race.id)
+        .filter(|id| model.registry.get_by_name(&format!("Race_{id}")).is_some())
+        .collect();
+    races.sort_unstable();
+    races
+}
+
+/// User decision 2026-11-15: the survival picker offers exactly Human, Blood Elf, Void Elf,
+/// Kul Tiran and both Haranir, with no greyed extras (Retail draws a button only per
+/// `GetAvailableRaces` entry); standard creation keeps every race.
+#[test]
+fn the_survival_race_picker_offers_exactly_the_survivor_races() {
+    let survival = survival_model(None);
+    assert_eq!(race_buttons(&survival), [1, 10, 29, 32, 86, 91]);
+    let mut standard = CharacterCreateModel::new(1920.0, 1080.0);
+    standard.sync();
+    assert_eq!(
+        race_buttons(&standard).len(),
+        game_engine_ui_model::char_create_data::RACES.len()
+    );
+}
