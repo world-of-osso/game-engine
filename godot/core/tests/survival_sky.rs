@@ -14,6 +14,7 @@ fn clock(half_minutes: f32, daylight: f32, rate: f32) -> SurvivalSkyClock {
         daylight,
         daylight_per_minute: rate,
         weather: WeatherLook::default(),
+        sight: 1.0,
     }
 }
 
@@ -111,6 +112,7 @@ fn the_survival_sky_scales_light_fog_and_dome_and_thickens_fog() {
         light_scale: 0.5,
         storm: 1.0,
         fog: 1.0,
+        sight: 1.0,
     }
     .apply(&mut scene, &mut fog, &mut dome);
     assert_eq!(scene.ambient, [0.2, 0.2, 0.25]);
@@ -136,9 +138,44 @@ fn the_survival_sky_scales_light_fog_and_dome_and_thickens_fog() {
         light_scale: 1.0,
         storm: 0.0,
         fog: 0.0,
+        sight: 1.0,
     }
     .apply(&mut scene, &mut fog, &mut dome);
     assert_eq!(scene, light());
     assert_eq!(fog, authored);
     assert_eq!(dome, [[0.2, 0.3, 0.8]]);
+}
+
+/// From a watchtower's deck the fog draws back by the lookout's sight factor (spec 12
+/// "Roofs and heights"): half again as far.
+#[test]
+fn a_lookout_sees_half_again_as_far_through_the_fog() {
+    let mut scene = light();
+    let mut fog = FogResult {
+        fog_density: 3.0,
+        main_fog_start: 50.0,
+        main_fog_end: 400.0,
+        end_fog_color_distance: 600.0,
+        ..FogResult::default()
+    };
+    let mut dome = [[0.2, 0.3, 0.8]];
+    let lookout = clock(1440.0, 1.0, 0.0);
+    let sky = SurvivalSkyClock {
+        sight: 1.5,
+        ..lookout
+    }
+    .sky(1440.0, false);
+    assert_eq!(sky.sight, 1.5);
+    sky.apply(&mut scene, &mut fog, &mut dome);
+    assert_eq!(
+        (
+            fog.fog_density,
+            fog.main_fog_start,
+            fog.main_fog_end,
+            fog.end_fog_color_distance
+        ),
+        (2.0, 75.0, 600.0, 900.0)
+    );
+    assert_eq!((scene.fog_start, scene.fog_end), (150.0, 1500.0));
+    assert_eq!(scene.ambient, light().ambient, "no other change");
 }

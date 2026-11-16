@@ -305,6 +305,9 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalStructureOpened>()
             .receive::<protocol::SurvivalStorageContents>()
             .receive::<protocol::SurvivalStorageClosed>()
+            // Roofs and heights: the structure shapes and the survivor's lookout.
+            .receive::<protocol::SurvivalStructureShapes>()
+            .receive::<protocol::SurvivalLookout>()
             // Survival farming and fishing: plots, field work, the fishing cast and its reel.
             .receive::<protocol::SurvivalFarmPlot>()
             .receive::<protocol::SurvivalFieldWorkProgress>()

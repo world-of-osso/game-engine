@@ -369,6 +369,48 @@ impl GameObjects {
             body.force_update_transform();
         }
     }
+    /// The loaded model node of object `id`.
+    fn model_node(&self, id: u64) -> Option<Gd<Node3D>> {
+        self.objects
+            .get(&id)?
+            .node
+            .get_node_or_null("GameObjectModel")?
+            .try_cast::<Node3D>()
+            .ok()
+    }
+
+    /// Object `id`'s loaded model, to tell when it is rebuilt.
+    pub(crate) fn model_instance(&self, id: u64) -> Option<InstanceId> {
+        self.model_node(id).map(|model| model.instance_id())
+    }
+
+    /// Fade object `id`'s meshes to `transparency` (`GeometryInstance3D`, 0 opaque); the
+    /// meshes it set.
+    pub(crate) fn set_transparency(&self, id: u64, transparency: f32) -> usize {
+        let Some(model) = self.model_node(id) else {
+            return 0;
+        };
+        let meshes = model
+            .find_children_ex("*")
+            .type_("MeshInstance3D")
+            .owned(false)
+            .done();
+        for mesh in meshes.iter_shared() {
+            mesh.cast::<godot::classes::MeshInstance3D>()
+                .set_transparency(transparency);
+        }
+        meshes.len()
+    }
+
+    /// Object `id`'s authored collision body.
+    pub(crate) fn collision_rid(&self, id: u64) -> Option<Rid> {
+        self.model_node(id)?
+            .get_node_or_null("M2Collision")?
+            .try_cast::<StaticBody3D>()
+            .ok()
+            .map(|body| body.get_rid())
+    }
+
     /// The top centre of the object's model bounds, where its soft target icon sits.
     pub fn icon_anchor(&self, id: u64) -> Option<Vector3> {
         let model = self
@@ -1151,6 +1193,129 @@ mod tests {
     /// WoW `(x, y, z)` in engine coordinates (game-server `wow_to_bevy`).
     fn engine(x: f32, y: f32, z: f32) -> Vector3 {
         Vector3::new(x, z, -y)
+    }
+
+    /// Height where a vertical line meets one authored triangle in native M2 axes.
+    fn triangle_roof_height(points: [[f32; 3]; 3], at: [f32; 2]) -> Option<f32> {
+        let [a, b, c] = points.map(glam::Vec3::from_array);
+        let (edge_b, edge_c) = ((b - a).truncate(), (c - a).truncate());
+        let delta = glam::Vec2::from_array(at) - a.truncate();
+        let determinant = edge_b.perp_dot(edge_c);
+        if determinant.abs() < 1e-6 {
+            return None;
+        }
+        let u = delta.perp_dot(edge_c) / determinant;
+        let v = edge_b.perp_dot(delta) / determinant;
+        (u >= -1e-5 && v >= -1e-5 && u + v <= 1.0 + 1e-5)
+            .then_some(a.z + u * (b.z - a.z) + v * (c.z - a.z))
+    }
+
+    #[test]
+    fn wooden_awning_canopy_stays_horizontal_over_the_sheltered_survivor() {
+        use shared::protocol::{
+            SurvivalCoverBox, SurvivalPose, SurvivalRoofSnap, SurvivalStructureKind,
+            SurvivalStructureShape, SurvivalWallTop,
+        };
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/models");
+        let model = std::fs::read(data.join("5169960.m2")).unwrap();
+        let skin = std::fs::read(data.join("5344885.skin")).unwrap();
+        let model = game_engine_core::m2::parse_model(&model, &skin).unwrap();
+        // Display 90529: submesh 6 is the canopy; the rear timber beam is in submesh 0.
+        let canopy = &model.submeshes[6];
+        let first = canopy.triangle_start as usize;
+        let triangles: Vec<[[f32; 3]; 3]> = model.indices
+            [first..first + usize::from(canopy.triangle_count)]
+            .chunks_exact(3)
+            .map(|indices| {
+                std::array::from_fn(|i| model.vertices[usize::from(indices[i])].position)
+            })
+            .collect();
+        let beam = [-0.3263, -0.2774, 4.0670];
+        assert!(
+            model.vertices.iter().any(|vertex| {
+                (glam::Vec3::from_array(vertex.position) - glam::Vec3::from_array(beam)).length()
+                    < 0.001
+            }),
+            "the support point is an actual M2 vertex"
+        );
+        let roof = SurvivalStructureShape {
+            kind: SurvivalStructureKind::FlatRoof,
+            scale: 0.8,
+            min: [-0.4431, -2.9772, -0.2526],
+            max: [3.4996, 2.4748, 4.5934],
+            snap: Some(SurvivalRoofSnap::Out(beam.map(|value| value * 0.8))),
+            covers: vec![SurvivalCoverBox {
+                min: [0.24, -2.48],
+                max: [3.04, 1.92],
+                height: 2.96,
+            }],
+            deck: None,
+            ladder: None,
+        };
+        for facing in [0.0, std::f32::consts::FRAC_PI_2] {
+            let wall = SurvivalWallTop {
+                object: 7,
+                pose: SurvivalPose {
+                    x: 100.0,
+                    y: 200.0,
+                    z: 50.0,
+                    facing,
+                },
+                top: 52.4859,
+                centre: [-0.08175, 0.0005],
+                half_length: 2.7236,
+            };
+            let pose = roof.on_wall(&wall, 1.0).unwrap();
+            let placed = placed_model(engine(pose.x, pose.y, pose.z), pose.facing, roof.scale);
+            let contact = placed * crate::assets::wow_vec3(beam);
+            assert!(
+                (contact.y - wall.top).abs() < 0.001,
+                "beam, not post feet, touches wall"
+            );
+            let cover = roof.covers_at(pose).next().unwrap();
+            // Stay just inside the cover edges: a round trip through world f32 axes
+            // may put an exact boundary coordinate a few micrometers outside.
+            for x in [0.31, 1.6, 3.79] {
+                for y in [-3.09, 0.0, 2.39] {
+                    let height = triangles
+                        .iter()
+                        .filter_map(|points| triangle_roof_height(*points, [x, y]))
+                        .min_by(f32::total_cmp)
+                        .expect("canopy triangle above each cover sample");
+                    let rendered = placed * crate::assets::wow_vec3([x, y, height]);
+                    let (wx, wy) = pose.to_world([x * roof.scale, y * roof.scale]);
+                    assert!((rendered.x - wx).abs() < 0.001 && (rendered.z + wy).abs() < 0.001);
+                    assert!(
+                        (2.1..3.3).contains(&(rendered.y - wall.pose.z)),
+                        "roof above human head"
+                    );
+                    assert!(
+                        cover.shelters([wx, wy, wall.pose.z], 10.0),
+                        "sample ({x}, {y}) at facing {facing}"
+                    );
+                    assert!(
+                        rendered.y >= cover.underside(),
+                        "shelter height never exceeds visible roof"
+                    );
+                }
+            }
+            let horizontal_area: f32 = triangles
+                .iter()
+                .map(|points| {
+                    let [a, b, c] = points.map(|point| placed * crate::assets::wow_vec3(point));
+                    let cross = (b - a).cross(c - a);
+                    if cross.length() > 0.6 && cross.normalized().y.abs() > 0.9 {
+                        cross.length() * 0.5
+                    } else {
+                        0.0
+                    }
+                })
+                .sum();
+            assert!(
+                horizontal_area > 10.0,
+                "a horizontal canopy, not a vertical slab"
+            );
+        }
     }
 
     /// FDID 1686555 has a product receipt but no flat model file, matching the world-object boundary.

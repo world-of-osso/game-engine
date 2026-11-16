@@ -1,3 +1,10 @@
+## Roof canopy support point — 2026-11-16
+
+VERIFIED (native M2/SKIN): display 90529 has a horizontal canopy. Its post feet were incorrectly snapped to the wall top, which raised the canopy and left posts hanging above the wall. Explicit beam/eave support points and a canopy-only cover rectangle replace the GeoBox-minimum snap; native geometry tests compare the rendered roof with the shelter samples. See [[survival-bases#roofs-and-heights-wp10b]]. VERIFIED, LIVE: the 10 yd elevated side view and inspected 3× crop frame the horizontal cover, wall, sheltered survivor and warmth tooltip together; see [[survival-bases#canopy-support-live-proof--2026-11-16]].
+
+## Survival roofs and heights (WP10b) — 2026-11-16
+
+Roofs, the lean-to and the watchtower reach the client as shaped structures. The preview snaps a roof onto a wall top with the server's own rule. The own base's roofs fade and let the camera pass, snow stays off the ground under them, and a lookout's fog draws back. See [[survival-bases#roofs-and-heights-wp10b]].
 ### Forever atlas post-master verification — 2026-11-16 UTC
 
 VERIFIED, REBASE: branch `fix/forever-profession-atlas` is rebased onto master `387ea523`; `git merge-base` is that SHA. Its history includes portrait-mask commit `803c21ad9` and defined-items build-input commit `6ff1840`. VERIFIED, TESTS: `forever_atlas_data` 2/2, set-one bounds 1/1 with 10 cited missing-path exemptions and one separately asserted zero-area row, ui-model integration 806 passed/6 ignored, `portrait_mask_guard` 2/2, and engine-build source-staging tests 41/41; the native extension build also passes. VERIFIED, LIVE: the current-master profession-opener fixture passes against matching server/protocol builds; captures and the client log are recorded in [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]], and both client and server are stopped. VERIFIED, CASC: the local probe extracted 0/12 requested BLPs because the active local resolver index has no archive locations for their keys; it produced no candidate BLPs. See [[forever-data#local-casc-archive-gaps-2026-11-16-utc]] and the current-master test logs.
