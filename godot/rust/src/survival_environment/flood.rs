@@ -17,6 +17,7 @@ use crate::terrain::objects::TerrainObjects;
 struct Surface {
     node: Option<Gd<MeshInstance3D>>,
     level_bits: Option<u32>,
+    visible: bool,
 }
 
 struct ActiveFlood {
@@ -50,6 +51,7 @@ impl FloodWater {
             .map(|_| Surface {
                 node: None,
                 level_bits: None,
+                visible: false,
             })
             .collect();
         self.active = Some(ActiveFlood {
@@ -69,6 +71,7 @@ impl FloodWater {
                 node.free();
             }
             surface.level_bits = None;
+            surface.visible = false;
         }
     }
 
@@ -142,6 +145,7 @@ fn sync_surface(
             node.free();
         }
         surface.level_bits = None;
+        surface.visible = false;
         return Ok(());
     }
     if surface.node.is_none() {
@@ -149,10 +153,14 @@ fn sync_surface(
         node.set_name(&format!("SurvivalFlood{}", zone.name));
         parent.add_child(&node);
         surface.node = Some(node);
+        surface.visible = true;
     }
     let level = flood.level_at(zone, minutes);
     let node = surface.node.as_mut().expect("created flood surface");
-    node.set_visible(true);
+    if !surface.visible {
+        node.set_visible(true);
+        surface.visible = true;
+    }
     if surface.level_bits != Some(level.to_bits()) {
         node.set_position(Vector3::new(0.0, level, 0.0));
         surface.level_bits = Some(level.to_bits());
