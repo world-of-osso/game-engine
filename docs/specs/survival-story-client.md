@@ -30,6 +30,7 @@ The client presents the world-shared survival story and prestige decisions from 
 - `godot/rust/src/account_game_modes_tests.rs` — real decoded messages reach the correct client state.
 - `godot/ui-model/tests/roster_mapping.rs` — campaign/reset card mapping.
 - `godot/network/src/replica` tests — full fingerprint and missing/unknown codec errors.
+- `godot/core/tests/survival_story_radio.rs` — the real Argent Healer 27305/display 24936 has an imported profile, ten authored choices and a decodable body bake.
 
 ## Known gaps (current cycle)
 
