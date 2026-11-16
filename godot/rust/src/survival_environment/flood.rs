@@ -65,7 +65,7 @@ impl FloodWater {
             return;
         };
         for surface in &mut active.surfaces {
-            if let Some(mut node) = surface.node.take() {
+            if let Some(node) = surface.node.take() {
                 node.free();
             }
             surface.level_bits = None;
@@ -138,7 +138,7 @@ fn sync_surface(
     map_id: u32,
 ) -> Result<(), String> {
     if zone.map_id != map_id {
-        if let Some(mut node) = surface.node.take() {
+        if let Some(node) = surface.node.take() {
             node.free();
         }
         surface.level_bits = None;
