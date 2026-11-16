@@ -119,6 +119,12 @@ func run_test() -> void:
 	if not Readiness.is_ready(client.account_state()):
 		fail("Work queued again after settling: " + str(client.account_state().world_objects))
 		return
+	if not await wait_for_measure_gate():
+		fail("External benchmark gate did not release")
+		return
+	if requires_alive_player() and not await wait_for_alive(5000):
+		fail("Player is not alive before measurement: " + str(client.account_state().get("local_player_health")))
+		return
 	var receipt_path := OS.get_environment("BENCH_SCENERY_RECEIPT")
 	if receipt_path != "":
 		var state: Dictionary = client.account_state()
@@ -134,10 +140,14 @@ func run_test() -> void:
 			return
 	var spawn := Vector2(player.position.x, player.position.z)
 	print("BENCH_SCENE ", JSON.stringify({"character": character, "spawn": [spawn.x, spawn.y],
+		"health": client.account_state().get("local_player_health"),
 		"objects": client.account_state().world_objects, "load": load_average()}))
 	if OS.get_environment("BENCH_NODES") == "1":
 		print("BENCH_NODES ", JSON.stringify(node_census(root)))
 	await measure("idle", segment_s, func(_t: float): pass)
+	if requires_alive_player() and not player_is_alive():
+		fail("Player died during idle measurement")
+		return
 	# After a measured segment, not on the first settled frame: the loading fade and the
 	# world light both finish within those seconds, and their overlay would otherwise be
 	# the captured frame.
@@ -147,6 +157,14 @@ func run_test() -> void:
 	var systems_s := OS.get_environment("BENCH_SYSTEMS_S")
 	if systems_s != "":
 		await measure("idle_systems", float(systems_s), func(_t: float): pass, true)
+	if requires_alive_player() and not player_is_alive():
+		fail("Player died during idle systems measurement")
+		return
+	if OS.get_environment("BENCH_IDLE_ONLY") == "1":
+		print("FIXTURE FRAME_BENCHMARK_DONE")
+		client.free()
+		quit(0)
+		return
 	await measure("orbit", segment_s, func(t: float):
 		client.set_camera_orbit(yaw + TAU * t / segment_s, PITCH, DISTANCE))
 	client.set_camera_orbit(yaw, PITCH, DISTANCE)
@@ -170,6 +188,43 @@ func run_test() -> void:
 	print("FIXTURE FRAME_BENCHMARK_DONE")
 	client.free()
 	quit(0)
+
+func requires_alive_player() -> bool:
+	return OS.get_environment("BENCH_REQUIRE_ALIVE") == "1"
+
+func player_is_alive() -> bool:
+	var health = client.account_state().get("local_player_health")
+	return health != null and float(health) > 0.0
+
+func wait_for_alive(timeout_ms: int) -> bool:
+	var deadline := Time.get_ticks_msec() + timeout_ms
+	while Time.get_ticks_msec() < deadline:
+		if player_is_alive():
+			return true
+		await process_frame
+	return player_is_alive()
+
+func wait_for_measure_gate() -> bool:
+	var path := OS.get_environment("BENCH_GATE")
+	if path.is_empty():
+		return true
+	var ready := FileAccess.open(path, FileAccess.WRITE)
+	if ready == null:
+		return false
+	ready.store_line("ready")
+	ready.close()
+	var deadline := Time.get_ticks_msec() + 120000
+	while Time.get_ticks_msec() < deadline:
+		var current := FileAccess.open(path, FileAccess.READ)
+		if current != null:
+			var value := current.get_as_text().strip_edges()
+			current.close()
+			if value == "measure":
+				return true
+			if value == "abort":
+				return false
+		await process_frame
+	return false
 
 func measure(segment: String, seconds: float, step: Callable, with_systems := false) -> void:
 	await begin(segment, with_systems)
