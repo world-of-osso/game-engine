@@ -114,8 +114,17 @@ mod tests {
             assert_eq!(page.spec.name, background);
             assert_eq!(page.class.nodes.len(), 25);
             assert_eq!(page.spec.nodes.len(), 25);
-            let choices = page.spec.nodes.iter().filter(|node| node.node_type == 2);
-            assert_eq!(choices.count(), 3);
+            let choices: Vec<_> = page
+                .spec
+                .nodes
+                .iter()
+                .filter(|n| n.node_type == 2)
+                .collect();
+            assert_eq!(choices.len(), 3);
+            assert!(
+                choices.iter().all(|node| node.flags & 1 != 0),
+                "ShowMultipleIcons"
+            );
             for entry in page
                 .class
                 .nodes
