@@ -233,9 +233,8 @@ fn the_base_panel_shows_state_actions_grants_and_storage() {
     }
 }
 
-/// Seventeen structures (with the WP10b roofs, watchtower and lean-to) fill four rows: the
-/// drawer shows three, as tall as before, and scrolls to the fourth beside a
-/// `MinimalScrollBar` (Retail `HouseEditorStorageFrame` scrolls its catalog grid).
+/// The 24 buildable structures, including WP16 stations, fill five rows. The drawer
+/// shows three rows and scrolls to every remaining tile beside a `MinimalScrollBar`.
 #[test]
 fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
     use game_engine_ui_survival::bases_component::TILE_LIST;
@@ -245,7 +244,7 @@ fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
         .into_iter()
         .filter(|kind| *kind != SurvivalStructureKind::Debris)
         .collect();
-    assert_eq!(kinds.len(), 17);
+    assert_eq!(kinds.len(), 24);
     let view = SurvivalBuildView {
         tiles: kinds.iter().map(|&kind| tile(kind, true, false)).collect(),
         ..build_view(true, false)
@@ -284,6 +283,23 @@ fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
         Some(format!("{BUILD_PICK_PREFIX}Watchtower").as_str())
     );
     assert!(has(&registry, "SurvivalBuildTileLeanTo"));
+    assert!(registry.scroll_lists.scroll_to(TILE_LIST, 2));
+    screen.sync(&shared, &mut registry);
+    for kind in [
+        SurvivalStructureKind::Forge,
+        SurvivalStructureKind::Anvil,
+        SurvivalStructureKind::Stove,
+        SurvivalStructureKind::TanningRack,
+        SurvivalStructureKind::Loom,
+        SurvivalStructureKind::AlchemyTable,
+        SurvivalStructureKind::Smokehouse,
+    ] {
+        assert_eq!(
+            onclick(&registry, &format!("SurvivalBuildTile{kind:?}")).as_deref(),
+            Some(format!("{BUILD_PICK_PREFIX}{kind:?}").as_str()),
+            "{kind:?} is reachable in the last three rows"
+        );
+    }
     // It stops at its last row.
     assert!(!registry.scroll_lists.scroll_to(TILE_LIST, 5));
 }
