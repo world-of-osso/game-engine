@@ -1,3 +1,7 @@
+## Roof canopy support point — 2026-11-16
+
+VERIFIED (native M2/SKIN): display 90529 has a horizontal canopy. Its post feet were incorrectly snapped to the wall top, which raised the canopy and left posts hanging above the wall. Explicit beam/eave support points and a canopy-only cover rectangle replace the GeoBox-minimum snap; native geometry tests compare the rendered roof with the shelter samples. See [[survival-bases#roofs-and-heights-wp10b]].
+
 ## Survival roofs and heights (WP10b) — 2026-11-16
 
 Roofs, the lean-to and the watchtower reach the client as shaped structures. The preview snaps a roof onto a wall top with the server's own rule. The own base's roofs fade and let the camera pass, snow stays off the ground under them, and a lookout's fog draws back. See [[survival-bases#roofs-and-heights-wp10b]].

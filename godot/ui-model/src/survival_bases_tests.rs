@@ -699,11 +699,11 @@ fn shapes() -> SurvivalStructureShapes {
                 scale: 0.8,
                 min,
                 max,
-                snap: Some(SurvivalRoofSnap::Out),
+                snap: Some(SurvivalRoofSnap::Out([-0.26104, -0.22192, 3.2536])),
                 covers: vec![SurvivalCoverBox {
-                    min: [min[0], min[1]],
-                    max: [max[0], max[1]],
-                    height: 3.52,
+                    min: [0.24, -2.48],
+                    max: [3.04, 1.92],
+                    height: 2.96,
                 }],
                 deck: None,
                 ladder: None,
@@ -786,7 +786,19 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         (preview.x, preview.y, preview.z, preview.facing),
         (expected.x, expected.y, expected.z, expected.facing)
     );
-    assert!((preview.z - (42.485904 - (-0.2526))).abs() < 0.001);
+    assert!(
+        (preview.z + 3.2536 - 42.485904).abs() < 0.001,
+        "rear beam on the wall"
+    );
+    let cover = shapes()
+        .get(SurvivalStructureKind::FlatRoof)
+        .unwrap()
+        .covers[0];
+    let underside = preview.z + cover.height;
+    assert!(
+        (2.1..2.3).contains(&(underside - wall.z)),
+        "canopy stays just above head height"
+    );
     assert_eq!(
         state.place(),
         Some(SurvivalPlaceStructure {
@@ -882,8 +894,8 @@ fn a_roof_hides_the_survivor_only_while_it_is_over_the_head_and_crosses_the_sigh
     let mut state = state();
     state.receive_shapes(shapes());
     let roof = SurvivalStructureInfo {
-        z: 43.57,
-        ..structure(31, SurvivalStructureKind::FlatRoof, SITE.0, SITE.1)
+        z: 39.2323,
+        ..structure(31, SurvivalStructureKind::FlatRoof, SITE.0 - 1.5, SITE.1)
     };
     let tower = structure(32, SurvivalStructureKind::Watchtower, SITE.0 - 30.0, SITE.1);
     state.receive_structures(SurvivalStructures {
@@ -897,7 +909,7 @@ fn a_roof_hides_the_survivor_only_while_it_is_over_the_head_and_crosses_the_sigh
         "the camera above and behind looks down through it"
     );
     assert!(
-        !state.hides_survivor(31, [SITE.0 + 12.0, SITE.1, 42.5], head),
+        !state.hides_survivor(31, [SITE.0 + 12.0, SITE.1, 42.05], head),
         "a level camera under its eaves"
     );
     assert!(
