@@ -7,7 +7,7 @@ use game_engine_core::survival_flood::flood_geometry;
 #[test]
 fn a_flood_zone_tracks_sampled_ground_and_keeps_liquid_winding() {
     let water = flood_geometry([-9612.0, -548.0], [-9340.0, 4.0], 61.0, |_, _| Some(60.0));
-    let cell = 1600.0 / 3.0 / 16.0 / 16.0;
+    let cell: f32 = 1600.0 / 3.0 / 16.0 / 16.0;
     let (columns, rows) = (
         (272.0 / cell).ceil() as usize,
         (552.0 / cell).ceil() as usize,
@@ -64,7 +64,7 @@ fn a_small_zone_builds_water_when_its_ground_is_below_the_flood_level() {
     let water = flood_geometry([-10820.0, 1292.0], [-10800.0, 1300.0], 31.0, |_, _| {
         Some(30.0)
     });
-    let cell = 1600.0 / 3.0 / 16.0 / 16.0;
+    let cell: f32 = 1600.0 / 3.0 / 16.0 / 16.0;
     let columns = (20.0 / cell).ceil() as usize;
     let rows = (8.0 / cell).ceil() as usize;
     assert_eq!(water.positions.len(), (columns + 1) * (rows + 1));
