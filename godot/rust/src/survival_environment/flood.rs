@@ -18,7 +18,6 @@ struct Surface {
     node: Option<Gd<MeshInstance3D>>,
     level_bits: Option<u32>,
     terrain_epoch: Option<u64>,
-    visible: bool,
 }
 
 struct ActiveFlood {
@@ -53,7 +52,6 @@ impl FloodWater {
                 node: None,
                 level_bits: None,
                 terrain_epoch: None,
-                visible: false,
             })
             .collect();
         self.active = Some(ActiveFlood {
@@ -69,12 +67,7 @@ impl FloodWater {
             return;
         };
         for surface in &mut active.surfaces {
-            if let Some(node) = surface.node.take() {
-                node.free();
-            }
-            surface.level_bits = None;
-            surface.terrain_epoch = None;
-            surface.visible = false;
+            release_surface(surface);
         }
     }
 
@@ -147,45 +140,51 @@ fn sync_surface(
     map_id: u32,
 ) -> Result<(), String> {
     if zone.map_id != map_id {
-        if let Some(node) = surface.node.take() {
-            node.free();
-        }
-        surface.level_bits = None;
-        surface.terrain_epoch = None;
-        surface.visible = false;
+        release_surface(surface);
         return Ok(());
     }
     let terrain_epoch = terrain.data_epoch();
     if surface.terrain_epoch != Some(terrain_epoch) {
-        if let Some(node) = surface.node.take() {
-            node.free();
-        }
-        surface.level_bits = None;
-        surface.visible = false;
-        let geometry = zone_geometry(zone, terrain);
-        if geometry.indices.is_empty() {
-            surface.terrain_epoch = Some(terrain_epoch);
-            return Ok(());
-        }
-        let mut node = objects.flood_surface(zone.map_id, geometry)?;
-        node.set_name(&format!("SurvivalFlood{}", zone.name));
-        parent.add_child(&node);
-        surface.node = Some(node);
-        surface.terrain_epoch = Some(terrain_epoch);
-        surface.visible = true;
+        rebuild_surface(surface, zone, terrain_epoch, parent, terrain, objects)?;
     }
     let Some(node) = surface.node.as_mut() else {
         return Ok(());
     };
     let level = flood.level_at(zone, minutes);
-    if !surface.visible {
-        node.set_visible(true);
-        surface.visible = true;
-    }
     if surface.level_bits != Some(level.to_bits()) {
         node.set_position(Vector3::new(0.0, level, 0.0));
         surface.level_bits = Some(level.to_bits());
     }
+    Ok(())
+}
+
+fn release_surface(surface: &mut Surface) {
+    if let Some(node) = surface.node.take() {
+        node.free();
+    }
+    surface.level_bits = None;
+    surface.terrain_epoch = None;
+}
+
+fn rebuild_surface(
+    surface: &mut Surface,
+    zone: &SurvivalFloodZone,
+    terrain_epoch: u64,
+    parent: &mut Gd<Node3D>,
+    terrain: &StreamedTerrain,
+    objects: &mut TerrainObjects,
+) -> Result<(), String> {
+    release_surface(surface);
+    let geometry = zone_geometry(zone, terrain);
+    if geometry.indices.is_empty() {
+        surface.terrain_epoch = Some(terrain_epoch);
+        return Ok(());
+    }
+    let mut node = objects.flood_surface(zone.map_id, geometry)?;
+    node.set_name(&format!("SurvivalFlood{}", zone.name));
+    parent.add_child(&node);
+    surface.node = Some(node);
+    surface.terrain_epoch = Some(terrain_epoch);
     Ok(())
 }
 
