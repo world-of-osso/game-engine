@@ -93,6 +93,14 @@ const CHOICE_HEIGHT: f32 = 544.0;
 const CHOICE_TILE_WIDTH: f32 = 232.0;
 const CHOICE_TILE_HEIGHT: f32 = 123.0;
 const CHOICES_PER_PAGE: usize = 6;
+const CHOICE_GRID_COLUMNS: usize = 2;
+const CHOICE_GRID_TOP: f32 = 112.0;
+const CHOICE_ROW_GAP: f32 = 8.0;
+const CHOICE_PAGING_TOP: f32 = CHOICE_GRID_TOP
+    + (CHOICES_PER_PAGE / CHOICE_GRID_COLUMNS) as f32 * CHOICE_TILE_HEIGHT
+    + (CHOICES_PER_PAGE / CHOICE_GRID_COLUMNS - 1) as f32 * CHOICE_ROW_GAP;
+const PAGE_ARROW_SIZE: f32 = 32.0;
+const PAGE_ARROW_GAP: f32 = 5.0;
 
 /// The complete story surface. Each member is a separate top-level Retail frame.
 pub fn survival_story_screen(ctx: &SharedContext) -> Element {
@@ -550,10 +558,10 @@ fn legacy_choice_frame(view: &LegacyChoiceView) -> Element {
     let choices: Element = visible
         .enumerate()
         .map(|(slot, choice)| {
-            let row = slot / 2;
-            let col = slot % 2;
+            let row = slot / CHOICE_GRID_COLUMNS;
+            let col = slot % CHOICE_GRID_COLUMNS;
             let left = x0 + col as f32 * (CHOICE_TILE_WIDTH + 18.0);
-            let top = 112.0 + row as f32 * (CHOICE_TILE_HEIGHT + 8.0);
+            let top = CHOICE_GRID_TOP + row as f32 * (CHOICE_TILE_HEIGHT + CHOICE_ROW_GAP);
             legacy_choice_tile(
                 choice,
                 view.selected.as_deref() == Some(&choice.key),
@@ -577,7 +585,7 @@ fn legacy_choice_frame(view: &LegacyChoiceView) -> Element {
             justify_v: "MIDDLE",
             pos_type: "absolute",
             left: 50.0,
-            top: -17.0,
+            top: -33.0,
         }
     };
     let close = close_button(
@@ -585,23 +593,8 @@ fn legacy_choice_frame(view: &LegacyChoiceView) -> Element {
         (CHOICE_WIDTH - 46.0, 7.0),
         RESET_CANCEL,
     );
-    let prev_enabled = view.page > 0;
-    let next_enabled = (view.page + 1) * CHOICES_PER_PAGE < view.offer.choices.len();
-    let prev = panel_button(
-        "PlayerChoicePrevious".into(),
-        "‹",
-        PAGE_PREVIOUS,
-        prev_enabled,
-        (192.0, CHOICE_HEIGHT - 49.0, 80.0, 24.0),
-    );
-    let next = panel_button(
-        "PlayerChoiceNext".into(),
-        "›",
-        PAGE_NEXT,
-        next_enabled,
-        (328.0, CHOICE_HEIGHT - 49.0, 80.0, 24.0),
-    );
-    let children = [frame_art, title, choices, prev, next, close]
+    let paging = legacy_choice_paging(view);
+    let children = [frame_art, title, choices, paging, close]
         .into_iter()
         .flatten()
         .collect::<Element>();
@@ -617,6 +610,68 @@ fn legacy_choice_frame(view: &LegacyChoiceView) -> Element {
             translate_y: "-50%",
             strata: FrameStrata::High,
             {children}
+        }
+    }
+}
+
+/// PagingControlsHorizontalTemplate: PageText, 32 px arrows and 5 px spacing.
+fn legacy_choice_paging(view: &LegacyChoiceView) -> Element {
+    let pages = view.offer.choices.len().div_ceil(CHOICES_PER_PAGE);
+    let page_text = game_engine_ui_model::global_strings::require("PAGE_NUMBER_WITH_MAX")
+        .replacen("%d", &(view.page + 1).to_string(), 1)
+        .replacen("%d", &pages.to_string(), 1);
+    let text_width =
+        ui_toolkit::text_measure::measure_text(&page_text, GameFont::FrizQuadrata, 12.0)
+            .expect("PagingControls PageText metrics")
+            .0;
+    let width = text_width + 2.0 * (PAGE_ARROW_SIZE + PAGE_ARROW_GAP);
+    let previous = legacy_page_button(
+        "PlayerChoicePrevious",
+        PAGE_PREVIOUS,
+        view.page > 0,
+        (130_869, 130_868, 130_867),
+        text_width + PAGE_ARROW_GAP,
+    );
+    let next = legacy_page_button(
+        "PlayerChoiceNext",
+        PAGE_NEXT,
+        view.page + 1 < pages,
+        (130_866, 130_865, 130_864),
+        text_width + PAGE_ARROW_SIZE + 2.0 * PAGE_ARROW_GAP,
+    );
+    rsx! {
+        r#frame {
+            name: "PlayerChoicePagingControls", width, height: PAGE_ARROW_SIZE,
+            pos_type: "absolute", left: "50%", translate_x: "-50%", top: CHOICE_PAGING_TOP,
+            fontstring {
+                name: "PlayerChoicePageText", text: {page_text.as_str()},
+                width: text_width, height: PAGE_ARROW_SIZE, font_size: 12.0,
+                font_color: HIGHLIGHT_FONT_COLOR, justify_v: "MIDDLE",
+                pos_type: "absolute", left: 0.0, top: 0.0,
+            }
+            {previous}
+            {next}
+        }
+    }
+}
+
+fn legacy_page_button(
+    name: &str,
+    action: &str,
+    enabled: bool,
+    (up, pushed, disabled_art): (u32, u32, u32),
+    left: f32,
+) -> Element {
+    let disabled = !enabled;
+    let action = if enabled { action } else { "" };
+    rsx! {
+        button {
+            name: {DynName(name.into())}, width: PAGE_ARROW_SIZE, height: PAGE_ARROW_SIZE,
+            pos_type: "absolute", left, top: 0.0,
+            onclick: action, disabled, button_default_skin: false,
+            button_fdid_normal: up, button_fdid_pushed: pushed,
+            button_fdid_disabled: disabled_art, button_fdid_highlight: 130_757,
+            button_highlight_blend_mode: "ADD",
         }
     }
 }
@@ -642,17 +697,20 @@ fn neutral_choice_frame_art() -> Element {
         "ui-frame-neutral-titleleft",
         (50.0, -33.0, 202.0, 85.0),
     );
-    let title_middle = atlas_tile(
-        "PlayerChoiceTitleMiddle",
-        AtlasArt {
-            fdid: 2_142_239,
-            atlas: (1024.0, 1024.0),
-            rect: (0.0, 128.0, 1.0, 86.0),
-        },
-        (252.0, -33.0, 96.0, 85.0),
-        true,
-        false,
-    );
+    // PlayerChoiceFrame.Title.Middle overlaps each cap by 60 px.
+    let title_middle = rsx! {
+        texture {
+            name: "PlayerChoiceTitleMiddle",
+            texture_atlas: "_ui-frame-neutral-titlemiddle",
+            width: 216.0,
+            height: 85.0,
+            pos_type: "absolute",
+            left: 192.0,
+            top: -33.0,
+            horiz_tile: true,
+            draw_layer: "BACKGROUND",
+        }
+    };
     let title_right = named_atlas_texture(
         "PlayerChoiceTitleRight".into(),
         "ui-frame-neutral-titleright",

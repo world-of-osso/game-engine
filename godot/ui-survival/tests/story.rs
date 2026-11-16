@@ -270,6 +270,22 @@ fn the_legacy_picker_is_a_paged_retail_player_choice_frame() {
         assert_eq!(icon.position.top, Val::Px(16.0));
     }
     assert_eq!(text(&registry, "PlayerChoiceTitle"), "Choose a Legacy");
+    assert_eq!(text(&registry, "PlayerChoicePageText"), "Page 1/2");
+    let middle = registry
+        .get(registry.get_by_name("PlayerChoiceTitleMiddle").unwrap())
+        .unwrap();
+    assert_eq!(middle.position.left, Val::Px(192.0));
+    assert_eq!(middle.width.value(), 216.0);
+    for name in ["PlayerChoicePrevious", "PlayerChoiceNext"] {
+        let button = registry.get(registry.get_by_name(name).unwrap()).unwrap();
+        assert_eq!((button.width.value(), button.height.value()), (32.0, 32.0));
+        let Some(WidgetData::Button(art)) = &button.widget_data else {
+            panic!("PagingControls arrows must be actionable buttons");
+        };
+        assert!(art.normal_texture.is_some());
+        assert!(art.pushed_texture.is_some());
+        assert!(art.disabled_texture.is_some());
+    }
     assert!(has(&registry, "PlayerChoiceOption_legacy_0"));
     assert!(has(&registry, "PlayerChoiceOption_legacy_5"));
     assert!(
@@ -300,6 +316,7 @@ fn the_legacy_picker_is_a_paged_retail_player_choice_frame() {
         }),
         ..Default::default()
     });
+    assert_eq!(text(&second_page, "PlayerChoicePageText"), "Page 2/2");
     assert!(has(&second_page, "PlayerChoiceOption_legacy_6"));
     assert!(has(&second_page, "PlayerChoiceOption_legacy_7"));
     assert!(!has(&second_page, "PlayerChoiceOption_legacy_0"));
