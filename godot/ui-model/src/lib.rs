@@ -366,6 +366,8 @@ pub mod bag_data;
 pub mod container_layout_data;
 #[path = "../../core/src/game/spell_catalog/csv_records.rs"]
 pub(crate) mod csv_records;
+#[path = "game/defined_items.rs"]
+pub mod defined_items;
 #[path = "game/item_catalog.rs"]
 pub mod item_catalog;
 #[path = "game/item_icons.rs"]

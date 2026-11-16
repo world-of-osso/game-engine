@@ -25,6 +25,11 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 - [x] The bar is a bottom managed frame: `BOTTOM_FRAME_CONTAINER_MARGIN` (15) above the shown bottom action bars, and stacked 15 above the survival needs HUD where that stands in its place.
 - [x] The bar's state comes from `SurvivalReelTension` (10 Hz while reeling) and hides when the fish is landed, lost or the line breaks.
 
+### Survival server-defined items
+- [x] Items the survival mode has that Retail does not (game-server `crates/server-survival/data/defined_items.tsv`, IDs 9000001-9009999 above Retail's 287078) are in the client's Retail item catalog from `godot/ui-model/src/game/defined_items.tsv`, an identical copy: each is its template Retail item's entry with the table's name, class, quality, stack, sell price, icon and description, so bags, cast bars, recipes and tooltips name and draw it like a Retail item. A defined ID that is a Retail item, or a missing template, fails the catalog load.
+- [x] Spinach Seeds 9000001 (`inv_farm_seedofharmony2` 656445), Spinach 9000002 (`inv_misc_plant_01` 237424, the Retail leafy-greens icon) and Spinach Soufflé 9000003 (`inv_cooking_90_phantasmalsoufflefries` 3671897, Retail's soufflé icon), requested 2026-11-15.
+- [x] Harvesting a crop without a Retail harvest spell (spinach) shows "Harvest" with the crop's icon on the cast bar; planting it shows "Planting" with the seed's.
+
 ### Leaving
 - [x] Leaving the world forgets the plots, the running work and the fishing state.
 
@@ -43,6 +48,7 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 - `godot/ui-model/src/ui/screens/fishing_tension_component.rs`, `godot/ui-model/tests/fishing_tension.rs` — the TugOfWar widget and its docking.
 - `godot/ui-model/src/talking_head.rs` — `dock_above`, shared with the talking head.
 - `godot/ui-model/src/game/bag_data.rs` — `survival_container_item_request`.
+- `godot/ui-model/src/game/defined_items.rs`, `defined_items.tsv` (+ `_tests.rs`), `godot/ui-model/tests/item_catalog_pending.rs` — survival server-defined items in the item catalog.
 - `godot/rust/src/survival_fishing.rs` — tension bar UI, reel input, UIErrorsFrame lines.
 - `godot/rust/src/spells/casting.rs` — field work and fishing on the player cast bar, `stop_survival_action`.
 - `godot/rust/src/tooltip_units.rs` — `farm_plot_lines`.

@@ -156,7 +156,9 @@ impl SurvivalFieldsState {
                     cast.spell_name = field_work_text(progress.work).into();
                 }
                 self.end_cast(false);
-                let item = field_work_item(progress.work).filter(|_| progress.spell.is_none());
+                let item = field_work_item(progress.work)
+                    .or_else(|| self.harvested_crop(progress.work))
+                    .filter(|_| progress.spell.is_none());
                 self.shown_item = item.map(|item| (id, item));
                 self.cast = Some((cast, item));
             }
@@ -167,6 +169,15 @@ impl SurvivalFieldsState {
                 self.ended
                     .push((id, progress.state == SurvivalActionState::Interrupted));
             }
+        }
+    }
+
+    /// The crop a harvest gathers, whose icon the cast bar shows when the crop has no
+    /// Retail harvest spell (a survival server-defined crop such as spinach).
+    fn harvested_crop(&self, work: SurvivalFieldWork) -> Option<u32> {
+        match work {
+            SurvivalFieldWork::Harvest { object } => self.plot(object)?.crop,
+            _ => None,
         }
     }
 

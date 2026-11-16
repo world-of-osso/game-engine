@@ -90,6 +90,11 @@ impl ItemCatalog {
         self.items.len()
     }
 
+    /// Add or replace an entry (survival server-defined items, `defined_items`).
+    pub(crate) fn insert(&mut self, item_id: u32, entry: ItemCatalogEntry) {
+        self.items.insert(item_id, entry);
+    }
+
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
@@ -234,6 +239,7 @@ fn load_client_catalog() -> ItemCatalog {
     let dir = crate::paths::resolve_data_path(db2_dir(Path::new("")));
     let loaded = load_item_catalog(&dir).and_then(|mut catalog| {
         catalog.appearance_icons = crate::item_icons::load_item_icons()?;
+        crate::defined_items::add_defined_items(&mut catalog)?;
         Ok(catalog)
     });
     if let Ok(catalog) = &loaded {

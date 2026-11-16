@@ -144,6 +144,24 @@ fn field_work_runs_on_the_cast_bar_and_refusals_wait_for_the_error_frame() {
         "the icon stays through the fade"
     );
 
+    // A crop without a Retail harvest spell (server-defined spinach, 9000002): the bar
+    // says Harvest with the crop's icon.
+    state.receive_plot(SurvivalFarmPlot {
+        stage: SurvivalPlotStage::Ripe,
+        crop: Some(9_000_002),
+        ..growing()
+    });
+    state.receive_progress(SurvivalFieldWorkProgress {
+        work: SurvivalFieldWork::Harvest { object: CROP },
+        state: SurvivalActionState::Started { duration_ms: 2_000 },
+        spell: None,
+    });
+    let (cast, item) = state.cast().unwrap();
+    assert_eq!(
+        (cast.spell_name.as_str(), item),
+        ("Harvest", Some(9_000_002))
+    );
+
     state.receive_failed(SurvivalFieldWorkFailed {
         work: SurvivalFieldWork::Till { object: SOIL },
         error: SurvivalFieldError::MissingTool { item: 114_979 },
