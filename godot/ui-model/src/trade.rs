@@ -260,6 +260,7 @@ impl TradeSession {
             recipient_money: snapshot.other.gold,
             player_accepted: snapshot.player.accepted,
             recipient_accepted: snapshot.other.accepted,
+            barter: None,
         }
     }
 }

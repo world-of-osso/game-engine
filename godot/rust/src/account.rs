@@ -264,6 +264,8 @@ pub enum AccountEvent {
     SurvivalSkillsChanged,
     /// The server's answer to a survivor ability, or the end of its cast.
     SurvivalAbility(shared::protocol::SurvivalAbilityResult),
+    /// A survival trader, mission giver, bot survivor or vehicle message.
+    SurvivalNpc(Box<SurvivalNpcMessage>),
     /// The server answered a game mode switch: on success the roster is now `mode_id`'s
     /// character list; on failure the roster and current mode stay and `error` says why.
     GameModeCharacters {
@@ -2682,6 +2684,9 @@ impl Account {
         if Self::is_survival_skill_message(&message) {
             return self.dispatch_survival_skill_message(message, output);
         }
+        let Some(message) = self.dispatch_survival_npc_message(message, output)? else {
+            return Ok(());
+        };
         if message.is::<shared::protocol::GuildInvitation>() {
             output.push(AccountEvent::GuildInvitation(decode(message)?));
             return Ok(());
@@ -3263,6 +3268,10 @@ mod game_modes_tests;
 
 #[path = "account_survival_skills.rs"]
 mod survival_skills;
+
+#[path = "account_survival_npcs.rs"]
+mod survival_npcs;
+pub(crate) use survival_npcs::SurvivalNpcMessage;
 
 #[cfg(test)]
 #[path = "account_survival_health_tests.rs"]

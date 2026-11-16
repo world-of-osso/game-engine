@@ -194,13 +194,15 @@ impl GameClient {
         let player = units[0];
         self.survival_health.treatment.advance(delta);
         self.account.survival_scavenging.advance(delta);
+        self.survival_npcs.client.advance(delta);
         // An ended treatment, search or craft finishes or interrupts its bar before a next
         // one starts.
         if let Some(player) = player {
             let ended = self.survival_health.treatment.take_ended();
             let ended = ended
                 .into_iter()
-                .chain(self.account.survival_scavenging.take_ended());
+                .chain(self.account.survival_scavenging.take_ended())
+                .chain(self.survival_npcs.client.take_ended());
             for (cast_id, interrupted) in ended {
                 if interrupted {
                     let reason = shared::spell_data::CastFailReason::Interrupted;
@@ -223,6 +225,7 @@ impl GameClient {
                                 .treatment
                                 .cast()
                                 .or_else(|| self.account.survival_scavenging.cast())
+                                .or_else(|| self.survival_npcs.client.cast())
                         })
                         .flatten()
                 });
@@ -233,9 +236,13 @@ impl GameClient {
         Ok(())
     }
 
-    /// A survivor's search shows Retail `Opening`'s icon, a craft its output item's.
+    /// A survivor's search shows Retail `Opening`'s icon, a craft its output item's, a
+    /// vehicle repair `Trade_Engineering` and a taming `Ability_Hunter_BeastTaming`.
     fn survival_cast_art(&self, cast_id: u32) -> Option<u32> {
         use game_engine_ui_model::survival_scavenging::{SEARCH_ART_SPELL, SEARCH_CAST_ID};
+        if cast_id == game_engine_ui_survival::npc_client::VEHICLE_WORK_CAST_ID {
+            return self.survival_npcs.client.work_icon();
+        }
         if cast_id == SEARCH_CAST_ID {
             let catalog = self.spells.catalog()?;
             return catalog.get(SEARCH_ART_SPELL).map(|spell| spell.icon_fdid);

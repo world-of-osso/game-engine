@@ -40,9 +40,27 @@ pub(crate) struct Loot {
     container: Option<u64>,
     /// Container slots this client asked to take; only those report "You receive loot".
     taking: HashSet<(u64, u8)>,
+    /// The open window is a trader's stock or a vehicle's cargo (`survival_npcs`).
+    pub(crate) survival_window: Option<game_engine_ui_survival::npc_client::SurvivalLootWindow>,
 }
 
 impl Loot {
+    /// A trader's stock or a vehicle's cargo in the LootFrame; `anchor` (UI units) places
+    /// it, else it opens under the cursor.
+    pub(crate) fn open_survival_window(
+        &mut self,
+        window: game_engine_ui_survival::npc_client::SurvivalLootWindow,
+        rows: shared::protocol::LootResponse,
+        anchor: Option<[f32; 2]>,
+    ) {
+        self.state.open(rows);
+        self.survival_window = Some(window);
+        if let Some(anchor) = anchor {
+            self.anchor = anchor;
+            self.anchor_corpse = Some(window.id());
+        }
+    }
+
     pub(crate) fn visit_uis(
         &mut self,
         visit: &mut impl FnMut(&mut Gd<RegistryUi>) -> Result<(), String>,
@@ -287,18 +305,25 @@ impl GameClient {
             if action.is_empty() {
                 break;
             }
-            self.send_loot_frame_action(&action)?;
+            self.send_loot_frame_action(&action, false)?;
         }
-        while let Some((action, _, _)) = ui.bind_mut().pop_alt_click() {
-            self.send_loot_frame_action(&action)?;
+        while let Some((action, _, shift)) = ui.bind_mut().pop_alt_click() {
+            self.send_loot_frame_action(&action, shift)?;
         }
         Ok(())
     }
 
-    fn send_loot_frame_action(&mut self, action: &str) -> Result<(), FrameError> {
+    fn send_loot_frame_action(&mut self, action: &str, shift: bool) -> Result<(), FrameError> {
         let Some(corpse) = self.loot.state.corpse else {
             return Ok(());
         };
+        if let Some(window) = self
+            .loot
+            .survival_window
+            .filter(|window| window.id() == corpse)
+        {
+            return Ok(self.survival_loot_action(window, request_for_action(action), shift)?);
+        }
         if self.loot.container == Some(corpse) {
             match request_for_action(action) {
                 Some(LootFrameAction::Release) => {

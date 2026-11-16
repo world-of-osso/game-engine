@@ -372,6 +372,10 @@ impl GameClient {
             self.toggle_player_spells(tab)?;
         }
         for (bar, index) in pressed {
+            // Riding a survival vehicle, ACTIONBUTTON1-6 press its OverrideActionBar buttons.
+            if bar == ActionBar::Main && self.press_vehicle_button(index)? {
+                continue;
+            }
             let binding = self
                 .client_options
                 .bindings

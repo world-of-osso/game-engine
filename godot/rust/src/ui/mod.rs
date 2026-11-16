@@ -98,6 +98,7 @@ mod stack_split_preview;
 mod static_popup_shadow_preview;
 mod survival_conditions;
 mod survival_needs;
+mod survival_vehicle_bar;
 mod target_cast_preview;
 mod template_art_preview;
 mod template_blend_preview;
