@@ -67,7 +67,7 @@ impl GameClient {
         .any(|action| self.client_options.bindings.is_pressed(action, &input)))
     }
 
-    fn finish_logout(&mut self) -> Result<(), String> {
+    pub(super) fn finish_logout(&mut self) -> Result<(), String> {
         self.account
             .logout_to_character_select()
             .map_err(|error| error.to_string())?;

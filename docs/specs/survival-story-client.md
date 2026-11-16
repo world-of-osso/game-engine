@@ -9,6 +9,7 @@ The client presents the world-shared survival story and prestige decisions from 
 - [x] Page the offered legacy choices through PlayerChoiceFrame. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
 - [x] Show the survivor's campaign and reset rank in character select and its reset rank in the player tooltip.
 - [x] Route story, prestige roster and replicated reset-rank data through the native account and replica codec paths. Standard characters do not receive survival presentation.
+- [ ] A successful prestige reset uses the full host logout path: detach the character world, retain account authentication and remain at character select without auto-entry.
 
 ## How it works
 
@@ -31,6 +32,7 @@ The client presents the world-shared survival story and prestige decisions from 
 - `godot/ui-model/tests/roster_mapping.rs` — campaign/reset card mapping.
 - `godot/network/src/replica` tests — full fingerprint and missing/unknown codec errors.
 - `godot/core/tests/survival_story_radio.rs` — the real Argent Healer 27305/display 24936 has an imported profile, ten authored choices and a decodable body bake.
+- `godot/network/examples/native_input_fixture/logout.rs` and `godot/tests/world_logout_flow.gd` — actual UDP prestige result, token re-authentication and 18 seconds of detached character select.
 
 ## Known gaps (current cycle)
 

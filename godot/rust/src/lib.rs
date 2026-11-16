@@ -3382,7 +3382,7 @@ impl GameClient {
             }
             AccountEvent::PrestigeResetCompleted(result) => {
                 if result.ok {
-                    self.account.logout_to_character_select()?;
+                    self.finish_logout()?;
                 } else if !result.error.is_empty() {
                     self.add_world_error(&result.error)?;
                 }

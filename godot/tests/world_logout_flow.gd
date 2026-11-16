@@ -117,6 +117,29 @@ func run_test() -> void:
 	if not await wait_screen(client, "CharacterSelect", MENU_WAIT_MS) or countdown(client) != "" or client.account_state().world_attached:
 		fail("Rest-area logout did not return immediately to character select")
 		return
+	print("FIXTURE LOGOUT_REST_DONE")
+	ui = client.get_node_or_null("CharacterSelectUI")
+	card = ui.find_child("CharCard_1", true, false) if ui != null else null
+	enter = ui.find_child("EnterWorld", true, false) if ui != null else null
+	if not card is Control or not enter is Button:
+		fail("Prestige reset fixture needs its authenticated roster")
+		return
+	await click(card)
+	await click(enter)
+	if not await wait_screen(client, "Loading", 15000):
+		return
+	print("FIXTURE LOGOUT_PRESTIGE_RELOADING")
+	if not await wait_world(client):
+		return
+	print("FIXTURE LOGOUT_PRESTIGE_READY")
+	if not await wait_screen(client, "CharacterSelect", MENU_WAIT_MS):
+		return
+	var stable_until := Time.get_ticks_msec() + 18000
+	while Time.get_ticks_msec() < stable_until:
+		if client.account_state().screen != "CharacterSelect" or client.account_state().world_attached:
+			fail("Prestige reset retained or re-entered the character world")
+			return
+		await process_frame
 	print("FIXTURE LOGOUT_DONE")
 	quit(0)
 
