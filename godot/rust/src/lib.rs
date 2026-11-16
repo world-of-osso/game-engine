@@ -138,6 +138,7 @@ mod survival_environment;
 mod survival_fishing;
 mod survival_health_hud;
 mod survival_hud;
+mod survival_roofs;
 mod survival_story;
 mod swim;
 mod talking_head;
@@ -712,6 +713,7 @@ impl INode3D for GameClient {
             || self.achievement_pointer(&event)
             || self.battleground_pointer(&event)
             || self.raid_info_pointer(&event)
+            || self.survival_build_scroll_pointer(&event)
             || self.cooldown_settings_pointer(&event)
             || self.follower_dungeon_pointer(&event)
             || self.adventure_guide_pointer(&event)
@@ -3110,6 +3112,7 @@ impl GameClient {
             }),
             ("Login fade", |c, d| Ok(c.advance_login_fade(d)?)),
             ("World camera", |c, d| Ok(c.update_world_camera(d)?)),
+            ("Survival roofs", |c, _| Ok(c.update_survival_roofs()?)),
             ("Sky", |c, _| Ok(c.place_sky()?)),
             ("Precipitation", |c, _| Ok(c.place_precipitation()?)),
             ("Ground detail", |c, _| {
@@ -3910,8 +3913,14 @@ impl GameClient {
         };
         let mut parent = self.to_gd().upcast::<Node3D>();
         self.world_camera.configure(&self.client_options.camera)?;
-        self.world_camera
-            .sync(&mut parent, &player, delta, self.world.local_player_epoch())
+        let passes = self.camera_passes();
+        self.world_camera.sync(
+            &mut parent,
+            &player,
+            delta,
+            self.world.local_player_epoch(),
+            &passes,
+        )
     }
 
     /// Release the process-wide resources a map built. The stream and object caches are

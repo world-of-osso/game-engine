@@ -3,6 +3,26 @@
 // when its 1/32 step changes. At the project default 0 every caller skips the snow, so
 // standard play draws exactly as before.
 global uniform float survival_snow_cover;
+// The undersides of a base's roofs over the ground (survival_environment/roof_snow.rs, game-
+// server spec 12 "Roofs and heights"): r is Godot y, over the square of yards whose corner
+// is (x, y = Godot z) and side z of survival_snow_roof_area; a side of 0 holds no roofs.
+global uniform sampler2D survival_snow_roofs;
+global uniform vec4 survival_snow_roof_area;
+
+// 0 under a roof, where no snow lies; 1 elsewhere.
+float survival_snow_open(vec3 world_position) {
+	if (survival_snow_roof_area.z <= 0.0) {
+		return 1.0;
+	}
+	vec2 uv = (world_position.xz - survival_snow_roof_area.xy) / survival_snow_roof_area.z;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
+		return 1.0;
+	}
+	// Not `size`: the precipitation shader that includes this has a uniform of that name.
+	ivec2 roof_texels = textureSize(survival_snow_roofs, 0);
+	float underside = texelFetch(survival_snow_roofs, ivec2(uv * vec2(roof_texels)), 0).r;
+	return world_position.y < underside - 0.05 ? 0.0 : 1.0;
+}
 
 // Dave Hoskins' hash12: stable at world coordinates in the thousands, unlike sin hashes.
 float survival_snow_hash(vec2 cell) {
@@ -29,7 +49,8 @@ float survival_snow_weight(vec3 world_normal, vec3 world_position) {
 	float holds = smoothstep(0.5, 0.8, world_normal.y);
 	float patches = survival_snow_noise(world_position.xz * 0.4) * 0.7
 		+ survival_snow_noise(world_position.xz * 2.3) * 0.3;
-	return holds * smoothstep(0.0, 0.2, survival_snow_cover * 1.2 - patches);
+	return holds * smoothstep(0.0, 0.2, survival_snow_cover * 1.2 - patches)
+		* survival_snow_open(world_position);
 }
 
 // An authored (sRGB-space, pre-light) colour under snow of `weight`: a cold white keeping a

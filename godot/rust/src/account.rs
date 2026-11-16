@@ -4081,7 +4081,8 @@ fn is_survival_story_message(message: &ProtocolMessage) -> bool {
         || message.is::<p::SurvivalStoryChapterEnded>()
 }
 
-/// The survival bases messages (`survival_wp10_messages`) the server sends.
+/// The survival bases messages (`survival_wp10_messages`, roofs and heights
+/// `survival_wp10b_messages`) the server sends.
 fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
     use shared::protocol as p;
     message.is::<p::SurvivalBuildList>()
@@ -4093,6 +4094,8 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
         || message.is::<p::SurvivalStructureOpened>()
         || message.is::<p::SurvivalStorageContents>()
         || message.is::<p::SurvivalStorageClosed>()
+        || message.is::<p::SurvivalStructureShapes>()
+        || message.is::<p::SurvivalLookout>()
 }
 
 impl Account {
@@ -4155,6 +4158,10 @@ impl Account {
         } else if message.is::<p::SurvivalStorageClosed>() {
             let closed: p::SurvivalStorageClosed = decode(message)?;
             bases.receive_storage_closed(closed.object);
+        } else if message.is::<p::SurvivalStructureShapes>() {
+            bases.receive_shapes(decode(message)?);
+        } else if message.is::<p::SurvivalLookout>() {
+            bases.receive_lookout(decode(message)?);
         } else {
             return Ok(Err(message));
         }
