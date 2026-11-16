@@ -5,6 +5,7 @@ mod micro_menu;
 mod pvp_progression;
 mod spellbook_frame;
 mod spellbook_preview;
+mod survival_talents;
 mod talent_centering;
 mod talent_footer;
 mod talent_layout;

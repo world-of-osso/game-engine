@@ -305,3 +305,56 @@ fn the_survival_race_picker_offers_exactly_the_survivor_races() {
         game_engine_ui_model::char_create_data::RACES.len()
     );
 }
+
+/// Survival race names (user decision 2026-11-15): the survival race picker names Blood
+/// Elves "Sunborn" and Void Elves "Shadowborn"; standard creation keeps the ChrRaces names.
+#[test]
+fn survival_race_picker_names_blood_and_void_elves_sunborn_and_shadowborn() {
+    let survival = survival_model(None);
+    assert_eq!(label_text(&survival, "Race_10_Label"), "Sunborn");
+    assert_eq!(label_text(&survival, "Race_29_Label"), "Shadowborn");
+    assert_eq!(label_text(&survival, "Race_1_Label"), "Human");
+
+    let mut standard = CharacterCreateModel::new(1920.0, 1080.0);
+    standard.shared.insert(CharCreateUiState::default());
+    standard.sync();
+    assert_eq!(label_text(&standard, "Race_10_Label"), "Blood Elf");
+    assert_eq!(label_text(&standard, "Race_29_Label"), "Void Elf");
+}
+
+/// Retail's RaceName frame (Blizzard_CharacterCreate.xml:90-104) is a child Frame of the
+/// race button, so the selected race's name draws above the next race's icon below it.
+#[test]
+fn the_selected_race_name_draws_above_the_next_race_icon() {
+    for (state, label, next_icon) in [
+        (CharCreateUiState::default(), "Race_1_Label", "Race_3_Icon"),
+        (
+            CharCreateUiState {
+                selected_race: 10,
+                ..Default::default()
+            },
+            "Race_10_Label",
+            "Race_9_Icon",
+        ),
+    ] {
+        let mut model = CharacterCreateModel::new(1920.0, 1080.0);
+        model.shared.insert(state);
+        model.sync();
+        let label = frame(&model, label);
+        let icon = frame(&model, next_icon);
+        assert!(
+            !label.hidden,
+            "{label_name} hidden",
+            label_name = label.name.as_deref().unwrap_or_default()
+        );
+        assert_eq!(label.strata, icon.strata);
+        assert!(
+            label.frame_level > icon.frame_level,
+            "{} level {} under {} level {}",
+            label.name.as_deref().unwrap_or_default(),
+            label.frame_level,
+            next_icon,
+            icon.frame_level
+        );
+    }
+}

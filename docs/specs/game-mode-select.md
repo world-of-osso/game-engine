@@ -40,11 +40,12 @@ GDExtension routes actions. The session and network side is
 - [x] A refused switch keeps the current mode and roster, reselects its button and shows the server's error under the drawer until the next request.
 - [x] A created character, standard or survivor, is selected when character select returns, so Enter World enters it without a card click. Retail stores its GUID in `CharacterSelect.selectGuid` on `CHARACTER_CREATION_RESULT` (Blizzard_CharacterCreate.lua) and `UpdateCharacterList` selects it (CharacterSelect.lua).
 - [x] Survival creation offers and stores customization choices for the survivor's carrier class, the class the server stores it with (Warrior, else Rogue, else Hunter: `survival_carrier_class`, mirroring `server_survival::characters::carrier_class`). Core choices are indices into a class-dependent list, so a survivor reads back exactly what was picked, the same as a standard character with the same picks.
-- [x] In the survival list, cards and the line under Enter World read "<race> <background>" from the session's `SurvivalRoster` details, with no level or class (survivors have neither); the race alone until the details arrive. Standard cards read "Level <level> <race> <class>".
+- [x] In the survival list, cards and the line under Enter World read "<race> <background>" from the session's `SurvivalRoster` details, with no level or class (survivors have neither); the race alone until the details arrive. The race is its survival display name: Blood Elves read "Sunborn" and Void Elves "Shadowborn", male and female (user decision 2026-11-15, TUNABLE `SURVIVAL_RACE_NAMES` in `godot/ui-model/src/survival_races.rs`, game-server `docs/specs/survival-mode.md` section 1). Standard cards read "Level <level> <race> <class>".
 
 ### Character creation
 
 - [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Each description gives the background's starting skills, kit and signature action (game-server survival spec section 4).
+- [x] The survival race picker labels races by their survival display name (Sunborn, Shadowborn); standard creation keeps the ChrRaces names. The selected race's name sits in a RaceName child frame above the next race's icon (Blizzard_CharacterCreate.xml:90-104).
 - [x] Customize stays disabled until a background is chosen; the chosen card is marked.
 - [x] Survivor races (user 2026-11-15): Human, Blood Elf, Void Elf, Kul Tiran, Haranir. The survival race picker draws buttons only for these (shared-protocol `SURVIVAL_RACES`, both Haranir rows 86 and 91), with no greyed extras: Retail draws one race button per `C_CharacterCreation.GetAvailableRaces()` entry (Blizzard_CharacterCreate.lua `UpdateRaceButtons`). Survival creation starts on Human from any other race and ignores a pick of one; the server refuses any other race too.
 - [x] Creating a survival character sends `SurvivalCreateCharacter` with its name, race, appearance and background and no class. Standard creation is unchanged.
@@ -74,12 +75,12 @@ GDExtension routes actions. The session and network side is
 
 - `godot/ui-model/tests/game_mode_select.rs`
 - `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`, `enter_world_is_disabled_for_an_empty_roster`)
-- `godot/ui-model/tests/char_create.rs` (survival background cases, `the_survival_race_picker_offers_exactly_the_survivor_races`)
-- `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`)
+- `godot/ui-model/tests/char_create.rs` (survival background cases, `the_survival_race_picker_offers_exactly_the_survivor_races`, `survival_race_picker_names_blood_and_void_elves_sunborn_and_shadowborn`, `the_selected_race_name_draws_above_the_next_race_icon`)
+- `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`, `survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn`); `godot/ui-model/src/survival_races.rs` table lookup
 - `godot/session/tests/session.rs` (`a_created_character_is_selected`), `godot/session/tests/game_modes.rs` (`a_created_survivor_joins_only_the_survival_list`)
 - `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`, `survivor_and_standard_with_the_same_choices_round_trip_identically`); game-server `crates/server-combat/src/game_modes_tests.rs` (`mode_and_standard_characters_with_the_same_choices_round_trip_identically`)
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
-- `godot/tests/game_mode_select_capture.gd` — live layout (drawer, name on Enter World clear of the drawer), hover, tooltip and pulse states with crops
+- `godot/tests/game_mode_select_capture.gd` — live layout (drawer, name on Enter World clear of the drawer), hover, tooltip and pulse states with crops; the survival race picker with Blood Elf labelled Sunborn
 - `godot/tests/game_mode_drawer_close.gd` — real-server Escape, inside, MODE and outside presses through the GameClient input route (`GODOT_TEST_SERVER`, `GODOT_TEST_ACCOUNT`, `GODOT_TEST_PASSWORD`)
 
 ## Current proof
@@ -94,6 +95,7 @@ GDExtension routes actions. The session and network side is
   - Crops, UI tree dumps and the driver are in `/syncthing/AgentShared/2026-11-15/game-mode-select/live/`. The first run, at `11dce02e6`, is in `live-before-review/`.
 - 2026-11-15, engine `15e8d8c11` with shared-protocol survival/wp4 `1129ed3`, against a private game-server survival/wp4 `37f85c3e86` with a disposable account that had no characters. A standard character created from the empty roster came back selected ("Level 1 Human Warrior"). After switching to Survival, a Militia survivor came back selected, and its card and the line under Enter World read "Human Militia". Enter World then entered it with no card click: the server logged the survivor entering its world 16 s after creation. Crops are in `/syncthing/AgentShared/2026-11-15/survival-charselect-cards/`.
 - 2026-11-15, engine `c1dd98a18` and game-server survival/charselect-cards `aa67410664` (protocol `1129ed3`), on a private server. A standard Human and a survivor Human were created through the Customize dropdowns with the same six picks: the darkest skin (4972), face 15416, hair style 4993, crimson hair (32257), beard 83 and eyes 4143. Both stored the same core selectors and rendered alike at the campsite and in-world. Crops are in `/syncthing/AgentShared/2026-11-15/survival-appearance/`.
+- 2026-11-15, engine survival/wp13 `2509456ac` against a private game-server survival/wp13 on loopback UDP 5857: in survival creation a Blood Elf Militia was created; its card and the line under Enter World read "Sunborn Militia" beside the Human Medic. The picker label read "Sunborn" in the UI tree but the Goblin icon below covered it; `52056475a` moves it into Retail's RaceName child frame and `game_mode_select_capture.gd` (10/10) shows it whole at 1920x1080. Crops: `data/diagnostics/survival-wp13-2026-11-15/crops/` (`10-roster-card-sunborn-3x.png`, `11-enter-world-status-3x.png`, `12-race-picker-sunborn-1080p-3x.png`, `13-race-picker-720p-before-fix-3x.png`).
 
 ## Known gaps (current cycle)
 
