@@ -11,8 +11,9 @@ use game_engine_session::SessionScreen;
 use game_engine_ui_model::survival_bases::{Preview, SurvivalBuildView, SurvivalPanelView};
 use game_engine_ui_survival::bases_component::{
     BUILD_FRAMES, BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, EMPTY_SLOT, GRANT_NAME_BOX,
-    PANEL_CLOSE_ACTION, PANEL_GRANT_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION,
-    PANEL_REVOKE_PREFIX, PANEL_TAKE_DOWN_ACTION, STORAGE_TAKE_PREFIX,
+    PANEL_BARRICADE_ACTION, PANEL_BRACE_ACTION, PANEL_CLOSE_ACTION, PANEL_GRANT_ACTION,
+    PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, PANEL_REVOKE_PREFIX, PANEL_TAKE_DOWN_ACTION,
+    STORAGE_TAKE_PREFIX,
 };
 use godot::classes::base_material_3d::{BlendMode, ShadingMode, Transparency};
 use godot::classes::{
@@ -21,8 +22,9 @@ use godot::classes::{
 use godot::global::MouseButton;
 use godot::prelude::*;
 use shared::protocol::{
-    ItemLocation, SurvivalCancelBuild, SurvivalGrantAccess, SurvivalRepairStructure,
-    SurvivalSetLock, SurvivalStorageClosed, SurvivalStructureKind, SurvivalTakeDownStructure,
+    ItemLocation, SurvivalAbilityId, SurvivalCancelBuild, SurvivalGrantAccess,
+    SurvivalRepairStructure, SurvivalSetLock, SurvivalStorageClosed, SurvivalStructureKind,
+    SurvivalTakeDownStructure,
 };
 
 use crate::rebuild_guard::{self, Rebuild};
@@ -387,9 +389,17 @@ impl crate::GameClient {
             .selected_character_name
             .clone()
             .unwrap_or_default();
+        let abilities: Vec<SurvivalAbilityId> = self
+            .account
+            .session
+            .game_modes
+            .skills
+            .iter()
+            .flat_map(|skills| skills.abilities.iter().map(|info| info.ability))
+            .collect();
         let view = self.account.survival_bases.panel_view(
             self.ui_viewport(),
-            &own_name,
+            (&own_name, &abilities),
             item_icon,
             item_name,
         );
@@ -485,6 +495,10 @@ impl crate::GameClient {
                 object,
                 locked: !structure.locked,
             })
+        } else if action == PANEL_BARRICADE_ACTION {
+            account.send_survival_ability(SurvivalAbilityId::Barricade, Some(object))
+        } else if action == PANEL_BRACE_ACTION {
+            account.send_survival_ability(SurvivalAbilityId::QuickBrace, Some(object))
         } else if action == PANEL_GRANT_ACTION {
             self.grant_typed_name(object)
         } else if let Some(name) = action.strip_prefix(PANEL_REVOKE_PREFIX) {
@@ -563,7 +577,10 @@ impl crate::GameClient {
         let bases = &mut self.account.survival_bases;
         match mouse.get_button_index() {
             MouseButton::LEFT if bases.mode.placing.is_some() => {
-                if let Some(request) = bases.place() {
+                // The click's own motion arrives in the same frame as the press: place
+                // where the click is, not where the last frame's preview stood.
+                self.update_build_preview()?;
+                if let Some(request) = self.account.survival_bases.place() {
                     self.account
                         .send_survival_base(request)
                         .map_err(|error| error.0)?;
@@ -571,10 +588,13 @@ impl crate::GameClient {
                 Ok(true)
             }
             MouseButton::LEFT => {
-                let picked = self
-                    .world_camera
-                    .camera()
-                    .and_then(|camera| crate::unit_pick::pick_unit(camera, point));
+                // Only structures: the survivor standing in front of one must not hide it.
+                let structures = &self.account.survival_bases.structures;
+                let picked = self.world_camera.camera().and_then(|camera| {
+                    crate::unit_pick::pick_unit_where(camera, point, |id| {
+                        structures.contains_key(&id)
+                    })
+                });
                 Ok(picked.is_some_and(|object| self.account.survival_bases.select(object)))
             }
             MouseButton::RIGHT => Ok(bases.cancel_placement()),

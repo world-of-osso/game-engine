@@ -31,6 +31,10 @@ pub const PANEL_REPAIR_ACTION: &str = "survival:panel:repair";
 pub const PANEL_TAKE_DOWN_ACTION: &str = "survival:panel:takedown";
 pub const PANEL_LOCK_ACTION: &str = "survival:panel:lock";
 pub const PANEL_GRANT_ACTION: &str = "survival:panel:grant";
+/// Use Barricade / Quick Brace on the panel's structure (spec 4: a survivor's
+/// ability with that structure as its target).
+pub const PANEL_BARRICADE_ACTION: &str = "survival:panel:barricade";
+pub const PANEL_BRACE_ACTION: &str = "survival:panel:brace";
 pub const PANEL_REVOKE_PREFIX: &str = "survival:panel:revoke:";
 pub const STORAGE_TAKE_PREFIX: &str = "survival:storage:take:";
 /// The edit box the owner types a survivor's name into.
@@ -290,6 +294,10 @@ pub fn survival_base_panel_screen(ctx: &SharedContext) -> Element {
     y += 8.0;
     content.extend(actions(view, y));
     y += BUTTON_HEIGHT + 10.0;
+    if view.barricade || view.brace {
+        content.extend(abilities(view, y));
+        y += BUTTON_HEIGHT + 10.0;
+    }
     if view.can_grant {
         let (grants, bottom) = grants(view, y);
         content.extend(grants);
@@ -349,6 +357,39 @@ fn actions(view: &SurvivalPanelView, top: f32) -> Element {
         ));
     }
     buttons
+}
+
+/// The survivor's base abilities on this structure: Barricade on a door, Quick Brace.
+fn abilities(view: &SurvivalPanelView, top: f32) -> Element {
+    let shown = [
+        (
+            view.barricade,
+            "Barricade",
+            "SurvivalBasePanelBarricade",
+            PANEL_BARRICADE_ACTION,
+        ),
+        (
+            view.brace,
+            "Quick Brace",
+            "SurvivalBasePanelBrace",
+            PANEL_BRACE_ACTION,
+        ),
+    ];
+    shown
+        .into_iter()
+        .filter(|(show, ..)| *show)
+        .enumerate()
+        .flat_map(|(index, (_, text, name, action))| {
+            let left = CONTENT_LEFT + index as f32 * 100.0;
+            panel_button(
+                name.into(),
+                text,
+                action,
+                true,
+                (left, top, 96.0, BUTTON_HEIGHT),
+            )
+        })
+        .collect()
 }
 
 /// The owner's grant box with a Grant button, and each granted survivor with Remove.

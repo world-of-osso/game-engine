@@ -8,6 +8,7 @@ const SIMPLE_WOOD: u32 = 4470;
 const COPPER_BOLTS: u32 = 4359;
 const BLACKSMITH_HAMMER: u32 = 5956;
 const SITE: (f32, f32) = (-9020.0, -1020.0);
+const NO_ABILITIES: &[SurvivalAbilityId] = &[];
 
 fn count(item_id: u32, count: u16) -> SurvivalItemCount {
     SurvivalItemCount { item_id, count }
@@ -556,7 +557,7 @@ fn the_panel_view_offers_what_the_server_lets_this_survivor_do() {
     let icon = |_| 135_142;
     let name = |_| "Simple Wood".to_string();
     let view = state
-        .panel_view([1366.0, 768.0], "Ash", icon, name)
+        .panel_view([1366.0, 768.0], ("Ash", NO_ABILITIES), icon, name)
         .unwrap();
     assert_eq!(view.title, "Storage Chest");
     assert!(view.can_repair && view.can_take_down);
@@ -577,7 +578,7 @@ fn the_panel_view_offers_what_the_server_lets_this_survivor_do() {
     );
 
     let view = state
-        .panel_view([1366.0, 768.0], "Rowan", icon, name)
+        .panel_view([1366.0, 768.0], ("Rowan", NO_ABILITIES), icon, name)
         .unwrap();
     assert_eq!(view.lock, None, "only the owner locks");
     assert!(!view.can_take_down, "neither its owner nor the claim's");
@@ -585,7 +586,7 @@ fn the_panel_view_offers_what_the_server_lets_this_survivor_do() {
     state.close_panel();
     state.panel = Some(10);
     let view = state
-        .panel_view([1366.0, 768.0], "Ash", icon, name)
+        .panel_view([1366.0, 768.0], ("Ash", NO_ABILITIES), icon, name)
         .unwrap();
     assert_eq!(view.icon_fdid, 132_362, "its build drawer icon");
     assert!(view.can_grant);
@@ -595,9 +596,57 @@ fn the_panel_view_offers_what_the_server_lets_this_survivor_do() {
 
     state.panel = Some(11);
     let view = state
-        .panel_view([1366.0, 768.0], "Ash", icon, name)
+        .panel_view([1366.0, 768.0], ("Ash", NO_ABILITIES), icon, name)
         .unwrap();
     assert!(!view.can_repair, "nothing to repair");
     assert!(view.can_take_down, "the claim's owner takes it down");
     assert_eq!(view.lock, None, "walls do not lock");
+}
+
+#[test]
+fn the_panel_offers_barricade_on_an_unboarded_door_and_quick_brace_to_survivors_who_know_them() {
+    let mut state = state();
+    let door = structure(30, SurvivalStructureKind::Door, SITE.0, SITE.1);
+    let mut far_door = structure(31, SurvivalStructureKind::Door, SITE.0 + 10.0, SITE.1);
+    far_door.may_use = false;
+    let debris = structure(32, SurvivalStructureKind::Debris, SITE.0 + 20.0, SITE.1);
+    state.receive_structures(SurvivalStructures {
+        structures: vec![door, far_door, debris],
+        removed: Vec::new(),
+    });
+    let both = [SurvivalAbilityId::Barricade, SurvivalAbilityId::QuickBrace];
+    let view = |state: &SurvivalBasesState, object, abilities: &[SurvivalAbilityId]| {
+        let mut state = state.clone();
+        state.panel = Some(object);
+        let view = state.panel_view(
+            [1366.0, 768.0],
+            ("Ash", abilities),
+            |_| 0,
+            |_| String::new(),
+        );
+        let view = view.expect("a panel");
+        (view.barricade, view.brace)
+    };
+    assert_eq!(view(&state, 30, &both), (true, true));
+    assert_eq!(
+        view(&state, 30, &[]),
+        (false, false),
+        "abilities it does not know"
+    );
+    assert_eq!(
+        view(&state, 31, &both),
+        (false, false),
+        "a door it may not use"
+    );
+    assert_eq!(view(&state, 32, &both), (false, false), "debris");
+    state.receive_structures(SurvivalStructures {
+        structures: vec![structure(
+            33,
+            SurvivalStructureKind::Barricade,
+            SITE.0 + 0.5,
+            SITE.1,
+        )],
+        removed: Vec::new(),
+    });
+    assert_eq!(view(&state, 30, &both), (false, true), "already boarded");
 }

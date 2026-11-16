@@ -6,9 +6,9 @@ use game_engine_ui_model::survival_bases::{
     BuildTile, StorageView, StoredSlot, SurvivalBuildView, SurvivalPanelView,
 };
 use game_engine_ui_survival::bases_component::{
-    BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, GRANT_NAME_BOX, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION,
-    STORAGE_TAKE_PREFIX, SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, survival_base_panel_screen,
-    survival_build_screen,
+    BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, GRANT_NAME_BOX, PANEL_BARRICADE_ACTION,
+    PANEL_BRACE_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, STORAGE_TAKE_PREFIX,
+    SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, survival_base_panel_screen, survival_build_screen,
 };
 use shared::protocol::SurvivalStructureKind;
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
@@ -156,6 +156,8 @@ fn panel_view() -> SurvivalPanelView {
         lock: Some(true),
         can_grant: true,
         granted: vec!["Rowan".into()],
+        barricade: false,
+        brace: true,
         storage: Some(StorageView {
             slots: vec![
                 None,
@@ -215,5 +217,18 @@ fn the_base_panel_shows_state_actions_grants_and_storage() {
         assert!(!has(&wall, "SurvivalBasePanelLock"));
         assert!(!has(&wall, GRANT_NAME_BOX));
         assert!(!has(&wall, "SurvivalStorageWeight"));
+        assert_eq!(
+            onclick(&panel, "SurvivalBasePanelBrace").as_deref(),
+            Some(PANEL_BRACE_ACTION)
+        );
+        assert!(!has(&panel, "SurvivalBasePanelBarricade"));
+        let mut door = panel_view();
+        door.title = "Door".into();
+        door.barricade = true;
+        let door = sync(door, survival_base_panel_screen);
+        assert_eq!(
+            onclick(&door, "SurvivalBasePanelBarricade").as_deref(),
+            Some(PANEL_BARRICADE_ACTION)
+        );
     }
 }

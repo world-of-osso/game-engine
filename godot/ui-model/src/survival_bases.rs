@@ -9,18 +9,20 @@ use std::collections::BTreeMap;
 
 use shared::casting::CastState;
 use shared::protocol::{
-    ItemLocation, SurvivalActionState, SurvivalBuildError, SurvivalBuildList, SurvivalBuildOption,
-    SurvivalBuildProgress, SurvivalBuildResult, SurvivalBuildWork, SurvivalClaimCircle,
-    SurvivalClaimInfo, SurvivalClaims, SurvivalPlaceStructure, SurvivalPlacementSite,
-    SurvivalStorageContents, SurvivalStorageDeposit, SurvivalStorageWithdraw,
-    SurvivalStructureFootprint, SurvivalStructureInfo, SurvivalStructureKind,
-    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
+    ItemLocation, SurvivalAbilityId, SurvivalActionState, SurvivalBuildError, SurvivalBuildList,
+    SurvivalBuildOption, SurvivalBuildProgress, SurvivalBuildResult, SurvivalBuildWork,
+    SurvivalClaimCircle, SurvivalClaimInfo, SurvivalClaims, SurvivalPlaceStructure,
+    SurvivalPlacementSite, SurvivalStorageContents, SurvivalStorageDeposit,
+    SurvivalStorageWithdraw, SurvivalStructureFootprint, SurvivalStructureInfo,
+    SurvivalStructureKind, SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
     survival_placement_error,
 };
 
 /// Cast bar spell IDs of builds and repairs: server-defined like the scavenging actions'
 /// (`survival_scavenging`), above every Retail spell ID, one per structure kind.
 const BUILD_CAST_BASE: u32 = 0x5357_0000;
+/// A barricade within this distance of a door boards it (game-server `abilities::door`).
+const BOARDED_YD: f32 = 1.0;
 const REPAIR_CAST_BASE: u32 = 0x5358_0000;
 /// One rotate input while placing turns the preview 15° (chosen; Retail's step is not in
 /// the UI source).
@@ -485,6 +487,11 @@ pub struct SurvivalPanelView {
     pub can_grant: bool,
     /// The survivors granted access to the claim, for taking it back.
     pub granted: Vec<String>,
+    /// Barricade boards this door (spec 4, 12): the survivor knows it, may use the door
+    /// and no barricade boards it yet.
+    pub barricade: bool,
+    /// Quick Brace props this structure up (spec 4): the survivor knows it and may use it.
+    pub brace: bool,
     pub storage: Option<StorageView>,
 }
 
@@ -531,11 +538,12 @@ impl SurvivalBasesState {
         }
     }
 
-    /// The base panel of the open structure for the survivor named `own_name`.
+    /// The base panel of the open structure for the survivor named `own_name`, who knows
+    /// `abilities`.
     pub fn panel_view(
         &self,
         viewport: [f32; 2],
-        own_name: &str,
+        (own_name, abilities): (&str, &[SurvivalAbilityId]),
         item_icon: impl Fn(u32) -> u32,
         item_name: impl Fn(u32) -> String,
     ) -> Option<SurvivalPanelView> {
@@ -572,7 +580,25 @@ impl SurvivalBasesState {
             lock: (owner && structure.kind.is_lockable()).then_some(structure.locked),
             can_grant: owner && grants,
             granted: stake_claim.map_or_else(Vec::new, |claim| claim.granted.clone()),
+            barricade: abilities.contains(&SurvivalAbilityId::Barricade)
+                && structure.may_use
+                && structure.kind == SurvivalStructureKind::Door
+                && !self.boarded(structure),
+            brace: abilities.contains(&SurvivalAbilityId::QuickBrace)
+                && structure.may_use
+                && structure.kind != SurvivalStructureKind::Debris,
             storage,
+        })
+    }
+}
+
+impl SurvivalBasesState {
+    /// A barricade already boards `door` (the server refuses a second; it stands where the
+    /// door does).
+    fn boarded(&self, door: &SurvivalStructureInfo) -> bool {
+        self.structures.values().any(|other| {
+            let distance = ((other.x - door.x).powi(2) + (other.y - door.y).powi(2)).sqrt();
+            other.kind == SurvivalStructureKind::Barricade && distance < BOARDED_YD
         })
     }
 }
