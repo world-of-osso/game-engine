@@ -2701,6 +2701,20 @@ fn npc_animation_lod(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_player_work_pose_keeps_the_emote_but_not_npc_stand_state() {
+        let pose = UnitPose {
+            stand_state: StandState::Kneel,
+            sheath_state: SheathState::Melee,
+            emote_state: 234,
+        };
+        let work = player_work_pose(true, pose);
+        assert_eq!(work.stand_state, StandState::Stand);
+        assert_eq!(work.sheath_state, SheathState::Melee);
+        assert_eq!(work.emote_state, 234, "STATE_WORK_CHOPWOOD");
+        assert_eq!(player_work_pose(false, pose), pose);
+    }
+
     /// A camera at the origin looking down -Z with a 90° view, near 0.05, far 1000.
     fn forward_frustum() -> Vec<HalfSpace> {
         [
