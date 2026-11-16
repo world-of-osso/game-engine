@@ -201,11 +201,15 @@ func complete_trust_mission() -> bool:
 
 func ensure_npc_dialog(npc_name: String) -> bool:
 	var state: Dictionary = client.quest_state()
-	if state.frame_open and state.npc_name == npc_name:
+	if state.frame_open and state.npc_name == npc_name and quest_frame_visible():
 		return true
-	if state.frame_open:
+	if quest_frame_visible():
 		await close_dialog()
 	return await interact_with_npc(npc_name)
+
+func quest_frame_visible() -> bool:
+	var frame := client.get_node_or_null("QuestFrameUI") as Control
+	return frame != null and frame.is_visible_in_tree()
 
 func talk_to_bot() -> bool:
 	for attempt in range(10):
@@ -240,7 +244,7 @@ func interact_with_npc(npc_name: String) -> bool:
 	for frame_index in range(300):
 		await process_frame
 		var dialog: Dictionary = client.quest_state()
-		if dialog.frame_open and dialog.npc_name == npc_name:
+		if dialog.frame_open and dialog.npc_name == npc_name and quest_frame_visible():
 			return true
 	return false
 
@@ -270,10 +274,10 @@ func server_bot_position() -> Vector3:
 	)
 
 func close_dialog() -> void:
-	if not client.quest_state().frame_open:
+	if not client.quest_state().frame_open or not quest_frame_visible():
 		return
 	var close := control("QuestFrameUI", FRAME_CLOSE)
-	if close != null:
+	if close != null and close.is_visible_in_tree():
 		await click_control(close)
 	else:
 		await press(KEY_ESCAPE)
