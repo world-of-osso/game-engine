@@ -171,8 +171,8 @@ mod tests {
     use super::*;
     use shared::protocol::{SurvivalCoverBox, SurvivalPose};
 
-    /// A plank roof's cover (game-server `structure_shapes.tsv` at scale 0.66) over WoW
-    /// (10, -4), its underside 43.08 yd up.
+    /// The Plank Roof's shed cover (game-server `structure_shapes.tsv` at scale 0.87)
+    /// over WoW (10, -4), its underside 47.57 yd up.
     fn roof() -> SurvivalCover {
         SurvivalCover {
             pose: SurvivalPose {
@@ -182,9 +182,9 @@ mod tests {
                 facing: std::f32::consts::FRAC_PI_2,
             },
             area: SurvivalCoverBox {
-                min: [-3.7818, -2.673],
-                max: [3.7686, 2.8314],
-                height: -0.4884,
+                min: [-2.8732, -2.8687],
+                max: [2.5911, 2.6367],
+                height: 4.0,
             },
         }
     }
@@ -197,21 +197,21 @@ mod tests {
             let (column, row) = ((x - 2.0) as usize, (-wow_y + 4.0) as usize);
             heights[row * 16 + column]
         };
-        // Its underside: 43.57 - 0.4884.
-        assert!((at(10.0, -4.0) - 43.0816).abs() < 1e-3, "under its middle");
-        assert!((at(7.5, -4.0) - 43.0816).abs() < 1e-3);
+        // Its underside: 43.57 + 4.0.
+        assert!((at(10.0, -4.0) - 47.57).abs() < 1e-3, "under its middle");
+        assert!((at(7.5, -4.0) - 47.57).abs() < 1e-3);
         assert_eq!(at(17.0, -4.0), OPEN, "past its far edge");
         assert_eq!(at(10.0, -10.0), OPEN, "beside it");
         // A higher cover over the same ground wins: a watchtower's canopy over its deck.
         let canopy = SurvivalCover {
             area: SurvivalCoverBox {
-                height: 3.0,
+                height: 7.0,
                 ..roof().area
             },
             ..roof()
         };
         let both = rasterize(&[roof(), canopy], [2.0, -4.0], 16, 1.0);
-        assert!((both[4 * 16 + 8] - 46.57).abs() < 1e-3);
+        assert!((both[4 * 16 + 8] - 50.57).abs() < 1e-3);
     }
 
     #[test]
