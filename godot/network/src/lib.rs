@@ -314,6 +314,7 @@ impl NetworkBridge {
             // Survival wood gathering: felling a tree on the cast bar and its refusals.
             .receive::<protocol::SurvivalWoodcuttingProgress>()
             .receive::<protocol::SurvivalWoodcuttingFailed>()
+            .receive::<protocol::SurvivalTrees>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

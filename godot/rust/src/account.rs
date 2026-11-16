@@ -255,6 +255,8 @@ pub enum AccountEvent {
     SurvivalLights(shared::protocol::SurvivalLightStatus),
     /// Footprints in snow around the survivor.
     SurvivalFootprints(shared::protocol::SurvivalFootprints),
+    /// The survival world's felled and regrowing trees.
+    SurvivalTrees(shared::protocol::SurvivalTrees),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -2309,6 +2311,10 @@ impl Account {
             output.push(AccountEvent::SurvivalFootprints(decode(message)?));
             return Ok(());
         }
+        if message.is::<shared::protocol::SurvivalTrees>() {
+            output.push(AccountEvent::SurvivalTrees(decode(message)?));
+            return Ok(());
+        }
         if message.is::<shared::protocol::LogXpGain>() {
             output.push(AccountEvent::XpGain(decode(message)?));
             return Ok(());
@@ -2415,6 +2421,7 @@ impl Account {
             || message.is::<shared::protocol::SurvivalReelTension>()
             || message.is::<shared::protocol::SurvivalWoodcuttingProgress>()
             || message.is::<shared::protocol::SurvivalWoodcuttingFailed>()
+            || message.is::<shared::protocol::SurvivalTrees>()
     }
 
     fn receive_renown_reply(
@@ -2616,7 +2623,12 @@ impl Account {
             return Ok(());
         }
         if message.is::<shared::protocol::SurvivalWoodcuttingFailed>() {
-            self.survival_fields.receive_felling_failed(decode(message)?);
+            self.survival_fields
+                .receive_felling_failed(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalTrees>() {
+            output.push(AccountEvent::SurvivalTrees(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::ThreatUpdate>() {

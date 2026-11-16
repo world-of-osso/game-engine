@@ -310,10 +310,12 @@ impl GameClient {
     }
 
     fn use_game_object(&mut self, id: u64) -> Result<bool, FrameError> {
-        if self
-            .replica
-            .unit(id)
-            .is_some_and(|unit| unit.has::<shared::protocol::GatherableResource>())
+        // A survival tree: fell it with the axe in hand, or search it for wood once felled.
+        if self.survival_wood.is_tree(id)
+            || self
+                .replica
+                .unit(id)
+                .is_some_and(|unit| unit.has::<shared::protocol::GatherableResource>())
         {
             self.account.send_use_game_object(id)?;
             return Ok(true);

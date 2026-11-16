@@ -138,6 +138,7 @@ mod survival_environment;
 mod survival_fishing;
 mod survival_health_hud;
 mod survival_hud;
+mod survival_wood;
 mod swim;
 mod talking_head;
 mod targeting;
@@ -372,6 +373,10 @@ pub struct GameClient {
     world_lighting: lighting::WorldLighting,
     /// A survival world's clock, weather and lights (`SurvivalClock`).
     survival: survival_environment::SurvivalEnvironment,
+    /// The fellable trees of the survival world: their doodads, stumps and falls.
+    survival_wood: survival_wood::SurvivalWood,
+    /// Anchors of tree strike and landing effects, freed when they played out.
+    survival_wood_anchors: Vec<(Gd<Node3D>, f32)>,
     /// `Map.db2` ID of the map whose terrain is loaded; lighting selects its Light rows.
     world_map_id: Option<u32>,
     /// Witness rays for casts over the LOS bake.
@@ -574,6 +579,8 @@ impl INode3D for GameClient {
             wmo_collision: wmo::collision::WmoCollisionBodies::default(),
             world_lighting: lighting::WorldLighting::new(quality.shadow_cascades),
             survival: Default::default(),
+            survival_wood: Default::default(),
+            survival_wood_anchors: Vec::new(),
             world_map_id: None,
             line_of_sight: line_of_sight::LineOfSight::new(&data_root),
             world_camera: camera::WorldCamera::new(quality.far_clip),
@@ -3085,6 +3092,10 @@ impl GameClient {
                 c.attach_world_objects();
                 Ok(())
             }),
+            ("Survival wood", |c, d| {
+                c.expire_survival_wood_anchors(d);
+                Ok(c.update_survival_wood(d)?)
+            }),
             ("Loading", |c, d| c.update_loading_readiness(d)),
             ("World errors", |c, d| Ok(c.update_world_errors(d)?)),
             ("Mirror timers", |c, d| Ok(c.update_mirror_timers(d)?)),
@@ -3253,9 +3264,11 @@ impl GameClient {
             AccountEvent::GameTime(time) => {
                 // A standard character lives by the realm's game time.
                 self.survival.reset();
+                self.survival_wood.reset();
                 self.world_clock = Some((time.second_of_day(), time.new_speed, Instant::now()));
             }
             AccountEvent::SurvivalClock(clock) => self.receive_survival_clock(clock),
+            AccountEvent::SurvivalTrees(trees) => self.survival_wood.receive_list(trees),
             AccountEvent::SurvivalFootprints(footprints) => {
                 self.receive_survival_footprints(footprints)
             }
@@ -3485,8 +3498,13 @@ impl GameClient {
                 {
                     self.auras.aura_set_changed(server_id, true);
                 }
+            } else if let Some(tree) = unit.get::<shared::protocol::SurvivalTree>() {
+                // A fellable tree draws the map's doodad it stands for, not a model.
+                self.survival_wood.observe_object(server_id, *tree);
             } else if let Some(info) = unit.get::<shared::protocol::GameObjectInfo>() {
-                errors.extend(self.game_objects.upsert(&mut parent, unit, info).err());
+                if info.entry != shared::protocol::SURVIVAL_TREE_ENTRY {
+                    errors.extend(self.game_objects.upsert(&mut parent, unit, info).err());
+                }
             } else {
                 log_replication_removal(server_id, Some(unit));
                 self.remove_replicated(server_id);
@@ -3501,6 +3519,7 @@ impl GameClient {
 
     fn remove_replicated(&mut self, server_id: u64) {
         self.game_objects.remove(server_id);
+        self.survival_wood.forget_object(server_id);
         self.mailbox.close_for(server_id);
         self.loot.lootable.remove(&server_id);
         self.world.remove(server_id);
@@ -3940,6 +3959,8 @@ impl GameClient {
         self.world_camera.reset();
         self.world_lighting.reset();
         self.survival.reset();
+        self.survival_wood.reset();
+        self.expire_survival_wood_anchors(f32::INFINITY);
         self.world_map_id = None;
         self.entrance_bar.close();
         self.terrain_materials.reset();

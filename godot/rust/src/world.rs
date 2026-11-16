@@ -965,9 +965,9 @@ fn sync_remote_player_death(unit: &UnitNode, is_local: bool) -> Result<(), Strin
     Ok(())
 }
 
-/// A player's movement clip: its stand state's pose while it stands still, else its held
-/// emote while it stands still out of combat, else its locomotion clip in its combat
-/// stance.
+/// A player's movement clip: its stand state's pose while it stands still, else its
+/// replicated work loop, else its held emote while it stands still out of combat, else its
+/// locomotion clip in its combat stance.
 fn player_movement_clip(
     unit: &mut UnitNode,
     animation: &Gd<WowAnimationPlayer>,
@@ -980,6 +980,14 @@ fn player_movement_clip(
         .and_then(|pose| animation.bind().resolve_clip(pose, fallbacks))
     {
         return pose;
+    }
+    // A replicated work loop (a survivor felling a tree) while it stands still.
+    if let Some(work) = unit
+        .pose_anim
+        .filter(|_| standing_still)
+        .and_then(|work| animation.bind().resolve_clip(work, fallbacks))
+    {
+        return work;
     }
     let held = emotes::held_emote_movement(
         &mut unit.emote,
@@ -1001,9 +1009,14 @@ fn player_movement_clip(
 
 /// Resolve the held animation of a changed replicated pose; an unmapped pose holds none.
 /// Until the gear rows load the pose stays unresolved; the visual's arrival resolves it.
+/// A player's pose carries only its work loop (a survivor felling a tree: its axe drawn,
+/// `EmoteState` STATE_WORK_CHOPWOOD); its stand state is `PlayerStandState`'s.
 fn sync_unit_pose(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModels) {
-    let pose = snapshot.get::<UnitPose>().copied();
-    if unit.is_player || unit.pose == pose {
+    let pose = snapshot
+        .get::<UnitPose>()
+        .copied()
+        .map(|pose| player_work_pose(unit.is_player, pose));
+    if unit.pose == pose {
         return;
     }
     let Some(pose) = pose else {
@@ -1025,6 +1038,18 @@ fn sync_unit_pose(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModels)
             );
             None
         });
+}
+
+/// A player's replicated pose as its work loop alone: standing, its emote state.
+fn player_work_pose(is_player: bool, pose: UnitPose) -> UnitPose {
+    if is_player {
+        UnitPose {
+            stand_state: StandState::Stand,
+            ..pose
+        }
+    } else {
+        pose
+    }
 }
 
 /// Resolve the pose clip of a player's changed replicated stand state; a dead player
