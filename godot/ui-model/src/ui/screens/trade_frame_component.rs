@@ -21,6 +21,9 @@ pub const FRAME_NAME: &str = "TradeFrame";
 /// TF.xml:179 `<Size x="344" y="446"/>`.
 pub const FRAME_W: f32 = 344.0;
 pub const FRAME_H: f32 = 446.0;
+/// The UIPanel left slot the frame opens in (`PANEL_LEFT`, `WINDOW_TOP`).
+pub const FRAME_LEFT: f32 = 16.0;
+pub const FRAME_TOP: f32 = 104.0;
 /// `MAX_TRADE_ITEMS` (TF.lua:1).
 pub const TRADE_SLOTS: usize = 7;
 
@@ -31,6 +34,9 @@ pub const ACTION_TRADE: &str = "trade_accept";
 pub const ACTION_CANCEL: &str = "trade_cancel";
 /// `trade_player_slot:<0-based slot>`: clicking an offered item takes it back.
 pub const ACTION_PLAYER_SLOT_PREFIX: &str = "trade_player_slot:";
+/// `trade_recipient_slot:<0-based slot>`: in a barter, clicking an asked-for item puts it
+/// back (a player trade's recipient slots do not click).
+pub const ACTION_RECIPIENT_SLOT_PREFIX: &str = "trade_recipient_slot:";
 
 /// `TradePlayerInputMoneyFrame` edit boxes.
 pub const MONEY_BOXES: MoneyBoxNames = MoneyBoxNames {
@@ -77,6 +83,16 @@ pub struct TradeFrameState {
     pub recipient_money: u64,
     pub player_accepted: bool,
     pub recipient_accepted: bool,
+    /// A survival barter (game-server `docs/specs/survival-mode.md` section 15): the
+    /// two sides' values replace the money rows and the asked-for items click back.
+    pub barter: Option<BarterValues>,
+}
+
+/// The barter values of what the player offers and what it asks the trader for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct BarterValues {
+    pub offered: u32,
+    pub requested: u32,
 }
 
 /// Retail TradeFrame.lua:69 `SetPortraitToUnit("player")`.
@@ -107,14 +123,10 @@ pub fn trade_frame_screen(ctx: &SharedContext) -> Element {
     children.extend(highlights(state));
     children.extend(side(state, false));
     children.extend(side(state, true));
-    children.extend(money_input_compact(MONEY_BOXES, (11.0, 61.0)));
-    // `TradeRecipientMoneyFrame` TOPRIGHT -5,-64 (TF.xml:477).
-    children.extend(money_display(
-        "TradeRecipientMoneyFrame",
-        state.recipient_money,
-        (FRAME_W - 5.0, 64.0 + 14.0),
-        false,
-    ));
+    match state.barter {
+        Some(values) => children.extend(barter_values(values)),
+        None => children.extend(money_rows(state)),
+    }
     children.extend(buttons(state));
     crate::panel_lifecycle::bind_close(
         rsx! {
@@ -126,13 +138,43 @@ pub fn trade_frame_screen(ctx: &SharedContext) -> Element {
                 hidden: hide,
                 mouse_enabled: true,
                 pos_type: "absolute",
-                left: 16.0,
-                top: 104.0,
+                left: FRAME_LEFT,
+                top: FRAME_TOP,
                 {children}
             }
         },
         "trade",
     )
+}
+
+/// The player's money entry and the partner's money.
+fn money_rows(state: &TradeFrameState) -> Element {
+    let mut out = money_input_compact(MONEY_BOXES, (11.0, 61.0));
+    // `TradeRecipientMoneyFrame` TOPRIGHT -5,-64 (TF.xml:477).
+    out.extend(money_display(
+        "TradeRecipientMoneyFrame",
+        state.recipient_money,
+        (FRAME_W - 5.0, 64.0 + 14.0),
+        false,
+    ));
+    out
+}
+
+/// A barter's values in the two money insets (4,58 and 175,58, 24 high).
+fn barter_values(values: BarterValues) -> Element {
+    let mut out = label(
+        "TradePlayerBarterValue".into(),
+        &format!("Value: {}", values.offered),
+        (11.0, 64.0, 150.0, 12.0),
+        (12.0, HIGHLIGHT_FONT_COLOR, "LEFT"),
+    );
+    out.extend(label(
+        "TradeRecipientBarterValue".into(),
+        &format!("Value: {}", values.requested),
+        (182.0, 64.0, 150.0, 12.0),
+        (12.0, HIGHLIGHT_FONT_COLOR, "LEFT"),
+    ));
+    out
 }
 
 /// `TradeFramePlayerNameText` at 65,-5 and `TradeFrameRecipientNameText` at 230,-5.
@@ -219,7 +261,8 @@ fn side(state: &TradeFrameState, recipient: bool) -> Element {
     let mut out: Element = (0..TRADE_SLOTS)
         .flat_map(|slot| {
             let item = items.get(slot).and_then(Option::as_ref);
-            trade_item(prefix, slot, recipient, item)
+            let clicks = !recipient || state.barter.is_some();
+            trade_item(prefix, (slot, recipient), item, clicks)
         })
         .collect();
     // `TradeFramePlayerEnchantText` at 15,-360 and the recipient's 166 right.
@@ -233,9 +276,14 @@ fn side(state: &TradeFrameState, recipient: bool) -> Element {
     out
 }
 
-/// One `TradeItemTemplate` (153×37): slot art, name plate and item name; the
-/// player's filled slots click to take the item back.
-fn trade_item(prefix: &str, slot: usize, recipient: bool, item: Option<&TradeItemView>) -> Element {
+/// One `TradeItemTemplate` (153×37): slot art, name plate and item name. A slot that
+/// `clicks` takes its item back: the player's always, a barter's asked-for ones too.
+fn trade_item(
+    prefix: &str,
+    (slot, recipient): (usize, bool),
+    item: Option<&TradeItemView>,
+    clicks: bool,
+) -> Element {
     let name = format!("{prefix}{}", slot + 1);
     let (x, y) = slot_position(recipient, slot);
     let mut out = texture(
@@ -269,10 +317,10 @@ fn trade_item(prefix: &str, slot: usize, recipient: bool, item: Option<&TradeIte
     }
     // Every player slot is `ClickTradeButton` (TradeFrame.xml:108-116): an empty one
     // takes the cursor item.
-    let action = if recipient {
-        String::new()
-    } else {
-        format!("{ACTION_PLAYER_SLOT_PREFIX}{slot}")
+    let action = match (clicks, recipient) {
+        (false, _) => String::new(),
+        (true, false) => format!("{ACTION_PLAYER_SLOT_PREFIX}{slot}"),
+        (true, true) => format!("{ACTION_RECIPIENT_SLOT_PREFIX}{slot}"),
     };
     let background = Element::default();
     out.extend(item_slot(

@@ -282,6 +282,10 @@ impl GameClient {
             if self.offer_trade_item(action)? {
                 return Ok(());
             }
+            // With a vehicle's cargo open the stack goes into it.
+            if self.store_cargo_item(action)? {
+                return Ok(());
+            }
             return self.send_bag_use_request(location);
         }
         self.click_inventory_slot(location, click)
