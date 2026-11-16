@@ -80,7 +80,7 @@ func run_test() -> void:
 	if not await wait_countdown(client):
 		return
 	var original := countdown_seconds(client)
-	await wait_frames(150)
+	await create_timer(2.5).timeout
 	if not await open_logout_menu(client):
 		return
 	await click_menu_action(client, "MenuBtnLogout")
