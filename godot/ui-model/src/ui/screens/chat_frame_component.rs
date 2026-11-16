@@ -13,8 +13,8 @@ use crate::chat_data::ChatState;
 use crate::flare_panel::{
     FLARE_ACTIVE_TEXT, FLARE_CHANNEL_ART, FLARE_FONT_SIZE, FLARE_HEADER_BUTTON_SIZE,
     FLARE_HEADER_HEIGHT, FLARE_HEADER_ICON_INSET, FLARE_HEADER_ICON_SIZE, FLARE_INACTIVE_TEXT,
-    FLARE_MENU_ART, FLARE_SOCIAL_ART, FLARE_VOLUME_ART, flare_header, flare_icon, flare_panel,
-    flare_text,
+    FLARE_MENU_ART, FLARE_SOCIAL_ART, FLARE_VOLUME_ART, flare_glyph_icon, flare_header,
+    flare_panel, flare_text,
 };
 use crate::hud_layout::hud_layout;
 use crate::ui::anchor::FrameName;
@@ -482,7 +482,7 @@ fn forever_background(skin_rect: (f32, f32, f32, f32)) -> Element {
     let mut parts = flare_panel(CHAT_FLARE_SKIN, skin_rect);
     parts.extend(flare_header("ChatFrame1Flare", skin_rect));
     for (index, (suffix, art, action)) in FOREVER_HEADER_GLYPHS.into_iter().enumerate() {
-        parts.extend(flare_icon(
+        parts.extend(flare_glyph_icon(
             &format!("ChatFrame1Flare{suffix}"),
             art,
             forever_header_button(index, skin_x, skin_width),

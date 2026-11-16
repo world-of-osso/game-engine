@@ -1,82 +1,69 @@
-//! Round icon masking with `TempPortraitAlphaMask`: character-creation race/class icons
-//! (`src/scenes/char_create/icon_masks.rs`) and the bag bar's `CircularItemButtonTemplate`
-//! bag icons (`CircleMask`, ItemButtonTemplate.xml:5-21) and container portraits; and
-//! the Forever chat header glyphs, drawn as white masks the vertex colour tints.
+//! Retail `MaskTexture` composition: every texture element that declares
+//! `mask: IconMask::…` gets its icon alpha-composited with that template's mask, whatever
+//! its frame name (portraits, circular item buttons, talent nodes, Trading Post products,
+//! Forever chat header glyphs).
 
 use std::collections::HashMap;
 
 use game_engine_core::character_creation_icon_mask_data::{
     PORTRAIT_MASK_FDID, compose_masked_icon, mask_alpha,
 };
-use game_engine_ui_model::chat_frame_component::FOREVER_CHAT_HEADER_ICONS;
 use game_engine_ui_model::flare_panel::flare_glyph_mask;
+use game_engine_ui_model::icon_mask::IconMask;
 use godot::global::godot_error;
 use image::{GrayImage, RgbaImage};
-use ui_toolkit::frame::WidgetData;
+use ui_toolkit::frame::{Frame, WidgetData};
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::widgets::texture::{DynamicTextureId, TextureSource};
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-enum Mask {
-    Round,
-    AuctionItem,
-    PerksProduct,
-    PerksFrozen,
-    PerksCartItem,
-    GroupFinder,
-    SideTab,
-    Glyph,
-    TalentCircle,
-    TalentChoice,
-    TalentChoiceLeft,
-    TalentChoiceRight,
-    TalentChoiceFlyout,
-    JourneyRing,
-    JourneySquare,
-    JourneyReward,
-}
 
 #[derive(Default)]
 pub struct IconMasks {
     /// Keyed by mask, FDID and the bits of its normalized crop.
-    icons: HashMap<(Mask, u32, [u32; 4]), DynamicTextureId>,
+    icons: HashMap<(IconMask, u32, [u32; 4], [u32; 6]), DynamicTextureId>,
     mask_alpha: Option<GrayImage>,
 }
 
 impl IconMasks {
-    /// Replace each authored masked icon source with its alpha-composited image.
-    /// Failures never fall back to the unmasked art.
+    /// Replace the source of each texture that declares a mask with its alpha-composited
+    /// image. Failures never fall back to the unmasked art.
     pub fn apply(&mut self, registry: &mut FrameRegistry) {
         self.apply_perks_template(registry);
         let pending: Vec<_> = registry
             .frames_iter()
-            .filter_map(|frame| {
-                let mask = mask_of(frame.name.as_deref()?)?;
-                let Some(WidgetData::Texture(texture)) = &frame.widget_data else {
-                    return None;
-                };
-                let TextureSource::FileDataId(fdid) = texture.source else {
-                    return None;
-                };
-                Some((frame.id, mask, fdid, texture.tex_coords))
-            })
+            .filter_map(|frame| declared_mask(registry, frame))
             .collect();
-        for (id, mask, fdid, crop) in pending {
-            // FDID 0 is no icon: an empty portrait ring (`SpellbookFrameState::portrait_fdid`).
-            let source = match (fdid != 0).then(|| self.masked(mask, fdid, crop, registry)) {
-                None => TextureSource::None,
-                Some(Ok(texture)) => TextureSource::Dynamic(texture),
-                Some(Err(error)) => {
-                    godot_error!("Icon {fdid} cannot be masked: {error}");
-                    TextureSource::None
-                }
-            };
+        for (id, art) in pending {
+            let source = self.masked_source(art, registry);
             if let Some(frame) = registry.get_mut(id)
                 && let Some(WidgetData::Texture(texture)) = &mut frame.widget_data
             {
                 texture.source = source;
                 // The masked image is already the cropped region.
                 texture.tex_coords = [0.0, 1.0, 0.0, 1.0];
+            }
+        }
+    }
+
+    fn masked_source(
+        &mut self,
+        art: Result<MaskedArt, String>,
+        registry: &mut FrameRegistry,
+    ) -> TextureSource {
+        // FDID 0 is no icon: an empty portrait ring (`SpellbookFrameState::portrait_fdid`).
+        // An empty bar fill (0% progress) draws nothing either.
+        let composed = art.and_then(|art| {
+            let empty_fill = art.placement.is_some_and(|placement| placement.is_empty());
+            if art.fdid == 0 || empty_fill {
+                return Ok(None);
+            }
+            self.masked(&art, registry).map(Some)
+        });
+        match composed {
+            Ok(Some(texture)) => TextureSource::Dynamic(texture),
+            Ok(None) => TextureSource::None,
+            Err(error) => {
+                godot_error!("Icon cannot be masked: {error}");
+                TextureSource::None
             }
         }
     }
@@ -111,18 +98,28 @@ impl IconMasks {
 
     fn masked(
         &mut self,
-        mask: Mask,
-        fdid: u32,
-        crop: [f32; 4],
+        art: &MaskedArt,
         registry: &mut FrameRegistry,
     ) -> Result<DynamicTextureId, String> {
-        let key = (mask, fdid, crop.map(f32::to_bits));
+        let MaskedArt {
+            mask,
+            fdid,
+            crop,
+            placement,
+        } = *art;
+        let placement_bits = placement.map_or([0; 6], BarPlacement::bits);
+        let key = (mask, fdid, crop.map(f32::to_bits), placement_bits);
         if let Some(id) = self.icons.get(&key) {
             return Ok(*id);
         }
         let mut source = crop_normalized(load_rgba(fdid, "icon")?, crop);
         let masked = match mask {
-            Mask::SideTab => {
+            IconMask::ForeverStatBar => {
+                let placement =
+                    placement.ok_or("ForeverStatBar fill is not placed in its bar frame")?;
+                compose_stat_bar_fill(source, &load_atlas_mask(mask)?, placement)
+            }
+            IconMask::SideTab => {
                 const ICON_SIZE: u32 = 50;
                 const MASK_TOP: u32 = 5;
                 let mask = load_atlas_mask(mask)?;
@@ -142,39 +139,37 @@ impl IconMasks {
                 );
                 compose_masked_icon(icon, &mask)
             }
-            Mask::Glyph => {
+            IconMask::ForeverGlyph => {
                 flare_glyph_mask(&mut source);
                 source
             }
-            Mask::PerksProduct => compose_perks_icon(source, &load_atlas_mask(mask)?, 32, 48),
+            IconMask::PerksProduct => compose_perks_icon(source, &load_atlas_mask(mask)?, 32, 48),
             // FrozenProductContainer resizes Icon64/Mask95. Compose at2x to retain
             // the source-centred15.5px inset instead of rounding an edge.
-            Mask::PerksFrozen => compose_perks_icon(source, &load_atlas_mask(mask)?, 128, 190),
-            Mask::PerksCartItem => {
+            IconMask::PerksFrozen => compose_perks_icon(source, &load_atlas_mask(mask)?, 128, 190),
+            IconMask::PerksCartItem => {
                 // Cart details template: Icon56px and centred Mask56px, no overscan crop.
                 let icon =
                     image::imageops::resize(&source, 56, 56, image::imageops::FilterType::Triangle);
                 compose_masked_icon(icon, &load_atlas_mask(mask)?)
             }
-            Mask::TalentCircle
-            | Mask::TalentChoice
-            | Mask::TalentChoiceLeft
-            | Mask::TalentChoiceRight
-            | Mask::TalentChoiceFlyout
-            | Mask::JourneyRing
-            | Mask::JourneySquare => compose_masked_icon(source, &load_atlas_mask(mask)?),
-            Mask::JourneyReward => compose_journey_reward_icon(source, &load_atlas_mask(mask)?),
-            Mask::Round | Mask::AuctionItem | Mask::GroupFinder => {
+            IconMask::TalentCircle
+            | IconMask::TalentChoice
+            | IconMask::TalentChoiceLeft
+            | IconMask::TalentChoiceRight
+            | IconMask::TalentChoiceFlyout
+            | IconMask::JourneyRing
+            | IconMask::JourneySquare => compose_masked_icon(source, &load_atlas_mask(mask)?),
+            IconMask::JourneyReward => compose_journey_reward_icon(source, &load_atlas_mask(mask)?),
+            IconMask::Circle | IconMask::CircularGiantItem | IconMask::GroupFinderButton => {
                 let round = match &mut self.mask_alpha {
                     Some(round) => round,
                     empty => empty.insert(mask_alpha(&load_rgba(PORTRAIT_MASK_FDID, "mask")?)),
                 };
-                if mask == Mask::AuctionItem {
-                    compose_auction_item_icon(source, round)
-                } else if mask == Mask::GroupFinder {
-                    compose_group_finder_icon(source, round)
-                } else {
-                    compose_masked_icon(source, round)
+                match mask {
+                    IconMask::CircularGiantItem => compose_circular_giant_item_icon(source, round),
+                    IconMask::GroupFinderButton => compose_group_finder_icon(source, round),
+                    _ => compose_masked_icon(source, round),
                 }
             }
         };
@@ -185,50 +180,130 @@ impl IconMasks {
     }
 }
 
-/// `Race_*_Icon` / `Class_*_Icon` / `Form_*_Icon`, the bag bar's
-/// `CharacterBag{n}SlotIconTexture` / `CharacterReagentBag0SlotIconTexture`, and the
-/// `ContainerFrame{n}Portrait` / `SpellBookPortrait` window portraits
-/// (`PortraitFrameBaseTemplate` `CircleMask`, SharedUIPanelTemplates.xml:564-572).
-fn is_round_icon(name: &str) -> bool {
-    let creation = name.ends_with("_Icon")
-        && (name.starts_with("Race_") || name.starts_with("Class_") || name.starts_with("Form_"));
-    let bag = name.ends_with("SlotIconTexture")
-        && (name.starts_with("CharacterBag") || name.starts_with("CharacterReagentBag"));
-    let portrait = (name.starts_with("ContainerFrame") && name.ends_with("Portrait"))
-        || matches!(
-            name,
-            "SpellBookPortrait"
-                | "MailFramePortrait"
-                | "OpenMailFramePortrait"
-                | "FlightMapPortrait"
-                | "ProfessionsPortrait"
-                | "CooldownSettingsPortrait"
-                | "ProfessionsOutputIcon"
-                | "EncounterJournalPortrait"
-                | "EncounterJournalInstanceButtonIcon"
-        );
-    let talent = name.starts_with("TalentNode") && name.ends_with("RoundIcon");
-    // Survival needs HUD icons (game-server survival-mode spec 19: round icons in rings).
-    let survival = name.starts_with("SurvivalNeeds") && name.ends_with("Icon");
-    let suggestion = name
-        .strip_prefix("JournalSuggestion")
-        .and_then(|suffix| suffix.strip_suffix("Texture"))
-        .is_some_and(|id| id.parse::<u32>().is_ok());
-    creation || bag || portrait || talent || suggestion || survival
+/// A declared mask and the art it clips: a FileDataID and the normalized crop drawn from it,
+/// and for a mask anchored to the parent bar, where the texture sits in that bar.
+#[derive(Clone, Copy)]
+struct MaskedArt {
+    mask: IconMask,
+    fdid: u32,
+    crop: [f32; 4],
+    placement: Option<BarPlacement>,
 }
 
-fn load_atlas_mask(mask: Mask) -> Result<GrayImage, String> {
+/// A bar fill's `[left, top, width, height]` inside its bar frame, and the bar's
+/// `[width, height]`, in display units.
+#[derive(Clone, Copy)]
+struct BarPlacement {
+    fill: [f32; 4],
+    bar: [f32; 2],
+}
+
+impl BarPlacement {
+    fn is_empty(self) -> bool {
+        self.fill[2] <= 0.0 || self.fill[3] <= 0.0
+    }
+
+    fn bits(self) -> [u32; 6] {
+        let [left, top, width, height] = self.fill;
+        [left, top, width, height, self.bar[0], self.bar[1]].map(f32::to_bits)
+    }
+}
+
+/// The texture's absolute placement inside its parent frame, which a bar-anchored mask spans.
+fn read_bar_placement(registry: &FrameRegistry, frame: &Frame) -> Result<BarPlacement, String> {
+    use ui_toolkit::frame::Dimension;
+    use ui_toolkit::layout_values::Val;
+    let fixed = |dimension: Dimension| match dimension {
+        Dimension::Fixed(value) => Ok(value),
+        other => Err(format!(
+            "bar-anchored mask needs fixed sizes, not {other:?}"
+        )),
+    };
+    let px = |value: Val| match value {
+        Val::Px(value) => Ok(value),
+        other => Err(format!(
+            "bar-anchored mask needs absolute offsets, not {other:?}"
+        )),
+    };
+    let bar = frame
+        .parent_id
+        .and_then(|id| registry.get(id))
+        .ok_or("bar-anchored mask has no bar frame")?;
+    Ok(BarPlacement {
+        fill: [
+            px(frame.position.left)?,
+            px(frame.position.top)?,
+            fixed(frame.width)?,
+            fixed(frame.height)?,
+        ],
+        bar: [fixed(bar.width)?, fixed(bar.height)?],
+    })
+}
+
+/// The texture's declared mask, parsed, with the art it clips. A texture already composed
+/// (`Dynamic`) or without art has nothing left to mask.
+fn declared_mask(
+    registry: &FrameRegistry,
+    frame: &Frame,
+) -> Option<(u64, Result<MaskedArt, String>)> {
+    let Some(WidgetData::Texture(texture)) = &frame.widget_data else {
+        return None;
+    };
+    let mask = texture.mask.as_deref()?;
+    let art = match &texture.source {
+        TextureSource::FileDataId(fdid) => Ok((*fdid, texture.tex_coords)),
+        TextureSource::Atlas(name) => read_atlas_art(name, texture.tex_coords),
+        _ => return None,
+    };
+    let art = art.and_then(|(fdid, crop)| {
+        let mask: IconMask = mask.parse()?;
+        let placement = match mask {
+            IconMask::ForeverStatBar => Some(read_bar_placement(registry, frame)?),
+            _ => None,
+        };
+        Ok(MaskedArt {
+            mask,
+            fdid,
+            crop,
+            placement,
+        })
+    });
+    Some((frame.id, art))
+}
+
+/// The atlas member's FileDataID under the active skin, and its region narrowed by the
+/// texture's own `tex_coords`.
+pub(super) fn read_atlas_art(name: &str, tex_coords: [f32; 4]) -> Result<(u32, [f32; 4]), String> {
+    let region =
+        ui_toolkit::atlas::get_region(name).ok_or_else(|| format!("unknown atlas {name}"))?;
+    let ui_toolkit::atlas::AtlasSource::FileDataId(fdid) = region.source else {
+        return Err(format!("atlas {name} has no FileDataID"));
+    };
+    let [left, right, top, bottom] = tex_coords;
+    let width = region.right - region.left;
+    let height = region.bottom - region.top;
+    let crop = [
+        region.left + left * width,
+        region.left + right * width,
+        region.top + top * height,
+        region.top + bottom * height,
+    ];
+    Ok((fdid, crop))
+}
+
+fn load_atlas_mask(mask: IconMask) -> Result<GrayImage, String> {
     let atlas = match mask {
-        Mask::SideTab => "common-sidetab-mask",
-        Mask::PerksProduct | Mask::PerksFrozen => "UI-HUD-ActionBar-IconFrame-Mask",
-        Mask::PerksCartItem => "perks-border-square-gold-mask",
-        Mask::TalentCircle => "talents-node-circle-mask",
-        Mask::TalentChoiceLeft => "talents-node-choice-mask-half",
-        Mask::TalentChoice | Mask::TalentChoiceRight => "talents-node-choice-mask",
-        Mask::TalentChoiceFlyout => "talents-node-choiceflyout-mask",
-        Mask::JourneyRing => "ui-journeys-delve-rewardicon-ring-mask",
-        Mask::JourneySquare => "ui-journeys-delve-rewardicon-square-mask",
-        Mask::JourneyReward => "talents-node-choice-mask",
+        IconMask::SideTab => "common-sidetab-mask",
+        IconMask::PerksProduct | IconMask::PerksFrozen => "UI-HUD-ActionBar-IconFrame-Mask",
+        IconMask::PerksCartItem => "perks-border-square-gold-mask",
+        IconMask::TalentCircle => "talents-node-circle-mask",
+        IconMask::TalentChoiceLeft => "talents-node-choice-mask-half",
+        IconMask::TalentChoice | IconMask::TalentChoiceRight => "talents-node-choice-mask",
+        IconMask::TalentChoiceFlyout => "talents-node-choiceflyout-mask",
+        IconMask::JourneyRing => "ui-journeys-delve-rewardicon-ring-mask",
+        IconMask::JourneySquare => "ui-journeys-delve-rewardicon-square-mask",
+        IconMask::JourneyReward => "talents-node-choice-mask",
+        IconMask::ForeverStatBar => STAT_BAR_MASK,
         _ => unreachable!("atlas mask only"),
     };
     let region =
@@ -238,73 +313,18 @@ fn load_atlas_mask(mask: Mask) -> Result<GrayImage, String> {
     };
     let crop = [region.left, region.right, region.top, region.bottom];
     let mut image = crop_normalized(load_rgba(fdid, "icon mask")?, crop);
-    if mask == Mask::TalentChoiceRight {
+    if mask == IconMask::TalentChoiceRight {
         image = image::imageops::rotate180(&image);
     }
-    if matches!(mask, Mask::JourneyRing | Mask::JourneySquare) {
+    if matches!(mask, IconMask::JourneyRing | IconMask::JourneySquare) {
         // RenownLevelTemplate:42px icon inside the atlas-sized64px centered mask.
         // Refresh changes mask atlas with IgnoreAtlasSize, preserving that64px rect.
         image = crop_normalized(image, [11. / 64., 53. / 64., 11. / 64., 53. / 64.]);
     }
     Ok(mask_alpha(&image))
 }
-fn mask_of(name: &str) -> Option<Mask> {
-    if matches!(name, "CharacterFrameTab2Icon" | "CharacterFrameTab5Icon") {
-        return Some(Mask::SideTab);
-    }
-    let cart_item = name
-        .strip_prefix("PerksProgramCartItem")
-        .and_then(|suffix| suffix.strip_suffix("Icon"))
-        .is_some_and(|id| id.parse::<u32>().is_ok());
-    let cart_member = name
-        .strip_prefix("PerksProgramCartSubItem")
-        .and_then(|suffix| suffix.strip_suffix("Icon"))
-        .and_then(|ids| ids.split_once('_'))
-        .is_some_and(|(vendor, item)| vendor.parse::<u32>().is_ok() && item.parse::<u32>().is_ok());
-    if cart_item || cart_member {
-        return Some(Mask::PerksCartItem);
-    }
-    let talent_circle = name.starts_with("TalentNode") && name.ends_with("RoundIcon");
-    let profession_circle = (name.starts_with("ProfessionSpecNode") && name.ends_with("Icon"))
-        || name == "ProfessionSpecDetailedIcon";
-    let perks = name
-        .strip_prefix("PerksProgramIcon")
-        .is_some_and(|id| id.parse::<u32>().is_ok());
-    if name.starts_with("JourneyRenownLevel") && name.ends_with("ringIcon") {
-        Some(Mask::JourneyRing)
-    } else if name.starts_with("JourneyRenownLevel") && name.ends_with("squareIcon") {
-        Some(Mask::JourneySquare)
-    } else if name.starts_with("JourneyReward") && name.ends_with("Icon") {
-        Some(Mask::JourneyReward)
-    } else if name == "PerksProgramFrozenIcon" {
-        Some(Mask::PerksFrozen)
-    } else if perks {
-        Some(Mask::PerksProduct)
-    } else if talent_circle || profession_circle {
-        Some(Mask::TalentCircle)
-    } else if name.ends_with("ChoiceLeftIcon") {
-        Some(Mask::TalentChoiceLeft)
-    } else if name.ends_with("ChoiceRightIcon") {
-        Some(Mask::TalentChoiceRight)
-    } else if name.starts_with("TalentNode") && name.ends_with("ChoiceIcon") {
-        Some(Mask::TalentChoice)
-    } else if name.starts_with("TalentChoiceEntry") && name.ends_with("Icon") {
-        Some(Mask::TalentChoiceFlyout)
-    } else if name == "AuctionHouseFrameItemBuyFrameItemDisplayItemButtonIcon" {
-        Some(Mask::AuctionItem)
-    } else if name.starts_with("GroupFinderFrameGroupButton") && name.ends_with("Icon") {
-        Some(Mask::GroupFinder)
-    } else if is_round_icon(name) {
-        Some(Mask::Round)
-    } else if FOREVER_CHAT_HEADER_ICONS.contains(&name) {
-        Some(Mask::Glyph)
-    } else {
-        None
-    }
-}
-
 /// CircularGiantItemButtonTemplate:46px icon,42px mask inset2 (ItemButtonTemplate.xml:23-41).
-fn compose_auction_item_icon(source: RgbaImage, round: &GrayImage) -> RgbaImage {
+fn compose_circular_giant_item_icon(source: RgbaImage, round: &GrayImage) -> RgbaImage {
     use image::imageops::{FilterType, replace, resize};
     let source = resize(&source, 46, 46, FilterType::Triangle);
     let circle = resize(round, 42, 42, FilterType::Triangle);
@@ -349,8 +369,70 @@ fn compose_journey_reward_icon(source: RgbaImage, choice: &GrayImage) -> RgbaIma
     compose_masked_icon(source, &mask)
 }
 
+const STAT_BAR_MASK: &str = "common-stat-bar-Mask";
+/// `common-stat-bar-mask-c60` slice caps: `UiTextureAtlasElementSliceData` row 379
+/// (element 35760, Forever 1.60.1), 10px left and right around a stretched centre.
+const STAT_BAR_MASK_CAPS: (f32, f32) = (10.0, 10.0);
+/// Composed fills keep two pixels per display unit, so the masked ends stay smooth.
+const STAT_BAR_FILL_PIXELS_PER_UNIT: f32 = 2.0;
+
+/// The bar fill under `common-stat-bar-Mask`: the mask spans the bar (LEFT/RIGHT anchors,
+/// three-sliced like the background) at its atlas height, centred, and the fill keeps the
+/// part of it its rect covers (ColoredProgressBar.xml:24-32).
+fn compose_stat_bar_fill(
+    source: RgbaImage,
+    mask: &GrayImage,
+    placement: BarPlacement,
+) -> RgbaImage {
+    use image::imageops::{FilterType, resize};
+    let [fill_left, fill_top, fill_width, fill_height] = placement.fill;
+    let [bar_width, bar_height] = placement.bar;
+    let mask_size = ui_toolkit::atlas::get_region(STAT_BAR_MASK)
+        .map_or((mask.width() as f32, mask.height() as f32), |region| {
+            (region.width, region.height)
+        });
+    let mask_top = (bar_height - mask_size.1) / 2.0;
+    let width = (fill_width * STAT_BAR_FILL_PIXELS_PER_UNIT)
+        .round()
+        .max(1.0) as u32;
+    let height = (fill_height * STAT_BAR_FILL_PIXELS_PER_UNIT)
+        .round()
+        .max(1.0) as u32;
+    let mut fill = resize(&source, width, height, FilterType::Triangle);
+    for (x, y, pixel) in fill.enumerate_pixels_mut() {
+        let bar_x = fill_left + (x as f32 + 0.5) / STAT_BAR_FILL_PIXELS_PER_UNIT;
+        let bar_y = fill_top + (y as f32 + 0.5) / STAT_BAR_FILL_PIXELS_PER_UNIT;
+        let mask_x = three_slice_unit(bar_x, bar_width, mask_size.0, STAT_BAR_MASK_CAPS);
+        let mask_y = bar_y - mask_top;
+        let coverage = sample_mask(mask, mask_x / mask_size.0, mask_y / mask_size.1);
+        pixel[3] = (u16::from(pixel[3]) * u16::from(coverage) / 255) as u8;
+    }
+    fill
+}
+
+/// The art unit a three-sliced `art_width` piece draws at `x` of a `span`-wide stretch.
+fn three_slice_unit(x: f32, span: f32, art_width: f32, (left, right): (f32, f32)) -> f32 {
+    if x < left {
+        x
+    } else if x >= span - right {
+        art_width - (span - x)
+    } else {
+        left + (x - left) / (span - left - right) * (art_width - left - right)
+    }
+}
+
+/// The mask's coverage at normalized `(u, v)`; nothing outside it (CLAMPTOBLACKADDITIVE).
+fn sample_mask(mask: &GrayImage, u: f32, v: f32) -> u8 {
+    if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
+        return 0;
+    }
+    let x = (u * mask.width() as f32) as u32;
+    let y = (v * mask.height() as f32) as u32;
+    mask.get_pixel(x, y)[0]
+}
+
 /// The (left, right, top, bottom) normalized region of `image`.
-fn crop_normalized(image: RgbaImage, crop: [f32; 4]) -> RgbaImage {
+pub(super) fn crop_normalized(image: RgbaImage, crop: [f32; 4]) -> RgbaImage {
     if crop == [0.0, 1.0, 0.0, 1.0] {
         return image;
     }
@@ -362,7 +444,7 @@ fn crop_normalized(image: RgbaImage, crop: [f32; 4]) -> RgbaImage {
     image::imageops::crop_imm(&image, x, y, w, h).to_image()
 }
 
-fn load_rgba(fdid: u32, role: &str) -> Result<RgbaImage, String> {
+pub(super) fn load_rgba(fdid: u32, role: &str) -> Result<RgbaImage, String> {
     let path = game_engine_ui_model::paths::resolve_data_path(format!("textures/{fdid}.blp"));
     let bytes =
         std::fs::read(&path).map_err(|error| format!("{role} {}: {error}", path.display()))?;
@@ -392,7 +474,9 @@ mod tests {
     use ui_toolkit::screen::{Screen, SharedContext};
     use ui_toolkit::widgets::texture::TextureSource;
 
-    use super::{IconMasks, crop_normalized, is_round_icon};
+    use game_engine_ui_model::icon_mask::IconMask;
+
+    use super::{IconMasks, crop_normalized};
 
     fn texture(fdid: u32) -> RgbaImage {
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -414,8 +498,8 @@ mod tests {
             for fdid in [135729u32, 2957417, 135411] {
                 let mut registry = FrameRegistry::new(1920., 1080.);
                 Screen::new(move |_| ui_toolkit::rsx! {
-                    texture { name:"PerksProgramIcon4", texture_fdid:fdid, width:32.0, height:32.0 }
-                    texture { name:"PerksProgramFrozenIcon", texture_fdid:fdid, width:64.0, height:64.0 }
+                    texture { name:"PerksProgramIcon4", texture_fdid:fdid, mask:IconMask::PerksProduct, width:32.0, height:32.0 }
+                    texture { name:"PerksProgramFrozenIcon", texture_fdid:fdid, mask:IconMask::PerksFrozen, width:64.0, height:64.0 }
                 }).sync(&SharedContext::new(), &mut registry);
                 IconMasks::default().apply(&mut registry);
                 for name in ["PerksProgramIcon4", "PerksProgramFrozenIcon"] {
@@ -437,8 +521,8 @@ mod tests {
             set_thread_skin(skin);
             let mut registry = FrameRegistry::new(1920., 1080.);
             Screen::new(|_| ui_toolkit::rsx! {
-                texture { name: "JournalSuggestion642Texture", texture_fdid: 4696085, width: 64., height: 64. }
-                texture { name: "JournalSuggestion227Texture", texture_fdid: 133201, width: 64., height: 64. }
+                texture { name: "JournalSuggestion642Texture", texture_fdid: 4696085, mask: IconMask::Circle, width: 64., height: 64. }
+                texture { name: "JournalSuggestion227Texture", texture_fdid: 133201, mask: IconMask::Circle, width: 64., height: 64. }
             }).sync(&SharedContext::new(), &mut registry);
             IconMasks::default().apply(&mut registry);
             for (name, fdid) in [
@@ -485,6 +569,7 @@ mod tests {
                 texture {
                     name: "CharacterFrameTab2Icon",
                     texture_fdid: 8_197_103,
+                    mask: IconMask::SideTab,
                     width: 50.0,
                     height: 50.0,
                     tex_coords: "0.03125,0.96875,0.03125,0.96875",
@@ -492,6 +577,7 @@ mod tests {
                 texture {
                     name: "CharacterFrameTab5Icon",
                     texture_fdid: 8_197_078,
+                    mask: IconMask::SideTab,
                     width: 50.0,
                     height: 50.0,
                     tex_coords: "0.03125,0.96875,0.03125,0.96875",
@@ -538,9 +624,9 @@ mod tests {
             set_thread_skin(skin);
             let mut registry = FrameRegistry::new(1920., 1080.);
             Screen::new(|_| ui_toolkit::rsx! {
-                texture {name:"JourneyRenownLevel2ringIcon",texture_fdid:135729,width:42.0,height:42.0}
-                texture {name:"JourneyRenownLevel3squareIcon",texture_fdid:135729,width:42.0,height:42.0}
-                texture {name:"JourneyReward622Icon",texture_fdid:135729,width:45.0,height:45.0}
+                texture {name:"JourneyRenownLevel2ringIcon",texture_fdid:135729,mask:IconMask::JourneyRing,width:42.0,height:42.0}
+                texture {name:"JourneyRenownLevel3squareIcon",texture_fdid:135729,mask:IconMask::JourneySquare,width:42.0,height:42.0}
+                texture {name:"JourneyReward622Icon",texture_fdid:135729,mask:IconMask::JourneyReward,width:45.0,height:45.0}
             }).sync(&SharedContext::new(),&mut registry);
             IconMasks::default().apply(&mut registry);
             for name in [
@@ -623,7 +709,7 @@ mod tests {
             FilterType::Triangle,
         );
         let mask = resize(
-            &super::load_atlas_mask(super::Mask::PerksProduct).unwrap(),
+            &super::load_atlas_mask(IconMask::PerksProduct).unwrap(),
             mask_px,
             mask_px,
             FilterType::Triangle,
@@ -664,8 +750,8 @@ mod tests {
             set_thread_skin(skin);
             let mut registry = FrameRegistry::new(1920., 1080.);
             Screen::new(|_| ui_toolkit::rsx! {
-                texture { name:"PerksProgramCartItem4Icon",texture_fdid:135729u32,width:56.0,height:56.0 }
-                texture { name:"PerksProgramCartSubItem4_189869Icon",texture_fdid:135729u32,width:56.0,height:56.0 }
+                texture { name:"PerksProgramCartItem4Icon",texture_fdid:135729u32,mask:IconMask::PerksCartItem,width:56.0,height:56.0 }
+                texture { name:"PerksProgramCartSubItem4_189869Icon",texture_fdid:135729u32,mask:IconMask::PerksCartItem,width:56.0,height:56.0 }
             }).sync(&SharedContext::new(), &mut registry);
             IconMasks::default().apply(&mut registry);
             let rendered = resize(
@@ -735,8 +821,8 @@ mod tests {
             set_thread_skin(skin);
             let mut registry = FrameRegistry::new(1920., 1080.);
             Screen::new(|_| ui_toolkit::rsx! {
-                texture { name:"Class_1_Icon",texture_fdid:626008,width:67.0,height:67.0 }
-                texture { name:"CharacterBag0SlotIconTexture",texture_fdid:133633,width:24.0,height:24.0,
+                texture { name:"Class_1_Icon",texture_fdid:626008,mask:IconMask::Circle,width:67.0,height:67.0 }
+                texture { name:"CharacterBag0SlotIconTexture",texture_fdid:133633,mask:IconMask::Circle,width:24.0,height:24.0,
                     tex_coords:"0.06666667,0.8666667,0.06666667,0.8666667" }
             }).sync(&SharedContext::new(), &mut registry);
             IconMasks::default().apply(&mut registry);
@@ -766,7 +852,7 @@ mod tests {
         .unwrap();
         let mut registry = FrameRegistry::new(1920., 1080.);
         Screen::new(|_| ui_toolkit::rsx! {
-            texture { name:"PerksProgramIcon4", texture_fdid:4294967295u32, width:32.0, height:32.0 }
+            texture { name:"PerksProgramIcon4", texture_fdid:4294967295u32, mask:IconMask::PerksProduct, width:32.0, height:32.0 }
         }).sync(&SharedContext::new(), &mut registry);
         IconMasks::default().apply(&mut registry);
         let frame = registry
@@ -882,8 +968,8 @@ mod tests {
         .unwrap();
         let mut registry = FrameRegistry::new(1920.0, 1080.0);
         Screen::new(|_| ui_toolkit::rsx! {
-            texture { name:"TalentNode62087Entry80143ChoiceLeftIcon", texture_fdid:135729, width:36.0, height:36.0 }
-            texture { name:"TalentNode62087Entry134199ChoiceRightIcon", texture_fdid:135729, width:36.0, height:36.0 }
+            texture { name:"TalentNode62087Entry80143ChoiceLeftIcon", texture_fdid:135729, mask:IconMask::TalentChoiceLeft, width:36.0, height:36.0 }
+            texture { name:"TalentNode62087Entry134199ChoiceRightIcon", texture_fdid:135729, mask:IconMask::TalentChoiceRight, width:36.0, height:36.0 }
         }).sync(&SharedContext::new(), &mut registry);
         IconMasks::default().apply(&mut registry);
         let images: Vec<_> = [
@@ -931,8 +1017,9 @@ mod tests {
         }
     }
 
-    /// The open backpack's portrait is its bag icon, rounded by `TempPortraitAlphaMask`:
-    /// transparent in the corners, opaque in the middle.
+    /// The open backpack's portrait is its bag icon, and its template declares the
+    /// `TempPortraitAlphaMask` circle: the composed image is transparent in the corners and
+    /// keeps the icon's pixels in the middle.
     #[test]
     fn container_portrait_is_the_bag_icon_masked_round() {
         game_engine_ui_model::paths::set_data_root(
@@ -952,22 +1039,133 @@ mod tests {
         });
         let mut registry = FrameRegistry::new(1920.0, 1080.0);
         Screen::new(bag_frame_screen).sync(&ctx, &mut registry);
-        let round: Vec<_> = registry
+        let declared: Vec<_> = registry
             .frames_iter()
-            .filter(|frame| frame.name.as_deref().is_some_and(is_round_icon))
+            .filter_map(|frame| match &frame.widget_data {
+                Some(WidgetData::Texture(texture)) => texture
+                    .mask
+                    .as_deref()
+                    .map(|mask| (frame.name.clone().unwrap_or_default(), mask.to_owned())),
+                _ => None,
+            })
             .collect();
-        assert_eq!(round.len(), 1, "one round icon: the portrait");
-        let Some(WidgetData::Texture(portrait)) = &round[0].widget_data else {
-            panic!("portrait is not a texture");
-        };
-        let TextureSource::FileDataId(fdid) = portrait.source else {
-            panic!("portrait has no icon");
-        };
-        let masked = compose_masked_icon(texture(fdid), &mask_alpha(&texture(PORTRAIT_MASK_FDID)));
+        assert_eq!(
+            declared,
+            [("ContainerFrame0Portrait".to_owned(), "Circle".to_owned())],
+            "one masked texture: the portrait"
+        );
+        IconMasks::default().apply(&mut registry);
+        let masked = dynamic_icon_pixels(&registry, "ContainerFrame0Portrait");
+        let expected = compose_masked_icon(
+            texture(BACKPACK_PORTRAIT),
+            &mask_alpha(&texture(PORTRAIT_MASK_FDID)),
+        );
+        assert_eq!(
+            masked, expected,
+            "the composed portrait is the masked bag icon"
+        );
         let (w, h) = masked.dimensions();
         assert_eq!(masked.get_pixel(0, 0)[3], 0, "corner cut away");
         assert_eq!(masked.get_pixel(w - 1, h - 1)[3], 0, "corner cut away");
         assert!(masked.get_pixel(w / 2, h / 2)[3] > 200, "centre kept");
+    }
+
+    /// The mask belongs to the element: a portrait-named texture without one stays square,
+    /// and a texture whose name says nothing is masked once it declares one.
+    #[test]
+    fn masks_follow_the_declaration_not_the_frame_name() {
+        game_engine_ui_model::paths::set_data_root(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+        )
+        .unwrap();
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(|_| ui_toolkit::rsx! {
+            texture { name:"ProfessionsPortrait", texture_fdid:618_976, width:58.0, height:58.0 }
+            texture { name:"BrandNewPanelArt", texture_fdid:618_976, mask:IconMask::Circle, width:58.0, height:58.0 }
+        })
+        .sync(&SharedContext::new(), &mut registry);
+        IconMasks::default().apply(&mut registry);
+        let frame = registry
+            .get(registry.get_by_name("ProfessionsPortrait").unwrap())
+            .unwrap();
+        let Some(WidgetData::Texture(unmasked)) = &frame.widget_data else {
+            panic!("portrait texture");
+        };
+        assert_eq!(unmasked.source, TextureSource::FileDataId(618_976));
+        let masked = dynamic_icon_pixels(&registry, "BrandNewPanelArt");
+        let (w, h) = masked.dimensions();
+        assert_eq!(
+            masked.get_pixel(0, 0)[3],
+            0,
+            "declared circle cuts the corner"
+        );
+        assert!(masked.get_pixel(w / 2, h / 2)[3] > 200, "centre kept");
+    }
+
+    /// The Forever bar fill shows only where the bar's `common-stat-bar-Mask` covers it:
+    /// the mask's rounded left end hides the fill's first column on its lower rows, and a
+    /// 0% fill draws nothing (ColoredProgressBar.xml:15-32).
+    #[test]
+    fn forever_bar_fill_is_clipped_by_the_bar_mask() {
+        use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
+        game_engine_ui_model::paths::set_data_root(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+        )
+        .unwrap();
+        set_thread_skin(ActiveSkin::Forever);
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(|_| ui_toolkit::rsx! {
+            r#frame { name:"Bar", width:160.0, height:29.0, pos_type:"absolute", left:0.0, top:0.0,
+                texture { name:"BarFill", texture_atlas:"common-stat-bar-white", mask:IconMask::ForeverStatBar,
+                    width:74.0, height:15.0, pos_type:"absolute", left:6.0, top:7.0 }
+                texture { name:"EmptyFill", texture_atlas:"common-stat-bar-white", mask:IconMask::ForeverStatBar,
+                    width:0.0, height:15.0, pos_type:"absolute", left:6.0, top:7.0 }
+            }
+        })
+        .sync(&SharedContext::new(), &mut registry);
+        IconMasks::default().apply(&mut registry);
+        set_thread_skin(ActiveSkin::Modern);
+        let fill = dynamic_icon_pixels(&registry, "BarFill");
+        assert_eq!(fill.dimensions(), (148, 30), "two pixels per display unit");
+        assert!(
+            fill.get_pixel(74, 15)[3] > 200,
+            "mask interior shows the fill"
+        );
+        // Bar row 21.5 (fill row 14.5): the mask row-21 edge starts at column 8.
+        assert_eq!(
+            fill.get_pixel(0, 29)[3],
+            0,
+            "rounded mask end hides the first column"
+        );
+        let empty = registry
+            .get(registry.get_by_name("EmptyFill").unwrap())
+            .unwrap();
+        let Some(WidgetData::Texture(empty)) = &empty.widget_data else {
+            panic!("empty fill texture");
+        };
+        assert_eq!(empty.source, TextureSource::None);
+    }
+
+    /// A mask name the host does not know draws nothing rather than the square art.
+    #[test]
+    fn unknown_mask_draws_no_icon() {
+        game_engine_ui_model::paths::set_data_root(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+        )
+        .unwrap();
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(|_| ui_toolkit::rsx! {
+            texture { name:"OldNameRound", texture_fdid:618_976, mask:"Round", width:58.0, height:58.0 }
+        })
+        .sync(&SharedContext::new(), &mut registry);
+        IconMasks::default().apply(&mut registry);
+        let frame = registry
+            .get(registry.get_by_name("OldNameRound").unwrap())
+            .unwrap();
+        let Some(WidgetData::Texture(icon)) = &frame.widget_data else {
+            panic!("icon texture");
+        };
+        assert_eq!(icon.source, TextureSource::None);
     }
 
     #[test]
@@ -991,6 +1189,11 @@ mod tests {
         let TextureSource::FileDataId(fdid) = source.source else {
             panic!("portrait has no authored art")
         };
+        assert_eq!(
+            source.mask.as_deref(),
+            Some("Circle"),
+            "PortraitFrameTemplate CircleMask"
+        );
         let rgba = compose_masked_icon(texture(fdid), &mask_alpha(&texture(PORTRAIT_MASK_FDID)));
         let (width, height) = rgba.dimensions();
         assert_eq!(rgba.get_pixel(0, 0)[3], 0);

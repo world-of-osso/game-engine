@@ -4,7 +4,9 @@ use game_engine_core::housing::Decor;
 use game_engine_ui_model::menu_primitives::{
     DropdownButton, DropdownState, DropdownStyle, dropdown_button_with_state,
 };
-use game_engine_ui_model::quest_art::{DynName, named_atlas_texture, portrait_border};
+use game_engine_ui_model::quest_art::{
+    DynName, named_atlas_texture, portrait_border, window_portrait_atlas, window_portrait_slot,
+};
 use game_engine_ui_model::ui::strata::FrameStrata;
 use std::collections::{BTreeSet, HashMap};
 use ui_toolkit::{
@@ -164,10 +166,10 @@ pub fn housing_screen(context: &SharedContext) -> Element {
         title,
         "housing:close",
     );
-    let portrait = named_atlas_texture(
-        "HousingDashboardPortrait".into(),
+    // Blizzard_HousingDashboard.lua:4 SetPortraitAtlasRaw into PortraitFrameTemplate.
+    let portrait = window_portrait_atlas(
+        &window_portrait_slot("HousingDashboardPortrait"),
         "housing-dashboard-homestone-icon",
-        (-5.0, -5.0, 60.0, 60.0),
     );
     let body = match view.model.tab {
         DashboardTab::Catalog => catalog(view),

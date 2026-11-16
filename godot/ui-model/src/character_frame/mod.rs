@@ -49,6 +49,7 @@ pub use reputation::{
 };
 
 use crate::bag_data::{InventoryRequest, InventoryState};
+use crate::icon_mask::{IconMask, masked};
 use crate::merchant::Click;
 
 /// `PaperDollItemSlotButton_OnClick` → `UseInventoryItem`: unequip ordinary gear.
@@ -1232,12 +1233,15 @@ fn forever_tabs(selected: CharacterTab, frame_width: f32, set: TabSet) -> Elemen
             WHITE,
         );
         if let Some(fdid) = icon_fdid {
-            children.extend(art::texture(
-                format!("{name}Icon"),
-                fdid,
-                (icon_left, icon_top, ICON_SIZE, ICON_SIZE),
-                ICON_TEX_COORDS,
-                WHITE,
+            children.extend(masked(
+                art::texture(
+                    format!("{name}Icon"),
+                    fdid,
+                    (icon_left, icon_top, ICON_SIZE, ICON_SIZE),
+                    ICON_TEX_COORDS,
+                    WHITE,
+                ),
+                IconMask::SideTab,
             ));
         } else {
             children.extend(rsx! {

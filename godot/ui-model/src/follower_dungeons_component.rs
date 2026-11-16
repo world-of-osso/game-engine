@@ -1,6 +1,7 @@
 //! LFDFrame.xml: follower roles, type dropdown, explanation, ScrollBox and Find Group.
 use crate::bank_art::{WHITE, label, texture};
 use crate::follower_dungeons::{GroupFinderPage, View, localize_error};
+use crate::icon_mask::{IconMask, masked};
 use crate::menu_primitives::{
     ContextMenu, ContextMenuItem, DropdownButton, DropdownState, MenuElementKind,
     context_menu_with_rows, dropdown_button_with_state, menu_element, menu_row_rect_with_heading,
@@ -132,21 +133,20 @@ pub(super) fn screen(shared: &SharedContext) -> Element {
 }
 
 fn challenges_page_content(view: &View) -> Element {
-    let mut children = crate::bank_art::texture(
-        "PVEFramePortrait".into(),
+    // Blizzard_ChallengesUI.lua:136 SetPortraitToAsset.
+    let mut children = crate::quest_art::window_portrait_texture(
+        &crate::quest_art::window_portrait_slot("PVEFramePortrait"),
         236_393,
-        (-5.0, -7.0, 62.0, 62.0),
-        WHITE,
     );
     children.extend(crate::mythic_plus_page_component::challenges_frame(view));
     children
 }
 
 fn group_finder_content(shared: &SharedContext, view: &View) -> Element {
-    let mut children = named_atlas_texture(
-        "PVEFramePortrait".into(),
+    // PVEFrame.lua:361 SetPortraitAtlasRaw.
+    let mut children = crate::quest_art::window_portrait_atlas(
+        &crate::quest_art::window_portrait_slot("PVEFramePortrait"),
         "groupfinder-eye-frame",
-        (-5.0, -7.0, 62.0, 62.0),
     );
     children.extend(left_panel());
     children.extend(categories());
@@ -237,11 +237,9 @@ fn category_surfaces(name: &str, icon: u32, enabled: bool) -> Element {
         "bluemenu-Ring",
         (-12.0, -17.0, 95.0, 96.0),
     ));
-    art.extend(texture(
-        format!("{name}Icon"),
-        icon,
-        (2.5, -2.0, 66.0, 66.0),
-        WHITE,
+    art.extend(masked(
+        texture(format!("{name}Icon"), icon, (2.5, -2.0, 66.0, 66.0), WHITE),
+        IconMask::GroupFinderButton,
     ));
     art.extend(category_highlight(name));
     art

@@ -2,6 +2,7 @@ use ui_toolkit::rsx;
 use ui_toolkit::widget_def::Element;
 
 use crate::char_create_data::{FULL_ICON, Faction, RACE_ICON_ATLAS, RaceInfo, race_atlas_crop};
+use crate::icon_mask::IconMask;
 use crate::ui::screens::default_button_atlas::{
     DISABLED as BUTTON_ATLAS_DISABLED, HIGHLIGHT as BUTTON_ATLAS_HIGHLIGHT,
     PRESSED as BUTTON_ATLAS_PRESSED, UP as BUTTON_ATLAS_UP,
@@ -60,13 +61,14 @@ fn selection_ring(name: &str, size: f32, selected: bool) -> Element {
     )
 }
 
-/// `crop` is the normalized (left, right, top, bottom) region of `fdid`.
+/// `crop` is the normalized (left, right, top, bottom) region of `fdid`, rounded by the
+/// `RingedMaskedButtonTemplate` `CircleMask` (RingedFrameTemplate.xml:51).
 fn icon(name: &str, fdid: u32, crop: [f32; 4], size: f32, disabled: bool) -> Element {
     let alpha = if disabled { 0.25 } else { 1.0 };
     let coords = format!("{},{},{},{}", crop[0], crop[1], crop[2], crop[3]);
     rsx! {
         texture { name: DynName(format!("{name}_Icon")), width: size, height: size,
-            texture_fdid: fdid, alpha, tex_coords: {coords.as_str()},
+            texture_fdid: fdid, alpha, tex_coords: {coords.as_str()}, mask: IconMask::Circle,
             pos_type: "absolute", left: "50%", top: "50%", translate_x: "-50%", translate_y: "-50%",
         }
     }

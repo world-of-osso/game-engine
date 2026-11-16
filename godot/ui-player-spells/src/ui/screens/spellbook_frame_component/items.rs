@@ -194,7 +194,7 @@ fn item_icon(name: &str, item: &SpellbookItemView, s: f32) -> Element {
         "1.0,1.0,1.0,1.0"
     };
     let icon_name = format!("{name}Icon");
-    rsx! {
+    let icon = rsx! {
         texture {
             name: {DynName(icon_name)},
             width: {ICON_SIZE * s},
@@ -205,6 +205,13 @@ fn item_icon(name: &str, item: &SpellbookItemView, s: f32) -> Element {
             pos_x: {icon_left * s},
             pos_y: {icon_top * s},
         }
+    };
+    // ArtSet.Circle `iconMask` over the whole Icon (Blizzard_SpellBookItem.lua:694-695,
+    // Blizzard_SpellBookItem.xml:204-210).
+    if item.passive {
+        masked(icon, IconMask::TalentCircle)
+    } else {
+        icon
     }
 }
 

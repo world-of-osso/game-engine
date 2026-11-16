@@ -397,3 +397,10 @@ Created [[survival-bases]]: build mode, placement preview, cast-bar builds, base
 ## 2026-11-15 — survival farming and fishing client (WP11)
 
 Created [[survival-fields]]: plot tooltips, field work and fishing on the cast bar, the TugOfWar tension bar and its docking, the reel input and the live harness; spec docs/specs/survival-fields-client.md; index updated.
+## 2026-11-15 — declared portrait and icon masks
+
+Created [[icon-masks]]: masks move from the frame-name allow-list to a `mask` declaration on texture elements (ui-toolkit `TextureData::mask`, ui-model `IconMask`); the host pass runs for every canvas; spec docs/specs/portrait-icon-masks.md; index updated.
+
+## 2026-11-15 — Forever bar fills under common-stat-bar-Mask
+
+Updated [[icon-masks]]: Forever `ColoredProgressBarTemplate` fills declare `ForeverStatBar` and the host clips them with the bar-anchored `common-stat-bar-Mask`. The canonical 8261163 sheet was replaced at 18:19 with the 1.60.1.70938 extraction, whose rounded lower-left border overlapped the unmasked 6px-inset fill and failed `forever_reputation_bars_fit_rows_borders_and_frame_at_both_resolutions` on master.

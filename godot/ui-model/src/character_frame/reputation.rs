@@ -14,6 +14,7 @@ use ui_toolkit::widget_def::Element;
 
 use super::art::{WHITE, atlas, resolve_art, texture};
 use super::{FRAME_H, text};
+use crate::icon_mask::{IconMask, masked};
 use crate::quest_art::{DynName, HIGHLIGHT_FONT_COLOR};
 
 /// `characterFrameDisplayInfo.ReputationFrame` (Mainline/CharacterFrame.lua:11-15):
@@ -328,24 +329,7 @@ pub(super) fn progress_bar(
             ));
             (children, 10.0)
         }
-        ActiveSkin::Forever => {
-            let mut children = forever_bar_background(&format!("{name}Background"), rect);
-            let art = resolve_art(fill.forever_atlas);
-            let fill_width = (width - 2.0 * FOREVER_FILL_INSET) * fill.fraction;
-            children.extend(texture(
-                format!("{name}Fill"),
-                art.fdid,
-                (
-                    x + FOREVER_FILL_INSET,
-                    y + (height - 15.0) / 2.0,
-                    fill_width,
-                    15.0,
-                ),
-                &art.tex_coords(fill.fraction),
-                fill.color,
-            ));
-            (children, 12.0)
-        }
+        ActiveSkin::Forever => (forever_bar(name, &fill, rect), 12.0),
     };
     children.extend(text(
         format!("{name}BarText"),
@@ -355,6 +339,35 @@ pub(super) fn progress_bar(
         "CENTER",
     ));
     children
+}
+
+/// `ColoredProgressBarTemplate` `{name}`: its `common-stat-bar-BG`, and the Fill at the
+/// `FillArea` inset, clipped by the bar's `common-stat-bar-Mask` (ColoredProgressBar.xml:3-33).
+fn forever_bar(name: &str, fill: &BarFill, (x, y, width, height): (f32, f32, f32, f32)) -> Element {
+    let mut art = forever_bar_background(&format!("{name}Background"), (0.0, 0.0, width, height));
+    let fill_art = resolve_art(fill.forever_atlas);
+    let fill_width = (width - 2.0 * FOREVER_FILL_INSET) * fill.fraction;
+    art.extend(masked(
+        texture(
+            format!("{name}Fill"),
+            fill_art.fdid,
+            (FOREVER_FILL_INSET, (height - 15.0) / 2.0, fill_width, 15.0),
+            &fill_art.tex_coords(fill.fraction),
+            fill.color,
+        ),
+        IconMask::ForeverStatBar,
+    ));
+    rsx! {
+        r#frame {
+            name: {DynName(name.into())},
+            width,
+            height,
+            pos_type: "absolute",
+            left: x,
+            top: y,
+            {art}
+        }
+    }
 }
 
 /// `common-stat-bar-BG` three-sliced over `rect` as `{name}Left`, `Middle` and `Right`.

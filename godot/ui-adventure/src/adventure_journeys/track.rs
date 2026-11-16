@@ -1,5 +1,6 @@
 //! Blizzard_FrameXML/RewardTrackTemplates.xml/.lua ordinary renown track.
 use game_engine_ui_model::bank_art::{WHITE, label, texture};
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::quest_art::{DynName, NORMAL_FONT_COLOR, named_atlas_texture};
 use shared::protocol::MajorFactionSnapshot;
 use ui_toolkit::{rsx, widget_def::Element};
@@ -54,17 +55,27 @@ fn reward_shape(reward: &shared::protocol::RenownReward) -> &'static str {
     }
 }
 
+/// `RenownLevelMixin` sets `IconMask` to `ui-journeys-delve-rewardicon-%s-mask`
+/// (RewardTrackTemplates.xml:44, RewardTrackTemplates.lua:374).
 fn level_icon(
     reward: Option<&shared::protocol::RenownReward>,
     prefix: &str,
     shape: &str,
 ) -> Element {
+    let mask = if shape == "ring" {
+        IconMask::JourneyRing
+    } else {
+        IconMask::JourneySquare
+    };
     reward.map_or_else(Vec::new, |reward| {
-        texture(
-            format!("{prefix}{shape}Icon"),
-            reward.icon,
-            (6.5, 6.5, 42., 42.),
-            WHITE,
+        masked(
+            texture(
+                format!("{prefix}{shape}Icon"),
+                reward.icon,
+                (6.5, 6.5, 42., 42.),
+                WHITE,
+            ),
+            mask,
         )
     })
 }

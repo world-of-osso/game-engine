@@ -731,7 +731,10 @@ impl GameClient {
             ui.free();
             return Err(error);
         }
-        if self.professions.page == ProfessionPage::Recipes {
+        // ProfessionsBookFrame has no quantity box; seeding it there failed before the canvas
+        // was kept, so every frame mounted another book and its opener clicks were never read.
+        let crafting = !self.professions.book_frame_visible;
+        if crafting && self.professions.page == ProfessionPage::Recipes {
             ui.bind_mut().set_editbox_text(QUANTITY, "1")?;
         }
         self.professions.ui = Some(ui);
