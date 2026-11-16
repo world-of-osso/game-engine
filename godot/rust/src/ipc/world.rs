@@ -11,7 +11,7 @@ use game_engine_session::SessionScreen;
 use game_engine_ui_model::{
     group_state::GroupCommand,
     ipc_format::{format_group_roster, format_group_status, resolve_spell_identifier},
-    loot_data::{NpcRightClick, loot_chat_text, npc_right_click},
+    loot_data::{NpcRightClick, npc_right_click},
 };
 use shared::{
     components::{Health, Npc, Player, Position},
