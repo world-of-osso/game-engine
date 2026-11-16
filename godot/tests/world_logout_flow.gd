@@ -21,6 +21,8 @@ func run_test() -> void:
 		fail("Native world and camera missing")
 		return
 
+	if not await wait_story_count(client, 13):
+		return
 	print("FIXTURE LOGOUT_DEATH_READY")
 	if not await death_escape_opens_menu(client):
 		return
@@ -117,6 +119,8 @@ func run_test() -> void:
 	print("FIXTURE LOGOUT_RELOADING")
 	if not await wait_world(client):
 		return
+	if not await wait_story_count(client, 0):
+		return
 	print("FIXTURE LOGOUT_REST_TRUE_FINAL")
 	await wait_frames(50)
 	if not await open_logout_menu(client):
@@ -155,6 +159,17 @@ func run_test() -> void:
 		await process_frame
 	print("FIXTURE LOGOUT_DONE")
 	quit(0)
+
+func wait_story_count(client: Node, expected: int) -> bool:
+	var deadline := Time.get_ticks_msec() + MENU_WAIT_MS
+	var expected_text := "%d/30 Zombies killed in Goldshire" % expected
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var line := client.find_child("ScenarioCriteria0Text", true, false) as Label
+		if line != null and line.is_visible_in_tree() and line.text == expected_text:
+			return true
+	fail("Scenario tracker did not replace its copy-scoped count with: " + expected_text)
+	return false
 
 func wait_roster_visible(client: Node) -> bool:
 	var deadline := Time.get_ticks_msec() + WORLD_WAIT_MS

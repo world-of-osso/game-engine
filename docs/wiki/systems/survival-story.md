@@ -8,6 +8,12 @@ The server owns world progress, approved text, campaigns and resets. The native 
 
 `survival_story.rs` compares the current view with the last shown view before updating its RegistryUi. The chapter toast uses the existing timed alpha progression. Radio messages use the shared [[survival-hordes]] TalkingHead model host, not a second portrait implementation.
 
+## Logout lifecycle
+
+VERIFIED, SOURCE: a successful prestige result goes through `GameClient::finish_logout`, which ends the account transport, resets the host world and shows the account screen. Calling only `Account::logout_to_character_select` left the host world attached.
+
+VERIFIED, SOURCE: scenario objectives lock their first world-copy ID and reject another copy until reset. Logout now clears both copy-scoped objective models before token authentication. The UDP fixture sends 13/30 in copy 4001, then requires 0/30 from copy 4002 after roster re-entry.
+
 ## Retail geometry and discovered defects
 
 VERIFIED, SOURCE/TEST: ContributionCollectionFrame is 869×579 with 62 px top padding, 45 px left padding, 256 px cards and 8 px spacing. State colours come from ContributionStyle rows 1–4: yellow under construction, green active, red under attack and grey destroyed. A separate collector title and item row are not in the Retail template; the item belongs in the contribute button.

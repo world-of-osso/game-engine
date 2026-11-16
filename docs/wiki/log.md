@@ -1,6 +1,6 @@
 ## Survival story and prestige — 2026-11-16
 
-VERIFIED, TEST/PRIVATE LIVE: story messages reach the tracker, collector, TalkingHead and prestige UI. Local legacy-art coordinates and popup button strata correct the observed visual defects. A confirmed reset returns StoryWren at level 1; the survival roster and player tooltip show Reset 1. Contribution state colours now match the authored table. See [[survival-story]] for sources, assets and the pending WP7b/WP12 world integrations.
+VERIFIED, TEST/PRIVATE LIVE: story messages reach the tracker, collector, TalkingHead and prestige UI. Local legacy-art coordinates and popup button strata correct the observed visual defects. A confirmed reset returns StoryWren at level 1; the survival roster and player tooltip show Reset 2 in Campaign 2. VERIFIED, SOURCE: prestige uses the world-detaching host logout path, and logout clears copy-scoped objectives before the next entry. Contribution state colours now match the authored table. See [[survival-story]] for sources, assets and the pending WP7b/WP12 world integrations.
 ## White NPC portrait after template caching — 2026-11-16
 
 VERIFIED: the server keeps Transient's display and appearance fields across recruitment. The direct cold/warm portrait fixture reproduces a white head at mean RGBA difference 0.401582 and passes at 0.000000 when detached requests retain the prepared NPC appearance. See [[portrait-world-template]].

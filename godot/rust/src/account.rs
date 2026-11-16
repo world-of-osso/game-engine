@@ -3205,6 +3205,8 @@ impl Account {
             ));
         }
         self.stop_bridge().map_err(SessionError)?;
+        self.dungeon_objectives = Default::default();
+        self.scenario_objectives = Default::default();
         self.startup_options = StartupLoginOptions::default();
         self.session.selected_character_id = None;
         self.session.selected_character_name = None;

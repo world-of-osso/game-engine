@@ -6,6 +6,7 @@
 - [x] Retain combat blocking, rest-area instant logout, the 20-second countdown, movement cancellation and repeated-request behavior.
 - [x] Release the character world and its transport. Keep the authenticated account token; use the existing token LoginRequest to obtain a fresh character roster on a new transport. Never auto-enter the previous character. Loading covers the roster request; success opens CharacterSelect. Authentication errors retain existing login feedback.
 - [x] No new logout or roster protocol messages.
+- [ ] Clear copy-scoped dungeon/scenario objectives at logout so a later world entry can display another campaign's progress. The UDP fixture replaces 13/30 in one copy with 0/30 in another.
 - [ ] A successful survival prestige result uses the same world-detaching host logout path, not only its account transport method. The loopback fixture checks character select for 18 seconds after token re-authentication.
 
 ## Retail grounding

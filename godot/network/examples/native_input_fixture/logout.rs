@@ -3,8 +3,9 @@ use super::*;
 use shared::{
     components::CombatStatus,
     protocol::{
-        DeathChannel, DeathSnapshot, DeathStateSnapshot, DeathStateUpdate, RestChannel,
-        RestSnapshot, RestStateUpdate, SurvivalChannel, SurvivalPrestigeResult,
+        AchievementCriterionLine, DeathChannel, DeathSnapshot, DeathStateSnapshot,
+        DeathStateUpdate, InstanceChannel, RestChannel, RestSnapshot, RestStateUpdate,
+        ScenarioProgress, ScenarioStage, SurvivalChannel, SurvivalPrestigeResult,
     },
 };
 
@@ -179,6 +180,40 @@ fn send_death_state(app: &mut App, state: DeathStateSnapshot) {
     );
 }
 
+fn send_story_progress(app: &mut App, copy: u32, current: u32) {
+    send::<_, InstanceChannel>(
+        app,
+        ScenarioProgress {
+            map_id: 0,
+            instance_id: copy,
+            difficulty_id: 0,
+            scenario: Some(ScenarioStage {
+                scenario_id: 900001,
+                name: "After the Harvest".into(),
+                kind: 0,
+                flags: 0,
+                step_id: 101,
+                stage: 1,
+                num_stages: 2,
+                title: "Static on the Line: Take Back Goldshire".into(),
+                description: String::new(),
+                completed: false,
+                criteria: vec![AchievementCriterionLine {
+                    tree_id: 101,
+                    order_index: 0,
+                    criteria_id: 101,
+                    description: "Zombies killed in Goldshire".into(),
+                    flags: 0,
+                    current,
+                    required: 30,
+                    completed: false,
+                    progress_supported: true,
+                }],
+            }),
+        },
+    );
+}
+
 fn verify_token(path: &Path, expected: Option<&[u8]>) -> Result<(), String> {
     let actual = fs::read(path)
         .map_err(|error| format!("Read fixture-only saved token {}: {error}", path.display()))?;
@@ -207,6 +242,7 @@ fn advance_marker(
                     initial_tile_x: 48,
                 },
             );
+            send_story_progress(app, 4001, 13);
             progress.stage = Stage::World;
         }
         (Stage::World, "FIXTURE LOGOUT_DEATH_READY") => {
@@ -285,6 +321,7 @@ fn advance_marker(
                     initial_tile_x: 48,
                 },
             );
+            send_story_progress(app, 4002, 0);
             progress.stage = Stage::Reloading;
         }
         (Stage::Reloading, "FIXTURE LOGOUT_REST_TRUE_FINAL") => {
