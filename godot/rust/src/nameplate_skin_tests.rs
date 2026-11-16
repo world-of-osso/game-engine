@@ -316,20 +316,21 @@ fn nameplate_level_one_dummy_is_known_boss_and_plus_ten_are_unknown() {
     );
 }
 
-/// A survivor's plate has no level slot: its stored level 1 is a server detail.
+/// A survivor's plate shows its level like a standard player's (survivors level 1-60,
+/// game-server survival spec section 21, lead 2026-11-16).
 #[test]
-fn survivor_plates_show_no_level() {
+fn survivor_plates_show_their_level() {
     use shared::protocol::{SurvivalBackground, SurvivorBackground};
     let mut replica = Replica::for_tests();
-    replica.insert(1, UnitLevel(1));
+    replica.insert(1, UnitLevel(12));
     assert_eq!(
-        displayed_plate_level(replica.unit(1).unwrap(), Some(1)),
-        Some(1)
+        displayed_plate_level(replica.unit(1).unwrap(), Some(12)),
+        Some(12)
     );
     replica.insert(1, SurvivorBackground(SurvivalBackground::Builder));
     assert_eq!(
-        displayed_plate_level(replica.unit(1).unwrap(), Some(1)),
-        None
+        displayed_plate_level(replica.unit(1).unwrap(), Some(12)),
+        Some(12)
     );
 }
 

@@ -421,7 +421,7 @@ fn target_of_target_and_the_target_cast_bar_follow_the_target_frame_size() {
 
 #[test]
 fn unit_frame_font_settings_restyle_that_frame_text_only() {
-    // A standard player with a level: an empty level draws no level text (a survivor's).
+    // A standard player with a level: an empty level draws no level text.
     let mut frames = unit_frames();
     frames.player.level_text = "80".into();
     for skin in SKINS {

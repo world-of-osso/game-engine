@@ -185,14 +185,15 @@ pub struct PlayerTooltipInput<'a> {
     pub class: &'a str,
     /// `ChrClasses` id of `class`.
     pub class_id: u8,
-    /// A survivor's replicated background (`SurvivorBackground`); survivors have no level
-    /// or class (game-server `docs/specs/survival-mode.md` user decisions, section 1).
+    /// A survivor's replicated background (`SurvivorBackground`); survivors have no class
+    /// (game-server `docs/specs/survival-mode.md` user decisions, section 1).
     pub background: Option<SurvivalBackground>,
 }
 
-/// Name, "<Guild>", "Level %d %s %s (Player)". A survivor's line keeps the template with
-/// its background in place of the level and class: "<race> <background> (Player)", the
-/// roster card's text with Retail's unit type and its survival race name.
+/// Name, "<Guild>", "Level %d %s %s (Player)" (`TOOLTIP_UNIT_LEVEL_RACE_CLASS`). A
+/// survivor's line keeps the template with its background in place of the class: "Level
+/// %d <race> <background> (Player)", its survival level and race name (game-server
+/// survival spec sections 1 and 21, lead 2026-11-16).
 pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
     let mut lines = Vec::new();
     if let Some(guild) = input.guild {
@@ -201,18 +202,16 @@ pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
             TOOLTIP_WHITE,
         ));
     }
+    let level = input
+        .level
+        .map_or_else(|| "??".to_owned(), |level| level.to_string());
     let identity = match input.background {
         Some(background) => format!(
-            "{} {}",
+            "Level {level} {} {}",
             survival_race_text(input.race_id, input.race),
             background.name()
         ),
-        None => {
-            let level = input
-                .level
-                .map_or_else(|| "??".to_owned(), |level| level.to_string());
-            format!("Level {level} {} {}", input.race, input.class)
-        }
+        None => format!("Level {level} {} {}", input.race, input.class),
     };
     lines.push(TooltipLineState::colored(
         format!("{identity} (Player)"),
@@ -651,7 +650,7 @@ mod tests {
 
     /// Waveholt, the Wave 1 live survivor: a Human Builder stored as a level 1 Warrior.
     #[test]
-    fn survivors_show_race_and_background_without_level_or_class() {
+    fn survivors_show_level_race_and_background_without_class() {
         super::super::set_test_data_root();
         let input = PlayerTooltipInput {
             name: "Waveholt",
@@ -666,7 +665,10 @@ mod tests {
         };
         let tooltip = player_tooltip(&input);
         assert_eq!(tooltip.content.title, "Waveholt");
-        assert_eq!(rows(&tooltip), [(None, "Human Builder (Player)", "")]);
+        assert_eq!(
+            rows(&tooltip),
+            [(None, "Level 1 Human Builder (Player)", "")]
+        );
         // No Warrior border: the reaction's, as for a player without a class colour.
         assert_eq!(
             tooltip.content.border,
@@ -675,8 +677,8 @@ mod tests {
     }
 
     /// Survival race names (user decision 2026-11-15): a Blood Elf Militia survivor reads
-    /// "Sunborn Militia (Player)", a Void Elf "Shadowborn"; a standard Blood Elf keeps its
-    /// name.
+    /// "Level 1 Sunborn Militia (Player)", a Void Elf "Shadowborn"; a standard Blood Elf
+    /// keeps its name.
     #[test]
     fn survivors_show_their_survival_race_name() {
         super::super::set_test_data_root();
@@ -694,12 +696,12 @@ mod tests {
         let sunborn = survivor("Blood Elf", 10, Some(SurvivalBackground::Militia));
         assert_eq!(
             rows(&player_tooltip(&sunborn)),
-            [(None, "Sunborn Militia (Player)", "")]
+            [(None, "Level 1 Sunborn Militia (Player)", "")]
         );
         let shadowborn = survivor("Void Elf", 29, Some(SurvivalBackground::Medic));
         assert_eq!(
             rows(&player_tooltip(&shadowborn)),
-            [(None, "Shadowborn Medic (Player)", "")]
+            [(None, "Level 1 Shadowborn Medic (Player)", "")]
         );
         let standard = survivor("Blood Elf", 10, None);
         assert_eq!(

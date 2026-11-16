@@ -40,7 +40,6 @@ use shared::components::{
 };
 use shared::faction_reaction::FactionTemplateEntry;
 use shared::level_scaling::{LevelScaling, level_for_viewer};
-use shared::protocol::SurvivorBackground;
 
 use crate::auto_attack::player_can_attack;
 use crate::replicated::{UnitFields, is_unit, local_pet};
@@ -448,13 +447,10 @@ mod unit_frame_dead_tests;
 #[path = "unit_frame_survivor_tests.rs"]
 mod unit_frame_survivor_tests;
 
-/// The level a unit frame's `LevelText` shows. A survivor has none: its stored level only
-/// carries the server's combat rules (game-server `docs/specs/survival-mode.md` user
-/// decisions), so the frame's level slot stays empty.
+/// The level a unit frame's `LevelText` shows. Survivors show theirs like every player:
+/// levels 1-60 from survival experience (game-server `docs/specs/survival-mode.md`
+/// section 21, lead 2026-11-16).
 fn unit_frame_level(unit: Unit) -> Option<UnitLevel> {
-    if unit.has::<SurvivorBackground>() {
-        return None;
-    }
     unit.get::<UnitLevel>().copied()
 }
 

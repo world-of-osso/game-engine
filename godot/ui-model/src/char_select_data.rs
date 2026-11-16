@@ -36,7 +36,7 @@ impl CharSelectNames {
         Ok(format!("Level {level} {race} {class}"))
     }
 
-    /// A survivor has a background and no class or level (game-server
+    /// A survivor has a background and no class; its card shows no level (game-server
     /// `docs/specs/survival-mode.md` user decisions): "<race> <background>", or the race
     /// alone until the survival roster gives the background. The race reads its survival
     /// name ([`survival_race_text`]).
