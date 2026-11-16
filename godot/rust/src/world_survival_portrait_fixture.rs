@@ -1,17 +1,17 @@
-//! Direct Transient replica injection across the world-template/portrait boundary.
-//! The server regression records display 32816, no CharacterVisual/Player, and unchanged
-//! appearance flags across recruitment. No account, terrain or mission flow is involved.
-use super::{WorldUnits, unit_appearance};
+//! Inject Transient's observed post-recruit creature appearance at the model boundary.
+//! The server regression records display 32816 with no CharacterVisual/Player, and the
+//! world unit test checks that this state selects UnitAppearance::Creature.
+use super::WorldUnits;
 use crate::ui::RegistryUi;
 use crate::unit_portraits::Portrait;
+use crate::world_models::UnitAppearance;
 use game_engine_network::replica::Replica;
 use game_engine_ui_model::quest_frame_component::{
     GossipOptionView, PORTRAIT, QuestFramePage, QuestFrameState, quest_frame_screen,
 };
 use godot::{classes::ProjectSettings, prelude::*};
-use shared::components::{ModelDisplay, Npc, Position, UnitFlags, UnitFlags2};
+use shared::components::{EquipmentAppearance, SheathState};
 
-const TRANSIENT: u64 = 42;
 const DISPLAY: u32 = 32816;
 
 #[derive(GodotClass)]
@@ -19,9 +19,9 @@ const DISPLAY: u32 = 32816;
 struct SurvivalNpcPortraitFixture {
     base: Base<Node3D>,
     world: WorldUnits,
-    replica: Replica,
     portrait: Portrait,
     ui: Option<Gd<RegistryUi>>,
+    world_visual: Option<Gd<Node3D>>,
 }
 
 #[godot_api]
@@ -31,9 +31,9 @@ impl INode3D for SurvivalNpcPortraitFixture {
         Self {
             base,
             world: WorldUnits::new(data.to_string().into()),
-            replica: transient_replica(),
             portrait: Portrait::new(PORTRAIT),
             ui: None,
+            world_visual: None,
         }
     }
 
@@ -52,38 +52,37 @@ impl SurvivalNpcPortraitFixture {
 
     #[func]
     fn tick(&mut self) -> GString {
-        self.world.attach_loaded_visuals(&self.replica);
+        self.world.attach_loaded_visuals(&Replica::default());
         fixture_error(self.sync_portrait())
     }
 
-    /// Build the same unit in the world after its uncached portrait has been measured.
+    /// Create a real world template after measuring the portrait's uncached rendering.
     #[func]
-    fn spawn_world_unit(&mut self) {
-        let mut parent = self.base().clone();
-        let unit = self.replica.unit(TRANSIENT).expect("injected Transient");
-        self.world.upsert(&mut parent, unit);
+    fn spawn_world_unit(&mut self) -> GString {
+        let result = self.world.models.load_world_display(
+            DISPLAY,
+            &EquipmentAppearance::default(),
+            SheathState::Unarmed,
+        );
+        match result {
+            Ok(visual) => {
+                self.base_mut().add_child(&visual);
+                self.world_visual = Some(visual);
+                GString::new()
+            }
+            Err(error) => error.as_str().into(),
+        }
     }
 
     #[func]
     fn world_model_ready(&self) -> bool {
-        self.world
-            .units
-            .get(&TRANSIENT)
-            .is_some_and(|unit| unit.visual.is_some())
+        self.world_visual.is_some()
     }
 
     /// Recruitment changes its location/options, not its creature-model identity.
     #[func]
     fn reopen_recruited(&mut self) -> GString {
         self.portrait.clear(&mut self.world);
-        self.replica.insert(
-            TRANSIENT,
-            Position {
-                x: -9952.0,
-                y: 33.574837,
-                z: -70.005844,
-            },
-        );
         let result = self
             .ui
             .as_mut()
@@ -95,14 +94,7 @@ impl SurvivalNpcPortraitFixture {
 
     #[func]
     fn portrait_state(&self) -> VarDictionary {
-        let mut state = self.portrait.snapshot();
-        let unit = self.replica.unit(TRANSIENT).expect("injected Transient");
-        state.set(
-            "character_visual",
-            unit.has::<shared::components::CharacterVisual>(),
-        );
-        state.set("player", unit.has::<shared::components::Player>());
-        state
+        self.portrait.snapshot()
     }
 }
 
@@ -121,13 +113,15 @@ impl SurvivalNpcPortraitFixture {
     }
 
     fn sync_portrait(&mut self) -> Result<(), String> {
-        let unit = self.replica.unit(TRANSIENT).expect("injected Transient");
-        let appearance = unit_appearance(unit, None);
+        let appearance = UnitAppearance::Creature {
+            display_id: DISPLAY,
+            items: EquipmentAppearance::default(),
+        };
         let host = self
             .ui
             .as_ref()
             .and_then(|ui| ui.bind().frame_control(PORTRAIT.frame));
-        self.portrait.sync(&mut self.world, host, appearance)
+        self.portrait.sync(&mut self.world, host, Some(appearance))
     }
 }
 
@@ -149,34 +143,6 @@ fn dialog_state(recruited: bool) -> QuestFrameState {
             quests: Vec::new(),
         },
     }
-}
-
-fn transient_replica() -> Replica {
-    let mut replica = Replica::default();
-    replica.insert(
-        TRANSIENT,
-        Npc {
-            template_id: 42383,
-            name: "Transient".into(),
-        },
-    );
-    replica.insert(
-        TRANSIENT,
-        ModelDisplay {
-            display_id: DISPLAY,
-        },
-    );
-    replica.insert(TRANSIENT, UnitFlags(33024));
-    replica.insert(TRANSIENT, UnitFlags2(2048));
-    replica.insert(
-        TRANSIENT,
-        Position {
-            x: -10504.7,
-            y: 60.6,
-            z: -1042.87,
-        },
-    );
-    replica
 }
 
 fn fixture_error(result: Result<(), String>) -> GString {

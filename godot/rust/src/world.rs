@@ -2788,6 +2788,44 @@ mod tests {
     }
 
     #[test]
+    fn recruited_transient_uses_the_unchanged_creature_display_path() {
+        let id = 42;
+        let mut replica = Replica::for_tests();
+        replica.insert(
+            id,
+            Npc {
+                template_id: 42383,
+                name: "Transient".into(),
+            },
+        );
+        replica.insert(id, ModelDisplay { display_id: 32816 });
+        replica.insert(id, UnitFlags(33024));
+        replica.insert(id, shared::components::UnitFlags2(2048));
+        let expected = Some(UnitAppearance::Creature {
+            display_id: 32816,
+            items: EquipmentAppearance::default(),
+        });
+        for position in [
+            Position {
+                x: -10504.7,
+                y: 60.6,
+                z: -1042.87,
+            },
+            Position {
+                x: -9952.0,
+                y: 33.574837,
+                z: -70.005844,
+            },
+        ] {
+            replica.insert(id, position);
+            let unit = replica.unit(id).unwrap();
+            assert!(!unit.has::<Player>());
+            assert!(!unit.has::<CharacterVisual>());
+            assert_eq!(unit_appearance(unit, None), expected);
+        }
+    }
+
+    #[test]
     fn character_visual_selects_equipped_model_for_npc_and_player() {
         use shared::components::{EquipmentVisualSlot, EquippedAppearanceEntry};
 

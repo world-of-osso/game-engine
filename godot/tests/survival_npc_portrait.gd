@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Inject the actual creature-display state, then warm its world template and reopen.
+# Inject the observed creature appearance, then warm its world template and reopen.
 # No server, account, trust or mission flow is required.
 var fixture: Node3D
 var output := OS.get_environment("GODOT_CAPTURE_DIR")
@@ -20,7 +20,7 @@ func run_test() -> void:
 	var cold_image: Image = before.image
 	save_image(cold_image, "portrait-cold.png")
 
-	fixture.spawn_world_unit()
+	check_error(fixture.spawn_world_unit())
 	var deadline := Time.get_ticks_msec() + 60000
 	while not fixture.world_model_ready() and Time.get_ticks_msec() < deadline:
 		check_error(fixture.tick())
@@ -60,7 +60,6 @@ func wait_for_portrait() -> void:
 	check(false, "portrait did not finish loading")
 
 func check_creature_path(state: Dictionary) -> void:
-	check(not state.character_visual and not state.player, "Transient has no character-customization/player fields")
 	check(state.appearance == "creature display 32816 items 0", "Transient stays on the creature display path")
 	check(state.image != null and not state.image.is_empty(), "portrait has rendered pixels")
 
