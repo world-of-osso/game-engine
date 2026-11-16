@@ -615,7 +615,7 @@ fn legacy_choice_frame(view: &LegacyChoiceView) -> Element {
             top: "50%",
             translate_x: "-50%",
             translate_y: "-50%",
-            strata: FrameStrata::Dialog,
+            strata: FrameStrata::High,
             {children}
         }
     }
@@ -754,28 +754,23 @@ fn legacy_choice_tile(
     let tile = named_atlas_texture(
         format!("{frame_name}Tile"),
         "ui-frame-neutral-cardparchment",
-        (left, top, CHOICE_TILE_WIDTH, CHOICE_TILE_HEIGHT),
+        (0.0, 0.0, CHOICE_TILE_WIDTH, CHOICE_TILE_HEIGHT),
     );
     let border = named_atlas_texture(
         format!("{frame_name}Border"),
         "ui-frame-neutral-portrait",
-        (
-            left + 3.0,
-            top + 3.0,
-            CHOICE_TILE_WIDTH - 6.0,
-            CHOICE_TILE_HEIGHT - 6.0,
-        ),
+        (3.0, 3.0, CHOICE_TILE_WIDTH - 6.0, CHOICE_TILE_HEIGHT - 6.0),
     );
     let title_width = CHOICE_TILE_WIDTH - 44.0;
-    let title_left = left + 22.0;
-    let title_top = top + 97.0;
+    let title_left = 22.0;
+    let title_top = 97.0;
     let selected_art = if selected {
         named_atlas_texture(
             format!("{frame_name}Selected"),
             "ui-frame-genericplayerchoice-cardframe-gold-glow",
             (
-                left - 4.0,
-                top - 4.0,
+                -4.0,
+                -4.0,
                 CHOICE_TILE_WIDTH + 8.0,
                 CHOICE_TILE_HEIGHT + 8.0,
             ),
@@ -786,13 +781,13 @@ fn legacy_choice_tile(
     let icon = texture(
         format!("{frame_name}Icon"),
         choice.icon_file_data_id,
-        (left + 92.0, top + 16.0, 48.0, 48.0),
+        (92.0, 16.0, 48.0, 48.0),
         WHITE,
     );
     let gradient = named_atlas_texture(
         format!("{frame_name}TextBackground"),
         "ui-frame-neutral-subtitle",
-        (left + 1.0, top + 73.0, CHOICE_TILE_WIDTH - 2.0, 49.0),
+        (1.0, 73.0, CHOICE_TILE_WIDTH - 2.0, 49.0),
     );
     let title = rsx! {
         fontstring {
@@ -820,7 +815,7 @@ fn legacy_choice_tile(
             onclick: {select.as_str()},
             tooltip_title: {choice.name.as_str()},
             tooltip_text: {choice.description.as_str()},
-            strata: FrameStrata::Dialog,
+            strata: FrameStrata::High,
             {tile}
             {border}
             {icon}
@@ -907,7 +902,7 @@ fn reset_confirmation(view: &ResetConfirmView) -> Element {
             top: "50%",
             translate_x: "-50%",
             translate_y: "-50%",
-            strata: FrameStrata::Tooltip,
+            strata: FrameStrata::Dialog,
             mouse_enabled: true,
             {children}
         }

@@ -19,6 +19,7 @@ use ui_toolkit::frame::WidgetData;
 use ui_toolkit::layout_values::Val;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
+use ui_toolkit::strata::FrameStrata;
 use ui_toolkit::widgets::texture::TextureSource;
 
 fn data_root() {
@@ -234,6 +235,27 @@ fn the_legacy_picker_is_a_paged_retail_player_choice_frame() {
         .get(registry.get_by_name(PLAYER_CHOICE_FRAME).unwrap())
         .unwrap();
     assert_eq!((frame.width.value(), frame.height.value()), (600.0, 544.0));
+    assert_eq!(frame.strata, FrameStrata::High);
+    for index in 0..6 {
+        let tile = registry
+            .get(
+                registry
+                    .get_by_name(&format!("PlayerChoiceOption_legacy_{index}Tile"))
+                    .unwrap(),
+            )
+            .unwrap();
+        let icon = registry
+            .get(
+                registry
+                    .get_by_name(&format!("PlayerChoiceOption_legacy_{index}Icon"))
+                    .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(tile.position.left, Val::Px(0.0));
+        assert_eq!(tile.position.top, Val::Px(0.0));
+        assert_eq!(icon.position.left, Val::Px(92.0));
+        assert_eq!(icon.position.top, Val::Px(16.0));
+    }
     assert_eq!(text(&registry, "PlayerChoiceTitle"), "Choose a Legacy");
     assert!(has(&registry, "PlayerChoiceOption_legacy_0"));
     assert!(has(&registry, "PlayerChoiceOption_legacy_5"));
@@ -302,6 +324,12 @@ fn the_static_popup_confirms_the_exact_approved_reset_text() {
         .get(registry.get_by_name(RESET_CONFIRM_FRAME).unwrap())
         .unwrap();
     assert_eq!((frame.width.value(), frame.height.value()), (420.0, 235.0));
+    assert_eq!(frame.strata, FrameStrata::Dialog);
+    for name in ["SurvivalResetAccept", "SurvivalResetCancel"] {
+        let button = registry.get(registry.get_by_name(name).unwrap()).unwrap();
+        assert_eq!(button.strata, frame.strata);
+        assert!(button.frame_level > frame.frame_level);
+    }
     assert!(
         text(&registry, "SurvivalResetDialogText")
             .contains("Your items, skills, levels, talents and claim stay behind.")
