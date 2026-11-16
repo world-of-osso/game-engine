@@ -6,7 +6,9 @@
 //! scene light, fog and sky dome scale toward [`NIGHT_LIGHT_SCALE`] as daylight goes. Its
 //! weather draws the Light's Storm LightParams (Light.db2 `LightParamsID[2]`, wowdev
 //! Light: "storm weather") over the Clear ones, thickens the fog and brings rain or snow.
-//! The extension maps the protocol's weather to a [`WeatherLook`].
+//! The extension maps the protocol's weather to a [`WeatherLook`]. A survivor on a
+//! watchtower's deck sees farther: its fog draws back by the lookout's sight factor
+//! (spec section 12 "Roofs and heights").
 
 use crate::retail_fog::FogResult;
 use crate::retail_light_data::RetailLightData;
@@ -55,6 +57,9 @@ pub struct SurvivalSky {
     pub storm: f32,
     /// Extra fog: 0 none, 1 the fog weather.
     pub fog: f32,
+    /// Factor on how far the survivor sees: 1 on the ground, the lookout's from a
+    /// watchtower's deck.
+    pub sight: f32,
 }
 
 impl SurvivalSky {
@@ -82,6 +87,14 @@ impl SurvivalSky {
             fog.fog_density = mix(fog.fog_density, WEATHER_FOG_DENSITY.max(fog.fog_density));
             fog.legacy_fog_scalar = mix(fog.legacy_fog_scalar, 1.0);
         }
+        if self.sight != 1.0 {
+            fog.fog_density /= self.sight;
+            fog.main_fog_start *= self.sight;
+            fog.main_fog_end *= self.sight;
+            fog.end_fog_color_distance *= self.sight;
+            light.fog_start *= self.sight;
+            light.fog_end *= self.sight;
+        }
     }
 }
 
@@ -96,6 +109,8 @@ pub struct SurvivalSkyClock {
     pub daylight: f32,
     pub daylight_per_minute: f32,
     pub weather: WeatherLook,
+    /// The survivor's sight factor (its lookout's, else 1).
+    pub sight: f32,
 }
 
 impl SurvivalSkyClock {
@@ -127,6 +142,7 @@ impl SurvivalSkyClock {
             light_scale,
             storm: self.weather.storm,
             fog: self.weather.fog,
+            sight: self.sight,
         }
     }
 }

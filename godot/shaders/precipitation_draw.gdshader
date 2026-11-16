@@ -1,7 +1,9 @@
 // A falling rain drop or snow flake: a quad facing the camera around the world up axis
 // (a streak stays vertical), drawn additively from textures/weather/raindrop01.blp or
 // snowflake01.blp. Those textures are faint intensity masks (raindrop01's alpha peaks at
-// 39/255), so the mask is normalised by its peak and tinted by the scene light.
+// 39/255), so the mask is normalised by its peak and tinted by the scene light. Nothing
+// falls under a survival base's roof (`survival_snow_open`, game-server spec 12 "Roofs and
+// heights").
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 
@@ -17,7 +19,10 @@ uniform bool face_camera = false;
 // Drops fade out this close to the eye (yards), where a streak would fill the view.
 uniform vec2 near_fade = vec2(1.5, 4.0);
 
+#include "res://shaders/survival_snow.gdshaderinc"
+
 varying float eye_distance;
+varying float open_sky;
 
 void vertex() {
 	vec3 center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -28,11 +33,15 @@ void vertex() {
 		up = normalize(cross(to_camera, right));
 	}
 	eye_distance = length(to_camera);
+	open_sky = survival_snow_open(center);
 	vec3 world = center + right * VERTEX.x * size.x + up * VERTEX.y * size.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 }
 
 void fragment() {
+	if (open_sky < 0.5) {
+		discard;
+	}
 	float mask = clamp(texture(drop_texture, UV).a / mask_peak, 0.0, 1.0);
 	ALBEDO = tint.rgb;
 	ALPHA = tint.a * mask * smoothstep(near_fade.x, near_fade.y, eye_distance);

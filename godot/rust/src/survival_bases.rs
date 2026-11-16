@@ -60,6 +60,8 @@ pub(crate) struct SurvivalBasesHud {
     shown_panel: Option<SurvivalPanelView>,
     preview: Option<PreviewNode>,
     tints: Option<[Gd<Material>; 2]>,
+    /// The own roofs' fades (`survival_roofs`).
+    pub(crate) roof_fade: crate::survival_roofs::RoofFade,
 }
 
 impl SurvivalBasesHud {
@@ -70,6 +72,7 @@ impl SurvivalBasesHud {
         self.close_panel_ui();
         self.clear_preview();
         self.shown_build = None;
+        self.roof_fade = Default::default();
     }
 
     fn close_panel_ui(&mut self) {
@@ -140,8 +143,9 @@ fn sample_ground(
     Some((height, water))
 }
 
-/// Move and turn the preview to `preview`; nodes change only when their values do.
-fn pose_preview(node: &mut Gd<Node3D>, preview: &Preview) {
+/// Move, turn and size the preview to `preview` at `scale` (the structure's game-object
+/// scale); nodes change only when their values do.
+fn pose_preview(node: &mut Gd<Node3D>, preview: &Preview, scale: f32) {
     let position = Vector3::new(preview.x, preview.z, -preview.y);
     if node.get_position() != position {
         node.set_position(position);
@@ -150,6 +154,10 @@ fn pose_preview(node: &mut Gd<Node3D>, preview: &Preview) {
     let rotation = Vector3::new(0.0, preview.facing + std::f32::consts::FRAC_PI_2, 0.0);
     if node.get_rotation() != rotation {
         node.set_rotation(rotation);
+    }
+    let scale = Vector3::ONE * scale;
+    if node.get_scale() != scale {
+        node.set_scale(scale);
     }
     if !node.is_visible() {
         node.set_visible(true);
@@ -218,10 +226,14 @@ impl crate::GameClient {
         )) - f32::from(u8::from(
             bindings.is_just_pressed(InputAction::HousingRotateRight, &input),
         ));
-        let steps = scroll.signum() + keys;
-        if steps != 0.0 {
-            self.account.survival_bases.rotate(steps);
-        }
+        // The wheel over the drawer scrolls its tiles instead.
+        let pointer = Vector2::from_array(self.physical_input.pointer());
+        let wheel = if self.survival_build_frames_contain(pointer) {
+            0.0
+        } else {
+            scroll
+        };
+        self.account.survival_bases.rotate_by_input(wheel, keys);
     }
 
     /// Per frame in the world: the build canvas, the preview, the base panel, their
@@ -319,7 +331,8 @@ impl crate::GameClient {
             rebuild_guard::count(Rebuild::MaterialRebind, 1);
             shown.valid = Some(valid);
         }
-        pose_preview(&mut shown.node, &preview);
+        let scale = self.account.survival_bases.scale(preview.kind);
+        pose_preview(&mut shown.node, &preview, scale);
         Ok(())
     }
 
@@ -550,6 +563,28 @@ impl crate::GameClient {
                 .account
                 .send_survival_base(SurvivalStorageClosed { object }),
             None => Ok(()),
+        }
+    }
+
+    /// Wheel and thumb input on the build drawer's tile list (it scrolls past three rows).
+    pub(crate) fn survival_build_scroll_pointer(&mut self, event: &Gd<InputEvent>) -> bool {
+        if !self.account.survival_bases.mode.open {
+            return false;
+        }
+        let Some(mut ui) = self.survival_bases.build_ui.clone() else {
+            return false;
+        };
+        let taken = ui.bind_mut().scroll_list_input(event);
+        match taken {
+            Ok(true) => {
+                self.mark_viewport_input_handled();
+                true
+            }
+            Ok(false) => false,
+            Err(error) => {
+                crate::frame_error::report_once(&format!("Survival build drawer scroll: {error}"));
+                false
+            }
         }
     }
 

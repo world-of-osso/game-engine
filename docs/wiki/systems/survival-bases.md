@@ -14,6 +14,19 @@ The preview reuses the game-object model pipeline: `GameObjects::preview_visual(
 
 Validity runs `survival_placement_error` — the function the server runs — over the client's claims and structures and a ground sampler built on `TerrainGround` without game-object floors (the server's `GroundMap` has none either). Water comes from `TerrainGround::water_surface`. The overlay tint is one of two shared materials and is swapped only when validity changes, so moving the pointer costs a raycast and a node move, never a material.
 
+### Roofs and heights (WP10b)
+
+Roofs, the lean-to and the watchtower are ordinary structures with shapes (`SurvivalStructureShapes`, from game-server `data/structure_shapes.tsv`: GeoBox, scale, covers, deck, ladder). One set of rules in shared-protocol `survival_wp10b_messages.rs` serves every side: `SurvivalStructureShape::on_wall` puts a roof on a wall top (the preview's `survival_roof_placement`, the server's `survival_roof_at` accepts only those poses), `SurvivalCover::shelters` decides shelter on the server and draws the client's roof snow map, `on_deck` decides the server's lookout.
+
+- Roof attachment uses an explicit native-model beam/eave point carried by `SurvivalRoofSnap::Out([x,y,z])` or `Along([x,y,z])`, scaled with the shape. VERIFIED (M2 5169960/SKIN 5344885): display 90529's canopy is horizontal (`|normal.z| >= 0.919` on its large faces), but its model includes posts down to z −0.3158. Anchoring that minimum to the wall raised the canopy instead of attaching it. The support is the rear-beam underside vertex `(−0.3263, −0.2774, 4.0670)`; at scale 0.8 its conservative canopy underside is 2.19 yd above ground on the Wood Wall. The cover rectangle uses canopy triangles, not the full model GeoBox. The native M2/SKIN fixture in `game_objects.rs` checks support, coverage and rendered axes; the model/object yaw corrections cancel, so no pitch correction is applied.
+- The watchtower's deck is the model's authored collision. The server makes it ground with `ModeSolidObject` (its hull joins `LiveHulls` of its copy only); the client's game-object collision layer already carries it. The ladder is not walkable: climbing is a field work that ends in `mode_rules::move_within_copy` (a near teleport to the ladder's top or foot).
+- The camera's ray excludes the own roofs' collision RIDs (`camera_passes`); roofs have no collision anyway (`GameObjectCollision(false)`), the watchtower does. The fade sets `GeometryInstance3D.transparency` on the model's meshes, which `m2.gdshader` folds into ALPHA without a material write. What hides the survivor is the structure's covers from their underside up, not its M2 bounds: a watchtower's bounds reach the ground, so the bounds faded it whenever the survivor stood at the ladder's foot (live run 4, 2026-11-16).
+- The roof mask compares a fragment's (or a falling drop's) height with the highest cover underside over its texel: the ground, grass and anything lower stays bare and dry, the roof's own top stays snowed.
+
+### Canopy support live proof — 2026-11-16
+
+VERIFIED, LIVE: `data/diagnostics/survival-wp10b-canopy-2026-11-16/shots/canopy-final-10yd.webp` and `crops/canopy-final-10yd-3x.png` show the wall, horizontal awning and survivor under it with the warmth tooltip. The orbit is 10 yd, yaw 45°, pitch −10°, at noon in rain. VERIFIED, BYTES: the survivor's native model point `(3.0, 1.2)` has a canopy triangle at z 3.85014; after the actual placement and scale, the roof is at world z 35.5863 above feet near z 33.3 (`position-proof.json`). The tooltip says `Shelter: +4.0 °C`; the client log has no shader compilation errors. The earlier high-slab retake is not visual acceptance evidence.
+
 ### Gotchas
 
 - HUD canvases are laid out in UIParent units (`UiParent::for_viewport`: height 768), not window size ÷ `effective_ui_scale`. Using the latter put the instructions off-screen and the JS "screen centre" click off-centre in the first live run.
