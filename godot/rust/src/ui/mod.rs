@@ -96,6 +96,7 @@ mod spellbook_preview;
 mod stack_split_preview;
 #[cfg(debug_assertions)]
 mod static_popup_shadow_preview;
+mod survival_bases;
 mod survival_conditions;
 mod survival_needs;
 mod target_cast_preview;
@@ -1633,6 +1634,18 @@ impl RegistryUi {
             ScreenPostsetup::None,
             registry,
             parent,
+        )
+    }
+
+    /// Initialize a dedicated RegistryUi instance for the survival fishing tension bar.
+    pub fn show_fishing_tension(
+        &mut self,
+        state: game_engine_ui_model::fishing_tension_component::FishingTensionState,
+    ) -> Result<(), String> {
+        self.show_viewport_screen(
+            state,
+            game_engine_ui_model::fishing_tension_component::fishing_tension_screen,
+            ScreenPostsetup::None,
         )
     }
 

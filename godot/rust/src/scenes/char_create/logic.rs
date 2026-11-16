@@ -96,11 +96,19 @@ pub enum CharCreateEffect {
     FocusNameInput,
 }
 
+/// ChrRaces 1, the default race.
+const HUMAN: u8 = 1;
+
 /// Create for the survival game mode: a background instead of a class. The customization
 /// choices are offered and stored for the class the server stores the survivor with
 /// (`survival_carrier_class`), so they mean the same on the server and in every preview.
 pub fn begin_survival(state: &mut CharCreateState, db: &CustomizationDb) {
     state.survival = Some(SurvivalCreateUi::default());
+    // A race survivors may not be (shared-protocol `SURVIVAL_RACES`) gives way to Human.
+    if !shared::protocol::is_survival_race(state.selected_race) {
+        apply_race_change_with_seed(state, HUMAN, db, fresh_random_seed());
+        return;
+    }
     let race = state.selected_race;
     if survival_carrier_class(race).is_some_and(|class| class != state.selected_class) {
         apply_race_change_with_seed(state, race, db, fresh_random_seed());
@@ -131,6 +139,9 @@ pub fn reduce(
 ) -> Vec<CharCreateEffect> {
     let mut effects = Vec::new();
     match action {
+        // A survivor picks only among the survivor races the picker offers.
+        CharCreateAction::SelectRace(id)
+            if state.survival.is_some() && !shared::protocol::is_survival_race(id) => {}
         CharCreateAction::SelectRace(id) => apply_race_change_with_seed(state, id, db, seed),
         CharCreateAction::SelectClass(id) => apply_class_change_with_seed(state, id, db, seed),
         CharCreateAction::SelectSex(sex) => {

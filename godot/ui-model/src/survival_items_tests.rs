@@ -1,4 +1,6 @@
-use shared::protocol::{SurvivalClothingStats, SurvivalItemInfo, SurvivalItemStats, SurvivalLoad};
+use shared::protocol::{
+    SurvivalClothingStats, SurvivalFoodStats, SurvivalItemInfo, SurvivalItemStats, SurvivalLoad,
+};
 
 use super::*;
 use crate::tooltip_presentation::TooltipPresentation;
@@ -15,6 +17,7 @@ fn info() -> SurvivalItemInfo {
                 weight_grams: 20,
                 clothing: None,
                 backpack_capacity_grams: None,
+                food: None,
             },
             SurvivalItemStats {
                 item_id: WOOLEN_CAPE,
@@ -25,12 +28,14 @@ fn info() -> SurvivalItemInfo {
                     water_resistance_percent: 30,
                 }),
                 backpack_capacity_grams: None,
+                food: None,
             },
             SurvivalItemStats {
                 item_id: SMALL_BACKPACK,
                 weight_grams: 500,
                 clothing: None,
                 backpack_capacity_grams: Some(8_000),
+                food: None,
             },
         ],
     }
@@ -165,4 +170,46 @@ fn the_backpack_watches_the_carried_weight_in_its_load_state_colour() {
     }
     state.clear_load();
     assert_eq!(state.backpack_load(), None);
+}
+
+#[test]
+fn a_food_tooltip_shows_what_eating_it_eases_as_its_use_line_before_the_flavor_text() {
+    let mut items = SurvivalItemsState::default();
+    let souffle = SurvivalItemStats {
+        item_id: 9_000_003,
+        weight_grams: 300,
+        clothing: None,
+        backpack_capacity_grams: None,
+        food: Some(SurvivalFoodStats {
+            hunger: 35,
+            thirst: 6,
+        }),
+    };
+    let jerky = SurvivalItemStats {
+        item_id: 117,
+        food: Some(SurvivalFoodStats {
+            hunger: 20,
+            thirst: 0,
+        }),
+        ..souffle
+    };
+    items.receive_info(SurvivalItemInfo {
+        items: vec![souffle, jerky],
+    });
+    let shown = items.item_tooltip(9_000_003, 1, tooltip());
+    let lines = &shown.content.lines;
+    let at = lines
+        .iter()
+        .position(|line| line.left_text == "Use: Eases hunger by 35 and thirst by 6.")
+        .expect("the Use: line");
+    assert_eq!(lines[at].left_color, crate::item_tooltip::GREEN_FONT_COLOR);
+    assert_eq!(
+        lines[at + 1].left_text,
+        "\"Warm.\"",
+        "right before the flavor text"
+    );
+    let jerky = items.item_tooltip(117, 1, tooltip());
+    assert!(texts(&jerky).contains(&"Use: Eases hunger by 20."));
+    let arrow = items.item_tooltip(9_000_003 + 1, 1, tooltip());
+    assert!(!texts(&arrow).iter().any(|text| text.starts_with("Use:")));
 }

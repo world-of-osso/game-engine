@@ -419,6 +419,9 @@ impl GameClient {
             if click.right && self.bank_bag_right_click(action)? {
                 return Ok(());
             }
+            if click.right && self.survival_storage_bag_right_click(action)? {
+                return Ok(());
+            }
             if let Some(handled) = self.mail_bag_slot_click(action, click) {
                 return Ok(handled?);
             }

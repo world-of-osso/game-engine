@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 
 use quick_js::{Arguments, Context, JsValue};
 
-use crate::automation_data::{UiAutomationAction, parse_key_chord, parse_state};
+use crate::automation_data::{
+    AutomationMouseButton, UiAutomationAction, parse_key_chord, parse_state,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsAutomationScriptPath {
@@ -80,7 +82,21 @@ fn register_action_callbacks(ctx: &Context) -> Result<(), String> {
         push_action(UiAutomationAction::PressKey(parse_key_chord(&key)?));
         Ok(true)
     })
-    .map_err(|err| format!("failed to register key callback: {err}"))
+    .map_err(|err| format!("failed to register key callback: {err}"))?;
+    ctx.add_callback("__mouseDown", |button: String| -> Result<bool, String> {
+        push_action(UiAutomationAction::MouseDown(AutomationMouseButton::parse(
+            &button,
+        )?));
+        Ok(true)
+    })
+    .map_err(|err| format!("failed to register mouseDown callback: {err}"))?;
+    ctx.add_callback("__mouseUp", |button: String| -> Result<bool, String> {
+        push_action(UiAutomationAction::MouseUp(AutomationMouseButton::parse(
+            &button,
+        )?));
+        Ok(true)
+    })
+    .map_err(|err| format!("failed to register mouseUp callback: {err}"))
 }
 
 fn register_wait_callbacks(ctx: &Context) -> Result<(), String> {
@@ -177,6 +193,8 @@ globalThis.ui = {
   shiftClick: (name) => __shiftClick(name),
   type: (text) => __type(text),
   key: (key) => __key(key),
+  mouseDown: (button) => __mouseDown(String(button)),
+  mouseUp: (button) => __mouseUp(String(button)),
   waitForState: (state, timeoutSecs) => __waitForState(state, timeoutSecs),
   waitForFrame: (name, timeoutSecs) => __waitForFrame(name, timeoutSecs),
   wait: (secs) => __wait(secs),
@@ -209,6 +227,19 @@ mod tests {
             run_js_to_actions(&script).unwrap(),
             vec![UiAutomationAction::TypeText(String::new())]
         );
+    }
+
+    #[test]
+    fn js_mouse_down_and_up_hold_a_button() {
+        assert_eq!(
+            run_js_to_actions("ui.mouseDown('right'); ui.wait(2); ui.mouseUp('Right');").unwrap(),
+            vec![
+                UiAutomationAction::MouseDown(AutomationMouseButton::Right),
+                UiAutomationAction::Wait(2.0),
+                UiAutomationAction::MouseUp(AutomationMouseButton::Right),
+            ]
+        );
+        assert!(run_js_to_actions("ui.mouseDown('middle');").is_err());
     }
 
     #[test]

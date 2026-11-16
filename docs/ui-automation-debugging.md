@@ -21,6 +21,7 @@ Available globals:
 - `ui.rightClick(name)` (InWorld only: right mouse button at the frame centre)
 - `ui.type(text)`
 - `ui.key(name)`
+- `ui.mouseDown(button)`, `ui.mouseUp(button)` (InWorld only: press or release `"left"` or `"right"` at the window centre and keep it held in between, e.g. the survival fishing reel)
 - `ui.waitForState(name, timeoutSecs)`
 - `ui.waitForFrame(name, timeoutSecs)`
 - `ui.dumpTree()`

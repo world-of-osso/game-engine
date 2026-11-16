@@ -7,7 +7,7 @@ use std::{
 };
 
 use game_engine_network::{
-    automation_data::{KeyChord, KeyCode, UiAutomationAction},
+    automation_data::{AutomationMouseButton, KeyChord, KeyCode, UiAutomationAction},
     game_state_enum::GameState,
     ipc_wire::Response,
     js_automation::load_js_automation_script,
@@ -119,6 +119,8 @@ impl NativeJsAutomation {
             UiAutomationAction::ShiftClickFrame(name) => shift_click_events(client, state, &name),
             UiAutomationAction::TypeText(text) => focused_text_events(client, &text),
             UiAutomationAction::PressKey(chord) => state_chord_events(state, &chord),
+            UiAutomationAction::MouseDown(button) => held_mouse_events(client, state, button, true),
+            UiAutomationAction::MouseUp(button) => held_mouse_events(client, state, button, false),
             UiAutomationAction::DumpTree => return print_tree(ipc::dump_tree(client, None)),
             UiAutomationAction::DumpUiTree => return print_tree(ipc::dump_ui_tree(client, None)),
         }?;
@@ -286,6 +288,29 @@ fn mouse_button_event(
     event.set_pressed(pressed);
     event.set_shift_pressed(shift);
     event.upcast()
+}
+
+/// A press or release of `button` at the window's centre, the other half of the click
+/// left to a later action.
+fn held_mouse_events(
+    client: &Gd<Node>,
+    state: GameState,
+    button: AutomationMouseButton,
+    pressed: bool,
+) -> Result<VecDeque<Gd<InputEvent>>, String> {
+    require_inworld(state, if pressed { "mouseDown" } else { "mouseUp" })?;
+    let viewport = client
+        .get_viewport()
+        .ok_or("native JS automation: client has no viewport")?;
+    let point = viewport.get_visible_rect().size * 0.5;
+    let button = match button {
+        AutomationMouseButton::Left => MouseButton::LEFT,
+        AutomationMouseButton::Right => MouseButton::RIGHT,
+    };
+    Ok(VecDeque::from([
+        mouse_motion_event(point, false),
+        mouse_button_event(point, button, pressed, false),
+    ]))
 }
 
 fn right_click_events(

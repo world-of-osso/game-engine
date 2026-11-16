@@ -47,6 +47,7 @@ GDExtension routes actions. The session and network side is
 - [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Each description gives the background's starting skills, kit and signature action (game-server survival spec section 4).
 - [x] The survival race picker labels races by their survival display name (Sunborn, Shadowborn); standard creation keeps the ChrRaces names. The selected race's name sits in a RaceName child frame above the next race's icon (Blizzard_CharacterCreate.xml:90-104).
 - [x] Customize stays disabled until a background is chosen; the chosen card is marked.
+- [x] Survivor races (user 2026-11-15): Human, Blood Elf, Void Elf, Kul Tiran, Haranir. The survival race picker draws buttons only for these (shared-protocol `SURVIVAL_RACES`, both Haranir rows 86 and 91), with no greyed extras: Retail draws one race button per `C_CharacterCreation.GetAvailableRaces()` entry (Blizzard_CharacterCreate.lua `UpdateRaceButtons`). Survival creation starts on Human from any other race and ignores a pick of one; the server refuses any other race too.
 - [x] Creating a survival character sends `SurvivalCreateCharacter` with its name, race, appearance and background and no class. Standard creation is unchanged.
 
 ## How it works
@@ -74,7 +75,7 @@ GDExtension routes actions. The session and network side is
 
 - `godot/ui-model/tests/game_mode_select.rs`
 - `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`, `enter_world_is_disabled_for_an_empty_roster`)
-- `godot/ui-model/tests/char_create.rs` (survival background cases, `survival_race_picker_names_blood_and_void_elves_sunborn_and_shadowborn`, `the_selected_race_name_draws_above_the_next_race_icon`)
+- `godot/ui-model/tests/char_create.rs` (survival background cases, `the_survival_race_picker_offers_exactly_the_survivor_races`, `survival_race_picker_names_blood_and_void_elves_sunborn_and_shadowborn`, `the_selected_race_name_draws_above_the_next_race_icon`)
 - `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`, `survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn`); `godot/ui-model/src/survival_races.rs` table lookup
 - `godot/session/tests/session.rs` (`a_created_character_is_selected`), `godot/session/tests/game_modes.rs` (`a_created_survivor_joins_only_the_survival_list`)
 - `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`, `survivor_and_standard_with_the_same_choices_round_trip_identically`); game-server `crates/server-combat/src/game_modes_tests.rs` (`mode_and_standard_characters_with_the_same_choices_round_trip_identically`)

@@ -5,17 +5,20 @@
 use std::collections::{HashMap, HashSet};
 
 use shared::protocol::{
-    SurvivalItemInfo, SurvivalItemInfoRequest, SurvivalItemStats, SurvivalLoad, SurvivalLoadState,
+    SurvivalFoodStats, SurvivalItemInfo, SurvivalItemInfoRequest, SurvivalItemStats, SurvivalLoad,
+    SurvivalLoadState,
 };
 
 use crate::game_tooltip::GameTooltip;
-use crate::item_tooltip::RED_FONT_COLOR;
+use crate::item_tooltip::{GREEN_FONT_COLOR, RED_FONT_COLOR};
 use crate::tooltip_presentation::{
     TOOLTIP_DESCRIPTION_COLOR, TOOLTIP_WHITE, TooltipLineState, TooltipPresentation,
 };
 
 /// Most item IDs one request asks for; the server answers at most this many.
 pub const MAX_ITEMS_PER_REQUEST: usize = 256;
+/// GlobalStrings `ITEM_SPELL_TRIGGER_ONUSE`.
+const ITEM_SPELL_TRIGGER_ONUSE: &str = "Use:";
 /// `ORANGE_FONT_COLOR`.
 pub const ORANGE_FONT_COLOR: [f32; 4] = [1.0, 0.5, 0.25, 1.0];
 /// `Interface/Icons/INV_Crate_01`: the watched load's icon, a laden wooden crate. The
@@ -171,7 +174,24 @@ fn survival_lines(stats: &SurvivalItemStats, count: u32) -> Vec<TooltipLineState
             TOOLTIP_WHITE,
         ));
     }
+    lines.extend(stats.food.and_then(food_use_line));
     lines
+}
+
+/// A food's `ITEM_SPELL_TRIGGER_ONUSE` line in `GREEN_FONT_COLOR`, the last line before
+/// the flavor text as Retail places item spell effects: `Use: Eases hunger by 35 and
+/// thirst by 6.`; a part that eases nothing is left out.
+fn food_use_line(food: SurvivalFoodStats) -> Option<TooltipLineState> {
+    let parts: Vec<String> = [("hunger", food.hunger), ("thirst", food.thirst)]
+        .into_iter()
+        .filter(|(_, points)| *points > 0)
+        .map(|(need, points)| format!("{need} by {points}"))
+        .collect();
+    if parts.is_empty() {
+        return None;
+    }
+    let text = format!("{ITEM_SPELL_TRIGGER_ONUSE} Eases {}.", parts.join(" and "));
+    Some(TooltipLineState::colored(text, GREEN_FONT_COLOR))
 }
 
 fn state_color(state: SurvivalLoadState) -> [f32; 4] {

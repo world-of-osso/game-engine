@@ -1,6 +1,6 @@
 //! Original cursor-item policy projected for standalone bag slots and stack splits.
 
-use game_engine_ui_model::bag_data::container_item_request;
+use game_engine_ui_model::bag_data::{container_item_request, survival_container_item_request};
 use game_engine_ui_model::bag_frame_component::{parse_bag_close_action, parse_bag_slot_action};
 use game_engine_ui_model::character_frame::parse_equipment_slot_action;
 use game_engine_ui_model::cursor_item::{CursorEffect, CursorItem, CursorTarget};
@@ -47,10 +47,18 @@ pub(crate) enum BagInput {
     },
 }
 
+/// What a dragged action button payload is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DragAction {
+    Spell(u32),
+    /// A survivor's ability from its Skills tab (game-server survival-mode spec 4).
+    Survival(shared::protocol::SurvivalAbilityId),
+}
+
 pub(crate) struct SpellDrag {
     pub(crate) owner: i64,
     pub(crate) origin: Vector2,
-    pub(crate) spell_id: u32,
+    pub(crate) action: DragAction,
     pub(crate) icon_fdid: u32,
 }
 
@@ -136,6 +144,9 @@ impl GameClient {
             return Ok(());
         }
         if self.spell_cursor_press(owner, action, click, at)? {
+            return Ok(());
+        }
+        if self.survival_ability_cursor_press(owner, action, click, at) {
             return Ok(());
         }
         let was_empty = self.bags.cursor.item.is_empty();
@@ -294,15 +305,18 @@ impl GameClient {
     }
 
     /// `C_Container.UseContainerItem` (ContainerFrame.lua:1342): an equippable item is
-    /// equipped, any other item used (its on-use spell, server-side).
-    fn send_bag_use_request(&self, location: ItemLocation) -> Result<(), FrameError> {
+    /// equipped, any other item used (its on-use spell, server-side); a survivor uses its
+    /// fishing pole.
+    pub(crate) fn send_bag_use_request(&self, location: ItemLocation) -> Result<(), FrameError> {
         let Some(item) = self.merchant.session.inventory.item_at(location) else {
             return Ok(());
         };
-        let request = container_item_request(
-            location,
-            require_item_catalog_entry(item.definition_source, item.item_id),
-        )?;
+        let definition = require_item_catalog_entry(item.definition_source, item.item_id);
+        let request = if self.account.is_survivor() {
+            survival_container_item_request(location, definition)
+        } else {
+            container_item_request(location, definition)
+        }?;
         self.account.send_inventory_request(&request)?;
         Ok(())
     }

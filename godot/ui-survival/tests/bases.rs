@@ -1,0 +1,234 @@
+//! Build mode and the base panel (spec 12, 17, 19): Retail housing controls, the chest
+//! drawer's tiles, Basic Decor mode instructions and a ButtonFrameTemplate base panel
+//! with its storage, in both skins.
+
+use game_engine_ui_model::survival_bases::{
+    BuildTile, StorageView, StoredSlot, SurvivalBuildView, SurvivalPanelView,
+};
+use game_engine_ui_survival::bases_component::{
+    BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, GRANT_NAME_BOX, PANEL_BARRICADE_ACTION,
+    PANEL_BRACE_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, STORAGE_TAKE_PREFIX,
+    SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, survival_base_panel_screen, survival_build_screen,
+};
+use shared::protocol::SurvivalStructureKind;
+use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
+use ui_toolkit::frame::WidgetData;
+use ui_toolkit::registry::FrameRegistry;
+use ui_toolkit::screen::{Screen, SharedContext};
+
+fn data_root() {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+}
+
+fn tile(kind: SurvivalStructureKind, learned: bool, placing: bool) -> BuildTile {
+    BuildTile {
+        kind,
+        name: kind.name().into(),
+        icon_fdid: 132_362,
+        tooltip: "|cffffffffSimple Wood 6/4|r".into(),
+        learned,
+        affordable: learned,
+        placing,
+    }
+}
+
+fn build_view(open: bool, placing: bool) -> SurvivalBuildView {
+    SurvivalBuildView {
+        viewport: [1366.0, 768.0],
+        open,
+        placing,
+        tiles: vec![
+            tile(SurvivalStructureKind::ClaimStake, true, placing),
+            tile(SurvivalStructureKind::Barricade, true, false),
+            tile(SurvivalStructureKind::MetalWall, false, false),
+        ],
+        status: "No base: place a Claim Stake to claim one.".into(),
+        rotate_left: "Mouse Wheel Up".into(),
+        rotate_right: "Mouse Wheel Down".into(),
+        invalid: placing.then_some("Too close to another base."),
+    }
+}
+
+fn sync<T: 'static>(
+    state: T,
+    build: fn(&SharedContext) -> ui_toolkit::widget_def::Element,
+) -> FrameRegistry {
+    let mut shared = SharedContext::new();
+    shared.insert(state);
+    let mut registry = FrameRegistry::new(1366.0, 768.0);
+    let mut screen = Screen::new(build);
+    screen.sync(&shared, &mut registry);
+    registry
+}
+
+fn has(registry: &FrameRegistry, name: &str) -> bool {
+    registry.get_by_name(name).is_some()
+}
+
+fn onclick(registry: &FrameRegistry, name: &str) -> Option<String> {
+    let id = registry
+        .get_by_name(name)
+        .unwrap_or_else(|| panic!("{name} missing"));
+    registry.get(id).and_then(|frame| frame.onclick.clone())
+}
+
+fn text(registry: &FrameRegistry, name: &str) -> String {
+    let id = registry
+        .get_by_name(name)
+        .unwrap_or_else(|| panic!("{name} missing"));
+    match registry
+        .get(id)
+        .and_then(|frame| frame.widget_data.as_ref())
+    {
+        Some(WidgetData::FontString(text)) => text.text.clone(),
+        Some(WidgetData::Button(button)) => button.text.clone(),
+        other => panic!("{name} has no text: {other:?}"),
+    }
+}
+
+#[test]
+fn build_controls_open_the_drawer_and_the_instructions_follow_placing() {
+    data_root();
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        let closed = sync(build_view(false, false), survival_build_screen);
+        assert!(has(&closed, SURVIVAL_BUILD_FRAME));
+        assert_eq!(
+            onclick(&closed, "SurvivalBuildButton").as_deref(),
+            Some(BUILD_TOGGLE_ACTION)
+        );
+        assert!(!has(&closed, "SurvivalBuildDrawer"), "{skin:?}: closed");
+        assert!(!has(&closed, "SurvivalBuildInstructions"));
+
+        let open = sync(build_view(true, false), survival_build_screen);
+        assert_eq!(text(&open, "SurvivalBuildDrawerTitle"), "Build");
+        assert_eq!(
+            text(&open, "SurvivalBuildDrawerStatus"),
+            "No base: place a Claim Stake to claim one."
+        );
+        assert_eq!(
+            onclick(&open, "SurvivalBuildTileBarricade").as_deref(),
+            Some(format!("{BUILD_PICK_PREFIX}Barricade").as_str())
+        );
+        assert_eq!(text(&open, "SurvivalBuildTileMetalWallName"), "Metal Wall");
+        let metal = open.get_by_name("SurvivalBuildTileMetalWall").unwrap();
+        assert!(
+            matches!(open.get(metal).and_then(|f| f.widget_data.as_ref()), Some(WidgetData::Button(button)) if button.state == ui_toolkit::widgets::button::ButtonState::Disabled),
+            "{skin:?}: an unlearned structure is disabled"
+        );
+        assert!(has(&open, "SurvivalBuildSelectInstruction"));
+        assert!(!has(&open, "SurvivalBuildPlaceInstruction"));
+
+        let placing = sync(build_view(true, true), survival_build_screen);
+        for row in ["Place", "RotateLeft", "RotateRight", "Cancel"] {
+            assert!(
+                has(&placing, &format!("SurvivalBuild{row}Instruction")),
+                "{row}"
+            );
+        }
+        assert_eq!(
+            text(&placing, "SurvivalBuildRotateLeftInstructionControlText"),
+            "Mouse Wheel Up"
+        );
+        assert_eq!(
+            text(&placing, "SurvivalBuildCancelInstructionControlText"),
+            "Escape"
+        );
+        assert_eq!(
+            text(&placing, "SurvivalBuildInvalid"),
+            "Too close to another base."
+        );
+    }
+}
+
+fn panel_view() -> SurvivalPanelView {
+    SurvivalPanelView {
+        viewport: [1366.0, 768.0],
+        object: 20,
+        title: "Storage Chest".into(),
+        icon_fdid: 132_597,
+        lines: vec!["|cffffd100Health:|r 250 / 300".into(), "Locked".into()],
+        can_repair: true,
+        can_take_down: false,
+        lock: Some(true),
+        can_grant: true,
+        granted: vec!["Rowan".into()],
+        barricade: false,
+        brace: true,
+        storage: Some(StorageView {
+            slots: vec![
+                None,
+                Some(StoredSlot {
+                    slot: 1,
+                    item_id: 4470,
+                    icon_fdid: 135_142,
+                    count: 12,
+                    name: "Simple Wood".into(),
+                }),
+            ],
+            weight: "|cffffd100Weight:|r 12.5 / 100 kg".into(),
+        }),
+    }
+}
+
+#[test]
+fn the_base_panel_shows_state_actions_grants_and_storage() {
+    data_root();
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        let panel = sync(panel_view(), survival_base_panel_screen);
+        assert!(has(&panel, SURVIVAL_BASE_PANEL));
+        assert_eq!(text(&panel, "SurvivalBasePanelLine1"), "Locked");
+        assert_eq!(
+            onclick(&panel, "SurvivalBasePanelRepair").as_deref(),
+            Some(PANEL_REPAIR_ACTION)
+        );
+        assert_eq!(
+            onclick(&panel, "SurvivalBasePanelTakeDown").as_deref(),
+            Some(""),
+            "{skin:?}: a disabled button carries no action"
+        );
+        assert_eq!(text(&panel, "SurvivalBasePanelLock"), "Unlock");
+        assert_eq!(
+            onclick(&panel, "SurvivalBasePanelLock").as_deref(),
+            Some(PANEL_LOCK_ACTION)
+        );
+        assert!(has(&panel, GRANT_NAME_BOX));
+        assert_eq!(text(&panel, "SurvivalBasePanelGranted0"), "Rowan");
+        assert_eq!(
+            onclick(&panel, "SurvivalStorageSlot1").as_deref(),
+            Some(format!("{STORAGE_TAKE_PREFIX}1").as_str())
+        );
+        assert_eq!(text(&panel, "SurvivalStorageSlot1Count"), "12");
+        assert!(!has(&panel, "SurvivalStorageSlot0Icon"), "an empty slot");
+        assert_eq!(
+            text(&panel, "SurvivalStorageWeight"),
+            "|cffffd100Weight:|r 12.5 / 100 kg"
+        );
+
+        let mut wall = panel_view();
+        wall.lock = None;
+        wall.can_grant = false;
+        wall.storage = None;
+        let wall = sync(wall, survival_base_panel_screen);
+        assert!(!has(&wall, "SurvivalBasePanelLock"));
+        assert!(!has(&wall, GRANT_NAME_BOX));
+        assert!(!has(&wall, "SurvivalStorageWeight"));
+        assert_eq!(
+            onclick(&panel, "SurvivalBasePanelBrace").as_deref(),
+            Some(PANEL_BRACE_ACTION)
+        );
+        assert!(!has(&panel, "SurvivalBasePanelBarricade"));
+        let mut door = panel_view();
+        door.title = "Door".into();
+        door.barricade = true;
+        let door = sync(door, survival_base_panel_screen);
+        assert_eq!(
+            onclick(&door, "SurvivalBasePanelBarricade").as_deref(),
+            Some(PANEL_BARRICADE_ACTION)
+        );
+    }
+}

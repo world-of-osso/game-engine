@@ -172,7 +172,12 @@ fn dispatch_world_action_command(socket: &PathBuf, command: Cmd, json: bool) -> 
         Cmd::Profession { command } => handle_profession(socket, command, json),
         Cmd::Map { command } => handle_map(socket, command, json),
         Cmd::Camera { command } => handle_text_response(socket, camera_request(command), json),
-        Cmd::Hover { npc, x, y } => handle_text_response(socket, hover_request(npc, x, y), json),
+        Cmd::Hover {
+            npc,
+            gameobject,
+            x,
+            y,
+        } => handle_text_response(socket, hover_request(npc, gameobject, x, y), json),
         Cmd::Movement { command } => handle_movement(socket, command, json),
         Cmd::Equipment { command } => handle_equipment(socket, command, json),
         _ => unreachable!("command routed to wrong world/action dispatcher"),
