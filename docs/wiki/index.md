@@ -459,13 +459,13 @@
 [Current Skyborne acceptance boundary](systems/forever-data.md#current-scoped-capability-matrix) owns approved estimated NPC/giver stats, bounded quest acceptance/turn-in/reload evidence and remaining gaps. [Ailee baked-path correction](systems/forever-data.md#ailee-baked-material-applicability--bounded-correction-2026-10-07) separates unused component-overlay validation from pending native rendering.
 
 Knowledge base for the game-engine project, organized across five categories.
-Last updated: 2026-11-12.
+Last updated: 2026-11-16.
 
 The Bevy client was retired on 2026-10-02 ([log](log.md#2026-10-02--bevy-client-retired)); entries below that describe Bevy behavior or root `src/` paths are historical.
 
 ## Systems
 
-- [Survival environment](systems/survival-environment.md) — survival world clock and weather lighting; rain/snow, lightning, carried lights, footprints and snow cover; world-event TalkingHead reports, raid warnings, flood zones as clocked Slow Water surfaces and replicated fire M2s; live night/rain/torch/snow proof 2026-11-15.
+- [Survival environment](systems/survival-environment.md) — survival world clock and weather lighting; rain/snow, lightning, carried lights, footprints and snow cover; world-event TalkingHead reports and raid warnings. VERIFIED (code): flood meshes clip to terrain contours, and fire GameObjectDisplayInfo 200 has a spatial SoundKit 3244 loop. UNVERIFIED (live): WP7b fire, flood-shoreline and centered-warning recapture pending 2026-11-16.
 - [Survival hordes](systems/survival-hordes.md) — horde radio reports in the native Retail TalkingHead frame (speaker model talking in a SubViewport, held while the world loads, docked above the bars and stacked on the survival needs HUD), moans as boss emote + chat + zombie pre-aggro kit 1472, end as a system line; live proof 2026-11-15.
 - [Survival bases](systems/survival-bases.md) — survival build mode after Retail House Editor Basic Decor (owner-bar button, chest drawer tiles, instructions), placement preview from the game-object model pipeline checked with the server's own `survival_placement_error`, builds on the player cast bar, base panel with storage, locks and grants; live proof 2026-11-15. WP10b roofs snapping on wall tops with the server's own rule, own-roof camera fade and pass-through, no snow under roofs, watchtower lookout fog.
 - [Survival farming and fishing](systems/survival-fields.md) — field work and the Fishing channel on the player cast bar as their Retail spells, farm plot tooltips by stage, bobber cursor and use, Retail TugOfWar tension bar docked over the needs HUD with the reel on right mouse / INTERACTTARGET, refusals in UIErrorsFrame; live till-to-harvest and caught-fish proof 2026-11-15.
