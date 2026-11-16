@@ -6,8 +6,10 @@
 - [x] Retain combat blocking, rest-area instant logout, the 20-second countdown, movement cancellation and repeated-request behavior.
 - [x] Release the character world and its transport. Keep the authenticated account token; use the existing token LoginRequest to obtain a fresh character roster on a new transport. Never auto-enter the previous character. Loading covers the roster request; success opens CharacterSelect. Authentication errors retain existing login feedback.
 - [x] No new logout or roster protocol messages.
-- [ ] Clear copy-scoped dungeon/scenario objectives at logout so a later world entry can display another campaign's progress. The UDP fixture replaces 13/30 in one copy with 0/30 in another.
-- [ ] A successful survival prestige result uses the same world-detaching host logout path, not only its account transport method. The loopback fixture checks character select for 18 seconds after token re-authentication.
+- [x] Clear copy-scoped dungeon/scenario objectives at logout so a later world entry can display another campaign's progress. The UDP fixture replaces 13/30 in one copy with 0/30 in another.
+- [x] A successful survival prestige result uses the same world-detaching host logout path, not only its account transport method. The loopback fixture checks character select for 18 seconds after token re-authentication.
+
+VERIFIED, POST-MERGE UDP (2026-11-16): `native-logout-postwp16.log` passes the retained countdown, token roster re-entry, copy-scoped tracker replacement (13/30 → 0/30), rest logout, and prestige result followed by 18 real seconds of detached character select. The run used private Vulkan/Wayland rendering; Dummy-renderer failures are not counted as proof. The log is under `/home/osso/.worktrees/logs/survival-wp15/`.
 
 ## Retail grounding
 

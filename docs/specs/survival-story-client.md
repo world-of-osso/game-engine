@@ -5,11 +5,11 @@ The client presents the world-shared survival story and prestige decisions from 
 ## What it must do
 
 - [x] Present server story progress in the existing scenario tracker, approved radio lines in TalkingHead, and chapter rewards in the invasion alert toast.
-- [ ] Use the Retail ContributionCollectionFrame layout, per-state artwork and state colours. Fit the complete project name within its banner without truncation; send only an available contribution ID and close the active collector by object identity.
-- [ ] Page the offered legacy choices through PlayerChoiceFrame. Show each approved, value-filled effect description on the card body. Use lung/stamina artwork for Steady Breathing and boots/sprint artwork for Road Legs. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
-- [ ] Show `Level N <race> <background>`, campaign and reset rank in character select, and reset rank in the player tooltip.
+- [x] Use the Retail ContributionCollectionFrame layout, per-state artwork and state colours. Fit the complete project name within its banner without truncation; send only an available contribution ID and close the active collector by object identity.
+- [x] Page the offered legacy choices through PlayerChoiceFrame. Show each approved, value-filled effect description on the card body. Use lung/stamina artwork for Steady Breathing and boots/sprint artwork for Road Legs. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
+- [x] Show `Level N <race> <background>`, campaign and reset rank in character select, and reset rank in the player tooltip.
 - [x] Route story, prestige roster and replicated reset-rank data through the native account and replica codec paths. Standard characters do not receive survival presentation.
-- [ ] A successful prestige reset uses the full host logout path: detach the character world, retain account authentication and remain at character select without auto-entry.
+- [x] A successful prestige reset uses the full host logout path: detach the character world, retain account authentication and remain at character select without auto-entry.
 
 ## How it works
 
@@ -36,7 +36,7 @@ The client presents the world-shared survival story and prestige decisions from 
 
 ## Known gaps (current cycle)
 
-- [ ] Live siege scheduling and refuge/NPC changes require the unlanded WP7b/WP12 server integrations. Typed event/flag contracts alone do not prove those world changes.
+- [ ] Connect story event requests/outcomes to live siege scheduling and story flags to refuge/NPC changes. WP12 and WP16 are merged, but the story's production event/flag consumers are not wired; injected outcomes prove only the typed contracts.
 
 ## Out of scope
 

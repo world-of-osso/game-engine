@@ -20,13 +20,19 @@ VERIFIED, SOURCE/TEST: ContributionCollectionFrame is 869×579 with 62 px top pa
 
 VERIFIED, PRIVATE LIVE/TEST: nested legacy artwork previously added its parent offset a second time. Child artwork now uses local coordinates. The confirmation previously used a higher strata than its buttons, which put the buttons behind the popup. PlayerChoice uses HIGH and the popup and its buttons use DIALOG. Captures and targeted tests cover both corrections.
 
+## Final presentation corrections
+
+VERIFIED, SOURCE/PRIVATE LIVE: legacy cards display the server-filled approved description on their parchment body. The collector banner measures its project name and reduces the font size when required; the complete `Supplies for the Lion's Pride` title is visible. Survivor cards show `Level N <race> <background>` without the carrier class.
+
+VERIFIED, LOCAL RETAIL BYTES/PRIVATE LIVE: Steady Breathing uses lungs, FDID 134343 (`interface/icons/inv_misc_organ_06.blp`); Road Legs uses sprint, FDID 132307 (`interface/icons/ability_rogue_sprint.blp`). Their mappings are in `data/community-listfile.csv` rows 27651 and 25619. The approved descriptions show `Stamina regenerates 6% faster.` and `You move 2% faster.` in the final card render.
+
 ## Assets and evidence
 
 VERIFIED, LOCAL CASC: newly required UI textures are FDIDs 1579862, 1579863, 2142239, 2142322, 2142370 and 4822549. The lead published them to the shared texture cache; bundle publication remains a separate integration step. Stage copies are under `/home/osso/.worktrees/logs/survival-wp15/assets/`.
 
-VERIFIED, PRIVATE LIVE: accepting a legacy ended StoryWren's session. After selecting Survival again, its card showed `Campaign 1 · Reset 1`; re-entry showed level 1 and the player tooltip showed `Reset 1`. The generic logout path first shows the standard roster; mode selection is explicit.
+VERIFIED, POST-WP16 PRIVATE LIVE: accepting Steady Breathing ended StoryWren's session. After selecting Survival again, its card showed `Level 1 Human Builder` and `Campaign 2 · Reset 3`; re-entry showed `Reset 3` in the player tooltip and Campaign 2's own tracker counts. The generic logout path first shows the standard roster; mode selection is explicit.
 
-Live PNG/WebP captures, native UI trees and crops are under `/home/osso/.worktrees/logs/survival-wp15/captures/`. Do not treat a visible tree entry or a pre-animation screenshot as visual proof. The radio capture must include the loaded portrait and readable caption.
+Live WebPs and native UI trees are under `/home/osso/.worktrees/logs/survival-wp15/captures/`. The seven selected nearest-neighbour 3× crops are in `accepted-3x/`; `accepted-crop-manifest.json` records source hashes, crop rectangles and output dimensions. These are local visual proof for lead review, not bundle-publication proof. The radio crop includes the real Argent Healer 27305/display 24936 with its loaded authored portrait and approved caption.
 
 ## Sources
 
