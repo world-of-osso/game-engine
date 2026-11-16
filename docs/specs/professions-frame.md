@@ -86,7 +86,7 @@ Native profession recipe book and crafting window in `godot/ui-model` and `godot
 - [x] Filter recipe names with a case-insensitive search; retain a selectable schematic.
 - [x] Show crafted item and reagents using DB2 names/icons and owned/needed counts summed across bags, not equipped items.
 - [x] Create sends the selected recipe's spell ID and positive u16 cast quantity on `ProfessionChannel`; Create All sends the available reagent-limited quantity. Missing reagents disable Create.
-- [x] Refresh bags and skill bar from authoritative inventory and profession updates; render Modern and Forever using native chrome and scroll lists. Real K and profession spellbook entry opening are live-proved.
+- [x] Refresh bags and skill bar from authoritative inventory and profession updates; render Modern and Forever using native chrome and scroll lists. Real K and profession spellbook entry opening are live-proved. Regression 2026-11-15: from 3a6dfaba8 the book canvas seeded the crafting quantity box it does not have, failed before being kept, and mounted a new book every frame, so its opener clicks were never read; the seed now applies only to the crafting window (live: K → book → Blacksmithing opener → ProfessionsFrame, `data/diagnostics/portrait-mask-structural-2026-11-15/live/`).
 - [ ] K and ProfessionMicroButton open the 550×525 ProfessionsBookFrame and close it through the shared profession-panel lifecycle.
 - [x] An empty ProfessionSnapshot shows two primary-profession trainer hints and Cooking, Fishing and Archaeology empty rows; learned roots show their name, tier, rank, icon and opener. `godot/ui-professions/tests/professions_book.rs` asserts empty rows in Modern and Forever and learned Tailoring/Cooking rows in Forever.
 

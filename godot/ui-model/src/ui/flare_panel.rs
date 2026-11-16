@@ -15,6 +15,7 @@ use ui_toolkit::widgets::font_string::{FontColor, GameFont, JustifyH};
 use ui_toolkit::widgets::texture::TextureSource;
 
 use crate::damage_meter_data::class_color;
+use crate::icon_mask::{IconMask, masked};
 use crate::merchant_data::quality_color;
 use crate::tooltip_presentation::{TooltipBorder, parse_rgba};
 
@@ -297,6 +298,22 @@ pub fn flare_icon(
             .attrs
             .push(Attr::new_dynamic("mouse_enabled", "true".to_owned()));
     }
+    icon
+}
+
+/// A [`flare_icon`] drawn as a white glyph mask ([`flare_glyph_mask`]) its vertex colour tints,
+/// as FlareUI's chat header icons (Chat.lua:547).
+pub fn flare_glyph_icon(
+    name: &str,
+    art: (u32, [f32; 4]),
+    rect: [f32; 4],
+    action: Option<&str>,
+) -> Element {
+    let mut icon = flare_icon(name, art, rect, action);
+    let Some(WidgetChild::Widget(frame)) = icon.first_mut() else {
+        unreachable!("flare_icon builds one hit frame");
+    };
+    frame.children = masked(std::mem::take(&mut frame.children), IconMask::ForeverGlyph);
     icon
 }
 

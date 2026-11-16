@@ -32,7 +32,7 @@ pub const FRAME_CLICK_ACTION: &str = "talking_head:frame";
 const WIDTH: f32 = 570.0;
 const HEIGHT: f32 = 155.0;
 /// `BOTTOM_FRAME_CONTAINER_MARGIN` (Mainline/UIParentPanelManagerOverrides.lua:3).
-const BOTTOM_FRAME_CONTAINER_MARGIN: f32 = 15.0;
+pub const BOTTOM_FRAME_CONTAINER_MARGIN: f32 = 15.0;
 /// `MainFrame.Model`: 115×115 at TOPLEFT (21, -21); `PortraitBg` fills it.
 pub const MODEL_RECT: (f32, f32, f32, f32) = (21.0, 21.0, 115.0, 115.0);
 /// `PortraitFrame.Portrait` (`TalkingHeads-Alliance-PortraitFrame`, 143×143) at TOPLEFT (5, -6).
@@ -341,16 +341,21 @@ pub struct TalkingHeadView {
     pub right_bar: Glow,
 }
 
-/// The frame's bottom above `UIParent`'s: `bars_dock`, or above `below` when the frame
-/// there would cover it, as `UIParentBottomManagedFrameContainer` stacks its frames (the
-/// gap is `BOTTOM_FRAME_CONTAINER_MARGIN` again).
-fn dock_bottom(bars_dock: f32, below: Option<DockedFrame>) -> f32 {
+/// The bottom above `UIParent`'s of a bottom-centred managed frame of `width` × `height`:
+/// `bars_dock`, or above `below` when the frame there would cover it, as
+/// `UIParentBottomManagedFrameContainer` stacks its frames (the gap is
+/// `BOTTOM_FRAME_CONTAINER_MARGIN` again).
+pub fn dock_above(bars_dock: f32, (width, height): (f32, f32), below: Option<DockedFrame>) -> f32 {
     below
-        .filter(|frame| frame.left < WIDTH / 2.0 && frame.right > -WIDTH / 2.0)
-        .filter(|frame| frame.bottom < bars_dock + HEIGHT && frame.top > bars_dock)
+        .filter(|frame| frame.left < width / 2.0 && frame.right > -width / 2.0)
+        .filter(|frame| frame.bottom < bars_dock + height && frame.top > bars_dock)
         .map_or(bars_dock, |frame| {
             bars_dock.max(frame.top + BOTTOM_FRAME_CONTAINER_MARGIN)
         })
+}
+
+fn dock_bottom(bars_dock: f32, below: Option<DockedFrame>) -> f32 {
+    dock_above(bars_dock, (WIDTH, HEIGHT), below)
 }
 
 struct DynName(String);

@@ -4,6 +4,14 @@ The native client extends the existing ProfessionBook/ProfessionsFrame, trainer 
 
 Verified: 2026-10-11. Engine behavioral source31c2bba12, overlay geometryac11dd7d5, formatter orderd22ab6878; serverd76b0e3; matching leased protocolb4523221e28c84d845066a532fafb8f838d4bf69. No master merge, canonical code edits, world.db writes or UDP5000 use. Extracted CSV/DB2/texture assets persist in canonical data, outside tracked code.
 
+## Profession-book opener lifecycle — 2026-11-15
+
+VERIFIED, ROOT CAUSE: while `ProfessionsBookFrame` was visible, `book_frame_visible` was true but `book.visible` was false; `ProfessionPage` still defaulted to `Recipes`. `sync_professions()` therefore tried to set `ProfessionsQuantity` on the summary-only registry, returned a missing-frame error before storing `self.professions.ui`, and left `poll_profession_book_inputs()` without a UI action queue. The visible button could not open the recipe list.
+
+VERIFIED, FIX/TEST: the quantity edit box is initialized only when `book.visible` and the recipe page are both active. `godot/tests/profession_book_opener_live.gd` learns opener 2108, opens the Forever book, sends a coordinate click through Godot's normal input path and requires both `ProfessionsSearchBox` and `ProfessionsQuantity`; the private UDP 5851 fixture passes at1920×1080. The atlas art comparison is recorded in [[forever-data#profession-ui-atlas-rows--2026-11-15]].
+
+VERIFIED, CURRENT-MASTER LIVE RERUN (2026-11-16 UTC): after the engine branch rebased onto master `387ea523`, the fixture logged `FIXTURE PROFESSION_BOOK_OPENER_LIVE_DONE` against a server and admin built from game-server master `5ac2bb09` with shared-protocol `b8ea63a`. The 1920×1080 captures are `/home/osso/.worktrees/logs/forever-profession-atlas/opener-after-current-master/opener-1-profession-book.png` (SHA-256 `76ba8c6871cc3e479a66f516bf9cb422473fbdfad97de4df9dc4f27a5ca7462e`) and `/home/osso/.worktrees/logs/forever-profession-atlas/opener-after-current-master/opener-2-recipe-list.png` (SHA-256 `7da1f9c4d1ce9616d3e80d64efabb1e9e6601a1b59d28aa953da04a5db14356e`); logs are `/home/osso/.worktrees/logs/forever-profession-atlas/profession-opener-client-after-current-master.log` and `/home/osso/.worktrees/logs/forever-profession-atlas/server-after-current-master.log`. The current matching run passed; the private server and client are stopped and UDP 5851 has no listener. An earlier attempt against the older release server stopped at a message-registry mismatch before the opener assertions; the matching build passed.
+
 ## Recipe cooldown
 
 `RecipeCatalog.cooldown_categories` maps recipe spells to their nonzero base `SpellCategories.Category`. `professions.rs::selected_recipe_cooldown` reads `account.spells` (fed by `SpellCooldownUpdate`, including the server's world-entry replay) and `professions_cooldown::remaining_secs` takes the longer clock in whole seconds; `ProfessionView.recipe_cooldown_secs` disables Create/Create All/quantity and renders `ProfessionsRecipeCooldown`. [Contract](../../specs/modern-crafting.md#recipe-cooldown). Native both-skin proof verified 2026-10-20 (`godot/tests/recipe_cooldown_live.gd`, private UDP5951, 1920×1080): server generation A crafted Prismatic Sphere28027 per skin (shards12→8, red "1 Day 23 Hours", Create/Create All disabled); after a server restart, fresh readback-only clients showed the same state, and the DB held spell28027/category1174 deadlines both times. Artifacts: `data/diagnostics/recipe-cooldown-2026-10-20/native/`; PNGs `/syncthing/AgentShared/2026-10-20/recipe-cooldown/`.
@@ -183,6 +191,7 @@ A subsequent private server restart and fresh clients use the fixture's read-onl
 - [Modern crafting contract](../../specs/modern-crafting.md) — requirements, static receipts, source citations and gaps.
 - [ProfessionsFrame](../../specs/professions-frame.md) — Retail layout and existing trainer/craft behavior.
 - `godot/ui-model/src/professions*.rs`, `godot/rust/src/professions.rs` — catalog, decisions and native projection.
+- [ProfessionBook opener live regression](../../../godot/tests/profession_book_opener_live.gd) — private UDP5851 summary-to-recipe transition.
 - `../game-server/crates/server/src/profession.rs`, `profession_tests.rs` — existing authoritative pipeline and chosen behavioral proof.
 - [Private live workflow](../../headless-live-run.md) — account/port isolation.
 

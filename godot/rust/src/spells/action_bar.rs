@@ -128,7 +128,11 @@ impl GameClient {
         index: usize,
     ) -> Result<(), FrameError> {
         self.spells.pushed[bar as usize][index] = PUSH_SECS;
-        match self.action_slot(self.bar_slot(bar, index)) {
+        let slot = self.bar_slot(bar, index);
+        if let Some(used) = self.use_survival_slot(slot) {
+            return used;
+        }
+        match self.action_slot(slot) {
             Some(ActionRef::Spell(spell_id)) => self.activate_spell_action(spell_id),
             Some(ActionRef::Item(item_id)) if self.toybox.model.toy(item_id).is_some() => {
                 self.use_toy(item_id).map_err(FrameError::from)
@@ -187,6 +191,9 @@ impl GameClient {
             ..Default::default()
         };
         let slot = self.bar_slot(bar, index);
+        if self.survival_button_view(slot, &mut button) {
+            return button;
+        }
         let action = self.action_slot(slot);
         if let Some(ActionRef::Item(item_id)) = action {
             if let Some(toy) = self.toybox.model.toy(item_id) {

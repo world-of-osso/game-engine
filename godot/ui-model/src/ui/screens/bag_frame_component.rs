@@ -8,6 +8,7 @@ use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
 use ui_toolkit::widget_def::Element;
 
+use crate::icon_mask::IconMask;
 use crate::panel_style_data::MetalTopLeft;
 use crate::ui::screens::merchant_frame_component::{MoneyAlign, money};
 use crate::ui::screens::quest_art::{
@@ -36,8 +37,8 @@ const SLOT_BACKGROUND: &str = "bags-item-slot64";
 /// `Interface/Icons/Inv_misc_bag_08` (ContainerFrame.lua:825).
 pub const BACKPACK_PORTRAIT: u32 = 133_633;
 /// `SetPortraitTextureSizeAndOffset(36, -4, 1)` (ContainerFrame.lua:682): 36×36 at
-/// TOPLEFT (-4, 1); the host rounds it with `TempPortraitAlphaMask`
-/// (SharedUIPanelTemplates.xml:564-572 `CircleMask`).
+/// TOPLEFT (-4, 1), rounded by the PortraitContainer's `CircleMask` `TempPortraitAlphaMask`
+/// (SharedUIPanelTemplates.xml:564-572).
 const PORTRAIT: (f32, f32, f32) = (-4.0, -1.0, 36.0);
 /// PortraitFrameBaseTemplate's PortraitContainer (`SharedUIPanelTemplates.xml:574`).
 const PORTRAIT_FRAME_LEVEL: f32 = 400.0;
@@ -281,6 +282,7 @@ fn portrait(prefix: &str, fdid: u32) -> Element {
             height: size,
             frame_level: PORTRAIT_FRAME_LEVEL,
             texture_fdid: fdid,
+            mask: IconMask::Circle,
             pos_type: "absolute",
             left: x,
             top: y,

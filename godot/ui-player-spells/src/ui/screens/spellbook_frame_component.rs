@@ -13,9 +13,10 @@ use ui_toolkit::screen::SharedContext;
 use ui_toolkit::text_measure::measure_text;
 use ui_toolkit::widget_def::Element;
 
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::ui::anchor::FrameName;
 use game_engine_ui_model::ui::screens::inworld_unit_frames_component::inworld_unit_frames_art::AtlasArt;
-use game_engine_ui_model::ui::screens::quest_art::window_chrome;
+use game_engine_ui_model::ui::screens::quest_art::{window_chrome, window_portrait_slot};
 
 #[path = "spellbook_frame_component/items.rs"]
 mod items;
@@ -142,9 +143,6 @@ const BOOK_W: f32 = 1612.0;
 const BOOK_H: f32 = 856.0;
 const BOOK_Y: f32 = FRAME_H - 4.0 - BOOK_H;
 /// `SetTitle(SPELLBOOK)` (Blizzard_PlayerSpellsFrame.lua:139), GlobalStrings `SPELLBOOK`.
-/// `PortraitFrameBaseTemplate` portrait: 62×62 at TOPLEFT -5,7
-/// (SharedUIPanelTemplates.xml:558-562).
-const PORTRAIT: [f32; 4] = [-5.0, -7.0, 62.0, 62.0];
 const SCREEN_MARGIN: f32 = 16.0;
 /// `TopBar` 1612×54; the book halves start 51 below the top.
 const TOP_BAR_H: f32 = 54.0;
@@ -270,6 +268,10 @@ pub struct SpellbookFrameState {
     pub specializations: Vec<SpecializationChoice>,
     pub can_activate_spec: bool,
     pub talents: Option<game_engine_ui_model::talents::TalentView>,
+    /// The player cannot use the specialization UI (`CanPlayerUseTalentSpecUI` false: a
+    /// survivor's background is its class), so the Specialization tab is not shown
+    /// (`PlayerSpellsFrameMixin:IsTabAvailable`, Blizzard_PlayerSpellsFrame.lua:189-201).
+    pub spec_tab_hidden: bool,
 }
 
 impl SpellbookFrameState {
@@ -468,8 +470,12 @@ fn book_page(state: &SpellbookFrameState, s: f32) -> Element {
     }
 }
 
+/// `SetPortraitToAsset(specIcon)` (Blizzard_PlayerSpellsFrame.lua:336-337) draws into the
+/// `PortraitFrameBaseTemplate` portrait, inside its `CircleMask` rect
+/// (SharedUIPanelTemplates.xml:551-574, [`window_portrait_slot`]).
 fn frame_portrait(state: &SpellbookFrameState, s: f32) -> Element {
-    let [portrait_x, portrait_y, portrait_w, portrait_h] = PORTRAIT;
+    let (portrait_x, portrait_y, portrait_w, portrait_h) =
+        window_portrait_slot("SpellBookPortrait").mask_rect;
     rsx! {
             // `PortraitContainer` frameLevel 400, above the book's 100
             // (SharedUIPanelTemplates.xml:551, Blizzard_PlayerSpellsFrame.xml:49).
@@ -479,6 +485,7 @@ fn frame_portrait(state: &SpellbookFrameState, s: f32) -> Element {
                 width: {portrait_w * s},
                 height: {portrait_h * s},
                 texture_fdid: {state.portrait_fdid},
+                mask: IconMask::Circle,
                 pos_type: "absolute",
                 pos_x: {portrait_x * s},
                 pos_y: {portrait_y * s},

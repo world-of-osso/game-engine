@@ -121,6 +121,35 @@ fn inventory_snapshot_during_catalog_load_does_not_wait_for_it() {
     );
     let tooltip = item_game_tooltip(inventory.slot(0, 3).unwrap(), Some(1));
     assert_eq!(tooltip.content.title, "Linen Cloth");
+
+    // A survival server-defined item (defined_items.tsv) is named and drawn like a Retail
+    // one: Spinach Soufflé, its template Herb Baked Egg with the soufflé icon.
+    let souffle = stack_slot_in_catalog(&stack(90, 9_000_003, 2), Some(wait_for_item_catalog()));
+    assert_eq!(
+        (souffle.name.as_str(), souffle.icon_fdid, souffle.count),
+        ("Spinach Soufflé", 3_671_897, 2)
+    );
+    let tooltip = item_game_tooltip(&souffle, Some(1));
+    assert_eq!(tooltip.content.title, "Spinach Soufflé");
+    let text: Vec<&str> = tooltip
+        .content
+        .lines
+        .iter()
+        .map(|line| line.left_text.as_str())
+        .collect();
+    assert!(
+        text.join(" ")
+            .contains("Light and fluffy, baked from eggs, milk and spinach."),
+        "{text:?}"
+    );
+    // Sell Price of the stack: 2 × 60 copper.
+    assert!(
+        tooltip
+            .content
+            .lines
+            .iter()
+            .any(|line| line.money == Some(120))
+    );
 }
 
 #[test]

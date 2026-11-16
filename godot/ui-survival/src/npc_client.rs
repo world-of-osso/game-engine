@@ -23,7 +23,7 @@ use crate::npc_dialogs::{
 
 /// Cast bar spell ID of a vehicle work: server-defined, above every Retail spell ID (after
 /// the scavenging searches and crafts).
-pub const VEHICLE_WORK_CAST_ID: u32 = 0x5357_0000;
+pub const VEHICLE_WORK_CAST_ID: u32 = 0x535A_0000;
 /// `Interface\Icons\Trade_Engineering` and `Ability_Hunter_BeastTaming`: the cast bar art
 /// of a repair and a taming.
 const REPAIR_ICON: u32 = 136_243;

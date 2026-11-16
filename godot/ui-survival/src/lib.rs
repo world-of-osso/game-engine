@@ -2,6 +2,7 @@
 //! state lives in `game-engine-ui-model`, native rendering and input in the extension.
 
 pub mod barter;
+pub mod bases_component;
 pub mod conditions_component;
 pub mod needs_hud_component;
 pub mod npc_client;

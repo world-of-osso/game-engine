@@ -86,6 +86,10 @@ def allowed(repo_name, path, tracked):
         return True
     if path.suffix in SOURCE_SUFFIXES or path.name in {"Cargo.toml", "Cargo.lock"}:
         return True
+    # ui-model embeds the survival defined-items table with include_str!.
+    if tracked and repo_name == ROOT_NAME and parts[:2] == ("godot", "ui-model"):
+        if path.suffix == ".tsv":
+            return True
     # material.rs embeds the ribbon shader with include_str!.
     if tracked and repo_name == ROOT_NAME and parts[:2] == ("godot", "shaders"):
         return path.suffix in {".gdshader", ".gdshaderinc"}

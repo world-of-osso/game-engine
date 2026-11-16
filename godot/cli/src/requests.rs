@@ -88,6 +88,7 @@ pub fn inventory_request(command: InventoryCmd) -> Result<Request, String> {
         InventoryCmd::List => Request::InventoryList,
         InventoryCmd::Search { text } => Request::InventorySearch { text },
         InventoryCmd::Whereis { item_id } => Request::InventoryWhereis { item_id },
+        InventoryCmd::Use { item_id } => Request::InventoryUse { item_id },
     };
     Ok(request)
 }
@@ -362,11 +363,17 @@ pub fn map_request(command: MapCmd) -> Result<Request, String> {
     Ok(request)
 }
 
-pub fn hover_request(npc: Option<String>, x: Option<f32>, y: Option<f32>) -> Request {
-    match (npc, x, y) {
-        (Some(name), _, _) => Request::HoverNpc { name },
-        (None, Some(x), Some(y)) => Request::HoverAt { x, y },
-        _ => unreachable!("clap requires --npc or both --x and --y"),
+pub fn hover_request(
+    npc: Option<String>,
+    gameobject: Option<u32>,
+    x: Option<f32>,
+    y: Option<f32>,
+) -> Request {
+    match (npc, gameobject, x, y) {
+        (Some(name), _, _, _) => Request::HoverNpc { name },
+        (None, Some(entry), _, _) => Request::HoverGameObject { entry },
+        (None, None, Some(x), Some(y)) => Request::HoverAt { x, y },
+        _ => unreachable!("clap requires --npc, --gameobject or both --x and --y"),
     }
 }
 

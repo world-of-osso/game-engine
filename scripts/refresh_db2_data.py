@@ -48,7 +48,7 @@ def prepare_cache_root(args, receipt):
         if source.stem in receipt['tables']:
             link_file(snapshot / source.name, root / source.name)
     # Published Forever inputs retain their original product/build identity.
-    for name in ('1.60.1.70205', '1.60.1.69913'):
+    for name in ('1.60.1.70205', '1.60.1.69913', '1.60.1.70938'):
         source = args.canonical_engine / 'data/db2' / name
         if source.exists():
             destination = root / 'db2' / name

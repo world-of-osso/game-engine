@@ -61,7 +61,7 @@ impl RegistryUi {
     }
 }
 
-fn customer_orders_view(duration: bool) -> ProfessionView {
+pub(super) fn customer_orders_view(duration: bool) -> ProfessionView {
     use game_engine_ui_professions::professions_frame::ProfessionPage;
     use game_engine_ui_professions::professions_orders::{CraftingOrders, OrderMenu};
     use shared::protocol::{CraftingOrderRecipeSnapshot, CraftingOrdersSnapshot};
@@ -121,7 +121,7 @@ fn cache_preview_art(view: &ProfessionView) -> Result<(), String> {
     Ok(())
 }
 
-fn preview_view() -> ProfessionView {
+pub(super) fn preview_view() -> ProfessionView {
     let recipes = preview_recipes();
     let spells = recipes.iter().map(|recipe| recipe.spell_id).collect();
     ProfessionView {

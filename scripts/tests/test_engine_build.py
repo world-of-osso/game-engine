@@ -97,6 +97,7 @@ class EngineBuildTests(unittest.TestCase):
             self._put(self.root, f"vendor/{crate}/src/lib.rs", "vendored patch")
         self._put(self.root, "vendor/taffy/README.md", "required compile include")
         self._put(self.root, "godot/shaders/m2_ribbon.gdshader", "ribbon shader")
+        self._put(self.root, "godot/ui-model/src/game/defined_items.tsv", "id\tname")
         self._put(self.root, "src/legacy.rs", "retired root crate")
         self._put(self.root, "data/private.rs", "private")
         self._put(self.root, "data/models/boar.m2", "boar model")
@@ -324,6 +325,9 @@ class EngineBuildTests(unittest.TestCase):
         )
         self.assertEqual(
             files[prefix + "godot/shaders/m2_ribbon.gdshader"], "ribbon shader"
+        )
+        self.assertEqual(
+            files[prefix + "godot/ui-model/src/game/defined_items.tsv"], "id\tname"
         )
         for crate in ("taffy", "ktx2-rw"):
             self.assertEqual(

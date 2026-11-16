@@ -236,6 +236,7 @@ fn forever_reputation_bars_fit_rows_borders_and_frame_at_both_resolutions() {
         entry(47, "Ironforge", "Friendly", 3_000),
     ];
     let sheet = BarSheet::load();
+    let mask = BarMask::load();
 
     for resolution in [(1920.0, 1080.0), (3440.0, 1440.0)] {
         let registry = build_at(view(CharacterTab::Reputation, &standings), resolution);
@@ -300,22 +301,32 @@ fn forever_reputation_bars_fit_rows_borders_and_frame_at_both_resolutions() {
                 fill_rect.2
             );
 
-            // The fill's left, right, top and bottom edges stay inside the border pixels the
-            // background art draws, on the fill's first, middle and last rows.
+            // ColoredProgressBar.xml:24-32: the Fill draws through the bar's
+            // `common-stat-bar-Mask`; what shows stays inside the border pixels the background
+            // art draws, on the fill's first, middle and last rows.
+            assert_eq!(
+                texture_mask(
+                    &registry,
+                    &format!("ReputationEntry{index}ReputationBarFill")
+                ),
+                Some("ForeverStatBar"),
+                "{resolution:?}: fill {index} is clipped by the bar mask"
+            );
             let (fill_top, fill_bottom) = (fill_rect.1, fill_rect.1 + fill_rect.3);
             for y in [
                 fill_top + 0.5,
                 fill_top + fill_rect.3 / 2.0,
                 fill_bottom - 0.5,
             ] {
+                let Some((shown_left, shown_right)) = mask.shown_columns(fill_rect, bar_rect, y)
+                else {
+                    continue;
+                };
                 let (left, right) = sheet.interior_columns(&background, bar_rect, y);
                 assert!(
-                    left <= fill_rect.0 + LAYOUT_EPSILON
-                        && fill_rect.0 + fill_rect.2 <= right + LAYOUT_EPSILON,
-                    "{resolution:?}: fill {index} ({progress}) spans {}..{} but the drawn \
-                     border leaves {left}..{right} at y={y}",
-                    fill_rect.0,
-                    fill_rect.0 + fill_rect.2
+                    left <= shown_left + LAYOUT_EPSILON && shown_right <= right + LAYOUT_EPSILON,
+                    "{resolution:?}: fill {index} ({progress}) shows {shown_left}..{shown_right} \
+                     but the drawn border leaves {left}..{right} at y={y}"
                 );
             }
             let (top, bottom) = sheet.interior_rows(&background, bar_rect, bar_rect.0 + 20.5);
@@ -662,6 +673,73 @@ impl BarSheet {
             .filter(|&y| self.border_at(pieces, x, y + 0.5))
             .collect();
         interior_between(&border, &format!("column {x}"))
+    }
+}
+
+/// The decoded `common-stat-bar-Mask` (Forever `UiTextureAtlas` 4191, 67×29), three-sliced
+/// 10/10 (`UiTextureAtlasElementSliceData` row 379) across the bar at its atlas height.
+struct BarMask {
+    pixels: Vec<u8>,
+    width: u32,
+    height: u32,
+}
+
+impl BarMask {
+    const FDID: u32 = 8_261_287;
+    const CAPS: f32 = 10.0;
+
+    fn load() -> Self {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../data/textures/{}.blp", Self::FDID));
+        let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{path:?}: {error}"));
+        let image = game_engine_core::blp::decode_rgba(&bytes).unwrap();
+        Self {
+            pixels: image.pixels,
+            width: image.width,
+            height: image.height,
+        }
+    }
+
+    /// Whether the mask lets the fill show at screen `(x, y)` of `bar`.
+    fn covers(&self, bar: (f32, f32, f32, f32), x: f32, y: f32) -> bool {
+        let (width, height) = (self.width as f32, self.height as f32);
+        let along = x - bar.0;
+        let column = if along < Self::CAPS {
+            along
+        } else if along >= bar.2 - Self::CAPS {
+            width - (bar.2 - along)
+        } else {
+            Self::CAPS
+                + (along - Self::CAPS) / (bar.2 - 2.0 * Self::CAPS) * (width - 2.0 * Self::CAPS)
+        };
+        let row = y - bar.1 - (bar.3 - height) / 2.0;
+        if !(0.0..width).contains(&column) || !(0.0..height).contains(&row) {
+            return false;
+        }
+        let at = ((row as u32 * self.width + column as u32) * 4 + 3) as usize;
+        self.pixels[at] > 128
+    }
+
+    /// Screen `[left, right)` of the fill columns the mask shows on row `y`, if any.
+    fn shown_columns(
+        &self,
+        fill: (f32, f32, f32, f32),
+        bar: (f32, f32, f32, f32),
+        y: f32,
+    ) -> Option<(f32, f32)> {
+        let shown: Vec<f32> = (0..fill.2.ceil() as u32)
+            .map(|i| fill.0 + i as f32)
+            .filter(|&x| self.covers(bar, x + 0.5, y))
+            .collect();
+        Some((*shown.first()?, shown.last()? + 1.0))
+    }
+}
+
+fn texture_mask<'a>(registry: &'a FrameRegistry, name: &str) -> Option<&'a str> {
+    let frame = registry.get(registry.get_by_name(name)?)?;
+    match frame.widget_data.as_ref() {
+        Some(WidgetData::Texture(texture)) => texture.mask.as_deref(),
+        _ => None,
     }
 }
 

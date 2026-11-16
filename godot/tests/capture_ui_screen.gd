@@ -101,7 +101,7 @@ func _run() -> void:
 			quit(1)
 			return
 	if screen in ["portrait_party", "forever_portrait_party"]:
-		if not offline_party_health_is_desaturated(image):
+		if not offline_party_health_is_desaturated(ui, image):
 			ui.queue_free()
 			quit(1)
 			return
@@ -654,15 +654,26 @@ func npcportraits_backgrounds_clear(fixture: Node, window: String) -> bool:
 			return false
 	return true
 
-# Concrete four-member preview: third member at (22,147+2*63), health (45,19).
-# Sample right of the Offline label, inside the full offline fill under both skins.
-func offline_party_health_is_desaturated(image: Image) -> bool:
-	for pixel in [Vector2i(130, 294), Vector2i(130, 296)]:
-		var color = image.get_pixelv(pixel)
-		var spread = maxf(color.r, maxf(color.g, color.b)) - minf(color.r, minf(color.g, color.b))
+# Sample the third member's visible offline fill, not a fixed screen coordinate.
+func offline_party_health_is_desaturated(ui: Node, image: Image) -> bool:
+	var fill := ui.find_child("PartyMemberFrame3HealthBarFill", true, false) as Control
+	if fill == null or not fill.is_visible_in_tree():
+		push_error("Offline party health fill is not visible")
+		return false
+	var rect := fill.get_global_rect()
+	if rect.size.x < 2.0 or rect.size.y < 1.0:
+		push_error("Offline party health fill is too small to sample: ", rect)
+		return false
+	for fraction in [0.25, 0.75]:
+		var x := clampi(roundi(rect.position.x + rect.size.x * fraction), 0, image.get_width() - 1)
+		var y := clampi(roundi(rect.position.y + rect.size.y / 2.0), 0, image.get_height() - 1)
+		var pixel := Vector2i(x, y)
+		var color := image.get_pixelv(pixel)
+		var spread := maxf(color.r, maxf(color.g, color.b)) - minf(color.r, minf(color.g, color.b))
 		if spread > 2.0 / 255.0 or color.r < 0.1:
-			push_error("Offline party health is not filled/desaturated at ", pixel, ": ", color)
+			push_error("Offline party health is not filled/desaturated at ", pixel, ": ", color, " fill=", rect)
 			return false
+	print("PASS offline party health is desaturated inside fill ", rect)
 	return true
 
 # Frozen production reducer snapshots, with rendered feedback isolation for finishes.

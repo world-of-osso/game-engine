@@ -205,6 +205,7 @@ fn survival_item_messages_reach_the_survivors_item_state() {
         weight_grams: 20,
         clothing: None,
         backpack_capacity_grams: None,
+        food: None,
     };
     let load = SurvivalLoad {
         carried_grams: 4_100,
@@ -314,4 +315,141 @@ fn survival_scavenging_messages_reach_the_loot_window_cast_bar_and_crafting_stat
     );
     let errors = state.take_errors(&Default::default(), |_| String::new());
     assert_eq!(errors, vec!["Interrupted".to_string()]);
+}
+
+#[test]
+fn survival_farming_and_fishing_messages_reach_the_fields_state() {
+    use game_engine_ui_model::survival_fields::FishingPhase;
+    use shared::protocol::{
+        SurvivalActionState, SurvivalFarmPlot, SurvivalFieldError, SurvivalFieldWork,
+        SurvivalFieldWorkFailed, SurvivalFieldWorkProgress, SurvivalFishing, SurvivalFishingState,
+        SurvivalPlotStage, SurvivalReelTension,
+    };
+    let mut account = logged_in_account();
+    let plot = SurvivalFarmPlot {
+        object: 300,
+        crop_object: Some(301),
+        stage: SurvivalPlotStage::Ripe,
+        crop: Some(74840),
+        growth: 1.0,
+        ripens_in: None,
+        withers_in: Some(7_000),
+        watered: true,
+        infested: false,
+        covered: false,
+        stall: None,
+    };
+    let work = SurvivalFieldWork::Harvest { object: 300 };
+    for message in [
+        ProtocolMessage::for_tests(plot),
+        ProtocolMessage::for_tests(SurvivalFieldWorkProgress {
+            work,
+            state: SurvivalActionState::Started { duration_ms: 2_000 },
+            spell: Some(111_123),
+        }),
+        ProtocolMessage::for_tests(SurvivalFieldWorkFailed {
+            work,
+            error: SurvivalFieldError::TooFar,
+        }),
+    ] {
+        assert!(dispatch(&mut account, message).is_empty());
+    }
+    let fields = &mut account.survival_fields;
+    assert_eq!(
+        fields.plot(301),
+        Some(&plot),
+        "the crop object finds its plot"
+    );
+    assert_eq!(fields.cast().map(|(cast, _)| cast.spell_id), Some(111_123));
+    assert_eq!(fields.take_errors(|_| String::new()), ["Out of range"]);
+
+    for message in [
+        ProtocolMessage::for_tests(SurvivalFishing {
+            state: SurvivalFishingState::Reeling { bobber: 400 },
+        }),
+        ProtocolMessage::for_tests(SurvivalReelTension {
+            tension: 0.4,
+            low: 0.32,
+            high: 0.68,
+            landed: 0.2,
+            pulling: true,
+        }),
+    ] {
+        assert!(dispatch(&mut account, message).is_empty());
+    }
+    assert_eq!(
+        account.survival_fields.fishing(),
+        Some(FishingPhase::Reeling)
+    );
+    assert_eq!(
+        account
+            .survival_fields
+            .tension_bar()
+            .shown
+            .map(|bar| bar.value),
+        Some(0.4)
+    );
+}
+
+#[test]
+fn survival_bases_messages_reach_the_bases_state() {
+    use shared::protocol::{
+        SurvivalActionState, SurvivalBuildError, SurvivalBuildList, SurvivalBuildProgress,
+        SurvivalBuildResult, SurvivalBuildWork, SurvivalClaims, SurvivalPlacementRules,
+        SurvivalStorageClosed, SurvivalStorageContents, SurvivalStructureKind,
+        SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
+    };
+    let mut account = logged_in_account();
+    let build = SurvivalBuildWork::Build(SurvivalStructureKind::Campfire);
+    for message in [
+        ProtocolMessage::for_tests(SurvivalBuildList {
+            options: Vec::new(),
+            rules: SurvivalPlacementRules {
+                claim_radius: 30.0,
+                reach: 8.0,
+                max_slope_degrees: 30.0,
+                exclusions: Vec::new(),
+            },
+        }),
+        ProtocolMessage::for_tests(SurvivalClaims::default()),
+        ProtocolMessage::for_tests(SurvivalStructures::default()),
+        ProtocolMessage::for_tests(SurvivalBuildProgress {
+            work: build,
+            state: SurvivalActionState::Started { duration_ms: 5_000 },
+        }),
+        ProtocolMessage::for_tests(SurvivalBuildResult {
+            work: build,
+            error: Some(SurvivalBuildError::MissingMaterials),
+        }),
+        ProtocolMessage::for_tests(SurvivalStructureRefused {
+            object: 9,
+            error: SurvivalBuildError::Locked,
+        }),
+        ProtocolMessage::for_tests(SurvivalStructureOpened { object: 9 }),
+        ProtocolMessage::for_tests(SurvivalStorageContents {
+            object: 9,
+            slots: Vec::new(),
+            capacity_slots: 20,
+            capacity_grams: 100_000,
+            stored_grams: 0,
+        }),
+    ] {
+        assert!(dispatch(&mut account, message).is_empty());
+    }
+    let state = &mut account.survival_bases;
+    assert!(state.active());
+    assert_eq!(
+        state.cast().map(|cast| cast.spell_name.as_str()),
+        Some("Building Campfire")
+    );
+    assert_eq!(
+        state.take_errors(),
+        vec!["Missing materials.", "It's locked."]
+    );
+    assert_eq!(state.panel, Some(9));
+    assert!(state.storage.is_some());
+    let closed = SurvivalStorageClosed { object: 9 };
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(closed)).is_empty());
+    assert_eq!(account.survival_bases.storage, None);
+    assert_eq!(account.survival_bases.panel, None);
 }

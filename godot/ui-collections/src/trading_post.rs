@@ -27,6 +27,7 @@ mod outfit;
 #[path = "trading_post_tooltip.rs"]
 mod tooltip;
 use game_engine_ui_model::bank_art::{WHITE, label, texture};
+use game_engine_ui_model::icon_mask::{IconMask, masked};
 use game_engine_ui_model::minimal_scroll_bar::{
     MinimalScrollBar, Unscrollable, pixel_geometry, scroll_list_attr,
 };
@@ -873,11 +874,14 @@ fn row_item_icon(view: &View, row: &TradingPostItem) -> Element {
             (32., 8., 32., 32.),
         )
     } else {
-        texture(
-            format!("PerksProgramIcon{}", row.id),
-            row.icon_fdid,
-            (32., 8., 32., 32.),
-            WHITE,
+        masked(
+            texture(
+                format!("PerksProgramIcon{}", row.id),
+                row.icon_fdid,
+                (32., 8., 32., 32.),
+                WHITE,
+            ),
+            IconMask::PerksProduct,
         )
     }
 }
@@ -977,8 +981,10 @@ fn frozen_row(
     ));
     if let Some(row) = frozen {
         children.extend(row_price("PerksProgramFrozen", row, 42.));
+        // FrozenProductContainerMixin resizes Icon 64 and IconMask 95
+        // (Blizzard_PerksProgramProducts.lua:849-855).
         children.extend(rsx! {texture {
-            name:"PerksProgramFrozenIcon",texture_fdid:{row.icon_fdid},
+            name:"PerksProgramFrozenIcon",texture_fdid:{row.icon_fdid},mask:IconMask::PerksFrozen,
             left:32.0,top:10.0,width:64.0,height:64.0,pos_type:"absolute",draw_layer:"OVERLAY"
         }});
     }

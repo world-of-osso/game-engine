@@ -731,7 +731,13 @@ impl GameClient {
             ui.free();
             return Err(error);
         }
-        if self.professions.page == ProfessionPage::Recipes {
+        // ProfessionsBookFrame has no quantity box; seeding it there failed before the canvas
+        // was kept, so every frame mounted another book and its opener clicks were never read.
+        let crafting = !self.professions.book_frame_visible;
+        if crafting
+            && self.professions.book.visible
+            && self.professions.page == ProfessionPage::Recipes
+        {
             ui.bind_mut().set_editbox_text(QUANTITY, "1")?;
         }
         self.professions.ui = Some(ui);
@@ -891,7 +897,7 @@ impl GameClient {
 /// `Interface/Icons/INV_Misc_Wrench_01`: the survival crafting window's portrait.
 const SURVIVAL_CRAFTING_ICON: u32 = 134_520;
 
-fn survival_item_name(item_id: u32) -> String {
+pub(crate) fn survival_item_name(item_id: u32) -> String {
     item_catalog()
         .and_then(|catalog| catalog.get(item_id))
         .map_or_else(|| format!("Item {item_id}"), |item| item.name.clone())

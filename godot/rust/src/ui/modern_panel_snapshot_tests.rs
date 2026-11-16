@@ -190,11 +190,12 @@ fn named_font<'a>(
 }
 
 /// E9ada5e6c7/T76b7a2f, after authored font/state/ThreeSlice migrations. New ButtonData
-/// state records/template metadata also change Debug bytes used by all three hashes.
+/// state records/template metadata also change Debug bytes used by all three hashes, as
+/// does `TextureData::mask` (declared `MaskTexture` templates; none on these canvases).
 /// The Meter13px black shadow and unshadowed Tooltip14/12 are asserted above from R;
 /// both-skin native Step3/4 PNGs were separately inspected and accepted by the lead.
 const MODERN_CANVAS_HASHES: [u64; 3] = [
-    2238469926673388168,
-    9492689086693559626,
-    10849505802571825320,
+    2169233939074559154,
+    7600749587448392333,
+    17647369345097027560,
 ];

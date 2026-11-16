@@ -235,6 +235,14 @@ fn emote_kneel_command_maps_to_request() {
 }
 
 #[test]
+fn inventory_use_command_maps_to_request() {
+    assert_eq!(
+        inventory_request(InventoryCmd::Use { item_id: 6256 }).unwrap(),
+        Request::InventoryUse { item_id: 6256 }
+    );
+}
+
+#[test]
 fn inventory_search_command_maps_to_request() {
     let request = inventory_request(InventoryCmd::Search {
         text: "torch".into(),

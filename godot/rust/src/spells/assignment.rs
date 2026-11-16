@@ -1,6 +1,6 @@
 //! One cursor/ReceiveDrag path for the main bar and all four extra bars.
 use crate::GameClient;
-use crate::bag_cursor::SpellDrag;
+use crate::bag_cursor::{DragAction, SpellDrag};
 use crate::frame_error::FrameError;
 use game_engine_ui_model::cursor_item::CursorItem;
 use game_engine_ui_model::main_action_bar_component::{ACTION_VEHICLE_EXIT, parse_action_button};
@@ -71,7 +71,7 @@ impl GameClient {
             self.bags.cursor.spell_drag = Some(SpellDrag {
                 owner,
                 origin,
-                spell_id,
+                action: DragAction::Spell(spell_id),
                 icon_fdid,
             });
             return Ok(());
@@ -94,11 +94,17 @@ impl GameClient {
         else {
             return Ok(false);
         };
-        let spell_id = drag.spell_id;
+        let action = drag.action;
         let distance = drag.origin.distance_to(at);
         if distance < DRAG_THRESHOLD {
             self.bags.cursor.spell_drag = None;
-            self.activate_spell_action(spell_id)?;
+            match action {
+                DragAction::Spell(spell_id) => self.activate_spell_action(spell_id)?,
+                DragAction::Survival(ability) => {
+                    let target = self.targeting_target();
+                    self.account.send_survival_ability(ability, target)?;
+                }
+            }
         } else {
             let hit = self.ui_hit_at(physical_at)?;
             if let Some(action) = hit.and_then(|hit| hit.action) {
@@ -117,12 +123,17 @@ impl GameClient {
         let Some((bar, index)) = parse_action_button(action) else {
             return Ok(false);
         };
-        let payload = self
-            .bags
-            .cursor
-            .spell_drag
-            .as_ref()
-            .map(|drag| ActionRef::Spell(drag.spell_id))
+        let dragged = self.bags.cursor.spell_drag.as_ref().map(|drag| drag.action);
+        let payload = match dragged {
+            Some(DragAction::Survival(ability)) => {
+                self.assign_survival_ability(self.bar_slot(bar, index), ability)?;
+                self.bags.cursor.spell_drag = None;
+                return Ok(true);
+            }
+            Some(DragAction::Spell(spell_id)) => Some(ActionRef::Spell(spell_id)),
+            None => None,
+        };
+        let payload = payload
             .or_else(|| self.toybox.drag.as_ref().map(|drag| drag.action.to_slot()))
             .or_else(|| match &self.bags.cursor.item {
                 CursorItem::Inventory { item_id, .. } => Some(ActionRef::Item(*item_id)),
@@ -136,9 +147,29 @@ impl GameClient {
             .ok_or("Action button outside supported slot range")?;
         self.account.send_set_action_button(request.clone())?;
         self.account.spells.apply_assignment(&request);
+        // A survival ability on the slot gives way to the placed action.
+        if self.survival_slot(usize::from(request.slot)).is_some() {
+            self.account.send_survival_action(request.slot, None)?;
+        }
         self.bags.cursor.item = CursorItem::Empty;
         self.bags.cursor.spell_drag = None;
         self.toybox.drag = None;
         Ok(true)
+    }
+
+    /// A survivor's ability dropped on action `slot`: the standard action there gives way.
+    fn assign_survival_ability(
+        &mut self,
+        slot: usize,
+        ability: shared::protocol::SurvivalAbilityId,
+    ) -> Result<(), FrameError> {
+        let slot = u8::try_from(slot).map_err(|_| "Action button outside supported slot range")?;
+        if self.account.spells.slot(usize::from(slot)).is_some() {
+            let clear = shared::protocol::SetActionButton { slot, action: None };
+            self.account.send_set_action_button(clear.clone())?;
+            self.account.spells.apply_assignment(&clear);
+        }
+        self.account.send_survival_action(slot, Some(ability))?;
+        Ok(())
     }
 }

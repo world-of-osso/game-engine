@@ -212,3 +212,43 @@ fn survival_roster_reads_race_and_background_without_level_or_class() {
         char_select_state_for_mode(&roster, Some(0), &names(), RosterMode::Standard).unwrap();
     assert_eq!(standard.characters[0].info, "Level 1 Human Warrior");
 }
+
+/// Survival race names (user decision 2026-11-15): a Blood Elf survivor's card reads
+/// "Sunborn", a Void Elf's "Shadowborn", female characters too; the standard list keeps
+/// the ChrRaces names.
+#[test]
+fn survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn() {
+    initialize_roster_assets();
+    let mut female = character(312, "Lyra", 1, 29, 1);
+    female.appearance.sex = 1;
+    let roster = [character(311, "Cael", 1, 10, 2), female];
+    let survivors = [
+        SurvivalCharacterInfo {
+            character_id: 311,
+            background: SurvivalBackground::Militia,
+            world_id: 1,
+        },
+        SurvivalCharacterInfo {
+            character_id: 312,
+            background: SurvivalBackground::Medic,
+            world_id: 1,
+        },
+    ];
+    let state =
+        char_select_state_for_mode(&roster, Some(0), &names(), RosterMode::Survival(&survivors))
+            .unwrap();
+    let mut model = CharacterSelectModel::new(1920.0, 1080.0);
+    model.shared.insert(state);
+    model.sync();
+    assert_eq!(text(&model, "CharCard_0Info"), "Sunborn Militia");
+    assert_eq!(text(&model, "CharCard_1Info"), "Shadowborn Medic");
+    assert_eq!(
+        text(&model, STATUS_TEXT.0),
+        "Realm: World of Osso    Sunborn Militia"
+    );
+
+    let standard =
+        char_select_state_for_mode(&roster, Some(0), &names(), RosterMode::Standard).unwrap();
+    assert_eq!(standard.characters[0].info, "Level 1 Blood Elf Paladin");
+    assert_eq!(standard.characters[1].info, "Level 1 Void Elf Warrior");
+}

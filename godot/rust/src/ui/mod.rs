@@ -96,6 +96,7 @@ mod spellbook_preview;
 mod stack_split_preview;
 #[cfg(debug_assertions)]
 mod static_popup_shadow_preview;
+mod survival_bases;
 mod survival_conditions;
 mod survival_needs;
 mod survival_vehicle_bar;
@@ -230,12 +231,6 @@ enum ScreenPostsetup {
     CharacterFrame,
     Guild,
     GuildTabard,
-    /// Bag bar icons and container portraits get their round `CircleMask`.
-    Bags,
-    /// Header glyphs become tinted masks (`IconMasks`).
-    ChatFrame,
-    /// Survival needs HUD icons are round (`IconMasks`).
-    SurvivalNeeds,
     /// Autocast Shines draw the host's composite.
     PetActionBar,
     PortraitParty,
@@ -490,7 +485,6 @@ impl RegistryModel {
                 view,
                 &mut self.registry,
             );
-            self.icon_masks.apply(&mut self.registry);
         }
         game_engine_ui_collections::collections_component::apply_collections_postsetup(
             &mut self.registry,
@@ -538,7 +532,6 @@ impl RegistryModel {
                 }
             }
             ScreenPostsetup::Auction => {
-                self.icon_masks.apply(&mut self.registry);
                 game_engine_ui_model::auction::apply_auction_paging_postsetup(&mut self.registry);
             }
             ScreenPostsetup::WorldMap(texture) => {
@@ -576,7 +569,6 @@ impl RegistryModel {
                 if let Some(state) = self.shared.get::<SpellbookFrameState>() {
                     apply_spellbook_postsetup(state, &mut self.registry);
                 }
-                self.icon_masks.apply(&mut self.registry);
             }
             ScreenPostsetup::EntranceBar => {
                 if let Some(state) = self.shared.get::<EntranceBarState>() {
@@ -596,8 +588,6 @@ impl RegistryModel {
                 game_engine_ui_model::guild_bank_frame_component::apply_guild_bank_postsetup(
                     &mut self.registry,
                 );
-                // The NPC canvas's own backpack portrait.
-                self.icon_masks.apply(&mut self.registry);
             }
             ScreenPostsetup::FollowerDungeons => {
                 let view = self
@@ -609,7 +599,6 @@ impl RegistryModel {
                     &mut self.registry,
                     &view,
                 );
-                self.icon_masks.apply(&mut self.registry);
             }
             ScreenPostsetup::CharacterFrame => {
                 if let Some(view) =
@@ -620,7 +609,6 @@ impl RegistryModel {
                         &mut self.registry,
                         view.tab,
                     );
-                    self.icon_masks.apply(&mut self.registry);
                 }
             }
             ScreenPostsetup::Login => apply_login_focus_visual(&mut self.registry),
@@ -629,10 +617,6 @@ impl RegistryModel {
             }
             ScreenPostsetup::CharacterCreate => {
                 apply_character_create_postsetup(&self.shared, &mut self.registry);
-                self.icon_masks.apply(&mut self.registry);
-            }
-            ScreenPostsetup::Bags | ScreenPostsetup::ChatFrame | ScreenPostsetup::SurvivalNeeds => {
-                self.icon_masks.apply(&mut self.registry)
             }
             ScreenPostsetup::PetActionBar => {
                 if let Some(state) = self.shared.get::<PetActionBarState>() {
@@ -682,20 +666,9 @@ impl RegistryModel {
                 &view.settings,
                 &mut self.registry,
             );
-            self.icon_masks.apply(&mut self.registry);
         }
-        // These windows use quest-window mounting, without the Bags art postsetup.
-        if self
-            .shared
-            .get::<game_engine_ui_model::flight_map_component::FlightMapView>()
-            .is_some()
-            || self
-                .shared
-                .get::<game_engine_ui_collections::trading_post::View>()
-                .is_some()
-        {
-            self.icon_masks.apply(&mut self.registry);
-        }
+        // Last, after every postsetup: any canvas may hold textures that declare a mask.
+        self.icon_masks.apply(&mut self.registry);
     }
 
     fn resize(&mut self, width: f32, height: f32, scale: f32) {
@@ -1522,7 +1495,7 @@ impl RegistryUi {
         self.show_viewport_screen_in(
             view,
             crate::bags::bags_screen,
-            ScreenPostsetup::Bags,
+            ScreenPostsetup::None,
             registry,
             parent,
         )?;
@@ -1662,6 +1635,18 @@ impl RegistryUi {
             ScreenPostsetup::None,
             registry,
             parent,
+        )
+    }
+
+    /// Initialize a dedicated RegistryUi instance for the survival fishing tension bar.
+    pub fn show_fishing_tension(
+        &mut self,
+        state: game_engine_ui_model::fishing_tension_component::FishingTensionState,
+    ) -> Result<(), String> {
+        self.show_viewport_screen(
+            state,
+            game_engine_ui_model::fishing_tension_component::fishing_tension_screen,
+            ScreenPostsetup::None,
         )
     }
 
@@ -2861,7 +2846,7 @@ impl RegistryUi {
 
     /// Initialize a dedicated RegistryUi instance for the chat frame `ChatFrame1`.
     pub fn show_chat_frame(&mut self, view: ChatFrameView) -> Result<(), String> {
-        self.show_viewport_screen(view, chat_frame_screen, ScreenPostsetup::ChatFrame)
+        self.show_viewport_screen(view, chat_frame_screen, ScreenPostsetup::None)
     }
 
     /// Replace an edit box's text with the caret at its end.
@@ -4099,6 +4084,9 @@ mod hud_layout_tests;
 #[cfg(test)]
 #[path = "modern_panel_snapshot_tests.rs"]
 mod modern_panel_snapshot_tests;
+#[cfg(test)]
+#[path = "portrait_mask_guard_tests.rs"]
+mod portrait_mask_guard_tests;
 #[cfg(test)]
 #[path = "skin_sync_tests.rs"]
 mod skin_sync_tests;

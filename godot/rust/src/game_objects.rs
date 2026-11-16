@@ -238,7 +238,9 @@ pub(crate) fn game_object_cursor(go_type: u8) -> Option<ActiveWowCursor> {
         | GAMEOBJECT_TYPE_BATTLEGROUND_FLAG
         | shared::protocol::GAMEOBJECT_TYPE_BATTLEGROUND_FLAG_DROP
         | shared::protocol::GAMEOBJECT_TYPE_FLAGSTAND
-        | shared::protocol::GAMEOBJECT_TYPE_CAPTURE_POINT => Some(ActiveWowCursor::Interact),
+        | shared::protocol::GAMEOBJECT_TYPE_CAPTURE_POINT
+        // A survivor's fishing bobber: using it on a bite hooks the fish.
+        | shared::protocol::GAMEOBJECT_TYPE_FISHINGNODE => Some(ActiveWowCursor::Interact),
         _ => None,
     }
 }
@@ -453,6 +455,14 @@ impl GameObjects {
             }
         }
         let object = self.objects.get_mut(&id).expect("object node placed above");
+        // A renamed object (a survival farm plot's stage) keeps its node.
+        if !changed
+            && object.node.get_meta("game_object_name").to::<GString>() != info.name.as_str()
+        {
+            object
+                .node
+                .set_meta("game_object_name", &info.name.to_variant());
+        }
         object
             .node
             .set_position(Vector3::new(position.x, position.y, position.z));
@@ -525,6 +535,12 @@ impl GameObjects {
     }
     /// The model FileDataID of `info`'s display (GameObjectDisplayInfo, read once).
     fn display_fdid(&mut self, info: &GameObjectInfo) -> Result<u32, String> {
+        self.display_model_fdid(info.display_id)
+            .map_err(|error| format!("Game object entry {} has no {error}", info.entry))
+    }
+
+    /// The model FileDataID of GameObjectDisplayInfo `display_id` (read once).
+    fn display_model_fdid(&mut self, display_id: u32) -> Result<u32, String> {
         let path = self.data_root.join("db2/active/GameObjectDisplayInfo.csv");
         let displays = self
             .displays
@@ -536,15 +552,30 @@ impl GameObjects {
             .as_ref()
             .map_err(Clone::clone)?;
         displays
-            .get(&info.display_id)
+            .get(&display_id)
             .copied()
             .filter(|id| *id != 0)
-            .ok_or_else(|| {
-                format!(
-                    "Game object entry {} has no GameObjectDisplayInfo {} model FileDataID",
-                    info.entry, info.display_id
-                )
-            })
+            .ok_or_else(|| format!("GameObjectDisplayInfo {display_id} model FileDataID"))
+    }
+
+    /// A detached copy of display `display_id`'s model for a placement preview, built like
+    /// a placed object's but without collision, pick area or emitters; `Ok(None)` while
+    /// the model loads (requested here, attached by `attach_loaded_visuals`).
+    pub(crate) fn preview_visual(&mut self, display_id: u32) -> Result<Option<Gd<Node3D>>, String> {
+        let fdid = self.display_model_fdid(display_id)?;
+        let cached = match self.models.get(&fdid) {
+            Some(Ok(cached)) => Arc::clone(cached),
+            Some(Err(error)) => return Err(format!("Preview model {fdid}: {error}")),
+            None => {
+                self.loader.request(fdid, Priority::Now);
+                return Ok(None);
+            }
+        };
+        let (model, _, _) = self.build_visual(fdid, &cached)?;
+        if let Some(collision) = model.get_node_or_null("M2Collision") {
+            collision.free();
+        }
+        Ok(Some(model))
     }
 
     /// Main thread: the model node of loaded model `fdid`, its emitters and ribbons.

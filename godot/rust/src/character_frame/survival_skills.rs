@@ -5,13 +5,16 @@
 use std::collections::BTreeSet;
 
 use game_engine_ui_model::character_frame::{
-    CharacterTab, SkillsView, parse_ability_action, parse_header_action, parse_skill_action,
-    refusal_text, skills_art_fdids, skills_view,
+    CharacterTab, SkillsView, ability_icon, parse_ability_action, parse_header_action,
+    parse_skill_action, skills_art_fdids, skills_view,
 };
 use game_engine_ui_model::merchant::Click;
+use game_engine_ui_model::survival_combat::ability_refusal_text;
+use godot::builtin::Vector2;
 use shared::protocol::{SurvivalAbilityOutcome, SurvivalAbilityResult, SurvivalSkillId};
 
 use crate::GameClient;
+use crate::bag_cursor::{DragAction, SpellDrag};
 use crate::frame_error::FrameError;
 
 /// The Skills tab's collapsed headers and selected skill.
@@ -80,13 +83,38 @@ impl GameClient {
         )
     }
 
+    /// A press on an ability row picks it up for the action bar (Retail spellbook
+    /// `PickupSpell`); releasing it there without dragging uses it.
+    pub(crate) fn survival_ability_cursor_press(
+        &mut self,
+        owner: i64,
+        action: &str,
+        click: Click,
+        at: Option<Vector2>,
+    ) -> bool {
+        if click.right || !self.character_frame_input_owner(owner) {
+            return false;
+        }
+        let (Some(ability), Some(origin)) = (parse_ability_action(action), at) else {
+            return false;
+        };
+        let icon_fdid = self.drawable_fdid(ability_icon(ability));
+        self.bags.cursor.spell_drag = Some(SpellDrag {
+            owner,
+            origin,
+            action: DragAction::Survival(ability),
+            icon_fdid,
+        });
+        true
+    }
+
     /// A refused ability shows its reason in the UI errors frame.
     pub(crate) fn receive_survival_ability(
         &mut self,
         result: SurvivalAbilityResult,
     ) -> Result<(), String> {
         if let SurvivalAbilityOutcome::Refused(refusal) = &result.outcome {
-            self.add_world_error(&refusal_text(refusal))?;
+            self.add_world_error(&ability_refusal_text(result.ability, refusal))?;
         }
         Ok(())
     }

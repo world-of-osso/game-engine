@@ -138,6 +138,11 @@ impl PhysicalInput {
         self.scroll
     }
 
+    /// Take this frame's wheel so later steps (the camera's zoom) no longer see it.
+    pub fn take_scroll(&mut self) -> f32 {
+        std::mem::take(&mut self.scroll)
+    }
+
     pub fn pointer(&self) -> [f32; 2] {
         self.pointer
     }

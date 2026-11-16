@@ -820,7 +820,11 @@ impl GameClient {
         let (bar, index) = read_owner(ui.registry()?, hit.frame, |frame| {
             parse_action_button(frame.onclick.as_deref()?)
         })?;
-        match self.action_slot(self.bar_slot(bar, index))? {
+        let slot = self.bar_slot(bar, index);
+        if let Some(tooltip) = self.survival_slot_tooltip(slot) {
+            return Some(HoveredTooltip::text(tooltip));
+        }
+        match self.action_slot(slot)? {
             ActionRef::Spell(spell_id) => Some(HoveredTooltip::text(
                 self.spell_game_tooltip(spell_id, None),
             )),
@@ -969,7 +973,30 @@ impl GameClient {
         let tooltip = self.spells.projected_talents()?.gate_tooltip(condition)?;
         Some(HoveredTooltip::text(tooltip))
     }
+    /// A talent whose definition has no spell (a survival perk): its definition's name and
+    /// description, then the rank (`TalentDisplayMixin:SetTooltipInternal`).
+    fn definition_talent_tooltip(&self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
+        use game_engine_ui_model::talents::{
+            talent_button_entry, talent_button_node, talent_button_spell,
+        };
+        let ui = hit.ui.bind();
+        let (node, entry) = read_owner(ui.registry()?, hit.frame, |frame| {
+            let name = name_of(frame)?;
+            let definition_only = talent_button_spell(name).is_none();
+            definition_only.then_some((talent_button_node(name)?, talent_button_entry(name)?))
+        })?;
+        drop(ui);
+        let view = self.spells.projected_talents()?;
+        let tooltip = view.definition_tooltip(entry)?;
+        Some(HoveredTooltip::text(
+            view.entry_tooltip(node, entry, tooltip)?,
+        ))
+    }
+
     fn spellbook_tooltip(&mut self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
+        if let Some(tooltip) = self.definition_talent_tooltip(hit) {
+            return Some(tooltip);
+        }
         let ui = hit.ui.bind();
         let (spell_id, talent) = read_owner(ui.registry()?, hit.frame, |frame| {
             let name = name_of(frame)?;

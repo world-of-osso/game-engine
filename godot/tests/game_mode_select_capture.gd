@@ -5,7 +5,7 @@ extends SceneTree
 # GAME_MODE_RETAIL_LOGOS: directory with 7242277.blp (Midnight expansion logo) and
 # 5661115.blp (Plunderstorm logo), extracted privately; it adds the Retail reference.
 
-const CASES := 9
+const CASES := 10
 const MARGIN := 40
 const PULSE_PEAK := 0.8
 const OUTLINE := Color(1.0, 0.0, 1.0)
@@ -36,7 +36,9 @@ func run_cases() -> bool:
 			return false
 	if not completion.step(await retail_case(retail), "retail"):
 		return false
-	return completion.step(await survival_create_case(), "survival create")
+	if not completion.step(await survival_create_case(), "survival create"):
+		return false
+	return completion.step(await survival_race_name_case(), "survival race name")
 
 func settle() -> bool:
 	for frame in range(12):
@@ -269,7 +271,7 @@ func survival_create_case() -> bool:
 	for background in [-1, 0]:
 		var ui = ClassDB.instantiate("RegistryUi")
 		root.add_child(ui)
-		if not completion.require(ui.show_survival_create_preview(background) == "", "survival create"):
+		if not completion.require(ui.show_survival_create_preview(1, background) == "", "survival create"):
 			return false
 		if not completion.step(await settle(), "settle"):
 			return false
@@ -285,4 +287,25 @@ func survival_create_case() -> bool:
 		if not save(grab(region), "survival-create-%s" % ("none" if background < 0 else "medic")):
 			return false
 		await free_all()
+	return completion.case_done()
+
+# Survival race names (user decision 2026-11-15): a Blood Elf selected in survival
+# creation is labelled "Sunborn".
+func survival_race_name_case() -> bool:
+	var ui = ClassDB.instantiate("RegistryUi")
+	root.add_child(ui)
+	if not completion.require(ui.show_survival_create_preview(10, 5) == "", "survival Sunborn"):
+		return false
+	if not completion.step(await settle(), "settle"):
+		return false
+	var label := ui.find_child("Race_10_Label", true, false) as Label
+	if not completion.require(label != null and label.is_visible_in_tree(), "Race_10_Label shown"):
+		return false
+	if not completion.require(label.text == "Sunborn", "Race_10_Label %s" % label.text):
+		return false
+	var button := node(ui, "Race_10")
+	var region := Rect2i(button.get_global_rect().merge(label.get_global_rect()).grow(MARGIN)).intersection(Rect2i(Vector2i.ZERO, root.size))
+	if not save(grab(region), "survival-create-sunborn"):
+		return false
+	await free_all()
 	return completion.case_done()

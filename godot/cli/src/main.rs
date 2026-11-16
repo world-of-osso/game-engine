@@ -213,8 +213,15 @@ enum Cmd {
     /// Put the cursor on a window position or on a named NPC (drives hover tooltips)
     Hover {
         /// NPC name; the nearest on-screen one is hovered
-        #[arg(long, conflicts_with_all = ["x", "y"], required_unless_present_all = ["x", "y"])]
+        #[arg(
+            long,
+            conflicts_with_all = ["x", "y", "gameobject"],
+            required_unless_present_any = ["x", "gameobject"]
+        )]
         npc: Option<String>,
+        /// Game object template entry; the nearest on-screen one is hovered
+        #[arg(long, conflicts_with_all = ["x", "y"])]
+        gameobject: Option<u32>,
         /// Window x in logical pixels from the left
         #[arg(long, requires = "y")]
         x: Option<f32>,
@@ -388,6 +395,11 @@ pub(crate) enum InventoryCmd {
         text: String,
     },
     Whereis {
+        #[arg(long)]
+        item_id: u32,
+    },
+    /// Use the first bag stack of an item, as a right-click on its bag slot
+    Use {
         #[arg(long)]
         item_id: u32,
     },

@@ -46,11 +46,13 @@ pub(super) fn talents(state: &SpellbookFrameState, scale: f32) -> Element {
 fn page_contents(view: &TalentView, scale: f32) -> Element {
     let graph = &view.graph;
     let slug = |name: &str| name.to_lowercase().replace(' ', "");
-    let atlas = format!(
-        "talents-background-{}-{}",
-        slug(&graph.class.name),
-        slug(&graph.spec.name)
-    );
+    let atlas = graph.background_atlas.clone().unwrap_or_else(|| {
+        format!(
+            "talents-background-{}-{}",
+            slug(&graph.class.name),
+            slug(&graph.spec.name)
+        )
+    });
     let mut children = retail_atlas(
         "TalentSpecBackground",
         &atlas,
@@ -73,7 +75,7 @@ fn page_contents(view: &TalentView, scale: f32) -> Element {
         [BOOK_W - 401.0, 45.0],
         scale,
     ));
-    let pan = class_pan_offset(&graph.class.name);
+    let pan = class_pan_offset(layout_class(graph));
     children.extend(render_tree(
         &graph.class,
         view,
@@ -116,6 +118,10 @@ fn heading(name: &str, font_object: &str, text: &str, center: [f32; 2], scale: f
 struct TreeLayout {
     centers: BTreeMap<u32, [f32; 2]>,
     node_scale: f32,
+}
+/// The class whose pan offset centres the page's trees.
+fn layout_class(graph: &game_engine_core::talent_data::TalentPage) -> &str {
+    graph.layout_class.as_deref().unwrap_or(&graph.class.name)
 }
 fn class_pan_offset(class: &str) -> [f32; 2] {
     // ClassTalentUtil.lua ClassVisuals and ClassTalentsFrame.lua UpdateClassVisuals:
@@ -446,6 +452,9 @@ fn entry_icon(
         vertex_color: tint, width: {width*scale}, height: {icon_size*scale},
         pos_type: "absolute", pos_x: {inset*scale}, pos_y: {inset*scale},
     } };
+    if let (_, Some(mask)) = icon_style(node, entry.id, view) {
+        icon = masked(icon, mask);
+    }
     let fdid = view.icons[&entry.id];
     if fdid != 0 && !view.missing_icons.contains(&fdid) {
         let WidgetChild::Widget(widget) = &mut icon[0] else {
@@ -476,8 +485,10 @@ fn entry_button(
         TalentVisualState::Maxed | TalentVisualState::Purchased => 0.5,
         TalentVisualState::Gated | TalentVisualState::Locked => 0.25,
     };
+    // TalentDisplayMixin:AcquireTooltip owns GameTooltip ANCHOR_RIGHT (Blizzard_TalentDisplay.lua:128-130).
     rsx! { button {
         name: {DynName(format!("TalentNode{}Entry{}Spell{}Button",node.id,entry.id,entry.spell_id))},
+        tooltip_provider:"spellbook", tooltip_anchor:"ANCHOR_RIGHT",
         onclick: {action.as_str()}, enabled,button_atlas_highlight:{atlas.as_str()},button_highlight_alpha:hover_alpha,
         button_atlas_pressed:{atlas.as_str()},
         width: {node_size(node)/count as f32*scale}, height: {node_size(node)*scale}, button_default_skin:false,
@@ -547,20 +558,30 @@ fn is_capstone(node: &TalentNode) -> bool {
 fn node_size(node: &TalentNode) -> f32 {
     if is_capstone(node) { 64.0 } else { BUTTON_SIZE }
 }
-fn icon_name(node: &TalentNode, entry: u32, view: &TalentView) -> String {
-    let suffix = if node.node_type == 2 && node.flags & 1 != 0 {
+/// The entry icon's name suffix and its `TalentButtonArt` icon mask. An unchosen choice
+/// node overlays both icons under complementary masks (Blizzard_TalentButtonSelect.xml:20-30);
+/// circle nodes use `talents-node-circle-mask` (Blizzard_TalentButtonArt.lua:24).
+fn icon_style(
+    node: &TalentNode,
+    entry: u32,
+    view: &TalentView,
+) -> (&'static str, Option<IconMask>) {
+    if node.node_type == 2 && node.flags & 1 != 0 {
         if view.node_rank(node) > 0 {
-            "ChoiceIcon"
+            ("ChoiceIcon", Some(IconMask::TalentChoice))
         } else if node.entries[0].id == entry {
-            "ChoiceLeftIcon"
+            ("ChoiceLeftIcon", Some(IconMask::TalentChoiceLeft))
         } else {
-            "ChoiceRightIcon"
+            ("ChoiceRightIcon", Some(IconMask::TalentChoiceRight))
         }
     } else if matches!(node.entries[0].entry_type, 2 | 3 | 13) {
-        "RoundIcon"
+        ("RoundIcon", Some(IconMask::TalentCircle))
     } else {
-        "Icon"
-    };
+        ("Icon", None)
+    }
+}
+fn icon_name(node: &TalentNode, entry: u32, view: &TalentView) -> String {
+    let (suffix, _) = icon_style(node, entry, view);
     format!("TalentNode{}Entry{entry}{suffix}", node.id)
 }
 pub(super) fn apply_talents_postsetup(state: &SpellbookFrameState, registry: &mut FrameRegistry) {
@@ -788,7 +809,7 @@ fn choice_flyout(view: &TalentView, scale: f32) -> Element {
 fn choice_node_center(view: &TalentView, node: &TalentNode) -> ([f32; 2], f32) {
     for tree in [&view.graph.class, &view.graph.spec] {
         if tree.nodes.iter().any(|candidate| candidate.id == node.id) {
-            let pan = class_pan_offset(&view.graph.class.name);
+            let pan = class_pan_offset(layout_class(&view.graph));
             return (main_tree_layout(tree, pan).centers[&node.id], 1.0);
         }
     }
@@ -815,10 +836,11 @@ fn choice_option(
         .editor
         .can_purchase(view, view.level, node.id, entry.id);
     let selected = view.entry_rank(node, entry.id) > 0;
-    let shape = if matches!(entry.entry_type, 2 | 3 | 13) {
-        "circle"
+    // TalentButtonLargeCircle/LargeSquare `iconMask` (Blizzard_TalentButtonArt.lua:81-97).
+    let (shape, mask) = if matches!(entry.entry_type, 2 | 3 | 13) {
+        ("circle", IconMask::TalentCircle)
     } else {
-        "square"
+        ("square", IconMask::TalentChoiceFlyout)
     };
     let color = if selected {
         "yellow"
@@ -828,11 +850,14 @@ fn choice_option(
         "gray"
     };
     let atlas = format!("talents-node-choiceflyout-{shape}-{color}");
-    let mut children = file_texture(
-        format!("TalentChoiceEntry{}Icon", entry.id),
-        fdid,
-        [x, 0.0, 64.0, 64.0],
-        scale,
+    let mut children = masked(
+        file_texture(
+            format!("TalentChoiceEntry{}Icon", entry.id),
+            fdid,
+            [x, 0.0, 64.0, 64.0],
+            scale,
+        ),
+        mask,
     );
     children.extend(retail_atlas(
         &format!("TalentChoiceEntry{}Border", entry.id),
@@ -841,8 +866,11 @@ fn choice_option(
         scale,
     ));
     let action = format!("talent:choice:{}:{}", node.id, entry.id);
+    // Retail sets TOPLEFT to the option's TOPRIGHT (Blizzard_TalentButtonSelect.lua:84-90);
+    // the authored anchors have no ANCHOR_NONE point, so the option keeps its right side.
     children.extend(rsx! {button {
         name:{DynName(format!("TalentChoiceNode{}Entry{}Spell{}Button",node.id,entry.id,entry.spell_id))},
+        tooltip_provider:"spellbook", tooltip_anchor:"ANCHOR_RIGHT",
         onclick:{action.as_str()},enabled,button_default_skin:false,button_atlas_highlight:{atlas.as_str()},button_highlight_alpha:0.25,
         width:{64.0*scale},height:{64.0*scale},pos_type:"absolute",pos_x:{x*scale},pos_y:0.0,
     }});
