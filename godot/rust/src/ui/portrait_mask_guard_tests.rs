@@ -6,7 +6,8 @@
 //! - every declared mask is composed, and a round one leaves its corners transparent;
 //! - inside each portrait ring, a texture named as the portrait declares a mask, and no
 //!   portrait-sized texture draws past the ring: the corners of the portrait well, outside
-//!   its circle, stay transparent (square icons, square backdrops). Retail's own pre-rounded
+//!   its circle, stay transparent (square icons, square backdrops), and a masked portrait
+//!   stays inside the well's circle (art larger than its `CircleMask`). Retail's own pre-rounded
 //!   art, such as `FriendsFrameIcon` (FriendsFrame.xml:482), passes on its pixels.
 
 use std::collections::HashMap;
@@ -34,6 +35,10 @@ const VISIBLE_ALPHA: f32 = 0.1;
 const WELL_CORNER_INSET: f32 = 3.0;
 /// A round icon's own corner samples, inside its rect.
 const ICON_CORNER_INSET: f32 = 1.5;
+/// Rim samples sit this far outside the well's circle, the gold ring's outer edge: a
+/// portrait drawn larger or off-centre shows there.
+const WELL_RIM_OFFSET: f32 = 1.5;
+const WELL_RIM_SAMPLES: usize = 24;
 /// Larger textures are the panel backgrounds a portrait sits on, not portrait art.
 const MAX_PORTRAIT_ART: f32 = 120.0;
 const VIEWPORT: [f32; 2] = [1920.0, 1080.0];
@@ -504,30 +509,41 @@ impl<'a> Audit<'a> {
                 continue;
             }
             if is_round(mask) {
-                self.check_transparent_corners(frame, texture, ICON_CORNER_INSET, None);
+                if let Some(rect) = self.rects.get(&frame.id).cloned() {
+                    self.check_transparent_at(
+                        frame,
+                        texture,
+                        &rect_corners(&rect, ICON_CORNER_INSET),
+                    );
+                }
             }
         }
     }
 
-    /// The portrait well of each `<prefix>PortraitRing`: `window_portrait_slot`'s mask
-    /// square, relative to the ring's panel.
+    /// The portrait well each shown `<prefix>PortraitRing` frames, relative to the ring's panel.
     fn portrait_wells(&self) -> Vec<LayoutRect> {
-        let (left, top, width, height) = window_portrait_slot("").mask_rect;
-        self.registry
+        let registry = self.registry;
+        registry
             .frames_iter()
-            .filter(|frame| is_shown(self.registry, frame))
+            .filter(|frame| is_shown(registry, frame))
             .filter(|frame| {
                 frame
                     .name
                     .as_deref()
                     .is_some_and(|name| name.ends_with("PortraitRing"))
             })
-            .filter_map(|ring| self.rects.get(&ring.parent_id?))
-            .map(|panel| LayoutRect {
-                x: panel.x + left,
-                y: panel.y + top,
-                width,
-                height,
+            .filter_map(|ring| {
+                let Some(WidgetData::Texture(art)) = &ring.widget_data else {
+                    return None;
+                };
+                let (left, top, size) = ring_well(art);
+                let panel = self.rects.get(&ring.parent_id?)?;
+                Some(LayoutRect {
+                    x: panel.x + left,
+                    y: panel.y + top,
+                    width: size,
+                    height: size,
+                })
             })
             .collect()
     }
@@ -550,19 +566,18 @@ impl<'a> Audit<'a> {
                 if is_portrait_name(name) && texture.mask.is_none() {
                     self.fail(frame, "portrait texture declares no mask".into());
                 }
-                self.check_transparent_corners(frame, texture, WELL_CORNER_INSET, Some(&well));
+                let mut points = rect_corners(&well, WELL_CORNER_INSET).to_vec();
+                // Retail's own unmasked art keeps its authored size; masked art fits the mask.
+                if texture.mask.is_some() {
+                    points.extend(well_rim(&well));
+                }
+                self.check_transparent_at(frame, texture, &points);
             }
         }
     }
 
-    /// Fail when `texture` draws visibly at the corners of `area` (its own rect by default).
-    fn check_transparent_corners(
-        &mut self,
-        frame: &Frame,
-        texture: &TextureData,
-        inset: f32,
-        area: Option<&LayoutRect>,
-    ) {
+    /// Fail when `texture` draws visibly at any of the screen `points`.
+    fn check_transparent_at(&mut self, frame: &Frame, texture: &TextureData, points: &[[f32; 2]]) {
         let Some(rect) = self.rects.get(&frame.id).cloned() else {
             self.fail(frame, "no layout rect".into());
             return;
@@ -572,16 +587,60 @@ impl<'a> Audit<'a> {
             Ok(None) => return,
             Err(error) => return self.fail(frame, error),
         };
-        for corner in rect_corners(area.unwrap_or(&rect), inset) {
-            let alpha = drawn_alpha(&image, texture, &rect, corner);
+        for &point in points {
+            let alpha = drawn_alpha(&image, texture, &rect, point);
             if alpha > VISIBLE_ALPHA {
                 self.fail(
                     frame,
-                    format!("draws alpha {alpha:.2} at {corner:?}, outside the ring"),
+                    format!("draws alpha {alpha:.2} at {point:?}, outside the ring"),
                 );
             }
         }
     }
+}
+
+/// `HeldBagLayout`'s small corner (NineSliceLayouts.lua:364) rings a 36px circle centred
+/// at its authored (53, 65) in the 2x cell (`bag_window.rs` measures the art); the
+/// `PortraitFrameTemplate` corner rings the 58px `CircleMask` of `window_portrait_slot`.
+/// `(left, top, size)` of the well, relative to the ring's panel.
+fn ring_well(ring: &TextureData) -> (f32, f32, f32) {
+    const HELD_BAG_CORNER: &str = "ui-frame-portraitmetal-cornertopleftsmall";
+    const HELD_BAG_RING_CENTRE: [f32; 2] = [53.0 / 2.0, 65.0 / 2.0];
+    const HELD_BAG_RING_SIZE: f32 = 36.0;
+    // portrait_ring places every corner at TOPLEFT (-13, 16) of its panel.
+    const RING_OFFSET: [f32; 2] = [-13.0, -16.0];
+    let held_bag =
+        read_atlas_art(HELD_BAG_CORNER, [0.0, 1.0, 0.0, 1.0]).is_ok_and(|(fdid, crop)| {
+            ring.source == TextureSource::FileDataId(fdid)
+                && ring
+                    .tex_coords
+                    .iter()
+                    .zip(crop)
+                    .all(|(a, b)| (a - b).abs() < 1e-3)
+        });
+    if held_bag {
+        let half = HELD_BAG_RING_SIZE / 2.0;
+        let left = RING_OFFSET[0] + HELD_BAG_RING_CENTRE[0] - half;
+        let top = RING_OFFSET[1] + HELD_BAG_RING_CENTRE[1] - half;
+        return (left, top, HELD_BAG_RING_SIZE);
+    }
+    let (left, top, size, _) = window_portrait_slot("").mask_rect;
+    (left, top, size)
+}
+
+/// Points evenly around the well's circle, just outside the gold ring.
+fn well_rim(well: &LayoutRect) -> Vec<[f32; 2]> {
+    let centre = [well.x + well.width / 2.0, well.y + well.height / 2.0];
+    let radius = well.width / 2.0 + WELL_RIM_OFFSET;
+    (0..WELL_RIM_SAMPLES)
+        .map(|index| {
+            let angle = std::f32::consts::TAU * index as f32 / WELL_RIM_SAMPLES as f32;
+            [
+                centre[0] + radius * angle.cos(),
+                centre[1] + radius * angle.sin(),
+            ]
+        })
+        .collect()
 }
 
 fn contains(rect: &LayoutRect, [x, y]: [f32; 2]) -> bool {

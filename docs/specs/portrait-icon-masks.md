@@ -22,7 +22,9 @@ References are under `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/`.
 ### Composition
 - [x] Every canvas runs the mask pass after its postsetup, whatever its `ScreenPostsetup`; the Professions portrait is composed round in both skins (`professions_portrait_is_composed_round_in_both_skins`).
 - [x] Atlas-sourced portraits are composed from the active skin's atlas region.
-- [x] Guard over 23 panel canvases in Modern and Forever: a portrait-named texture inside a portrait ring declares a mask; every declared mask is composed and a round one has transparent corners; no portrait-sized texture draws past the ring at the corners of the portrait well (`every_panel_portrait_and_round_icon_is_masked_in_both_skins`). A seeded fault (the `CircleMask` dropped from `window_portrait_texture`) fails it on nine panels in both skins.
+- [x] Guard over 23 panel canvases in Modern and Forever: a portrait-named texture inside a portrait ring declares a mask; every declared mask is composed and a round one has transparent corners; no portrait-sized texture draws past the ring at the corners of the portrait well, and a masked portrait stays inside the well's circle (`every_panel_portrait_and_round_icon_is_masked_in_both_skins`). Each ring's well is its own: the `PortraitFrameTemplate` corner rings the 58px `CircleMask`, `HeldBagLayout`'s small corner the 36px bag portrait. Seeded faults fail it: the `CircleMask` dropped from `window_portrait_texture` (nine panels, both skins), and the old 62px PlayerSpells portrait (rim, both skins).
+- [x] The PlayerSpells portrait draws at the `CircleMask` rect of the shared slot, not the 62px portrait rect, so no icon shows past the ring (`Blizzard_PlayerSpellsFrame.lua:336-337`).
+- [x] Container frames use `HeldBagLayout`'s small corner in both skins (`ContainerFrame.xml:220`, `NineSliceLayouts.lua:364`); its ring matches the 36px bag portrait in both skins' art (`held_bag_ring_matches_the_masked_portrait_circle_in_both_skins`).
 
 ## How it works
 
