@@ -7,6 +7,8 @@ extends SceneTree
 const PASSWORD := "fbtest"
 const NPC_NAME := "Transient"
 const NPC_ENTRY := "42383"
+const TRUST_NPC := "Gryan Stoutmantle"
+const TRUST_MISSION := "Fuel for the Hill"
 const QUEST_PORTRAIT := "QuestFramePortrait"
 const RECRUIT_OPTION := "GossipOption2130706433Text"
 const DISMISS_OPTION := "GossipOption2130706435Text"
@@ -28,8 +30,16 @@ func run_test() -> void:
 	var account := OS.get_environment("PORTRAIT_ACCOUNT")
 	character = OS.get_environment("PORTRAIT_CHARACTER")
 	var admin := OS.get_environment("PORTRAIT_ADMIN")
-	if server == "" or account == "" or character == "" or admin == "" or OS.get_environment("GAME_ENGINE_CLI") == "":
-		fail("GODOT_TEST_SERVER, PORTRAIT_ACCOUNT, PORTRAIT_CHARACTER, PORTRAIT_ADMIN and GAME_ENGINE_CLI are required")
+	if (
+		server == ""
+		or account == ""
+		or character == ""
+		or admin == ""
+		or OS.get_environment("GAME_ENGINE_CLI") == ""
+	):
+		fail(
+			"GODOT_TEST_SERVER, PORTRAIT_ACCOUNT, PORTRAIT_CHARACTER, PORTRAIT_ADMIN and GAME_ENGINE_CLI are required"
+		)
 		return
 	if OS.get_environment("PORTRAIT_SHOTS") != "":
 		shots = OS.get_environment("PORTRAIT_SHOTS")
@@ -46,8 +56,9 @@ func run_test() -> void:
 	if not await enter_world():
 		return
 
-	# The live fixture account has a real WP10 claim and has earned Friendly trust.
-	# If its bot is already recruited, dismiss it so the test can compare the same model
+	if not await earn_recruit_trust():
+		return
+	# If Transient is already recruited, dismiss them so the test can compare the same model
 	# while travelling and after the next recruit.
 	if not await talk_to_bot():
 		return
@@ -118,9 +129,68 @@ func portrait_state(stage: String) -> Dictionary:
 	print("FIXTURE SURVIVAL_NPC_PORTRAIT_STATE stage=%s state=%s" % [stage, summary])
 	return state
 
+func earn_recruit_trust() -> bool:
+	var output := []
+	var admin := OS.get_environment("PORTRAIT_ADMIN")
+	var code := OS.execute(admin, ["grant-item", character, "9061", "6"], output, true)
+	if code != 0:
+		fail("Could not grant Fuel for the Hill test items: %s" % [output])
+		return false
+	if not await teleport([0, -10508.8, 1045.23, 60.52]):
+		return false
+	for _mission_index in range(2):
+		if not client.quest_state().frame_open and not await interact_with_npc(TRUST_NPC):
+			return false
+		if not await complete_trust_mission():
+			return false
+	await close_dialog()
+	return true
+
+func complete_trust_mission() -> bool:
+	if not await wait_until(
+		func():
+			var title := control("QuestFrameUI", "QuestTitleButton1Text") as Label
+			return title != null and title.text.contains(TRUST_MISSION),
+		10000,
+		"Fuel for the Hill in Gryan's greeting",
+	):
+		return false
+	await click_control(control("QuestFrameUI", "QuestTitleButton1Text"))
+	if not await wait_until(
+		func(): return control("QuestFrameUI", "QuestFrameAcceptButton") != null,
+		10000,
+		"mission accept button",
+	):
+		return false
+	await click_control(control("QuestFrameUI", "QuestFrameAcceptButton"))
+	if not await wait_until(
+		func(): return control("QuestFrameUI", "QuestTitleButton1Text") != null,
+		10000,
+		"accepted mission greeting",
+	):
+		return false
+	await click_control(control("QuestFrameUI", "QuestTitleButton1Text"))
+	if not await wait_until(
+		func(): return control("QuestFrameUI", "QuestFrameCompleteButton") != null,
+		10000,
+		"mission complete button",
+	):
+		return false
+	await click_control(control("QuestFrameUI", "QuestFrameCompleteButton"))
+	if not await wait_until(
+		func(): return control("QuestFrameUI", "QuestFrameCompleteQuestButton") != null,
+		10000,
+		"mission reward button",
+	):
+		return false
+	await click_control(control("QuestFrameUI", "QuestFrameCompleteQuestButton"))
+	return await wait_until(
+		func(): return control("QuestFrameUI", "QuestTitleButton1Text") != null,
+		10000,
+		"greeting after mission completion",
+	)
+
 func talk_to_bot() -> bool:
-	var cli := OS.get_environment("GAME_ENGINE_CLI")
-	var socket := "/tmp/game-engine-%d.sock" % OS.get_process_id()
 	for attempt in range(10):
 		var bot := server_bot_position()
 		if bot == Vector3.INF:
@@ -128,29 +198,39 @@ func talk_to_bot() -> bool:
 		# Admin `npc-info` uses Bevy (x, height, -WoW-y); teleport takes WoW coordinates.
 		if not await teleport([0, bot.x + 0.8, -bot.z, bot.y + 0.3], 2):
 			return false
-		await wait_frames(45)
-		var thread := Thread.new()
-		var start_error := thread.start(Callable(self, "run_npc_interaction").bind(cli, socket))
-		if start_error != OK:
-			fail("Could not start Transient interaction: %s" % [start_error])
-			return false
-		while thread.is_alive():
-			await process_frame
-		var result: Array = thread.wait_to_finish()
-		if result[0] == 0:
-			for frame_index in range(300):
-				await process_frame
-				var dialog: Dictionary = client.quest_state()
-				if dialog.frame_open and dialog.npc_name == NPC_NAME:
-					return true
-		print("Transient interact attempt %d failed: %s" % [attempt + 1, result])
+		if await interact_with_npc(NPC_NAME):
+			return true
+		print("Transient interact attempt %d failed" % [attempt + 1])
 		await wait_frames(45)
 	fail("Could not open Transient's dialog after 10 attempts")
 	return false
 
-func run_npc_interaction(cli: String, socket: String) -> Array:
+func interact_with_npc(npc_name: String) -> bool:
+	var cli := OS.get_environment("GAME_ENGINE_CLI")
+	var socket := "/tmp/game-engine-%d.sock" % OS.get_process_id()
+	var thread := Thread.new()
+	var interaction := Callable(self, "run_npc_interaction").bind(cli, socket, npc_name)
+	var start_error := thread.start(interaction)
+	if start_error != OK:
+		fail("Could not start %s interaction: %s" % [npc_name, start_error])
+		return false
+	while thread.is_alive():
+		await process_frame
+	var result: Array = thread.wait_to_finish()
+	if result[0] != 0:
+		print("Interaction with %s failed: %s" % [npc_name, result])
+		return false
+	for frame_index in range(300):
+		await process_frame
+		var dialog: Dictionary = client.quest_state()
+		if dialog.frame_open and dialog.npc_name == npc_name:
+			return true
+	return false
+
+func run_npc_interaction(cli: String, socket: String, npc_name: String) -> Array:
 	var output := []
-	var code := OS.execute(cli, ["--socket", socket, "quest", "interact", "--npc", NPC_NAME], output, true)
+	var args := ["--socket", socket, "quest", "interact", "--npc", npc_name]
+	var code := OS.execute(cli, args, output, true)
 	return [code, output]
 
 func server_bot_position() -> Vector3:
