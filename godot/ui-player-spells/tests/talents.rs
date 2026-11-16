@@ -298,13 +298,10 @@ fn talent_tree3_edges_and_node_hover_use_authored_atlases() {
         (head.resolved_width(), head.resolved_height()),
         (14.0, 12.0)
     );
-    let button = registry
-        .get(
-            registry
-                .get_by_name("TalentNode62121Entry80180Spell235450Button")
-                .unwrap(),
-        )
+    let button_id = registry
+        .get_by_name("TalentNode62121Entry80180Spell235450Button")
         .unwrap();
+    let button = registry.get(button_id).unwrap();
     let Some(WidgetData::Button(button)) = &button.widget_data else {
         panic!("node button")
     };
@@ -312,6 +309,12 @@ fn talent_tree3_edges_and_node_hover_use_authored_atlases() {
         button.highlight_texture.is_some(),
         "Retail state-border hover"
     );
+    // TalentDisplayMixin:AcquireTooltip: the node owns its spell tooltip on its right.
+    let (owner, binding) =
+        ui_toolkit::tooltip::tooltip_owner(&registry, button_id).expect("node tooltip");
+    assert_eq!(owner.id, button_id);
+    assert_eq!(binding.provider.as_deref(), Some("spellbook"));
+    assert_eq!(binding.anchor, ui_toolkit::tooltip::TooltipAnchor::Right);
 }
 
 #[test]

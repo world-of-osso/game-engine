@@ -485,8 +485,10 @@ fn entry_button(
         TalentVisualState::Maxed | TalentVisualState::Purchased => 0.5,
         TalentVisualState::Gated | TalentVisualState::Locked => 0.25,
     };
+    // TalentDisplayMixin:AcquireTooltip owns GameTooltip ANCHOR_RIGHT (Blizzard_TalentDisplay.lua:128-130).
     rsx! { button {
         name: {DynName(format!("TalentNode{}Entry{}Spell{}Button",node.id,entry.id,entry.spell_id))},
+        tooltip_provider:"spellbook", tooltip_anchor:"ANCHOR_RIGHT",
         onclick: {action.as_str()}, enabled,button_atlas_highlight:{atlas.as_str()},button_highlight_alpha:hover_alpha,
         button_atlas_pressed:{atlas.as_str()},
         width: {node_size(node)/count as f32*scale}, height: {node_size(node)*scale}, button_default_skin:false,
@@ -864,8 +866,11 @@ fn choice_option(
         scale,
     ));
     let action = format!("talent:choice:{}:{}", node.id, entry.id);
+    // Retail sets TOPLEFT to the option's TOPRIGHT (Blizzard_TalentButtonSelect.lua:84-90);
+    // the authored anchors have no ANCHOR_NONE point, so the option keeps its right side.
     children.extend(rsx! {button {
         name:{DynName(format!("TalentChoiceNode{}Entry{}Spell{}Button",node.id,entry.id,entry.spell_id))},
+        tooltip_provider:"spellbook", tooltip_anchor:"ANCHOR_RIGHT",
         onclick:{action.as_str()},enabled,button_default_skin:false,button_atlas_highlight:{atlas.as_str()},button_highlight_alpha:0.25,
         width:{64.0*scale},height:{64.0*scale},pos_type:"absolute",pos_x:{x*scale},pos_y:0.0,
     }});

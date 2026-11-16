@@ -15,6 +15,7 @@ use ui_toolkit::{
     frame::WidgetData,
     registry::FrameRegistry,
     screen::{Screen, SharedContext},
+    tooltip::{TooltipAnchor, tooltip_owner},
 };
 
 const MEDIC_TREE: u32 = 900_001;
@@ -53,6 +54,18 @@ fn build(view: &TalentView) -> FrameRegistry {
     registry
 }
 
+/// The button hovers as its own `spellbook` tooltip owner on its right
+/// (`Blizzard_TalentDisplay.lua:128-130`).
+fn assert_spellbook_tooltip(registry: &FrameRegistry, button: &str) {
+    let id = registry
+        .get_by_name(button)
+        .unwrap_or_else(|| panic!("{button}"));
+    let (owner, binding) = tooltip_owner(registry, id).expect(button);
+    assert_eq!(owner.id, id, "{button}");
+    assert_eq!(binding.provider.as_deref(), Some("spellbook"), "{button}");
+    assert_eq!(binding.anchor, TooltipAnchor::Right, "{button}");
+}
+
 fn text(registry: &FrameRegistry, name: &str) -> String {
     let id = registry
         .get_by_name(name)
@@ -83,6 +96,12 @@ fn a_survivor_sees_its_background_tree_with_named_perks_and_no_specialization_ta
             assert_ne!(view.icons[&entry.id], 0);
         }
     }
+    let first = &view.graph.class.nodes[0];
+    let button = format!(
+        "TalentNode{}Entry{}Spell0Button",
+        first.id, first.entries[0].id
+    );
+    assert_spellbook_tooltip(&registry, &button);
     assert!(view.missing_icons.is_empty(), "{:?}", view.missing_icons);
     assert!(
         registry.get_by_name("PlayerSpellsTab1").is_none(),
@@ -158,7 +177,7 @@ fn a_choice_node_opens_its_flyout_and_buys_one_perk() {
     assert!(registry.get_by_name("TalentChoiceFlyout").is_some());
     for entry in &choice.entries {
         let button = format!("TalentChoiceNode{}Entry{}Spell0Button", i, entry.id);
-        assert!(registry.get_by_name(&button).is_some(), "{button}");
+        assert_spellbook_tooltip(&registry, &button);
     }
     let mut editor = view.editor.clone();
     let pick = choice.entries[1].id;
