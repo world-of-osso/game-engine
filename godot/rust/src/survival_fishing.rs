@@ -68,6 +68,26 @@ impl crate::GameClient {
         for error in errors {
             self.add_world_error(&error)?;
         }
+        self.show_caught_fish();
         Ok(())
+    }
+
+    /// A landed fish prints Retail's `LOOT_ITEM_SELF` line like a looted item: it went
+    /// straight to the bags without a loot window.
+    fn show_caught_fish(&mut self) {
+        for item_id in self.account.survival_fields.take_caught() {
+            let entry = game_engine_ui_model::item_catalog::item_catalog()
+                .and_then(|catalog| catalog.get(item_id));
+            let content = shared::protocol::LootContent::Item {
+                item_id,
+                name: crate::professions::survival_item_name(item_id),
+                quality: entry.map_or(1, |entry| entry.quality),
+                count: 1,
+            };
+            game_engine_ui_model::chat_frame::add_system_line(
+                &mut self.chat.model.log,
+                &game_engine_ui_model::loot_data::loot_chat_text(&content),
+            );
+        }
     }
 }

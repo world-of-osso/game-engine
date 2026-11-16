@@ -121,6 +121,8 @@ pub struct SurvivalFieldsState {
     /// Ended casts the cast bar has not shown yet: `(cast ID, interrupted)`.
     ended: Vec<(u32, bool)>,
     errors: Vec<FieldError>,
+    /// Fish landed since the host last printed them (`LOOT_ITEM_SELF`).
+    caught: Vec<u32>,
     fishing: Option<Fishing>,
     tension: Option<SurvivalReelTension>,
     moved: Option<(Moved, f32)>,
@@ -240,6 +242,9 @@ impl SurvivalFieldsState {
                 if let Some(text) = end.message() {
                     self.errors.push(FieldError::Text(text));
                 }
+                if let SurvivalFishingEnd::Caught { item } = end {
+                    self.caught.push(item);
+                }
             }
             SurvivalFishingState::Refused(refusal) => {
                 self.errors.push(FieldError::Text(refusal.message()));
@@ -315,6 +320,11 @@ impl SurvivalFieldsState {
                 FieldError::Text(text) => text.to_string(),
             })
             .collect()
+    }
+
+    /// The fish landed since the last call, for the chat's `You receive loot:` lines.
+    pub fn take_caught(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.caught)
     }
 
     /// The tension bar while a fish is on the line.

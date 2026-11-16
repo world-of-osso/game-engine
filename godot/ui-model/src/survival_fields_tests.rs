@@ -269,3 +269,19 @@ fn fishing_channels_then_reels_on_the_tension_bar() {
         ["Requires Fishing Bait", "No fish are hooked."]
     );
 }
+
+#[test]
+fn a_landed_fish_is_kept_for_its_loot_line_and_other_ends_are_not() {
+    let mut state = SurvivalFieldsState::default();
+    for end in [
+        SurvivalFishingEnd::Caught { item: 6291 },
+        SurvivalFishingEnd::Lost,
+        SurvivalFishingEnd::Caught { item: 6303 },
+    ] {
+        state.receive_fishing(SurvivalFishing {
+            state: SurvivalFishingState::Ended(end),
+        });
+    }
+    assert_eq!(state.take_caught(), [6291, 6303]);
+    assert!(state.take_caught().is_empty(), "printed once");
+}
