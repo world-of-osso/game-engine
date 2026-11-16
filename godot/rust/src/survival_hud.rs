@@ -166,6 +166,14 @@ impl crate::GameClient {
         })
     }
 
+    /// What shelters the survivor, for the warmth ring's tooltip.
+    pub(crate) fn receive_survival_shelter(&mut self, shelter: shared::protocol::SurvivalShelter) {
+        if self.survival_hud.hud.shelter.as_ref() != Some(&shelter) {
+            self.survival_hud.hud.shelter = Some(shelter);
+            self.survival_hud.dirty = true;
+        }
+    }
+
     pub(crate) fn receive_survival_party_needs(&mut self, needs: SurvivalPartyNeeds) {
         self.survival_hud.party = SurvivalPartyRings::from_needs(&needs);
     }

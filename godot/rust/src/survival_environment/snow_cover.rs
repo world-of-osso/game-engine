@@ -17,6 +17,9 @@ const STEPS: f32 = 32.0;
 /// (chosen here, TUNABLE).
 const SETTLE_MINUTES: f32 = 30.0;
 const MELT_MINUTES: f32 = 120.0;
+/// A blizzard (severe weather event) covers bare ground in this many game minutes (chosen
+/// here, TUNABLE: heavy snow).
+const BLIZZARD_SETTLE_MINUTES: f32 = 5.0;
 
 /// Whether snow lies under `clock`: it is snowing, or it is winter at or below freezing.
 pub(crate) fn lies(clock: &SurvivalClock) -> bool {
@@ -30,6 +33,8 @@ pub(crate) struct SnowCover {
     cover: Option<f32>,
     /// The step last written to the shaders.
     written: f32,
+    /// A blizzard drives the snow: it settles in `BLIZZARD_SETTLE_MINUTES`.
+    blizzard: bool,
 }
 
 impl SnowCover {
@@ -41,18 +46,28 @@ impl SnowCover {
         }
     }
 
+    /// A blizzard rages (or no longer does).
+    pub fn drive(&mut self, blizzard: bool) {
+        self.blizzard = blizzard;
+    }
+
     /// `delta` real seconds under `clock`: the cover settles or melts at the world's clock
-    /// speed; a held clock shows its weather's ground at once.
+    /// speed, settling fast in a blizzard; a held clock shows its weather's ground at once.
     pub fn advance(&mut self, delta: f32, clock: &SurvivalClock) {
         let Some(cover) = self.cover.as_mut() else {
             return;
         };
         let target = if lies(clock) { 1.0 } else { 0.0 };
         let minutes = delta * clock.minutes_per_second;
+        let settle_minutes = if self.blizzard {
+            BLIZZARD_SETTLE_MINUTES
+        } else {
+            SETTLE_MINUTES
+        };
         *cover = if clock.minutes_per_second <= 0.0 {
             target
         } else if target > *cover {
-            (*cover + minutes / SETTLE_MINUTES).min(target)
+            (*cover + minutes / settle_minutes).min(target)
         } else {
             (*cover - minutes / MELT_MINUTES).max(target)
         };
@@ -101,6 +116,20 @@ mod tests {
             daylight_per_minute: 0.0,
             air_temperature: air,
         }
+    }
+
+    #[test]
+    fn a_blizzard_covers_bare_ground_in_five_game_minutes() {
+        // 0.2 game minutes a real second: five game minutes are 25 real seconds.
+        let snowing = clock(SurvivalWeather::Snow, SurvivalSeason::Winter, -8.0, 0.2);
+        let clear = clock(SurvivalWeather::Clear, SurvivalSeason::Winter, 4.0, 0.2);
+        let mut snow = SnowCover::default();
+        snow.receive(&clear);
+        snow.drive(true);
+        snow.advance(12.5, &snowing);
+        assert_eq!(snow.change(), Some(0.5));
+        snow.advance(12.5, &snowing);
+        assert_eq!(snow.change(), Some(1.0));
     }
 
     #[test]

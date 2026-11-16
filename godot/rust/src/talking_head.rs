@@ -2,7 +2,8 @@
 //! animation, and the survival horde warnings that use it (game-server
 //! docs/specs/survival-mode.md sections 9 and 19): a horde's radio report plays as a talking
 //! head; the moans of a horde within earshot are a boss emote, a chat line and the zombie
-//! moan; a horde's end is a system line and closes its report.
+//! moan; a horde's end is a system line and closes its report. The radio's world event
+//! forecasts and reports (section 10 "World events") play the same way.
 
 use std::collections::HashMap;
 
@@ -10,6 +11,8 @@ use game_engine_core::survival_sounds::HORDE_MOAN;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::chat_frame::add_system_line;
 use game_engine_ui_model::survival_horde::{HORDE_ENDED_TEXT, nearby_emote, radio_line};
+use game_engine_ui_model::survival_world_events::forecast_line;
+use game_engine_ui_model::talking_head::TalkingHeadLine;
 use game_engine_ui_model::talking_head::{
     CLOSE_ACTION, FRAME_CLICK_ACTION, MODEL_FRAME, TalkingHead, TalkingHeadView,
 };
@@ -19,7 +22,9 @@ use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{Camera3D, Control, DirectionalLight3D, Node3D, SubViewport, TextureRect};
 use godot::prelude::*;
 use shared::components::EquipmentAppearance;
-use shared::protocol::{ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning};
+use shared::protocol::{
+    ChatMessage, ChatType, HordeEnded, HordeNearby, HordeWarning, WorldEventForecast,
+};
 
 use crate::GameClient;
 use crate::animation::WowAnimationPlayer;
@@ -268,6 +273,18 @@ impl GameClient {
     pub(crate) fn receive_horde_warning(&mut self, warning: &HordeWarning) {
         self.talking_head.head.play(radio_line(warning));
         self.talking_head.horde = Some(warning.horde_id);
+    }
+
+    /// A world event's radio forecast plays in the TalkingHead frame.
+    pub(crate) fn receive_world_event_forecast(&mut self, forecast: &WorldEventForecast) {
+        self.play_radio(forecast_line(forecast));
+    }
+
+    /// A radio report other than a horde's plays in the TalkingHead frame in place of any
+    /// horde report.
+    pub(crate) fn play_radio(&mut self, line: TalkingHeadLine) {
+        self.talking_head.head.play(line);
+        self.talking_head.horde = None;
     }
 
     /// The moans of a horde within earshot: a boss emote and its chat line, and the moan.

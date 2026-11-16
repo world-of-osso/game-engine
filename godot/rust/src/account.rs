@@ -255,6 +255,14 @@ pub enum AccountEvent {
     SurvivalLights(shared::protocol::SurvivalLightStatus),
     /// Footprints in snow around the survivor.
     SurvivalFootprints(shared::protocol::SurvivalFootprints),
+    /// The radio forecast of a world event.
+    WorldEventForecast(shared::protocol::WorldEventForecast),
+    /// The world events under way changed.
+    WorldEventState(shared::protocol::WorldEventState),
+    /// What shelters the survivor and the severe weather that reaches it.
+    SurvivalShelter(shared::protocol::SurvivalShelter),
+    /// Lightning struck nearby.
+    SurvivalLightningStrike(shared::protocol::SurvivalLightningStrike),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -2300,6 +2308,22 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalFootprints>() {
             output.push(AccountEvent::SurvivalFootprints(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::WorldEventForecast>() {
+            output.push(AccountEvent::WorldEventForecast(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::WorldEventState>() {
+            output.push(AccountEvent::WorldEventState(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalShelter>() {
+            output.push(AccountEvent::SurvivalShelter(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalLightningStrike>() {
+            output.push(AccountEvent::SurvivalLightningStrike(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::LogXpGain>() {

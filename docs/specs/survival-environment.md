@@ -34,6 +34,16 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 - [x] A replicated `SurvivalLight` lights its unit: torch, lantern and campfire as an omni light, the flashlight as a forward spot of its cone, at hand height, range = the light's radius, in the M2 point-light convention the world shaders decode; the node changes only when the replicated light changes.
 - [x] `/light torch|flashlight|lantern|off` sends `SurvivalLightRequest`; outside a survival world it is an unknown command. A refused request shows its reason in the error frame.
 
+### World events
+Rules and numbers: game-server `docs/specs/survival-mode.md` section 10 "World events" (WP7b). Protocol: shared-protocol `src/protocol/survival_wp7b_messages.rs` (`WorldEventForecast`, `WorldEventState`, `SurvivalWorldEvent`, `SurvivalEventNotice`, `SurvivalShelter`, `SurvivalLightningStrike`, `WORLD_EVENT_*` ids). The server writes every line an event shows, so a new kind needs no client change; only kinds with their own visuals are named by id.
+- [x] A radio forecast plays in the TalkingHead frame, spoken by its speaker on the Neutral parchment like a horde report and up as long (3 s + 1 s per 3.5 words, 8-20 s); it replaces a playing horde report.
+- [x] When the events under way change, each new event's arrival shows once: a `RaidWarningFrame` line in `RAID_WARNING` colour with Retail's `SOUNDKIT.RAID_WARNING` (kit 8959, `raidwarning.ogg` 567397 from local CASC) and a chat line, or a radio report in the TalkingHead frame; each ended event's end line is a system line. An hourly repeat of the same events shows nothing; news that comes while the world loads waits for it. The weather kinds' warnings fit one raid warning line.
+- [x] A blizzard (`WORLD_EVENT_BLIZZARD`): the Storm LightParams at 0.75, a whiteout that fogs the scene from the camera at density 120 (half fogged at about 12 yd) and turns the fog and the sky dome a cold grey-white (0.78, 0.81, 0.85) under the scene light, and 9000 flakes driven at 5 yd/s on a (6, 3.5) yd/s wind in a 16 yd box. Inside a WMO interior the camera sees no whiteout and no flakes. Snow covers bare ground in 5 game minutes, and footprints already on the ground fill within the state's `footprint_minutes` (10).
+- [x] A blood moon (`WORLD_EVENT_BLOOD_MOON`): the sky dome and the fog turn 60% of the way to a deep red (0.42, 0.06, 0.05) and the ambient light reddens (×1, 0.55, 0.5), outdoors and in.
+- [x] Thunderstorms and heat waves look like their weather (storm, clear); other kinds change nothing of the sky. The events' look is part of the sampled sky input, so the world light relights only when it changes.
+- [x] Lightning that strikes within 300 yd flashes the sky at once; a strike on the survivor is a raid warning (`You are struck by lightning!`).
+- [x] The needs HUD's warmth tooltip shows the shelter status ([needs HUD spec](survival-needs-hud.md)).
+
 ### Rebuild guard
 - [x] Darkness and weather go through the change-driven world light (`environment`, `sky_cubemap`, `shader_broadcast` counters); the precipitation's materials are built when the precipitation changes and its tint written when the light scale changes (`shader_material`, `material_rebind`); each frame only moves the emitter. Footprint instances count `mesh_build` when rewritten.
 
@@ -52,6 +62,7 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 - `godot/rust/src/survival_environment/footprints.rs`, `godot/shaders/footprint.gdshader` — footprints in snow.
 - `godot/rust/src/survival_environment/snow_cover.rs`, `godot/shaders/survival_snow.gdshaderinc` (in `terrain`, `wmo`, `m2`, `ground_detail.gdshader`), `godot/project.godot` `survival_snow_cover` — snow cover.
 - `godot/rust/src/survival_environment/unit_lights.rs` — unit light nodes.
+- `godot/rust/src/survival_environment/world_events.rs`, `godot/ui-model/src/survival_world_events.rs` — world event news (arrival, end, strike) and shelter wording; `godot/rust/src/talking_head.rs` the forecast and radio reports; `godot/core/src/ui_sound_kits.rs` `RAID_WARNING`.
 - `godot/shaders/precipitation_process.gdshader`, `godot/shaders/precipitation_draw.gdshader` — drop placement and drawing.
 - `godot/rust/src/lighting/assets.rs` — `sample_weather`, Storm LightParams blend, `WaterLight::scale`.
 - `godot/rust/src/lighting/mod.rs` — `WorldLighting::sync` survival input.
@@ -68,6 +79,7 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 - `godot/rust/src/survival_environment/snow_cover.rs` (tests) — settling and melting at the clock speed, winter frost, held clock, steps written once, bare ground on leaving, every covered shader guarded at the project default 0.
 - `godot/network/src/replica/coverage_tests.rs` (`full_wire_fingerprint_matches_stock_client_including_layout_hashes`) — the `SurvivalLight` codec.
 - `godot/rust/src/lighting/assets_tests.rs` (`storm_weather_mixes_elwynns_storm_light_params_over_its_clear_ones`) — storm 0 equals the standard sample, the Storm mix and its bounds.
+- `godot/core/tests/survival_sky.rs` (`a_whiteout_thickens_the_fog_and_whitens_fog_and_sky_outdoors_only`, `a_blood_moon_reddens_the_night_sky_fog_and_ambient_light`), `godot/rust/src/survival_environment/mod.rs` (event looks, events relook the sky, strike flash), `snow_cover.rs` (blizzard settling), `footprints.rs` (blizzard fill), `godot/ui-model/tests/survival_world_events.rs` (forecast, arrivals once and ends, warning widths, shelter line, warmth tooltip), `godot/core/tests/raid_warning_sound.rs` (kit 8959).
 
 ## Current proof
 

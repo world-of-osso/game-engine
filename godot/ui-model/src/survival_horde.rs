@@ -42,16 +42,19 @@ pub fn radio_line(warning: &HordeWarning) -> TalkingHeadLine {
              along {route}, and reaches {to} on day {arrive}. Stay clear of its path."
         )
     };
-    let words = text.split_whitespace().count() as f32;
-    let duration =
-        (READ_BASE_SECS + words / READ_WORDS_PER_SEC).clamp(READ_MIN_SECS, READ_MAX_SECS);
     TalkingHeadLine {
         name: warning.speaker_name.clone(),
+        duration: radio_read_secs(&text),
         text,
         display_id: warning.speaker_display_id,
-        duration,
         texture_kit: RADIO_TEXTURE_KIT,
     }
+}
+
+/// How long a radio report of `text` stays up: 3 s plus 1 s per 3.5 words, 8 to 20 s.
+pub fn radio_read_secs(text: &str) -> f32 {
+    let words = text.split_whitespace().count() as f32;
+    (READ_BASE_SECS + words / READ_WORDS_PER_SEC).clamp(READ_MIN_SECS, READ_MAX_SECS)
 }
 
 /// A survival world's clock (game minutes since 00:00 of its day 1) as `day N at HH:MM`.

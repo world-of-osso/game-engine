@@ -6,7 +6,8 @@
 //! scene light, fog and sky dome scale toward [`NIGHT_LIGHT_SCALE`] as daylight goes. Its
 //! weather draws the Light's Storm LightParams (Light.db2 `LightParamsID[2]`, wowdev
 //! Light: "storm weather") over the Clear ones, thickens the fog and brings rain or snow.
-//! The extension maps the protocol's weather to a [`WeatherLook`].
+//! A blizzard (a severe weather event, spec section 10 "Severe weather events") whites the
+//! fog out outdoors. The extension maps the protocol's weather to a [`WeatherLook`].
 
 use crate::retail_fog::FogResult;
 use crate::retail_light_data::RetailLightData;
@@ -23,6 +24,17 @@ pub const LIGHTNING_LIGHT_SCALE: f32 = 2.5;
 /// Fog weather's density, LightData FogDensity units (×0.0005 per yard): half the scene
 /// is fogged at about 35 yd (chosen here; zombies see half as far, spec section 10).
 const WEATHER_FOG_DENSITY: f32 = 40.0;
+/// A blizzard's whiteout density: half the scene is fogged at about 12 yd (chosen here;
+/// zombies see 30% as far, spec section 10 "Severe weather events").
+const WHITEOUT_FOG_DENSITY: f32 = 120.0;
+/// The whiteout's fog colour in daylight, a cold grey-white (chosen here, TUNABLE).
+pub const WHITEOUT_FOG_COLOR: [f32; 3] = [0.78, 0.81, 0.85];
+/// A blood moon's sky and fog glow, a deep red the night does not darken, and its share of
+/// them (chosen here, TUNABLE).
+pub const BLOOD_MOON_GLOW: [f32; 3] = [0.42, 0.06, 0.05];
+const BLOOD_MOON_GLOW_SHARE: f32 = 0.6;
+/// Factor on the scene's ambient light under a blood moon: reddened (chosen here).
+pub const BLOOD_MOON_AMBIENT: [f32; 3] = [1.0, 0.55, 0.5];
 
 /// Falling rain or snow.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +46,10 @@ pub enum Precipitation {
     Snow {
         flakes: u32,
     },
+    /// Snow driven by a blizzard's wind.
+    Blizzard {
+        flakes: u32,
+    },
 }
 
 /// How a weather looks: the Storm LightParams weight, extra fog, precipitation and
@@ -42,6 +58,10 @@ pub enum Precipitation {
 pub struct WeatherLook {
     pub storm: f32,
     pub fog: f32,
+    /// A blizzard's whiteout: 0 none, 1 full.
+    pub whiteout: f32,
+    /// A blood moon (a world event) reddens the night: 0 none, 1 full.
+    pub blood_moon: f32,
     pub precipitation: Option<Precipitation>,
     pub lightning: bool,
 }
@@ -55,9 +75,21 @@ pub struct SurvivalSky {
     pub storm: f32,
     /// Extra fog: 0 none, 1 the fog weather.
     pub fog: f32,
+    /// A blizzard's whiteout outdoors: 0 none, 1 full.
+    pub whiteout: f32,
+    /// A blood moon's red night: 0 none, 1 full.
+    pub blood_moon: f32,
 }
 
 impl SurvivalSky {
+    /// The sky seen from inside a building: no whiteout.
+    pub fn indoors(self) -> Self {
+        Self {
+            whiteout: 0.0,
+            ..self
+        }
+    }
+
     /// Scales the scene light, fog and sky colours and thickens the fog.
     pub fn apply(&self, light: &mut RetailLightData, fog: &mut FogResult, sky: &mut [[f32; 3]]) {
         let scale = |color: &mut [f32; 3]| *color = color.map(|channel| channel * self.light_scale);
@@ -82,6 +114,73 @@ impl SurvivalSky {
             fog.fog_density = mix(fog.fog_density, WEATHER_FOG_DENSITY.max(fog.fog_density));
             fog.legacy_fog_scalar = mix(fog.legacy_fog_scalar, 1.0);
         }
+        if self.whiteout > 0.0 {
+            self.white_out(light, fog, sky);
+        }
+        if self.blood_moon > 0.0 {
+            self.redden(light, fog, sky);
+        }
+    }
+
+    /// Turns the sky and the fog toward the blood moon's glow and reddens the ambient
+    /// light.
+    fn redden(&self, light: &mut RetailLightData, fog: &mut FogResult, sky: &mut [[f32; 3]]) {
+        let share = BLOOD_MOON_GLOW_SHARE * self.blood_moon.clamp(0.0, 1.0);
+        let glow = |color: &mut [f32; 3]| {
+            for (channel, target) in color.iter_mut().zip(BLOOD_MOON_GLOW) {
+                *channel += (target - *channel) * share;
+            }
+        };
+        for color in [
+            &mut light.fog_color,
+            &mut fog.fog_color,
+            &mut fog.end_fog_color,
+            &mut fog.sun_fog_color,
+            &mut fog.fog_height_color,
+            &mut fog.height_end_fog_color,
+        ] {
+            glow(color);
+        }
+        sky.iter_mut().for_each(glow);
+        let tint = |color: &mut [f32; 3]| {
+            for (channel, factor) in color.iter_mut().zip(BLOOD_MOON_AMBIENT) {
+                *channel *= 1.0 + (factor - 1.0) * self.blood_moon;
+            }
+        };
+        for color in [
+            &mut light.ambient,
+            &mut light.horizon_ambient,
+            &mut light.ground_ambient,
+        ] {
+            tint(color);
+        }
+    }
+
+    /// Thickens the fog to the whiteout's and turns the fog and the sky its colour, under
+    /// the scene light.
+    fn white_out(&self, light: &mut RetailLightData, fog: &mut FogResult, sky: &mut [[f32; 3]]) {
+        let amount = self.whiteout.clamp(0.0, 1.0);
+        let mix = |from: f32, to: f32| from + (to - from) * amount;
+        fog.fog_scaler = mix(fog.fog_scaler, 0.0);
+        fog.fog_density = mix(fog.fog_density, WHITEOUT_FOG_DENSITY.max(fog.fog_density));
+        fog.legacy_fog_scalar = mix(fog.legacy_fog_scalar, 1.0);
+        let white = WHITEOUT_FOG_COLOR.map(|channel| channel * self.light_scale);
+        let whiten = |color: &mut [f32; 3]| {
+            for (channel, target) in color.iter_mut().zip(white) {
+                *channel = mix(*channel, target);
+            }
+        };
+        for color in [
+            &mut light.fog_color,
+            &mut fog.fog_color,
+            &mut fog.end_fog_color,
+            &mut fog.sun_fog_color,
+            &mut fog.fog_height_color,
+            &mut fog.height_end_fog_color,
+        ] {
+            whiten(color);
+        }
+        sky.iter_mut().for_each(whiten);
     }
 }
 
@@ -127,6 +226,8 @@ impl SurvivalSkyClock {
             light_scale,
             storm: self.weather.storm,
             fog: self.weather.fog,
+            whiteout: self.weather.whiteout,
+            blood_moon: self.weather.blood_moon,
         }
     }
 }

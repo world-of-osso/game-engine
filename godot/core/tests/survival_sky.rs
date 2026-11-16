@@ -1,7 +1,8 @@
 use game_engine_core::retail_fog::FogResult;
 use game_engine_core::retail_light_data::RetailLightData;
 use game_engine_core::survival_sky::{
-    LIGHTNING_LIGHT_SCALE, NIGHT_LIGHT_SCALE, SurvivalSky, SurvivalSkyClock, WeatherLook,
+    BLOOD_MOON_AMBIENT, BLOOD_MOON_GLOW, LIGHTNING_LIGHT_SCALE, NIGHT_LIGHT_SCALE, SurvivalSky,
+    SurvivalSkyClock, WHITEOUT_FOG_COLOR, WeatherLook,
 };
 use game_engine_core::world_time::{half_minutes, light_half_minutes, light_half_minutes_by};
 
@@ -111,6 +112,8 @@ fn the_survival_sky_scales_light_fog_and_dome_and_thickens_fog() {
         light_scale: 0.5,
         storm: 1.0,
         fog: 1.0,
+        whiteout: 0.0,
+        blood_moon: 0.0,
     }
     .apply(&mut scene, &mut fog, &mut dome);
     assert_eq!(scene.ambient, [0.2, 0.2, 0.25]);
@@ -136,9 +139,106 @@ fn the_survival_sky_scales_light_fog_and_dome_and_thickens_fog() {
         light_scale: 1.0,
         storm: 0.0,
         fog: 0.0,
+        whiteout: 0.0,
+        blood_moon: 0.0,
     }
     .apply(&mut scene, &mut fog, &mut dome);
     assert_eq!(scene, light());
     assert_eq!(fog, authored);
     assert_eq!(dome, [[0.2, 0.3, 0.8]]);
+}
+
+/// A blizzard's whiteout (spec section 10 "Severe weather events") fogs the scene to
+/// density 120 from the camera and turns the fog and the sky dome its cold white under the
+/// scene light; from inside a building there is none.
+#[test]
+fn a_whiteout_thickens_the_fog_and_whitens_fog_and_sky_outdoors_only() {
+    let mut scene = light();
+    let mut fog = FogResult {
+        fog_scaler: 0.2,
+        fog_density: 2.0,
+        fog_color: [0.5, 0.5, 0.6],
+        end_fog_color: [0.4, 0.4, 0.5],
+        legacy_fog_scalar: 0.0,
+        ..FogResult::default()
+    };
+    let mut dome = [[0.2, 0.3, 0.8], [1.0, 1.0, 1.0]];
+    let blizzard = SurvivalSky {
+        light_scale: 0.5,
+        storm: 0.7,
+        fog: 0.2,
+        whiteout: 1.0,
+        blood_moon: 0.0,
+    };
+    blizzard.apply(&mut scene, &mut fog, &mut dome);
+    assert_eq!(
+        (fog.fog_scaler, fog.fog_density, fog.legacy_fog_scalar),
+        (0.0, 120.0, 1.0)
+    );
+    let white = WHITEOUT_FOG_COLOR.map(|channel| channel * 0.5);
+    assert_eq!(fog.fog_color, white);
+    assert_eq!(fog.end_fog_color, white);
+    assert_eq!(scene.fog_color, white);
+    assert_eq!(dome, [white, white]);
+    // The scene light itself is only scaled.
+    assert_eq!(scene.ambient, [0.2, 0.2, 0.25]);
+
+    // Indoors the same sky is the snow's, without the whiteout.
+    let indoors = blizzard.indoors();
+    assert_eq!(indoors.whiteout, 0.0);
+    assert_eq!((indoors.storm, indoors.fog), (0.7, 0.2));
+    let mut fog = FogResult {
+        fog_density: 2.0,
+        ..FogResult::default()
+    };
+    let mut scene = light();
+    indoors.apply(&mut scene, &mut fog, &mut [[0.2, 0.3, 0.8]]);
+    assert!(fog.fog_density < 120.0, "{}", fog.fog_density);
+
+    // The clock's weather look carries the whiteout to the sky it samples.
+    let clock = SurvivalSkyClock {
+        weather: WeatherLook {
+            whiteout: 1.0,
+            ..WeatherLook::default()
+        },
+        ..clock(1440.0, 1.0, 0.0)
+    };
+    assert_eq!(clock.sky(1440.0, false).whiteout, 1.0);
+}
+
+/// A blood moon (spec section 10 "World events") turns the sky and the fog 60% of the way
+/// to its deep red glow and reddens the ambient light, outdoors and in.
+#[test]
+fn a_blood_moon_reddens_the_night_sky_fog_and_ambient_light() {
+    let mut scene = light();
+    let mut fog = FogResult {
+        fog_color: [0.1, 0.1, 0.2],
+        end_fog_color: [0.1, 0.1, 0.2],
+        ..FogResult::default()
+    };
+    let mut dome = [[0.0, 0.0, 0.1]];
+    let night = SurvivalSky {
+        light_scale: 1.0,
+        storm: 0.0,
+        fog: 0.0,
+        whiteout: 0.0,
+        blood_moon: 1.0,
+    };
+    night.apply(&mut scene, &mut fog, &mut dome);
+    let near = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-5);
+    let glowed = |from: [f32; 3]| -> [f32; 3] {
+        std::array::from_fn(|index| from[index] + (BLOOD_MOON_GLOW[index] - from[index]) * 0.6)
+    };
+    assert!(
+        near(fog.fog_color, glowed([0.1, 0.1, 0.2])),
+        "{:?}",
+        fog.fog_color
+    );
+    assert!(near(dome[0], glowed([0.0, 0.0, 0.1])), "{:?}", dome[0]);
+    let reddened: [f32; 3] =
+        std::array::from_fn(|index| light().ambient[index] * BLOOD_MOON_AMBIENT[index]);
+    assert!(near(scene.ambient, reddened), "{:?}", scene.ambient);
+    assert_eq!(scene.direct, light().direct);
+    // Indoors the blood moon still shows: only the whiteout stays out.
+    assert_eq!(night.indoors().blood_moon, 1.0);
 }

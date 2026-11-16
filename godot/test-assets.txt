@@ -5284,6 +5284,8 @@ sounds/565186.ogg
 sounds/ui/567394.ogg
 # ReadyCheck OnShow kit8960, authenticated local70448 Ogg (SoundKitEntry9401).
 sounds/ui/567478.ogg
+# RaidWarning kit8959, local-CASC sound/interface/raidwarning.ogg (SoundKitEntry9400).
+sounds/ui/567397.ogg
 sounds/ui/6838456.ogg
 # Accepted freeze-lock218229:70391 metadata, authenticated installed70448 variants.
 sounds/ui/4908453.ogg

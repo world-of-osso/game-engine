@@ -106,6 +106,7 @@ mod stack_split_fidelity;
 mod static_popup_shadow;
 mod status_text_bars;
 mod survival_horde;
+mod survival_world_events;
 mod talent_icons;
 mod talking_head;
 mod target_cast_bar;

@@ -139,6 +139,22 @@ impl Footprints {
         self.layers.values().map(|layer| layer.prints.len()).sum()
     }
 
+    /// A blizzard fills every print within `minutes` game minutes from `now` at
+    /// `minutes_per_second` (the server's prints last that long while it rages); a held
+    /// clock keeps them.
+    pub fn fill_within(&mut self, minutes: f32, minutes_per_second: f32, now: Instant) {
+        if minutes_per_second <= 0.0 {
+            return;
+        }
+        let filled = now + Duration::from_secs_f32(minutes / minutes_per_second);
+        for print in self.layers.values_mut().flat_map(|layer| &mut layer.prints) {
+            print.expires = Some(print.expires.map_or(filled, |at| at.min(filled)));
+        }
+        if self.count() > 0 {
+            self.next_expiry = Some(self.next_expiry.map_or(filled, |next| next.min(filled)));
+        }
+    }
+
     /// Faded footprints leave, then changed layers are rewritten on the ground `floor`
     /// finds under a point.
     pub fn sync(
@@ -310,6 +326,49 @@ mod tests {
             now,
         );
         assert_eq!(held.next_expiry, None);
+    }
+
+    #[test]
+    fn a_blizzard_fills_every_print_within_its_minutes() {
+        let now = Instant::now();
+        let mut prints = Footprints::default();
+        prints.receive(
+            SurvivalFootprints {
+                world_id: 1,
+                lifetime_minutes: 60.0,
+                footprints: vec![footprint(-9465.0, 0.0), footprint(-9460.0, 58.0)],
+            },
+            0.2,
+            now,
+        );
+        // Ten game minutes are 50 real seconds; the print with two minutes left keeps them.
+        prints.fill_within(10.0, 0.2, now);
+        let expiries: Vec<_> = prints.layers[&1]
+            .prints
+            .iter()
+            .map(|print| print.expires)
+            .collect();
+        assert_eq!(
+            expiries,
+            vec![
+                Some(now + Duration::from_secs(50)),
+                Some(now + Duration::from_secs(10))
+            ]
+        );
+        assert_eq!(prints.next_expiry, Some(now + Duration::from_secs(10)));
+        // A held clock keeps them.
+        let mut held = Footprints::default();
+        held.receive(
+            SurvivalFootprints {
+                world_id: 1,
+                lifetime_minutes: 60.0,
+                footprints: vec![footprint(-9465.0, 0.0)],
+            },
+            0.0,
+            now,
+        );
+        held.fill_within(10.0, 0.0, now);
+        assert_eq!(held.layers[&1].prints[0].expires, None);
     }
 
     #[test]

@@ -9,13 +9,18 @@ pub(crate) mod footprints;
 pub(crate) mod precipitation;
 pub(crate) mod snow_cover;
 pub(crate) mod unit_lights;
+pub(crate) mod world_events;
 
 use std::time::Instant;
 
 use game_engine_core::survival_sky::{Precipitation, SurvivalSkyClock, WeatherLook};
 use game_engine_core::world_time::light_half_minutes_by;
+use game_engine_ui_model::survival_world_events::EventShow;
 use godot::prelude::*;
-use shared::protocol::{SurvivalClock, SurvivalLightKind, SurvivalLightStatus, SurvivalWeather};
+use shared::protocol::{
+    SurvivalClock, SurvivalLightKind, SurvivalLightStatus, SurvivalWeather, SurvivalWorldEvent,
+    WORLD_EVENT_BLIZZARD, WORLD_EVENT_BLOOD_MOON,
+};
 
 /// How each weather looks (chosen here, TUNABLE): the Storm LightParams weight, extra fog,
 /// precipitation and lightning (spec section 10: fog, rain, a storm is rain with lightning,
@@ -24,6 +29,8 @@ pub(crate) fn weather_look(weather: SurvivalWeather) -> WeatherLook {
     let look = |storm, fog, precipitation, lightning| WeatherLook {
         storm,
         fog,
+        whiteout: 0.0,
+        blood_moon: 0.0,
         precipitation,
         lightning,
     };
@@ -37,14 +44,35 @@ pub(crate) fn weather_look(weather: SurvivalWeather) -> WeatherLook {
     }
 }
 
-/// The sky clock of a `SurvivalClock` message.
-pub(crate) fn sky_clock(clock: &SurvivalClock) -> SurvivalSkyClock {
+/// How the world events under way change the weather's look (chosen here, TUNABLE): a
+/// blizzard (`WORLD_EVENT_BLIZZARD`) whites the fog out outdoors and drives 9000 flakes on
+/// its wind; a blood moon (`WORLD_EVENT_BLOOD_MOON`) reddens the night. The other events
+/// look like their weather (a thunderstorm storm, a heat wave clear) or not at all.
+pub(crate) fn event_look(look: WeatherLook, events: &[SurvivalWorldEvent]) -> WeatherLook {
+    let under_way = |kind| events.iter().any(|event| event.kind == kind);
+    let mut look = look;
+    if under_way(WORLD_EVENT_BLIZZARD) {
+        look = WeatherLook {
+            storm: 0.75,
+            whiteout: 1.0,
+            precipitation: Some(Precipitation::Blizzard { flakes: 9000 }),
+            ..look
+        };
+    }
+    if under_way(WORLD_EVENT_BLOOD_MOON) {
+        look.blood_moon = 1.0;
+    }
+    look
+}
+
+/// The sky clock of a `SurvivalClock` message under the world events under way.
+pub(crate) fn sky_clock(clock: &SurvivalClock, events: &[SurvivalWorldEvent]) -> SurvivalSkyClock {
     SurvivalSkyClock {
         minutes_per_second: clock.minutes_per_second,
         half_minutes: clock.second_of_day() as f32 / 30.0,
         daylight: clock.daylight,
         daylight_per_minute: clock.daylight_per_minute,
-        weather: weather_look(clock.weather),
+        weather: event_look(weather_look(clock.weather), events),
     }
 }
 
@@ -83,6 +111,12 @@ impl Lightning {
         LIGHTNING_INTERVAL.0 + (LIGHTNING_INTERVAL.1 - LIGHTNING_INTERVAL.0) * unit
     }
 
+    /// Lightning struck nearby: a flash now.
+    fn strike(&mut self) {
+        self.flashing = true;
+        self.timer = LIGHTNING_FLASH;
+    }
+
     fn advance(&mut self, delta: f32, storming: bool) {
         if !storming {
             self.flashing = false;
@@ -114,6 +148,10 @@ pub(crate) struct SurvivalEnvironment {
     pub footprints: footprints::Footprints,
     /// Snow lying on the ground and the tops of the world.
     snow: snow_cover::SnowCover,
+    /// The world events under way (`WorldEventState`).
+    events: Vec<SurvivalWorldEvent>,
+    /// Warnings and reports waiting for the world to show.
+    pub pending_shows: Vec<EventShow>,
 }
 
 impl SurvivalEnvironment {
@@ -121,8 +159,35 @@ impl SurvivalEnvironment {
     /// world time runs on.
     pub fn receive_clock(&mut self, clock: SurvivalClock) -> (u32, f32) {
         self.snow.receive(&clock);
-        self.clock = Some((clock, sky_clock(&clock)));
+        self.clock = Some((clock, sky_clock(&clock, &self.events)));
         (clock.second_of_day(), clock.minutes_per_second)
+    }
+
+    /// A blizzard is under way.
+    pub fn blizzard(&self) -> bool {
+        self.events
+            .iter()
+            .any(|event| event.kind == WORLD_EVENT_BLIZZARD)
+    }
+
+    pub fn events(&self) -> &[SurvivalWorldEvent] {
+        &self.events
+    }
+
+    /// The world's events under way now: a blizzard's look replaces its snow's and piles
+    /// the snow fast, a blood moon reddens the night. Returns the events they replaced.
+    pub fn receive_events(&mut self, events: Vec<SurvivalWorldEvent>) -> Vec<SurvivalWorldEvent> {
+        let before = std::mem::replace(&mut self.events, events);
+        self.snow.drive(self.blizzard());
+        if let Some((clock, sky)) = self.clock.as_mut() {
+            *sky = sky_clock(clock, &self.events);
+        }
+        before
+    }
+
+    /// Lightning struck nearby: the sky flashes now.
+    pub fn strike_lightning(&mut self) {
+        self.lightning.strike();
     }
 
     pub fn clock(&self) -> Option<&SurvivalClock> {
@@ -161,6 +226,9 @@ impl SurvivalEnvironment {
     pub fn reset(&mut self) {
         self.clock = None;
         self.lights = None;
+        self.events.clear();
+        self.pending_shows.clear();
+        self.snow.drive(false);
         self.lightning = Lightning::default();
         self.precipitation.reset();
         self.footprints.reset();
@@ -223,6 +291,7 @@ impl crate::GameClient {
         if let Some(cover) = self.survival.advance(delta) {
             snow_cover::write(cover);
         }
+        self.show_world_event_news();
     }
 
     /// Footprints the server sent, fading on the world's clock.
@@ -294,20 +363,113 @@ mod tests {
         ));
         assert_eq!(weather_look(SurvivalWeather::Fog).fog, 1.0);
         // Day 2 at 12:00 in rain: the storm sky at 0.8, full daylight.
-        let rainy = sky_clock(&SurvivalClock {
-            world_id: 1,
-            game_minutes: 1440.0 + 720.0,
-            minutes_per_second: 0.2,
-            day: 2,
-            season: shared::protocol::SurvivalSeason::Spring,
-            weather: SurvivalWeather::Rain,
-            daylight: 1.0,
-            daylight_per_minute: 0.0,
-            air_temperature: 12.0,
-        });
+        let rainy = sky_clock(
+            &SurvivalClock {
+                world_id: 1,
+                game_minutes: 1440.0 + 720.0,
+                minutes_per_second: 0.2,
+                day: 2,
+                season: shared::protocol::SurvivalSeason::Spring,
+                weather: SurvivalWeather::Rain,
+                daylight: 1.0,
+                daylight_per_minute: 0.0,
+                air_temperature: 12.0,
+            },
+            &[],
+        );
         assert_eq!(rainy.half_minutes, 1440.0);
         let sky = rainy.sky(1440.0, false);
         assert_eq!((sky.storm, sky.light_scale), (0.8, 1.0));
+    }
+
+    fn snowy_noon() -> SurvivalClock {
+        SurvivalClock {
+            world_id: 1,
+            game_minutes: 84.0 * 3.0 * 1440.0 + 720.0,
+            minutes_per_second: 0.2,
+            day: 253,
+            season: shared::protocol::SurvivalSeason::Winter,
+            weather: SurvivalWeather::Snow,
+            daylight: 1.0,
+            daylight_per_minute: 0.0,
+            air_temperature: -11.0,
+        }
+    }
+
+    fn blizzard() -> SurvivalWorldEvent {
+        SurvivalWorldEvent {
+            kind: WORLD_EVENT_BLIZZARD,
+            name: "blizzard".into(),
+            starts_at: 84.0 * 3.0 * 1440.0 + 700.0,
+            ends_at: 84.0 * 3.0 * 1440.0 + 940.0,
+            arrival: shared::protocol::SurvivalEventNotice::RaidWarning {
+                text: "A blizzard hits! Take shelter or freeze.".into(),
+            },
+            end_text: Some("The blizzard has passed.".into()),
+        }
+    }
+
+    fn supply_cart() -> SurvivalWorldEvent {
+        SurvivalWorldEvent {
+            kind: 200,
+            name: "supply cart".into(),
+            ..blizzard()
+        }
+    }
+
+    #[test]
+    fn a_blizzard_whites_the_snow_out_a_blood_moon_reddens_the_night_others_change_nothing() {
+        let snow = weather_look(SurvivalWeather::Snow);
+        let blizzard = event_look(snow, &[blizzard()]);
+        assert_eq!(blizzard.whiteout, 1.0);
+        assert_eq!(blizzard.storm, 0.75);
+        assert_eq!(blizzard.blood_moon, 0.0);
+        assert_eq!(
+            blizzard.precipitation,
+            Some(Precipitation::Blizzard { flakes: 9000 })
+        );
+        assert_eq!(event_look(snow, &[]), snow);
+        assert_eq!(event_look(snow, &[supply_cart()]), snow);
+        let clear = weather_look(SurvivalWeather::Clear);
+        let blood_moon = SurvivalWorldEvent {
+            kind: WORLD_EVENT_BLOOD_MOON,
+            ..supply_cart()
+        };
+        let red = event_look(clear, &[blood_moon]);
+        assert_eq!(
+            red,
+            WeatherLook {
+                blood_moon: 1.0,
+                ..clear
+            }
+        );
+    }
+
+    #[test]
+    fn the_events_relook_the_sky_until_the_blizzard_passes_or_the_world_is_left() {
+        let mut environment = SurvivalEnvironment::default();
+        environment.receive_clock(snowy_noon());
+        let whiteout = |environment: &SurvivalEnvironment| {
+            environment.sky().map(|(sky, _)| sky.weather.whiteout)
+        };
+        assert_eq!(whiteout(&environment), Some(0.0));
+        // Another kind changes nothing of the sky.
+        assert!(environment.receive_events(vec![supply_cart()]).is_empty());
+        assert_eq!(whiteout(&environment), Some(0.0));
+        environment.receive_events(vec![supply_cart(), blizzard()]);
+        assert_eq!(whiteout(&environment), Some(1.0));
+        // The next hourly clock keeps the blizzard's look.
+        environment.receive_clock(snowy_noon());
+        assert_eq!(whiteout(&environment), Some(1.0));
+        assert_eq!(
+            environment.receive_events(Vec::new()),
+            vec![supply_cart(), blizzard()]
+        );
+        assert_eq!(whiteout(&environment), Some(0.0));
+        environment.receive_events(vec![blizzard()]);
+        environment.reset();
+        assert!(!environment.blizzard());
+        assert!(environment.sky().is_none());
     }
 
     #[test]
@@ -386,5 +548,19 @@ mod tests {
         lightning.flashing = true;
         lightning.advance(1.0 / 60.0, false);
         assert!(!lightning.flashing);
+    }
+
+    #[test]
+    fn a_strike_nearby_flashes_at_once_for_a_flash_then_waits_again() {
+        let mut lightning = Lightning::default();
+        lightning.advance(1.0, true);
+        assert!(!lightning.flashing);
+        lightning.strike();
+        assert!(lightning.flashing);
+        lightning.advance(0.1, true);
+        assert!(lightning.flashing);
+        lightning.advance(0.1, true);
+        assert!(!lightning.flashing);
+        assert!(lightning.timer >= LIGHTNING_INTERVAL.0);
     }
 }

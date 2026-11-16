@@ -99,6 +99,7 @@ pub mod survival_fields;
 pub mod survival_horde;
 pub mod survival_items;
 pub mod survival_scavenging;
+pub mod survival_world_events;
 pub mod talents;
 pub mod talking_head;
 pub mod trainer;

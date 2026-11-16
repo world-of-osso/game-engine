@@ -3259,6 +3259,12 @@ impl GameClient {
             AccountEvent::SurvivalFootprints(footprints) => {
                 self.receive_survival_footprints(footprints)
             }
+            AccountEvent::WorldEventForecast(forecast) => {
+                self.receive_world_event_forecast(&forecast)
+            }
+            AccountEvent::WorldEventState(state) => self.receive_world_event_state(state),
+            AccountEvent::SurvivalShelter(shelter) => self.receive_survival_shelter(shelter),
+            AccountEvent::SurvivalLightningStrike(strike) => self.receive_lightning_strike(strike),
             AccountEvent::SurvivalLights(status) => {
                 if let Some(error) = status.error.as_deref() {
                     self.add_world_error(error)?;
