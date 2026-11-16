@@ -1,6 +1,6 @@
 ## Roof canopy support point — 2026-11-16
 
-VERIFIED (native M2/SKIN): display 90529 has a horizontal canopy. Its post feet were incorrectly snapped to the wall top, which raised the canopy and left posts hanging above the wall. Explicit beam/eave support points and a canopy-only cover rectangle replace the GeoBox-minimum snap; native geometry tests compare the rendered roof with the shelter samples. See [[survival-bases#roofs-and-heights-wp10b]].
+VERIFIED (native M2/SKIN): display 90529 has a horizontal canopy. Its post feet were incorrectly snapped to the wall top, which raised the canopy and left posts hanging above the wall. Explicit beam/eave support points and a canopy-only cover rectangle replace the GeoBox-minimum snap; native geometry tests compare the rendered roof with the shelter samples. See [[survival-bases#roofs-and-heights-wp10b]]. VERIFIED, LIVE: the 10 yd elevated side view and inspected 3× crop frame the horizontal cover, wall, sheltered survivor and warmth tooltip together; see [[survival-bases#canopy-support-live-proof--2026-11-16]].
 
 ## Survival roofs and heights (WP10b) — 2026-11-16
 

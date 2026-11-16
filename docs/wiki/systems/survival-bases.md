@@ -23,6 +23,10 @@ Roofs, the lean-to and the watchtower are ordinary structures with shapes (`Surv
 - The camera's ray excludes the own roofs' collision RIDs (`camera_passes`); roofs have no collision anyway (`GameObjectCollision(false)`), the watchtower does. The fade sets `GeometryInstance3D.transparency` on the model's meshes, which `m2.gdshader` folds into ALPHA without a material write. What hides the survivor is the structure's covers from their underside up, not its M2 bounds: a watchtower's bounds reach the ground, so the bounds faded it whenever the survivor stood at the ladder's foot (live run 4, 2026-11-16).
 - The roof mask compares a fragment's (or a falling drop's) height with the highest cover underside over its texel: the ground, grass and anything lower stays bare and dry, the roof's own top stays snowed.
 
+### Canopy support live proof — 2026-11-16
+
+VERIFIED, LIVE: `data/diagnostics/survival-wp10b-canopy-2026-11-16/shots/canopy-final-10yd.webp` and `crops/canopy-final-10yd-3x.png` show the wall, horizontal awning and survivor under it with the warmth tooltip. The orbit is 10 yd, yaw 45°, pitch −10°, at noon in rain. VERIFIED, BYTES: the survivor's native model point `(3.0, 1.2)` has a canopy triangle at z 3.85014; after the actual placement and scale, the roof is at world z 35.5863 above feet near z 33.3 (`position-proof.json`). The tooltip says `Shelter: +4.0 °C`; the client log has no shader compilation errors. The earlier high-slab retake is not visual acceptance evidence.
+
 ### Gotchas
 
 - HUD canvases are laid out in UIParent units (`UiParent::for_viewport`: height 768), not window size ÷ `effective_ui_scale`. Using the latter put the instructions off-screen and the JS "screen centre" click off-centre in the first live run.
