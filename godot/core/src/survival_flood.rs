@@ -47,16 +47,26 @@ pub fn flood_geometry(
                 (row + 1) * (columns + 1) + column + 1,
                 (row + 1) * (columns + 1) + column,
             ];
-            for corners in [[0, 1, 2], [0, 2, 3]] {
-                let [Some(a), Some(b), Some(c)] = corners.map(|corner| grid[quad[corner]]) else {
-                    continue;
-                };
-                clip_triangle([a, b, c], max_water_level, &mut polygon);
-                append_clipped_polygon(&polygon, &mut geometry);
-            }
+            append_clipped_cell(quad, &grid, max_water_level, &mut polygon, &mut geometry);
         }
     }
     geometry
+}
+
+fn append_clipped_cell(
+    quad: [usize; 4],
+    grid: &[Option<FloodVertex>],
+    max_water_level: f32,
+    polygon: &mut Vec<FloodVertex>,
+    geometry: &mut WaterGeometry,
+) {
+    for corners in [[0, 1, 2], [0, 2, 3]] {
+        let [Some(a), Some(b), Some(c)] = corners.map(|corner| grid[quad[corner]]) else {
+            continue;
+        };
+        clip_triangle([a, b, c], max_water_level, polygon);
+        append_clipped_polygon(polygon, geometry);
+    }
 }
 
 fn sample_flood_grid(
