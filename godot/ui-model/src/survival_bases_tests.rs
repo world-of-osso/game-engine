@@ -686,9 +686,9 @@ fn shapes() -> SurvivalStructureShapes {
         shapes: vec![
             SurvivalStructureShape {
                 kind: SurvivalStructureKind::WoodWall,
-                scale: 1.0,
-                min: [-1.17, -2.7, -0.15],
-                max: [1.52, 2.79, 3.08],
+                scale: 0.625,
+                min: [-0.106625, -2.8075, 0.0],
+                max: [0.421875, 2.675, 2.909375],
                 snap: None,
                 covers: Vec::new(),
                 deck: None,
@@ -764,7 +764,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     state.set_preview(Some((SITE.0 + 6.0, SITE.1 + 0.5, 40.0)), builder, flat);
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
-    // The shared snap: model x along the wall, its eave on the wall's top (40 + 3.08).
+    // The shared snap: model x along the wall, its eave on the wall's top (40 + 2.909375).
     let walls = [shapes()
         .get(SurvivalStructureKind::WoodWall)
         .unwrap()
@@ -786,7 +786,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         (preview.x, preview.y, preview.z, preview.facing),
         (expected.x, expected.y, expected.z, expected.facing)
     );
-    assert!((preview.z - (43.08 + 0.4884)).abs() < 0.001);
+    assert!((preview.z - (42.909375 + 0.4884)).abs() < 0.001);
     assert_eq!(
         state.place(),
         Some(SurvivalPlaceStructure {
