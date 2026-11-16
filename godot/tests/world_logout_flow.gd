@@ -60,6 +60,9 @@ func run_test() -> void:
 	if OS.get_environment("GODOT_TEST_VISUAL") == "1":
 		await RenderingServer.frame_post_draw
 		var path := ProjectSettings.globalize_path("res://../data/diagnostics/godot-conversion/logout-countdown.png")
+		if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
+			fail("Could not create logout screenshot directory")
+			return
 		if root.get_texture().get_image().save_png(path) != OK:
 			fail("Could not capture logout countdown")
 			return
@@ -105,6 +108,11 @@ func run_test() -> void:
 	if not enter is Button:
 		fail("Relogin roster missing Enter World")
 		return
+	print(
+		"ROSTER_REENTRY card=", card.get_global_rect(),
+		" visible=", card.is_visible_in_tree(),
+		" enter=", enter.get_global_rect(), " disabled=", enter.disabled
+	)
 	await click(enter)
 	if not await wait_screen(client, "Loading", 15000):
 		return
