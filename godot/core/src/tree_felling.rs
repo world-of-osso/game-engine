@@ -16,9 +16,39 @@ use glam::{Vec2, Vec3};
 /// Yards above the trunk's base the axe cuts (the prototype's chop height; a survivor's
 /// strikes land about waist high).
 pub const CUT_HEIGHT: f32 = 1.0;
-/// A cut point farther than this from the trunk's axis (model yards) lies on foliage, not
-/// the trunk: those triangles are not split, they go whole to the side their centre is on.
-pub const TRUNK_RADIUS_LIMIT: f32 = 1.2;
+/// A point farther than this from the trunk's axis (model yards) lies on foliage, not the
+/// trunk: triangles crossing the cut there are not split, they go whole to the side their
+/// centre is on. elwynntreemid01's trunk is 0.6 yd across; its crown starts 3 yd up.
+pub const TRUNK_RADIUS_LIMIT: f32 = 0.9;
+/// The cut stays this share of the way up from the trunk base to the lowest foliage, so no
+/// branch is cut (elwynnpine01's lowest branches start 1.15 yd above its base).
+pub const BELOW_FOLIAGE: f32 = 0.7;
+
+/// The trunk's axis (model x, z) and the height to cut it at: `preferred` yards above the
+/// base, lowered below the lowest foliage. The axis is the middle of the model's lowest
+/// vertices: elwynntreemid01's trunk stands about a yard off its model origin.
+pub fn trunk_cut(surfaces: &[Surface], preferred: f32) -> Option<(Vec2, f32)> {
+    let points = || surfaces.iter().flat_map(|surface| surface.positions.iter());
+    let base = points().map(|point| point.y).reduce(f32::min)?;
+    let low: Vec<Vec2> = points()
+        .filter(|point| point.y <= base + 0.3)
+        .map(|point| Vec2::new(point.x, point.z))
+        .collect();
+    let (min, max) = low.iter().fold(
+        (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
+        |(min, max), point| (min.min(*point), max.max(*point)),
+    );
+    let axis = (min + max) / 2.0;
+    let foliage = points()
+        .filter(|point| Vec2::new(point.x, point.z).distance(axis) > TRUNK_RADIUS_LIMIT)
+        .map(|point| point.y)
+        .reduce(f32::min)
+        .unwrap_or(f32::INFINITY);
+    let height = (base + preferred)
+        .min(base + (foliage - base) * BELOW_FOLIAGE)
+        .max(base + 0.25);
+    Some((axis, height))
+}
 
 /// The end grain of `elwynntreestump01.blp` (FDID 189938): its top band holds half of a cut
 /// face's rings, centred on the top edge. `world/azeroth/elwynn/passivedoodads/trees/stumps/
@@ -150,10 +180,10 @@ pub struct Split {
 }
 
 /// Cut `surface` at `height` (model y): triangles wholly below go to the stump, wholly
-/// above to the falling part, and triangles crossing the cut near the trunk's axis are split
-/// along it. Triangles crossing it farther out than [`TRUNK_RADIUS_LIMIT`] (low foliage)
-/// go whole to the side of their centre.
-pub fn split_at_height(surface: &Surface, height: f32) -> Split {
+/// above to the falling part, and triangles crossing the cut near the trunk's `axis` are
+/// split along it. Triangles crossing it farther out than [`TRUNK_RADIUS_LIMIT`] (low
+/// foliage) go whole to the side of their centre.
+pub fn split_at_height(surface: &Surface, height: f32, axis: Vec2) -> Split {
     let mut split = Split::default();
     for triangle in surface.indices.chunks_exact(3) {
         let corners = [0, 1, 2].map(|corner| surface.vertex(triangle[corner] as usize));
@@ -165,7 +195,7 @@ pub fn split_at_height(surface: &Surface, height: f32) -> Split {
         } else if let Some(edge) = cut_edge(&corners, &sides)
             && edge
                 .iter()
-                .all(|point| Vec2::new(point.x, point.z).length() <= TRUNK_RADIUS_LIMIT)
+                .all(|point| Vec2::new(point.x, point.z).distance(axis) <= TRUNK_RADIUS_LIMIT)
         {
             clip_into(&mut split.below, &corners, &sides, |side| side <= 0.0);
             clip_into(&mut split.above, &corners, &sides, |side| side >= 0.0);
@@ -331,13 +361,14 @@ fn sample_curve(curve: &[f32], t: f32) -> f32 {
 }
 
 /// Timings of a fall (chosen here, from the prototype's video: a 2 s fall on the rod curve,
-/// two decaying rebounds of 2.5° over 0.55 s, a 1.5 s fade and 1.5 yd sink once its wood is
-/// taken).
+/// two decaying rebounds of 2.5° over 0.55 s; once its wood is taken it lies at least 2 s
+/// more, then fades over 1.5 s sinking 1.5 yd).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FallTiming {
     pub fall_secs: f32,
     pub bounce_degrees: f32,
     pub bounce_secs: f32,
+    pub rest_secs: f32,
     pub fade_secs: f32,
     pub sink_yards: f32,
 }
@@ -348,6 +379,7 @@ impl Default for FallTiming {
             fall_secs: 2.0,
             bounce_degrees: 2.5,
             bounce_secs: 0.55,
+            rest_secs: 2.0,
             fade_secs: 1.5,
             sink_yards: 1.5,
         }
@@ -382,6 +414,8 @@ pub struct FellMotion {
     pub phase: FallPhase,
     time: f32,
     curve: Vec<f32>,
+    /// Its wood was taken: it fades once it has rested.
+    fade_requested: bool,
 }
 
 impl FellMotion {
@@ -393,6 +427,7 @@ impl FellMotion {
             phase: FallPhase::Falling,
             time: 0.0,
             curve: rod_fall_curve(rest_angle),
+            fade_requested: false,
         }
     }
 
@@ -404,11 +439,26 @@ impl FellMotion {
         }
     }
 
-    /// Its wood was taken: it fades and sinks away (once it lies still).
+    /// A part whose wood was taken before it was seen: already gone.
+    pub fn gone(rest_angle: f32, timing: FallTiming) -> Self {
+        Self {
+            phase: FallPhase::Gone,
+            ..Self::falling(rest_angle, timing)
+        }
+    }
+
+    /// Its wood was taken: once it has rested `rest_secs` it fades and sinks away.
     pub fn fade(&mut self) {
-        if self.phase == FallPhase::Resting {
-            self.phase = FallPhase::Fading;
-            self.time = 0.0;
+        self.fade_requested = true;
+    }
+
+    /// Whether it still moves or changes: falling, bouncing, fading, or resting with a fade
+    /// to come.
+    pub fn moving(&self) -> bool {
+        match self.phase {
+            FallPhase::Resting => self.fade_requested,
+            FallPhase::Gone => false,
+            _ => true,
         }
     }
 
@@ -422,6 +472,10 @@ impl FellMotion {
             }
             FallPhase::Bouncing if self.time >= timing.bounce_secs => {
                 self.enter(FallPhase::Resting);
+                None
+            }
+            FallPhase::Resting if self.fade_requested && self.time >= timing.rest_secs => {
+                self.enter(FallPhase::Fading);
                 None
             }
             FallPhase::Fading if self.time >= timing.fade_secs => {

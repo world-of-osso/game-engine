@@ -41,7 +41,7 @@ fn area(surface: &Surface) -> f32 {
 #[test]
 fn a_trunk_cut_at_chop_height_splits_into_stump_and_falling_part() {
     let surface = trunk(0.5, 12.0);
-    let split = split_at_height(&surface, CUT_HEIGHT);
+    let split = split_at_height(&surface, CUT_HEIGHT, Vec2::ZERO);
     // Every side is cut once: the stump keeps 1 yd of bark, the fallen part 11 yd.
     assert_eq!(split.cut.len(), 16);
     assert!(
@@ -88,6 +88,46 @@ fn a_trunk_cut_at_chop_height_splits_into_stump_and_falling_part() {
 }
 
 #[test]
+fn the_cut_follows_an_offset_trunk_and_stays_below_the_lowest_branches() {
+    // elwynntreemid01: its trunk stands 1 yd off the origin, its crown from 3 yd up.
+    let mut offset = trunk(0.3, 9.0);
+    for point in &mut offset.positions {
+        point.x += 0.25;
+        point.y -= 0.53;
+        point.z += 1.0;
+    }
+    let crown = Surface {
+        positions: vec![
+            Vec3::new(-3.0, 3.0, 4.0),
+            Vec3::new(2.0, 11.7, -3.0),
+            Vec3::new(3.0, 3.0, 0.0),
+        ],
+        indices: vec![0, 1, 2],
+        ..Surface::default()
+    };
+    let (axis, height) = trunk_cut(&[offset.clone(), crown], 0.84).unwrap();
+    assert!(axis.distance(Vec2::new(0.25, 1.0)) < 0.05, "{axis}");
+    assert!((height - 0.31).abs() < 0.01, "{height}");
+    let split = split_at_height(&offset, height, axis);
+    assert_eq!(split.cut.len(), 16, "every side of the offset trunk is cut");
+    // elwynnpine01: branches from 0.86 yd up, 1.23 yd out: the cut drops below them.
+    let pine = Surface {
+        positions: vec![
+            Vec3::new(0.6, -0.29, 0.0),
+            Vec3::new(-0.6, -0.29, 0.0),
+            Vec3::new(1.23, 0.86, 0.0),
+        ],
+        indices: vec![0, 1, 2],
+        ..Surface::default()
+    };
+    let (_, height) = trunk_cut(&[pine], 1.0).unwrap();
+    assert!(
+        (height - (-0.29 + 1.15 * BELOW_FOLIAGE)).abs() < 1e-4,
+        "{height}"
+    );
+}
+
+#[test]
 fn low_foliage_crossing_the_cut_goes_whole_to_its_side() {
     // A leaf card 3 yd out from the axis crossing chop height, mostly above it.
     let mut surface = Surface::default();
@@ -97,7 +137,7 @@ fn low_foliage_crossing_the_cut_goes_whole_to_its_side() {
         Vec3::new(3.5, 2.5, -0.5),
     ];
     surface.indices = vec![0, 1, 2];
-    let split = split_at_height(&surface, CUT_HEIGHT);
+    let split = split_at_height(&surface, CUT_HEIGHT, Vec2::ZERO);
     assert!(split.cut.is_empty());
     assert!(split.below.is_empty());
     assert_eq!(split.above.indices.len(), 3);
@@ -105,7 +145,7 @@ fn low_foliage_crossing_the_cut_goes_whole_to_its_side() {
 
 #[test]
 fn the_cut_faces_cap_both_ends_with_the_stumps_end_grain() {
-    let split = split_at_height(&trunk(0.5, 12.0), CUT_HEIGHT);
+    let split = split_at_height(&trunk(0.5, 12.0), CUT_HEIGHT, Vec2::ZERO);
     let stump_top = cut_cap(&split.cut, true).unwrap();
     let butt = cut_cap(&split.cut, false).unwrap();
     for cap in [&stump_top, &butt] {
@@ -266,22 +306,46 @@ fn a_fall_eases_in_bounces_rests_then_fades_and_sinks_once_emptied() {
     );
     assert_eq!(motion.angle(), rest);
     assert_eq!(motion.opacity(), 1.0);
+    assert!(!motion.moving());
     for _ in 0..300 {
         assert_eq!(motion.advance(step), None, "it rests while it holds wood");
     }
+    assert_eq!(motion.phase, FallPhase::Resting);
     motion.fade();
+    assert!(motion.moving());
     let mut gone = None;
-    for frame in 0..100 {
+    for frame in 0..200 {
         if motion.advance(step) == Some(FallEvent::Gone) {
             gone = Some(frame);
             break;
         }
     }
-    assert!((gone.unwrap() as f32 * step - 1.5).abs() <= step);
+    // Rested 2 s already: it fades over 1.5 s at once.
+    assert!(
+        (gone.unwrap() as f32 * step - 1.5).abs() <= 2.0 * step,
+        "{gone:?}"
+    );
     assert_eq!((motion.opacity(), motion.sunk()), (0.0, 1.5));
+    assert!(!motion.moving());
+
+    // Wood taken during the fall: it lands, rests 2 s, then fades.
+    let mut early = FellMotion::falling(rest, FallTiming::default());
+    early.fade();
+    let mut frames = 0;
+    while early.phase != FallPhase::Gone && frames < 400 {
+        early.advance(step);
+        frames += 1;
+    }
+    let expected = 2.0 + 0.55 + 2.0 + 1.5;
+    assert!(
+        (frames as f32 * step - expected).abs() <= 6.0 * step,
+        "{frames}"
+    );
 
     let lying = FellMotion::lying(rest, FallTiming::default());
     assert_eq!((lying.phase, lying.angle()), (FallPhase::Resting, rest));
+    let gone = FellMotion::gone(rest, FallTiming::default());
+    assert_eq!((gone.opacity(), gone.moving()), (0.0, false));
 }
 
 #[test]
