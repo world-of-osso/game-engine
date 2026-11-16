@@ -40,11 +40,12 @@ GDExtension routes actions. The session and network side is
 - [x] A refused switch keeps the current mode and roster, reselects its button and shows the server's error under the drawer until the next request.
 - [x] A created character, standard or survivor, is selected when character select returns, so Enter World enters it without a card click. Retail stores its GUID in `CharacterSelect.selectGuid` on `CHARACTER_CREATION_RESULT` (Blizzard_CharacterCreate.lua) and `UpdateCharacterList` selects it (CharacterSelect.lua).
 - [x] Survival creation offers and stores customization choices for the survivor's carrier class, the class the server stores it with (Warrior, else Rogue, else Hunter: `survival_carrier_class`, mirroring `server_survival::characters::carrier_class`). Core choices are indices into a class-dependent list, so a survivor reads back exactly what was picked, the same as a standard character with the same picks.
-- [x] In the survival list, cards and the line under Enter World read "<race> <background>" from the session's `SurvivalRoster` details, with no level or class (survivors have neither); the race alone until the details arrive. Standard cards read "Level <level> <race> <class>".
+- [x] In the survival list, cards and the line under Enter World read "<race> <background>" from the session's `SurvivalRoster` details, with no level or class (survivors have neither); the race alone until the details arrive. The race is its survival display name: Blood Elves read "Sunborn" and Void Elves "Shadowborn", male and female (user decision 2026-11-15, TUNABLE `SURVIVAL_RACE_NAMES` in `godot/ui-model/src/survival_races.rs`, game-server `docs/specs/survival-mode.md` section 1). Standard cards read "Level <level> <race> <class>".
 
 ### Character creation
 
 - [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Each description gives the background's starting skills, kit and signature action (game-server survival spec section 4).
+- [x] The survival race picker labels races by their survival display name (Sunborn, Shadowborn); standard creation keeps the ChrRaces names.
 - [x] Customize stays disabled until a background is chosen; the chosen card is marked.
 - [x] Creating a survival character sends `SurvivalCreateCharacter` with its name, race, appearance and background and no class. Standard creation is unchanged.
 
@@ -73,8 +74,8 @@ GDExtension routes actions. The session and network side is
 
 - `godot/ui-model/tests/game_mode_select.rs`
 - `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`, `enter_world_is_disabled_for_an_empty_roster`)
-- `godot/ui-model/tests/char_create.rs` (survival background cases)
-- `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`)
+- `godot/ui-model/tests/char_create.rs` (survival background cases, `survival_race_picker_names_blood_and_void_elves_sunborn_and_shadowborn`)
+- `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`, `survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn`); `godot/ui-model/src/survival_races.rs` table lookup
 - `godot/session/tests/session.rs` (`a_created_character_is_selected`), `godot/session/tests/game_modes.rs` (`a_created_survivor_joins_only_the_survival_list`)
 - `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`, `survivor_and_standard_with_the_same_choices_round_trip_identically`); game-server `crates/server-combat/src/game_modes_tests.rs` (`mode_and_standard_characters_with_the_same_choices_round_trip_identically`)
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)

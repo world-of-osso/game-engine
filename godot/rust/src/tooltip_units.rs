@@ -150,6 +150,7 @@ impl GameClient {
                     .map(|guild| guild.guild_name.as_str()),
                 level,
                 race: race_by_id(player.race).map_or("Unknown", |race| race.name),
+                race_id: player.race,
                 class: class_by_id(player.class).map_or("Unknown", |class| class.name),
                 class_id: player.class,
                 background: unit.get::<SurvivorBackground>().map(|survivor| survivor.0),

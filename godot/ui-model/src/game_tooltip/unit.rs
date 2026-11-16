@@ -15,6 +15,7 @@ use super::spell::trim_number;
 use super::{GameTooltip, TooltipRecord};
 use crate::csv_util::parse_csv_line;
 use crate::merchant_data::quality_color;
+use crate::survival_races::survival_race_text;
 use crate::tooltip_presentation::{
     ItemMark, TOOLTIP_DESCRIPTION_COLOR, TOOLTIP_LABEL_COLOR, TOOLTIP_WHITE, TooltipBorder,
     TooltipLineState, TooltipPresentation, parse_rgba,
@@ -179,6 +180,8 @@ pub struct PlayerTooltipInput<'a> {
     pub guild: Option<&'a str>,
     pub level: Option<u8>,
     pub race: &'a str,
+    /// `ChrRaces` id of `race`.
+    pub race_id: u8,
     pub class: &'a str,
     /// `ChrClasses` id of `class`.
     pub class_id: u8,
@@ -189,7 +192,7 @@ pub struct PlayerTooltipInput<'a> {
 
 /// Name, "<Guild>", "Level %d %s %s (Player)". A survivor's line keeps the template with
 /// its background in place of the level and class: "<race> <background> (Player)", the
-/// roster card's text with Retail's unit type.
+/// roster card's text with Retail's unit type and its survival race name.
 pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
     let mut lines = Vec::new();
     if let Some(guild) = input.guild {
@@ -199,7 +202,11 @@ pub fn player_tooltip(input: &PlayerTooltipInput) -> GameTooltip {
         ));
     }
     let identity = match input.background {
-        Some(background) => format!("{} {}", input.race, background.name()),
+        Some(background) => format!(
+            "{} {}",
+            survival_race_text(input.race_id, input.race),
+            background.name()
+        ),
         None => {
             let level = input
                 .level
@@ -625,6 +632,7 @@ mod tests {
             guild: Some("Osso"),
             level: Some(12),
             race: "Human",
+            race_id: 1,
             class: "Mage",
             class_id: 8,
             background: None,
@@ -651,6 +659,7 @@ mod tests {
             guild: None,
             level: Some(1),
             race: "Human",
+            race_id: 1,
             class: "Warrior",
             class_id: 1,
             background: Some(SurvivalBackground::Builder),
@@ -662,6 +671,40 @@ mod tests {
         assert_eq!(
             tooltip.content.border,
             TooltipBorder::Reaction(Reaction::Friendly)
+        );
+    }
+
+    /// Survival race names (user decision 2026-11-15): a Blood Elf Militia survivor reads
+    /// "Sunborn Militia (Player)", a Void Elf "Shadowborn"; a standard Blood Elf keeps its
+    /// name.
+    #[test]
+    fn survivors_show_their_survival_race_name() {
+        super::super::set_test_data_root();
+        let survivor = |race, race_id, background| PlayerTooltipInput {
+            name: "Cael",
+            reaction: Reaction::Friendly,
+            guild: None,
+            level: Some(1),
+            race,
+            race_id,
+            class: "Paladin",
+            class_id: 2,
+            background,
+        };
+        let sunborn = survivor("Blood Elf", 10, Some(SurvivalBackground::Militia));
+        assert_eq!(
+            rows(&player_tooltip(&sunborn)),
+            [(None, "Sunborn Militia (Player)", "")]
+        );
+        let shadowborn = survivor("Void Elf", 29, Some(SurvivalBackground::Medic));
+        assert_eq!(
+            rows(&player_tooltip(&shadowborn)),
+            [(None, "Shadowborn Medic (Player)", "")]
+        );
+        let standard = survivor("Blood Elf", 10, None);
+        assert_eq!(
+            rows(&player_tooltip(&standard)),
+            [(None, "Level 1 Blood Elf Paladin (Player)", "")]
         );
     }
 

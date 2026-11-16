@@ -5,6 +5,7 @@ use std::path::Path;
 use shared::protocol::SurvivalBackground;
 
 use crate::csv_records::CsvTable;
+use crate::survival_races::survival_race_text;
 
 const RETAIL_DIR: &str = "db2/active";
 const FOREVER_DIR: &str = "db2/1.60.1.70205";
@@ -37,13 +38,15 @@ impl CharSelectNames {
 
     /// A survivor has a background and no class or level (game-server
     /// `docs/specs/survival-mode.md` user decisions): "<race> <background>", or the race
-    /// alone until the survival roster gives the background.
+    /// alone until the survival roster gives the background. The race reads its survival
+    /// name ([`survival_race_text`]).
     pub fn survivor_info(
         &self,
         race: u8,
         background: Option<SurvivalBackground>,
     ) -> Result<String, String> {
-        let race = lookup(&self.races, u32::from(race), "race")?;
+        let name = lookup(&self.races, u32::from(race), "race")?;
+        let race = survival_race_text(race, name);
         Ok(match background {
             Some(background) => format!("{race} {}", background.name()),
             None => race.to_owned(),

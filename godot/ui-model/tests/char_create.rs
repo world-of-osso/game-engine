@@ -279,3 +279,19 @@ fn background_actions_round_trip_and_reject_unknown_indices() {
     }
     assert_eq!(CharCreateAction::parse("select_background:6"), None);
 }
+
+/// Survival race names (user decision 2026-11-15): the survival race picker names Blood
+/// Elves "Sunborn" and Void Elves "Shadowborn"; standard creation keeps the ChrRaces names.
+#[test]
+fn survival_race_picker_names_blood_and_void_elves_sunborn_and_shadowborn() {
+    let survival = survival_model(None);
+    assert_eq!(label_text(&survival, "Race_10_Label"), "Sunborn");
+    assert_eq!(label_text(&survival, "Race_29_Label"), "Shadowborn");
+    assert_eq!(label_text(&survival, "Race_1_Label"), "Human");
+
+    let mut standard = CharacterCreateModel::new(1920.0, 1080.0);
+    standard.shared.insert(CharCreateUiState::default());
+    standard.sync();
+    assert_eq!(label_text(&standard, "Race_10_Label"), "Blood Elf");
+    assert_eq!(label_text(&standard, "Race_29_Label"), "Void Elf");
+}
