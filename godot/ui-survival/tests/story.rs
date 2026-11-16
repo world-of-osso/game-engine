@@ -16,6 +16,7 @@ use shared::protocol::{
 };
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 use ui_toolkit::frame::WidgetData;
+use ui_toolkit::layout_values::Val;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
 use ui_toolkit::widgets::texture::TextureSource;
@@ -124,8 +125,8 @@ fn the_collector_uses_retail_contribution_geometry_and_actions() {
         let second_header = registry
             .get(registry.get_by_name("Contribution1Header").unwrap())
             .unwrap();
-        assert_eq!(first_header.top.value() - frame.top.value(), 62.0);
-        assert_eq!(first_header.left.value() - frame.left.value(), 47.5);
+        assert_eq!(first_header.position.top, Val::Px(62.0));
+        assert_eq!(first_header.position.left, Val::Px(47.5));
         let state_border = registry
             .get(registry.get_by_name("Contribution0StateBorder").unwrap())
             .unwrap();
@@ -141,21 +142,18 @@ fn the_collector_uses_retail_contribution_geometry_and_actions() {
         let contribute_button = registry
             .get(registry.get_by_name("Contribution0Contribute").unwrap())
             .unwrap();
-        assert_eq!(state_border.top.value() - frame.top.value(), 95.0);
-        assert_eq!(state_icon.top.value() - frame.top.value(), 102.0);
+        assert_eq!(state_border.position.top, Val::Px(95.0));
+        assert_eq!(state_icon.position.top, Val::Px(102.0));
         assert_eq!(state_icon.height.value(), 83.0);
-        assert_eq!(description.top.value() - frame.top.value(), 248.0);
-        assert_eq!(status_fill.left.value() - frame.left.value(), 64.0);
-        assert_eq!(status_fill.top.value() - frame.top.value(), 473.0);
+        assert_eq!(description.position.top, Val::Px(248.0));
+        assert_eq!(status_fill.position.left, Val::Px(64.0));
+        assert_eq!(status_fill.position.top, Val::Px(473.0));
         assert_eq!(
             (status_fill.width.value(), status_fill.height.value()),
             (56.0, 15.0)
         );
-        assert_eq!(contribute_button.top.value() - frame.top.value(), 512.0);
-        assert_eq!(
-            second_header.left.value() - first_header.left.value(),
-            264.0
-        );
+        assert_eq!(contribute_button.position.top, Val::Px(512.0));
+        assert_eq!(second_header.position.left, Val::Px(311.5));
         let first = registry
             .get(registry.get_by_name("Contribution0HeaderText").unwrap())
             .unwrap();
