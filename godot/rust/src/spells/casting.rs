@@ -196,14 +196,16 @@ impl GameClient {
         self.account.survival_scavenging.advance(delta);
         self.account.survival_fields.advance(delta);
         self.account.survival_bases.advance(delta);
-        // An ended treatment, search, craft, aimed ability, field work, fishing channel or
-        // build finishes or interrupts its bar before a next one starts.
+        self.survival_npcs.client.advance(delta);
+        // An ended treatment, search, craft, aimed ability, field work, fishing channel,
+        // build or vehicle work finishes or interrupts its bar before a next one starts.
         if let Some(player) = player {
             let mut ended = self.survival_health.treatment.take_ended();
             ended.extend(self.account.survival_scavenging.take_ended());
             ended.extend(self.account.survival_combat.take_ended_casts());
             ended.extend(self.account.survival_fields.take_ended());
             ended.extend(self.account.survival_bases.take_ended());
+            ended.extend(self.survival_npcs.client.take_ended());
             for (cast_id, interrupted) in ended {
                 if interrupted {
                     let reason = shared::spell_data::CastFailReason::Interrupted;
@@ -213,8 +215,8 @@ impl GameClient {
                 }
             }
         }
-        // A survivor's treatment, search, craft, aimed ability, build, field work or fishing
-        // runs on its own cast bar.
+        // A survivor's treatment, search, craft, aimed ability, build, field work, fishing or
+        // vehicle work runs on its own cast bar.
         let own = self
             .survival_health
             .treatment
@@ -222,6 +224,7 @@ impl GameClient {
             .or_else(|| self.account.survival_scavenging.cast())
             .or_else(|| self.account.survival_combat.cast())
             .or_else(|| self.account.survival_bases.cast())
+            .or_else(|| self.survival_npcs.client.cast())
             .cloned()
             .or_else(|| self.survival_field_cast());
         for id in units.into_iter().flatten() {
@@ -250,10 +253,14 @@ impl GameClient {
 
     /// A survivor's search shows Retail `Opening`'s icon, a craft its output item's, an
     /// aimed ability its action bar icon, a build or repair its structure's build drawer
-    /// icon, field work without a Retail spell its tool's or product's.
+    /// icon, field work without a Retail spell its tool's or product's, a vehicle repair
+    /// `Trade_Engineering` and a taming `Ability_Hunter_BeastTaming`.
     fn survival_cast_art(&self, cast_id: u32) -> Option<u32> {
         use game_engine_ui_model::survival_ability_cast::AbilityCast;
         use game_engine_ui_model::survival_scavenging::{SEARCH_ART_SPELL, SEARCH_CAST_ID};
+        if cast_id == game_engine_ui_survival::npc_client::VEHICLE_WORK_CAST_ID {
+            return self.survival_npcs.client.work_icon();
+        }
         if let Some(ability) = AbilityCast::ability_of(cast_id) {
             return Some(game_engine_ui_model::character_frame::ability_icon(ability));
         }

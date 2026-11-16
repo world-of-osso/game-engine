@@ -600,12 +600,9 @@ impl WorldModels {
         ))
     }
 
-    /// Start loading the visual of `appearance` (its virtual items placed for `sheath`);
-    /// `poll` hands it out under the returned request ID. Players load ahead of
-    /// creatures: the loading screen waits for the local player's model.
-    pub fn request(&mut self, appearance: &UnitAppearance, sheath: SheathState) -> u64 {
-        let id = self.next_request;
-        self.next_request += 1;
+    /// A world visual may reuse parts whose prepared appearance lives in its template.
+    /// Only `build_world_visual` can consume those parts without rebuilding the body.
+    pub fn request_world(&mut self, appearance: &UnitAppearance, sheath: SheathState) -> u64 {
         let template_parts = match appearance {
             UnitAppearance::Creature { display_id, items } => {
                 self.template_parts(*display_id, items, sheath, None)
@@ -615,21 +612,30 @@ impl WorldModels {
                 race,
                 class,
                 items,
-            } => self.template_parts(
-                *display_id,
-                items,
-                sheath,
-                Some(FormCustomizationKey {
+            } => {
+                let customization = FormCustomizationKey {
                     race: *race,
                     class: *class,
-                }),
-            ),
+                };
+                self.template_parts(*display_id, items, sheath, Some(customization))
+            }
             UnitAppearance::Player(..) => None,
         };
-        if let Some(parts) = template_parts {
-            self.template_hits.push((id, parts));
-            return id;
-        }
+        let Some(parts) = template_parts else {
+            return self.request(appearance, sheath);
+        };
+        let id = self.next_request;
+        self.next_request += 1;
+        self.template_hits.push((id, parts));
+        id
+    }
+
+    /// Load complete visual parts, including prepared NPC textures, for `build_visual`.
+    /// Detached portraits cannot borrow a world's template materials or appearance.
+    /// Players load ahead of creatures: world entry waits for the local player.
+    pub fn request(&mut self, appearance: &UnitAppearance, sheath: SheathState) -> u64 {
+        let id = self.next_request;
+        self.next_request += 1;
         let (request, priority) = match appearance {
             UnitAppearance::Creature { display_id, items } => (
                 VisualRequest::Creature {
