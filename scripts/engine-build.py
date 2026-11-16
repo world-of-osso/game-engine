@@ -86,10 +86,25 @@ def allowed(repo_name, path, tracked):
         return True
     if path.suffix in SOURCE_SUFFIXES or path.name in {"Cargo.toml", "Cargo.lock"}:
         return True
-    # ui-model embeds the survival defined-items table with include_str!.
-    if tracked and repo_name == ROOT_NAME and parts[:2] == ("godot", "ui-model"):
-        if path.suffix == ".tsv":
-            return True
+    # Crate sources embed tracked data tables with include_str! (survival defined items,
+    # survival talent DB2 rows); a release context without them cannot compile.
+    if (
+        tracked
+        and repo_name == ROOT_NAME
+        and parts[0] == "godot"
+        and "src" in parts
+        and path.suffix in {".tsv", ".csv"}
+    ):
+        return True
+    # Tracked fixtures referenced by Rust test sources are build inputs too.
+    if (
+        tracked
+        and repo_name == ROOT_NAME
+        and parts[0] == "godot"
+        and "tests" in parts
+        and path.suffix in {".csv", ".gd", ".json", ".txt"}
+    ):
+        return True
     # material.rs embeds the ribbon shader with include_str!.
     if tracked and repo_name == ROOT_NAME and parts[:2] == ("godot", "shaders"):
         return path.suffix in {".gdshader", ".gdshaderinc"}

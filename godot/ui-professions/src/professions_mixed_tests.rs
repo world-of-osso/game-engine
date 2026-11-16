@@ -375,7 +375,7 @@ fn professions_db2_catalog_joins_classic_tailoring_recipe() {
         ("Item", "ID,CraftingQualityID\n244634,14\n2589,0\n"),
         (
             "SkillLine",
-            "ID,DisplayName_lang,SpellBookSpellID,CategoryID,ParentSkillLineID,ParentTierIndex\n197,Tailoring,3908,11,0,0\n2540,Classic Tailoring,0,11,197,0\n",
+            "ID,DisplayName_lang,SpellIconFileID,SpellBookSpellID,CategoryID,ParentSkillLineID,ParentTierIndex\n197,Tailoring,4620681,3908,11,0,0\n2540,Classic Tailoring,4620681,0,11,197,0\n",
         ),
         ("SkillLineXTraitTree", "ID,SkillLineID,Variant\n"),
         ("SpellCategories", "SpellID,DifficultyID,Category\n"),

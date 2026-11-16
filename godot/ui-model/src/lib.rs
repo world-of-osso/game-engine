@@ -98,6 +98,7 @@ pub mod survival_combat;
 pub mod survival_fields;
 pub mod survival_horde;
 pub mod survival_items;
+pub mod survival_races;
 pub mod survival_scavenging;
 pub mod talents;
 pub mod talking_head;

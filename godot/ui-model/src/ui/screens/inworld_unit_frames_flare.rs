@@ -395,7 +395,7 @@ fn flare_texts(spec: &FlareFrame, unit: &FlareUnit<'_>, (x, y, width, height): R
     };
     // The name hangs 3 off the `Level` FontString while `showLevel` is on, else from the
     // health bar's TEXT_INSET (UnitFrames.lua:1816-1821). `Level` has no set width
-    // (:2102-2103), so a unit with no level, a survivor, leaves it 0 wide and the 3 remain.
+    // (:2102-2103), so a unit with no level leaves it 0 wide and the 3 remain.
     let level_w = match (spec.show_level, level) {
         (true, Some(_)) => label_width + LEVEL_NAME_GAP,
         (true, None) => LEVEL_NAME_GAP,

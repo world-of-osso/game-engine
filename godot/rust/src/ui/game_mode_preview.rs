@@ -135,10 +135,10 @@ impl RegistryUi {
         }
     }
 
-    /// Forever character creation for survival, with `background` (index into
-    /// `SurvivalBackground::ALL`, negative for none) picked.
+    /// Forever character creation for survival, with ChrRaces `race` and `background`
+    /// (index into `SurvivalBackground::ALL`, negative for none) picked.
     #[func]
-    fn show_survival_create_preview(&mut self, background: i64) -> GString {
+    fn show_survival_create_preview(&mut self, race: i64, background: i64) -> GString {
         let result = party_preview::load_data_root().and_then(|()| {
             set_thread_skin(ActiveSkin::Forever);
             self.set_ui_scale(1.0)?;
@@ -147,7 +147,9 @@ impl RegistryUi {
                 return Err(error.to_string());
             }
             let background = u8::try_from(background).ok().and_then(background_at);
+            let selected_race = u8::try_from(race).map_err(|_| format!("Race {race}"))?;
             self.set_state(CharCreateUiState {
+                selected_race,
                 survival: Some(SurvivalCreateUi { background }),
                 ..Default::default()
             })

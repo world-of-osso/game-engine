@@ -426,29 +426,43 @@ impl GameClient {
             return Ok(None);
         }
         let player = player.ok_or("Talents requires a local player class")?;
-        let spec = self
-            .account
-            .spells
-            .spec()
-            .ok_or("Talents requires an active specialization")?;
         let catalog = self
             .spells
             .catalog()
             .ok_or("Talents is waiting for the local spell catalog")?;
-        if game_engine_ui_model::talents::is_initial_specialization(catalog, spec)? {
-            return Ok(None);
-        }
-        let key = (player.class_id, spec);
-        if !self.spells.talent_views.contains_key(&key) {
-            let data = game_engine_ui_model::paths::resolve_data_path("");
-            let loaded = game_engine_ui_model::talents::load_talent_view(
-                &data,
-                player.class_id,
-                spec,
-                catalog,
-            );
-            self.spells.talent_views.insert(key, loaded);
-        }
+        let data = game_engine_ui_model::paths::resolve_data_path("");
+        let spec = self.account.spells.spec();
+        let key = match self.survival_talent_tree() {
+            // A survivor's background tree replaces its class tree (game-server spec
+            // "Background talent trees").
+            Some(tree_id) => {
+                let key = (0, tree_id);
+                if !self.spells.talent_views.contains_key(&key) {
+                    let loaded = game_engine_ui_model::talents::load_survival_talent_view(
+                        &data, tree_id, catalog,
+                    );
+                    self.spells.talent_views.insert(key, loaded);
+                }
+                key
+            }
+            None => {
+                let spec = spec.ok_or("Talents requires an active specialization")?;
+                if game_engine_ui_model::talents::is_initial_specialization(catalog, spec)? {
+                    return Ok(None);
+                }
+                let key = (player.class_id, spec);
+                if !self.spells.talent_views.contains_key(&key) {
+                    let loaded = game_engine_ui_model::talents::load_talent_view(
+                        &data,
+                        player.class_id,
+                        spec,
+                        catalog,
+                    );
+                    self.spells.talent_views.insert(key, loaded);
+                }
+                key
+            }
+        };
         self.spells.talent_views[&key].clone().map(|mut view| {
             view.editor = self.account.talents.clone();
             view.level = player.level as u8;
@@ -465,7 +479,7 @@ impl GameClient {
                 .snapshot
                 .as_ref()
                 .and_then(|s| s.talents.clone())
-                .filter(|t| t.spec_id == spec);
+                .filter(|t| Some(t.spec_id) == spec);
             view.pvp_slot = self.battleground.view.talent_slot;
             view.pvp_error = (!self.battleground.view.error.is_empty())
                 .then(|| self.battleground.view.error.clone());
@@ -491,11 +505,25 @@ impl GameClient {
         self.spellbook_state_for_tab_at_scale(tab, scale)
     }
 
+    /// The survival background tree the server sent the player's talent config for, if
+    /// its game mode gives it one.
+    fn survival_talent_tree(&self) -> Option<u32> {
+        let tree_id = self.account.talents.snapshot.as_ref()?.tree_id;
+        game_engine_core::talent_data::survival::is_survival_tree(tree_id).then_some(tree_id)
+    }
+
     fn spellbook_state_for_tab_at_scale(
         &mut self,
         tab: PlayerSpellsTab,
         scale: f32,
     ) -> Result<SpellbookFrameState, String> {
+        let spec_tab_hidden = self.survival_talent_tree().is_some();
+        // PlayerSpellsFrameMixin:SetToDefaultAvailableTab: Talents first.
+        let tab = if spec_tab_hidden && tab == PlayerSpellsTab::Specialization {
+            PlayerSpellsTab::Talents
+        } else {
+            tab
+        };
         let player = self.spellbook_player();
         let talents = self.load_spellbook_talents(player, tab)?;
         let mut content = self.spellbook_content(player);
@@ -514,6 +542,7 @@ impl GameClient {
             portrait_fdid: self.drawable_fdid(content.portrait_fdid),
             tab,
             can_activate_spec: player.is_some_and(|player| player.level >= 10),
+            spec_tab_hidden,
             ..content
         };
         state.selected = state.selected.min(state.categories.len().saturating_sub(1));
