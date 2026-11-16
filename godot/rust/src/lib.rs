@@ -709,6 +709,7 @@ impl INode3D for GameClient {
             || self.achievement_pointer(&event)
             || self.battleground_pointer(&event)
             || self.raid_info_pointer(&event)
+            || self.survival_build_scroll_pointer(&event)
             || self.cooldown_settings_pointer(&event)
             || self.follower_dungeon_pointer(&event)
             || self.adventure_guide_pointer(&event)

@@ -226,7 +226,14 @@ impl crate::GameClient {
         )) - f32::from(u8::from(
             bindings.is_just_pressed(InputAction::HousingRotateRight, &input),
         ));
-        let steps = scroll.signum() + keys;
+        // The wheel over the drawer scrolls its tiles instead.
+        let pointer = Vector2::from_array(self.physical_input.pointer());
+        let wheel = if self.survival_build_frames_contain(pointer) {
+            0.0
+        } else {
+            scroll.signum()
+        };
+        let steps = wheel + keys;
         if steps != 0.0 {
             self.account.survival_bases.rotate(steps);
         }
@@ -559,6 +566,28 @@ impl crate::GameClient {
                 .account
                 .send_survival_base(SurvivalStorageClosed { object }),
             None => Ok(()),
+        }
+    }
+
+    /// Wheel and thumb input on the build drawer's tile list (it scrolls past three rows).
+    pub(crate) fn survival_build_scroll_pointer(&mut self, event: &Gd<InputEvent>) -> bool {
+        if !self.account.survival_bases.mode.open {
+            return false;
+        }
+        let Some(mut ui) = self.survival_bases.build_ui.clone() else {
+            return false;
+        };
+        let taken = ui.bind_mut().scroll_list_input(event);
+        match taken {
+            Ok(true) => {
+                self.mark_viewport_input_handled();
+                true
+            }
+            Ok(false) => false,
+            Err(error) => {
+                crate::frame_error::report_once(&format!("Survival build drawer scroll: {error}"));
+                false
+            }
         }
     }
 

@@ -10,6 +10,7 @@
 //! with the structure's icon as its portrait and its storage as item buttons.
 
 use game_engine_ui_model::bank_art::{ITEM_BUTTON, SlotItem, edit_box, item_slot, texture};
+use game_engine_ui_model::minimal_scroll_bar::{MinimalScrollBar, Unscrollable, scroll_list_attr};
 use game_engine_ui_model::quest_art::{
     DynName, named_atlas_texture, panel_button, window_chrome, window_portrait_slot,
     window_portrait_texture,
@@ -21,6 +22,7 @@ use ui_toolkit::screen::SharedContext;
 use ui_toolkit::text_measure::measure_text;
 use ui_toolkit::widget_def::Element;
 use ui_toolkit::widgets::font_string::GameFont;
+use ui_toolkit::widgets::scroll_list::ScrollGeometry;
 
 pub const SURVIVAL_BUILD_FRAME: &str = "SurvivalBuildFrame";
 pub const SURVIVAL_BASE_PANEL: &str = "SurvivalBasePanel";
@@ -57,6 +59,12 @@ const DRAWER_PAD: f32 = 20.0;
 const DRAWER_TOP: f32 = 150.0;
 const ROW: f32 = 45.0;
 const GAP: f32 = 10.0;
+/// Tile rows the drawer shows; more scroll (Retail `HouseEditorStorageFrame` scrolls its
+/// catalog grid in a fixed frame). Chosen: three rows keep the drawer clear of the chat
+/// frame at the bottom left, which Retail hides in the house editor and build mode keeps.
+const VISIBLE_ROWS: usize = 3;
+/// The scroll list of the drawer's tiles: one scroll row is one tile row.
+pub const TILE_LIST: &str = "SurvivalBuildTiles";
 const DEFAULT_TILE: &str = "house-chest-list-item-default";
 const ACTIVE_TILE: &str = "house-chest-list-item-active";
 
@@ -67,7 +75,7 @@ pub fn survival_build_screen(ctx: &SharedContext) -> Element {
         .expect("SurvivalBuildView in context");
     let controls = controls(view);
     let (drawer, instructions) = if view.open {
-        (drawer(view), instructions(view))
+        (drawer(ctx, view), instructions(view))
     } else {
         (Element::default(), Element::default())
     };
@@ -109,11 +117,15 @@ fn controls(view: &SurvivalBuildView) -> Element {
 }
 
 /// The build drawer: `HouseEditorStorageFrame`'s chest art with one catalog tile per
-/// structure, at the screen's left edge like the storage drawer.
-fn drawer(view: &SurvivalBuildView) -> Element {
+/// structure, at the screen's left edge like the storage drawer; past three rows the tiles
+/// scroll beside a `MinimalScrollBar`.
+fn drawer(ctx: &SharedContext, view: &SurvivalBuildView) -> Element {
     let rows = view.tiles.len().div_ceil(COLUMNS).max(1);
-    let width = 2.0 * DRAWER_PAD + COLUMNS as f32 * COLUMN_PITCH - (COLUMN_PITCH - TILE);
-    let height = TILES_TOP + rows as f32 * ROW_PITCH - (ROW_PITCH - TILE) + DRAWER_PAD;
+    let shown = rows.min(VISIBLE_ROWS);
+    let grid_width = COLUMNS as f32 * COLUMN_PITCH - (COLUMN_PITCH - TILE);
+    let width = 2.0 * DRAWER_PAD + grid_width;
+    let grid_height = shown as f32 * ROW_PITCH - (ROW_PITCH - TILE);
+    let height = TILES_TOP + grid_height + DRAWER_PAD;
     // Chosen: under the top-left damage and threat meters, which Retail hides in the
     // house editor and survival build mode keeps.
     let top = DRAWER_TOP.min((view.viewport[1] - height).max(0.0));
@@ -127,16 +139,7 @@ fn drawer(view: &SurvivalBuildView) -> Element {
         "house-chest-header-bg",
         (0.0, 0.0, width, 68.0),
     );
-    let tiles: Element = view
-        .tiles
-        .iter()
-        .enumerate()
-        .flat_map(|(index, tile)| {
-            let left = DRAWER_PAD + (index % COLUMNS) as f32 * COLUMN_PITCH;
-            let top = TILES_TOP + (index / COLUMNS) as f32 * ROW_PITCH;
-            build_tile(tile, left, top)
-        })
-        .collect();
+    let tiles = tile_grid(ctx, view, rows, (grid_width, grid_height));
     let status = view.status.as_str();
     let title_width = width - 2.0 * DRAWER_PAD;
     rsx! {r#frame {name:"SurvivalBuildDrawer",width,height,left:0.0,top,pos_type:"absolute",mouse_enabled:true,strata:FrameStrata::Dialog,
@@ -144,6 +147,48 @@ fn drawer(view: &SurvivalBuildView) -> Element {
         fontstring {name:"SurvivalBuildDrawerTitle",text:"Build",width:title_width,height:28.0,left:DRAWER_PAD,top:20.0,pos_type:"absolute",font_size:18.0,font_color:"1.0,0.82,0.0,1.0",justify_h:"LEFT",shadow_color:"0.0,0.0,0.0,1.0",shadow_offset:"1,-1",mouse_enabled:false}
         fontstring {name:"SurvivalBuildDrawerStatus",text:status,width:title_width,height:20.0,left:DRAWER_PAD,top:72.0,pos_type:"absolute",font_size:12.0,justify_h:"LEFT",mouse_enabled:false}
         {tiles}
+    }}
+}
+
+/// The tiles of the rows scrolled into view, and the bar beside them while there are more.
+fn tile_grid(
+    ctx: &SharedContext,
+    view: &SurvivalBuildView,
+    rows: usize,
+    (width, height): (f32, f32),
+) -> Element {
+    let geometry = ScrollGeometry {
+        row_count: rows,
+        visible_rows: VISIBLE_ROWS,
+        row_height: ROW_PITCH,
+        track_height: height - 38.0,
+    };
+    let first = geometry.clamp(ctx.scroll_first_row(TILE_LIST));
+    let tiles: Element = view
+        .tiles
+        .iter()
+        .enumerate()
+        .skip(first * COLUMNS)
+        .take(VISIBLE_ROWS * COLUMNS)
+        .flat_map(|(index, tile)| {
+            let left = (index % COLUMNS) as f32 * COLUMN_PITCH;
+            let top = (index / COLUMNS - first) as f32 * ROW_PITCH;
+            build_tile(tile, left, top)
+        })
+        .collect();
+    let bar = MinimalScrollBar {
+        list: TILE_LIST,
+        left: width + 4.0,
+        top: 0.0,
+        height,
+        geometry,
+        offset: first,
+        unscrollable: Unscrollable::HideBar,
+    }
+    .element();
+    let config = scroll_list_attr(&geometry);
+    rsx! {r#frame {name:{DynName(TILE_LIST.into())},width,height,left:DRAWER_PAD,top:TILES_TOP,pos_type:"absolute",mouse_enabled:true,scroll_list:config,
+        {tiles}{bar}
     }}
 }
 
