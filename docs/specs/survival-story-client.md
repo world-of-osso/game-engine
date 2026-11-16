@@ -1,0 +1,40 @@
+# Survival story and prestige client
+
+The client presents the world-shared survival story and prestige decisions from game-server `docs/specs/survival-mode.md` section 22. [The system page](../wiki/systems/survival-story.md) describes the native hosts and wire routing.
+
+## What it must do
+
+- [x] Present server story progress in the existing scenario tracker, approved radio lines in TalkingHead, and chapter rewards in the invasion alert toast.
+- [x] Use the Retail ContributionCollectionFrame layout, per-state artwork and state colours; send only an available contribution ID and close the active collector by object identity.
+- [x] Page the offered legacy choices through PlayerChoiceFrame. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
+- [x] Show the survivor's campaign and reset rank in character select and its reset rank in the player tooltip.
+- [x] Route story, prestige roster and replicated reset-rank data through the native account and replica codec paths. Standard characters do not receive survival presentation.
+
+## How it works
+
+- [Survival story](../wiki/systems/survival-story.md)
+- [Survival hordes](../wiki/systems/survival-hordes.md) — shared TalkingHead host
+
+## Implementation inventory
+
+- `godot/ui-model/src/survival_story.rs` — collector and prestige state, offered-choice validation and server radio projection.
+- `godot/ui-survival/src/story_component.rs` — collector, legacy choices, reset confirmation and chapter toast.
+- `godot/rust/src/survival_story.rs` and `ui/survival_story.rs` — native state sync and input dispatch.
+- `godot/rust/src/account.rs`, `talking_head.rs`, `tooltip_units.rs` — message routing and existing HUD integrations.
+- `godot/session/src/game_modes.rs` and `godot/network/src/replica/codec.rs` — roster metadata and replicated reset rank.
+
+## Tests asserting this spec
+
+- `godot/ui-survival/tests/story.rs` — layouts, local child coordinates, state colours, paging and popup actions.
+- `godot/ui-model/src/survival_story.rs` tests — collector identity, approved server radio and offered legacy selection.
+- `godot/rust/src/account_game_modes_tests.rs` — real decoded messages reach the correct client state.
+- `godot/ui-model/tests/roster_mapping.rs` — campaign/reset card mapping.
+- `godot/network/src/replica` tests — full fingerprint and missing/unknown codec errors.
+
+## Known gaps (current cycle)
+
+- [ ] Live siege scheduling and refuge/NPC changes require the unlanded WP7b/WP12 server integrations. Typed event/flag contracts alone do not prove those world changes.
+
+## Out of scope
+
+Acts II–V content, and new player magic. Story and prestige prose remains owned by the server's approved `story_strings.tsv` table.

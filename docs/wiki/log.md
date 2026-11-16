@@ -1,3 +1,7 @@
+## Survival story and prestige — 2026-11-16
+
+VERIFIED, TEST/PRIVATE LIVE: story messages reach the tracker, collector, TalkingHead and prestige UI. Local legacy-art coordinates and popup button strata correct the observed visual defects. A confirmed reset returns StoryWren at level 1; the survival roster and player tooltip show Reset 1. Contribution state colours now match the authored table. See [[survival-story]] for sources, assets and the pending WP7b/WP12 world integrations.
+
 ## Roof canopy support point — 2026-11-16
 
 VERIFIED (native M2/SKIN): display 90529 has a horizontal canopy. Its post feet were incorrectly snapped to the wall top, which raised the canopy and left posts hanging above the wall. Explicit beam/eave support points and a canopy-only cover rectangle replace the GeoBox-minimum snap; native geometry tests compare the rendered roof with the shelter samples. See [[survival-bases#roofs-and-heights-wp10b]]. VERIFIED, LIVE: the 10 yd elevated side view and inspected 3× crop frame the horizontal cover, wall, sheltered survivor and warmth tooltip together; see [[survival-bases#canopy-support-live-proof--2026-11-16]].
