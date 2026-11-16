@@ -574,11 +574,6 @@ impl GameObjects {
                 &(info.display_id as i64).to_variant(),
             );
             parent.add_child(&node);
-            if self.fire_sound_gain.is_some_and(|gain| gain > 0.0)
-                && let Some(player) = fire_sound.as_mut()
-            {
-                player.play();
-            }
             self.objects.insert(
                 id,
                 ObjectNode {
@@ -624,6 +619,12 @@ impl GameObjects {
             0.0,
         ));
         object.node.set_scale(Vector3::ONE * info.scale);
+        if changed
+            && self.fire_sound_gain.is_some_and(|gain| gain > 0.0)
+            && let Some(player) = object.fire_sound.as_mut()
+        {
+            player.play();
+        }
         self.collision_epoch = self.collision_epoch.wrapping_add(1);
         if object.collision != collision.0 {
             object.collision = collision.0;
