@@ -44,7 +44,7 @@ Rules and numbers: game-server `docs/specs/survival-mode.md` section 10 "World e
 - [x] Lightning that strikes within 300 yd flashes the sky at once; a strike on the survivor is a raid warning (`You are struck by lightning!`).
 - [x] The needs HUD's warmth tooltip shows the shelter status ([needs HUD spec](survival-needs-hud.md)).
 - [x] A migration or fire report (`WorldEventNews`) uses the notice it carries: radio reports play in TalkingHead; raid warnings show and sound like event arrivals.
-- [x] Flood zones (`WORLD_EVENT_FLOOD`, `SurvivalFlood`) draw as the map's Slow Water material across each server-defined low-ground rectangle. The client advances water height from the sent clock and rate, and changes only the surface transform as the level rises or falls. Zones draw only on their map; no mesh or material rebuild runs per frame.
+- [ ] Flood zones (`WORLD_EVENT_FLOOD`, `SurvivalFlood`) use the map's Slow Water material and clip the surface at sampled terrain above the maximum flood level, so the shoreline follows terrain instead of a flat rectangle. The shoreline reaches a Goldshire road or building; geometry rebuilds only when streamed terrain changes, while the server clock changes only the surface transform. Zones draw only on their map; no mesh or material rebuild runs per frame.
 - [ ] Fire patches use replicated game objects with Retail GameObjectDisplayInfo 200 (FileDataID 189118, `world/azeroth/burningsteppes/passivedoodads/bonfire/orcbonfire.m2`), show their flames at 20 yd, and play the associated SoundKit 3244 loop (FileDataID 566129, 8–30 yd); the fire effect does not tint the full scene. A failed douse displays the server's `SurvivalDouseRefused.text` in the UI error frame.
 
 ### Rebuild guard
@@ -66,7 +66,7 @@ Rules and numbers: game-server `docs/specs/survival-mode.md` section 10 "World e
 - `godot/rust/src/survival_environment/snow_cover.rs`, `godot/shaders/survival_snow.gdshaderinc` (in `terrain`, `wmo`, `m2`, `ground_detail.gdshader`), `godot/project.godot` `survival_snow_cover` — snow cover.
 - `godot/rust/src/survival_environment/unit_lights.rs` — unit light nodes.
 - `godot/rust/src/survival_environment/world_events.rs`, `godot/ui-model/src/survival_world_events.rs` — event arrivals, ends and mid-event reports, strike warnings and shelter wording; `godot/rust/src/talking_head.rs` the forecast and radio reports; `godot/core/src/ui_sound_kits.rs` `RAID_WARNING`.
-- `godot/core/src/survival_flood.rs`, `godot/core/tests/survival_flood.rs` — flat, chunk-UV Slow Water geometry for a flood zone; `godot/rust/src/survival_environment/flood.rs` — receive and clock the zone surfaces; `godot/rust/src/terrain/{objects.rs,wmo_liquid.rs}` — reuse the terrain LiquidType material.
+- `godot/core/src/survival_flood.rs`, `godot/core/tests/survival_flood.rs` — terrain-clipped, chunk-UV Slow Water geometry for a flood zone; `godot/rust/src/survival_environment/flood.rs` — sample streamed terrain and rebuild the shoreline only when its data epoch changes, then clock the surface; `godot/rust/src/terrain/{objects.rs,wmo_liquid.rs}` — reuse the terrain LiquidType material.
 - `godot/shaders/precipitation_process.gdshader`, `godot/shaders/precipitation_draw.gdshader` — drop placement and drawing.
 - `godot/rust/src/lighting/assets.rs` — `sample_weather`, Storm LightParams blend, `WaterLight::scale`.
 - `godot/rust/src/lighting/mod.rs` — `WorldLighting::sync` survival input.

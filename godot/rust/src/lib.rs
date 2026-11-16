@@ -3735,10 +3735,12 @@ impl GameClient {
                 .sync(&mut parent, &self.terrain, &terrain::objects::AllObjects);
         }
         if let Some(map_id) = self.world_map_id
-            && let Err(error) =
-                self.survival
-                    .flood
-                    .sync(&mut parent, &mut self.world_objects, map_id)
+            && let Err(error) = self.survival.flood.sync(
+                &mut parent,
+                &self.terrain,
+                &mut self.world_objects,
+                map_id,
+            )
         {
             frame_error::report_once(&error);
         }

@@ -12,11 +12,12 @@ use godot::{
 };
 use shared::protocol::{SurvivalFlood, SurvivalFloodZone};
 
-use crate::terrain::objects::TerrainObjects;
+use crate::terrain::{objects::TerrainObjects, streaming::StreamedTerrain};
 
 struct Surface {
     node: Option<Gd<MeshInstance3D>>,
     level_bits: Option<u32>,
+    terrain_epoch: Option<u64>,
     visible: bool,
 }
 
@@ -51,6 +52,7 @@ impl FloodWater {
             .map(|_| Surface {
                 node: None,
                 level_bits: None,
+                terrain_epoch: None,
                 visible: false,
             })
             .collect();
@@ -71,6 +73,7 @@ impl FloodWater {
                 node.free();
             }
             surface.level_bits = None;
+            surface.terrain_epoch = None;
             surface.visible = false;
         }
     }
@@ -86,6 +89,7 @@ impl FloodWater {
     pub fn sync(
         &mut self,
         parent: &mut Gd<Node3D>,
+        terrain: &StreamedTerrain,
         objects: &mut TerrainObjects,
         map_id: u32,
     ) -> Result<(), String> {
@@ -100,6 +104,7 @@ impl FloodWater {
                 zone,
                 minutes,
                 parent,
+                terrain,
                 objects,
                 map_id,
             )?;
@@ -137,6 +142,7 @@ fn sync_surface(
     zone: &SurvivalFloodZone,
     minutes: f64,
     parent: &mut Gd<Node3D>,
+    terrain: &StreamedTerrain,
     objects: &mut TerrainObjects,
     map_id: u32,
 ) -> Result<(), String> {
@@ -145,18 +151,33 @@ fn sync_surface(
             node.free();
         }
         surface.level_bits = None;
+        surface.terrain_epoch = None;
         surface.visible = false;
         return Ok(());
     }
-    if surface.node.is_none() {
-        let mut node = objects.flood_surface(zone.map_id, zone_geometry(zone))?;
+    let terrain_epoch = terrain.data_epoch();
+    if surface.terrain_epoch != Some(terrain_epoch) {
+        if let Some(node) = surface.node.take() {
+            node.free();
+        }
+        surface.level_bits = None;
+        surface.visible = false;
+        let geometry = zone_geometry(zone, terrain);
+        if geometry.indices.is_empty() {
+            surface.terrain_epoch = Some(terrain_epoch);
+            return Ok(());
+        }
+        let mut node = objects.flood_surface(zone.map_id, geometry)?;
         node.set_name(&format!("SurvivalFlood{}", zone.name));
         parent.add_child(&node);
         surface.node = Some(node);
+        surface.terrain_epoch = Some(terrain_epoch);
         surface.visible = true;
     }
+    let Some(node) = surface.node.as_mut() else {
+        return Ok(());
+    };
     let level = flood.level_at(zone, minutes);
-    let node = surface.node.as_mut().expect("created flood surface");
     if !surface.visible {
         node.set_visible(true);
         surface.visible = true;
@@ -168,6 +189,18 @@ fn sync_surface(
     Ok(())
 }
 
-fn zone_geometry(zone: &SurvivalFloodZone) -> WaterGeometry {
-    flood_geometry([zone.min_x, zone.min_y], [zone.max_x, zone.max_y])
+fn zone_geometry(zone: &SurvivalFloodZone, terrain: &StreamedTerrain) -> WaterGeometry {
+    flood_geometry(
+        [zone.min_x, zone.min_y],
+        [zone.max_x, zone.max_y],
+        zone.flood_level,
+        |x, y| {
+            let z = -y;
+            let tile = game_engine_core::terrain_height_data::bevy_to_tile_coords(x, z);
+            terrain.parsed_tiles.get(&tile)?;
+            terrain
+                .height_at(x, z)
+                .or_else(|| terrain.water_surface_at(x, z))
+        },
+    )
 }

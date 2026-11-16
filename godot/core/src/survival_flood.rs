@@ -1,9 +1,8 @@
 //! A survival flood's water (game-server `docs/specs/survival-mode.md` section 10 "World
-//! events", flood): the flat surface over a flood zone, in Godot axes at height 0 (the
-//! extension raises it to the water's level as the flood rises and falls). It is a grid of
-//! map-chunk-sized quads textured as terrain water is, one texture repeat per chunk, and
-//! wound as WMO liquid (`wmo_liquid`) is, so the liquid materials draw it unchanged. Ground
-//! above the water's level hides it.
+//! events", flood): the surface over a flood zone, in Godot axes at height 0 (the extension
+//! raises it to the water's level as the flood rises and falls). Its grid is sampled at half
+//! a terrain quad, carries the terrain liquid's chunk-scaled UVs, and is clipped to the
+//! maximum flood contour. It keeps WMO liquid winding so the shared liquid material draws it.
 
 use crate::adt::WaterGeometry;
 
@@ -14,55 +13,137 @@ const CHUNK_SIZE: f32 = 1600.0 / 3.0 / 16.0;
 /// survey of map 0's MH2O).
 pub const FLOOD_LIQUID_TYPE: u16 = 5;
 
-/// The water over the WoW rectangle `min`..`max` (x, y), at height 0.
-pub fn flood_geometry(min: [f32; 2], max: [f32; 2]) -> WaterGeometry {
-    let spans = [0, 1].map(|axis| (max[axis] - min[axis]).max(0.0));
-    let cells = spans.map(|span| ((span / CHUNK_SIZE).ceil() as usize).max(1));
-    let (positions, uvs) = grid_vertices(min, spans, cells);
-    let indices = grid_indices(cells);
-    let count = positions.len();
-    WaterGeometry {
-        positions,
-        normals: vec![[0.0, 1.0, 0.0]; count],
-        uvs,
-        colors: vec![[1.0; 4]; count],
-        indices,
-    }
+/// Samples half a terrain quad per cell. This gives the shoreline enough resolution to
+/// follow the terrain instead of drawing the full zone as one rectangular pond.
+const FLOOD_CELL_SIZE: f32 = CHUNK_SIZE / 16.0;
+
+#[derive(Clone, Copy)]
+struct FloodVertex {
+    x: f32,
+    y: f32,
+    ground_level: f32,
+    grid_index: Option<u32>,
 }
 
-fn grid_vertices(
+/// The water surface inside the WoW rectangle `min`..`max` (x, y), clipped where terrain
+/// rises above the maximum flood level. `ground_height` returns `None` where no streamed
+/// terrain or water is available.
+pub fn flood_geometry(
+    min: [f32; 2],
+    max: [f32; 2],
+    max_water_level: f32,
+    mut ground_height: impl FnMut(f32, f32) -> Option<f32>,
+) -> WaterGeometry {
+    let spans = [0, 1].map(|axis| (max[axis] - min[axis]).max(0.0));
+    let cells = spans.map(|span| ((span / FLOOD_CELL_SIZE).ceil() as usize).max(1));
+    let (mut geometry, grid) = sample_flood_grid(min, spans, cells, &mut ground_height);
+    let [columns, rows] = cells;
+    let mut polygon = Vec::with_capacity(4);
+    for row in 0..rows {
+        for column in 0..columns {
+            let quad = [
+                row * (columns + 1) + column,
+                row * (columns + 1) + column + 1,
+                (row + 1) * (columns + 1) + column + 1,
+                (row + 1) * (columns + 1) + column,
+            ];
+            for corners in [[0, 1, 2], [0, 2, 3]] {
+                let [Some(a), Some(b), Some(c)] = corners.map(|corner| grid[quad[corner]]) else {
+                    continue;
+                };
+                clip_triangle([a, b, c], max_water_level, &mut polygon);
+                append_clipped_polygon(&polygon, &mut geometry);
+            }
+        }
+    }
+    geometry
+}
+
+fn sample_flood_grid(
     min: [f32; 2],
     spans: [f32; 2],
-    cells: [usize; 2],
-) -> (Vec<[f32; 3]>, Vec<[f32; 2]>) {
-    let [columns, rows] = cells;
+    [columns, rows]: [usize; 2],
+    ground_height: &mut impl FnMut(f32, f32) -> Option<f32>,
+) -> (WaterGeometry, Vec<Option<FloodVertex>>) {
     let vertex_count = (columns + 1) * (rows + 1);
-    let mut positions = Vec::with_capacity(vertex_count);
-    let mut uvs = Vec::with_capacity(vertex_count);
-    for j in 0..=rows {
-        for i in 0..=columns {
-            let x = min[0] + spans[0] * i as f32 / columns as f32;
-            let y = min[1] + spans[1] * j as f32 / rows as f32;
-            positions.push([x, 0.0, -y]);
-            uvs.push([x / CHUNK_SIZE, y / CHUNK_SIZE]);
+    let mut geometry = WaterGeometry {
+        positions: Vec::with_capacity(vertex_count),
+        normals: Vec::with_capacity(vertex_count),
+        uvs: Vec::with_capacity(vertex_count),
+        colors: Vec::with_capacity(vertex_count),
+        indices: Vec::with_capacity(columns * rows * 6),
+    };
+    let mut grid = Vec::with_capacity(vertex_count);
+    for row in 0..=rows {
+        for column in 0..=columns {
+            let x = min[0] + spans[0] * column as f32 / columns as f32;
+            let y = min[1] + spans[1] * row as f32 / rows as f32;
+            let grid_index = geometry.positions.len() as u32;
+            geometry.positions.push([x, 0.0, -y]);
+            geometry.normals.push([0.0, 1.0, 0.0]);
+            geometry.uvs.push([x / CHUNK_SIZE, y / CHUNK_SIZE]);
+            geometry.colors.push([1.0; 4]);
+            grid.push(ground_height(x, y).map(|ground_level| FloodVertex {
+                x,
+                y,
+                ground_level,
+                grid_index: Some(grid_index),
+            }));
         }
     }
-    (positions, uvs)
+    (geometry, grid)
 }
 
-fn grid_indices([columns, rows]: [usize; 2]) -> Vec<u32> {
-    let corner = |i: usize, j: usize| (j * (columns + 1) + i) as u32;
-    let mut indices = Vec::with_capacity(columns * rows * 6);
-    for j in 0..rows {
-        for i in 0..columns {
-            let quad = [
-                corner(i, j),
-                corner(i + 1, j),
-                corner(i + 1, j + 1),
-                corner(i, j + 1),
-            ];
-            indices.extend([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]);
+fn clip_triangle(triangle: [FloodVertex; 3], max_water_level: f32, polygon: &mut Vec<FloodVertex>) {
+    polygon.clear();
+    let mut previous = triangle[2];
+    let mut previous_is_wet = previous.ground_level < max_water_level;
+    for current in triangle {
+        let current_is_wet = current.ground_level < max_water_level;
+        if previous_is_wet != current_is_wet {
+            polygon.push(intersect_flood_level(previous, current, max_water_level));
         }
+        if current_is_wet {
+            polygon.push(current);
+        }
+        previous = current;
+        previous_is_wet = current_is_wet;
     }
-    indices
+}
+
+fn intersect_flood_level(from: FloodVertex, to: FloodVertex, level: f32) -> FloodVertex {
+    let fraction = (level - from.ground_level) / (to.ground_level - from.ground_level);
+    FloodVertex {
+        x: from.x + (to.x - from.x) * fraction,
+        y: from.y + (to.y - from.y) * fraction,
+        ground_level: level,
+        grid_index: None,
+    }
+}
+
+fn append_clipped_polygon(vertices: &[FloodVertex], geometry: &mut WaterGeometry) {
+    if vertices.len() < 3 {
+        return;
+    }
+    let first = append_clipped_vertex(vertices[0], geometry);
+    let mut previous = append_clipped_vertex(vertices[1], geometry);
+    for vertex in &vertices[2..] {
+        let current = append_clipped_vertex(*vertex, geometry);
+        geometry.indices.extend([first, previous, current]);
+        previous = current;
+    }
+}
+
+fn append_clipped_vertex(vertex: FloodVertex, geometry: &mut WaterGeometry) -> u32 {
+    if let Some(index) = vertex.grid_index {
+        return index;
+    }
+    let index = geometry.positions.len() as u32;
+    geometry.positions.push([vertex.x, 0.0, -vertex.y]);
+    geometry.normals.push([0.0, 1.0, 0.0]);
+    geometry
+        .uvs
+        .push([vertex.x / CHUNK_SIZE, vertex.y / CHUNK_SIZE]);
+    geometry.colors.push([1.0; 4]);
+    index
 }
