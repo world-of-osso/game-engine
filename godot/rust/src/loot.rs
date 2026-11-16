@@ -173,6 +173,25 @@ impl GameClient {
         self.account.send_survival_container_take(object, slot)
     }
 
+    /// Take every slot in the open loot window through its owning protocol channel.
+    pub(crate) fn take_all_open_loot(&mut self) -> Result<String, String> {
+        let corpse = self.loot.state.corpse.ok_or("no loot window open")?;
+        let container = self.loot.container;
+        let slots = self.loot.state.slots.clone();
+        for slot in &slots {
+            let result = match container {
+                Some(object) => self.take_container_slot(object, slot.slot),
+                None => self.account.send_loot_slot(corpse, slot.slot),
+            };
+            result.map_err(|error| error.to_string())?;
+        }
+        Ok(slots
+            .iter()
+            .map(|slot| loot_chat_text(&slot.content))
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+
     /// True means this is a lootable NPC corpse, including an out-of-range one.
     pub(super) fn send_corpse_loot(&mut self, id: u64) -> Result<bool, FrameError> {
         let is_lootable_npc = self.loot.lootable.contains(&id)

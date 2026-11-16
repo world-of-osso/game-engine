@@ -145,7 +145,7 @@ impl crate::GameClient {
             Request::SpellStop => self.spell_stop_ipc(),
             Request::QuestInteract { npc } => self.quest_interact(&npc),
             Request::QuestInteractGameObject { entry } => self.quest_interact_gameobject(entry),
-            Request::LootTakeAll => self.loot_take_all(),
+            Request::LootTakeAll => self.take_all_open_loot(),
             request => return self.item_request(request),
         };
         Ok(match answer {
@@ -362,25 +362,6 @@ impl crate::GameClient {
             self.mailbox.session.expect_open(id);
         }
         Ok(format!("use {} (entry {entry})", info.name))
-    }
-
-    /// The original `handle_loot_take_all` (src/ipc/plugin.rs:742): takes every slot of
-    /// the open loot window; the answer lists what was on them.
-    fn loot_take_all(&self) -> Result<String, String> {
-        let corpse = self.loot.state.corpse.ok_or("no loot window open")?;
-        for slot in &self.loot.state.slots {
-            self.account
-                .send_loot_slot(corpse, slot.slot)
-                .map_err(|error| error.to_string())?;
-        }
-        Ok(self
-            .loot
-            .state
-            .slots
-            .iter()
-            .map(|slot| loot_chat_text(&slot.content))
-            .collect::<Vec<_>>()
-            .join("\n"))
     }
 
     fn group_ipc(&self, what: &str, command: GroupCommand, sent: String) -> Result<String, String> {
