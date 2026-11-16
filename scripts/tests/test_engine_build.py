@@ -98,6 +98,7 @@ class EngineBuildTests(unittest.TestCase):
         self._put(self.root, "vendor/taffy/README.md", "required compile include")
         self._put(self.root, "godot/shaders/m2_ribbon.gdshader", "ribbon shader")
         self._put(self.root, "godot/ui-model/src/game/defined_items.tsv", "id\tname")
+        self._put(self.root, "godot/core/src/talent_data/survival_talents/TraitCond.csv", "ID")
         self._put(self.root, "src/legacy.rs", "retired root crate")
         self._put(self.root, "data/private.rs", "private")
         self._put(self.root, "data/models/boar.m2", "boar model")
@@ -328,6 +329,9 @@ class EngineBuildTests(unittest.TestCase):
         )
         self.assertEqual(
             files[prefix + "godot/ui-model/src/game/defined_items.tsv"], "id\tname"
+        )
+        self.assertEqual(
+            files[prefix + "godot/core/src/talent_data/survival_talents/TraitCond.csv"], "ID"
         )
         for crate in ("taffy", "ktx2-rw"):
             self.assertEqual(
