@@ -323,8 +323,8 @@ fn modern_party_frames_draw_an_icon_per_role_and_ready_mark() {
 }
 
 /// Under Forever the player, target, target-of-target, focus and pet frames take FlareUI's
-/// shape (`forever_flare_frames.rs`) and draw no portrait art; boss frames keep the
-/// compact portrait-off art.
+/// shape (`forever_flare_frames.rs`) and draw no portrait art; boss frames keep compact art.
+/// The reaction strip uses its Forever 1.60.1.70938 atlas member.
 #[test]
 fn bossframes_compact_art_resolves_under_both_skins_and_flare_roots_keep_their_shape() {
     let forever = unit_frames(
@@ -338,7 +338,7 @@ fn bossframes_compact_art_resolves_under_both_skins_and_flare_roots_keep_their_s
         PowerType::Mana,
     );
     for name in MODERN_FRAME_PARTS {
-        if name.starts_with("Boss1") {
+        if name.starts_with("Boss1") && name != "Boss1ReputationColor" {
             assert_eq!(
                 drawn_crop(&forever, name, ActiveSkin::Forever),
                 drawn_crop(&modern, name, ActiveSkin::Modern),
@@ -346,6 +346,13 @@ fn bossframes_compact_art_resolves_under_both_skins_and_flare_roots_keep_their_s
             );
         }
     }
+    // 70938 member 44028 on atlas 3960, FileDataID 8036204 (1024x512).
+    let forever_reaction_strip = drawn_crop(&forever, "Boss1ReputationColor", ActiveSkin::Forever);
+    assert_eq!(forever_reaction_strip.0, AtlasSource::FileDataId(8_036_204));
+    assert_eq!(
+        forever_reaction_strip.1,
+        [668.0 / 1024.0, 803.0 / 1024.0, 160.0 / 512.0, 178.0 / 512.0]
+    );
     for name in [
         "PlayerFrameArt",
         "TargetFrameArt",
