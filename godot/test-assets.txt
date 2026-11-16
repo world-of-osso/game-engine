@@ -2479,6 +2479,9 @@ textures/133633.blp
 textures/130924.blp
 # FlightMapFrame authored flying portrait
 textures/618976.blp
+# ui-model tests/character_reputation.rs and ui::icon_masks: Forever common-stat-bar-BG and its Mask
+textures/8261163.blp
+textures/8261287.blp
 # godot rust ui::portrait_mask_guard_tests: panel portraits, round icons and their masks
 textures/132662.blp
 textures/133076.blp

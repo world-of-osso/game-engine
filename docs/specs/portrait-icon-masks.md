@@ -17,6 +17,7 @@ References are under `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/`.
 - [x] Bag bar icons declare `Circle` (`CircularItemButtonTemplate`); character-create race/class/form icons declare `Circle` (`RingedMaskedButtonTemplate`, `RingedFrameTemplate.xml:51`).
 - [x] The Professions output icon and the Auction House item display declare `CircularGiantItem` (`ProfessionsOutputButtonTemplate`, `Blizzard_ProfessionsTemplates.xml:285`; `ItemButtonTemplate.xml:23-41`).
 - [x] Talent, Profession specialization, Journeys, Trading Post, Group Finder category, Forever side-tab and Forever chat-glyph icons declare their template masks (see `godot/ui-model/src/icon_mask.rs` for each source line).
+- [x] Forever `ColoredProgressBarTemplate` fills (reputation and skill bars) declare `ForeverStatBar`: the bar's `common-stat-bar-Mask`, three-sliced across the bar at atlas height, clips the fill so its shown pixels stay inside the drawn border's rounded ends; a 0% fill draws nothing (Camelot `ColoredProgressBar.xml:15-32`; `forever_bar_fill_is_clipped_by_the_bar_mask`, `forever_reputation_bars_fit_rows_borders_and_frame_at_both_resolutions`).
 - [x] Retail's pre-rounded portrait art without a mask stays unmasked: `FriendsFrameIcon` (`FriendsFrame.xml:482`), the Communities tabard (`CommunitiesFrame.xml:328-353`).
 
 ### Composition

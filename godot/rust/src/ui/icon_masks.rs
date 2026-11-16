@@ -19,7 +19,7 @@ use ui_toolkit::widgets::texture::{DynamicTextureId, TextureSource};
 #[derive(Default)]
 pub struct IconMasks {
     /// Keyed by mask, FDID and the bits of its normalized crop.
-    icons: HashMap<(IconMask, u32, [u32; 4]), DynamicTextureId>,
+    icons: HashMap<(IconMask, u32, [u32; 4], [u32; 6]), DynamicTextureId>,
     mask_alpha: Option<GrayImage>,
 }
 
@@ -28,7 +28,10 @@ impl IconMasks {
     /// image. Failures never fall back to the unmasked art.
     pub fn apply(&mut self, registry: &mut FrameRegistry) {
         self.apply_perks_template(registry);
-        let pending: Vec<_> = registry.frames_iter().filter_map(declared_mask).collect();
+        let pending: Vec<_> = registry
+            .frames_iter()
+            .filter_map(|frame| declared_mask(registry, frame))
+            .collect();
         for (id, art) in pending {
             let source = self.masked_source(art, registry);
             if let Some(frame) = registry.get_mut(id)
@@ -47,9 +50,13 @@ impl IconMasks {
         registry: &mut FrameRegistry,
     ) -> TextureSource {
         // FDID 0 is no icon: an empty portrait ring (`SpellbookFrameState::portrait_fdid`).
-        let composed = art.and_then(|art| match art.fdid {
-            0 => Ok(None),
-            fdid => self.masked(art.mask, fdid, art.crop, registry).map(Some),
+        // An empty bar fill (0% progress) draws nothing either.
+        let composed = art.and_then(|art| {
+            let empty_fill = art.placement.is_some_and(|placement| placement.is_empty());
+            if art.fdid == 0 || empty_fill {
+                return Ok(None);
+            }
+            self.masked(&art, registry).map(Some)
         });
         match composed {
             Ok(Some(texture)) => TextureSource::Dynamic(texture),
@@ -91,17 +98,27 @@ impl IconMasks {
 
     fn masked(
         &mut self,
-        mask: IconMask,
-        fdid: u32,
-        crop: [f32; 4],
+        art: &MaskedArt,
         registry: &mut FrameRegistry,
     ) -> Result<DynamicTextureId, String> {
-        let key = (mask, fdid, crop.map(f32::to_bits));
+        let MaskedArt {
+            mask,
+            fdid,
+            crop,
+            placement,
+        } = *art;
+        let placement_bits = placement.map_or([0; 6], BarPlacement::bits);
+        let key = (mask, fdid, crop.map(f32::to_bits), placement_bits);
         if let Some(id) = self.icons.get(&key) {
             return Ok(*id);
         }
         let mut source = crop_normalized(load_rgba(fdid, "icon")?, crop);
         let masked = match mask {
+            IconMask::ForeverStatBar => {
+                let placement =
+                    placement.ok_or("ForeverStatBar fill is not placed in its bar frame")?;
+                compose_stat_bar_fill(source, &load_atlas_mask(mask)?, placement)
+            }
             IconMask::SideTab => {
                 const ICON_SIZE: u32 = 50;
                 const MASK_TOP: u32 = 5;
@@ -163,16 +180,72 @@ impl IconMasks {
     }
 }
 
-/// A declared mask and the art it clips: a FileDataID and the normalized crop drawn from it.
+/// A declared mask and the art it clips: a FileDataID and the normalized crop drawn from it,
+/// and for a mask anchored to the parent bar, where the texture sits in that bar.
+#[derive(Clone, Copy)]
 struct MaskedArt {
     mask: IconMask,
     fdid: u32,
     crop: [f32; 4],
+    placement: Option<BarPlacement>,
+}
+
+/// A bar fill's `[left, top, width, height]` inside its bar frame, and the bar's
+/// `[width, height]`, in display units.
+#[derive(Clone, Copy)]
+struct BarPlacement {
+    fill: [f32; 4],
+    bar: [f32; 2],
+}
+
+impl BarPlacement {
+    fn is_empty(self) -> bool {
+        self.fill[2] <= 0.0 || self.fill[3] <= 0.0
+    }
+
+    fn bits(self) -> [u32; 6] {
+        let [left, top, width, height] = self.fill;
+        [left, top, width, height, self.bar[0], self.bar[1]].map(f32::to_bits)
+    }
+}
+
+/// The texture's absolute placement inside its parent frame, which a bar-anchored mask spans.
+fn read_bar_placement(registry: &FrameRegistry, frame: &Frame) -> Result<BarPlacement, String> {
+    use ui_toolkit::frame::Dimension;
+    use ui_toolkit::layout_values::Val;
+    let fixed = |dimension: Dimension| match dimension {
+        Dimension::Fixed(value) => Ok(value),
+        other => Err(format!(
+            "bar-anchored mask needs fixed sizes, not {other:?}"
+        )),
+    };
+    let px = |value: Val| match value {
+        Val::Px(value) => Ok(value),
+        other => Err(format!(
+            "bar-anchored mask needs absolute offsets, not {other:?}"
+        )),
+    };
+    let bar = frame
+        .parent_id
+        .and_then(|id| registry.get(id))
+        .ok_or("bar-anchored mask has no bar frame")?;
+    Ok(BarPlacement {
+        fill: [
+            px(frame.position.left)?,
+            px(frame.position.top)?,
+            fixed(frame.width)?,
+            fixed(frame.height)?,
+        ],
+        bar: [fixed(bar.width)?, fixed(bar.height)?],
+    })
 }
 
 /// The texture's declared mask, parsed, with the art it clips. A texture already composed
 /// (`Dynamic`) or without art has nothing left to mask.
-fn declared_mask(frame: &Frame) -> Option<(u64, Result<MaskedArt, String>)> {
+fn declared_mask(
+    registry: &FrameRegistry,
+    frame: &Frame,
+) -> Option<(u64, Result<MaskedArt, String>)> {
     let Some(WidgetData::Texture(texture)) = &frame.widget_data else {
         return None;
     };
@@ -183,8 +256,17 @@ fn declared_mask(frame: &Frame) -> Option<(u64, Result<MaskedArt, String>)> {
         _ => return None,
     };
     let art = art.and_then(|(fdid, crop)| {
-        let mask = mask.parse()?;
-        Ok(MaskedArt { mask, fdid, crop })
+        let mask: IconMask = mask.parse()?;
+        let placement = match mask {
+            IconMask::ForeverStatBar => Some(read_bar_placement(registry, frame)?),
+            _ => None,
+        };
+        Ok(MaskedArt {
+            mask,
+            fdid,
+            crop,
+            placement,
+        })
     });
     Some((frame.id, art))
 }
@@ -221,6 +303,7 @@ fn load_atlas_mask(mask: IconMask) -> Result<GrayImage, String> {
         IconMask::JourneyRing => "ui-journeys-delve-rewardicon-ring-mask",
         IconMask::JourneySquare => "ui-journeys-delve-rewardicon-square-mask",
         IconMask::JourneyReward => "talents-node-choice-mask",
+        IconMask::ForeverStatBar => STAT_BAR_MASK,
         _ => unreachable!("atlas mask only"),
     };
     let region =
@@ -284,6 +367,68 @@ fn compose_journey_reward_icon(source: RgbaImage, choice: &GrayImage) -> RgbaIma
     let mut mask = GrayImage::new(90, 90);
     replace(&mut mask, &choice, 5, 5);
     compose_masked_icon(source, &mask)
+}
+
+const STAT_BAR_MASK: &str = "common-stat-bar-Mask";
+/// `common-stat-bar-mask-c60` slice caps: `UiTextureAtlasElementSliceData` row 379
+/// (element 35760, Forever 1.60.1), 10px left and right around a stretched centre.
+const STAT_BAR_MASK_CAPS: (f32, f32) = (10.0, 10.0);
+/// Composed fills keep two pixels per display unit, so the masked ends stay smooth.
+const STAT_BAR_FILL_PIXELS_PER_UNIT: f32 = 2.0;
+
+/// The bar fill under `common-stat-bar-Mask`: the mask spans the bar (LEFT/RIGHT anchors,
+/// three-sliced like the background) at its atlas height, centred, and the fill keeps the
+/// part of it its rect covers (ColoredProgressBar.xml:24-32).
+fn compose_stat_bar_fill(
+    source: RgbaImage,
+    mask: &GrayImage,
+    placement: BarPlacement,
+) -> RgbaImage {
+    use image::imageops::{FilterType, resize};
+    let [fill_left, fill_top, fill_width, fill_height] = placement.fill;
+    let [bar_width, bar_height] = placement.bar;
+    let mask_size = ui_toolkit::atlas::get_region(STAT_BAR_MASK)
+        .map_or((mask.width() as f32, mask.height() as f32), |region| {
+            (region.width, region.height)
+        });
+    let mask_top = (bar_height - mask_size.1) / 2.0;
+    let width = (fill_width * STAT_BAR_FILL_PIXELS_PER_UNIT)
+        .round()
+        .max(1.0) as u32;
+    let height = (fill_height * STAT_BAR_FILL_PIXELS_PER_UNIT)
+        .round()
+        .max(1.0) as u32;
+    let mut fill = resize(&source, width, height, FilterType::Triangle);
+    for (x, y, pixel) in fill.enumerate_pixels_mut() {
+        let bar_x = fill_left + (x as f32 + 0.5) / STAT_BAR_FILL_PIXELS_PER_UNIT;
+        let bar_y = fill_top + (y as f32 + 0.5) / STAT_BAR_FILL_PIXELS_PER_UNIT;
+        let mask_x = three_slice_unit(bar_x, bar_width, mask_size.0, STAT_BAR_MASK_CAPS);
+        let mask_y = bar_y - mask_top;
+        let coverage = sample_mask(mask, mask_x / mask_size.0, mask_y / mask_size.1);
+        pixel[3] = (u16::from(pixel[3]) * u16::from(coverage) / 255) as u8;
+    }
+    fill
+}
+
+/// The art unit a three-sliced `art_width` piece draws at `x` of a `span`-wide stretch.
+fn three_slice_unit(x: f32, span: f32, art_width: f32, (left, right): (f32, f32)) -> f32 {
+    if x < left {
+        x
+    } else if x >= span - right {
+        art_width - (span - x)
+    } else {
+        left + (x - left) / (span - left - right) * (art_width - left - right)
+    }
+}
+
+/// The mask's coverage at normalized `(u, v)`; nothing outside it (CLAMPTOBLACKADDITIVE).
+fn sample_mask(mask: &GrayImage, u: f32, v: f32) -> u8 {
+    if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
+        return 0;
+    }
+    let x = (u * mask.width() as f32) as u32;
+    let y = (v * mask.height() as f32) as u32;
+    mask.get_pixel(x, y)[0]
 }
 
 /// The (left, right, top, bottom) normalized region of `image`.
@@ -955,6 +1100,50 @@ mod tests {
             "declared circle cuts the corner"
         );
         assert!(masked.get_pixel(w / 2, h / 2)[3] > 200, "centre kept");
+    }
+
+    /// The Forever bar fill shows only where the bar's `common-stat-bar-Mask` covers it:
+    /// the mask's rounded left end hides the fill's first column on its lower rows, and a
+    /// 0% fill draws nothing (ColoredProgressBar.xml:15-32).
+    #[test]
+    fn forever_bar_fill_is_clipped_by_the_bar_mask() {
+        use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
+        game_engine_ui_model::paths::set_data_root(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+        )
+        .unwrap();
+        set_thread_skin(ActiveSkin::Forever);
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(|_| ui_toolkit::rsx! {
+            r#frame { name:"Bar", width:160.0, height:29.0, pos_type:"absolute", left:0.0, top:0.0,
+                texture { name:"BarFill", texture_atlas:"common-stat-bar-white", mask:IconMask::ForeverStatBar,
+                    width:74.0, height:15.0, pos_type:"absolute", left:6.0, top:7.0 }
+                texture { name:"EmptyFill", texture_atlas:"common-stat-bar-white", mask:IconMask::ForeverStatBar,
+                    width:0.0, height:15.0, pos_type:"absolute", left:6.0, top:7.0 }
+            }
+        })
+        .sync(&SharedContext::new(), &mut registry);
+        IconMasks::default().apply(&mut registry);
+        set_thread_skin(ActiveSkin::Modern);
+        let fill = dynamic_icon_pixels(&registry, "BarFill");
+        assert_eq!(fill.dimensions(), (148, 30), "two pixels per display unit");
+        assert!(
+            fill.get_pixel(74, 15)[3] > 200,
+            "mask interior shows the fill"
+        );
+        // Bar row 21.5 (fill row 14.5): the mask row-21 edge starts at column 8.
+        assert_eq!(
+            fill.get_pixel(0, 29)[3],
+            0,
+            "rounded mask end hides the first column"
+        );
+        let empty = registry
+            .get(registry.get_by_name("EmptyFill").unwrap())
+            .unwrap();
+        let Some(WidgetData::Texture(empty)) = &empty.widget_data else {
+            panic!("empty fill texture");
+        };
+        assert_eq!(empty.source, TextureSource::None);
     }
 
     /// A mask name the host does not know draws nothing rather than the square art.

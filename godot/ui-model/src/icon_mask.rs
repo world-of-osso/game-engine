@@ -50,10 +50,14 @@ pub enum IconMask {
     /// `JourneyProgressRewardCardTemplate`: 45px icon in a 40px `talents-node-choice-mask`
     /// (Blizzard_Journeys.xml:282).
     JourneyReward,
+    /// Forever `ColoredProgressBarTemplate` `Mask`: `common-stat-bar-Mask` at atlas height,
+    /// anchored LEFT/RIGHT of the bar (wowforever Camelot/ProgressBars/ColoredProgressBar.xml:
+    /// 24-32). The masked Fill is a child of its bar frame, whose size the mask spans.
+    ForeverStatBar,
 }
 
 impl IconMask {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Circle,
         Self::CircularGiantItem,
         Self::GroupFinderButton,
@@ -70,6 +74,7 @@ impl IconMask {
         Self::JourneyRing,
         Self::JourneySquare,
         Self::JourneyReward,
+        Self::ForeverStatBar,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -90,6 +95,7 @@ impl IconMask {
             Self::JourneyRing => "JourneyRing",
             Self::JourneySquare => "JourneySquare",
             Self::JourneyReward => "JourneyReward",
+            Self::ForeverStatBar => "ForeverStatBar",
         }
     }
 }
