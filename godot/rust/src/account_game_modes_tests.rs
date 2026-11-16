@@ -188,6 +188,61 @@ fn survival_condition_messages_reach_the_host() {
 }
 
 #[test]
+fn world_event_news_floods_and_douse_refusals_reach_the_host() {
+    use shared::protocol::{
+        SurvivalDouseError, SurvivalDouseRefused, SurvivalEventNotice, SurvivalFlood,
+        SurvivalFloodZone, WorldEventNews,
+    };
+
+    let mut account = logged_in_account();
+    let news = WorldEventNews {
+        world_id: 1,
+        kind: 500,
+        sent_at: 360.0,
+        notice: SurvivalEventNotice::Radio {
+            text: "The fire near Goldshire is up to 3 patches burning.".into(),
+            speaker_name: "Marshal Dughan".into(),
+            speaker_display_id: 1985,
+        },
+    };
+    assert!(matches!(
+        dispatch(&mut account, ProtocolMessage::for_tests(news.clone())).as_slice(),
+        [AccountEvent::WorldEventNews(received)] if *received == news
+    ));
+    let flood = SurvivalFlood {
+        world_id: 1,
+        zones: vec![SurvivalFloodZone {
+            name: "Crystal Lake".into(),
+            map_id: 0,
+            min_x: -9612.0,
+            min_y: -548.0,
+            max_x: -9340.0,
+            max_y: 4.0,
+            water_level: 57.63,
+            flood_level: 60.13,
+        }],
+        rises_at: 360.0,
+        full_at: 480.0,
+        recedes_at: 1020.0,
+        dry_at: 1080.0,
+        sent_at: 370.0,
+        minutes_per_second: 0.2,
+    };
+    assert!(matches!(
+        dispatch(&mut account, ProtocolMessage::for_tests(flood.clone())).as_slice(),
+        [AccountEvent::SurvivalFlood(received)] if *received == flood
+    ));
+    let refused = SurvivalDouseRefused {
+        reason: SurvivalDouseError::NoWater,
+        text: "You need water to put out the fire.".into(),
+    };
+    assert!(matches!(
+        dispatch(&mut account, ProtocolMessage::for_tests(refused.clone())).as_slice(),
+        [AccountEvent::SurvivalDouseRefused(received)] if *received == refused
+    ));
+}
+
+#[test]
 fn survival_item_messages_reach_the_survivors_item_state() {
     use shared::protocol::{SurvivalItemInfo, SurvivalItemStats, SurvivalLoad, SurvivalLoadState};
     let mut account = logged_in_account();

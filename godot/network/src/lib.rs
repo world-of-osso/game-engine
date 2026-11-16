@@ -283,6 +283,9 @@ impl NetworkBridge {
             .receive::<protocol::WorldEventState>()
             .receive::<protocol::SurvivalShelter>()
             .receive::<protocol::SurvivalLightningStrike>()
+            .receive::<protocol::WorldEventNews>()
+            .receive::<protocol::SurvivalFlood>()
+            .receive::<protocol::SurvivalDouseRefused>()
             // Survival injuries and infections, a Medic's triage, corpse stashes.
             .receive::<protocol::SurvivalHealth>()
             .receive::<protocol::SurvivalTriage>()

@@ -2102,6 +2102,20 @@ impl TerrainObjects {
         Some(state)
     }
 
+    /// A survival flood's water surface over `geometry` on map `map_id`, drawn as the map's
+    /// Slow Water; an error before the map's terrain has loaded.
+    pub fn flood_surface(
+        &mut self,
+        map_id: u32,
+        geometry: game_engine_core::adt::WaterGeometry,
+    ) -> Result<Gd<godot::classes::MeshInstance3D>, String> {
+        let product = self
+            .source_product
+            .ok_or("the map's terrain has not loaded")?;
+        self.liquids
+            .flood_surface(product, map_id, geometry, &self.resolver, &self.data_root)
+    }
+
     /// Models read the scene light (`TerrainLight::bind_scene`), so only its arrival
     /// rebinds them; WMO liquids and particle pools take its values.
     pub fn update_lighting(&mut self, light: &TerrainLight) {

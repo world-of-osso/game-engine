@@ -6,7 +6,9 @@
 //! the survivor is sheltered. The server writes every line, so a new kind needs no client
 //! change.
 
-use shared::protocol::{SurvivalShelter, SurvivalWorldEvent, WorldEventForecast};
+use shared::protocol::{
+    SurvivalEventNotice, SurvivalShelter, SurvivalWorldEvent, WorldEventForecast, WorldEventNews,
+};
 
 use crate::survival_horde::{RADIO_TEXTURE_KIT, radio_read_secs};
 use crate::talking_head::TalkingHeadLine;
@@ -51,6 +53,18 @@ pub enum EventShow {
 /// The same event: its kind and start.
 fn same_event(a: &SurvivalWorldEvent, b: &SurvivalWorldEvent) -> bool {
     a.kind == b.kind && a.starts_at == b.starts_at
+}
+
+/// A report from an event under way, shown as the radio or raid warning the server sent.
+pub fn report(news: &WorldEventNews) -> EventShow {
+    match &news.notice {
+        SurvivalEventNotice::RaidWarning { text } => EventShow::RaidWarning(text.clone()),
+        SurvivalEventNotice::Radio {
+            text,
+            speaker_name,
+            speaker_display_id,
+        } => EventShow::Radio(radio_report(text, speaker_name, *speaker_display_id)),
+    }
 }
 
 /// What to show when the events under way change from `before` to `now`: each new

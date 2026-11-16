@@ -5,6 +5,7 @@
 //! it, and lit light sources light the units that carry them. Standard characters never receive `SurvivalClock`, so none of this runs
 //! for them.
 
+pub(crate) mod flood;
 pub(crate) mod footprints;
 pub(crate) mod precipitation;
 pub(crate) mod roof_snow;
@@ -152,6 +153,8 @@ pub(crate) struct SurvivalEnvironment {
     snow: snow_cover::SnowCover,
     /// The world events under way (`WorldEventState`).
     events: Vec<SurvivalWorldEvent>,
+    /// Water surfaces for the low ground under a flood (`SurvivalFlood`).
+    pub flood: flood::FloodWater,
     /// Warnings and reports waiting for the world to show.
     pub pending_shows: Vec<EventShow>,
     /// Rain and snow kept off the ground under the base's roofs.
@@ -249,6 +252,7 @@ impl SurvivalEnvironment {
         self.clock = None;
         self.lights = None;
         self.events.clear();
+        self.flood.reset();
         self.pending_shows.clear();
         self.snow.drive(false);
         self.lightning = Lightning::default();
@@ -428,9 +432,9 @@ mod tests {
             starts_at: 84.0 * 3.0 * 1440.0 + 700.0,
             ends_at: 84.0 * 3.0 * 1440.0 + 940.0,
             arrival: shared::protocol::SurvivalEventNotice::RaidWarning {
-                text: "A blizzard hits! Take shelter or freeze.".into(),
+                text: "Blizzard! Get indoors or by a fire.".into(),
             },
-            end_text: Some("The blizzard has passed.".into()),
+            end_text: Some("The blizzard has blown itself out.".into()),
         }
     }
 

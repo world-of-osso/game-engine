@@ -263,6 +263,12 @@ pub enum AccountEvent {
     SurvivalShelter(shared::protocol::SurvivalShelter),
     /// Lightning struck nearby.
     SurvivalLightningStrike(shared::protocol::SurvivalLightningStrike),
+    /// A radio or raid-warning report from an event under way.
+    WorldEventNews(shared::protocol::WorldEventNews),
+    /// Flood water levels and zones in the survival world.
+    SurvivalFlood(shared::protocol::SurvivalFlood),
+    /// The survivor could not put out a fire.
+    SurvivalDouseRefused(shared::protocol::SurvivalDouseRefused),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -2324,6 +2330,18 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalLightningStrike>() {
             output.push(AccountEvent::SurvivalLightningStrike(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::WorldEventNews>() {
+            output.push(AccountEvent::WorldEventNews(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalFlood>() {
+            output.push(AccountEvent::SurvivalFlood(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalDouseRefused>() {
+            output.push(AccountEvent::SurvivalDouseRefused(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::LogXpGain>() {

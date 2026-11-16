@@ -13,9 +13,11 @@ use game_engine_core::ui_sound_kits::RAID_WARNING;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::chat_frame::add_system_line;
 use game_engine_ui_model::raid_warning::WarningKind;
-use game_engine_ui_model::survival_world_events::{EventShow, STRUCK_BY_LIGHTNING_TEXT, changes};
+use game_engine_ui_model::survival_world_events::{
+    EventShow, STRUCK_BY_LIGHTNING_TEXT, changes, report,
+};
 use godot::global::godot_error;
-use shared::protocol::{SurvivalLightningStrike, WorldEventState};
+use shared::protocol::{SurvivalFlood, SurvivalLightningStrike, WorldEventNews, WorldEventState};
 
 impl crate::GameClient {
     /// The events under way changed.
@@ -32,6 +34,16 @@ impl crate::GameClient {
                 .footprints
                 .fill_within(minutes, minutes_per_second, Instant::now());
         }
+    }
+
+    /// A report from an event under way; it uses the server's radio or warning line.
+    pub(crate) fn receive_world_event_news(&mut self, news: WorldEventNews) {
+        self.survival.pending_shows.push(report(&news));
+    }
+
+    /// The flood zones and the world's running clock for their water surfaces.
+    pub(crate) fn receive_survival_flood(&mut self, flood: SurvivalFlood) {
+        self.survival.flood.receive(flood);
     }
 
     /// Lightning struck nearby: the sky flashes; a strike on the survivor is a warning.

@@ -1,18 +1,18 @@
 use game_engine_ui_model::survival_needs_hud::{NeedRing, SurvivalNeedsHud};
 use game_engine_ui_model::survival_world_events::{
-    EventShow, STRUCK_BY_LIGHTNING_TEXT, changes, forecast_line, radio_report, shelter_line,
+    EventShow, STRUCK_BY_LIGHTNING_TEXT, changes, forecast_line, radio_report, report, shelter_line,
 };
 use game_engine_ui_model::talking_head::TextureKit;
 use game_engine_ui_model::ui::widgets::font_string::GameFont;
 use shared::protocol::{
     SurvivalContribution, SurvivalContributor, SurvivalEventNotice, SurvivalShelter,
     SurvivalStatus, SurvivalWarmth, SurvivalWorldEvent, WORLD_EVENT_BLIZZARD, WorldEventForecast,
+    WorldEventNews,
 };
 use ui_toolkit::text_measure::measure_text;
 
-const FORECAST: &str = "A blizzard is coming. It hits on day 85 at 14:00 and blows until day \
-                        85 at 18:30. Get indoors, under a roof or by a fire before it does: out \
-                        in the open it will kill you.";
+const FORECAST: &str = "Blizzard coming in on day 85 at 14:00, blowing till day 85 at 18:30. Get \
+                        indoors or by a fire before then. Anyone caught out in it will freeze.";
 
 fn blizzard() -> SurvivalWorldEvent {
     SurvivalWorldEvent {
@@ -21,9 +21,9 @@ fn blizzard() -> SurvivalWorldEvent {
         starts_at: 84.0 * 1440.0 + 14.0 * 60.0,
         ends_at: 84.0 * 1440.0 + 18.5 * 60.0,
         arrival: SurvivalEventNotice::RaidWarning {
-            text: "A blizzard hits! Take shelter or freeze.".into(),
+            text: "Blizzard! Get indoors or by a fire.".into(),
         },
-        end_text: Some("The blizzard has passed.".into()),
+        end_text: Some("The blizzard has blown itself out.".into()),
     }
 }
 
@@ -34,7 +34,7 @@ fn supply_cart() -> SurvivalWorldEvent {
         starts_at: 84.0 * 1440.0 + 15.0 * 60.0,
         ends_at: 85.0 * 1440.0,
         arrival: SurvivalEventNotice::Radio {
-            text: "A supply wagon went off the road by the Jangolode Mine.".into(),
+            text: "A supply wagon went off the Westfall road by the Jansen Stead and nobody's come for it. Prying those crates open makes a racket, so watch your back.".into(),
             speaker_name: "Marshal Dughan".into(),
             speaker_display_id: 1985,
         },
@@ -62,12 +62,45 @@ fn the_radio_forecast_is_the_servers_line_in_the_speakers_voice() {
 }
 
 #[test]
+fn an_event_report_uses_the_servers_radio_or_raid_warning_line() {
+    let radio = WorldEventNews {
+        world_id: 1,
+        kind: 100,
+        sent_at: 84.0 * 1440.0 + 15.0 * 60.0,
+        notice: SurvivalEventNotice::Radio {
+            text: "Moon's coming up red. Bar the doors.".into(),
+            speaker_name: "Marshal Dughan".into(),
+            speaker_display_id: 1985,
+        },
+    };
+    assert_eq!(
+        report(&radio),
+        EventShow::Radio(radio_report(
+            "Moon's coming up red. Bar the doors.",
+            "Marshal Dughan",
+            1985
+        ))
+    );
+    let warning = WorldEventNews {
+        kind: 500,
+        notice: SurvivalEventNotice::RaidWarning {
+            text: "Fire near Sentinel Hill! Put it out with water.".into(),
+        },
+        ..radio
+    };
+    assert_eq!(
+        report(&warning),
+        EventShow::RaidWarning("Fire near Sentinel Hill! Put it out with water.".into())
+    );
+}
+
+#[test]
 fn arrivals_show_their_notice_once_and_ends_their_line() {
     let arrived = changes(&[], &[blizzard()]);
     assert_eq!(
         arrived,
         vec![EventShow::RaidWarning(
-            "A blizzard hits! Take shelter or freeze.".into()
+            "Blizzard! Get indoors or by a fire.".into()
         )]
     );
     // The same events again (an hourly repeat) show nothing.
@@ -76,14 +109,16 @@ fn arrivals_show_their_notice_once_and_ends_their_line() {
     assert_eq!(
         changes(&[blizzard()], &[blizzard(), supply_cart()]),
         vec![EventShow::Radio(radio_report(
-            "A supply wagon went off the road by the Jangolode Mine.",
+            "A supply wagon went off the Westfall road by the Jansen Stead and nobody's come for it. Prying those crates open makes a racket, so watch your back.",
             "Marshal Dughan",
             1985
         ))]
     );
     assert_eq!(
         changes(&[blizzard(), supply_cart()], &[supply_cart()]),
-        vec![EventShow::SystemLine("The blizzard has passed.".into())]
+        vec![EventShow::SystemLine(
+            "The blizzard has blown itself out.".into()
+        )]
     );
     // An event without an end line ends quietly.
     assert!(changes(&[supply_cart()], &[]).is_empty());
@@ -97,9 +132,10 @@ fn arrivals_and_strikes_fit_one_raid_warning_line() {
     .unwrap();
     // RaidWarningFrame lines: Friz Quadrata 30 in 800 (raid_warning.rs).
     for text in [
-        "A blizzard hits! Take shelter or freeze.",
-        "A thunderstorm breaks! Get under a roof.",
-        "A heat wave begins! Keep to the shade.",
+        "Blizzard! Get indoors or by a fire.",
+        "Thunderstorm! Get under a roof.",
+        "Heat wave! Keep to the shade and drink.",
+        "The rivers are flooding! Get to high ground.",
         STRUCK_BY_LIGHTNING_TEXT,
     ] {
         let (width, _) = measure_text(text, GameFont::FrizQuadrata, 30.0).expect("font");
