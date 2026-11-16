@@ -31,7 +31,10 @@ void vertex() {
 	float depth = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 	detail_visibility = clamp((detail_distance - depth) / (detail_distance * 0.15), 0.0, 1.0);
 	// Lying snow buries most of the grass (chosen here, TUNABLE).
-	detail_visibility *= 1.0 - 0.85 * survival_snow_cover;
+	// Under a base's roof no snow lies.
+	if (survival_snow_cover > 0.0) {
+		detail_visibility *= 1.0 - 0.85 * survival_snow_cover * survival_snow_open(detail_world_position);
+	}
 	// The terrain face normal, unrotated with the model: the whole card lights alike.
 	vec3 normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float diffuse = clamp(dot(normal, -normalize(light_sun_direction())), 0.0, 1.0);

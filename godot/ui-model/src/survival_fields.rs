@@ -44,6 +44,8 @@ pub fn field_work_text(work: SurvivalFieldWork) -> &'static str {
         SurvivalFieldWork::SetTrap { .. } => "Setting Trap",
         SurvivalFieldWork::EmptyTrap { .. } => "Emptying Trap",
         SurvivalFieldWork::TendRack { .. } => "Tending Rack",
+        SurvivalFieldWork::Climb { up: true, .. } => "Climb Up",
+        SurvivalFieldWork::Climb { up: false, .. } => "Climb Down",
     }
 }
 
@@ -62,6 +64,7 @@ fn work_index(work: SurvivalFieldWork) -> u32 {
         SurvivalFieldWork::SetTrap { .. } => 10,
         SurvivalFieldWork::EmptyTrap { .. } => 11,
         SurvivalFieldWork::TendRack { .. } => 12,
+        SurvivalFieldWork::Climb { .. } => 13,
     }
 }
 

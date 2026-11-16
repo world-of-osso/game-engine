@@ -1,3 +1,7 @@
+## Survival roofs and heights (WP10b) — 2026-11-16
+
+Roofs, the lean-to and the watchtower reach the client as shaped structures. The preview snaps a roof onto a wall top with the server's own rule. The own base's roofs fade and let the camera pass, snow stays off the ground under them, and a lookout's fog draws back. See [[survival-bases#roofs-and-heights-wp10b]].
+
 ## Forever player cast fill hidden after the idle bar — 2026-11-15
 
 VERIFIED, LIVE + TEST: in Forever, a player cast that starts after the idle cast bar was built showed no fill. A track frame created after the fill has the higher frame ID and draws over it in the shared render layer. The track is now the holder's own colour. See [[player-cast-feedback#forever-fill-hidden-after-the-idle-bar-2026-11-15]].

@@ -7,6 +7,7 @@
 
 pub(crate) mod footprints;
 pub(crate) mod precipitation;
+pub(crate) mod roof_snow;
 pub(crate) mod snow_cover;
 pub(crate) mod unit_lights;
 
@@ -45,6 +46,7 @@ pub(crate) fn sky_clock(clock: &SurvivalClock) -> SurvivalSkyClock {
         daylight: clock.daylight,
         daylight_per_minute: clock.daylight_per_minute,
         weather: weather_look(clock.weather),
+        sight: 1.0,
     }
 }
 
@@ -114,6 +116,10 @@ pub(crate) struct SurvivalEnvironment {
     pub footprints: footprints::Footprints,
     /// Snow lying on the ground and the tops of the world.
     snow: snow_cover::SnowCover,
+    /// Snow kept off the ground under the base's roofs.
+    pub roof_snow: roof_snow::RoofSnow,
+    /// The survivor's sight factor from a watchtower's deck; `None` on the ground.
+    sight: Option<f32>,
 }
 
 impl SurvivalEnvironment {
@@ -121,8 +127,24 @@ impl SurvivalEnvironment {
     /// world time runs on.
     pub fn receive_clock(&mut self, clock: SurvivalClock) -> (u32, f32) {
         self.snow.receive(&clock);
-        self.clock = Some((clock, sky_clock(&clock)));
+        let mut sky = sky_clock(&clock);
+        sky.sight = self.sight.unwrap_or(1.0);
+        self.clock = Some((clock, sky));
         (clock.second_of_day(), clock.minutes_per_second)
+    }
+
+    /// The survivor's sight factor (spec 12 "Roofs and heights": a watchtower's lookout
+    /// sees farther through the fog); the sky relights when it changes.
+    pub fn set_sight(&mut self, sight: f32) {
+        self.sight = (sight != 1.0).then_some(sight);
+        if let Some((_, sky)) = &mut self.clock {
+            sky.sight = sight;
+        }
+    }
+
+    /// Whether snow lies on the ground now (its cover's written step above bare).
+    pub fn snow_lies(&self) -> bool {
+        self.snow.shown() > 0.0
     }
 
     pub fn clock(&self) -> Option<&SurvivalClock> {
@@ -167,6 +189,7 @@ impl SurvivalEnvironment {
         if let Some(bare) = self.snow.reset() {
             snow_cover::write(bare);
         }
+        self.roof_snow.reset();
     }
 }
 
@@ -223,6 +246,8 @@ impl crate::GameClient {
         if let Some(cover) = self.survival.advance(delta) {
             snow_cover::write(cover);
         }
+        let sight = self.account.survival_bases.sight_factor();
+        self.survival.set_sight(sight);
     }
 
     /// Footprints the server sent, fading on the world's clock.

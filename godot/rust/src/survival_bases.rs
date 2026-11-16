@@ -60,6 +60,8 @@ pub(crate) struct SurvivalBasesHud {
     shown_panel: Option<SurvivalPanelView>,
     preview: Option<PreviewNode>,
     tints: Option<[Gd<Material>; 2]>,
+    /// The own roofs' fades (`survival_roofs`).
+    pub(crate) roof_fade: crate::survival_roofs::RoofFade,
 }
 
 impl SurvivalBasesHud {
@@ -70,6 +72,7 @@ impl SurvivalBasesHud {
         self.close_panel_ui();
         self.clear_preview();
         self.shown_build = None;
+        self.roof_fade = Default::default();
     }
 
     fn close_panel_ui(&mut self) {
@@ -140,8 +143,9 @@ fn sample_ground(
     Some((height, water))
 }
 
-/// Move and turn the preview to `preview`; nodes change only when their values do.
-fn pose_preview(node: &mut Gd<Node3D>, preview: &Preview) {
+/// Move, turn and size the preview to `preview` at `scale` (the structure's game-object
+/// scale); nodes change only when their values do.
+fn pose_preview(node: &mut Gd<Node3D>, preview: &Preview, scale: f32) {
     let position = Vector3::new(preview.x, preview.z, -preview.y);
     if node.get_position() != position {
         node.set_position(position);
@@ -150,6 +154,10 @@ fn pose_preview(node: &mut Gd<Node3D>, preview: &Preview) {
     let rotation = Vector3::new(0.0, preview.facing + std::f32::consts::FRAC_PI_2, 0.0);
     if node.get_rotation() != rotation {
         node.set_rotation(rotation);
+    }
+    let scale = Vector3::ONE * scale;
+    if node.get_scale() != scale {
+        node.set_scale(scale);
     }
     if !node.is_visible() {
         node.set_visible(true);
@@ -319,7 +327,8 @@ impl crate::GameClient {
             rebuild_guard::count(Rebuild::MaterialRebind, 1);
             shown.valid = Some(valid);
         }
-        pose_preview(&mut shown.node, &preview);
+        let scale = self.account.survival_bases.scale(preview.kind);
+        pose_preview(&mut shown.node, &preview, scale);
         Ok(())
     }
 

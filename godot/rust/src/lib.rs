@@ -138,6 +138,7 @@ mod survival_environment;
 mod survival_fishing;
 mod survival_health_hud;
 mod survival_hud;
+mod survival_roofs;
 mod swim;
 mod talking_head;
 mod targeting;
@@ -3098,6 +3099,7 @@ impl GameClient {
             }),
             ("Login fade", |c, d| Ok(c.advance_login_fade(d)?)),
             ("World camera", |c, d| Ok(c.update_world_camera(d)?)),
+            ("Survival roofs", |c, _| Ok(c.update_survival_roofs()?)),
             ("Sky", |c, _| Ok(c.place_sky()?)),
             ("Precipitation", |c, _| Ok(c.place_precipitation()?)),
             ("Ground detail", |c, _| {
@@ -3890,8 +3892,14 @@ impl GameClient {
         };
         let mut parent = self.to_gd().upcast::<Node3D>();
         self.world_camera.configure(&self.client_options.camera)?;
-        self.world_camera
-            .sync(&mut parent, &player, delta, self.world.local_player_epoch())
+        let passes = self.camera_passes();
+        self.world_camera.sync(
+            &mut parent,
+            &player,
+            delta,
+            self.world.local_player_epoch(),
+            &passes,
+        )
     }
 
     /// Release the process-wide resources a map built. The stream and object caches are
