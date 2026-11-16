@@ -60,6 +60,23 @@ fn drawn_crop(registry: &FrameRegistry, name: &str, skin: ActiveSkin) -> Crop {
     Crop(region.source, crop)
 }
 
+const C60_UNIT_FRAME_FDID: u32 = 8_036_204;
+const C60_UNIT_FRAME_SIZE: [f32; 2] = [1024.0, 512.0];
+
+fn assert_c60_unit_frame_crop(crop: Crop, [left, right, top, bottom]: [u32; 4]) {
+    let [width, height] = C60_UNIT_FRAME_SIZE;
+    assert_eq!(crop.0, AtlasSource::FileDataId(C60_UNIT_FRAME_FDID));
+    assert_eq!(
+        crop.1,
+        [
+            left as f32 / width,
+            right as f32 / width,
+            top as f32 / height,
+            bottom as f32 / height,
+        ]
+    );
+}
+
 /// Every crop in `crops` differs from every other.
 fn assert_distinct<T: std::fmt::Debug>(crops: &[(T, Crop)]) {
     for (i, (a, crop_a)) in crops.iter().enumerate() {
@@ -217,6 +234,12 @@ const MODERN_FRAME_PARTS: [&str; 22] = [
     "PlayerManaBarFill",
 ];
 
+const C60_BOSS_FRAME_PARTS: [&str; 3] = [
+    "Boss1ReputationColor",
+    "Boss1HealthBarFill",
+    "Boss1ManaBarFill",
+];
+
 const POWERS: [PowerType; 10] = [
     PowerType::Mana,
     PowerType::Rage,
@@ -324,7 +347,7 @@ fn modern_party_frames_draw_an_icon_per_role_and_ready_mark() {
 
 /// Under Forever the player, target, target-of-target, focus and pet frames take FlareUI's
 /// shape (`forever_flare_frames.rs`) and draw no portrait art; boss frames keep compact art.
-/// The reaction strip uses its Forever 1.60.1.70938 atlas member.
+/// The reaction strip and portrait-on bars use Forever 1.60.1.70938 atlas members.
 #[test]
 fn bossframes_compact_art_resolves_under_both_skins_and_flare_roots_keep_their_shape() {
     let forever = unit_frames(
@@ -338,7 +361,7 @@ fn bossframes_compact_art_resolves_under_both_skins_and_flare_roots_keep_their_s
         PowerType::Mana,
     );
     for name in MODERN_FRAME_PARTS {
-        if name.starts_with("Boss1") && name != "Boss1ReputationColor" {
+        if name.starts_with("Boss1") && !C60_BOSS_FRAME_PARTS.contains(&name) {
             assert_eq!(
                 drawn_crop(&forever, name, ActiveSkin::Forever),
                 drawn_crop(&modern, name, ActiveSkin::Modern),
@@ -346,12 +369,18 @@ fn bossframes_compact_art_resolves_under_both_skins_and_flare_roots_keep_their_s
             );
         }
     }
-    // 70938 member 44028 on atlas 3960, FileDataID 8036204 (1024x512).
-    let forever_reaction_strip = drawn_crop(&forever, "Boss1ReputationColor", ActiveSkin::Forever);
-    assert_eq!(forever_reaction_strip.0, AtlasSource::FileDataId(8_036_204));
-    assert_eq!(
-        forever_reaction_strip.1,
-        [668.0 / 1024.0, 803.0 / 1024.0, 160.0 / 512.0, 178.0 / 512.0]
+    // 70938 members 44028 (reaction), 43944 (health) and 43946 (mana) use atlas 3960.
+    assert_c60_unit_frame_crop(
+        drawn_crop(&forever, "Boss1ReputationColor", ActiveSkin::Forever),
+        [668, 803, 160, 178],
+    );
+    assert_c60_unit_frame_crop(
+        drawn_crop(&forever, "Boss1HealthBarFill", ActiveSkin::Forever),
+        [416, 540, 160, 180],
+    );
+    assert_c60_unit_frame_crop(
+        drawn_crop(&forever, "Boss1ManaBarFill", ActiveSkin::Forever),
+        [288, 412, 194, 204],
     );
     for name in [
         "PlayerFrameArt",
