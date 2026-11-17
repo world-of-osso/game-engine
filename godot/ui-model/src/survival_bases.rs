@@ -22,7 +22,8 @@ use shared::protocol::{
 };
 use shared::protocol::{
     SurvivalCover, SurvivalLookout, SurvivalPose, SurvivalRoofSite, SurvivalStructureShape,
-    SurvivalStructureShapes, SurvivalWallTop, survival_roof_placement,
+    SurvivalStructureShapes, SurvivalWallTop, is_survival_perimeter_segment, survival_fence_snap,
+    survival_roof_placement,
 };
 
 /// Cast bar spell IDs of builds and repairs: server-defined like the scavenging actions'
@@ -568,6 +569,54 @@ impl SurvivalBasesState {
         survival_placement_error(&site, at, ground)
     }
 
+    fn perimeter_snap(
+        &self,
+        kind: SurvivalStructureKind,
+        requested: SurvivalPose,
+    ) -> Result<SurvivalPose, SurvivalBuildError> {
+        let shapes = self
+            .shapes
+            .as_ref()
+            .ok_or(SurvivalBuildError::InvalidTarget)?;
+        let segments: Vec<(SurvivalStructureKind, SurvivalPose)> = self
+            .structures
+            .values()
+            .filter(|structure| is_survival_perimeter_segment(structure.kind))
+            .map(|structure| (structure.kind, pose(structure)))
+            .collect();
+        survival_fence_snap(
+            kind,
+            requested,
+            &shapes.shapes,
+            &segments,
+            shapes.segment_snap_reach,
+        )
+    }
+
+    fn ground_preview(
+        &self,
+        kind: SurvivalStructureKind,
+        requested: SurvivalPose,
+        builder: (f32, f32),
+        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+    ) -> (SurvivalPose, Option<SurvivalBuildError>) {
+        let mut pose = if is_survival_perimeter_segment(kind) {
+            match self.perimeter_snap(kind, requested) {
+                Ok(pose) => pose,
+                Err(error) => return (requested, Some(error)),
+            }
+        } else {
+            requested
+        };
+        match self.placement(kind, (pose.x, pose.y), builder, ground) {
+            Ok(height) => {
+                pose.z = height;
+                (pose, None)
+            }
+            Err(error) => (pose, Some(error)),
+        }
+    }
+
     /// The known claims as the placement check sees them.
     fn claim_circles(&self) -> Vec<SurvivalClaimCircle> {
         let circle = |claim: &SurvivalClaimInfo| SurvivalClaimCircle {
@@ -632,16 +681,19 @@ impl SurvivalBasesState {
             });
             return;
         }
-        let (z, error) = match self.placement(kind, (x, y), builder, ground) {
-            Ok(height) => (height, None),
-            Err(error) => (z, Some(error)),
-        };
-        self.mode.preview = Some(Preview {
-            kind,
+        let requested = SurvivalPose {
             x,
             y,
             z,
             facing: self.mode.facing,
+        };
+        let (pose, error) = self.ground_preview(kind, requested, builder, ground);
+        self.mode.preview = Some(Preview {
+            kind,
+            x: pose.x,
+            y: pose.y,
+            z: pose.z,
+            facing: pose.facing,
             error,
         });
     }

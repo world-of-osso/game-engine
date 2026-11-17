@@ -326,6 +326,7 @@ fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
     state.receive_shapes(SurvivalStructureShapes {
         shapes: Vec::new(),
         snap_reach: 2.0,
+        segment_snap_reach: 2.0,
         shelter_height: 10.0,
         deck_tolerance: 1.0,
     });
@@ -776,7 +777,7 @@ fn the_panel_offers_barricade_on_an_unboarded_door_and_quick_brace_to_survivors_
     assert_eq!(view(&state, 30, &both), (false, true), "already boarded");
 }
 
-/// The server's wood wall, plank roof and watchtower shapes (game-server
+/// The server's perimeter, wall, roof and watchtower shapes (game-server
 /// `data/structure_shapes.tsv`).
 fn shapes() -> SurvivalStructureShapes {
     use shared::protocol::{SurvivalCoverBox, SurvivalLadder, SurvivalRoofSnap};
@@ -790,9 +791,9 @@ fn shapes() -> SurvivalStructureShapes {
         shapes: vec![
             SurvivalStructureShape {
                 kind: SurvivalStructureKind::WoodWall,
-                scale: 0.55,
-                min: [-1.356745, -2.723081, -0.311164],
-                max: [1.193246, 2.724106, 2.485904],
+                scale: 0.14,
+                min: [-0.436257, -2.558871, -1.084055],
+                max: [0.420731, 2.627033, 2.153359],
                 snap: None,
                 covers: Vec::new(),
                 deck: None,
@@ -835,10 +836,104 @@ fn shapes() -> SurvivalStructureShapes {
                     top: [4.4, 0.3, 9.2],
                 }),
             },
+            SurvivalStructureShape {
+                kind: SurvivalStructureKind::LowFence,
+                scale: 1.0,
+                min: [-0.361643, -3.101410, -0.220681],
+                max: [0.359552, 3.106400, 1.558655],
+                snap: None,
+                covers: Vec::new(),
+                deck: None,
+                ladder: None,
+            },
+            SurvivalStructureShape {
+                kind: SurvivalStructureKind::Palisade,
+                scale: 0.2,
+                min: [-0.623224, -3.655530, -1.548650],
+                max: [0.601044, 3.752904, 3.076227],
+                snap: None,
+                covers: Vec::new(),
+                deck: None,
+                ladder: None,
+            },
+            SurvivalStructureShape {
+                kind: SurvivalStructureKind::Door,
+                scale: 1.0,
+                min: [-0.356671, -3.269064, -0.103473],
+                max: [0.241450, 3.326248, 2.528541],
+                snap: None,
+                covers: Vec::new(),
+                deck: None,
+                ladder: None,
+            },
         ],
         snap_reach: 4.0,
+        segment_snap_reach: 2.0,
         shelter_height: 10.0,
         deck_tolerance: 1.5,
+    }
+}
+
+#[test]
+fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
+    let mut list = build_list();
+    let shape_message = shapes();
+    for (kind, display_id) in [
+        (SurvivalStructureKind::LowFence, 93846),
+        (SurvivalStructureKind::Palisade, 40499),
+        (SurvivalStructureKind::WoodWall, 40499),
+    ] {
+        let shape = shape_message
+            .shapes
+            .iter()
+            .find(|shape| shape.kind == kind)
+            .unwrap();
+        let length = shape.max[1] - shape.min[1];
+        let footprint = length / 2.0;
+        list.options.push(SurvivalBuildOption {
+            kind,
+            display_id,
+            icon_file_data_id: 135435,
+            materials: vec![count(SIMPLE_WOOD, 2), count(COPPER_BOLTS, 4)],
+            tools: vec![BLACKSMITH_HAMMER],
+            build_ms: 4_000,
+            max_health: 120,
+            carpentry: 0,
+            mechanics: 0,
+            footprint,
+            learned: true,
+        });
+        let mut state = SurvivalBasesState::default();
+        state.receive_build_list(list.clone());
+        state.receive_claims(SurvivalClaims {
+            claims: vec![claim(true)],
+        });
+        let mut existing = structure(50, kind, SITE.0, SITE.1);
+        existing.footprint = footprint;
+        state.receive_structures(SurvivalStructures {
+            structures: vec![existing],
+            removed: Vec::new(),
+        });
+        state.receive_shapes(shape_message.clone());
+        state.toggle_mode();
+        assert!(state.pick(kind));
+
+        let requested = (SITE.0 + 0.75, SITE.1 + length, 40.0);
+        state.set_preview(Some(requested), SITE, flat);
+        let preview = state.mode.preview.unwrap();
+        assert_eq!((preview.x, preview.y), (SITE.0, SITE.1 + length));
+        assert_eq!(preview.facing, 0.0);
+        assert_eq!(preview.error, None);
+        assert_eq!(
+            state.place(),
+            Some(SurvivalPlaceStructure {
+                kind,
+                x: SITE.0,
+                y: SITE.1 + length,
+                z: 40.0,
+                facing: 0.0,
+            })
+        );
     }
 }
 
@@ -868,7 +963,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     state.set_preview(Some((SITE.0 + 6.0, SITE.1 + 0.5, 40.0)), builder, flat);
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
-    // The shared snap: model x extends outward from the wall's top (40 + 2.485904).
+    // The shared snap: model x extends outward from the wall's top (40 + 2.153359).
     let walls = [shapes()
         .get(SurvivalStructureKind::WoodWall)
         .unwrap()
@@ -891,7 +986,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         (expected.x, expected.y, expected.z, expected.facing)
     );
     assert!(
-        (preview.z + 3.2536 - 42.485904).abs() < 0.001,
+        (preview.z + 3.2536 - 42.153359).abs() < 0.001,
         "rear beam on the wall"
     );
     let cover = shapes()
@@ -900,8 +995,8 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         .covers[0];
     let underside = preview.z + cover.height;
     assert!(
-        (2.1..2.3).contains(&(underside - wall.z)),
-        "canopy stays just above head height"
+        (1.8..2.0).contains(&(underside - wall.z)),
+        "plank canopy clears the survivor after the wall-height change"
     );
     assert_eq!(
         state.place(),
@@ -920,6 +1015,61 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     assert_eq!(
         state.mode.preview.unwrap().error,
         Some(SurvivalBuildError::NoWall)
+    );
+}
+
+#[test]
+fn a_canvas_roof_preview_rests_its_eave_on_the_new_wall_top() {
+    let mut state = state();
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(true)],
+    });
+    let wall = SurvivalStructureInfo {
+        footprint: 2.6,
+        ..structure(30, SurvivalStructureKind::WoodWall, SITE.0 + 4.0, SITE.1)
+    };
+    state.receive_structures(SurvivalStructures {
+        structures: vec![wall.clone()],
+        removed: Vec::new(),
+    });
+    let shape_message = shapes();
+    state.receive_shapes(shape_message.clone());
+    state.mode.placing = Some(SurvivalStructureKind::SlopedRoof);
+    let builder = (SITE.0, SITE.1);
+    state.set_preview(Some((SITE.0 + 2.0, SITE.1, 40.0)), builder, flat);
+    let preview = state.mode.preview.unwrap();
+    assert_eq!(preview.error, None);
+    let wall_top = shape_message
+        .get(SurvivalStructureKind::WoodWall)
+        .unwrap()
+        .wall_top(
+            30,
+            SurvivalPose {
+                x: wall.x,
+                y: wall.y,
+                z: wall.z,
+                facing: wall.facing,
+            },
+        );
+    let expected = shape_message
+        .get(SurvivalStructureKind::SlopedRoof)
+        .unwrap()
+        .on_wall(&wall_top, -1.0)
+        .unwrap();
+    assert_eq!(
+        (preview.x, preview.y, preview.z, preview.facing),
+        (expected.x, expected.y, expected.z, expected.facing)
+    );
+    assert!((preview.z - 0.31 - wall_top.top).abs() < 0.001);
+    assert_eq!(
+        state.place(),
+        Some(SurvivalPlaceStructure {
+            kind: SurvivalStructureKind::SlopedRoof,
+            x: expected.x,
+            y: expected.y,
+            z: expected.z,
+            facing: expected.facing,
+        })
     );
 }
 

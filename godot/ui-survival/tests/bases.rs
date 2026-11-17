@@ -233,8 +233,8 @@ fn the_base_panel_shows_state_actions_grants_and_storage() {
     }
 }
 
-/// The 24 buildable structures, including WP16 stations, fill five rows. The drawer
-/// shows three rows and scrolls to every remaining tile beside a `MinimalScrollBar`.
+/// The 26 buildable structures, including WP16 stations and perimeter fences, fill six
+/// rows. The drawer shows three rows and scrolls to every remaining tile.
 #[test]
 fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
     use game_engine_ui_survival::bases_component::TILE_LIST;
@@ -244,7 +244,7 @@ fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
         .into_iter()
         .filter(|kind| *kind != SurvivalStructureKind::Debris)
         .collect();
-    assert_eq!(kinds.len(), 24);
+    assert_eq!(kinds.len(), 26);
     let view = SurvivalBuildView {
         tiles: kinds.iter().map(|&kind| tile(kind, true, false)).collect(),
         ..build_view(true, false)
@@ -300,6 +300,18 @@ fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
             "{kind:?} is reachable in the last three rows"
         );
     }
-    // It stops at its last row.
+    assert!(registry.scroll_lists.scroll_to(TILE_LIST, 3));
+    screen.sync(&shared, &mut registry);
+    for kind in [
+        SurvivalStructureKind::LowFence,
+        SurvivalStructureKind::Palisade,
+    ] {
+        assert!(has(&registry, &format!("SurvivalBuildTile{kind:?}")));
+        assert_eq!(
+            onclick(&registry, &format!("SurvivalBuildTile{kind:?}")).as_deref(),
+            Some(format!("{BUILD_PICK_PREFIX}{kind:?}").as_str())
+        );
+    }
+    // It stops beyond the last row.
     assert!(!registry.scroll_lists.scroll_to(TILE_LIST, 5));
 }
