@@ -115,6 +115,25 @@ fn ring_tooltips_list_the_state_rate_and_each_contributor() {
 }
 
 #[test]
+fn the_warmth_tooltip_names_an_indoor_room_but_not_a_roof_with_a_wall_gap() {
+    let mut indoors = hud();
+    indoors.indoors = true;
+    assert_eq!(
+        indoors.ring(NeedRing::Warmth).unwrap().tooltip_text,
+        "Body 35.8 °C (Cold)\nIndoors\n\
+         Feels like 9.0 °C, falling 0.5 °C per game hour\n\
+         Air temperature: +12.0 °C\nWind: -1.0 °C\nWetness: -2.0 °C\nBody moves toward 35.6 °C"
+    );
+    assert!(
+        !hud()
+            .ring(NeedRing::Warmth)
+            .unwrap()
+            .tooltip_text
+            .contains("Indoors")
+    );
+}
+
+#[test]
 fn the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
     let mut hud = hud();
     assert_eq!(hud.waterskin(), (0.75, false));

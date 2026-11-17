@@ -320,7 +320,7 @@ pub struct GameClient {
     loading_ui: Option<Gd<ui::RegistryUi>>,
     errors_ui: Option<Gd<ui::RegistryUi>>,
     mirror_timer_ui: Option<Gd<ui::RegistryUi>>,
-    /// Survival needs HUD and screen edge (`SurvivalStatus`).
+    /// Survival needs HUD and screen edge (`SurvivalStatus`, `SurvivalInteriorState`).
     survival_hud: survival_hud::SurvivalHud,
     /// Survival conditions row, triage and corpse stashes (`SurvivalHealth`).
     survival_health: survival_health_hud::SurvivalHealthHud,
@@ -3416,6 +3416,9 @@ impl GameClient {
             }
             AccountEvent::MirrorTimer(message) => self.receive_mirror_timer(message)?,
             AccountEvent::SurvivalStatus(status) => self.receive_survival_status(*status)?,
+            AccountEvent::SurvivalInteriorState(state) => {
+                self.receive_survival_interior_state(state)
+            }
             AccountEvent::SurvivalPartyNeeds(needs) => self.receive_survival_party_needs(needs),
             AccountEvent::SurvivalHealth(health) => self.receive_survival_health(*health),
             AccountEvent::SurvivalTriage(triage) => self.receive_survival_triage(*triage),

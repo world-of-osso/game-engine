@@ -1,7 +1,7 @@
 //! Survival needs HUD host (game-server docs/specs/survival-mode.md section 19): the
-//! server's `SurvivalStatus` and `SurvivalPartyNeeds` drive the needs HUD canvas, the
-//! frost/warm screen edge and the waterskin click. Everything changes only when the
-//! server's shown values change.
+//! server's `SurvivalStatus`, `SurvivalInteriorState` and `SurvivalPartyNeeds` drive the
+//! needs HUD canvas, the frost/warm screen edge and the waterskin click. Everything changes
+//! only when the server's shown values change.
 
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_data::InventoryState;
@@ -10,7 +10,9 @@ use game_engine_ui_model::talking_head::DockedFrame;
 use game_engine_ui_survival::needs_hud_component::{SURVIVAL_NEEDS_FRAME, WATERSKIN_ACTION};
 use godot::classes::{ColorRect, Shader};
 use godot::prelude::*;
-use shared::protocol::{ItemLocation, SurvivalPartyNeeds, SurvivalStatus, UseItem};
+use shared::protocol::{
+    ItemLocation, SurvivalInteriorState, SurvivalPartyNeeds, SurvivalStatus, UseItem,
+};
 
 use crate::rebuild_guard::{self, Rebuild};
 
@@ -151,6 +153,13 @@ impl crate::GameClient {
         Ok(())
     }
 
+    pub(crate) fn receive_survival_interior_state(&mut self, state: SurvivalInteriorState) {
+        if self.survival_hud.hud.indoors != state.indoors {
+            self.survival_hud.hud.indoors = state.indoors;
+            self.survival_hud.dirty = true;
+        }
+    }
+
     /// The needs HUD while it shows, for the bottom frames that dock above the action bars
     /// beside it (the talking head).
     pub(crate) fn survival_needs_dock(&self) -> Option<DockedFrame> {
@@ -181,7 +190,7 @@ impl crate::GameClient {
     /// Show the latest status in the world; leaving the world forgets it.
     pub(crate) fn update_survival_hud(&mut self) -> Result<(), String> {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
-        if !in_world && self.survival_hud.hud.status.is_some() {
+        if !in_world && (self.survival_hud.hud.status.is_some() || self.survival_hud.hud.indoors) {
             self.survival_hud.hud = SurvivalNeedsHud::default();
             self.survival_hud.party = SurvivalPartyRings::default();
             self.survival_hud.dirty = true;
