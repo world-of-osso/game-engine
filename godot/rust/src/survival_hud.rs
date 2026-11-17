@@ -305,53 +305,47 @@ impl crate::GameClient {
         .map_err(|error| error.0)
     }
 
-    /// Apply the current thirst blur and temperature edge only when their states change.
-    fn sync_screen_effects(&mut self) -> Result<(), String> {
-        let edge_enabled = self.client_options.hud.survival_screen_edge;
-        let effects = self.survival_hud.hud.screen_effects(edge_enabled);
-        if self.survival_hud.shown_effects == Some(effects) {
-            if let Some(rect) = self.survival_hud.screen_effects.as_mut() {
-                if let Some(viewport) = rect.get_viewport() {
-                    let size = viewport.get_visible_rect().size;
-                    if rect.get_size() != size {
-                        rect.set_size(size);
-                    }
-                }
-            }
-            return Ok(());
+    fn create_screen_effect_overlay(&mut self) {
+        let mut shader = Shader::new_gd();
+        shader.set_code(SCREEN_EFFECTS_SHADER);
+        let mut material = rebuild_guard::new_shader_material();
+        material.set_shader(&shader);
+        let mut rect = ColorRect::new_alloc();
+        rect.set_name("SurvivalScreenEffects");
+        rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        rect.set_material(&material);
+        self.base_mut().add_child(&rect);
+        // Draw the world effect below every UI canvas.
+        self.base_mut().move_child(&rect, 0);
+        if let Some(viewport) = rect.get_viewport() {
+            rect.set_size(viewport.get_visible_rect().size);
         }
-        if self.survival_hud.screen_effects.is_none() {
-            if !effects.visible() {
-                self.survival_hud.shown_effects = Some(effects);
-                return Ok(());
+        rebuild_guard::count(Rebuild::UiTree, 1);
+        self.survival_hud.screen_effects = Some(rect);
+    }
+
+    fn resize_screen_effect_overlay(&mut self) {
+        if let Some(rect) = self.survival_hud.screen_effects.as_mut()
+            && let Some(viewport) = rect.get_viewport()
+        {
+            let size = viewport.get_visible_rect().size;
+            if rect.get_size() != size {
+                rect.set_size(size);
             }
-            let mut shader = Shader::new_gd();
-            shader.set_code(SCREEN_EFFECTS_SHADER);
-            let mut material = rebuild_guard::new_shader_material();
-            material.set_shader(&shader);
-            let mut rect = ColorRect::new_alloc();
-            rect.set_name("SurvivalScreenEffects");
-            rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
-            rect.set_material(&material);
-            self.base_mut().add_child(&rect);
-            // Draw the world effect below every UI canvas.
-            self.base_mut().move_child(&rect, 0);
-            rebuild_guard::count(Rebuild::UiTree, 1);
-            self.survival_hud.screen_effects = Some(rect);
         }
+    }
+
+    fn set_screen_effect_material(&mut self, effects: SurvivalScreenEffects) -> Result<(), String> {
         let rect = self
             .survival_hud
             .screen_effects
             .as_mut()
-            .expect("created above");
-        if let Some(viewport) = rect.get_viewport() {
-            rect.set_size(viewport.get_visible_rect().size);
-        }
+            .ok_or("Screen effects overlay is missing")?;
         let mut material = rect
             .get_material()
-            .ok_or("Screen effects material missing")?
+            .ok_or("Screen effects material is missing")?
             .try_cast::<godot::classes::ShaderMaterial>()
-            .map_err(|_| "Screen effects material is no ShaderMaterial")?;
+            .map_err(|_| "Screen effects material is not a ShaderMaterial")?;
         let (rgb, edge_strength) = effects.edge.tint().unwrap_or(([1.0, 1.0, 1.0], 0.0));
         let blur_radius = if effects.thirst_blur {
             THIRST_BLUR_RADIUS_PX
@@ -368,7 +362,27 @@ impl crate::GameClient {
         material.set_shader_parameter("blur_radius_px", &blur_radius.to_variant());
         material.set_shader_parameter("blur_amount", &blur_amount.to_variant());
         rebuild_guard::count(Rebuild::MaterialRebind, 4);
-        rect.set_visible(effects.visible());
+        Ok(())
+    }
+
+    /// Apply the current thirst blur and temperature edge only when their states change.
+    fn sync_screen_effects(&mut self) -> Result<(), String> {
+        let edge_enabled = self.client_options.hud.survival_screen_edge;
+        let effects = self.survival_hud.hud.screen_effects(edge_enabled);
+        if self.survival_hud.shown_effects == Some(effects) {
+            self.resize_screen_effect_overlay();
+            return Ok(());
+        }
+        if effects.visible() {
+            if self.survival_hud.screen_effects.is_none() {
+                self.create_screen_effect_overlay();
+            }
+            self.resize_screen_effect_overlay();
+            self.set_screen_effect_material(effects)?;
+        }
+        if let Some(rect) = self.survival_hud.screen_effects.as_mut() {
+            rect.set_visible(effects.visible());
+        }
         self.survival_hud.shown_effects = Some(effects);
         Ok(())
     }
