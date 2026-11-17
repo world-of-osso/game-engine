@@ -1,11 +1,14 @@
 //! Survival needs HUD host (game-server docs/specs/survival-mode.md section 19): the
 //! server's `SurvivalStatus` and `SurvivalPartyNeeds` drive the needs HUD canvas, the
-//! frost/warm screen edge and the waterskin click. Everything changes only when the
+//! thirst blur, temperature edge and waterskin click. Effects change only when the
 //! server's shown values change.
 
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_data::InventoryState;
-use game_engine_ui_model::survival_needs_hud::{ScreenEdge, SurvivalNeedsHud, SurvivalPartyRings};
+use game_engine_ui_model::survival_needs_hud::{
+    SurvivalNeedsHud, SurvivalPartyRings, SurvivalScreenEffects, THIRST_BLUR_AMOUNT,
+    THIRST_BLUR_RADIUS_PX,
+};
 use game_engine_ui_model::talking_head::DockedFrame;
 use game_engine_ui_survival::needs_hud_component::{SURVIVAL_NEEDS_FRAME, WATERSKIN_ACTION};
 use godot::classes::{ColorRect, Shader};
@@ -14,14 +17,29 @@ use shared::protocol::{ItemLocation, SurvivalPartyNeeds, SurvivalStatus, UseItem
 
 use crate::rebuild_guard::{self, Rebuild};
 
-/// Frost or warm glow toward the screen edges (spec 19 "Screen edge").
-const EDGE_SHADER: &str = r#"shader_type canvas_item;
+/// Thirst blur and temperature tint (survival spec sections 5 and 19).
+const SCREEN_EFFECTS_SHADER: &str = r#"shader_type canvas_item;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear, repeat_disable;
 uniform vec3 tint = vec3(1.0);
-uniform float strength = 0.0;
+uniform float edge_strength = 0.0;
+uniform float blur_radius_px = 0.0;
+uniform float blur_amount = 0.0;
 void fragment() {
+    vec3 source = texture(screen_texture, SCREEN_UV).rgb;
+    vec2 offset = SCREEN_PIXEL_SIZE * blur_radius_px;
+    vec3 blurred = source * 0.25;
+    blurred += texture(screen_texture, SCREEN_UV + vec2(offset.x, 0.0)).rgb * 0.125;
+    blurred += texture(screen_texture, SCREEN_UV - vec2(offset.x, 0.0)).rgb * 0.125;
+    blurred += texture(screen_texture, SCREEN_UV + vec2(0.0, offset.y)).rgb * 0.125;
+    blurred += texture(screen_texture, SCREEN_UV - vec2(0.0, offset.y)).rgb * 0.125;
+    blurred += texture(screen_texture, SCREEN_UV + offset).rgb * 0.0625;
+    blurred += texture(screen_texture, SCREEN_UV - offset).rgb * 0.0625;
+    blurred += texture(screen_texture, SCREEN_UV + vec2(offset.x, -offset.y)).rgb * 0.0625;
+    blurred += texture(screen_texture, SCREEN_UV + vec2(-offset.x, offset.y)).rgb * 0.0625;
+    vec3 scene = mix(source, blurred, blur_amount);
     vec2 p = (UV - vec2(0.5)) * 2.0;
     float edge = smoothstep(0.55, 1.35, length(p * vec2(1.0, 0.85)));
-    COLOR = vec4(tint, edge * strength);
+    COLOR = vec4(mix(scene, tint, edge * edge_strength), 1.0);
 }
 "#;
 
@@ -60,8 +78,8 @@ pub(crate) struct SurvivalHud {
     pub(crate) party: SurvivalPartyRings,
     /// The HUD changed since the canvas last showed it, or its overlays are incomplete.
     dirty: bool,
-    edge: Option<Gd<ColorRect>>,
-    shown_edge: Option<ScreenEdge>,
+    screen_effects: Option<Gd<ColorRect>>,
+    shown_effects: Option<SurvivalScreenEffects>,
     /// Party frame name → ring fills last shown on it.
     shown_party: Vec<(String, [f32; 3])>,
 }
@@ -193,7 +211,7 @@ impl crate::GameClient {
         if action == WATERSKIN_ACTION {
             self.click_waterskin()?;
         }
-        self.sync_screen_edge()?;
+        self.sync_screen_effects()?;
         self.sync_party_rings()
     }
 
@@ -287,58 +305,71 @@ impl crate::GameClient {
         .map_err(|error| error.0)
     }
 
-    /// The edge tint follows the body temperature state; it changes only on a state change.
-    fn sync_screen_edge(&mut self) -> Result<(), String> {
-        let edge = self.survival_hud.hud.screen_edge();
-        let enabled = self.client_options.hud.survival_screen_edge;
-        let edge = if enabled { edge } else { ScreenEdge::None };
-        if self.survival_hud.shown_edge == Some(edge) && self.survival_hud.edge.is_some() {
-            if let Some(rect) = self.survival_hud.edge.as_mut() {
-                let size = rect
-                    .get_viewport()
-                    .map(|viewport| viewport.get_visible_rect().size);
-                if let Some(size) = size
-                    && rect.get_size() != size
-                {
-                    rect.set_size(size);
+    /// Apply the current thirst blur and temperature edge only when their states change.
+    fn sync_screen_effects(&mut self) -> Result<(), String> {
+        let edge_enabled = self.client_options.hud.survival_screen_edge;
+        let effects = self.survival_hud.hud.screen_effects(edge_enabled);
+        if self.survival_hud.shown_effects == Some(effects) {
+            if let Some(rect) = self.survival_hud.screen_effects.as_mut() {
+                if let Some(viewport) = rect.get_viewport() {
+                    let size = viewport.get_visible_rect().size;
+                    if rect.get_size() != size {
+                        rect.set_size(size);
+                    }
                 }
             }
             return Ok(());
         }
-        if self.survival_hud.edge.is_none() {
-            if edge == ScreenEdge::None {
-                self.survival_hud.shown_edge = Some(edge);
+        if self.survival_hud.screen_effects.is_none() {
+            if !effects.visible() {
+                self.survival_hud.shown_effects = Some(effects);
                 return Ok(());
             }
             let mut shader = Shader::new_gd();
-            shader.set_code(EDGE_SHADER);
+            shader.set_code(SCREEN_EFFECTS_SHADER);
             let mut material = rebuild_guard::new_shader_material();
             material.set_shader(&shader);
             let mut rect = ColorRect::new_alloc();
-            rect.set_name("SurvivalScreenEdge");
+            rect.set_name("SurvivalScreenEffects");
             rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
             rect.set_material(&material);
             self.base_mut().add_child(&rect);
-            // Under every UI canvas: the edge tints the world, not the HUD.
+            // Draw the world effect below every UI canvas.
             self.base_mut().move_child(&rect, 0);
             rebuild_guard::count(Rebuild::UiTree, 1);
-            self.survival_hud.edge = Some(rect);
+            self.survival_hud.screen_effects = Some(rect);
         }
-        let rect = self.survival_hud.edge.as_mut().expect("created above");
+        let rect = self
+            .survival_hud
+            .screen_effects
+            .as_mut()
+            .expect("created above");
         if let Some(viewport) = rect.get_viewport() {
             rect.set_size(viewport.get_visible_rect().size);
         }
         let mut material = rect
             .get_material()
-            .ok_or("Screen edge material missing")?
+            .ok_or("Screen effects material missing")?
             .try_cast::<godot::classes::ShaderMaterial>()
-            .map_err(|_| "Screen edge material is no ShaderMaterial")?;
-        let (rgb, strength) = edge.tint().unwrap_or(([1.0, 1.0, 1.0], 0.0));
+            .map_err(|_| "Screen effects material is no ShaderMaterial")?;
+        let (rgb, edge_strength) = effects.edge.tint().unwrap_or(([1.0, 1.0, 1.0], 0.0));
+        let blur_radius = if effects.thirst_blur {
+            THIRST_BLUR_RADIUS_PX
+        } else {
+            0.0
+        };
+        let blur_amount = if effects.thirst_blur {
+            THIRST_BLUR_AMOUNT
+        } else {
+            0.0
+        };
         material.set_shader_parameter("tint", &Vector3::new(rgb[0], rgb[1], rgb[2]).to_variant());
-        material.set_shader_parameter("strength", &strength.to_variant());
-        rebuild_guard::count(Rebuild::MaterialRebind, 2);
-        rect.set_visible(edge != ScreenEdge::None);
-        self.survival_hud.shown_edge = Some(edge);
+        material.set_shader_parameter("edge_strength", &edge_strength.to_variant());
+        material.set_shader_parameter("blur_radius_px", &blur_radius.to_variant());
+        material.set_shader_parameter("blur_amount", &blur_amount.to_variant());
+        rebuild_guard::count(Rebuild::MaterialRebind, 4);
+        rect.set_visible(effects.visible());
+        self.survival_hud.shown_effects = Some(effects);
         Ok(())
     }
 }
