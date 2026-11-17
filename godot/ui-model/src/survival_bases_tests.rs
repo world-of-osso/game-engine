@@ -279,6 +279,64 @@ fn server_placement_verdict_updates_the_preview_and_ignores_stale_results() {
 }
 
 #[test]
+fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
+    let mut state = state();
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(true)],
+    });
+    assert!(state.pick(SurvivalStructureKind::Barricade));
+    let builder = (SITE.0, SITE.1);
+    state.set_preview(Some((SITE.0, SITE.1, 40.0)), builder, flat);
+
+    let mut request_id = state.request_placement_check(builder).unwrap().request_id;
+    let moved_builder = (builder.0 + 1.0, builder.1);
+    let moved = state.request_placement_check(moved_builder).unwrap();
+    assert_ne!(
+        request_id, moved.request_id,
+        "builder movement changes the check"
+    );
+    request_id = moved.request_id;
+
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(false)],
+    });
+    let claims_changed = state.request_placement_check(moved_builder).unwrap();
+    assert_ne!(
+        request_id, claims_changed.request_id,
+        "claims change the check"
+    );
+    request_id = claims_changed.request_id;
+
+    state.receive_structures(SurvivalStructures {
+        structures: vec![structure(
+            12,
+            SurvivalStructureKind::WoodWall,
+            SITE.0 + 1.0,
+            SITE.1,
+        )],
+        removed: Vec::new(),
+    });
+    let structures_changed = state.request_placement_check(moved_builder).unwrap();
+    assert_ne!(
+        request_id, structures_changed.request_id,
+        "structure changes the check"
+    );
+    request_id = structures_changed.request_id;
+
+    state.receive_shapes(SurvivalStructureShapes {
+        shapes: Vec::new(),
+        snap_reach: 2.0,
+        shelter_height: 10.0,
+        deck_tolerance: 1.0,
+    });
+    let shapes_changed = state.request_placement_check(moved_builder).unwrap();
+    assert_ne!(
+        request_id, shapes_changed.request_id,
+        "shape changes the check"
+    );
+}
+
+#[test]
 fn build_mode_picks_learned_structures_rotates_previews_and_places_valid_ones() {
     let mut state = state();
     state.receive_claims(SurvivalClaims {
