@@ -25,6 +25,16 @@ pub(crate) struct NativeWmoAsset {
 }
 
 impl NativeWmoAsset {
+    /// Put the housing theme texture `texture` into every MapObjDFShader material whose
+    /// first texture is the empty theme slot.
+    pub fn fill_theme_slot(&mut self, texture: u32) {
+        for material in &mut self.root.materials {
+            if material.shader == MAP_OBJ_DF_SHADER && material.texture_fdid == 0 {
+                material.texture_fdid = texture;
+            }
+        }
+    }
+
     /// The MODD doodads a placement with active `doodad_sets` draws, with their light.
     pub fn doodads(&self, doodad_sets: &[u16]) -> Vec<LitDoodad> {
         wmo::placed_doodads(
@@ -55,6 +65,10 @@ impl NativeWmoAsset {
         )
     }
 }
+
+/// MOMT shader 23, MapObjDFShader: the housing room kit leaves its first texture empty
+/// for the room's theme (`RoomComponentTexture`).
+const MAP_OBJ_DF_SHADER: u32 = 23;
 
 /// Whether a group with MOGP `flags` casts directional shadows: EXTERIOR (0x8) or
 /// EXTERIOR_LIT (0x40). Retail collects only those groups, and the MODR doodads they

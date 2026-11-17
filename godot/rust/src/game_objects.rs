@@ -39,8 +39,8 @@ use shared::protocol::{
     GAMEOBJECT_TYPE_BATTLEGROUND_FLAG, GAMEOBJECT_TYPE_BUTTON, GAMEOBJECT_TYPE_CHAIR,
     GAMEOBJECT_TYPE_GENERIC, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_MAILBOX,
     GAMEOBJECT_TYPE_MEETINGSTONE, GAMEOBJECT_TYPE_RITUAL, GAMEOBJECT_TYPE_SPELL_FOCUS,
-    GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectVisible,
-    SURVIVAL_FIRE_ENTRY,
+    GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectModelPart,
+    GameObjectModels, GameObjectVisible, SURVIVAL_FIRE_ENTRY,
 };
 use std::{
     collections::{HashMap, VecDeque},
@@ -149,6 +149,8 @@ type LoadedVisual = (Arc<CachedModel>, DecodedTextures);
 struct ObjectNode {
     /// The display its visual shows (or will show once loaded).
     display_id: u32,
+    /// The model parts it draws instead of a display (housing room-kit walls).
+    models: Option<Vec<GameObjectModelPart>>,
     /// Template entry, for error context.
     entry: u32,
     /// Whether the object takes a cursor and so a pick area.
@@ -541,10 +543,13 @@ impl GameObjects {
                 info.scale
             ));
         }
+        let models = unit
+            .get::<GameObjectModels>()
+            .map(|models| models.0.clone());
         let changed = self
             .objects
             .get(&id)
-            .is_none_or(|old| old.display_id != info.display_id);
+            .is_none_or(|old| old.display_id != info.display_id || old.models != models);
         let mut fire_sound_error = None;
         if changed {
             self.remove(id);
@@ -577,6 +582,7 @@ impl GameObjects {
                 id,
                 ObjectNode {
                     display_id: info.display_id,
+                    models: models.clone(),
                     entry: info.entry,
                     pickable: game_object_info_cursor(info).is_some(),
                     collision: false,
@@ -588,12 +594,18 @@ impl GameObjects {
                     fire_sound,
                 },
             );
-            let fdid = self.display_fdid(info)?;
-            if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
+            if let Some(parts) = &models {
+                let visual = self
+                    .load_model_parts(parts, true)
+                    .map_err(|error| format!("Game object entry {} models: {error}", info.entry))?;
+                self.attach_visual(parent, id, visual, None, None)?;
+            } else if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
+                let fdid = self.display_fdid(info)?;
                 // Transports drive floors their riders stand on: built at once.
                 let visual = self.load_transport(info, fdid)?;
                 self.attach_visual(parent, id, visual, None, None)?;
             } else {
+                let fdid = self.display_fdid(info)?;
                 self.waiting.push_back((id, fdid));
                 if !self.models.contains_key(&fdid) {
                     self.loader.request(fdid, Priority::Now);
@@ -878,6 +890,62 @@ impl GameObjects {
     /// Objects placed whose visual has not attached yet.
     pub fn visuals_pending(&self) -> usize {
         self.waiting.len()
+    }
+
+    /// The housing room-kit model parts of an object without a display: WMO roots drawn
+    /// under one model node, their authored collision one body when `collision` asks.
+    fn load_model_parts(
+        &self,
+        parts: &[GameObjectModelPart],
+        collision: bool,
+    ) -> Result<Gd<Node3D>, String> {
+        let mut model = Node3D::new_alloc();
+        model.set_name("GameObjectModel");
+        let mut faces = Vec::new();
+        let mut bounds: Option<Aabb> = None;
+        for part in parts {
+            let object = match transport_wmo::load_object_wmo(
+                &self.data_root,
+                part.file_data_id,
+                part.theme_texture,
+                self.light.as_ref(),
+            ) {
+                Ok(object) => object,
+                Err(error) => {
+                    model.free();
+                    return Err(error);
+                }
+            };
+            model.add_child(&object.node);
+            faces.extend(object.faces);
+            bounds = Some(bounds.map_or(object.bounds, |all| all.merge(object.bounds)));
+        }
+        let Some(bounds) = bounds else {
+            model.free();
+            return Err("no model parts".into());
+        };
+        if collision && !faces.is_empty() {
+            crate::terrain::doodad_collision::attach_collision(
+                &mut model,
+                &transport_wmo::collision_shape(&faces),
+            );
+        }
+        model.set_meta(M2_BOUNDS_META, &bounds.to_variant());
+        model.set_meta(
+            "model_file_data_id",
+            &(parts[0].file_data_id as i64).to_variant(),
+        );
+        // WMO and M2 local axes match (ADT MODF and MDDF share `placement_rotation`).
+        model.set_rotation(Vector3::new(0.0, MODEL_YAW, 0.0));
+        Ok(model)
+    }
+
+    /// A placement preview of model parts, built like a placed object's without collision.
+    pub(crate) fn preview_parts(
+        &self,
+        parts: &[GameObjectModelPart],
+    ) -> Result<Gd<Node3D>, String> {
+        self.load_model_parts(parts, false)
     }
 
     fn load_transport(&self, info: &GameObjectInfo, fdid: u32) -> Result<Gd<Node3D>, String> {

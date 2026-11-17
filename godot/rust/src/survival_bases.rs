@@ -47,7 +47,7 @@ const WATER_PROBE: f32 = 0.05;
 
 /// The structure being placed, as a model under the client node.
 struct PreviewNode {
-    display_id: u32,
+    kind: SurvivalStructureKind,
     node: Gd<Node3D>,
     valid: Option<bool>,
 }
@@ -314,13 +314,7 @@ impl crate::GameClient {
             }
             return Ok(());
         };
-        let display_id = self
-            .account
-            .survival_bases
-            .option(preview.kind)
-            .map(|option| option.display_id)
-            .ok_or("Placed structure has no build option")?;
-        if !self.ensure_preview_node(display_id)? {
+        if !self.ensure_preview_node(preview.kind)? {
             return Ok(());
         }
         let valid = preview.error.is_none();
@@ -345,34 +339,42 @@ impl crate::GameClient {
         Ok(())
     }
 
-    /// The preview node of display `display_id`, made once its model loaded; false while
-    /// it loads or the structure has no model (the farm plot is the farming package's
-    /// soil).
-    fn ensure_preview_node(&mut self, display_id: u32) -> Result<bool, String> {
+    /// The preview node of structure `kind`, made once its model loaded; false while it
+    /// loads or the structure has no model (the farm plot is the farming package's soil).
+    fn ensure_preview_node(&mut self, kind: SurvivalStructureKind) -> Result<bool, String> {
         let stale = self
             .survival_bases
             .preview
             .as_ref()
-            .is_some_and(|shown| shown.display_id != display_id);
+            .is_some_and(|shown| shown.kind != kind);
         if stale {
             self.survival_bases.clear_preview();
         }
         if self.survival_bases.preview.is_some() {
             return Ok(true);
         }
-        if display_id == 0 {
+        let option = self
+            .account
+            .survival_bases
+            .option(kind)
+            .ok_or("Placed structure has no build option")?;
+        let model = if !option.models.is_empty() {
+            self.game_objects.preview_parts(&option.models)?
+        } else if option.display_id == 0 {
             return Ok(false);
-        }
-        // Requested until the loader has the model.
-        let Some(model) = self.game_objects.preview_visual(display_id)? else {
-            return Ok(false);
+        } else {
+            // Requested until the loader has the model.
+            let Some(model) = self.game_objects.preview_visual(option.display_id)? else {
+                return Ok(false);
+            };
+            model
         };
         let mut node = Node3D::new_alloc();
         node.set_name("SurvivalBuildPreview");
         node.add_child(&model);
         self.base_mut().add_child(&node);
         self.survival_bases.preview = Some(PreviewNode {
-            display_id,
+            kind,
             node,
             valid: None,
         });

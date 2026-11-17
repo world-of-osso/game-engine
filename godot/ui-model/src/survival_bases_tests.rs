@@ -21,6 +21,7 @@ fn build_list() -> SurvivalBuildList {
     let option = |kind, display_id, materials, tools, footprint, learned| SurvivalBuildOption {
         kind,
         display_id,
+        models: Vec::new(),
         icon_file_data_id: 132_362,
         materials,
         tools,
@@ -907,6 +908,7 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         list.options.push(SurvivalBuildOption {
             kind,
             display_id,
+            models: Vec::new(),
             icon_file_data_id: 135435,
             materials: vec![count(SIMPLE_WOOD, 2), count(COPPER_BOLTS, 4)],
             tools: vec![BLACKSMITH_HAMMER],
@@ -956,6 +958,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
     let option = |kind, footprint| SurvivalBuildOption {
         kind,
         display_id: 40499,
+        models: Vec::new(),
         icon_file_data_id: 135_435,
         materials: vec![count(SIMPLE_WOOD, 2)],
         tools: Vec::new(),

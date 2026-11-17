@@ -363,11 +363,8 @@ impl WmoBuild {
 /// Every texture FDID the WMO's batch materials sample (`build_batch_material`).
 pub(crate) fn texture_fdids(asset: &NativeWmoAsset) -> BTreeSet<u32> {
     let mut fdids = BTreeSet::new();
-    let groups = asset
-        .groups
-        .iter()
-        .filter(|group| !group.group.header.group_flags.antiportal);
-    for batch in groups.flat_map(|group| &group.batches) {
+    for (group_index, batch_index) in renderable_batches(asset) {
+        let batch = &asset.groups[group_index].batches[batch_index];
         let Some(material) = asset.root.materials.get(batch.material_index as usize) else {
             continue;
         };
@@ -385,7 +382,6 @@ pub(crate) fn texture_fdids(asset: &NativeWmoAsset) -> BTreeSet<u32> {
     fdids
 }
 
-/// (group, batch) indices of the batches with triangles, outside antiportal groups.
 /// Whether the portal graph culls `group`; groups outside it are never drawn by the cull.
 fn portal_culled(asset: &NativeWmoAsset, group: &super::assets::NativeWmoGroup) -> bool {
     asset
@@ -395,6 +391,8 @@ fn portal_culled(asset: &NativeWmoAsset, group: &super::assets::NativeWmoGroup) 
         .is_some_and(|info| info.flags & super::portals::ROOT_ANTIPORTAL == 0)
 }
 
+/// (group, batch) indices of the batches with triangles, outside antiportal groups and
+/// unreachable interior placeholders.
 fn renderable_batches(asset: &NativeWmoAsset) -> Vec<(usize, usize)> {
     asset
         .groups
@@ -402,14 +400,30 @@ fn renderable_batches(asset: &NativeWmoAsset) -> Vec<(usize, usize)> {
         .enumerate()
         .filter(|(_, group)| !group.group.header.group_flags.antiportal)
         .flat_map(|(group_index, group)| {
+            let flags = group.group.header.flags;
             group
                 .batches
                 .iter()
                 .enumerate()
                 .filter(|(_, batch)| !batch.indices.is_empty())
+                .filter(move |(_, batch)| !is_unreachable_interior_placeholder(flags, batch))
                 .map(move |(batch_index, _)| (group_index, batch_index))
         })
         .collect()
+}
+
+/// MOGP INTERIOR (0x2000) and UNREACHABLE (0x80).
+const UNREACHABLE_INTERIOR: u32 = 0x2080;
+
+/// An INTERIOR|UNREACHABLE group without MOBA batches draws nothing: its faces are a
+/// collision copy of the drawn group with a `dungeons/textures/testing` placeholder
+/// material, which would z-fight it. In the 8,787 local WMO roots (2026-11-17) the only
+/// such groups with drawable faces are the seven housing room-kit pieces (all
+/// `color_09.blp`); the 128 INTERIOR|UNREACHABLE groups with MOBA batches are real
+/// geometry and still draw.
+fn is_unreachable_interior_placeholder(group_flags: u32, batch: &wmo::WmoMeshBatch) -> bool {
+    group_flags & UNREACHABLE_INTERIOR == UNREACHABLE_INTERIOR
+        && matches!(batch.batch_type, wmo::WmoBatchType::WholeGroup)
 }
 
 /// Renderable batches plus one error per batch that cannot be drawn.
@@ -961,6 +975,40 @@ mod tests {
                 assert!(image.width > 0 && image.height > 0, "FDID {fdid}");
             }
         }
+    }
+
+    /// The Folk room-kit plain wall (12ph_generic_wall_0_0_multitheme14.wmo): group 1
+    /// (6429955) is an INTERIOR|UNREACHABLE copy of the wall with the `color_09.blp`
+    /// placeholder and no MOBA batches; it must not draw over group 0 (6429946). The
+    /// RoomComponentTexture Folk wall (5658169) fills the empty MapObjDFShader slot.
+    #[test]
+    fn housing_kit_wall_skips_its_placeholder_group_and_draws_the_theme_texture() {
+        let (mut asset, resolver, data_root) = read_asset(6_426_485);
+        assert_eq!(asset.groups.len(), 2);
+        assert_eq!(
+            asset.groups[1].group.header.flags & UNREACHABLE_INTERIOR,
+            UNREACHABLE_INTERIOR
+        );
+        assert!(
+            asset.groups[1]
+                .batches
+                .iter()
+                .any(|b| !b.indices.is_empty())
+        );
+        let drawn = renderable_batches(&asset);
+        assert!(!drawn.is_empty());
+        assert!(drawn.iter().all(|&(group, _)| group == 0), "{drawn:?}");
+
+        assert!(texture_fdids(&asset).iter().all(|&fdid| fdid != 5_658_169));
+        asset.fill_theme_slot(5_658_169);
+        assert!(texture_fdids(&asset).contains(&5_658_169));
+        let batches = prepared(&asset);
+        assert!(
+            batches
+                .iter()
+                .any(|batch| batch.material.texture_fdid == 5_658_169)
+        );
+        assert_batch_textures_decode(&batches, &resolver, &data_root);
     }
 
     #[test]

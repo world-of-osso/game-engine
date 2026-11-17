@@ -59,13 +59,26 @@ fn collision_faces(asset: &NativeWmoAsset) -> Vec<Vec3> {
         .collect()
 }
 
-/// The drawn WMO of a transport display with its authored collision body attached.
-pub(super) fn load_transport_wmo(
+/// A WMO game-object model: the drawn node, its MOPY-collidable faces and its bounds,
+/// both in WMO-local engine axes.
+pub(super) struct ObjectWmo {
+    pub node: Gd<Node3D>,
+    pub faces: Vec<Vec3>,
+    pub bounds: Aabb,
+}
+
+/// WMO root `fdid` drawn as a game object's model; `theme_texture` (0 for none) fills
+/// its housing theme slot.
+pub(super) fn load_object_wmo(
     data_root: &Path,
     fdid: u32,
+    theme_texture: u32,
     light: Option<&TerrainLight>,
-) -> Result<Gd<Node3D>, String> {
-    let (asset, resolver) = read_transport_wmo(data_root, fdid)?;
+) -> Result<ObjectWmo, String> {
+    let (mut asset, resolver) = read_transport_wmo(data_root, fdid)?;
+    if theme_texture != 0 {
+        asset.fill_theme_slot(theme_texture);
+    }
     let built = build_wmo_node(
         &asset,
         &resolver,
@@ -76,26 +89,44 @@ pub(super) fn load_transport_wmo(
     )?;
     if !built.batch_errors.is_empty() {
         built.node.free();
-        return Err(format!(
-            "Transport WMO {fdid}: {}",
-            built.batch_errors.join("; ")
-        ));
+        return Err(format!("WMO {fdid}: {}", built.batch_errors.join("; ")));
     }
-    let faces: PackedVector3Array = collision_faces(&asset)
-        .into_iter()
+    Ok(ObjectWmo {
+        node: built.node,
+        faces: collision_faces(&asset),
+        bounds: crate::assets::wow_aabb(asset.root.bbox_min, asset.root.bbox_max),
+    })
+}
+
+/// A collision shape of `faces` hit from either side, as WMO terrain collision is.
+pub(super) fn collision_shape(faces: &[Vec3]) -> Gd<ConcavePolygonShape3D> {
+    let faces: PackedVector3Array = faces
+        .iter()
         .map(|corner| Vector3::from_array(corner.to_array()))
         .collect();
-    let mut model = built.node;
+    let mut shape = ConcavePolygonShape3D::new_gd();
+    shape.set_backface_collision_enabled(true);
+    shape.set_faces(&faces);
+    shape
+}
+
+/// The drawn WMO of a transport display with its authored collision body attached.
+pub(super) fn load_transport_wmo(
+    data_root: &Path,
+    fdid: u32,
+    light: Option<&TerrainLight>,
+) -> Result<Gd<Node3D>, String> {
+    let ObjectWmo {
+        node: mut model,
+        faces,
+        ..
+    } = load_object_wmo(data_root, fdid, 0, light)?;
     if faces.is_empty() {
         model.free();
         return Err(format!("Transport WMO {fdid} has no collidable faces"));
     }
-    let mut shape = ConcavePolygonShape3D::new_gd();
-    // Rays hit faces from either side, as WMO terrain collision does.
-    shape.set_backface_collision_enabled(true);
-    shape.set_faces(&faces);
     // The same body game-object M2s carry, so the replicated collision state toggles it.
-    crate::terrain::doodad_collision::attach_collision(&mut model, &shape);
+    crate::terrain::doodad_collision::attach_collision(&mut model, &collision_shape(&faces));
     Ok(model)
 }
 
