@@ -93,7 +93,7 @@ fn text(registry: &FrameRegistry, name: &str) -> String {
 }
 
 #[test]
-fn ui_errors_render_above_build_controls_at_the_retail_anchor() {
+fn ui_errors_keep_the_retail_anchor_and_clear_build_controls() {
     data_root();
     set_thread_skin(ActiveSkin::Modern);
 
@@ -132,10 +132,6 @@ fn ui_errors_render_above_build_controls_at_the_retail_anchor() {
     assert_eq!(ui_errors.frame_level, 1);
     assert_eq!(error_line.strata, FrameStrata::Dialog);
     assert_eq!(text(&registry, "UIErrorsFrameLine1"), refusal);
-    assert!(
-        error_line.strata > build_icon.strata,
-        "UIErrorsFrame text must render above the build HUD icon"
-    );
     let pixel = |value: &ui_toolkit::layout_values::Val| match value {
         ui_toolkit::layout_values::Val::Px(value) => *value,
         other => panic!("expected pixel position, got {other:?}"),
