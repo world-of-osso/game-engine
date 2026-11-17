@@ -1,6 +1,6 @@
 ## Flood river inputs — 2026-11-17
 
-VERIFIED (source/test/live): `87f8ede4e` removes WMO UV/full-depth inputs from survival floods. Six core geometry/depth tests pass; the rebuilt native client reports the same 13 inspected liquid shader/material inputs for the flood and a real river. The shared 3× captures include a noon river reference, the noon raised flood, and approved fire/Medic greetings; Quartermaster display 16336 has a separately delivered authentic appearance delta. Visual acceptance of the flood remains open. See [Survival environment](systems/survival-environment.md#world-events).
+VERIFIED (source/test/live): `87f8ede4e` removes WMO UV/full-depth inputs from survival floods. Six core geometry/depth tests pass; the rebuilt native client reports the same 13 inspected liquid shader/material inputs for the flood and a real river. The shared 3× captures include a noon river reference, the noon raised flood, and approved fire/Medic greetings; Quartermaster display 16336 has a separately delivered authentic appearance delta. VERIFIED (lead review, 2026-11-17): the daytime flood beside the real river is accepted. See [Survival environment](systems/survival-environment.md#world-events).
 
 ## Survival world-event client, part 1 — 2026-11-16
 
