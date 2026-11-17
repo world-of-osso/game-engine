@@ -1,4 +1,4 @@
-//! Survival story and prestige state (game-server `docs/specs/survival-mode.md` section 22):
+//! Survival story and prestige state (game-server `docs/specs/survival-mode.md` section 23):
 //! the world-shared story's contribution collector and its reset offer. Presentation reuses
 //! the Retail ContributionCollectionFrame, PlayerChoiceFrame and StaticPopup shapes; this
 //! state holds only what the server sent and the choice the survivor made.

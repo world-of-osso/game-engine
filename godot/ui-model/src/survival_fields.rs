@@ -11,6 +11,7 @@ use shared::protocol::{
     SurvivalActionState, SurvivalFarmPlot, SurvivalFieldError, SurvivalFieldWork,
     SurvivalFieldWorkFailed, SurvivalFieldWorkProgress, SurvivalFishing, SurvivalFishingEnd,
     SurvivalFishingState, SurvivalPlotStage, SurvivalPlotStall, SurvivalReel, SurvivalReelTension,
+    SurvivalWoodcuttingFailed, SurvivalWoodcuttingProgress,
 };
 
 use crate::fishing_tension_component::{FishingTensionState, Moved, TugOfWar};
@@ -134,6 +135,8 @@ pub struct SurvivalFieldsState {
     /// The item icon of the last cast without a Retail spell: `(cast ID, item)`, kept
     /// through the bar's finish fade.
     shown_item: Option<(u32, u32)>,
+    /// The tree being felled (its object), while the felling runs.
+    felling: Option<u64>,
 }
 
 impl SurvivalFieldsState {
@@ -191,6 +194,38 @@ impl SurvivalFieldsState {
             SurvivalFieldError::MissingTool { item } => FieldError::MissingTool(item),
             error => FieldError::Text(error.message().unwrap_or_default()),
         });
+    }
+
+    /// Felling a tree started, completed or was interrupted: Retail Harvesting Timber
+    /// (spell 269331) on the cast bar for the strikes the tree still needs.
+    pub fn receive_felling(&mut self, progress: SurvivalWoodcuttingProgress) {
+        match progress.state {
+            SurvivalActionState::Started { duration_ms } => {
+                self.end_cast(false);
+                let duration = duration_ms as f32 / 1000.0;
+                let cast = CastState::normal(progress.spell, 0, duration, true);
+                self.cast = Some((cast, None));
+                self.felling = Some(progress.tree);
+            }
+            SurvivalActionState::Completed | SurvivalActionState::Interrupted => {
+                if self.felling.take().is_some() && self.cast_id() == Some(progress.spell) {
+                    self.cast = None;
+                }
+                self.ended.push((
+                    progress.spell,
+                    progress.state == SurvivalActionState::Interrupted,
+                ));
+            }
+        }
+    }
+
+    pub fn receive_felling_failed(&mut self, failed: SurvivalWoodcuttingFailed) {
+        self.errors.push(FieldError::Text(failed.error.message()));
+    }
+
+    /// Whether the survivor is felling a tree.
+    pub fn felling(&self) -> bool {
+        self.felling.is_some()
     }
 
     fn cast_id(&self) -> Option<u32> {
@@ -289,9 +324,9 @@ impl SurvivalFieldsState {
         self.cast.as_ref().map(|(cast, item)| (cast, *item))
     }
 
-    /// Whether field work (not the fishing channel) runs.
+    /// Whether field work (not the fishing channel or a felling) runs.
     pub fn working(&self) -> bool {
-        self.cast_id().is_some_and(|id| id != FISHING_SPELL)
+        self.felling.is_none() && self.cast_id().is_some_and(|id| id != FISHING_SPELL)
     }
 
     pub fn fishing(&self) -> Option<FishingPhase> {

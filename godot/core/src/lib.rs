@@ -221,6 +221,7 @@ pub mod terrain_height_data;
 pub mod terrain_material_data;
 #[path = "rendering/terrain/terrain_surface_data.rs"]
 pub mod terrain_surface_data;
+pub mod tree_felling;
 pub use footstep_data as sound_footsteps;
 #[path = "unit_motion_data.rs"]
 pub mod unit_motion_data;
