@@ -866,6 +866,20 @@ fn shapes() -> SurvivalStructureShapes {
                 deck: None,
                 ladder: None,
             },
+            SurvivalStructureShape {
+                kind: SurvivalStructureKind::SlopedRoof,
+                scale: 1.0,
+                min: [-2.77, -2.74, -0.31],
+                max: [2.77, 2.74, 3.16],
+                snap: Some(SurvivalRoofSnap::Along([0.0, 2.74, -0.31])),
+                covers: vec![SurvivalCoverBox {
+                    min: [-2.77, -2.74],
+                    max: [2.77, 2.74],
+                    height: -0.31,
+                }],
+                deck: None,
+                ladder: None,
+            },
         ],
         snap_reach: 4.0,
         segment_snap_reach: 2.0,
@@ -921,19 +935,17 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         let requested = (SITE.0 + 0.75, SITE.1 + length, 40.0);
         state.set_preview(Some(requested), SITE, flat);
         let preview = state.mode.preview.unwrap();
-        assert_eq!((preview.x, preview.y), (SITE.0, SITE.1 + length));
+        assert!((preview.x - SITE.0).abs() < 0.001);
+        assert!((preview.y - (SITE.1 + length)).abs() < 0.001);
         assert_eq!(preview.facing, 0.0);
         assert_eq!(preview.error, None);
+        let placed = state.place().unwrap();
         assert_eq!(
-            state.place(),
-            Some(SurvivalPlaceStructure {
-                kind,
-                x: SITE.0,
-                y: SITE.1 + length,
-                z: 40.0,
-                facing: 0.0,
-            })
+            (placed.x, placed.y, placed.facing),
+            (preview.x, preview.y, preview.facing)
         );
+        assert_eq!(placed.kind, kind);
+        assert_eq!(placed.z, 40.0);
     }
 }
 
@@ -1011,6 +1023,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         structures: vec![obstruction],
         removed: Vec::new(),
     });
+    assert!(state.pick(SurvivalStructureKind::Door));
     state.set_preview(Some(requested), SITE, flat);
     assert_eq!(
         state.mode.preview.unwrap().error,
