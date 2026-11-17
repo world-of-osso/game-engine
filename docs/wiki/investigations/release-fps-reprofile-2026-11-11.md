@@ -78,7 +78,43 @@ UNVERIFIED: This pair does not establish a code effect because host load changed
 
 VERIFIED: The debug and release extension builds exited successfully, `cargo fmt --all --check` exited 0, and the saved debug build output contains no Rust warning lines. The after release library SHA-256 is `f2364893f5d6dc5fd5b579dd9f068ffcaf9fc16d00421529cbd9493b123df8db`.
 
+## Survival mode versus standard — 2026-11-16
+
+VERIFIED, LIVE: The current-worktree matrix contains 24 accepted 20-second idle segments: three Standard and three Survival samples for Sentinel Hill and the vineyard in clear and rain. The pinned release Godot template ran at 1920×1080, camera yaw 0, pitch −0.35 rad, distance 15 yd and noon. The private server used `time=12:00 weather=clear|rain`. Standard used `ModeBaseline`; Survival used `RoofCanopy`. All 24 logs reached `FIXTURE FRAME_BENCHMARK_DONE`; every recorded spawn was within 0.5 yd of its requested position. Each Survival sample passed the health gate at setup and after measurement. The previous Goldshire runs were calibration, not part of this matrix.
+
+VERIFIED: `p50` values below are the three 20-second segment medians and their median. The FPS equivalent is `1000 / median p50`; it is not mean FPS. CPU, render CPU, GPU and draw-call columns show the median of the three runs. The load column is the host's one-minute load average from scene setup.
+
+| Pose | Weather | Mode | p50 ms, rep1/2/3 (median; FPS equivalent) | p95 median ms | Main CPU median ms | Render CPU median ms | GPU median ms | Draw calls median | 1-min load range |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| Sentinel Hill | Clear | Standard | 3.682 / 2.738 / 2.735 (2.738; ~365 FPS) | 3.299 | 1.842 | 2.016 | 2.195 | 998 | 13.60–24.23 |
+| Sentinel Hill | Clear | Survival | 2.955 / 2.698 / 2.733 (2.733; ~366 FPS) | 3.030 | 1.428 | 1.118 | 2.155 | 888 | 10.87–23.62 |
+| Sentinel Hill | Rain | Standard | 2.817 / 2.759 / 2.744 (2.759; ~363 FPS) | 3.342 | 1.837 | 1.927 | 2.183 | 991 | 7.18–9.51 |
+| Sentinel Hill | Rain | Survival | 2.762 / 2.721 / 4.061 (2.762; ~362 FPS) | 3.104 | 1.468 | 1.426 | 2.167 | 890 | 7.83–9.86 |
+| Vineyard | Clear | Standard | 4.627 / 7.151 / 4.606 (4.627; ~216 FPS) | 4.975 | 1.548 | 1.328 | 3.946 | 1181 | 14.25–25.28 |
+| Vineyard | Clear | Survival | 5.536 / 7.445 / 4.842 (5.536; ~181 FPS) | 8.036 | 1.890 | 2.086 | 5.609 | 1228 | 11.35–17.72 |
+| Vineyard | Rain | Standard | 4.645 / 4.692 / 4.810 (4.692; ~213 FPS) | 5.224 | 1.691 | 2.107 | 3.933 | 1181 | 5.27–13.38 |
+| Vineyard | Rain | Survival | 4.698 / 4.704 / 5.978 (4.704; ~213 FPS) | 5.307 | 1.737 | 2.066 | 3.785 | 1229 | 6.96–21.20 |
+
+VERIFIED: The paired differences below are Survival minus Standard for each replicate; their median is the decision statistic. One rain replicate at each pose exceeded +1 ms, but neither increase repeated. Vineyard clear was positive in all three replicates, but every pair was below +1 ms.
+
+| Pose | Weather | p50 delta ms, rep1/2/3 (median) | Main CPU delta median ms | Render CPU delta median ms | GPU delta median ms | Draw-call delta median |
+|---|---|---|---:|---:|---:|---:|
+| Sentinel Hill | Clear | −0.727 / −0.040 / −0.002 (−0.040) | −0.550 | −0.898 | −0.042 | −109 |
+| Sentinel Hill | Rain | −0.055 / −0.038 / +1.317 (−0.038) | −0.516 | −0.501 | −0.004 | −101 |
+| Vineyard | Clear | +0.909 / +0.294 / +0.236 (+0.294) | +0.021 | +0.151 | +0.155 | +48 |
+| Vineyard | Rain | +0.053 / +0.012 / +1.168 (+0.053) | +0.151 | +0.214 | −0.158 | +49 |
+
+VERIFIED, SYSTEM PROFILE: Eight-second system samples on Survival replicate 3 show the largest common timers as Culling (0.146 / 0.230 / 0.170 / 0.409 ms), Ground detail (0.074 / 0.130 / 0.098 / 0.193 ms) and Spells (0.085 / 0.113 / 0.095 / 0.153 ms), in Sentinel-clear, Sentinel-rain, vineyard-clear, vineyard-rain order. Survival-specific timers stayed below 0.005 ms; the largest was Survival HUD at 0.0042 ms. The highest recorded common timer was Culling at 0.409 ms in vineyard rain. No profile shows a survival-only CPU cost near 1 ms.
+
+INFERRED, per the lead's decision rule: Survival did not add a consistent cost of about 1 ms/frame at either pose in clear or rain. The current-worktree samples range from 2.698 to 7.445 ms p50, far above the 20 FPS lane captures. Attribute those captures to host contention, not the measured mode overhead. The two isolated rain increases coincide with noisy frame-time tails; they do not repeat in the other pairs. The unlanded WP7b fire/flood, WP14 wood, WP15 story and WP16 stations lanes were not edited or isolated here, so this matrix assigns no cost to those lane-only changes.
+
+VERIFIED: No renderer or survival product code changed, so no before/after crop or `rebuild_guard_live.gd` run applies. The only code changes are reusable benchmark fixtures. The first exploratory Sentinel-clear sample was excluded after its helper checked the wrong sign for the converted ground axis; the official matched batch was rerun and passed the corrected position check.
+
 ## Sources
+- [Survival mode benchmark selector](../../../godot/tests/survival_fps_benchmark.gd) — enters Survival before delegating to the same idle profiler.
+- [Release frame profiler](../../../godot/tests/_fps_reprofile_frame_benchmark.gd) — fixed noon camera, 20-second idle segments and per-system samples.
+- [Survival precipitation](../../../godot/rust/src/survival_environment/precipitation.rs) and [environment owner](../../../godot/rust/src/survival_environment/mod.rs) — measured survival weather paths.
+- Private live JSON, logs and screenshots are in `target/survival-fps-live/` in the `survival-fps` worktree; this path is not tracked.
 
 - `data/diagnostics/fps-reprofile-f4d96c3be-2026-11-11/stormwind-release.log` — Stormwind release segments and system medians.
 - `data/diagnostics/fps-reprofile-f4d96c3be-2026-11-11/ruby-party-release.log` and `ruby-party-segments/ooc.json` — Ruby release segment and system medians.
@@ -93,4 +129,6 @@ VERIFIED: The debug and release extension builds exited successfully, `cargo fmt
 
 - [[crowd-combat-fps]] — Battle Shout draping and first-use surface costs.
 - [[follower-combat-fps]] — Ruby Life Pools profiles.
+- [[survival-environment]] — Survival weather and environment updates measured here.
+- [[survival-bases]] — The vineyard scene and settlement objects used in this comparison.
 - [[godot-stormwind-fps]] — Stormwind performance history.

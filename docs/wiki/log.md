@@ -1,6 +1,10 @@
 ## Survival story and prestige — 2026-11-16
 
 VERIFIED, TEST/PRIVATE LIVE: story messages reach the tracker, collector, TalkingHead and prestige UI. Local legacy-art coordinates and popup button strata correct the observed visual defects. A post-WP16 confirmed reset returns StoryWren at level 1; the survival roster and player tooltip show Reset 3 in Campaign 2. VERIFIED, SOURCE: prestige uses the world-detaching host logout path, and logout clears copy-scoped objectives before the next entry. Contribution state colours now match the authored table. VERIFIED, PRIVATE LIVE: the final cards show filled legacy descriptions, lungs/sprint icons, full collector names and survivor levels. WP12/WP16 are merged; the siege/refuge story adapter remains outside this proof. See [[survival-story]] for sources, seven 3× crops and delivery assets.
+## Survival FPS comparison — 2026-11-16
+
+VERIFIED, LIVE: 24 matched 20-second idle samples compare Standard and Survival at Sentinel Hill and the vineyard in clear and rain. No pose/weather cell shows a consistent ~1 ms Survival penalty. INFERRED, per the lead's rule: the 20 FPS lane captures reflect host contention. No product optimization or rebuild-guard run was needed. See [[release-fps-reprofile-2026-11-11#survival-mode-versus-standard--2026-11-16]].
+
 ## White NPC portrait after template caching — 2026-11-16
 
 VERIFIED: the server keeps Transient's display and appearance fields across recruitment. The direct cold/warm portrait fixture reproduces a white head at mean RGBA difference 0.401582 and passes at 0.000000 when detached requests retain the prepared NPC appearance. See [[portrait-world-template]].
