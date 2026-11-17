@@ -4129,6 +4129,7 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
         || message.is::<p::SurvivalStructures>()
         || message.is::<p::SurvivalBuildProgress>()
         || message.is::<p::SurvivalBuildResult>()
+        || message.is::<p::SurvivalPlacementCheckResult>()
         || message.is::<p::SurvivalStructureRefused>()
         || message.is::<p::SurvivalStructureOpened>()
         || message.is::<p::SurvivalStorageContents>()
@@ -4188,6 +4189,8 @@ impl Account {
             bases.receive_progress(decode(message)?);
         } else if message.is::<p::SurvivalBuildResult>() {
             bases.receive_result(decode(message)?);
+        } else if message.is::<p::SurvivalPlacementCheckResult>() {
+            bases.receive_placement_check(decode(message)?);
         } else if message.is::<p::SurvivalStructureRefused>() {
             bases.receive_refused(decode(message)?);
         } else if message.is::<p::SurvivalStructureOpened>() {

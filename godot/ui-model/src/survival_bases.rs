@@ -14,9 +14,10 @@ use shared::protocol::{
     ItemLocation, SurvivalAbilityId, SurvivalActionState, SurvivalBuildError, SurvivalBuildList,
     SurvivalBuildOption, SurvivalBuildProgress, SurvivalBuildResult, SurvivalBuildWork,
     SurvivalClaimCircle, SurvivalClaimInfo, SurvivalClaims, SurvivalPlaceStructure,
-    SurvivalPlacementSite, SurvivalStorageContents, SurvivalStorageDeposit,
-    SurvivalStorageWithdraw, SurvivalStructureFootprint, SurvivalStructureInfo,
-    SurvivalStructureKind, SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
+    SurvivalPlacementCheck, SurvivalPlacementCheckResult, SurvivalPlacementSite,
+    SurvivalStorageContents, SurvivalStorageDeposit, SurvivalStorageWithdraw,
+    SurvivalStructureFootprint, SurvivalStructureInfo, SurvivalStructureKind,
+    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
     survival_placement_error,
 };
 use shared::protocol::{
@@ -91,6 +92,16 @@ pub struct Preview {
     pub error: Option<SurvivalBuildError>,
 }
 
+fn placement_request(preview: Preview) -> SurvivalPlaceStructure {
+    SurvivalPlaceStructure {
+        kind: preview.kind,
+        x: preview.x,
+        y: preview.y,
+        z: preview.z,
+        facing: preview.facing,
+    }
+}
+
 /// Build mode (Retail `HouseEditorBasicDecorModeMixin`): open with the build drawer, a
 /// structure picked for placing, its facing and the preview under the pointer.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -119,6 +130,10 @@ pub struct SurvivalBasesState {
     ended: Vec<(u32, bool)>,
     /// Refusals the UIErrorsFrame has not shown yet.
     refusals: Vec<SurvivalBuildError>,
+    next_placement_check_id: u32,
+    placement_check: Option<SurvivalPlacementCheck>,
+    placement_check_builder: Option<(f32, f32)>,
+    placement_result: Option<SurvivalPlacementCheckResult>,
     /// The shapes roofs rest on and shelter by.
     pub shapes: Option<SurvivalStructureShapes>,
     /// What standing on a watchtower's deck gives the survivor, while it stands there.
@@ -133,14 +148,17 @@ impl SurvivalBasesState {
 
     pub fn receive_build_list(&mut self, list: SurvivalBuildList) {
         self.build_list = Some(list);
+        self.clear_placement_check();
     }
 
     pub fn receive_claims(&mut self, claims: SurvivalClaims) {
         self.claims = claims.claims;
+        self.clear_placement_check();
     }
 
     pub fn receive_shapes(&mut self, shapes: SurvivalStructureShapes) {
         self.shapes = Some(shapes);
+        self.clear_placement_check();
     }
 
     /// The survivor stepped onto a watchtower's deck or off it.
@@ -270,6 +288,7 @@ impl SurvivalBasesState {
                 self.close_panel();
             }
         }
+        self.clear_placement_check();
     }
 
     pub fn option(&self, kind: SurvivalStructureKind) -> Option<&SurvivalBuildOption> {
@@ -416,13 +435,74 @@ impl SurvivalBasesState {
         self.mode.open = true;
         self.mode.placing = Some(kind);
         self.mode.preview = None;
+        self.clear_placement_check();
         true
     }
 
     /// Retail `CancelInstruction`: drop the structure being placed; true while one was.
     pub fn cancel_placement(&mut self) -> bool {
         self.mode.preview = None;
+        self.clear_placement_check();
         self.mode.placing.take().is_some()
+    }
+
+    fn clear_placement_check(&mut self) {
+        self.placement_check = None;
+        self.placement_check_builder = None;
+        self.placement_result = None;
+    }
+
+    /// Ask the server for a verdict when the preview or builder position changes.
+    pub fn request_placement_check(
+        &mut self,
+        builder: (f32, f32),
+    ) -> Option<SurvivalPlacementCheck> {
+        let Some(preview) = self.mode.preview else {
+            self.clear_placement_check();
+            return None;
+        };
+        let place = placement_request(preview);
+        if self
+            .placement_check
+            .is_some_and(|request| request.place == place)
+            && self.placement_check_builder == Some(builder)
+        {
+            self.apply_placement_result();
+            return None;
+        }
+        self.next_placement_check_id = self.next_placement_check_id.wrapping_add(1);
+        let request = SurvivalPlacementCheck {
+            request_id: self.next_placement_check_id,
+            place,
+        };
+        self.placement_check = Some(request);
+        self.placement_check_builder = Some(builder);
+        self.placement_result = None;
+        Some(request)
+    }
+
+    /// Apply only the verdict for the current preview; delayed replies are stale.
+    pub fn receive_placement_check(&mut self, result: SurvivalPlacementCheckResult) {
+        if self
+            .placement_check
+            .is_some_and(|request| request.request_id == result.request_id)
+        {
+            self.placement_result = Some(result);
+            self.apply_placement_result();
+        }
+    }
+
+    fn apply_placement_result(&mut self) {
+        let (Some(request), Some(result), Some(preview)) = (
+            self.placement_check,
+            self.placement_result,
+            self.mode.preview.as_mut(),
+        ) else {
+            return;
+        };
+        if request.request_id == result.request_id && request.place == placement_request(*preview) {
+            preview.error = result.error;
+        }
     }
 
     /// Turn the structure being placed by one frame's rotate inputs: a step per wheel
@@ -525,6 +605,7 @@ impl SurvivalBasesState {
     ) {
         let (Some(kind), Some((x, y, z))) = (self.mode.placing, at) else {
             self.mode.preview = None;
+            self.clear_placement_check();
             return;
         };
         if kind.is_roof() {
@@ -575,13 +656,7 @@ impl SurvivalBasesState {
             return None;
         }
         self.cancel_placement();
-        Some(SurvivalPlaceStructure {
-            kind: preview.kind,
-            x: preview.x,
-            y: preview.y,
-            z: preview.z,
-            facing: preview.facing,
-        })
+        Some(placement_request(preview))
     }
 
     /// The storage window's take request for `slot`.

@@ -418,9 +418,10 @@ fn survival_farming_and_fishing_messages_reach_the_fields_state() {
 fn survival_bases_messages_reach_the_bases_state() {
     use shared::protocol::{
         SurvivalActionState, SurvivalBuildError, SurvivalBuildList, SurvivalBuildProgress,
-        SurvivalBuildResult, SurvivalBuildWork, SurvivalClaims, SurvivalPlacementRules,
-        SurvivalStorageClosed, SurvivalStorageContents, SurvivalStructureKind,
-        SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
+        SurvivalBuildResult, SurvivalBuildWork, SurvivalClaims, SurvivalPlacementCheckResult,
+        SurvivalPlacementRules, SurvivalStorageClosed, SurvivalStorageContents,
+        SurvivalStructureKind, SurvivalStructureOpened, SurvivalStructureRefused,
+        SurvivalStructures,
     };
     let mut account = logged_in_account();
     let build = SurvivalBuildWork::Build(SurvivalStructureKind::Campfire);
@@ -443,6 +444,10 @@ fn survival_bases_messages_reach_the_bases_state() {
         ProtocolMessage::for_tests(SurvivalBuildResult {
             work: build,
             error: Some(SurvivalBuildError::MissingMaterials),
+        }),
+        ProtocolMessage::for_tests(SurvivalPlacementCheckResult {
+            request_id: 4,
+            error: Some(SurvivalBuildError::Overlap),
         }),
         ProtocolMessage::for_tests(SurvivalStructureRefused {
             object: 9,
