@@ -284,6 +284,15 @@ impl crate::GameClient {
             .set_preview(hit, (builder.0, builder.1), |x, y| {
                 sample_ground(&ground, x, y, top)
             });
+        if let Some(check) = self
+            .account
+            .survival_bases
+            .request_placement_check((builder.0, builder.1))
+        {
+            self.account
+                .send_survival_base(check)
+                .map_err(|error| error.0)?;
+        }
         self.place_preview_node()
     }
 

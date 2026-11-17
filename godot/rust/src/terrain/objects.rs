@@ -410,6 +410,8 @@ struct CulledDoodad {
     ribbons: Option<crate::ribbons::PlacedRibbons>,
     /// Frustum visibility of the fixed world box used by particle and ribbon updates.
     emitter_frustum_visible: Option<bool>,
+    /// Hidden whatever its distance: a survival tree felled in its place.
+    suppressed: bool,
 }
 
 #[derive(Default)]
@@ -469,6 +471,7 @@ impl CulledDoodad {
             particles: None,
             ribbons: None,
             emitter_frustum_visible: None,
+            suppressed: false,
         }
     }
 
@@ -498,7 +501,7 @@ impl CulledDoodad {
     fn fade(&mut self, camera: Vec3, group_drawn: bool, shadow_radius: f32) {
         self.fade
             .set_shadow_admitted(self.scenery.within(camera, shadow_radius));
-        let opacity = if group_drawn {
+        let opacity = if group_drawn && !self.suppressed {
             self.scenery.opacity(camera)
         } else {
             0.0
@@ -732,6 +735,10 @@ pub(crate) struct TerrainObjects {
     spawned_wmos: BTreeSet<u32>,
     wmo_doodads: HashMap<u32, WmoDoodads>,
     doodads: Vec<CulledDoodad>,
+    /// Index in `doodads` of each ADT doodad by its MDDF uniqueId (WMO doodads have none).
+    doodad_index: HashMap<u32, usize>,
+    /// A doodad was shown again: the next cull evaluates every placement.
+    scenery_dirty: bool,
     /// Indices of the doodads with particle emitters or ribbons, in `doodads` order.
     emitting_doodads: Vec<usize>,
     particle_frustum_cache: ParticleFrustumCache,
@@ -813,6 +820,8 @@ impl TerrainObjects {
             spawned_wmos: BTreeSet::new(),
             wmo_doodads: HashMap::new(),
             doodads: Vec::new(),
+            doodad_index: HashMap::new(),
+            scenery_dirty: false,
             emitting_doodads: Vec::new(),
             particle_frustum_cache: ParticleFrustumCache::default(),
             scenery_index: SceneryIndex::default(),
@@ -860,6 +869,47 @@ impl TerrainObjects {
         if let Some(pools) = &mut self.particles {
             pools.set_density(density);
         }
+    }
+
+    /// The model node of the ADT doodad with MDDF uniqueId `unique_id`, once spawned.
+    pub fn doodad_node(&self, unique_id: u32) -> Option<Gd<Node3D>> {
+        let index = *self.doodad_index.get(&unique_id)?;
+        Some(self.doodads[index].node.clone())
+    }
+
+    /// Hide the ADT doodad `unique_id` and its collision whatever its distance (a felled
+    /// survival tree), or show it again by its distance. Returns false while it is not
+    /// spawned.
+    pub fn set_doodad_suppressed(&mut self, unique_id: u32, suppressed: bool) -> bool {
+        let Some(&index) = self.doodad_index.get(&unique_id) else {
+            return false;
+        };
+        let doodad = &mut self.doodads[index];
+        if doodad.suppressed == suppressed {
+            return true;
+        }
+        doodad.suppressed = suppressed;
+        if suppressed {
+            doodad.node.set_visible(false);
+            doodad.opacity = 0.0;
+        } else {
+            // The next cull fades it in by its distance.
+            doodad.opacity = -1.0;
+        }
+        if let Some(mut body) = doodad
+            .node
+            .try_get_node_as::<godot::classes::StaticBody3D>("M2Collision")
+        {
+            let layer = if suppressed {
+                0
+            } else {
+                doodad_collision::DOODAD_LAYER
+            };
+            body.set_collision_layer(layer);
+        }
+        self.scenery_dirty |= !suppressed;
+        self.surface_epoch = self.surface_epoch.wrapping_add(1);
+        true
     }
 
     /// Objects spawned so far, excluding failures.
@@ -1536,6 +1586,8 @@ impl TerrainObjects {
                 self.spawned_doodads.insert(doodad.unique_id);
                 let model = built.node.clone();
                 self.attach(parent, &model);
+                self.doodad_index
+                    .insert(doodad.unique_id, self.doodads.len());
                 self.push_doodad(built, scenery, doodad.unique_id, None);
                 Ok(())
             }
@@ -2008,9 +2060,8 @@ impl TerrainObjects {
         let camera = Vec3::new(camera.x, camera.y, camera.z);
         self.scenery_index
             .update_admission(self.outdoor_windows.as_deref(), &self.interior_bounds);
-        let (work, admission) = self
-            .scenery_index
-            .update_with_admission(camera, self.wmo_drawn_changed);
+        let rescan = self.wmo_drawn_changed || std::mem::take(&mut self.scenery_dirty);
+        let (work, admission) = self.scenery_index.update_with_admission(camera, rescan);
         for &index in work {
             let doodad = &mut self.doodads[index];
             let group_drawn = doodad.group_drawn(&self.wmos);
@@ -2150,6 +2201,7 @@ impl TerrainObjects {
         self.spawned_wmos.clear();
         self.wmo_doodads.clear();
         self.doodads.clear();
+        self.doodad_index.clear();
         self.emitting_doodads.clear();
         self.particle_frustum_cache = ParticleFrustumCache::default();
         self.scenery_index = SceneryIndex::default();

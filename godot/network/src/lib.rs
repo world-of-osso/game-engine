@@ -320,6 +320,7 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalStructures>()
             .receive::<protocol::SurvivalBuildProgress>()
             .receive::<protocol::SurvivalBuildResult>()
+            .receive::<protocol::SurvivalPlacementCheckResult>()
             .receive::<protocol::SurvivalStructureRefused>()
             .receive::<protocol::SurvivalStructureOpened>()
             .receive::<protocol::SurvivalStorageContents>()
@@ -351,6 +352,10 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalVehicleCargo>()
             .receive::<protocol::SurvivalVehicleFailed>()
             .receive::<protocol::SurvivalVehicleProgress>()
+            // Survival wood gathering: felling a tree on the cast bar and its refusals.
+            .receive::<protocol::SurvivalWoodcuttingProgress>()
+            .receive::<protocol::SurvivalWoodcuttingFailed>()
+            .receive::<protocol::SurvivalTrees>()
             .receive::<LoadTerrain>()
             .receive::<NewWorld>()
             // The realm's game time for the sky's time of day.

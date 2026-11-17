@@ -1,4 +1,5 @@
-//! Debug-only playback of DB2 kits on a detached census caster.
+//! Playback of DB2 kits on a detached caster: the spell census, preview kits and placed
+//! objects without a unit.
 use super::*;
 
 impl SpellEffects {
@@ -48,6 +49,44 @@ impl SpellEffects {
             spell,
             apply_allowed_scale_range,
         );
+    }
+
+    /// Play `kit` once at `anchor`, a placed object with no unit (a survival tree's cut or
+    /// its landing): its models (when `models`) and its own sound kits on the anchor.
+    /// `advance` seconds come off every model's start delay: the caller starts the kit at
+    /// the moment its delay leads up to. Returns false while its models are loading.
+    pub(crate) fn play_placed_kit(
+        &mut self,
+        (visual, kit_id, spell_id): (u32, u32, u32),
+        anchor: &Gd<Node3D>,
+        advance: f32,
+        models: bool,
+        omit_model: Option<u32>,
+    ) -> Result<bool, String> {
+        let Some(mut kit) = self.census_prepare(visual, kit_id)? else {
+            return Ok(false);
+        };
+        if models {
+            for model in &mut kit.models {
+                model.start_delay = (model.start_delay - advance).max(0.0);
+            }
+            if let Some(omit) = omit_model {
+                kit.models.retain(|model| model.model_fdid != omit);
+            }
+            kit.end = VisualEvent::OneShot;
+            self.census_start(&kit, anchor.instance_id(), spell_id, false);
+        }
+        let cue = SoundCue {
+            unit: 0,
+            spell_id,
+            kit_id,
+            hold: None,
+            source: SoundSource::Kit,
+        };
+        for sound in &kit.sounds {
+            self.play_sound(sound, anchor.clone(), cue)?;
+        }
+        Ok(true)
     }
 
     pub(crate) fn census_clear(&mut self, visual: InstanceId) {

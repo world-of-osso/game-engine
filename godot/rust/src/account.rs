@@ -271,6 +271,8 @@ pub enum AccountEvent {
     SurvivalFlood(shared::protocol::SurvivalFlood),
     /// The survivor could not put out a fire.
     SurvivalDouseRefused(shared::protocol::SurvivalDouseRefused),
+    /// The survival world's felled and regrowing trees.
+    SurvivalTrees(shared::protocol::SurvivalTrees),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -1727,6 +1729,13 @@ impl Account {
             .map_err(SessionError)
     }
 
+    /// Stop felling a tree (`SpellStopCasting` on Harvesting Timber).
+    pub fn send_survival_cancel_woodcutting(&self) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::SurvivalCancelWoodcutting)
+            .map_err(SessionError)
+    }
+
     /// Stop fishing (`SpellStopCasting` on the Fishing channel).
     pub fn send_survival_stop_fishing(&self) -> Result<(), SessionError> {
         self.bridge()?
@@ -2363,6 +2372,10 @@ impl Account {
             output.push(AccountEvent::SurvivalDouseRefused(decode(message)?));
             return Ok(());
         }
+        if message.is::<shared::protocol::SurvivalTrees>() {
+            output.push(AccountEvent::SurvivalTrees(decode(message)?));
+            return Ok(());
+        }
         if message.is::<shared::protocol::LogXpGain>() {
             output.push(AccountEvent::XpGain(decode(message)?));
             return Ok(());
@@ -2472,6 +2485,9 @@ impl Account {
             || message.is::<shared::protocol::SurvivalFieldWorkFailed>()
             || message.is::<shared::protocol::SurvivalFishing>()
             || message.is::<shared::protocol::SurvivalReelTension>()
+            || message.is::<shared::protocol::SurvivalWoodcuttingProgress>()
+            || message.is::<shared::protocol::SurvivalWoodcuttingFailed>()
+            || message.is::<shared::protocol::SurvivalTrees>()
     }
 
     fn receive_renown_reply(
@@ -2670,6 +2686,19 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalReelTension>() {
             self.survival_fields.receive_tension(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalWoodcuttingProgress>() {
+            self.survival_fields.receive_felling(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalWoodcuttingFailed>() {
+            self.survival_fields
+                .receive_felling_failed(decode(message)?);
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalTrees>() {
+            output.push(AccountEvent::SurvivalTrees(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::ThreatUpdate>() {
@@ -4142,6 +4171,7 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
         || message.is::<p::SurvivalStructures>()
         || message.is::<p::SurvivalBuildProgress>()
         || message.is::<p::SurvivalBuildResult>()
+        || message.is::<p::SurvivalPlacementCheckResult>()
         || message.is::<p::SurvivalStructureRefused>()
         || message.is::<p::SurvivalStructureOpened>()
         || message.is::<p::SurvivalStorageContents>()
@@ -4201,6 +4231,8 @@ impl Account {
             bases.receive_progress(decode(message)?);
         } else if message.is::<p::SurvivalBuildResult>() {
             bases.receive_result(decode(message)?);
+        } else if message.is::<p::SurvivalPlacementCheckResult>() {
+            bases.receive_placement_check(decode(message)?);
         } else if message.is::<p::SurvivalStructureRefused>() {
             bases.receive_refused(decode(message)?);
         } else if message.is::<p::SurvivalStructureOpened>() {

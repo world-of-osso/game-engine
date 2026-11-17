@@ -541,7 +541,7 @@ fn shared_fade_material(
 }
 
 /// A copy of `material` that its holder may change alone, made like `shared_fade_material`.
-pub(super) fn copy_material(material: &Gd<ShaderMaterial>) -> Gd<ShaderMaterial> {
+pub(crate) fn copy_material(material: &Gd<ShaderMaterial>) -> Gd<ShaderMaterial> {
     let shader = material
         .get_shader()
         .expect("an M2 batch material has its shader");
