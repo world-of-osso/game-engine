@@ -1406,7 +1406,7 @@ fn survival_needs() -> RegistryModel {
     model(
         SurvivalNeedsHud {
             status: Some(status),
-            comforts: Vec::new(),
+            ..Default::default()
         },
         survival_needs_hud_screen,
     )

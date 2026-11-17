@@ -5,8 +5,10 @@
 
 use shared::protocol::{
     SurvivalConditionState, SurvivalContribution, SurvivalContributor, SurvivalPartyNeeds,
-    SurvivalRate, SurvivalStatus,
+    SurvivalRate, SurvivalShelter, SurvivalStatus,
 };
+
+use crate::survival_world_events::shelter_line;
 
 /// Element sizes at UI scale 1 (spec 19, TUNABLE).
 pub const RING_PX: f32 = 64.0;
@@ -80,6 +82,8 @@ pub struct SurvivalComfort {
 pub struct SurvivalNeedsHud {
     pub status: Option<SurvivalStatus>,
     pub comforts: Vec<SurvivalComfort>,
+    /// What shelters the survivor (`SurvivalShelter`), for the warmth tooltip.
+    pub shelter: Option<SurvivalShelter>,
 }
 
 /// One ring as drawn.
@@ -129,6 +133,8 @@ pub fn contributor_name(contributor: SurvivalContributor) -> &'static str {
         Fire => "Fire",
         Shelter => "Shelter",
         Talents => "Talents",
+        Blizzard => "Blizzard",
+        HeatWave => "Heat wave",
     }
 }
 
@@ -206,6 +212,9 @@ impl SurvivalNeedsHud {
             NeedRing::Hunger => text.extend(rate_lines(&status.hunger_rate)),
             NeedRing::Thirst => text.extend(rate_lines(&status.thirst_rate)),
             NeedRing::Warmth => {
+                if let Some(shelter) = &self.shelter {
+                    text.push(shelter_line(shelter));
+                }
                 let warmth = &status.warmth;
                 // FRIZQT__.TTF has no arrow glyphs (U+2190-2193): the trend is a word.
                 let trend = if warmth.per_game_hour > 0.0 {

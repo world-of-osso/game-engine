@@ -33,6 +33,8 @@ struct FallLook {
     height: f32,
     fall_speed: f32,
     sway: f32,
+    /// Horizontal drift, yards per second along Bevy x and z (a blizzard's wind).
+    wind: [f32; 2],
     /// Quad width and length, yards.
     size: [f32; 2],
     /// Colour and opacity in full daylight.
@@ -49,6 +51,7 @@ fn fall_look(fall: Fall) -> FallLook {
             height: 22.0,
             fall_speed: 24.0,
             sway: 0.0,
+            wind: [0.0, 0.0],
             // raindrop01.blp is 16 × 128: a 1:8 streak.
             size: [0.07, 0.56],
             color: [0.75, 0.8, 0.85, 0.45],
@@ -61,8 +64,23 @@ fn fall_look(fall: Fall) -> FallLook {
             height: 16.0,
             fall_speed: 1.8,
             sway: 0.6,
+            wind: [0.0, 0.0],
             size: [0.12, 0.12],
             color: [1.0, 1.0, 1.0, 0.85],
+            face_camera: true,
+        },
+        // A blizzard drives dense snow sideways: flakes fall at 5 yd/s on a 7 yd/s wind in a
+        // smaller box, so the whiteout is thick around the eye.
+        Fall::Blizzard { flakes } => FallLook {
+            texture: SNOWFLAKE_FDID,
+            count: flakes,
+            half_width: 16.0,
+            height: 14.0,
+            fall_speed: 5.0,
+            sway: 1.2,
+            wind: [6.0, 3.5],
+            size: [0.14, 0.14],
+            color: [1.0, 1.0, 1.0, 0.9],
             face_camera: true,
         },
     }
@@ -136,6 +154,7 @@ fn build(
     process.set_shader_parameter("height", &look.height.to_variant());
     process.set_shader_parameter("fall_speed", &look.fall_speed.to_variant());
     process.set_shader_parameter("sway", &look.sway.to_variant());
+    process.set_shader_parameter("wind", &Vector2::from_array(look.wind).to_variant());
     let mut draw = crate::rebuild_guard::new_shader_material();
     draw.set_shader(&shader(DRAW_SHADER)?);
     let (texture, peak) = drop_texture(data_root, look.texture)?;
@@ -156,14 +175,15 @@ fn build(
     node.set_process_material(&process);
     node.set_draw_pass_mesh(0, &quad);
     node.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
-    // The drops stay within the box around the emitter, whose fall starts at its top.
+    // The drops stay within the box around the emitter, whose fall starts at its top,
+    // widened by half the wind's drift over a fall on each side.
+    let drift = look
+        .wind
+        .map(|speed| speed.abs() * look.height / look.fall_speed * 0.5);
+    let (reach_x, reach_z) = (look.half_width + drift[0], look.half_width + drift[1]);
     node.set_visibility_aabb(Aabb::new(
-        Vector3::new(-look.half_width, -look.height, -look.half_width),
-        Vector3::new(
-            2.0 * look.half_width,
-            2.0 * look.height + 2.0,
-            2.0 * look.half_width,
-        ),
+        Vector3::new(-reach_x, -look.height, -reach_z),
+        Vector3::new(2.0 * reach_x, 2.0 * look.height + 2.0, 2.0 * reach_z),
     ));
     parent.add_child(&node);
     Ok((node, draw))

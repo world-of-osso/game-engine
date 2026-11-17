@@ -278,6 +278,15 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalClock>()
             .receive::<protocol::SurvivalLightStatus>()
             .receive::<protocol::SurvivalFootprints>()
+            // Survival world events: the radio forecast, the events under way, the
+            // survivor's shelter, lightning strikes nearby.
+            .receive::<protocol::WorldEventForecast>()
+            .receive::<protocol::WorldEventState>()
+            .receive::<protocol::SurvivalShelter>()
+            .receive::<protocol::SurvivalLightningStrike>()
+            .receive::<protocol::WorldEventNews>()
+            .receive::<protocol::SurvivalFlood>()
+            .receive::<protocol::SurvivalDouseRefused>()
             // Survival injuries and infections, a Medic's triage, corpse stashes.
             .receive::<protocol::SurvivalHealth>()
             .receive::<protocol::SurvivalTriage>()

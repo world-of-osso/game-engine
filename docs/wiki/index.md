@@ -460,13 +460,13 @@
 [Current Skyborne acceptance boundary](systems/forever-data.md#current-scoped-capability-matrix) owns approved estimated NPC/giver stats, bounded quest acceptance/turn-in/reload evidence and remaining gaps. [Ailee baked-path correction](systems/forever-data.md#ailee-baked-material-applicability--bounded-correction-2026-10-07) separates unused component-overlay validation from pending native rendering.
 
 Knowledge base for the game-engine project, organized across five categories.
-Last updated: 2026-11-12.
+Last updated: 2026-11-16.
 
 The Bevy client was retired on 2026-10-02 ([log](log.md#2026-10-02--bevy-client-retired)); entries below that describe Bevy behavior or root `src/` paths are historical.
 
 ## Systems
 
-- [Survival environment](systems/survival-environment.md) — survival world clock replaces the realm time (lit once a real second of it), night ×0.35 on scene light/fog/dome/water, Storm LightParams mix by weather, camera-following rain/snow particles, lightning, replicated light sources as M2-convention omni/spot lights, footprints in snow as alpha-blended FootprintTextures prints, left/right per step; snow cover on terrain, WMO exteriors and world M2s; live night/rain/torch/snow proof 2026-11-15.
+- [Survival environment](systems/survival-environment.md) — clock/weather, precipitation, carried lights, footprints, snow and world events. VERIFIED (2026-11-17): flood river-input/depth fix passes six tests and matches 13 live liquid inputs; fire, radio and warning captures accepted. VERIFIED (lead review): daytime flood accepted; fire audio remains UNVERIFIED.
 - [Survival hordes](systems/survival-hordes.md) — horde radio reports in the native Retail TalkingHead frame (speaker model talking in a SubViewport, held while the world loads, docked above the bars and stacked on the survival needs HUD), moans as boss emote + chat + zombie pre-aggro kit 1472, end as a system line; live proof 2026-11-15.
 - [Survival story and prestige](systems/survival-story.md) — server-owned story surfaces, value-filled legacy cards, complete collector titles, level/campaign/reset roster data, copy-scoped logout and confirmed-reset proof; seven 3× crops and asset inventory.
 - [Survival bases](systems/survival-bases.md) — survival build mode after Retail House Editor Basic Decor (owner-bar button, chest drawer tiles, instructions), placement preview from the game-object model pipeline checked with the server's own `survival_placement_error`, builds on the player cast bar, base panel with storage, locks and grants; live proof 2026-11-15. WP10b roofs snapping authored beam/eave points on wall tops with the server's own rule and native canopy-geometry proof, own-roof camera fade and pass-through, no snow under roofs, watchtower lookout fog.

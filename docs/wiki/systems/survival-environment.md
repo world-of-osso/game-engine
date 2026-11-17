@@ -36,9 +36,19 @@ The draw follows the client's: Forever 1.60.1.70707 builds the `Footprint` and `
 
 `/light torch|flashlight|lantern|off` (chat, before the slash parser) sends `SurvivalLightRequest`; the server answers `SurvivalLightStatus`, whose refusal goes to the error frame.
 
+### World events
+
+VERIFIED (code): The server sends the forecast, arrival, end and mid-event news; the client queues these until it enters the world. Radio news becomes a Neutral TalkingHead line. Raid warnings use the warning frame, sound and chat line; end notices use system chat. UNVERIFIED (live): the centered warning still needs a fresh capture.
+
+VERIFIED (code/test): A flood sends low-ground zones and its clock rate. `survival_environment/flood.rs` samples a `TerrainHeights` snapshot, clips each Slow Water mesh at the maximum flood contour, and reuses terrain LiquidType 5's liquid material. VERIFIED (source, 2026-11-17): the rejected sheet used WMO UV mode and constant full-depth vertices; flood surfaces now use terrain world UVs, terrain-derived depth at nine MH2O units per yard, and the same CPU depth curve as rivers. Flood materials have a separate cache from WMO materials so WMO UV/interior flags cannot change them. VERIFIED (live, 2026-11-17): the flood and a real map river match all 13 inspected shader/material inputs, including world UV mode, the normal-map pixels, river colours and shore scale; noon reference/flood crops at the Goldshire brook are in `/syncthing/AgentShared/2026-11-17/survival-act1-siege/`. The raised flood shows refracted reeds and submerged grass. VERIFIED (lead review, 2026-11-17): the daytime flood beside the real river is accepted. It rebuilds a zone mesh only when `StreamedTerrain::data_epoch` changes; the clock changes only surface height. A terrain hole uses an authored MH2O height when one exists. The client frees surfaces when the flood ends or the map's liquid-material cache resets. VERIFIED (code/local Retail DB2): fire patches use GameObjectDisplayInfo 200 / FileDataID 189118 (`world/azeroth/burningsteppes/passivedoodads/bonfire/orcbonfire.m2`); the client adds a looping 3D player for SoundKit 3244 / FileDataID 566129 at 8–30 yd and applies master/effects/mute settings. VERIFIED (prior test): a failed douse refusal goes to the UI error frame. UNVERIFIED (live): flame readability, the shoreline at a Goldshire road/building, the centered warning and audible output still need acceptance captures.
+
 ## Sources
 
-- game-server `docs/specs/survival-mode.md` sections 10 and 19 — clock, darkness ×0.35, weather states, light radii.
+- [game-server survival spec](../../specs/survival-mode.md) sections 10 and 19 — world events, clock, darkness ×0.35, weather states, light radii, flood zones and fire behavior.
+- [Flood geometry](../../../godot/core/src/survival_flood.rs), `godot/rust/src/survival_environment/flood.rs`, `godot/rust/src/terrain/streaming.rs` and `godot/rust/src/terrain/{objects.rs,wmo_liquid.rs}` — terrain-height snapshot, clipped zone mesh, shared map material and clocked water height.
+- game-server (separate repo) `crates/server-survival/data/world_event_lines.tsv` — approved client-visible world-event lines.
+- VERIFIED (local Retail data): [GameObjectDisplayInfo.csv](../../../data/db2/12.1.5.70448/GameObjectDisplayInfo.csv) entry ID 200 maps to FileDataID 189118, and [community-listfile.csv](../../../data/community-listfile.csv) maps that FDID to `world/azeroth/burningsteppes/passivedoodads/bonfire/orcbonfire.m2`.
+- VERIFIED (local Retail data): [GameObjectDisplayInfoXSoundKit.csv](../../../data/db2/12.1.5.70448/GameObjectDisplayInfoXSoundKit.csv) entry ID 1247 maps display 200 / EventIndex 2 to SoundKit 3244; [SoundKit.csv](../../../data/db2/12.1.5.70448/SoundKit.csv) entry ID 3244 gives VolumeFloat 0.4, minimum distance 8 and cutoff 30; [SoundKitEntry.csv](../../../data/db2/12.1.5.70448/SoundKitEntry.csv) entry ID 4526 maps SoundKit 3244 to FileDataID 566129. Live audio output is not claimed.
 - Light.db2 / `data/Light.csv` — `LightParamsID_2` storm slot (Light 12786: 6080 clear, 5456 storm).
 - community listfile — `textures/weather/raindrop01.blp` 186226 (16 × 128), `snowflake01.blp` 186228.
 - Godot 4.7.2 `servers/rendering/renderer_rd/shaders/particles.glsl` — velocity integration after `process()`.
@@ -48,3 +58,4 @@ The draw follows the client's: Forever 1.60.1.70707 builds the `Footprint` and `
 - [[retail-lighting]] — LightParams blend and scene light the weather mix extends.
 - [[rebuild-guard]] — counters the darkness, weather and precipitation changes go through.
 - [[skybox]] — sky dome and cubemap rebuilt when the stops change.
+- [[survival-hordes]] — horde radio warnings and reports use the same TalkingHead surface.
