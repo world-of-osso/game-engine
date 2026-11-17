@@ -5,16 +5,19 @@
 use game_engine_ui_model::survival_bases::{
     BuildTile, StorageView, StoredSlot, SurvivalBuildView, SurvivalPanelView,
 };
+use game_engine_ui_model::ui_errors_data::UiErrorsData;
+use game_engine_ui_model::ui_errors_frame_component::ui_errors_frame_screen;
 use game_engine_ui_survival::bases_component::{
     BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, GRANT_NAME_BOX, PANEL_BARRICADE_ACTION,
     PANEL_BRACE_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, STORAGE_TAKE_PREFIX,
     SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, survival_base_panel_screen, survival_build_screen,
 };
-use shared::protocol::SurvivalStructureKind;
+use shared::protocol::{SurvivalFieldError, SurvivalStructureKind};
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 use ui_toolkit::frame::WidgetData;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
+use ui_toolkit::strata::FrameStrata;
 
 fn data_root() {
     game_engine_ui_model::paths::set_data_root(
@@ -87,6 +90,60 @@ fn text(registry: &FrameRegistry, name: &str) -> String {
         Some(WidgetData::Button(button)) => button.text.clone(),
         other => panic!("{name} has no text: {other:?}"),
     }
+}
+
+#[test]
+fn ui_errors_keep_the_retail_anchor_and_clear_build_controls() {
+    data_root();
+    set_thread_skin(ActiveSkin::Modern);
+
+    let mut shared = SharedContext::new();
+    let mut build = build_view(false, false);
+    build.viewport = [1920.0, 1080.0];
+    shared.insert(build);
+    let mut errors = UiErrorsData::default();
+    let refusal = SurvivalFieldError::Winter
+        .message()
+        .expect("approved refusal text");
+    errors.add(refusal);
+    shared.insert(errors);
+
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    Screen::new(survival_build_screen).sync(&shared, &mut registry);
+    Screen::new(ui_errors_frame_screen).sync(&shared, &mut registry);
+
+    let frame = |name: &str| {
+        let id = registry
+            .get_by_name(name)
+            .unwrap_or_else(|| panic!("{name} missing"));
+        registry.get(id).unwrap_or_else(|| panic!("{name} missing"))
+    };
+    let ui_errors = frame("UIErrorsFrame");
+    let error_line = frame("UIErrorsFrameLine1");
+    let build_controls = frame("SurvivalBuildControls");
+    let build_button = frame("SurvivalBuildButton");
+    let build_icon = frame("SurvivalBuildButtonIcon");
+
+    assert_eq!(
+        ui_errors.position.top,
+        ui_toolkit::layout_values::Val::Px(122.0)
+    );
+    assert_eq!(ui_errors.strata, FrameStrata::Dialog);
+    assert_eq!(ui_errors.frame_level, 1);
+    assert_eq!(error_line.strata, FrameStrata::Dialog);
+    assert_eq!(text(&registry, "UIErrorsFrameLine1"), refusal);
+    let pixel = |value: &ui_toolkit::layout_values::Val| match value {
+        ui_toolkit::layout_values::Val::Px(value) => *value,
+        other => panic!("expected pixel position, got {other:?}"),
+    };
+    let error_top = pixel(&ui_errors.position.top) + pixel(&error_line.position.top);
+    let icon_top = pixel(&build_controls.position.top)
+        + pixel(&build_button.position.top)
+        + pixel(&build_icon.position.top);
+    assert!(
+        error_top >= icon_top + build_icon.height.value(),
+        "UIErrorsFrame text and build HUD icon must not overlap"
+    );
 }
 
 #[test]

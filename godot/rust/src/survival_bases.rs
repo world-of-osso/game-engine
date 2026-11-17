@@ -182,15 +182,35 @@ fn item_name(item: u32) -> String {
         .map_or_else(|| format!("Item {item}"), |item| item.name.clone())
 }
 
+fn viewport_in_ui_units(viewport: [f32; 2], scale: f32) -> [f32; 2] {
+    [viewport[0] / scale, viewport[1] / scale]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::viewport_in_ui_units;
+
+    #[test]
+    fn survival_canvas_viewport_uses_the_effective_ui_scale() {
+        assert_eq!(
+            viewport_in_ui_units([1920.0, 1080.0], 1.0),
+            [1920.0, 1080.0]
+        );
+        assert_eq!(
+            viewport_in_ui_units([1920.0, 1080.0], 0.75),
+            [2560.0, 1440.0]
+        );
+    }
+}
+
 impl crate::GameClient {
-    /// The HUD canvas the build and panel screens are laid out on (UIParent units).
+    /// The build and panel canvases share the effective UIParent scale with error text.
     fn ui_viewport(&self) -> [f32; 2] {
         let size = self
             .base()
             .get_viewport()
             .map_or(Vector2::ZERO, |viewport| viewport.get_visible_rect().size);
-        let parent = crate::ui::ui_parent::UiParent::for_viewport(size.x, size.y);
-        [parent.width, parent.height]
+        viewport_in_ui_units([size.x, size.y], self.effective_ui_scale())
     }
 
     /// The rotate controls' key texts: the housing rotate bindings, else the wheel.
@@ -461,14 +481,23 @@ impl crate::GameClient {
         view: T,
         show: fn(&mut RegistryUi, T) -> Result<(), String>,
     ) -> Result<Gd<RegistryUi>, String> {
+        let scale = self.effective_ui_scale();
         if let Some(mut ui) = ui {
-            ui.bind_mut().set_state(view)?;
+            {
+                let mut host = ui.bind_mut();
+                host.set_ui_scale(scale)?;
+                host.set_state(view)?;
+            }
             return Ok(ui);
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name(name);
         self.base_mut().add_child(&ui);
-        let shown = show(&mut ui.bind_mut(), view);
+        let shown = {
+            let mut host = ui.bind_mut();
+            host.set_ui_scale(scale)
+                .and_then(|()| show(&mut host, view))
+        };
         if let Err(error) = shown {
             ui.free();
             return Err(error);
