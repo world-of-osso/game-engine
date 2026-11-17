@@ -101,25 +101,23 @@ fn apply_doodad_state(
     attach_pick_area(&node, state.plot_object)
 }
 
-fn pick_area_matches(visual: &Gd<Node3D>, plot_object: u64) -> bool {
-    let Some(mut area) = visual
+fn find_pick_area(visual: &Gd<Node3D>) -> Option<Gd<Area3D>> {
+    visual
         .find_child_ex(PICK_AREA)
         .owned(false)
         .done()
         .and_then(|node| node.try_cast::<Area3D>().ok())
-    else {
+}
+
+fn pick_area_matches(visual: &Gd<Node3D>, plot_object: u64) -> bool {
+    let Some(mut area) = find_pick_area(visual) else {
         return false;
     };
     area.get_meta(UNIT_ID_META).to::<i64>() == plot_object as i64
 }
 
 fn remove_pick_area(visual: &Gd<Node3D>) {
-    let Some(mut area) = visual
-        .find_child_ex(PICK_AREA)
-        .owned(false)
-        .done()
-        .and_then(|node| node.try_cast::<Area3D>().ok())
-    else {
+    let Some(mut area) = find_pick_area(visual) else {
         return;
     };
     area.free();
