@@ -173,6 +173,21 @@ impl WaterMaterials {
         Ok(self.create_surface(native)?.material)
     }
 
+    /// A terrain-backed surface outside an authored MH2O tile. It uses the same world
+    /// texture coordinates and CPU depth curve as the map's rivers, not WMO UV inputs.
+    pub fn terrain_surface(
+        &mut self,
+        liquid_type: u16,
+        native: &NativeLiquidMaterial,
+        geometry: adt::WaterGeometry,
+    ) -> Result<Gd<MeshInstance3D>, String> {
+        let material = self.material((liquid_type, 0), native)?;
+        Ok(water_instance(
+            &build_mesh(geometry, Some(native.params.depth_curve)),
+            &material,
+        ))
+    }
+
     /// A WMO group's liquid surface (`game_engine_core::wmo_liquid`), in a set of materials
     /// of WMO liquids only, keyed by (LiquidType, interior): the mesh carries its texture
     /// coordinates, and an interior group's procedural WMO water is white

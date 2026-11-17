@@ -13,6 +13,9 @@ const CHUNK_SIZE: f32 = 1600.0 / 3.0 / 16.0;
 /// and WMO liquid surfaces.
 pub const FLOOD_LIQUID_TYPE: u16 = 5;
 
+/// MH2O encodes one depth unit per ninth of a yard (see `liquid-rendering.md`).
+const DEPTH_UNITS_PER_YARD: f32 = 9.0;
+
 /// Samples half a terrain quad per cell. This gives the shoreline enough resolution to
 /// follow the terrain instead of drawing the full zone as one rectangular pond.
 const FLOOD_CELL_SIZE: f32 = CHUNK_SIZE / 16.0;
@@ -36,7 +39,8 @@ pub fn flood_geometry(
 ) -> WaterGeometry {
     let spans = [0, 1].map(|axis| (max[axis] - min[axis]).max(0.0));
     let cells = spans.map(|span| ((span / FLOOD_CELL_SIZE).ceil() as usize).max(1));
-    let (mut geometry, grid) = sample_flood_grid(min, spans, cells, &mut ground_height);
+    let (mut geometry, grid) =
+        sample_flood_grid(min, spans, cells, max_water_level, &mut ground_height);
     let [columns, rows] = cells;
     let mut polygon = Vec::with_capacity(4);
     for row in 0..rows {
@@ -65,7 +69,7 @@ fn append_clipped_cell(
             continue;
         };
         clip_triangle([a, b, c], max_water_level, polygon);
-        append_clipped_polygon(polygon, geometry);
+        append_clipped_polygon(polygon, max_water_level, geometry);
     }
 }
 
@@ -73,6 +77,7 @@ fn sample_flood_grid(
     min: [f32; 2],
     spans: [f32; 2],
     [columns, rows]: [usize; 2],
+    max_water_level: f32,
     ground_height: &mut impl FnMut(f32, f32) -> Option<f32>,
 ) -> (WaterGeometry, Vec<Option<FloodVertex>>) {
     let vertex_count = (columns + 1) * (rows + 1);
@@ -92,8 +97,10 @@ fn sample_flood_grid(
             geometry.positions.push([x, 0.0, -y]);
             geometry.normals.push([0.0, 1.0, 0.0]);
             geometry.uvs.push([x / CHUNK_SIZE, y / CHUNK_SIZE]);
-            geometry.colors.push([1.0; 4]);
-            grid.push(ground_height(x, y).map(|ground_level| FloodVertex {
+            let ground = ground_height(x, y);
+            let depth = ground.map_or(0.0, |level| normalized_depth(max_water_level - level));
+            geometry.colors.push([1.0, 1.0, 1.0, depth]);
+            grid.push(ground.map(|ground_level| FloodVertex {
                 x,
                 y,
                 ground_level,
@@ -131,20 +138,28 @@ fn intersect_flood_level(from: FloodVertex, to: FloodVertex, level: f32) -> Floo
     }
 }
 
-fn append_clipped_polygon(vertices: &[FloodVertex], geometry: &mut WaterGeometry) {
+fn append_clipped_polygon(
+    vertices: &[FloodVertex],
+    max_water_level: f32,
+    geometry: &mut WaterGeometry,
+) {
     if vertices.len() < 3 {
         return;
     }
-    let first = append_clipped_vertex(vertices[0], geometry);
-    let mut previous = append_clipped_vertex(vertices[1], geometry);
+    let first = append_clipped_vertex(vertices[0], max_water_level, geometry);
+    let mut previous = append_clipped_vertex(vertices[1], max_water_level, geometry);
     for vertex in &vertices[2..] {
-        let current = append_clipped_vertex(*vertex, geometry);
+        let current = append_clipped_vertex(*vertex, max_water_level, geometry);
         geometry.indices.extend([first, previous, current]);
         previous = current;
     }
 }
 
-fn append_clipped_vertex(vertex: FloodVertex, geometry: &mut WaterGeometry) -> u32 {
+fn append_clipped_vertex(
+    vertex: FloodVertex,
+    max_water_level: f32,
+    geometry: &mut WaterGeometry,
+) -> u32 {
     if let Some(index) = vertex.grid_index {
         return index;
     }
@@ -154,6 +169,11 @@ fn append_clipped_vertex(vertex: FloodVertex, geometry: &mut WaterGeometry) -> u
     geometry
         .uvs
         .push([vertex.x / CHUNK_SIZE, vertex.y / CHUNK_SIZE]);
-    geometry.colors.push([1.0; 4]);
+    let depth = normalized_depth(max_water_level - vertex.ground_level);
+    geometry.colors.push([1.0, 1.0, 1.0, depth]);
     index
+}
+
+fn normalized_depth(yards: f32) -> f32 {
+    (yards * DEPTH_UNITS_PER_YARD / f32::from(u8::MAX)).clamp(0.0, 1.0)
 }

@@ -71,6 +71,45 @@ fn a_small_zone_builds_water_when_its_ground_is_below_the_flood_level() {
     assert_eq!(water.indices.len(), columns * rows * 6);
 }
 
+/// A one-yard flood has the same depth channel as a one-yard MH2O river: nine units,
+/// not the constant full-depth value that made the flood an opaque deep-water sheet.
+#[test]
+fn shallow_floods_use_river_depth_units_and_the_river_material_curve() {
+    use game_engine_core::liquid_data::{curved_depth_channel, liquid_depth_curve};
+
+    let water = flood_geometry([0.0, 0.0], [4.0, 4.0], 5.0, |_, _| Some(4.0));
+    let curve = liquid_depth_curve(0, 0, [0.0; 4]);
+    let river_depth = 9.0 / 255.0;
+    for color in water.colors {
+        assert!((color[3] - river_depth).abs() < f32::EPSILON);
+        let shaded_depth = curved_depth_channel(curve, color[3]);
+        assert!((shaded_depth - 9.0 / 42.0).abs() < 0.0001);
+    }
+}
+
+/// The newly clipped shoreline is depth zero, like authored river shore vertices.
+#[test]
+fn clipped_flood_shores_are_transparent_and_deeper_ground_is_not() {
+    let water = flood_geometry([0.0, 0.0], [8.0, 4.0], 5.0, |x, _| Some(x));
+    let used = water.indices.iter().map(|&index| index as usize);
+    let mut shore_vertices = 0;
+    let mut wet_vertices = 0;
+    for index in used {
+        let x = water.positions[index][0];
+        let depth = water.colors[index][3];
+        if (x - 5.0).abs() < 0.0001 {
+            assert_eq!(depth, 0.0);
+            shore_vertices += 1;
+        } else {
+            assert!(depth > 0.0);
+            assert!((depth - (5.0 - x) * 9.0 / 255.0).abs() < 0.0001);
+            wet_vertices += 1;
+        }
+    }
+    assert!(shore_vertices > 0);
+    assert!(wet_vertices > 0);
+}
+
 /// The client does not build water for a zone outside its loaded terrain.
 #[test]
 fn a_flood_zone_without_terrain_samples_has_no_surface_triangles() {
