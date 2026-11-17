@@ -10,6 +10,9 @@ uniform float height = 24.0;
 uniform float fall_speed = 25.0;
 // Snow sways sideways by up to this many yards per second.
 uniform float sway = 0.0;
+// A blizzard's wind: horizontal drift in yards per second (x, z). Drops start upwind by
+// half the drift of their fall, so the box stays around the emitter.
+uniform vec2 wind = vec2(0.0);
 
 float hash(uint seed) {
 	seed = (seed ^ 61u) ^ (seed >> 16u);
@@ -27,11 +30,13 @@ void start() {
 			(hash(seed) * 2.0 - 1.0) * half_width,
 			hash(seed + 1u) * height,
 			(hash(seed + 2u) * 2.0 - 1.0) * half_width);
+		float fall_secs = height / fall_speed;
+		offset.xz -= wind * fall_secs * 0.5;
 		TRANSFORM = mat4(1.0);
 		TRANSFORM[3].xyz = EMISSION_TRANSFORM[3].xyz + offset;
 	}
 	if (RESTART_VELOCITY) {
-		VELOCITY = vec3(0.0, -fall_speed * (0.85 + 0.3 * hash(seed + 3u)), 0.0);
+		VELOCITY = vec3(wind.x, -fall_speed * (0.85 + 0.3 * hash(seed + 3u)), wind.y);
 	}
 	CUSTOM.x = hash(seed + 4u) * 6.2831853;
 }
@@ -39,7 +44,7 @@ void start() {
 void process() {
 	if (sway > 0.0) {
 		float phase = CUSTOM.x + TIME * 1.3;
-		VELOCITY.x = sin(phase) * sway;
-		VELOCITY.z = cos(phase * 0.7) * sway;
+		VELOCITY.x = wind.x + sin(phase) * sway;
+		VELOCITY.z = wind.y + cos(phase * 0.7) * sway;
 	}
 }

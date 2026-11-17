@@ -212,6 +212,8 @@ impl GameClient {
     }
 
     pub(super) fn update_sound(&mut self) -> Result<(), String> {
+        self.game_objects
+            .sync_fire_sound_gain(&self.client_options.sound);
         let zone = self.current_zone_id();
         if let Some(sound) = &mut self.sound {
             sound.bind_mut().sync(zone, &self.client_options.sound)?;
