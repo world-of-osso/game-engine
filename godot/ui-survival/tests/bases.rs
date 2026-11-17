@@ -12,7 +12,7 @@ use game_engine_ui_survival::bases_component::{
     PANEL_BRACE_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, STORAGE_TAKE_PREFIX,
     SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, survival_base_panel_screen, survival_build_screen,
 };
-use shared::protocol::SurvivalStructureKind;
+use shared::protocol::{SurvivalFieldError, SurvivalStructureKind};
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 use ui_toolkit::frame::WidgetData;
 use ui_toolkit::registry::FrameRegistry;
@@ -98,9 +98,14 @@ fn ui_errors_render_above_build_controls_at_the_retail_anchor() {
     set_thread_skin(ActiveSkin::Modern);
 
     let mut shared = SharedContext::new();
-    shared.insert(build_view(false, false));
+    let mut build = build_view(false, false);
+    build.viewport = [1920.0, 1080.0];
+    shared.insert(build);
     let mut errors = UiErrorsData::default();
-    errors.add("The ground is frozen. Nothing will grow out here until spring.");
+    let refusal = SurvivalFieldError::Winter
+        .message()
+        .expect("approved refusal text");
+    errors.add(refusal);
     shared.insert(errors);
 
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
@@ -115,6 +120,8 @@ fn ui_errors_render_above_build_controls_at_the_retail_anchor() {
     };
     let ui_errors = frame("UIErrorsFrame");
     let error_line = frame("UIErrorsFrameLine1");
+    let build_controls = frame("SurvivalBuildControls");
+    let build_button = frame("SurvivalBuildButton");
     let build_icon = frame("SurvivalBuildButtonIcon");
 
     assert_eq!(
@@ -124,13 +131,22 @@ fn ui_errors_render_above_build_controls_at_the_retail_anchor() {
     assert_eq!(ui_errors.strata, FrameStrata::Dialog);
     assert_eq!(ui_errors.frame_level, 1);
     assert_eq!(error_line.strata, FrameStrata::Dialog);
-    assert_eq!(
-        text(&registry, "UIErrorsFrameLine1"),
-        "The ground is frozen. Nothing will grow out here until spring."
-    );
+    assert_eq!(text(&registry, "UIErrorsFrameLine1"), refusal);
     assert!(
         error_line.strata > build_icon.strata,
-        "UIErrorsFrame text must render over the build HUD icon"
+        "UIErrorsFrame text must render above the build HUD icon"
+    );
+    let pixel = |value: &ui_toolkit::layout_values::Val| match value {
+        ui_toolkit::layout_values::Val::Px(value) => *value,
+        other => panic!("expected pixel position, got {other:?}"),
+    };
+    let error_top = pixel(&ui_errors.position.top) + pixel(&error_line.position.top);
+    let icon_top = pixel(&build_controls.position.top)
+        + pixel(&build_button.position.top)
+        + pixel(&build_icon.position.top);
+    assert!(
+        error_top >= icon_top + build_icon.height.value(),
+        "UIErrorsFrame text and build HUD icon must not overlap"
     );
 }
 
