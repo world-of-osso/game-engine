@@ -938,6 +938,88 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
 }
 
 #[test]
+fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
+    let mut list = build_list();
+    let shape_message = shapes();
+    let option = |kind, footprint| SurvivalBuildOption {
+        kind,
+        display_id: 40499,
+        icon_file_data_id: 135_435,
+        materials: vec![count(SIMPLE_WOOD, 2)],
+        tools: Vec::new(),
+        build_ms: 4_000,
+        max_health: 120,
+        carpentry: 0,
+        mechanics: 0,
+        footprint,
+        learned: true,
+    };
+    list.options
+        .push(option(SurvivalStructureKind::WoodWall, 3.0));
+    list.options.push(option(SurvivalStructureKind::Door, 3.4));
+    let wall_shape = shape_message
+        .shapes
+        .iter()
+        .find(|shape| shape.kind == SurvivalStructureKind::WoodWall)
+        .unwrap();
+    let door_shape = shape_message
+        .shapes
+        .iter()
+        .find(|shape| shape.kind == SurvivalStructureKind::Door)
+        .unwrap();
+    let wall_length = wall_shape.max[1] - wall_shape.min[1];
+    let door_length = door_shape.max[1] - door_shape.min[1];
+
+    let mut state = SurvivalBasesState::default();
+    state.receive_build_list(list);
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(true)],
+    });
+    let mut wall = structure(50, SurvivalStructureKind::WoodWall, SITE.0, SITE.1);
+    wall.footprint = 3.0;
+    state.receive_structures(SurvivalStructures {
+        structures: vec![wall],
+        removed: Vec::new(),
+    });
+    state.receive_shapes(shape_message);
+    state.toggle_mode();
+    assert!(state.pick(SurvivalStructureKind::Door));
+
+    let requested = (
+        SITE.0 + 0.5,
+        SITE.1 + wall_length / 2.0 + door_length / 2.0,
+        40.0,
+    );
+    assert_eq!(
+        state.placement(
+            SurvivalStructureKind::Door,
+            (requested.0, requested.1),
+            (requested.0, requested.1),
+            flat,
+        ),
+        Err(SurvivalBuildError::Overlap),
+        "the broad collision circles overlap before endpoint snapping"
+    );
+    state.set_preview(Some(requested), SITE, flat);
+    let preview = state.mode.preview.unwrap();
+    assert_eq!(preview.error, None);
+    let gate = state.place().unwrap();
+    assert_eq!((gate.x, gate.y), (preview.x, preview.y));
+
+    let obstruction = structure(51, SurvivalStructureKind::Barricade, preview.x, preview.y);
+    state.receive_structures(SurvivalStructures {
+        structures: vec![obstruction],
+        removed: Vec::new(),
+    });
+    state.set_preview(Some(requested), SITE, flat);
+    assert_eq!(
+        state.mode.preview.unwrap().error,
+        Some(SurvivalBuildError::Overlap),
+        "the endpoint exemption does not hide another structure"
+    );
+}
+
+#[test]
 fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     let mut state = state();
     state.receive_claims(SurvivalClaims {

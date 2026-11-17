@@ -551,13 +551,24 @@ impl SurvivalBasesState {
         builder: (f32, f32),
         ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
     ) -> Result<f32, SurvivalBuildError> {
+        self.placement_excluding_structures(kind, at, builder, &[], ground)
+    }
+
+    fn placement_excluding_structures(
+        &self,
+        kind: SurvivalStructureKind,
+        at: (f32, f32),
+        builder: (f32, f32),
+        excluded_structures: &[u64],
+        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+    ) -> Result<f32, SurvivalBuildError> {
         let list = self
             .build_list
             .as_ref()
             .ok_or(SurvivalBuildError::OutsideWorld)?;
         let option = self.option(kind).ok_or(SurvivalBuildError::InvalidTarget)?;
         let claims = self.claim_circles();
-        let structures = self.footprints();
+        let structures = self.footprints(excluded_structures);
         let site = SurvivalPlacementSite {
             rules: &list.rules,
             kind,
@@ -573,24 +584,39 @@ impl SurvivalBasesState {
         &self,
         kind: SurvivalStructureKind,
         requested: SurvivalPose,
-    ) -> Result<SurvivalPose, SurvivalBuildError> {
+    ) -> Result<(SurvivalPose, Vec<u64>), SurvivalBuildError> {
         let shapes = self
             .shapes
             .as_ref()
             .ok_or(SurvivalBuildError::InvalidTarget)?;
-        let segments: Vec<(SurvivalStructureKind, SurvivalPose)> = self
+        let existing: Vec<(u64, SurvivalStructureKind, SurvivalPose)> = self
             .structures
-            .values()
-            .filter(|structure| is_survival_perimeter_segment(structure.kind))
-            .map(|structure| (structure.kind, pose(structure)))
+            .iter()
+            .filter(|(_, structure)| is_survival_perimeter_segment(structure.kind))
+            .map(|(&object, structure)| (object, structure.kind, pose(structure)))
             .collect();
-        survival_fence_snap(
+        let segments = existing
+            .iter()
+            .map(|(_, kind, pose)| (*kind, *pose))
+            .collect::<Vec<_>>();
+        let snapped = survival_fence_snap(
             kind,
             requested,
             &shapes.shapes,
             &segments,
             shapes.segment_snap_reach,
-        )
+        )?;
+        let joined_structures = snapped
+            .joined_indices
+            .into_iter()
+            .map(|index| {
+                existing
+                    .get(index)
+                    .map(|(object, _, _)| *object)
+                    .ok_or(SurvivalBuildError::InvalidTarget)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((snapped.pose, joined_structures))
     }
 
     fn ground_preview(
@@ -600,15 +626,21 @@ impl SurvivalBasesState {
         builder: (f32, f32),
         ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
     ) -> (SurvivalPose, Option<SurvivalBuildError>) {
-        let mut pose = if is_survival_perimeter_segment(kind) {
+        let (mut pose, joined_structures) = if is_survival_perimeter_segment(kind) {
             match self.perimeter_snap(kind, requested) {
-                Ok(pose) => pose,
+                Ok(snap) => snap,
                 Err(error) => return (requested, Some(error)),
             }
         } else {
-            requested
+            (requested, Vec::new())
         };
-        match self.placement(kind, (pose.x, pose.y), builder, ground) {
+        match self.placement_excluding_structures(
+            kind,
+            (pose.x, pose.y),
+            builder,
+            &joined_structures,
+            ground,
+        ) {
             Ok(height) => {
                 pose.z = height;
                 (pose, None)
@@ -630,16 +662,18 @@ impl SurvivalBasesState {
 
     /// The known structures' footprints as the placement check sees them; roofs and the
     /// lean-to take no ground.
-    fn footprints(&self) -> Vec<SurvivalStructureFootprint> {
+    fn footprints(&self, excluded_structures: &[u64]) -> Vec<SurvivalStructureFootprint> {
         let footprint = |structure: &SurvivalStructureInfo| SurvivalStructureFootprint {
             x: structure.x,
             y: structure.y,
             radius: structure.footprint,
         };
         self.structures
-            .values()
-            .filter(|structure| !structure.kind.is_overhead())
-            .map(footprint)
+            .iter()
+            .filter_map(|(object, structure)| {
+                (!excluded_structures.contains(object) && !structure.kind.is_overhead())
+                    .then(|| footprint(structure))
+            })
             .collect()
     }
 
