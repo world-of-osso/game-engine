@@ -129,6 +129,8 @@ pub fn contributor_name(contributor: SurvivalContributor) -> &'static str {
         Fire => "Fire",
         Shelter => "Shelter",
         Talents => "Talents",
+        Blizzard => "Blizzard",
+        HeatWave => "Heat wave",
     }
 }
 
