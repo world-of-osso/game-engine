@@ -5,6 +5,8 @@
 use game_engine_ui_model::survival_bases::{
     BuildTile, StorageView, StoredSlot, SurvivalBuildView, SurvivalPanelView,
 };
+use game_engine_ui_model::ui_errors_data::UiErrorsData;
+use game_engine_ui_model::ui_errors_frame_component::ui_errors_frame_screen;
 use game_engine_ui_survival::bases_component::{
     BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, GRANT_NAME_BOX, PANEL_BARRICADE_ACTION,
     PANEL_BRACE_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, STORAGE_TAKE_PREFIX,
@@ -15,6 +17,7 @@ use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 use ui_toolkit::frame::WidgetData;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
+use ui_toolkit::strata::FrameStrata;
 
 fn data_root() {
     game_engine_ui_model::paths::set_data_root(
@@ -87,6 +90,48 @@ fn text(registry: &FrameRegistry, name: &str) -> String {
         Some(WidgetData::Button(button)) => button.text.clone(),
         other => panic!("{name} has no text: {other:?}"),
     }
+}
+
+#[test]
+fn ui_errors_render_above_build_controls_at_the_retail_anchor() {
+    data_root();
+    set_thread_skin(ActiveSkin::Modern);
+
+    let mut shared = SharedContext::new();
+    shared.insert(build_view(false, false));
+    let mut errors = UiErrorsData::default();
+    errors.add("The ground is frozen. Nothing will grow out here until spring.");
+    shared.insert(errors);
+
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    Screen::new(survival_build_screen).sync(&shared, &mut registry);
+    Screen::new(ui_errors_frame_screen).sync(&shared, &mut registry);
+
+    let frame = |name: &str| {
+        let id = registry
+            .get_by_name(name)
+            .unwrap_or_else(|| panic!("{name} missing"));
+        registry.get(id).unwrap_or_else(|| panic!("{name} missing"))
+    };
+    let ui_errors = frame("UIErrorsFrame");
+    let error_line = frame("UIErrorsFrameLine1");
+    let build_icon = frame("SurvivalBuildButtonIcon");
+
+    assert_eq!(
+        ui_errors.position.top,
+        ui_toolkit::layout_values::Val::Px(122.0)
+    );
+    assert_eq!(ui_errors.strata, FrameStrata::Dialog);
+    assert_eq!(ui_errors.frame_level, 1);
+    assert_eq!(error_line.strata, FrameStrata::Dialog);
+    assert_eq!(
+        text(&registry, "UIErrorsFrameLine1"),
+        "The ground is frozen. Nothing will grow out here until spring."
+    );
+    assert!(
+        error_line.strata > build_icon.strata,
+        "UIErrorsFrame text must render over the build HUD icon"
+    );
 }
 
 #[test]

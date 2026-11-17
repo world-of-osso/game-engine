@@ -108,7 +108,7 @@ fn controls(view: &SurvivalBuildView) -> Element {
     } else {
         "Enter Build Mode"
     };
-    rsx! {r#frame {name:"SurvivalBuildControls",width:150.0,height:50.0,left,top:30.0,pos_type:"absolute",strata:FrameStrata::Dialog,
+    rsx! {r#frame {name:"SurvivalBuildControls",width:150.0,height:50.0,left,top:30.0,pos_type:"absolute",strata:FrameStrata::Medium,
         {background}
         button {name:"SurvivalBuildButton",width:68.0,height:68.0,left:41.0,top:3.0,pos_type:"absolute",onclick:BUILD_TOGGLE_ACTION,button_default_skin:false,tooltip_title:tooltip,
             {icon}
