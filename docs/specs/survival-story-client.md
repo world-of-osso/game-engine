@@ -32,7 +32,7 @@ The client presents the world-shared survival story and prestige decisions from 
 ## Tests asserting this spec
 
 - `godot/ui-survival/tests/story.rs` — layouts, local child coordinates, state colours, paging and popup actions.
-- `godot/ui-model/tests/scenarios.rs` — a long Act I criterion uses the Retail two-line limit and stays above the next objective.
+- `godot/ui-model/tests/scenarios.rs` — a long Act I criterion stays above the next objective; the Forever Act II tracker changes the granary count from 0/6 through 5/6 to 6/6 and shows the check only at completion.
 - `godot/ui-model/src/survival_story.rs` tests — collector identity, approved server radio and offered legacy selection.
 - `godot/rust/src/account_game_modes_tests.rs` — real decoded messages reach the correct client state.
 - `godot/ui-model/tests/roster_mapping.rs` — campaign/reset card mapping.

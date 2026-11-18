@@ -118,6 +118,71 @@ fn a_long_survival_criterion_wraps_without_covering_the_next_objective() {
 }
 
 #[test]
+fn forever_story_tracker_keeps_the_count_and_check_in_step() {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    set_thread_skin(ActiveSkin::Forever);
+
+    let mut packet = progress(false);
+    packet.map_id = 0;
+    packet.instance_id = 0x8000_0001;
+    packet.difficulty_id = 0;
+    let stage = packet.scenario.as_mut().unwrap();
+    stage.scenario_id = 900_001;
+    stage.name = "After the Harvest".into();
+    stage.title = "Bad Grain: The Westfall Fires".into();
+    stage.kind = 0;
+    stage.flags = 0;
+    stage.stage = 2;
+    stage.num_stages = 5;
+    stage.criteria = vec![AchievementCriterionLine {
+        tree_id: 201,
+        order_index: 0,
+        criteria_id: 201,
+        description: "Plagued Granaries burned".into(),
+        flags: 0,
+        current: 0,
+        required: 6,
+        completed: false,
+        progress_supported: true,
+    }];
+
+    let mut objectives = ScenarioObjectives::default();
+    objectives.begin_map(0);
+    let mut ctx = SharedContext::new();
+    ctx.insert(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1920., 1080.);
+    let mut screen = Screen::new(objective_tracker_screen);
+
+    for (current, completed, shown) in [
+        (0, false, "0/6 Plagued Granaries burned"),
+        (5, false, "5/6 Plagued Granaries burned"),
+        (6, true, "6/6 Plagued Granaries burned"),
+    ] {
+        let criterion = &mut packet.scenario.as_mut().unwrap().criteria[0];
+        criterion.current = current;
+        criterion.completed = completed;
+        assert!(objectives.apply(packet.clone()));
+        ctx.insert(ObjectiveTrackerState {
+            scenario: objectives.block.clone(),
+            ..Default::default()
+        });
+        screen.sync(&ctx, &mut registry);
+        assert_eq!(text(&registry, "ScenarioCriteria0Text"), shown);
+        assert_eq!(
+            registry.get_by_name("ScenarioCriteria0Check").is_some(),
+            completed
+        );
+        assert_eq!(
+            registry.get_by_name("ScenarioCriteria0Nub").is_some(),
+            !completed
+        );
+    }
+}
+
+#[test]
 fn scenarios_gnomeregan_stage_and_completion_same_elements_both_skins() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
