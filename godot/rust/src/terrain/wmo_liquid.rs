@@ -24,7 +24,9 @@ pub(super) struct WmoLiquids {
     catalog: OnceLock<Result<MapLiquidCatalog, String>>,
     textures: RefCell<TerrainTextureCache>,
     natives: HashMap<(AssetProduct, u32, u16), Result<Arc<NativeLiquidMaterial>, String>>,
+    flood_natives: HashMap<(AssetProduct, u32), Result<Arc<NativeLiquidMaterial>, String>>,
     materials: WaterMaterials,
+    flood_materials: WaterMaterials,
 }
 
 impl WmoLiquids {
@@ -70,6 +72,35 @@ impl WmoLiquids {
         errors
     }
 
+    /// A survival flood's water (`game_engine_core::survival_flood`): Slow Water on
+    /// `geometry`, using terrain UV/depth inputs and the shared liquid clock and light.
+    pub fn flood_surface(
+        &mut self,
+        product: AssetProduct,
+        map_id: u32,
+        geometry: game_engine_core::adt::WaterGeometry,
+        resolver: &CascListfileResolver,
+        data_root: &Path,
+    ) -> Result<Gd<godot::classes::MeshInstance3D>, String> {
+        let liquid_type = game_engine_core::survival_flood::FLOOD_LIQUID_TYPE;
+        let source = LiquidSource {
+            map_id,
+            product,
+            family: game_engine_core::liquid_data::LiquidFamily::Terrain,
+            resolver,
+            data_root,
+            textures: &self.textures,
+            catalog: &self.catalog,
+        };
+        let native = self
+            .flood_natives
+            .entry((product, map_id))
+            .or_insert_with(|| source.read_material((liquid_type, 0)).map(Arc::new))
+            .clone()?;
+        self.flood_materials
+            .terrain_surface(liquid_type, &native, geometry)
+    }
+
     fn native(
         &mut self,
         product: AssetProduct,
@@ -94,10 +125,12 @@ impl WmoLiquids {
     }
 
     pub fn sample_clock(&mut self, parent: &Gd<Node3D>) -> Result<(), String> {
-        self.materials.sample_clock(parent)
+        self.materials.sample_clock(parent)?;
+        self.flood_materials.sample_clock(parent)
     }
 
     pub fn update_lighting(&mut self, light: &TerrainLight) {
         self.materials.update_lighting(light);
+        self.flood_materials.update_lighting(light);
     }
 }

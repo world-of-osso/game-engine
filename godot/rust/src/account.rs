@@ -257,6 +257,20 @@ pub enum AccountEvent {
     SurvivalLights(shared::protocol::SurvivalLightStatus),
     /// Footprints in snow around the survivor.
     SurvivalFootprints(shared::protocol::SurvivalFootprints),
+    /// The radio forecast of a world event.
+    WorldEventForecast(shared::protocol::WorldEventForecast),
+    /// The world events under way changed.
+    WorldEventState(shared::protocol::WorldEventState),
+    /// What shelters the survivor and the severe weather that reaches it.
+    SurvivalShelter(shared::protocol::SurvivalShelter),
+    /// Lightning struck nearby.
+    SurvivalLightningStrike(shared::protocol::SurvivalLightningStrike),
+    /// A radio or raid-warning report from an event under way.
+    WorldEventNews(shared::protocol::WorldEventNews),
+    /// Flood water levels and zones in the survival world.
+    SurvivalFlood(shared::protocol::SurvivalFlood),
+    /// The survivor could not put out a fire.
+    SurvivalDouseRefused(shared::protocol::SurvivalDouseRefused),
     /// The survival world's felled and regrowing trees.
     SurvivalTrees(shared::protocol::SurvivalTrees),
     LoadTerrain(LoadTerrain),
@@ -2328,6 +2342,34 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalFootprints>() {
             output.push(AccountEvent::SurvivalFootprints(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::WorldEventForecast>() {
+            output.push(AccountEvent::WorldEventForecast(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::WorldEventState>() {
+            output.push(AccountEvent::WorldEventState(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalShelter>() {
+            output.push(AccountEvent::SurvivalShelter(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalLightningStrike>() {
+            output.push(AccountEvent::SurvivalLightningStrike(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::WorldEventNews>() {
+            output.push(AccountEvent::WorldEventNews(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalFlood>() {
+            output.push(AccountEvent::SurvivalFlood(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalDouseRefused>() {
+            output.push(AccountEvent::SurvivalDouseRefused(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::SurvivalTrees>() {

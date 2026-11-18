@@ -137,6 +137,7 @@ pub mod soft_target_data;
 pub mod spell_visual;
 #[path = "status_text_data.rs"]
 pub mod status_text_data;
+pub mod survival_flood;
 pub mod survival_sky;
 pub mod talent_data;
 pub mod ui_layout_account;

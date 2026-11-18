@@ -35,6 +35,8 @@ pub const ITEM_REPAIR: u32 = 7994;
 pub const RAID_BOSS_EMOTE_WARNING: u32 = 12197;
 /// Retail ReadyCheckListenerFrame OnShow / SoundKitConstants.lua:84.
 pub const READY_CHECK: u32 = 8960;
+/// Retail `RaidWarningFrameMixin:OnEvent` CHAT_MSG_RAID_WARNING / SoundKitConstants.lua:83.
+pub const RAID_WARNING: u32 = 8959;
 /// Retail SoundKitConstants.lua PlayerCountdown kits.
 pub const UI_COUNTDOWN_TIMER: u32 = 158565;
 pub const UI_COUNTDOWN_FINISHED: u32 = 158566;
@@ -159,6 +161,12 @@ const KITS: &[UiSoundKit] = &[
         id: READY_CHECK,
         volume: 1.0,
         files: &[567_478],
+    },
+    // SoundKit 8959 VolumeFloat 0.699999988; SoundKitEntry 9400 `raidwarning.ogg`.
+    UiSoundKit {
+        id: RAID_WARNING,
+        volume: 0.699_999_99,
+        files: &[567_397],
     },
     UiSoundKit {
         id: TRADING_POST_UI_ITEM_SELECT,

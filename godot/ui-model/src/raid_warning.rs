@@ -15,7 +15,6 @@ const HOLD: f32 = 10.0;
 const FADE_OUT: f32 = 3.0;
 const LIFETIME: f32 = FADE_IN + HOLD + FADE_OUT;
 const WIDTH: f32 = 800.0;
-const TOP: f32 = 182.0;
 const LINE_HEIGHT: f32 = 30.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,7 +105,8 @@ pub fn raid_warning_screen(ctx: &SharedContext) -> Element {
             pos_type: "absolute",
             left: "50%",
             translate_x: "-50%",
-            top: TOP,
+            top: "50%",
+            translate_y: "-50%",
             {lines}
         }
     }

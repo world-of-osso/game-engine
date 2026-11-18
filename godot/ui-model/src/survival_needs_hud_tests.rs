@@ -65,7 +65,7 @@ fn status() -> SurvivalStatus {
 fn hud() -> SurvivalNeedsHud {
     SurvivalNeedsHud {
         status: Some(status()),
-        comforts: Vec::new(),
+        ..Default::default()
     }
 }
 

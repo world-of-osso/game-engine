@@ -3294,6 +3294,17 @@ impl GameClient {
             AccountEvent::SurvivalFootprints(footprints) => {
                 self.receive_survival_footprints(footprints)
             }
+            AccountEvent::WorldEventForecast(forecast) => {
+                self.receive_world_event_forecast(&forecast)
+            }
+            AccountEvent::WorldEventState(state) => self.receive_world_event_state(state),
+            AccountEvent::WorldEventNews(news) => self.receive_world_event_news(news),
+            AccountEvent::SurvivalFlood(flood) => self.receive_survival_flood(flood),
+            AccountEvent::SurvivalDouseRefused(refused) => {
+                self.add_world_error(&refused.text)?;
+            }
+            AccountEvent::SurvivalShelter(shelter) => self.receive_survival_shelter(shelter),
+            AccountEvent::SurvivalLightningStrike(strike) => self.receive_lightning_strike(strike),
             AccountEvent::SurvivalLights(status) => {
                 if let Some(error) = status.error.as_deref() {
                     self.add_world_error(error)?;
@@ -3583,6 +3594,7 @@ impl GameClient {
             self.mailbox.close();
             drop(span);
             let span = profile::span(|| "terrain.enter_loading.reset_terrain".to_owned());
+            self.survival.flood.release_surfaces();
             self.terrain_materials.reset();
             self.world_objects.reset();
             self.ground_detail.reset();
@@ -3602,6 +3614,7 @@ impl GameClient {
         self.teleport_ground = gameplay::TeleportGroundWait::default();
         self.terrain.reset()?;
         self.world_camera.reset();
+        self.survival.flood.release_surfaces();
         self.terrain_materials.reset();
         self.world_objects.reset();
         self.ground_detail.reset();
@@ -3768,6 +3781,16 @@ impl GameClient {
         } else {
             self.world_objects
                 .sync(&mut parent, &self.terrain, &terrain::objects::AllObjects);
+        }
+        if let Some(map_id) = self.world_map_id
+            && let Err(error) = self.survival.flood.sync(
+                &mut parent,
+                &self.terrain,
+                &mut self.world_objects,
+                map_id,
+            )
+        {
+            frame_error::report_once(&error);
         }
         if let Some(player) = self.world.local_player_transform() {
             let origin = player.origin;
