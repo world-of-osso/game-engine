@@ -52,6 +52,7 @@ pub fn vehicle_bar(helm: SurvivalHelm) -> VehicleBarState {
             max: 8.0,
             color: "0.0,0.55,0.5,1.0".into(),
             label: "Sailing speed".into(),
+            decimals: 0,
         },
         buttons,
         ..Default::default()
