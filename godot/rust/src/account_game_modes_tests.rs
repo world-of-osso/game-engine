@@ -159,7 +159,11 @@ fn game_mode_wire_messages_reach_the_session_and_the_host() {
         map_id: 0,
         background: SurvivalBackground::Builder,
     };
-    assert!(dispatch(&mut account, ProtocolMessage::for_tests(session.clone())).is_empty());
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(session.clone()));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::SurvivalSessionEntered(name)] if name == "Stormwind Countryside"
+    ));
     assert_eq!(account.session.game_modes.session, Some(session));
 }
 
