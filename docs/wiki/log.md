@@ -1,3 +1,7 @@
+## Westfall sailing visuals — 2026-11-18
+
+VERIFIED (Retail assets and private Forever): the authored waterline is z=0, the default WMO set carries the sails and the lit cabin fittings, and the helm uses sourced naval icons with no standalone XP or health frame. The sailing pair shows a measurable reef offset at one camera orbit. See [the Westfall visual audit](systems/survival-bases.md#authored-sails-and-cabin-lighting--november-18-2026) for source and capture receipts.
+
 ## Westfall shipboard bases — 2026-11-18
 
 VERIFIED (private live and targeted tests): WP10 fixtures and cargo use the boat's frame. The aft stair requires foot-height support across the survivor's ground footprint; the normal routed transport keeps its prior probe. See [Shipboard bases in Westfall](systems/survival-bases.md#shipboard-bases-in-westfall) and the private UDP 5876 proof receipts.
