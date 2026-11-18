@@ -8,6 +8,7 @@ extends SceneTree
 # character in the current game mode.
 
 const CharacterSelectReveal = preload("res://tests/character_select_reveal.gd")
+const DisabledTooltip = preload("res://tests/game_mode_disabled_tooltip.gd")
 
 var client: Node
 var ui: Node
@@ -34,6 +35,9 @@ func run() -> void:
 		fail("Character select did not reveal: " + str(client.account_state()))
 		return
 	ui = client.get_node("CharacterSelectUI")
+	var skin_error: String = client.preview_world_skin(true)
+	expect(skin_error.is_empty(), skin_error)
+	await frames(2)
 
 	# Escape closes the drawer and leaves character select as it was.
 	await ensure_open()
@@ -55,6 +59,13 @@ func run() -> void:
 	# A press on empty scene closes it.
 	await click(Vector2(40, 360))
 	expect(not drawer_open(), "A press outside closes the drawer")
+
+	# Verify that GameClient, not just the drawer projection, shows the disabled tooltip.
+	await ensure_open()
+	var tooltip_error: String = await DisabledTooltip.check(self, client)
+	expect(tooltip_error.is_empty(), tooltip_error)
+	# Restore the server-fed drawer before the final input test.
+	await key(KEY_ESCAPE)
 
 	# An outside press is never consumed: it closes the drawer and still reaches its target.
 	await ensure_open()

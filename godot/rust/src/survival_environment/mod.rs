@@ -437,6 +437,36 @@ mod tests {
         assert_eq!((sky.storm, sky.light_scale), (0.8, 1.0));
     }
 
+    #[test]
+    fn a_storm_clock_drives_a_brief_sky_flash_and_clear_weather_cancels_it() {
+        let mut environment = SurvivalEnvironment::default();
+        let storm = SurvivalClock {
+            weather: SurvivalWeather::Storm,
+            ..snowy_noon()
+        };
+        environment.receive_clock(storm.clone());
+        environment.advance(5.99);
+        assert!(!environment.sky().unwrap().1);
+        environment.advance(0.02);
+        let (sky, flashing) = environment.sky().unwrap();
+        assert!(flashing);
+        let sky_at_noon = sky.half_minutes;
+        assert!(
+            sky.sky(sky_at_noon, flashing).light_scale > sky.sky(sky_at_noon, false).light_scale
+        );
+        environment.advance(0.16);
+        assert!(!environment.sky().unwrap().1);
+
+        environment.strike_lightning();
+        assert!(environment.sky().unwrap().1);
+        environment.receive_clock(SurvivalClock {
+            weather: SurvivalWeather::Clear,
+            ..storm
+        });
+        environment.advance(0.01);
+        assert!(!environment.sky().unwrap().1);
+    }
+
     fn snowy_noon() -> SurvivalClock {
         SurvivalClock {
             world_id: 1,
