@@ -525,13 +525,17 @@ mod tests {
         assert_eq!(view.groups.len(), 1);
         assert_eq!(view.groups[0].name, "Missions");
         let rows = &view.groups[0].quests;
+        let completed =
+            |row: &game_engine_ui_model::ui::screens::quest_log_frame_component::QuestLogRow| {
+                runtime.entry(row.quest_id).map(|entry| entry.completed)
+            };
         assert_eq!(
-            (&*rows[0].title, rows[0].complete),
-            ("Fuel for the Hill", false)
+            (&*rows[0].title, completed(&rows[0])),
+            ("Fuel for the Hill", Some(false))
         );
         assert_eq!(
-            (&*rows[1].title, rows[1].complete),
-            ("The Moonbrook Dead", true)
+            (&*rows[1].title, completed(&rows[1])),
+            ("The Moonbrook Dead", Some(true))
         );
         let entry = &snapshot.entries[0];
         assert_eq!(
