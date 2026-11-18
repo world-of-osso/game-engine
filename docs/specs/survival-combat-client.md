@@ -4,6 +4,7 @@ A survivor (game-server `docs/specs/survival-mode.md` section 8 "Combat, ammunit
 
 ## What it must do
 
+- [x] Right-clicking an attackable zombie while alive starts auto-attack; a survivor with no weapon swings with the native AttackUnarmed clip (16). Death discards the local auto-attack victim and does not queue new attacks, so a fresh click on the same zombie after release can attack again.
 - [x] The account connection subscribes to `SurvivalActionBar`, `SurvivalAmmo`, `SurvivalNoise` and `SurvivalCombatError`; without the subscription the bridge drops them before dispatch.
 - [x] The main action bar shows the survivor's abilities from `SurvivalActionBar` (a new survivor's known abilities in order, saved by the server) with their action bar icons; pressing a slot's key or clicking it sends `SurvivalAbility` with the selected target. A survival slot and a standard action never share a slot: placing one clears the other.
 - [x] Dragging an ability row from the Skills tab onto an action button places it there (`SetSurvivalAction`) and shows it at once; the server answers a refused placement with the unchanged bar.

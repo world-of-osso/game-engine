@@ -15,7 +15,9 @@ const GHOST_META: &str = "deathstate_ghost";
 
 impl GameClient {
     pub(crate) fn receive_death(&mut self, update: DeathStateUpdate) -> Result<(), String> {
-        if let Some(error) = self.death_flow.receive(update) {
+        let error = self.death_flow.receive(update);
+        self.sync_auto_attack_life();
+        if let Some(error) = error {
             self.add_world_error(&error)?;
         }
         Ok(())
