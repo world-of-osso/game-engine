@@ -1040,14 +1040,23 @@ fn chapter_toast(view: &StoryChapterToastView) -> Element {
             top: 42.0,
         }
     };
+    let rewards_width = 206.0;
+    let (reward_text_width, _) =
+        ui_toolkit::text_measure::measure_text(&view.reward_line, GameFont::FrizQuadrata, 10.0)
+            .expect("chapter toast font is loaded");
+    let reward_font_size = if reward_text_width > rewards_width {
+        10.0 * rewards_width / reward_text_width
+    } else {
+        10.0
+    };
     let rewards = rsx! {
         fontstring {
             name: "StoryChapterToastRewards",
-            width: 206.0,
+            width: rewards_width,
             height: 12.0,
             text: {view.reward_line.as_str()},
             font: GameFont::FrizQuadrata,
-            font_size: 10.0,
+            font_size: reward_font_size,
             font_color: "1,1,1,1",
             justify_h: "CENTER",
             pos_type: "absolute",

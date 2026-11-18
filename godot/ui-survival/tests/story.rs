@@ -448,7 +448,7 @@ fn chapter_toast_uses_retail_invasion_alert_dimensions() {
             story: "After the Harvest".into(),
             chapter: "Take Back Goldshire".into(),
             place: "Goldshire".into(),
-            reward_line: "200 XP  2 × Pathogen Antidote".into(),
+            reward_line: "200 XP  2 × Pathogen Antidote  4 × Wool Bandage".into(),
             icon_file_data_id: 133518,
             alpha: 0.5,
         }),
@@ -464,6 +464,19 @@ fn chapter_toast_uses_retail_invasion_alert_dimensions() {
     );
     assert_eq!(
         text(&registry, "StoryChapterToastRewards"),
-        "200 XP  2 × Pathogen Antidote"
+        "200 XP  2 × Pathogen Antidote  4 × Wool Bandage"
+    );
+    let rewards = registry
+        .get(registry.get_by_name("StoryChapterToastRewards").unwrap())
+        .unwrap();
+    let Some(WidgetData::FontString(label)) = &rewards.widget_data else {
+        panic!("missing reward label");
+    };
+    let (pixels, _) =
+        ui_toolkit::text_measure::measure_text(&label.text, label.font, label.font_size)
+            .expect("chapter toast font is loaded");
+    assert!(
+        pixels <= rewards.width.value() + 1.0,
+        "reward text must fit the Retail alert"
     );
 }

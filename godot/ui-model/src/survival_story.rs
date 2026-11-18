@@ -143,8 +143,7 @@ pub struct StoryChapterToastView {
     pub alpha: f32,
 }
 
-/// Blizzard_SharedXML/Mainline/SoundKitConstants.lua: UI_SCENARIO_STAGE_END.
-pub const CHAPTER_END_SOUND: u32 = 31_757;
+pub use game_engine_core::ui_sound_kits::UI_SCENARIO_STAGE_END as CHAPTER_END_SOUND;
 /// Retail AlertFrameSystems.lua: DungeonCompletionAlertFrameReward_SetRewardXP.
 pub const EXPERIENCE_ICON: u32 = 894_556;
 
