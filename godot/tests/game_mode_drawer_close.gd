@@ -61,6 +61,7 @@ func run() -> void:
 	expect(not drawer_open(), "A press outside closes the drawer")
 
 	# Verify that GameClient, not just the drawer projection, shows the disabled tooltip.
+	await ensure_open()
 	var tooltip_error: String = await DisabledTooltip.check(self, client)
 	expect(tooltip_error.is_empty(), tooltip_error)
 	# Restore the server-fed drawer before the final input test.

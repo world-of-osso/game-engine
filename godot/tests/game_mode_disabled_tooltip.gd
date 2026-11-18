@@ -6,7 +6,7 @@ static func check(tree: SceneTree, client: Node) -> String:
 	if client.account_state().screen != "CharacterSelect":
 		return "Character select is not active"
 	var ui := client.get_node("CharacterSelectUI")
-	var error: String = ui.show_game_mode_preview("disabled")
+	var error: String = ui.set_game_mode_preview_state("disabled")
 	if not error.is_empty():
 		return error
 	await frames(tree, 2)
