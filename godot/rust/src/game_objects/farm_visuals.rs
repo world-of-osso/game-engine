@@ -2,7 +2,9 @@
 //! opaque until its replacement is ready. Only active blends get a per-frame update.
 
 use crate::{
-    animation::WowAnimationPlayer, assets::material::SceneryFade, spell_effects::SpellEffects,
+    animation::WowAnimationPlayer,
+    assets::material::SceneryFade,
+    spell_effects::{PlacedKit, PlacedModels, SpellEffects},
 };
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -14,7 +16,13 @@ const CROP_ENTRY_SCALE: f32 = 0.65;
 
 // SpellXSpellVisual 51345 and SpellVisualEvent 53163: Player Farm - Crop Appears Poof.
 // The match to the puff seen at ripening in the EZ-Gro tutorial is inferred.
-const RIPENING_DUST: (u32, u32, u32) = (23681, 23768, 115571);
+const RIPENING_DUST: PlacedKit = PlacedKit {
+    visual: 23681,
+    kit: 23768,
+    spell: 115571,
+    advance_seconds: 0.0,
+    models: PlacedModels::Authored,
+};
 
 // GameObjectDisplayInfo: pa_farmsoil_untilled / pa_farmsoil_tilled. The farm server
 // uses the same GO entry for these two soil models, invisible anchors and crop models.
@@ -26,7 +34,7 @@ pub(super) fn play_ripening_dust(
     effects: &mut SpellEffects,
     anchor: &Gd<Node3D>,
 ) -> Result<bool, String> {
-    effects.play_placed_kit(RIPENING_DUST, anchor, 0.0, true, None)
+    effects.play_placed_kit(RIPENING_DUST, anchor)
 }
 
 pub(super) fn play_authored_spawn(model: &Gd<Node3D>) -> Result<bool, String> {

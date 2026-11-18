@@ -619,6 +619,7 @@ mod kits;
 mod missiles;
 mod models;
 mod shadowy;
+pub(crate) use census::{PlacedKit, PlacedModels};
 pub(crate) use models::effect_anchor;
 #[cfg(test)]
 pub(crate) use models::{missile_step, phase_at};

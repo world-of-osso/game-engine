@@ -192,7 +192,7 @@ pub(crate) fn kit_assets(catalog: &SpellVisualCatalog, visual: u32) -> Vec<Spell
 }
 
 /// The files `sound` can pick (frequency above 0).
-fn sound_assets(sound: &KitSound) -> impl Iterator<Item = SpellAsset> + '_ {
+pub(crate) fn sound_assets(sound: &KitSound) -> impl Iterator<Item = SpellAsset> + '_ {
     sound
         .files
         .iter()
