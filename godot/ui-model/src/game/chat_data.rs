@@ -19,6 +19,8 @@ pub enum ChatChannelType {
     System,
     /// `CHAT_MSG_COMBAT_XP_GAIN`: owner-only XP notices, not combat log events.
     CombatXpGain,
+    /// `CHAT_MSG_LOOT`: item receipt lines from the existing LootChannel.
+    Loot,
     /// Numbered custom or zone channel (General, Trade, LookingForGroup, etc.).
     Custom,
     /// `CHAT_MSG_MONSTER_SAY` / `_YELL` / `_EMOTE` and `CHAT_MSG_RAID_BOSS_EMOTE`:
@@ -43,6 +45,7 @@ impl ChatChannelType {
             Self::Emote => [1.0, 0.5, 0.25, 1.0],           // orange
             Self::System => [1.0, 1.0, 0.0, 1.0],           // yellow
             Self::CombatXpGain => [0.435, 0.435, 1.0, 1.0], // COMBAT_XP_GAIN
+            Self::Loot => [0.0, 170.0 / 255.0, 0.0, 1.0],   // CHAT_MSG_LOOT
             Self::Custom => [1.0, 0.75, 0.75, 1.0],         // light pink
             // Retail default ChatTypeInfo colours.
             Self::MonsterSay => [1.0, 1.0, 0.624, 1.0],
@@ -64,7 +67,7 @@ impl ChatChannelType {
             Self::Whisper => "[Whisper]",
             Self::Emote => "",
             Self::System => "[System]",
-            Self::CombatXpGain => "",
+            Self::CombatXpGain | Self::Loot => "",
             Self::Custom => "",
             Self::MonsterSay | Self::MonsterYell | Self::MonsterEmote | Self::RaidBossEmote => "",
         }
@@ -103,7 +106,7 @@ impl ChatMessage {
     /// Formatted display: "[Channel] Sender: text" or "Sender says: text".
     pub fn formatted(&self) -> String {
         match self.channel_type {
-            ChatChannelType::CombatXpGain => return self.text.clone(),
+            ChatChannelType::CombatXpGain | ChatChannelType::Loot => return self.text.clone(),
             ChatChannelType::Emote => return format!("{} {}", self.sender, self.text),
             ChatChannelType::MonsterSay => return format!("{} says: {}", self.sender, self.text),
             ChatChannelType::MonsterYell => {

@@ -166,6 +166,19 @@ fn severe_weather_contributors_have_tooltip_labels() {
 }
 
 #[test]
+fn severe_weather_heat_wave_appears_in_the_warmth_tooltip() {
+    let mut heat_wave = hud();
+    let warmth = &mut heat_wave.status.as_mut().unwrap().warmth;
+    warmth.felt_temperature_c = 13.0;
+    warmth.contributors = vec![
+        share(SurvivalContributor::AirTemperature, 10.0),
+        share(SurvivalContributor::HeatWave, 3.0),
+    ];
+    let tooltip = heat_wave.ring(NeedRing::Warmth).unwrap().tooltip_text;
+    assert!(tooltip.contains("Heat wave: +3.0 °C"));
+}
+
+#[test]
 fn the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
     let mut hud = hud();
     assert_eq!(hud.waterskin(), (0.75, false));

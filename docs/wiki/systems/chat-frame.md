@@ -7,11 +7,13 @@ This page covers the in-world chat frame `ChatFrame1`. It has the Chattynator Da
 - `src/game/chat_data.rs`:
   - `ChatState`, `WhisperState`, `MAX_CHAT_MESSAGES` (100) and `MAX_RECENT_WHISPER_TARGETS` (10).
   - `runtime_chat_channel` maps a server `ChatType` to a runtime channel. An outgoing whisper keeps its recipient, for `To [Bob]:`.
+  - VERIFIED (source/test): `ChatChannelType::Loot` is a local UI channel, not a shared-protocol variant; it uses the Retail Loot colour and no prefix.
   - `WhisperState::record_message`: only incoming whispers set the `/r` target.
 - `src/ui/chat_frame.rs` holds the rest of the chat logic:
   - tabs and their colours, `chat_message_line` wording, `parse_chat_input` and combat log lines;
   - flash rule, scroll and wrap;
   - `tab_entries`, `tab_len`, `new_chat_messages`, `hold_scroll_position`, `add_system_line` and `local_copy_chat_text`.
+  - VERIFIED (source/test): `add_loot_line` adds item receipts as local Loot messages.
 - `src/ui/screens/chat_frame_component.rs`:
   - the `rsx!` screen, with Chattynator geometry cited in `file:line`;
   - `chat_frame_view`, which builds `ChatFrameView` from state and log;
@@ -45,10 +47,15 @@ This page covers the in-world chat frame `ChatFrame1`. It has the Chattynator Da
   - the server echoes of `/say`, `/y` and `/e`, the whisper-to-offline error, `/join`, `/help`, wheel scroll and Scroll to bottom;
   - `/` prefill, Up history, Escape (the game menu stays closed) and the Combat Log tab.
 - **Screenshots** are in game-engine `data/diagnostics/chat-2026-09-29/`.
-- **Unit tests.** Model tests are in `godot/rust/src/chat_tests.rs`. Shared-logic tests are in `src/ui/chat_frame_tests.rs` and `src/game/chat_data.rs`.
+- **Unit tests.** Model tests are in `godot/rust/src/chat_tests.rs`. Shared-logic tests are in `src/ui/chat_frame_tests.rs` and `src/game/chat_data.rs`; `godot/ui-model/src/ui/chat_frame_tests.rs` checks the local Loot colour and item link, while `godot/ui-model/src/loot_data.rs` checks receipt text.
 
 ## Gotchas
 
 - The server sends the MOTD once per world entry, and only when one is set. A fresh redb has none: set it with the admin socket's `SetMotd` (msgpack, 4-byte LE length prefix).
 - The 1-unit strip between the background (to 247) and the edit box (from 248) is in Chattynator's geometry, so the world shows through it.
+
 - A client built after a shared-protocol change needs a server built from the same protocol. If they differ, the client fails with "the message protocol doesn't match".
+
+## See Also
+
+- [[loot-and-flight]] — standard item loot uses the local Loot chat channel and the existing LootChannel messages.
