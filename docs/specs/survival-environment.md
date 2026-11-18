@@ -16,7 +16,7 @@ A survivor's sky, light and weather follow its survival world's own clock and we
 ### Weather
 - [x] Weather mixes the Light's Storm LightParams (Light.db2 `LightParamsID[2]`) over its Clear ones: overcast 0.5, fog 0.35, rain 0.8, storm 1, snow 0.6 (TUNABLE). At 0 the light is exactly the standard sample (Goldshire: Clear 6080, Storm 5456).
 - [x] Fog weather starts the fog at the camera with legacy exponential density 40 (about half fogged at 35 yd); rain 0.15, storm 0.25, snow 0.2 of that (TUNABLE).
-- [x] Rain (3000 drops, a storm 6000) and snow (2500 flakes) fall as GPU particles in a box over the camera, drawn additively from `textures/weather/raindrop01.blp` (186226, a 16 × 128 streak whose alpha peaks at 39/255) and `snowflake01.blp` (186228), each mask normalised by its peak alpha, keeping 0.4 of their brightness at night, faded within 4 yd of the eye and hidden while the camera is in a WMO interior.
+- [x] Rain (3000 drops, a storm 6000) and snow (2500 flakes) fall as GPU particles in a box over the camera, drawn additively from `textures/weather/raindrop01.blp` (186226, a 16 × 128 streak whose alpha peaks at 39/255) and `snowflake01.blp` (186228), each mask normalised by its peak alpha, keeping 0.4 of their brightness at night, faded within 4 yd of the eye and hidden while the camera is in a WMO interior or the server reports `SurvivalInteriorState.indoors`. Roof-only shelter does not hide the emitter; the flat roof top is outdoors.
 - [x] A storm flashes lightning every 6-20 real seconds for 0.15 s (light scale 2.5; TUNABLE).
 
 ### Footprints in snow

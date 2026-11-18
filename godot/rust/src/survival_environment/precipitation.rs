@@ -225,7 +225,7 @@ impl Precipitation {
         Ok(())
     }
 
-    /// The box over the camera; hidden while the camera is indoors.
+    /// The box over the camera; hidden by the WMO camera check or the server's Indoors state.
     pub fn place(&mut self, camera: Vector3, indoors: bool) {
         let Some(node) = self.node.as_mut() else {
             return;

@@ -24,6 +24,8 @@ use shared::protocol::{
     WORLD_EVENT_BLIZZARD, WORLD_EVENT_BLOOD_MOON,
 };
 
+/// `SurvivalInteriorState` is the survivor's authoritative indoor flag, distinct
+/// from roof-only shelter. A camera inside an authored WMO also hides the particles.
 fn precipitation_is_hidden(camera_in_wmo: bool, survivor_indoors: bool) -> bool {
     camera_in_wmo || survivor_indoors
 }
@@ -389,7 +391,15 @@ mod tests {
         assert!(snow.is_some());
         assert!(precipitation_is_hidden(true, false));
         assert!(precipitation_is_hidden(false, true));
-        assert!(!precipitation_is_hidden(false, false));
+        let under_roof_only = shared::protocol::SurvivalShelter {
+            under_roof: true,
+            ..Default::default()
+        };
+        assert!(!precipitation_is_hidden(false, under_roof_only.indoors));
+        assert!(
+            !precipitation_is_hidden(false, false),
+            "the flat deck is outdoors"
+        );
     }
 
     #[test]
