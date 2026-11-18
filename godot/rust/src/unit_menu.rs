@@ -536,7 +536,15 @@ impl GameClient {
             return false;
         }
         let point = button.get_position();
-        match button.get_button_index() {
+        let mouse_button = button.get_button_index();
+        // This handler runs before native GUI picking. The topmost cargo LootFrame,
+        // not the covered unit-frame rectangle, owns the press.
+        if matches!(mouse_button, MouseButton::LEFT | MouseButton::RIGHT)
+            && self.vehicle_cargo_owns_point(point)
+        {
+            return false;
+        }
+        match mouse_button {
             MouseButton::RIGHT => {
                 let opened = self.open_unit_menu(point);
                 if opened {

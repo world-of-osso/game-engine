@@ -235,17 +235,22 @@ impl SurvivalNpcClient {
         self.barter = barter;
     }
 
-    pub fn receive_vehicle(&mut self, state: Option<SurvivalVehicleState>) {
-        let gone = state.is_none();
-        let other = state.as_ref().map(|state| state.vehicle);
-        let cargo_elsewhere = self
+    pub fn receive_vehicle(&mut self, state: Option<SurvivalVehicleState>) -> Option<NpcLine> {
+        let previous = std::mem::replace(&mut self.vehicle, state);
+        let current_id = self.vehicle_id();
+        if self
             .cargo
             .as_ref()
-            .is_some_and(|cargo| Some(cargo.vehicle) != other);
-        if gone || cargo_elsewhere {
-            self.cargo = None;
+            .is_some_and(|cargo| Some(cargo.vehicle) != current_id)
+        {
+            self.close_cargo();
         }
-        self.vehicle = state;
+        let state = self.vehicle.as_ref()?;
+        self.cargo.as_ref()?;
+        let changed_load = previous.is_none_or(|previous| {
+            previous.vehicle != state.vehicle || previous.cargo_grams != state.cargo_grams
+        });
+        changed_load.then(|| cargo_load_line(state))
     }
 
     /// The vehicle the bar acts on: the one ridden or stood by.
@@ -256,16 +261,17 @@ impl SurvivalNpcClient {
     /// The cargo opened or changed; the line says its load (an empty cargo has no rows to
     /// show).
     pub fn receive_cargo(&mut self, cargo: SurvivalVehicleCargo) -> Option<NpcLine> {
-        let opened = self.cargo.is_none();
+        let opened = self
+            .cargo
+            .as_ref()
+            .is_none_or(|open| open.vehicle != cargo.vehicle);
+        let vehicle = cargo.vehicle;
         self.cargo = Some(cargo);
-        let state = self.vehicle.as_ref().filter(|_| opened)?;
-        let kg = |grams: u32| grams as f32 / 1000.0;
-        Some(NpcLine::Info(format!(
-            "{} cargo: {:.1}/{:.0} kg",
-            state.name,
-            kg(state.cargo_grams),
-            kg(state.cargo_capacity_grams)
-        )))
+        let state = self
+            .vehicle
+            .as_ref()
+            .filter(|state| opened && state.vehicle == vehicle)?;
+        Some(cargo_load_line(state))
     }
 
     pub fn close_cargo(&mut self) {
@@ -336,6 +342,16 @@ impl SurvivalNpcClient {
         };
         Some((SurvivalLootWindow::Cargo(cargo.vehicle), response))
     }
+}
+
+fn cargo_load_line(state: &SurvivalVehicleState) -> NpcLine {
+    let kg = |grams: u32| grams as f32 / 1000.0;
+    NpcLine::Info(format!(
+        "{} cargo: {:.1}/{:.0} kg",
+        state.name,
+        kg(state.cargo_grams),
+        kg(state.cargo_capacity_grams)
+    ))
 }
 
 #[cfg(test)]
@@ -557,7 +573,7 @@ mod tests {
             water: 1.0,
             panicking: false,
         };
-        client.receive_vehicle(Some(state));
+        assert_eq!(client.receive_vehicle(Some(state.clone())), None);
         let line = client.receive_cargo(SurvivalVehicleCargo {
             vehicle: 1,
             slots: 16,
@@ -581,7 +597,33 @@ mod tests {
                 ..
             }
         ));
-        client.receive_vehicle(None);
+        // Contents use the cargo message; the authoritative weight can arrive later.
+        assert_eq!(
+            client.receive_cargo(SurvivalVehicleCargo {
+                vehicle: 1,
+                slots: 16,
+                items: vec![],
+            }),
+            None
+        );
+        let emptied = SurvivalVehicleState {
+            cargo_grams: 0,
+            ..state
+        };
+        assert_eq!(
+            client.receive_vehicle(Some(emptied.clone())),
+            Some(NpcLine::Info("Mechano-Hog cargo: 0.0/20 kg".into()))
+        );
+        let idling = SurvivalVehicleState {
+            energy: 2.8,
+            ..emptied
+        };
+        assert_eq!(
+            client.receive_vehicle(Some(idling)),
+            None,
+            "fuel updates do not repeat the cargo line"
+        );
+        assert_eq!(client.receive_vehicle(None), None);
         assert!(
             client.loot_window().is_none(),
             "the cargo closes with the vehicle"

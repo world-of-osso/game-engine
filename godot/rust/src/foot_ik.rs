@@ -80,6 +80,19 @@ struct LegState {
 }
 
 impl FootIkState {
+    /// Remove the ground solve before the skeleton's parent changes to a seat.
+    pub(crate) fn restore_authored_pose(
+        self,
+        animation: &mut crate::animation::WowAnimationPlayer,
+    ) {
+        if self.root_offset != 0.0
+            && let Some(mut skeleton) = animation.skeleton()
+        {
+            offset_skeleton(&mut skeleton, -self.root_offset);
+        }
+        animation.restore_sampled_pose();
+    }
+
     /// Applies this frame's foot IK to `skeleton`.
     ///
     /// `enabled` is false while airborne, swimming or flying; the solve then fades out and

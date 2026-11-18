@@ -195,6 +195,14 @@ impl LodTarget {
 }
 
 impl UnitNode {
+    /// Give the displayed skeleton back to animation before it moves onto a seat.
+    fn release_grounded_feet(&mut self) {
+        let foot_ik = std::mem::take(&mut self.foot_ik);
+        if let Some(mut animation) = self.animation_player() {
+            foot_ik.restore_authored_pose(&mut animation.bind_mut());
+        }
+    }
+
     /// New geometry under the unit: admission and the shadow fade must be applied again.
     fn geometry_changed(&mut self) {
         self.admission = None;
@@ -1911,9 +1919,9 @@ impl WorldUnits {
 
     /// Applies client-side foot IK to every displayed unit in `range` of the camera.
     ///
-    /// Only bone poses change; the unit node, its collision capsule and the server position
-    /// stay where they are. Airborne, swimming and flying units fade the solve out, and a
-    /// creature whose model has no foot attachment rig is skipped.
+    /// Only the visual skeleton moves. Airborne, swimming and flying units fade the solve
+    /// out. Seated riders have no ground contact to solve; their seats and animation set
+    /// their pose.
     pub(crate) fn update_foot_ik(
         &mut self,
         frame: u64,
@@ -1927,6 +1935,9 @@ impl WorldUnits {
         collision_floor: &dyn Fn(Vec3) -> Option<f32>,
     ) {
         for (id, unit) in &mut self.units {
+            if unit.mount.is_some() || unit.passenger.is_some() {
+                continue;
+            }
             let position = unit.node.get_global_position();
             let distance = Vec3::new(position.x, position.y, position.z).distance(camera);
             if distance > range {

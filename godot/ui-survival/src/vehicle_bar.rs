@@ -86,15 +86,16 @@ pub fn button_request(kind: SurvivalVehicleKind, index: usize) -> Option<Surviva
 }
 
 fn power(state: &SurvivalVehicleState) -> VehicleBarValue {
-    let (color, label) = match state.kind {
-        SurvivalVehicleKind::Motorcycle => (FUEL_COLOR, "Fuel"),
-        SurvivalVehicleKind::Horse => (STAMINA_COLOR, "Stamina"),
+    let (color, label, decimals) = match state.kind {
+        SurvivalVehicleKind::Motorcycle => (FUEL_COLOR, "Fuel", 1),
+        SurvivalVehicleKind::Horse => (STAMINA_COLOR, "Stamina", 0),
     };
     VehicleBarValue {
         value: state.energy,
         max: state.energy_max,
         color: color.into(),
         label: label.into(),
+        decimals,
     }
 }
 
@@ -109,6 +110,7 @@ pub fn bar_state(state: &SurvivalVehicleState) -> VehicleBarState {
         max: 100.0,
         color: HEALTH_COLOR.into(),
         label: "Condition".into(),
+        decimals: 0,
     };
     let buttons = buttons(state.kind)
         .iter()
@@ -170,7 +172,12 @@ mod tests {
         assert_eq!(bar.skin.fdid(), MECHANICAL_SKIN);
         assert_eq!((bar.health.value, bar.health.max), (99.0, 100.0));
         assert_eq!((bar.power.value, bar.power.max), (2.6, 8.0));
-        assert_eq!(bar.power.tooltip(), "Fuel\n3/8 (33%)");
+        assert_eq!(bar.power.tooltip(), "Fuel\n2.6/8.0 (33%)");
+        let reserve = SurvivalVehicleState {
+            energy: 0.4,
+            ..motorcycle(true)
+        };
+        assert_eq!(bar_state(&reserve).power.tooltip(), "Fuel\n0.4/8.0 (5%)");
         assert_eq!(bar.buttons.len(), 2);
         assert_eq!(bar.buttons[1].tooltip, "Cargo\nOpen the cargo box.");
         assert_eq!(
@@ -196,7 +203,7 @@ mod tests {
         };
         let bar = bar_state(&horse);
         assert_eq!(bar.skin.fdid(), NATURAL_SKIN);
-        assert_eq!(bar.power.label, "Stamina");
+        assert_eq!(bar.power.tooltip(), "Stamina\n150/300 (50%)");
         assert_eq!(bar.health.value, 25.0);
         assert_eq!(bar.buttons[2].icon_fdid, CALM_ICON);
         assert_eq!(

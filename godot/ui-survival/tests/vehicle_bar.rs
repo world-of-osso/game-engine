@@ -60,12 +60,14 @@ fn state(skin: VehicleSkin) -> VehicleBarState {
             max: 100.0,
             color: "0.0,1.0,0.0,1.0".into(),
             label: "Condition".into(),
+            decimals: 0,
         },
         power: VehicleBarValue {
             value: 2.0,
             max: 8.0,
             color: "0.0,0.55,0.5,1.0".into(),
             label: "Fuel".into(),
+            decimals: 1,
         },
         buttons: vec![
             VehicleButton {
