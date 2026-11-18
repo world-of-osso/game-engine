@@ -159,7 +159,6 @@ pub fn quest_log_state(
             title: entry.title.clone(),
             level,
             difficulty: QuestDifficulty::relative(player_level, level),
-            complete: entry.completed,
             watched: runtime.is_watched(entry.quest_id),
             selected: selected == Some(entry.quest_id),
         };

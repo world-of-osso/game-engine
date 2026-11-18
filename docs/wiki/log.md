@@ -1,6 +1,9 @@
 ## Sunsong Ranch crop transitions — 2026-11-18
 
 VERIFIED: the summon, actor, display and M2 rows distinguish Retail soil and cabbage states; the delivered crop models have only Stand. Historical quest 30256 shows a brief ripening puff, whose match to the authored farm appearance kit 23768 is INFERRED. See [Sunsong Ranch crop transitions](investigations/sunsong-crop-transitions.md).
+## Survival traders and missions — 2026-11-18
+
+VERIFIED (private live, Forever): returned and re-added the requested item in the Retail TradeFrame, then confirmed the 6-for-6 barter and observed the bag change; `Missions` showed both tracked missions. A server-staged rescue announced the bot and place, and clearing the siege left its accepted escort active. See [[survival-npcs-client]] for the native input root cause, capture paths and proof limits.
 
 ## Farm loot receipts — 2026-11-18
 

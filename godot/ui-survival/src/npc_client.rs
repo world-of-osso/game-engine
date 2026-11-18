@@ -43,18 +43,15 @@ pub enum NpcLine {
 /// Which LootFrame-style window the survivor has open, if any.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurvivalLootWindow {
-    /// A trader's stock during a barter.
-    Stock(u64),
     /// A vehicle's cargo.
     Cargo(u64),
 }
 
 impl SurvivalLootWindow {
-    /// The trader's or vehicle's ID the LootFrame shows as its `corpse`.
+    /// The vehicle ID the LootFrame shows as its `corpse`.
     pub fn id(self) -> u64 {
-        match self {
-            Self::Stock(id) | Self::Cargo(id) => id,
-        }
+        let Self::Cargo(id) = self;
+        id
     }
 }
 
@@ -67,6 +64,8 @@ pub struct SurvivalNpcClient {
     /// Besieged bots' names by rescue event.
     sieges: HashMap<u32, String>,
     pub barter: Option<SurvivalBarterState>,
+    pub barter_page: usize,
+    pub mission_limit: Option<u8>,
     pub vehicle: Option<SurvivalVehicleState>,
     pub cargo: Option<SurvivalVehicleCargo>,
     work: Option<CastState>,
@@ -144,6 +143,7 @@ impl SurvivalNpcClient {
             self.titles
                 .insert(active.info.mission, active.info.title.clone());
         }
+        self.mission_limit = Some(log.max_active);
         quests.apply_snapshot(mission_log_snapshot(log));
     }
 
@@ -224,6 +224,14 @@ impl SurvivalNpcClient {
 
     /// A barter opened or changed; `None` once it closed.
     pub fn receive_barter(&mut self, barter: Option<SurvivalBarterState>) {
+        let incoming = barter.as_ref().map(|state| state.npc);
+        let current = self.barter.as_ref().map(|state| state.npc);
+        if incoming != current {
+            self.barter_page = 0;
+        }
+        if let Some(state) = &barter {
+            self.barter_page = self.barter_page.min(crate::barter::page_count(state) - 1);
+        }
         self.barter = barter;
     }
 
@@ -304,13 +312,8 @@ impl SurvivalNpcClient {
         std::mem::take(&mut self.ended)
     }
 
-    /// The trader's stock or the vehicle's cargo as LootFrame rows; the barter's stock
-    /// takes the window over the cargo.
+    /// The vehicle's cargo as LootFrame rows.
     pub fn loot_window(&self) -> Option<(SurvivalLootWindow, LootResponse)> {
-        if let Some(barter) = &self.barter {
-            let stock = crate::barter::stock_loot(barter);
-            return Some((SurvivalLootWindow::Stock(barter.npc), stock));
-        }
         let cargo = self.cargo.as_ref()?;
         let slots = cargo
             .items

@@ -12,8 +12,12 @@ use game_engine_ui_model::merchant::{
     Click, MerchantEffect, MerchantSession, SplitKey, click_sound,
 };
 use game_engine_ui_model::merchant_data::MerchantTab;
-use game_engine_ui_model::merchant_frame_component::{FRAME_NAME, LIFECYCLE_SOUNDS};
+use game_engine_ui_model::merchant_frame_component::{
+    ACTION_CLOSE, ACTION_FRAME, ACTION_ITEM_PREFIX, ACTION_PAGE_NEXT, ACTION_PAGE_PREV, FRAME_NAME,
+    LIFECYCLE_SOUNDS, MerchantFrameState,
+};
 use game_engine_ui_model::wow_cursor_data::{ActiveWowCursor, NpcCursorView, npc_cursor};
+use game_engine_ui_survival::barter;
 use godot::classes::{ImageTexture, Input};
 use godot::global::Key;
 use godot::prelude::*;
@@ -133,6 +137,27 @@ pub(crate) fn right_click(is_npc: bool, dead: bool, distance: f32, flags: NpcFla
 }
 
 impl GameClient {
+    pub(crate) fn merchant_is_open(&self) -> bool {
+        self.survival_npcs.client.barter.is_some() || self.merchant.session.is_open()
+    }
+
+    pub(crate) fn merchant_portrait_npc(&self) -> Option<u64> {
+        self.survival_npcs
+            .client
+            .barter
+            .as_ref()
+            .map(|state| state.npc)
+            .or_else(|| self.merchant.session.portrait_unit())
+    }
+
+    pub(super) fn merchant_frame_state(&self) -> MerchantFrameState {
+        let client = &self.survival_npcs.client;
+        match &client.barter {
+            Some(stock) => barter::stock_frame(stock, client.barter_page),
+            None => self.merchant.session.frame_state(),
+        }
+    }
+
     pub(super) fn merchant_frame_control(
         &self,
         name: &str,
@@ -239,10 +264,8 @@ impl GameClient {
         if interactive {
             self.right_click_interact()?;
         }
-        let kit = self
-            .merchant
-            .visibility
-            .observe(self.merchant.session.is_open(), &LIFECYCLE_SOUNDS);
+        let open = self.merchant_is_open();
+        let kit = self.merchant.visibility.observe(open, &LIFECYCLE_SOUNDS);
         self.play_ui_lifecycle_sound(kit)?;
         Ok(self.sync_merchant_ui()?)
     }
@@ -532,6 +555,9 @@ impl GameClient {
         action: &str,
         click: Click,
     ) -> Result<(), FrameError> {
+        if self.survival_npcs.client.barter.is_some() {
+            return self.barter_merchant_click(action, click);
+        }
         if self.merchant.session.split.is_some() {
             return self.merchant_click(action, click);
         }
@@ -562,6 +588,9 @@ impl GameClient {
     }
 
     pub(super) fn merchant_click(&mut self, action: &str, click: Click) -> Result<(), FrameError> {
+        if self.survival_npcs.client.barter.is_some() {
+            return self.barter_merchant_click(action, click);
+        }
         let session = &mut self.merchant.session;
         let effect = if action.starts_with("bag_slot:") {
             session.click_bag(action, click)
@@ -572,6 +601,56 @@ impl GameClient {
             self.play_ui_sound_kit(kit)?;
         }
         Ok(self.apply_merchant_effect(effect)?)
+    }
+
+    /// The MerchantItemTemplate browses stock; the TradeFrame owns the two offers.
+    fn barter_merchant_click(&mut self, action: &str, click: Click) -> Result<(), FrameError> {
+        use game_engine_ui_model::bag_frame_component::ACTION_BAG_SLOT_PREFIX;
+
+        if action.starts_with(ACTION_BAG_SLOT_PREFIX) {
+            return self.bag_cursor_click(action, click);
+        }
+        if action == ACTION_CLOSE {
+            self.close_barter()?;
+            return Ok(());
+        }
+        if action == ACTION_FRAME {
+            return Ok(self.offer_cursor_barter_item()?);
+        }
+        if matches!(action, ACTION_PAGE_PREV | ACTION_PAGE_NEXT) {
+            self.page_barter(action);
+        } else if let Some(index) = action
+            .strip_prefix(ACTION_ITEM_PREFIX)
+            .and_then(|id| id.parse().ok())
+        {
+            self.request_barter_stock(index, click.shift)?;
+        }
+        Ok(())
+    }
+
+    fn page_barter(&mut self, action: &str) {
+        let client = &mut self.survival_npcs.client;
+        let Some(state) = &client.barter else {
+            return;
+        };
+        let last = barter::page_count(state) - 1;
+        client.barter_page = if action == ACTION_PAGE_PREV {
+            client.barter_page.saturating_sub(1)
+        } else {
+            (client.barter_page + 1).min(last)
+        };
+    }
+
+    fn request_barter_stock(&mut self, index: usize, shift: bool) -> Result<(), SessionError> {
+        let client = &self.survival_npcs.client;
+        let Some(state) = &client.barter else {
+            return Ok(());
+        };
+        if let Some(stock) = barter::stock_at(state, client.barter_page, index) {
+            self.account
+                .send_survival_barter(state.npc, barter::stock_request(stock, shift))?;
+        }
+        Ok(())
     }
 
     pub(super) fn apply_merchant_effect(
@@ -601,6 +680,9 @@ impl GameClient {
     }
 
     pub(super) fn close_merchant_window(&mut self) -> Result<bool, SessionError> {
+        if self.close_barter()? {
+            return Ok(true);
+        }
         if !self.merchant.session.is_open() {
             return Ok(false);
         }
@@ -611,7 +693,8 @@ impl GameClient {
 
     fn sync_merchant_ui(&mut self) -> Result<(), String> {
         self.load_merchant_position()?;
-        if self.merchant.session.is_open() {
+        let open = self.merchant_is_open();
+        if open {
             self.read_bag_search(self.merchant.ui.clone());
         }
         let states = self.merchant_states();
@@ -622,7 +705,7 @@ impl GameClient {
             ui.bind_mut().set_merchant_states(states)?;
             return self.place_merchant();
         }
-        if !self.merchant.session.is_open() {
+        if !open {
             return Ok(());
         }
         let mut ui = RegistryUi::new_alloc();
@@ -720,8 +803,14 @@ impl GameClient {
             })
             .unwrap_or_default();
         let mut bags = session.bag_state();
+        let frame = self.merchant_frame_state();
+        if frame.barter {
+            bags.barter_only = true;
+            bags.load = self.account.survival_items.backpack_load();
+        }
         let source = self.bags.cursor.item.source();
         for bag in &mut bags.bags {
+            bag.visible = frame.visible && bag.bag_index == 0;
             for (index, slot) in bag.slots.iter_mut().enumerate() {
                 slot.locked = source
                     == Some(shared::protocol::ItemLocation::Bag {
@@ -730,8 +819,8 @@ impl GameClient {
                     });
             }
         }
-        let mut frame = session.frame_state();
-        if session.merchant.tab == MerchantTab::Merchant {
+        let mut frame = frame;
+        if !frame.barter && session.merchant.tab == MerchantTab::Merchant {
             for (cell, item) in frame.cells.iter_mut().zip(session.merchant.page_items()) {
                 cell.name = self.mount_journal.view.item_label(
                     shared::item_data::ItemDefinitionSource::Retail,

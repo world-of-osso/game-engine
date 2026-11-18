@@ -1,17 +1,20 @@
 //! Survival barter (game-server `docs/specs/survival-mode.md` sections 15, 19): the
-//! server's `SurvivalBarterState` fills the Retail TradeFrame (the survivor's offer left,
-//! what it asks the trader for right, the trader's accept highlight while the two values
-//! balance) and the trader's stock opens in the LootFrame beside it. The TradeFrame's own
-//! requests become barter actions ([`barter_action`]); a stock row asks for its item
-//! ([`stock_request`]).
+//! server's `SurvivalBarterState` fills the Retail MerchantFrame (stock, paging and
+//! alternate-cost anchor, MerchantFrame.xml:72-81,127-185). The adjacent TradeFrame
+//! confirms the two-sided exchange. No vendor request or copper price is involved.
 
+use game_engine_ui_model::bag_data::{InventorySlot, stack_slot};
 use game_engine_ui_model::item_catalog::item_catalog_entry;
+use game_engine_ui_model::merchant_data::{MERCHANT_ITEMS_PER_PAGE, quality_color};
+use game_engine_ui_model::merchant_frame_component::{
+    ACTION_ITEM_PREFIX, MerchantCell, MerchantFrameState,
+};
 use game_engine_ui_model::trade::TradeRequest;
 use game_engine_ui_model::trade_frame_component::BarterValues;
 use shared::item_data::ItemDefinitionSource;
 use shared::protocol::{
-    LootContent, LootResponse, LootSlot, SurvivalBarterAction, SurvivalBarterItem,
-    SurvivalBarterState, TradeItemSnapshot, TradePartySnapshot, TradePhase, TradeSnapshot,
+    ItemStack, SurvivalBarterAction, SurvivalBarterItem, SurvivalBarterState, SurvivalStockItem,
+    TradeItemSnapshot, TradePartySnapshot, TradePhase, TradeSnapshot,
 };
 
 /// `ERR_TRADE_COMPLETE`.
@@ -83,53 +86,84 @@ pub fn barter_action(request: &TradeRequest) -> Option<SurvivalBarterAction> {
     }
 }
 
-/// The trader's stock as LootFrame rows, one per item, in stock order.
-pub fn stock_loot(state: &SurvivalBarterState) -> LootResponse {
-    let slots = state
-        .stock
-        .iter()
-        .enumerate()
-        .map(|(slot, stocked)| {
-            let (name, quality) = item_name_and_quality(stocked.item_id);
-            LootSlot {
-                slot: slot as u8,
-                content: LootContent::Item {
-                    item_id: stocked.item_id,
-                    name,
-                    quality,
-                    count: u32::from(stocked.count),
-                },
-            }
-        })
-        .collect();
-    LootResponse {
-        corpse: state.npc,
-        auto: false,
-        slots,
+pub fn page_count(state: &SurvivalBarterState) -> usize {
+    state.stock.len().div_ceil(MERCHANT_ITEMS_PER_PAGE).max(1)
+}
+
+fn page_stock(state: &SurvivalBarterState, page: usize) -> &[SurvivalStockItem] {
+    let start = (page * MERCHANT_ITEMS_PER_PAGE).min(state.stock.len());
+    let end = (start + MERCHANT_ITEMS_PER_PAGE).min(state.stock.len());
+    &state.stock[start..end]
+}
+
+pub fn stock_at(
+    state: &SurvivalBarterState,
+    page: usize,
+    cell: usize,
+) -> Option<&SurvivalStockItem> {
+    page_stock(state, page).get(cell)
+}
+
+/// Retail `SetMerchantItem`: a catalog item, not a carried instance or a coin price.
+pub fn tooltip_item(stock: &SurvivalStockItem) -> InventorySlot {
+    stack_slot(&ItemStack {
+        item_id: stock.item_id,
+        item_guid: 0,
+        definition_source: ItemDefinitionSource::Retail,
+        count: 1,
+        durability: None,
+        soulbound: false,
+        crafting_origin: None,
+    })
+}
+
+pub fn stock_frame(state: &SurvivalBarterState, page: usize) -> MerchantFrameState {
+    let pages = page_count(state);
+    MerchantFrameState {
+        visible: true,
+        title: state.trader_name.clone(),
+        barter: true,
+        cells: page_stock(state, page)
+            .iter()
+            .enumerate()
+            .map(stock_cell)
+            .collect(),
+        page_text: (pages > 1).then(|| format!("Page {} of {pages}", page + 1)),
+        prev_enabled: page > 0,
+        next_enabled: page + 1 < pages,
+        ..MerchantFrameState::default()
     }
 }
 
-/// Ask for stock row `slot`: one item, or with `stack` as many as the stock has up to
-/// one stack of it.
-pub fn stock_request(
-    state: &SurvivalBarterState,
-    slot: u8,
-    stack: bool,
-) -> Option<SurvivalBarterAction> {
-    let stocked = state.stock.get(usize::from(slot))?;
+fn stock_cell((index, stock): (usize, &SurvivalStockItem)) -> MerchantCell {
+    let item = tooltip_item(stock);
+    let (_, quality) = item_name_and_quality(stock.item_id);
+    MerchantCell {
+        name: item.name,
+        icon_fdid: item.icon_fdid,
+        name_color: quality_color(quality),
+        stock: Some(u32::from(stock.count)),
+        barter_value: Some(stock.value),
+        action: format!("{ACTION_ITEM_PREFIX}{index}"),
+        ..MerchantCell::default()
+    }
+}
+
+/// Ask for one item, or with Shift up to one stack as in the WP12 barter.
+pub fn stock_request(stock: &SurvivalStockItem, stack: bool) -> SurvivalBarterAction {
     let count = if stack {
         let stack_size =
-            item_catalog_entry(stocked.item_id).map_or(1, |entry| entry.stackable.max(1));
-        stocked
+            item_catalog_entry(stock.item_id).map_or(1, |entry| entry.stackable.max(1));
+        stock
             .count
             .min(u16::try_from(stack_size).unwrap_or(u16::MAX))
     } else {
         1
     };
-    Some(SurvivalBarterAction::Request {
-        item_id: stocked.item_id,
+    SurvivalBarterAction::Request {
+        item_id: stock.item_id,
         count,
-    })
+    }
 }
 
 #[cfg(test)]
@@ -225,23 +259,47 @@ mod tests {
             Some(SurvivalBarterAction::Close)
         );
         assert_eq!(barter_action(&TradeRequest::SetMoney(5)), None, "no money");
-        let stock = stock_loot(&state());
-        assert_eq!(stock.corpse, 31);
-        assert!(matches!(
-            stock.slots[0].content,
-            LootContent::Item {
-                item_id: 2516,
-                count: 78,
-                ..
-            }
-        ));
+    }
+
+    #[test]
+    fn the_second_merchant_page_selects_its_real_stock_row_and_shows_its_value() {
+        crate::test_data();
+        let mut state = state();
+        state.stock.resize(10, state.stock[0]);
+        state.stock.push(SurvivalStockItem {
+            item_id: 1251,
+            count: 4,
+            value: 6,
+        });
+        let first = stock_frame(&state, 0);
+        assert_eq!(first.cells.len(), 10);
+        assert!(first.next_enabled);
+        let second = stock_frame(&state, 1);
+        assert_eq!(second.title, "Quartermaster Lewis");
+        assert_eq!(second.page_text.as_deref(), Some("Page 2 of 2"));
+        assert!(second.prev_enabled && !second.next_enabled);
+        assert_eq!(second.cells.len(), 1);
+        let cell = &second.cells[0];
+        assert_eq!(cell.name, "Linen Bandage");
         assert_eq!(
-            stock_request(&state(), 0, false),
-            Some(SurvivalBarterAction::Request {
-                item_id: 2516,
-                count: 1
-            })
+            (cell.stock, cell.barter_value, cell.price),
+            (Some(4), Some(6), 0)
         );
-        assert_eq!(stock_request(&state(), 1, false), None);
+        let item = stock_at(&state, 1, 0).unwrap();
+        assert_eq!(
+            stock_request(item, false),
+            SurvivalBarterAction::Request {
+                item_id: 1251,
+                count: 1
+            }
+        );
+        assert_eq!(
+            stock_request(item, true),
+            SurvivalBarterAction::Request {
+                item_id: 1251,
+                count: 4
+            }
+        );
+        assert!(stock_at(&state, 1, 1).is_none());
     }
 }

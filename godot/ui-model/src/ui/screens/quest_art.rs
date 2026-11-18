@@ -59,8 +59,6 @@ pub const POI_NUMBER: AtlasArt = art(5_320_914, (256.0, 128.0), (67.0, 99.0, 35.
 pub const POI_WORLD_QUEST: AtlasArt = art(1_339_312, (512.0, 512.0), (334.0, 366.0, 400.0, 432.0));
 /// `UI-QuestPoi-InnerGlow` (23600), atlas2549; POIButton.xml uses additive blending.
 pub const POI_INNER_GLOW: AtlasArt = art(5_320_914, (256.0, 128.0), (1.0, 33.0, 67.0, 99.0));
-/// `Quest-In-Progress-Icon-yellow` (25059), atlas 2670 (2x), shown 32×32.
-pub const POI_IN_PROGRESS: AtlasArt = art(5_423_566, (256.0, 128.0), (67.0, 131.0, 1.0, 65.0));
 /// `UI-QuestIcon-TurnIn-Normal` (10221), atlas 1575, 32×32.
 pub const POI_TURN_IN: AtlasArt = art(3_509_168, (128.0, 64.0), (69.0, 101.0, 1.0, 33.0));
 
@@ -481,6 +479,8 @@ fn window_background(prefix: &str, width: f32, height: f32) -> Element {
 const METAL_BORDER_FRAME_LEVEL_OFFSET: f32 = 500.0;
 /// NineSliceLayouts.lua:20 draws the portrait corner in OVERLAY, one level above its border.
 const PORTRAIT_RING_FRAME_LEVEL_OFFSET: f32 = 501.0;
+/// `TitleContainer`, at frameLevel 510 (`SharedUIPanelTemplates.xml:576`).
+pub(crate) const PANEL_TITLE_FRAME_LEVEL_OFFSET: f32 = 510.0;
 
 /// The `layout` metal border on a frame [`MetalTopLeft::outset`] larger than the window.
 pub(crate) fn metal_border(prefix: &str, width: f32, height: f32, layout: MetalTopLeft) -> Element {
@@ -528,13 +528,13 @@ const FLAT_TITLE_LEFT: f32 = 30.0;
 
 /// `TitleContainer` (left, -1)..(-24, -1), `GameFontNormal` centred 5 below its top.
 /// Retail SharedUIPanelTemplates.xml:576 puts the title at frameLevel 510, above
-/// the portrait ring (401); narrow containers otherwise lose their leading glyphs.
+/// the portrait ring; narrow containers otherwise lose their leading glyphs.
 /// Template levels are relative to the panel, so a raised panel keeps its title.
 fn window_title(prefix: &str, width: f32, title: &str, left: f32) -> Element {
     rsx! {
         fontstring {
             name: {DynName(format!("{prefix}TitleText"))},
-            frame_level_offset: 510.0,
+            frame_level_offset: PANEL_TITLE_FRAME_LEVEL_OFFSET,
             width: {width - left - 24.0},
             height: 14.0,
             text: title,

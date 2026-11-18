@@ -490,6 +490,7 @@ fn build_frame_state(merchant: &MerchantState, money: u64, repair_cost: u64) -> 
             merchant.vendor_name.clone()
         },
         buyback_tab,
+        barter: false,
         cells: tab_cells(merchant, money),
         // MERCHANT_PAGE_NUMBER "Page %s of %s".
         page_text: paged
@@ -539,6 +540,7 @@ fn merchant_cells(merchant: &MerchantState, money: u64) -> Vec<MerchantCell> {
             count: item.stack_count,
             stock: item.num_available,
             price: u64::from(item.price),
+            barter_value: None,
             extra_costs: item.extra_costs.clone(),
             // `canAfford == false` greys the price (MF.lua:316).
             price_gray: money < u64::from(item.price),
@@ -561,6 +563,7 @@ fn buyback_cell(item: &BuybackItem, money: u64, index: usize) -> MerchantCell {
         count: item.count,
         stock: None,
         price: u64::from(item.price),
+        barter_value: None,
         extra_costs: Vec::new(),
         price_gray: money < u64::from(item.price),
         tint: CellTint::Normal,
