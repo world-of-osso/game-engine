@@ -8,6 +8,7 @@ use game_engine_ui_model::loot_data::{LootState, auto_loot, loot_plain_text};
 use game_engine_ui_model::loot_frame_data::{
     LootFrameAction, anchor_under_cursor, build_state, request_for_action,
 };
+use game_engine_ui_survival::npc_client::SurvivalLootWindow;
 use godot::classes::{MeshInstance3D, SphereMesh, StandardMaterial3D, base_material_3d};
 use godot::prelude::*;
 use shared::components::Npc;
@@ -80,6 +81,23 @@ impl Loot {
 }
 
 impl GameClient {
+    /// A visible cargo LootFrame gets the same pointer priority as its drawing order.
+    pub(super) fn vehicle_cargo_owns_point(&mut self, at: Vector2) -> bool {
+        let Some(SurvivalLootWindow::Cargo(vehicle)) = self.loot.survival_window else {
+            return false;
+        };
+        if self.loot.state.corpse != Some(vehicle) {
+            return false;
+        }
+        let Some(ui) = self.loot.ui.clone() else {
+            return false;
+        };
+        self.ui_owns_point(&ui, at).unwrap_or_else(|error| {
+            crate::frame_error::report_once(&format!("Vehicle cargo pointer ownership: {error}"));
+            false
+        })
+    }
+
     pub(super) fn receive_loot_message(&mut self, message: LootMessage) -> Result<(), String> {
         match message {
             LootMessage::Lootable(update) => {

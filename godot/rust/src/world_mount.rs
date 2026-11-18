@@ -52,9 +52,11 @@ pub(super) fn sync_passenger(
         visual.set_transform(Transform3D::IDENTITY);
     }
     if let Some(state) = wanted {
+        let definition = read_vehicle_seat(data_root, state.seat_id)?;
+        unit.release_grounded_feet();
         unit.passenger = Some(UnitPassenger {
             state: *state,
-            definition: read_vehicle_seat(data_root, state.seat_id)?,
+            definition,
         });
     }
     Ok(())
@@ -212,6 +214,9 @@ pub(super) fn sync_mount(unit: &mut UnitNode, mounted: Option<&Mounted>, models:
         if let Some(node) = previous.node {
             node.free();
         }
+    }
+    if wanted.is_some() {
+        unit.release_grounded_feet();
     }
     unit.mount = wanted.map(|display_id| UnitMount {
         mount_id: mounted.map_or(0, |state| state.mount_id),
