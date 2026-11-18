@@ -348,6 +348,10 @@ impl Session {
                 .unwrap_or(SessionScreen::CharacterSelect);
             self.clear_reconnect();
         }
+        // The glue dialog is for a roster startup, not the destination of an explicit shortcut.
+        if self.screen != SessionScreen::CharacterSelect {
+            self.finish_saved_token_startup();
+        }
         effects.push(SessionEffect::Transition(self.screen));
         effects
     }

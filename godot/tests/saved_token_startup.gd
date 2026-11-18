@@ -98,6 +98,9 @@ func record_frame() -> void:
 			return
 		retrieving_seen = true
 	if card != null and not roster_seen:
+		if status != null:
+			fail("roster revealed beneath the startup dialog")
+			return
 		verify_roster()
 
 func verify_login() -> void:

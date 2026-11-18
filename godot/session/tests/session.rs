@@ -197,6 +197,28 @@ fn saved_token_transport_failure_reports_error_on_character_select_without_a_log
 }
 
 #[test]
+fn saved_token_preview_shortcut_stays_off_login_and_opens_the_requested_screen() {
+    let mut session = Session::default();
+    session.token = Some("saved-account-token".into());
+    assert!(session.begin_saved_token_startup());
+    assert_eq!(session.screen, SessionScreen::CharacterSelect);
+
+    let effects = session.receive_login(
+        success(Vec::new()),
+        SessionOptions {
+            startup_screen: Some(SessionScreen::CharacterCreate),
+            ..SessionOptions::default()
+        },
+    );
+    assert_eq!(session.screen, SessionScreen::CharacterCreate);
+    assert_eq!(session.saved_token_startup(), None);
+    assert!(matches!(
+        effects.last(),
+        Some(SessionEffect::Transition(SessionScreen::CharacterCreate))
+    ));
+}
+
+#[test]
 fn empty_launcher_handoff_does_not_reuse_another_account_cache() {
     let mut session = Session::default();
     session.token = Some("other-account-cache".into());

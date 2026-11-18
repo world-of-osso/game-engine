@@ -631,9 +631,7 @@ impl Account {
         username: &str,
         password: &str,
     ) -> Result<(), SessionError> {
-        if self.startup_options.startup_screen.is_none() && !self.startup_options.auto_enter_world {
-            self.session.begin_saved_token_startup();
-        }
+        self.session.begin_saved_token_startup();
         if let Err(error) = self.start_transport(username, password, false) {
             if self.session.saved_token_startup().is_none() {
                 return Err(SessionError(error));
