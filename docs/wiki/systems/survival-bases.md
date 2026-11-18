@@ -31,6 +31,12 @@ Folk walls and doorway previews use shared-protocol’s Tiny Square grid (`RoomW
 
 The Human Simple gabled cap (`7420602`) uses the build option's WMO model part depth and the structure's scale for both the preview and the placed object. The depth factor scales the native model Y axis (Godot −Z) before the game-object rotation. The same factor scales pick bounds and authored placement triangles. The cap and the ceiling below it do not support movement while capped.
 
+### Room-kit client asset selection
+
+The game server's `crates/server-survival/data/structures.tsv` owns the WMO roots and theme textures. `player_bundle.source_map` already ships the flat `data/models` and `data/textures` paths used by these WMOs. The client opens the first `MOHD.n_groups` GFIDs and draws the active batches' materials; additional GFID LODs and unused `MOMT` rows are not runtime requests. The ladder (`GameObjectDisplayInfo` 89479) uses the normal Retail M2 receipt and its build-scoped assets instead of the flat cache.
+
+VERIFIED (local mapped release slice): the six roots, 11 base groups, 36 textures (including the three themes), seven scoped ladder files and four metadata paths were selected and checked byte for byte from the v3 packs. E uses root `7420602` and base group `7420693`. The all-LOD scan separately found 18 absent alternate groups, including E's `7420696`, `7420698` and `7420705`, and 18 absent textures from unused material rows. This does not certify all authored LODs or the full client bundle. No publication was used. See [player bundle staging](../../specs/player-bundle.md).
+
 ### Canopy support live proof — 2026-11-16
 
 VERIFIED, LIVE: `data/diagnostics/survival-wp10b-canopy-2026-11-16/shots/canopy-final-10yd.webp` and `crops/canopy-final-10yd-3x.png` show the wall, horizontal awning and survivor under it with the warmth tooltip. The orbit is 10 yd, yaw 45°, pitch −10°, at noon in rain. VERIFIED, BYTES: the survivor's native model point `(3.0, 1.2)` has a canopy triangle at z 3.85014; after the actual placement and scale, the roof is at world z 35.5863 above feet near z 33.3 (`position-proof.json`). The tooltip says `Shelter: +4.0 °C`; the client log has no shader compilation errors. The earlier high-slab retake is not visual acceptance evidence.
