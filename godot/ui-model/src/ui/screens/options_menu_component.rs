@@ -155,6 +155,7 @@ pub struct GraphicsOptionsView {
     pub bloom_enabled: bool,
     pub bloom_intensity: f32,
     pub ssao_enabled: bool,
+    pub water_scene_reflections: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

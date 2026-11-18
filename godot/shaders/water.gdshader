@@ -16,6 +16,9 @@ uniform float shore_scale = 1.0;
 
 // Shared material clock in milliseconds (the reference scene time).
 global uniform float liquid_animation_time_ms;
+global uniform bool water_scene_reflections;
+uniform bool reflects_scene = false;
+#include "res://shaders/water_scene_reflection.gdshaderinc"
 // LiquidType.Float[0..17] (WaterData f0..f17).
 uniform vec4 floats_0 = vec4(0.0);
 uniform vec4 floats_4 = vec4(0.0);
@@ -226,6 +229,15 @@ void fragment() {
 	float n_dot_l = clamp(dot(to_sun, normal), 0.0, 1.0);
 	color += f9 * n_dot_l * sun_attenuation * light_direct() * lit_water + (interior ? 0.0 : f10) * specular;
 	color = apply_retail_fog(color, VERTEX, INV_VIEW_MATRIX);
-	ALBEDO = gamma_to_linear(max(color, vec3(0.0)));
+	vec3 output_color = gamma_to_linear(max(color, vec3(0.0)));
+	if (water_scene_reflections && reflects_scene && !interior && alpha > 0.0 && view_direction.z < 0.0) {
+		vec3 up = VIEW_MATRIX[1].xyz;
+		// Keep the reflection attached to the waterline; full-strength bump normals are
+		// authored for refraction and specular, not for a stable scene reflection ray.
+		vec3 normal_view = normalize(mat3(VIEW_MATRIX) * vec3(normal.x * 0.12, 1.0, -normal.y * 0.12));
+		output_color = mix_water_scene_reflection(output_color, VERTEX, normal_view, up,
+			PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+	}
+	ALBEDO = output_color;
 	ALPHA = alpha;
 }

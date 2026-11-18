@@ -242,6 +242,30 @@ fn ssao_selection_projects_commits_and_resets_without_changing_aa() {
 }
 
 #[test]
+fn water_scene_reflections_only_change_after_graphics_apply() {
+    let mut model = model();
+    let mut output = GraphicsOptionsFile::default();
+    assert!(apply_toggle("water_scene_reflections", &mut model));
+    assert!(
+        build_view_model(&model)
+            .options
+            .graphics
+            .water_scene_reflections
+    );
+    assert!(!model.committed_graphics.water_scene_reflections);
+
+    let snapshot = apply_snapshot(&mut model);
+    apply_graphics_file_snapshot(&mut output, &snapshot.graphics);
+    assert!(output.water_scene_reflections);
+    assert!(!output.ssao_enabled);
+
+    reset_category_defaults(&mut model);
+    let snapshot = apply_snapshot(&mut model);
+    apply_graphics_file_snapshot(&mut output, &snapshot.graphics);
+    assert!(!output.water_scene_reflections);
+}
+
+#[test]
 fn camera_and_nameplate_actions_preserve_existing_bounds_and_resets() {
     let mut m = model();
     m.category = OptionsCategory::Camera;

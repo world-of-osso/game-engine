@@ -26,6 +26,8 @@ const OCEAN_LVF: u8 = 2;
 /// Texture slots per LiquidType (`FrameCountTexture[6]`).
 pub const TEXTURE_SLOTS: usize = 6;
 pub const PBR_WATER_MATERIAL: u8 = 130;
+/// LiquidMaterial.Flags bit 0 is the transparent draw class, not a reflection flag.
+const TRANSPARENT_MATERIAL_FLAG: u8 = 1;
 
 /// RF3: the six `LiquidTypeXTexture` roles a Forever Material130 row binds, in the canonical
 /// order: foam high, mid, low, rim, depth, river. Two rows store rim and depth in the
@@ -172,6 +174,8 @@ pub struct LiquidMaterial {
     pub shader: LiquidShader,
     /// Vertex format of the material (`LiquidMaterial.LVF`).
     pub lvf: u8,
+    /// Whether the legacy Water shader should sample a reflection of the opaque scene.
+    pub scene_reflection: bool,
     /// Named source fields: 18 for legacy materials, all 38 for PBR water.
     pub floats: Vec<f32>,
     /// Cubic depth-to-colour polynomial `LiquidType.Coefficient[0..4]`.
@@ -330,6 +334,20 @@ struct LiquidTypeRow {
     ints: [i32; 4],
 }
 
+struct LiquidMaterialRow {
+    lvf: u8,
+    flags: u8,
+}
+
+impl LiquidMaterialRow {
+    fn legacy_water_reflects_scene(&self, material_id: u8) -> bool {
+        // Adaptation of Retail's screen-based tier for the Water/ProcWater family (1/3).
+        // Require the authored transparent draw class. Do not treat LiquidType.Flags or
+        // LiquidObject.Reflection as a screen-space-reflection mask.
+        matches!(material_id, 1 | 3) && self.flags & TRANSPARENT_MATERIAL_FLAG != 0
+    }
+}
+
 struct LiquidObjectRow {
     flow_direction: f32,
     flow_speed: f32,
@@ -345,7 +363,7 @@ struct TextureRow {
 pub struct LiquidCatalog {
     types: HashMap<u32, LiquidTypeRow>,
     objects: HashMap<u32, LiquidObjectRow>,
-    material_lvf: HashMap<u32, u8>,
+    materials: HashMap<u32, LiquidMaterialRow>,
     textures: HashMap<u32, Vec<TextureRow>>,
     /// RF3: the modal PBR `(rim, depth)` slot-3/slot-4 pair in this product, used to detect the
     /// two rows that swap those two paths.
@@ -429,6 +447,7 @@ impl MapLiquidCatalog {
         borrowed.liquid_type = source.liquid_type;
         borrowed.material_id = source.material_id;
         borrowed.lvf = source.lvf;
+        borrowed.scene_reflection = source.scene_reflection;
         borrowed.flow_direction = source.flow_direction;
         borrowed.flow_speed = source.flow_speed;
         Ok(borrowed)
@@ -517,12 +536,17 @@ impl LiquidCatalog {
                 liquid_type: row.number("LiquidTypeID")?,
             })
         })?;
-        let material_lvf = read_table(db2_dir, "LiquidMaterial", |row| row.number("LVF"))?;
+        let materials = read_table(db2_dir, "LiquidMaterial", |row| {
+            Ok(LiquidMaterialRow {
+                lvf: row.number("LVF")?,
+                flags: row.number("Flags")?,
+            })
+        })?;
         let textures = read_textures(db2_dir)?;
         let mut catalog = Self {
             types,
             objects,
-            material_lvf,
+            materials,
             textures,
             pbr_rim_depth_pair: None,
         };
@@ -587,10 +611,11 @@ impl LiquidCatalog {
             None => (u32::from(liquid_type), 0.0, 0.0),
         };
         let (type_id, row) = self.resolve_type_row(family, type_id)?;
-        let material_lvf = *self
-            .material_lvf
+        let material = self
+            .materials
             .get(&u32::from(row.material_id))
             .ok_or_else(|| format!("LiquidMaterial {} has no DB2 row", row.material_id))?;
+        let material_lvf = material.lvf;
         let lvf = if liquid_object < FIRST_LIQUID_OBJECT {
             liquid_object as u8
         } else if u32::from(liquid_type) == OCEAN_LIQUID_TYPE {
@@ -607,6 +632,7 @@ impl LiquidCatalog {
             material_id: row.material_id,
             shader: LiquidShader::for_material(row.material_id),
             lvf,
+            scene_reflection: material.legacy_water_reflects_scene(row.material_id),
             floats: row.floats.clone(),
             depth_coefficients: row.coefficients,
             depth_curve: liquid_depth_curve(

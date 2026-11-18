@@ -1,3 +1,7 @@
+## Opaque-scene water reflections — 2026-11-18
+
+[Retail evidence and engine adaptation](investigations/ocean-reflection.md): Liquid Detail distinguishes sky, screen-based and full reflections. The engine reuses opaque color and depth for eligible exterior Water; the saved switch defaults off. VERIFIED (Windows release, fixed scene): median viewport GPU time increased 0.16 ms at Stormwind harbour and 0.05 ms at Westfall coast; both measurements use 1920×1080.
+
 ## Westfall sailing visuals — 2026-11-18
 
 VERIFIED (Retail assets and private Forever): the authored waterline is z=0, the default WMO set carries the sails and the lit cabin fittings, and the helm uses sourced naval icons with no standalone XP or health frame. The sailing pair shows a measurable reef offset at one camera orbit. See [the Westfall visual audit](systems/survival-bases.md#authored-sails-and-cabin-lighting--november-18-2026) for source and capture receipts.

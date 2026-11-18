@@ -15,6 +15,28 @@ fn catalog() -> LiquidCatalog {
     LiquidCatalog::read(&data_root().join("db2/active")).expect("liquid DB2 CSVs")
 }
 
+#[test]
+fn scene_reflection_selects_authored_water_materials_not_the_ocean_name_or_type_flags() {
+    let catalog = catalog();
+    for (liquid_type, reflects_scene) in [
+        (2, true),    // Ocean, material 1
+        (14, true),   // WMO Ocean, material 1
+        (947, true),  // Kul Tiras Ocean, material 1
+        (5, true),    // Slow Water, material 1; lacks Ocean's type flag 0x400
+        (100, true),  // Basic Procedural Water, material 3
+        (3, false),   // Magma
+        (8, false),   // Slow Slime
+        (350, false), // Mercury keeps its own reflection shader
+        (406, false), // Grid: debug material falls back to Water, but must not reflect
+    ] {
+        let material = catalog.liquid_material(liquid_type, 42).unwrap();
+        assert_eq!(
+            material.scene_reflection, reflects_scene,
+            "LiquidType {liquid_type}"
+        );
+    }
+}
+
 /// One chunk-0 SLiquidInstance of 1x1 cells with `liquid_object_or_lvf` and vertex bytes.
 fn mh2o_payload(liquid_object: u16, vertex_data: &[u8]) -> Vec<u8> {
     let header_size = 256 * 12;

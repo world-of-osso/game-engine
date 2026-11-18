@@ -512,6 +512,11 @@ fn graphics_items(graphics: &GraphicsOptionsView) -> Element {
             "SSAO (Requires Restart)",
             graphics.ssao_enabled,
         ),
+        toggle_row(
+            "water_scene_reflections",
+            "Water Scene Reflections",
+            graphics.water_scene_reflections,
+        ),
         frame_pacing_items(graphics),
         render_scale_items(graphics),
         bloom_items(graphics),

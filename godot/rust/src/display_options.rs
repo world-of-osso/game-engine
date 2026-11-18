@@ -1,5 +1,7 @@
 //! Native display settings shared by startup and live Options edits.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use game_engine_core::client_options_data::{
     AntiAliasMode, GraphicsOptionsFile, MAX_FRAME_RATE_LIMIT, MIN_FRAME_RATE_LIMIT,
     anisotropic_filtering_level,
@@ -43,6 +45,7 @@ pub(crate) fn apply_graphics_display_options(
     update_anisotropic_filtering(viewport, graphics);
     update_directional_shadow_size(graphics);
     update_world_effects(viewport);
+    update_water_scene_reflections(graphics.water_scene_reflections);
 
     let vsync_mode = if graphics.vsync_enabled {
         VSyncMode::MAILBOX
@@ -61,6 +64,19 @@ pub(crate) fn apply_graphics_display_options(
         0
     };
     Engine::singleton().set_max_fps(max_fps);
+}
+
+fn update_water_scene_reflections(enabled: bool) {
+    // The project shader global starts Off. Keep the render-side setting change-driven,
+    // without a synchronous RenderingServer read or a walk of the streamed materials.
+    static ENABLED: AtomicBool = AtomicBool::new(false);
+    if ENABLED.swap(enabled, Ordering::Relaxed) != enabled {
+        crate::rebuild_guard::set_global_shader_parameter(
+            &mut RenderingServer::singleton(),
+            "water_scene_reflections",
+            &enabled.to_variant(),
+        );
+    }
 }
 
 const RCAS_LAYER_NAME: &str = "NativeRcasLayer";

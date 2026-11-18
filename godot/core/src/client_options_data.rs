@@ -205,6 +205,9 @@ pub struct GraphicsOptionsFile {
     pub particle_effects_enabled: bool,
     #[serde(default, rename = "ssaoEnabled")]
     pub ssao_enabled: bool,
+    /// Opt in to screen-space reflections on exterior legacy water.
+    #[serde(default, rename = "waterSceneReflections")]
+    pub water_scene_reflections: bool,
     #[serde(default, rename = "antiAlias")]
     pub anti_alias: AntiAliasMode,
     #[serde(default = "default_particle_density", rename = "particleDensity")]
@@ -261,6 +264,7 @@ impl Default for GraphicsOptionsFile {
         Self {
             particle_effects_enabled: default_particle_effects_enabled(),
             ssao_enabled: false,
+            water_scene_reflections: false,
             anti_alias: AntiAliasMode::default(),
             particle_density: default_particle_density(),
             render_scale: default_render_scale(),
