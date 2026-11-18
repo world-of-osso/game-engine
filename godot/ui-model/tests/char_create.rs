@@ -193,6 +193,7 @@ fn race_columns_end_above_the_navigation_buttons_at_720p() {
 }
 
 fn survival_model(background: Option<SurvivalBackground>) -> CharacterCreateModel {
+    ui_toolkit::atlas::set_thread_skin(ui_toolkit::atlas::ActiveSkin::Forever);
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
@@ -216,9 +217,7 @@ fn label_text(model: &CharacterCreateModel, name: &str) -> String {
 #[test]
 fn survival_creation_replaces_the_class_grid_with_retail_icon_buttons() {
     use SurvivalBackground::{Builder, Farmer, Hunter, Mechanic, Medic, Militia};
-    use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 
-    set_thread_skin(ActiveSkin::Forever);
     let model = survival_model(None);
     assert!(model.registry.get_by_name("ClassGrid").is_none());
     assert_eq!(
