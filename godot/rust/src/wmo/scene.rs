@@ -363,11 +363,8 @@ impl WmoBuild {
 /// Every texture FDID the WMO's batch materials sample (`build_batch_material`).
 pub(crate) fn texture_fdids(asset: &NativeWmoAsset) -> BTreeSet<u32> {
     let mut fdids = BTreeSet::new();
-    let groups = asset
-        .groups
-        .iter()
-        .filter(|group| !group.group.header.group_flags.antiportal);
-    for batch in groups.flat_map(|group| &group.batches) {
+    for (group_index, batch_index) in renderable_batches(asset) {
+        let batch = &asset.groups[group_index].batches[batch_index];
         let Some(material) = asset.root.materials.get(batch.material_index as usize) else {
             continue;
         };
@@ -385,7 +382,6 @@ pub(crate) fn texture_fdids(asset: &NativeWmoAsset) -> BTreeSet<u32> {
     fdids
 }
 
-/// (group, batch) indices of the batches with triangles, outside antiportal groups.
 /// Whether the portal graph culls `group`; groups outside it are never drawn by the cull.
 fn portal_culled(asset: &NativeWmoAsset, group: &super::assets::NativeWmoGroup) -> bool {
     asset
@@ -395,6 +391,8 @@ fn portal_culled(asset: &NativeWmoAsset, group: &super::assets::NativeWmoGroup) 
         .is_some_and(|info| info.flags & super::portals::ROOT_ANTIPORTAL == 0)
 }
 
+/// (group, batch) indices of the batches with triangles, outside antiportal groups and
+/// unreachable interior placeholders.
 fn renderable_batches(asset: &NativeWmoAsset) -> Vec<(usize, usize)> {
     asset
         .groups
@@ -402,14 +400,30 @@ fn renderable_batches(asset: &NativeWmoAsset) -> Vec<(usize, usize)> {
         .enumerate()
         .filter(|(_, group)| !group.group.header.group_flags.antiportal)
         .flat_map(|(group_index, group)| {
+            let flags = group.group.header.flags;
             group
                 .batches
                 .iter()
                 .enumerate()
                 .filter(|(_, batch)| !batch.indices.is_empty())
+                .filter(move |(_, batch)| !is_unreachable_interior_placeholder(flags, batch))
                 .map(move |(batch_index, _)| (group_index, batch_index))
         })
         .collect()
+}
+
+/// MOGP INTERIOR (0x2000) and UNREACHABLE (0x80).
+const UNREACHABLE_INTERIOR: u32 = 0x2080;
+
+/// An INTERIOR|UNREACHABLE group without MOBA batches draws nothing: its faces are a
+/// collision copy of the drawn group with a `dungeons/textures/testing` placeholder
+/// material, which would z-fight it. In the 8,787 local WMO roots (2026-11-17) the only
+/// such groups with drawable faces are the seven housing room-kit pieces (all
+/// `color_09.blp`); the 128 INTERIOR|UNREACHABLE groups with MOBA batches are real
+/// geometry and still draw.
+fn is_unreachable_interior_placeholder(group_flags: u32, batch: &wmo::WmoMeshBatch) -> bool {
+    group_flags & UNREACHABLE_INTERIOR == UNREACHABLE_INTERIOR
+        && matches!(batch.batch_type, wmo::WmoBatchType::WholeGroup)
 }
 
 /// Renderable batches plus one error per batch that cannot be drawn.
@@ -619,6 +633,42 @@ fn bind_retail_streams(arrays: &mut VarArray, streams: &RetailWmoStreams) -> mes
         );
     }
     mesh::ArrayFormat::try_from_ord(format).expect("Godot custom format")
+}
+
+/// Assembled Folk kit pieces have no MAVG/MAVD room volume. Supply a warm room colour
+/// in the same gamma-space ambient units as `wmo_interior_ambient` (chosen here), and
+/// let `wmo.gdshader` use that interior branch only on the faces toward the closed cell.
+pub(crate) fn bind_kit_room_ambient(
+    model: &Gd<Node3D>,
+    faces: game_engine_ui_model::survival_bases::RoomInteriorFaces,
+) {
+    const FOLK_AMBIENT: Vector3 = Vector3::new(0.90, 0.82, 0.71);
+    let weights = [
+        faces.positive_x,
+        faces.negative_x,
+        faces.top,
+        faces.underside,
+    ]
+    .map(|face| f32::from(u8::from(face)));
+    let mask = Vector4::from_array(weights).to_variant();
+    let ambient = FOLK_AMBIENT.to_variant();
+    let meshes = model
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done();
+    for mesh in meshes.iter_shared() {
+        let mesh = mesh.cast::<MeshInstance3D>();
+        let Some(material) = mesh.get_surface_override_material(0) else {
+            continue;
+        };
+        let Ok(mut shader) = material.try_cast::<ShaderMaterial>() else {
+            continue;
+        };
+        shader.set_shader_parameter("kit_room_faces", &mask);
+        shader.set_shader_parameter("kit_room_ambient", &ambient);
+        crate::rebuild_guard::count(crate::rebuild_guard::Rebuild::MaterialRebind, 1);
+    }
 }
 
 fn build_batch_material(
@@ -961,6 +1011,248 @@ mod tests {
                 assert!(image.width > 0 && image.height > 0, "FDID {fdid}");
             }
         }
+    }
+
+    /// The Folk room-kit plain wall (12ph_generic_wall_0_0_multitheme14.wmo): group 1
+    /// (6429955) is an INTERIOR|UNREACHABLE copy of the wall with the `color_09.blp`
+    /// placeholder and no MOBA batches; it must not draw over group 0 (6429946). The
+    /// RoomComponentTexture Folk wall (5658169) fills the empty MapObjDFShader slot.
+    #[test]
+    fn housing_kit_wall_skips_its_placeholder_group_and_draws_the_theme_texture() {
+        let (mut asset, resolver, data_root) = read_asset(6_426_485);
+        assert_eq!(asset.groups.len(), 2);
+        assert_eq!(
+            asset.groups[1].group.header.flags & UNREACHABLE_INTERIOR,
+            UNREACHABLE_INTERIOR
+        );
+        assert!(
+            asset.groups[1]
+                .batches
+                .iter()
+                .any(|b| !b.indices.is_empty())
+        );
+        let drawn = renderable_batches(&asset);
+        assert!(!drawn.is_empty());
+        assert!(drawn.iter().all(|&(group, _)| group == 0), "{drawn:?}");
+
+        assert!(texture_fdids(&asset).iter().all(|&fdid| fdid != 5_658_169));
+        asset.fill_theme_slot(5_658_169);
+        assert!(texture_fdids(&asset).contains(&5_658_169));
+        let batches = prepared(&asset);
+        assert!(
+            batches
+                .iter()
+                .any(|batch| batch.material.texture_fdid == 5_658_169)
+        );
+        assert_batch_textures_decode(&batches, &resolver, &data_root);
+    }
+
+    #[test]
+    fn folk_doorway_posts_meet_the_drawn_wall_on_both_sides_of_a_divider() {
+        use shared::protocol::{
+            SurvivalFenceSegment, SurvivalPose, SurvivalStructureKind as Kind,
+            SurvivalStructureShape, survival_fence_snap,
+        };
+        use std::f32::consts::{FRAC_PI_2, PI};
+
+        let (wood, _, _) = read_asset(6_426_485);
+        let (door, _, _) = read_asset(6_426_484);
+        let shapes = [(Kind::WoodWall, -0.133, 0.953), (Kind::Door, -0.13, 0.956)].map(
+            |(kind, x_min, x_max)| SurvivalStructureShape {
+                kind,
+                scale: 1.0,
+                min: [x_min, -5.618, 0.0],
+                max: [x_max, 5.618, 7.103],
+                snap: None,
+                covers: Vec::new(),
+                deck: None,
+                ladder: None,
+            },
+        );
+        let wall = SurvivalPose {
+            x: 11.0,
+            y: 0.0,
+            z: 0.0,
+            facing: PI,
+        };
+        let existing = [SurvivalFenceSegment {
+            kind: Kind::WoodWall,
+            pose: wall,
+            scale_factor: 1.0,
+        }];
+        for x in [5.7, 16.3] {
+            let request = SurvivalPose {
+                x,
+                y: -5.8,
+                z: 0.0,
+                facing: FRAC_PI_2,
+            };
+            let snap = survival_fence_snap(Kind::Door, request, &shapes, &existing, 2.0).unwrap();
+            assert_eq!(snap.joined_indices, [0]);
+            for height in [0.15, 1.1, 2.0, 3.0, 4.0, 5.0, 6.0, 6.5, 7.0] {
+                let side = drawn_wall_slice(&wood, wall, height);
+                let entry = drawn_wall_slice(&door, snap.pose, height);
+                assert!(
+                    side.iter()
+                        .any(|a| entry.iter().any(|b| segments_cross(*a, *b))),
+                    "drawn corner gap at {height} yd, doorway {snap:?}"
+                );
+            }
+        }
+    }
+
+    /// Slice the LOD0 triangles the renderer actually submits, not the collision box.
+    fn drawn_wall_slice(
+        asset: &NativeWmoAsset,
+        pose: shared::protocol::SurvivalPose,
+        z: f32,
+    ) -> Vec<[glam::Vec2; 2]> {
+        use glam::Vec2;
+        prepared(asset)
+            .iter()
+            .flat_map(|batch| {
+                batch.mesh.indices.chunks_exact(3).filter_map(|face| {
+                    let [a, b, c] = std::array::from_fn(|i| batch.mesh.positions[face[i] as usize]);
+                    let points: Vec<_> = [(a, b), (b, c), (c, a)]
+                        .into_iter()
+                        .filter_map(|(lo, hi)| {
+                            if (lo[1] < z) == (hi[1] < z) {
+                                return None;
+                            }
+                            let t = (z - lo[1]) / (hi[1] - lo[1]);
+                            let x = lo[0] + t * (hi[0] - lo[0]);
+                            let y = -(lo[2] + t * (hi[2] - lo[2]));
+                            let (x, y) = pose.to_world([x, y]);
+                            Some(Vec2::new(x, y))
+                        })
+                        .collect();
+                    points.try_into().ok()
+                })
+            })
+            .collect()
+    }
+
+    fn segments_cross([a, b]: [glam::Vec2; 2], [c, d]: [glam::Vec2; 2]) -> bool {
+        let first = b - a;
+        let second = d - c;
+        let det = first.perp_dot(second);
+        if det.abs() < 1.0e-6 {
+            return false;
+        }
+        let delta = c - a;
+        let first_t = delta.perp_dot(second) / det;
+        let second_t = delta.perp_dot(first) / det;
+        (0.0..=1.0).contains(&first_t) && (0.0..=1.0).contains(&second_t)
+    }
+
+    #[test]
+    fn folk_gable_overhangs_the_wall_tops_without_a_setback_at_either_end() {
+        use glam::{Vec2, Vec3};
+        use shared::protocol::{ROOF_CAP_RISE, WmoPartFit};
+        let (mut roof, _, _) = read_asset(7_420_602);
+        roof.fit_drawn_batches(WmoPartFit::FolkGable);
+        let triangles: Vec<_> = prepared(&roof)
+            .iter()
+            .flat_map(|batch| {
+                batch.mesh.indices.chunks_exact(3).map(|indices| {
+                    std::array::from_fn::<_, 3, _>(|i| {
+                        let native = Vec3::from_array(batch.mesh.positions[indices[i] as usize]);
+                        native * 0.72 + Vec3::Y * ROOF_CAP_RISE
+                    })
+                })
+            })
+            .collect();
+        let mut min = Vec3::splat(f32::INFINITY);
+        let mut max = Vec3::splat(f32::NEG_INFINITY);
+        for &point in triangles.iter().flatten() {
+            min = min.min(point);
+            max = max.max(point);
+        }
+        assert!((min.x + max.x).abs() < 0.002 && (min.z + max.z).abs() < 0.002);
+        assert!(((max.x - min.x) - (max.z - min.z)).abs() < 0.002);
+        assert!(min.x < -6.18 && max.x > 6.18 && min.z < -6.18 && max.z > 6.18);
+        // Sample the outer wall posts, not just the ±5.5 yd centreline.
+        for x in -28..=28 {
+            for z in -28..=28 {
+                let point = Vec2::new(x as f32, z as f32) * (5.66 / 28.0);
+                assert!(
+                    triangles
+                        .iter()
+                        .any(|&face| height_in_triangle(point, face).is_some()),
+                    "sky visible above wall footprint at {point}"
+                );
+            }
+        }
+        for x in [-5.63, 5.63] {
+            let point = Vec2::new(x, 0.0);
+            assert!(
+                triangles
+                    .iter()
+                    .filter_map(|&face| height_in_triangle(point, face))
+                    .any(|height| (6.94..=7.10).contains(&height)),
+                "eave floats above wall at {point}"
+            );
+        }
+        assert_gable_faces_reach_both_outer_walls(&roof);
+    }
+
+    fn height_in_triangle(point: glam::Vec2, [a, b, c]: [glam::Vec3; 3]) -> Option<f32> {
+        use glam::Vec3Swizzles;
+        let ab = (b - a).xz();
+        let ac = (c - a).xz();
+        let det = ab.perp_dot(ac);
+        if det.abs() <= 1e-7 {
+            return None;
+        }
+        let delta = point - a.xz();
+        let u = delta.perp_dot(ac) / det;
+        let v = ab.perp_dot(delta) / det;
+        (u >= -1e-5 && v >= -1e-5 && u + v <= 1.00001)
+            .then_some(a.y + (b.y - a.y) * u + (c.y - a.y) * v)
+    }
+
+    fn assert_gable_faces_reach_both_outer_walls(roof: &NativeWmoAsset) {
+        use shared::protocol::ROOF_CAP_RISE;
+        let mut ends = [false; 2];
+        for batch in prepared(roof)
+            .into_iter()
+            .filter(|batch| batch.mesh.material_index == 0)
+        {
+            for face in batch.mesh.indices.chunks_exact(3) {
+                let [a, b, c] = std::array::from_fn(|i| batch.mesh.positions[face[i] as usize]);
+                for (a, b) in [(a, b), (b, c), (c, a)] {
+                    let at = (7.194_442 - ROOF_CAP_RISE) / 0.72;
+                    if (a[1] < at) == (b[1] < at) {
+                        continue;
+                    }
+                    let t = (at - a[1]) / (b[1] - a[1]);
+                    let x = 0.72 * (a[0] + t * (b[0] - a[0]));
+                    let z = 0.72 * (a[2] + t * (b[2] - a[2]));
+                    if x.abs() < 2.0 && z.abs() > 4.0 {
+                        assert!((5.75..6.0).contains(&z.abs()), "gable face at {z} yd");
+                        ends[usize::from(z > 0.0)] = true;
+                    }
+                }
+            }
+        }
+        assert_eq!(ends, [true, true]);
+    }
+
+    /// The Folk Tiny-room floor (12ph_square_room_tiny_floor_0_0_folk01.wmo) takes its
+    /// Folk Hardwood theme texture (7535057) in the same MapObjDFShader slot as the walls.
+    #[test]
+    fn housing_kit_floor_draws_its_folk_hardwood_theme_texture() {
+        let (mut asset, resolver, data_root) = read_asset(6_426_462);
+        asset.fill_theme_slot(7_535_057);
+        let batches = prepared(&asset);
+        assert!(
+            batches
+                .iter()
+                .all(|batch| batch.material.texture_fdid == 7_535_057),
+            "every drawn floor batch samples the theme texture"
+        );
+        assert!(!batches.is_empty());
+        assert_batch_textures_decode(&batches, &resolver, &data_root);
     }
 
     #[test]

@@ -307,6 +307,8 @@ pub enum AccountEvent {
     MirrorTimer(crate::mirror_timers::MirrorTimerMessage),
     /// The survivor's condition for the needs HUD.
     SurvivalStatus(Box<shared::protocol::SurvivalStatus>),
+    /// Whether the local survivor is indoors for weather and warmth presentation.
+    SurvivalInteriorState(shared::protocol::SurvivalInteriorState),
     /// The survivor's group-mates' ring values.
     SurvivalPartyNeeds(shared::protocol::SurvivalPartyNeeds),
     /// The survivor's injuries, illness and infections.
@@ -2140,6 +2142,10 @@ impl Account {
         }
         if message.is::<shared::protocol::SurvivalStatus>() {
             output.push(AccountEvent::SurvivalStatus(Box::new(decode(message)?)));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::SurvivalInteriorState>() {
+            output.push(AccountEvent::SurvivalInteriorState(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::SurvivalPartyNeeds>() {
