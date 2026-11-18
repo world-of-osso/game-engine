@@ -1021,7 +1021,7 @@ fn chapter_toast(view: &StoryChapterToastView) -> Element {
             justify_h: "CENTER",
             pos_type: "absolute",
             left: 84.0,
-            top: 21.0,
+            top: 22.0,
         }
     };
     let title_text = format!("{} · {}", view.chapter, view.place);
@@ -1029,30 +1029,42 @@ fn chapter_toast(view: &StoryChapterToastView) -> Element {
         fontstring {
             name: "StoryChapterToastTitle",
             width: 200.0,
-            height: 24.0,
+            height: 16.0,
             text: {title_text.as_str()},
             font: GameFont::FrizQuadrata,
             font_size: 13.0,
             font_color: "1,1,1,1",
             justify_h: "CENTER",
+            justify_v: "MIDDLE",
             pos_type: "absolute",
             left: 84.0,
-            top: 42.0,
+            // Retail ZoneName is centered 46 px below the top.
+            top: 38.0,
         }
+    };
+    // The added reward line fits between ZoneName and the atlas's lower vine trim.
+    let rewards_width = 206.0;
+    let (reward_text_width, _) =
+        ui_toolkit::text_measure::measure_text(&view.reward_line, GameFont::FrizQuadrata, 10.0)
+            .expect("chapter toast font is loaded");
+    let reward_font_size = if reward_text_width > rewards_width {
+        10.0 * rewards_width / reward_text_width
+    } else {
+        10.0
     };
     let rewards = rsx! {
         fontstring {
             name: "StoryChapterToastRewards",
-            width: 206.0,
-            height: 12.0,
+            width: rewards_width,
+            height: 10.0,
             text: {view.reward_line.as_str()},
             font: GameFont::FrizQuadrata,
-            font_size: 10.0,
+            font_size: reward_font_size,
             font_color: "1,1,1,1",
             justify_h: "CENTER",
             pos_type: "absolute",
             left: 82.0,
-            top: 61.0,
+            top: 54.0,
         }
     };
     rsx! {
