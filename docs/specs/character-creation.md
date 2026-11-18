@@ -35,6 +35,14 @@ Character creation in `src/scenes/char_create/` and `godot/ui-model/src/ui/scree
 - [x] Preserve signed `ChrCustomizationGeoset.GeosetID`, `ChrCustomizationSkinnedModel.GeosetID` and `CharHairGeosets.GeosetID` in raw catalogs. Unknown negative selections are named in `CustomizationDb.unresolved_geoset_rows` on every catalog load; the exact diagnostic lines are emitted only on the first catalog projection per process, never remapped to geoset zero. Nonnegative projections remain unchanged. Canonical regression rows: Geoset 213, SkinnedModel 497/614, Hair 8594. Cache v5 invalidates v4's lossy negative-to-zero imports.
 - [ ] Establish authored rendering meaning of GeosetID -1. Available wow.export c2fd7bd joins do not define it; [source investigation](../wiki/formats/db2-format.md#installed-csv-column-order-and-signed-selections).
 
+### Survival backgrounds
+
+- [x] In Forever, Survival replaces the class grid with icon buttons for Medic, Mechanic, Hunter, Builder, Farmer and Militia, in shared-protocol order. They fit in one centered row at 1280×720. Each has a visible name and a distinct icon from the installed Retail art.
+- [x] Use the Retail `CharacterCreateClassButtonTemplate` circle mask, metal ring, hover and selected glow, and its disabled treatment if a choice is disabled. All six backgrounds are available to each survivor race. The row starts without a selection; a click selects only that background and enables Customize.
+- [x] The hovered button owns a tooltip on its right with the background name, starting skills, kit and signature action; leaving the button hides it. Standard class choices and the [Survival creation request](game-mode-select.md#character-creation) do not change.
+
+Tests: `godot/ui-model/tests/char_create.rs` checks the FileDataIDs, ring and hover art, disabled class treatment, and tooltip placement. `godot/tests/survival_background_icons.gd` drives the offline Forever creation screen: each icon has a rendered texture, each hover shows its tooltip, each click transfers the selected glow, and Customize opens after selection.
+
 ### Skyborne (Forever 1.60.1.70205)
 
 - [x] Offer race 95 High Order Skyborne (Alliance), default Mage (8), classes 1,3,4,8,11; race 96 Windshaper Skyborne (Horde), default Shaman (7), classes 1,3,4,7,11. Use icon atlas FDID 8200220. Test: `skyborne_roster_uses_forever_names_classes_and_atlas` (UI data 9/9 passing).

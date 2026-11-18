@@ -205,15 +205,26 @@ pub(super) fn faction_column(faction: Faction, state: &CharCreateUiState) -> Ele
     }
 }
 
-pub(super) fn class_button(
-    id: u8,
-    name: &str,
-    fdid: u32,
+pub(super) struct ClassStyleChoice<'a> {
+    pub frame_name: String,
+    pub label: &'a str,
+    pub icon_fdid: u32,
+    pub action: CharCreateAction,
+}
+
+/// The Retail class button's mask, ring, hover, checked and disabled art.
+pub(super) fn class_style_button(
+    choice: ClassStyleChoice<'_>,
     selected: bool,
     available: bool,
     bounds: [f32; 3],
 ) -> Element {
-    let frame_name = format!("Class_{id}");
+    let ClassStyleChoice {
+        frame_name,
+        label,
+        icon_fdid,
+        action,
+    } = choice;
     let disabled = !available;
     let ring_atlas = if disabled {
         "charactercreate-ring-metaldark-disabled"
@@ -231,7 +242,7 @@ pub(super) fn class_button(
     // 3 px above the icon's BOTTOM (Blizzard_CharacterCreate.xml:72-77); `SetScale`
     // scales the whole button (Blizzard_CharacterCreate.lua UpdateClassButtons).
     let scale = bounds[2] / 67.0;
-    let onclick = CharCreateAction::SelectClass(id).when_enabled(available);
+    let onclick = action.when_enabled(available);
     let (highlight_atlas, highlight_size) = hover_ring_art(
         selected && available,
         ring_atlas,
@@ -244,10 +255,10 @@ pub(super) fn class_button(
             onclick,
             button_atlas_highlight: highlight_atlas, button_highlight_size: highlight_size,
             pos_type: "absolute", left: bounds[0], top: bounds[1],
-            {icon(&frame_name, fdid, FULL_ICON, bounds[2], disabled)}
+            {icon(&frame_name, icon_fdid, FULL_ICON, bounds[2], disabled)}
             {ring(&frame_name, ring_atlas, [116.0 * scale, 117.0 * scale])}
             {selection_ring(&frame_name, 99.0 * scale, selected && available)}
-            {tile_label(&frame_name, name, [85.0 * scale, 50.0 * scale], 13.0 * scale, bounds[2] - 3.0 * scale, color, false)}
+            {tile_label(&frame_name, label, [85.0 * scale, 50.0 * scale], 13.0 * scale, bounds[2] - 3.0 * scale, color, false)}
         }
     }
 }

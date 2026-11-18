@@ -3,7 +3,7 @@ use game_engine_ui_model::char_create_component::{
     BACK_BUTTON, BACKGROUND_TITLE, CREATE_BUTTON, CREATE_NAME_INPUT, CharCreateAction,
     CharCreateMode, CharCreateUiState, CustomizationCategoryUi, CustomizationChoiceUi,
     CustomizationOptionUi, NEXT_BUTTON, SurvivalBackground, SurvivalCreateUi, background_at,
-    background_card_name, background_description, background_index,
+    background_button_name, background_description, background_index,
 };
 use ui_toolkit::frame::{Dimension, WidgetData};
 use ui_toolkit::layout_values::Val;
@@ -14,6 +14,13 @@ fn frame<'a>(model: &'a CharacterCreateModel, name: &str) -> &'a ui_toolkit::fra
         .registry
         .get(model.registry.get_by_name(name).unwrap())
         .unwrap()
+}
+
+fn texture_source<'a>(model: &'a CharacterCreateModel, name: &str) -> &'a TextureSource {
+    let Some(WidgetData::Texture(texture)) = &frame(model, name).widget_data else {
+        panic!("{name} is not a texture");
+    };
+    &texture.source
 }
 
 fn action(model: &CharacterCreateModel, name: &str) -> Option<CharCreateAction> {
@@ -76,7 +83,13 @@ fn authored_race_class_mode_retains_named_actions_and_navigation() {
         action(&model, "Class_2"),
         Some(CharCreateAction::SelectClass(2))
     );
-    assert_eq!(action(&model, "Class_7"), None); // Human Shaman is unavailable.
+    // Human Shaman uses the disabled version of the shared class-style button.
+    assert_eq!(action(&model, "Class_7"), None);
+    assert_eq!(
+        texture_source(&model, "Class_7_Ring"),
+        &TextureSource::Atlas("charactercreate-ring-metaldark-disabled".into())
+    );
+    assert_eq!(frame(&model, "Class_7_Icon").alpha, 0.25);
     assert_eq!(action(&model, BACK_BUTTON.0), Some(CharCreateAction::Back));
     assert_eq!(
         action(&model, NEXT_BUTTON.0),
@@ -193,6 +206,7 @@ fn race_columns_end_above_the_navigation_buttons_at_720p() {
 }
 
 fn survival_model(background: Option<SurvivalBackground>) -> CharacterCreateModel {
+    ui_toolkit::atlas::set_thread_skin(ui_toolkit::atlas::ActiveSkin::Forever);
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
@@ -214,30 +228,54 @@ fn label_text(model: &CharacterCreateModel, name: &str) -> String {
 }
 
 #[test]
-fn survival_creation_replaces_the_class_grid_with_labelled_background_cards() {
+fn survival_creation_replaces_the_class_grid_with_retail_icon_buttons() {
+    use SurvivalBackground::{Builder, Farmer, Hunter, Mechanic, Medic, Militia};
+
     let model = survival_model(None);
     assert!(model.registry.get_by_name("ClassGrid").is_none());
     assert_eq!(
         label_text(&model, "SurvivalBackgroundTitle"),
         BACKGROUND_TITLE
     );
-    for background in SurvivalBackground::ALL {
-        let card = background_card_name(background);
+    for (background, fdid) in [
+        (Medic, 133673),
+        (Mechanic, 134520),
+        (Hunter, 135495),
+        (Builder, 1060564),
+        (Farmer, 134058),
+        (Militia, 1373908),
+    ] {
+        let name = background_button_name(background);
+        let icon = format!("{name}_Icon");
         assert_eq!(
-            label_text(&model, &format!("{card}Name")),
+            texture_source(&model, &icon),
+            &TextureSource::FileDataId(fdid)
+        );
+        assert!(!frame(&model, &icon).hidden, "{icon}");
+        assert_eq!(
+            texture_source(&model, &format!("{name}_Ring")),
+            &TextureSource::Atlas("charactercreate-ring-metaldark".into())
+        );
+        assert_eq!(
+            label_text(&model, &format!("{name}_Label")),
             background.name()
         );
         assert_eq!(
-            label_text(&model, &format!("{card}Description")),
-            background_description(background)
-        );
-        assert_eq!(
-            action(&model, &card),
+            action(&model, &name),
             Some(CharCreateAction::SelectBackground(background_index(
                 background
             )))
         );
-        assert!(frame(&model, &format!("{card}Selected")).hidden);
+        assert!(frame(&model, &format!("{name}_Selected")).hidden);
+        let button = frame(&model, &name);
+        let tooltip = button.tooltip.as_ref().unwrap();
+        assert_eq!(tooltip.title.as_deref(), Some(background.name()));
+        assert_eq!(
+            tooltip.text.as_deref(),
+            Some(background_description(background))
+        );
+        assert_eq!(tooltip.anchor, ui_toolkit::tooltip::TooltipAnchor::Right);
+        assert_eq!(tooltip.offset, [0.0, 10.0]);
     }
     // No background yet: Customize is disabled and inert.
     let next = frame(&model, NEXT_BUTTON.0);
@@ -249,24 +287,29 @@ fn survival_creation_replaces_the_class_grid_with_labelled_background_cards() {
 }
 
 #[test]
-fn chosen_background_is_marked_and_unlocks_customize() {
+fn selected_and_unselected_background_hover_use_their_retail_ring() {
     let model = survival_model(Some(SurvivalBackground::Hunter));
-    let card = background_card_name(SurvivalBackground::Hunter);
-    assert!(!frame(&model, &format!("{card}Selected")).hidden);
-    assert!(
-        frame(
-            &model,
-            &format!(
-                "{}Selected",
-                background_card_name(SurvivalBackground::Medic)
-            )
-        )
-        .hidden
-    );
-    assert_eq!(
-        action(&model, NEXT_BUTTON.0),
-        Some(CharCreateAction::NextMode)
-    );
+    for (background, expected_atlas, expected_size) in [
+        (
+            SurvivalBackground::Medic,
+            "charactercreate-ring-metaldark",
+            [116.0, 117.0],
+        ),
+        (
+            SurvivalBackground::Hunter,
+            "charactercreate-ring-select",
+            [99.0, 99.0],
+        ),
+    ] {
+        let name = background_button_name(background);
+        let Some(WidgetData::Button(button)) = &frame(&model, &name).widget_data else {
+            panic!("{name} is not a button");
+        };
+        let hover = button.highlight_texture.as_ref().unwrap();
+        assert_eq!(hover.source, TextureSource::Atlas(expected_atlas.into()));
+        assert_eq!(hover.size, Some(expected_size));
+        assert!(!button.use_default_skin);
+    }
 }
 
 #[test]
