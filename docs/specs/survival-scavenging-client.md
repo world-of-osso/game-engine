@@ -12,6 +12,8 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 - [ ] Create and Create All send `SurvivalCraft` for the quantity or every craftable one; both are disabled while a requirement is unmet or an action runs. A refused craft shows Retail's text in the UIErrorsFrame: `Requires <station>` (`SPELL_FAILED_REQUIRES_SPELL_FOCUS`), `Requires <tool>` (`SPELL_FAILED_TOTEMS`), `Missing reagent: <item>` (`SPELL_FAILED_REAGENTS`), `Interrupted`, or the server's text.
 - [ ] Escape stops a running search or craft (`SurvivalCancelAction`) before it closes windows, in the place of `SpellStopCasting` in Retail `ToggleGameMenu`; moving or being hit stops it on the server.
 - [ ] Entering the world drops the previous character's recipes and stations; the entering survivor's list follows.
+- [ ] When a survivor uses a recipe book successfully, the recipe moves from Unlearned to Learned as soon as the server's list changes. Casting still requires the ordinary station and reagents.
+- [ ] The installed Repair Kit (217965) shows its approved Survival use in its bag tooltip. Using it sends ordinary bag item use; the server supplies the new durability values or refusal.
 
 ## How it works
 

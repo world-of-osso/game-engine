@@ -508,6 +508,27 @@ fn player_frame_state(unit: Unit, in_rest_area: bool, texts: &BarTexts) -> UnitF
     state
 }
 
+fn apply_survivor_stamina(
+    state: &mut UnitFrameState,
+    status: Option<&shared::protocol::SurvivalStatus>,
+    noise: Option<shared::protocol::SurvivalNoise>,
+    texts: &BarTexts,
+) {
+    state.class_bar = None;
+    state.power = status.map(|status| PowerBarState {
+        // Reuse the Retail physical-resource tint; the value is never UnitPowers energy.
+        power: PowerType::Energy,
+        current: status.stamina.round() as i32,
+        max: status.max_stamina.round() as i32,
+    });
+    state.power_text = texts.power("PlayerManaBar", state.power.as_ref(), None);
+    state.survival_status = status.map(|status| {
+        game_engine_ui_model::survival_player_status::SurvivalPlayerStatus::from_status(
+            status, noise,
+        )
+    });
+}
+
 /// `UnitFrame_Update` on PetFrame: the pet's name, health and primary power.
 fn pet_frame_state(unit: Unit, texts: &BarTexts) -> PetFrameState {
     let health = unit.get::<Health>();
@@ -987,13 +1008,28 @@ impl GameClient {
             .map(|unit| {
                 let spec = self.account.spells.spec();
                 let mut state = player_frame_state(unit, self.in_rest_area, &texts);
-                let resource = player_class_resource(unit, spec);
+                let forever =
+                    ui_toolkit::atlas::thread_skin() == ui_toolkit::atlas::ActiveSkin::Forever;
+                let survivor = unit.has::<shared::protocol::SurvivorBackground>();
+                let resource = if forever && survivor {
+                    None
+                } else {
+                    player_class_resource(unit, spec)
+                };
                 let now = self.targeting.started.elapsed().as_secs_f64();
                 state.class_bar = self.targeting.class_bar.update_received(
                     unit.server_id,
                     resource.as_ref(),
                     now,
                 );
+                if forever && survivor {
+                    apply_survivor_stamina(
+                        &mut state,
+                        self.survival_hud.hud.status.as_ref(),
+                        self.account.survival_combat.noise(),
+                        &texts,
+                    );
+                }
                 state
             });
         if ui_toolkit::atlas::thread_skin() == ui_toolkit::atlas::ActiveSkin::Forever

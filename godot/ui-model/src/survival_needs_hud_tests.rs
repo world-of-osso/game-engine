@@ -179,15 +179,26 @@ fn severe_weather_heat_wave_appears_in_the_warmth_tooltip() {
 }
 
 #[test]
-fn the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
+fn camp_crafting_the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
     let mut hud = hud();
     assert_eq!(hud.waterskin(), (0.75, false));
     assert_eq!(
         hud.waterskin_tooltip().1,
-        "750 / 1000 ml, unboiled\nClick to drink 250 ml"
+        "750 / 1000 ml, unboiled\nClick to drink 250 ml\nRight-click to boil at a campfire."
     );
     hud.status.as_mut().unwrap().at_open_water = true;
-    assert!(hud.waterskin_tooltip().1.ends_with("Click to fill it here"));
+    assert!(hud.waterskin_tooltip().1.contains("Click to fill it here"));
+    hud.status
+        .as_mut()
+        .unwrap()
+        .waterskin
+        .as_mut()
+        .unwrap()
+        .boiled = true;
+    assert_eq!(
+        hud.waterskin_tooltip().1,
+        "750 / 1000 ml, boiled\nClick to fill it here"
+    );
     hud.status.as_mut().unwrap().waterskin.as_mut().unwrap().ml = 0;
     assert_eq!(hud.waterskin(), (0.0, true));
     hud.status.as_mut().unwrap().waterskin = None;

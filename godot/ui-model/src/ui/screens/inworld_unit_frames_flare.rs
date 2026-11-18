@@ -528,13 +528,56 @@ fn flare_power_text(spec: &FlareFrame, unit: &FlareUnit<'_>) -> Element {
         width - 2.0 * (FLARE_INSET + TEXT_INSET),
         spec.power_height,
     );
-    flare_label(
+    let survival = unit.aura_state.and_then(|state| state.survival_status);
+    let value = match survival {
+        Some(_) => format!("{} / {}", power.current, power.max),
+        None => power.current.to_string(),
+    };
+    let mut captions = flare_label(
         dyn_name(format!("{}ManaBarText", spec.prefix)),
-        &power.current.to_string(),
+        &value,
         rect,
         (WHITE, 10.0),
         if spec.mirror { "LEFT" } else { "RIGHT" },
-    )
+    );
+    if let Some(status) = survival {
+        let (x, y, width, height) = rect;
+        // Both labels must be on the bar's overlay, not behind the bar fill.
+        captions.extend(flare_label(
+            dyn_name("PlayerStaminaLabel".into()),
+            status.stamina_label(),
+            (x, y, width / 2.0, height),
+            (WHITE, 10.0),
+            "LEFT",
+        ));
+    }
+    captions
+}
+
+/// The local survivor's readouts under the frame, using the Flare font and shadow.
+pub(super) fn survival_readouts(
+    status: crate::survival_player_status::SurvivalPlayerStatus,
+) -> Element {
+    let (width, height) = FLARE_PLAYER.size;
+    let left = FLARE_INSET + TEXT_INSET;
+    let text_width = width - 2.0 * left;
+    let anchors = [
+        ("Fatigue", "LEFT"),
+        ("Wetness", "CENTER"),
+        ("Noise", "RIGHT"),
+    ];
+    let values = anchors.into_iter().zip(status.readouts());
+    values
+        .flat_map(|((name, align), text)| {
+            flare_label(
+                dyn_name(format!("PlayerSurvival{name}")),
+                &text,
+                (left, height + 4.0, text_width, 14.0),
+                (WHITE, 11.0),
+                align,
+            )
+        })
+        .collect()
 }
 
 /// `{root}Border*`: a `Backdrop` `edgeFile` of `UI-Tooltip-Border` with a 16-px edge over

@@ -1,4 +1,4 @@
-use super::{BarTexts, player_frame_state, target_frame_state};
+use super::{BarTexts, apply_survivor_stamina, player_frame_state, target_frame_state};
 use game_engine_network::replica::Replica;
 use game_engine_ui_model::inworld_unit_frames_component::{
     InWorldUnitFramesState, SmallUnitFrameState, UnitFrameMenuState, UnitFrameState,
@@ -89,6 +89,71 @@ fn survivor_frames_render_their_level_text() {
         }
     }
     ui_toolkit::atlas::set_thread_skin(ActiveSkin::Modern);
+}
+
+#[test]
+fn forever_survivor_power_uses_stamina_and_renders_its_condition_readouts() {
+    use shared::components::{PowerEntry, PowerType, UnitPowers};
+    use shared::protocol::{SurvivalNoise, SurvivalNoiseSource, SurvivalStatus};
+
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    let mut replica = waveholt();
+    replica.insert(
+        WAVEHOLT,
+        UnitPowers {
+            entries: vec![PowerEntry {
+                power: PowerType::Rage,
+                current: 20,
+                max: 100,
+                partial: 0,
+                regen_per_sec: 0.0,
+            }],
+            charged_points: vec![],
+        },
+    );
+    let unit = replica.unit(WAVEHOLT).unwrap();
+    let standard = player_frame_state(unit, false, &texts());
+    assert_eq!(standard.power.as_ref().unwrap().power, PowerType::Rage);
+    let mut survivor = standard.clone();
+    apply_survivor_stamina(&mut survivor, None, None, &texts());
+    assert!(
+        survivor.power.is_none(),
+        "no carrier-class power while status loads"
+    );
+    let status = SurvivalStatus {
+        stamina: 51.0,
+        max_stamina: 80.0,
+        wetness: 22.0,
+        fatigue: 31.0,
+        ..Default::default()
+    };
+    let noise = SurvivalNoise {
+        radius: 8.0,
+        source: SurvivalNoiseSource::Shot,
+    };
+    apply_survivor_stamina(&mut survivor, Some(&status), Some(noise), &texts());
+    assert_eq!(survivor.health_fraction, standard.health_fraction);
+    ui_toolkit::atlas::set_thread_skin(ActiveSkin::Forever);
+    let frames = render(ActiveSkin::Forever, survivor, standard.clone());
+    for (name, value) in [
+        ("PlayerStaminaLabel", "Stamina"),
+        ("PlayerManaBarText", "51 / 80"),
+        ("PlayerSurvivalFatigue", "Fatigue 31%"),
+        ("PlayerSurvivalWetness", "Wetness 22%"),
+        ("PlayerSurvivalNoise", "Noise 8 yd"),
+    ] {
+        assert_eq!(text(&frames, name).as_deref(), Some(value));
+    }
+    let standard_frames = render(ActiveSkin::Forever, standard.clone(), standard);
+    assert!(standard_frames.get_by_name("PlayerStaminaLabel").is_none());
+    assert!(
+        standard_frames
+            .get_by_name("PlayerSurvivalWetness")
+            .is_none()
+    );
 }
 
 fn render(skin: ActiveSkin, player: UnitFrameState, target: UnitFrameState) -> FrameRegistry {

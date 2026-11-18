@@ -143,6 +143,8 @@ pub struct UnitFrameState {
     pub power_text: StatusBarText,
     /// The player's class resource bar as drawn this frame ([`class_bars`]).
     pub class_bar: Option<ClassBarView>,
+    /// Only the local Forever survivor has owner-only condition telemetry.
+    pub survival_status: Option<crate::survival_player_status::SurvivalPlayerStatus>,
     pub show_combat_icon: bool,
     pub show_resting_icon: bool,
     /// Forever player-frame auras; harmful entries belong to the local player or pet.
@@ -173,6 +175,7 @@ impl UnitFrameState {
             power: None,
             power_text: StatusBarText::default(),
             class_bar: None,
+            survival_status: None,
             show_combat_icon: false,
             show_resting_icon: false,
             player_auras: Vec::new(),
@@ -476,7 +479,17 @@ fn player_frame(
             FLARE_PLAYER.size.0 / 2.0,
             FLARE_PLAYER.size.1 + FOREVER_CLASS_BAR_GAP,
         );
-        flare_frame(&FLARE_PLAYER, Some(unit), !visible, anchor, class_bar)
+        let readouts = state
+            .survival_status
+            .map(inworld_unit_frames_flare::survival_readouts)
+            .unwrap_or_default();
+        flare_frame(
+            &FLARE_PLAYER,
+            Some(unit),
+            !visible,
+            anchor,
+            class_bar.into_iter().chain(readouts).collect(),
+        )
     } else {
         let content = rsx! {
             {unit_frame_contents("Player", state, &PLAYER_SLOTS, HEALTH_BAR)}

@@ -92,9 +92,15 @@ impl SurvivalItemsState {
     /// the flavor text, and no sell price, since survivors have no vendors.
     pub fn item_tooltip(&self, item_id: u32, count: u32, mut tooltip: GameTooltip) -> GameTooltip {
         tooltip.content.lines.retain(|line| line.money.is_none());
-        let lines = self
+        let mut lines = self
             .stats(item_id)
             .map_or_else(Vec::new, |stats| survival_lines(stats, count.max(1)));
+        if item_id == shared::protocol::SURVIVAL_CLOTHING_REPAIR_KIT {
+            lines.push(TooltipLineState::colored(
+                shared::protocol::CampCraftingText::RepairHint.approved(),
+                GREEN_FONT_COLOR,
+            ));
+        }
         let at = tooltip
             .content
             .lines

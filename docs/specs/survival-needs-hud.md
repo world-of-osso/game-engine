@@ -11,7 +11,8 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - [x] Ring fills: hunger `(100 − Hunger)/100`, thirst `(100 − Thirst)/100`, warmth `(T − 34 °C)/3 °C` clamped; labels satiety `NN%` (until body weight is in the design), body water `(100 − Thirst) × 20` ml, body temperature `36.6°`, red above Hot (38.5 °C); the heart label is the shown bpm.
 - [x] Ring tooltips: value and state name, net change per game hour and each server contributor with its share; warmth shows the felt temperature, rising/falling trend, each contributor, fever and the temperature the body moves toward.
 - [x] The warmth tooltip's second line is the shelter status from `SurvivalShelter` (game-server spec section 10 "World events"): `Sheltered: indoors, under a roof, by a fire` (the ones that hold) in `GREEN_FONT_COLOR`, `Exposed to the blizzard` (or thunderstorm, heat wave) in `RED_FONT_COLOR` while an event under way reaches the survivor (its name from the server), else `Exposed` in white; the breakdown names the `Blizzard` chill and the thirst ring the `Heat wave` share (`godot/ui-model/tests/survival_world_events.rs`).
-- [x] The waterskin shows its water level and greys out when empty or missing; a click drinks a sip (`UseItem` on its bag slot) or, at open water, fills it (`FillWaterskin`); its tooltip says which.
+- [x] The waterskin shows its water level and greys out when empty or missing; a left-click drinks a sip (`UseItem` on its bag slot) or, at open water, fills it (`FillWaterskin`); its tooltip says which.
+- [ ] A waterskin with unboiled water shows the approved right-click hint. Right-click asks the server to boil that waterskin (`BoilWaterskin`). The server owns campfire reach and reports the cast bar, refusals, and the boiled state. Escape interrupts the cast as field work.
 - [x] Screen edge: frost below 36 °C, stronger below 35 °C; warm glow above 38.5 °C, stronger above 39.5 °C; off with the `survivalScreenEdge` HUD option. It shares one change-driven shader overlay with the thirst blur.
 - [x] Thirsty and Parched blur the world view; the screen overlay changes only when these states or the edge tint change.
 - [x] Party: each group-mate with ring values gets three small ring fills on its portrait and compact party frames.
@@ -52,7 +53,7 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - [ ] Body weight label (candidate C1) and comforts (candidate C3) wait for design changes on the server; the comforts row is ready but nothing adds a comfort.
 - [ ] The protocol revision is shared-protocol `survival/wave1`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
 - [ ] With a comfort shown, the Forever comforts row (60 units above the rings) reaches the cast bar at BOTTOM (0, 268); nothing adds a comfort yet. The pet action bar slot (4 above Action Bar 3) overlaps the frame; survivors have no pet bar.
-- [ ] Fatigue, wetness, carry weight, injuries, noise and the clock sit outside the needs HUD (spec 19) and belong to later packages.
+- [x] The Forever PlayerFrame keeps the survivor's health and labels its stamina current and maximum in place of the class resource. Fatigue, wetness and last-noise readouts sit below it. Carry weight stays in the backpack, injuries and infection in the conditions row, and day, season and weather in the minimap clock tooltip (§19). `forever_survivor_power_uses_stamina_and_renders_its_condition_readouts` checks the frame; the lead accepted both private Forever crops in `AgentShared/2026-11-18/survival-spec-gaps-5/`.
 
 ## Out of scope
 

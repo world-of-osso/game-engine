@@ -732,6 +732,13 @@ impl Account {
             .map_err(SessionError)
     }
 
+    /// Boil a carried waterskin at a lit Survival campfire.
+    pub fn send_boil_waterskin(&self, item_guid: u64) -> Result<(), SessionError> {
+        self.bridge()?
+            .send::<_, SurvivalChannel>(shared::protocol::BoilWaterskin { item_guid })
+            .map_err(SessionError)
+    }
+
     /// Whether the player plays a survival character: it was chosen from the survival
     /// mode's character list.
     pub fn is_survivor(&self) -> bool {

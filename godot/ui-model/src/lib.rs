@@ -190,6 +190,7 @@ pub mod damage_meter_data;
 
 pub mod survival_conditions;
 pub mod survival_needs_hud;
+pub mod survival_player_status;
 pub mod survival_stashes;
 pub mod survival_story;
 pub mod survival_treatment;
