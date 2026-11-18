@@ -115,22 +115,38 @@ fn ring_tooltips_list_the_state_rate_and_each_contributor() {
 }
 
 #[test]
-fn severe_weather_contributors_appear_in_warmth_tooltips() {
-    let mut blizzard = hud();
-    let warmth = &mut blizzard.status.as_mut().unwrap().warmth;
-    warmth.felt_temperature_c = 6.0;
-    warmth.contributors = vec![
-        share(SurvivalContributor::AirTemperature, 9.0),
-        share(SurvivalContributor::Blizzard, -3.0),
-    ];
+fn severe_weather_contributors_have_tooltip_labels() {
+    let mut status = status();
+    status
+        .warmth
+        .contributors
+        .push(share(SurvivalContributor::Blizzard, -2.0));
+    status
+        .thirst_rate
+        .contributors
+        .push(share(SurvivalContributor::HeatWave, 2.5));
+    let hud = SurvivalNeedsHud {
+        status: Some(status),
+        comforts: Vec::new(),
+        shelter: None,
+    };
+
     assert!(
-        blizzard
-            .ring(NeedRing::Warmth)
+        hud.ring(NeedRing::Warmth)
             .unwrap()
             .tooltip_text
-            .contains("Blizzard: -3.0 °C")
+            .contains("Blizzard: -2.0 °C")
     );
+    assert!(
+        hud.ring(NeedRing::Thirst)
+            .unwrap()
+            .tooltip_text
+            .ends_with("Heat wave: +2.5")
+    );
+}
 
+#[test]
+fn severe_weather_heat_wave_appears_in_the_warmth_tooltip() {
     let mut heat_wave = hud();
     let warmth = &mut heat_wave.status.as_mut().unwrap().warmth;
     warmth.felt_temperature_c = 13.0;
@@ -138,13 +154,8 @@ fn severe_weather_contributors_appear_in_warmth_tooltips() {
         share(SurvivalContributor::AirTemperature, 10.0),
         share(SurvivalContributor::HeatWave, 3.0),
     ];
-    assert!(
-        heat_wave
-            .ring(NeedRing::Warmth)
-            .unwrap()
-            .tooltip_text
-            .contains("Heat wave: +3.0 °C")
-    );
+    let tooltip = heat_wave.ring(NeedRing::Warmth).unwrap().tooltip_text;
+    assert!(tooltip.contains("Heat wave: +3.0 °C"));
 }
 
 #[test]
