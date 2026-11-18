@@ -79,6 +79,12 @@ impl RegistryUi {
         if !error.is_empty() {
             return error;
         }
+        self.set_game_mode_preview_state(case)
+    }
+
+    /// Supply test records to an already installed CharacterSelect screen.
+    #[func]
+    fn set_game_mode_preview_state(&mut self, case: GString) -> GString {
         let result = drawer_case(&case.to_string()).and_then(|state| self.set_state(state));
         GString::from(result.err().unwrap_or_default().as_str())
     }

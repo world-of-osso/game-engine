@@ -8,6 +8,8 @@
 //! characters (`AutoConnectToGameModeRealm`); the server filters them, so the roster shows
 //! whatever list it answers for the selected mode.
 
+use std::collections::BTreeSet;
+
 /// GameMode.db2 row 8 `standard`.
 pub const GAME_MODE_STANDARD: u32 = 8;
 /// Server-defined survival mode record; not a GameMode.db2 row.
@@ -99,6 +101,8 @@ pub struct GameModeSelectState {
     pub drawer_open: bool,
     /// `g_newGameModeAvailableAcknowledged`: a promo mode was chosen.
     pub new_mode_acknowledged: bool,
+    /// Promo modes successfully selected during this client session (survival spec §1).
+    seen_promos: BTreeSet<u32>,
     /// The nav bar's `tryForceShowModes` was spent this visit.
     pub tutorial_shown: bool,
     /// Why the last switch failed; cleared by the next request.
@@ -113,6 +117,7 @@ impl Default for GameModeSelectState {
             pending: None,
             drawer_open: false,
             new_mode_acknowledged: false,
+            seen_promos: BTreeSet::new(),
             tutorial_shown: false,
             error: None,
         }
@@ -221,6 +226,9 @@ impl GameModeSelectState {
             return false;
         }
         if self.pending == Some(mode_id) {
+            if self.mode(mode_id).is_some_and(|mode| mode.promo.is_some()) {
+                self.seen_promos.insert(mode_id);
+            }
             self.current = mode_id;
             self.pending = None;
             self.drawer_open = false;
@@ -236,6 +244,7 @@ impl GameModeSelectState {
         let selected = mode.enabled && self.selected() == mode.id;
         let lit = selected || (hovered && mode.enabled);
         let promo = mode.promo.is_some();
+        let unseen_promo = promo && !self.seen_promos.contains(&mode.id);
         GameModeButtonLook {
             selected,
             alpha: if lit { 1.0 } else { ALPHA_IDLE },
@@ -248,8 +257,8 @@ impl GameModeSelectState {
                 (true, false) => PROMO_TEXT_SCALE_DESELECTED,
                 _ => PROMO_TEXT_SCALE_SELECTED,
             },
-            // SetPulsePlaying: OnEnter stops it, OnLeave restarts it unless selected.
-            pulse: promo && !selected && !hovered,
+            // Retail's hover/selection behavior, limited to the first selection (§1).
+            pulse: unseen_promo && !selected && !hovered,
             desaturated: !mode.enabled,
         }
     }
