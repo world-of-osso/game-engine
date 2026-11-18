@@ -41,6 +41,20 @@ VERIFIED (local mapped release slice): the six roots, 11 base groups, 36 texture
 
 VERIFIED, LIVE: `data/diagnostics/survival-wp10b-canopy-2026-11-16/shots/canopy-final-10yd.webp` and `crops/canopy-final-10yd-3x.png` show the wall, horizontal awning and survivor under it with the warmth tooltip. The orbit is 10 yd, yaw 45°, pitch −10°, at noon in rain. VERIFIED, BYTES: the survivor's native model point `(3.0, 1.2)` has a canopy triangle at z 3.85014; after the actual placement and scale, the roof is at world z 35.5863 above feet near z 33.3 (`position-proof.json`). The tooltip says `Shelter: +4.0 °C`; the client log has no shader compilation errors. The earlier high-slab retake is not visual acceptance evidence.
 
+### Shipboard bases in Westfall
+
+The repaired transport, its fixtures and its passengers share a hull coordinate frame. `GameObjects` interpolates between received sailing poses; it does not predict a new pose past the server's water checks. A `SurvivalBoatFixture` supplies the local position and orientation of each WP10 object. The build drawer names the ship instead of requesting a land stake; placement and storage still use WP10 requests and server validation. Repair uses the existing player cast bar; taking the helm uses the Retail `OverrideActionBar` wrapper from WP12.
+
+VERIFIED (private live, November 18, 2026): on the aft stair, the centre floor ray hit a rail while an outer part of the survivor's ground footprint still rested on the deck. Dropping the hull frame there made an adjacent chest reject the survivor as too far away. The engine now checks the same ground footprint for Survival ship support, limits the extra samples to deck contact at foot height, and leaves the routed-transport rule unchanged. After the fix the survivor walked down the stair and could withdraw and redeposit cargo by mouse. After a private restart, the same hull and fixtures restored with 3 Rough Stone and 23 Simple Wood (49.0/100 kg).
+
+### Authored sails and cabin lighting — November 18, 2026
+
+- **VERIFIED (Retail art):** `GameObjectDisplayInfo` display 3015 names WMO 116317. Its only MODS row is `Set_$DefaultGlobal` (0, 134 placements). MODD #133 resolves through MODI slot 96 to `transportship_sails.m2` (FDID 200049). All four groups reference #133 in MODR. The repair uses that set on the moving hull; its M2s inherit the WMO transform rather than being placed in world space. This draw path is limited to `SURVIVAL_BOAT_ENTRY`.
+- **VERIFIED (Retail 12.1.5.70448):** `OverrideSpellData` 931 supplies Full Speed Ahead! (249491), Hard to Port! (249489) and Hard to Starboard! (249490); their `SpellMisc.SpellIconFileDataID` values are 1126431, 450906 and 450908. It also supplies Mechanical chrome (534041). There are no reverse or anchor slots in that row. Survival uses the Retail Back icon (334375 → 450905) and Weighing Anchor icon (269646 → 1686581) for those controls.
+- **VERIFIED (Forever UI tree):** the old purple strip is `ExperienceBar` (`PlayerXpUpdate`); `Keelwright 31%` is `PlayerFrameOverlay` with `PlayerName` and `PlayerHealthBarText`. The helmsman uses the OverrideActionBar speed bar and the Survival needs HUD. The standalone XP strip and player frame reappear after Leave. Retail `OverrideActionBar.lua::UpdateXpBar` lays out XP in the override bar, and `PlayerFrame.lua::PlayerFrame_UpdateArt` switches to vehicle art for vehicles with their own player frame.
+- **VERIFIED (raw assets and captured camera):** the flat-looking band in the rejected cabin crop was textured WMO 116320 trim on a near beam. The nearest upper-centre ray hit triangle 641, MOMT 9 → `jlo_bbay_shiptrim_01.blp` (129162), about 0.27 yd from the camera. Ceiling panels use MOMT 4 → `jlo_bbay_ceiling.blp` (127160). Their Group 2 MOCV supplies warm baked light (the beam sample is about R119/G58/B8 before alpha fixup); the root MOHD ambient is black and there is no MAVG/MAVD. Keep the mesh on the shared WMO interior shader, and restore the missing lamps and fittings with their MODD interior light. Do not replace the texture or tint the cabin. Sources: WebWowViewerCpp `1a8cccbe` `wmoObject.cpp::{getDoodad,calculateAmbient}`, `wmoGroupGeom.cpp::fixColorVertexAlpha` and `wmoShader.frag.slang`.
+- **VERIFIED (private Forever, 5876):** both sailing frames show the same reef offset by about 110 source pixels with the same orbit and heading; the rendered hull samples bracket 21.3–24.1 yd of travel. After anchoring, the survivor walked the aft stair and reopened the ship chest with 3 Rough Stone. See `data/diagnostics/survival-boats-2026-11-18/visual-live-5876/{retail-source-receipt,shore-offset-receipt,crop-receipt}.json` and `ship-source-audit.txt`. The earlier `live-5876/` crops are not the visual acceptance proof.
+
 ### Gotchas
 
 - HUD canvases are laid out in UIParent units (`UiParent::for_viewport`: height 768), not window size ÷ `effective_ui_scale`. Using the latter put the instructions off-screen and the JS "screen centre" click off-centre in the first live run.
@@ -50,10 +64,10 @@ VERIFIED, LIVE: `data/diagnostics/survival-wp10b-canopy-2026-11-16/shots/canopy-
 
 ## Sources
 
-- docs/specs/survival-bases-client.md
-- game-server docs/specs/survival-mode.md sections 12, 17, 19
-- Retail Blizzard_HouseEditor (BasicDecorMode, StorageFrame) and Blizzard_HousingControls XML
-- Live proof data/diagnostics/survival-wp10-2026-11-15/
+- [Survival bases contract](../../specs/survival-bases-client.md) and [Survival sailing contract](../../specs/survival-sailing-client.md).
+- game-server `docs/specs/survival-mode.md` sections 12, 17, 19 and `docs/wiki/systems/survival-boats.md`.
+- Retail Blizzard_HouseEditor (BasicDecorMode, StorageFrame), Blizzard_HousingControls and Blizzard_OverrideActionBar XML.
+- Live proof: `data/diagnostics/survival-wp10-2026-11-15/` and `data/diagnostics/survival-boats-2026-11-18/live-5876/` (including pre/post stair traces and crop provenance).
 
 ## See also
 

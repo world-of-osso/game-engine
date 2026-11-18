@@ -2260,7 +2260,7 @@ impl TerrainObjects {
 
 /// A model whose batch meshes cast no directional shadow. Runs before its `SceneryFade`
 /// records each batch's authored casting.
-fn disable_shadows(model: &Gd<Node3D>) {
+pub(crate) fn disable_shadows(model: &Gd<Node3D>) {
     for child in model.get_children().iter_shared() {
         if let Ok(mut mesh) = child.try_cast::<MeshInstance3D>() {
             mesh.set_cast_shadows_setting(ShadowCastingSetting::OFF);

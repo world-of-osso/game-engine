@@ -17,6 +17,14 @@ use crate::terrain::streaming::StreamedTerrain;
 /// Height slack of the M2 tile bounds prefilter over the BVH's own slab test.
 const M2_BOUNDS_SLACK: f32 = 0.01;
 
+/// The outer support probes of the survivor's body at a floor edge.
+pub(crate) fn floor_footprint(feet: Vec3) -> impl Iterator<Item = Vec3> {
+    let radius = shared::los::body::BODY_RADIUS;
+    [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z]
+        .into_iter()
+        .map(move |direction| feet + direction * radius)
+}
+
 /// The static collision columns inside one XZ footprint can reach: the WMO groups and M2
 /// tiles whose bounds overlap it. A column inside the footprint samples the same floor
 /// through it as through all loaded collision, testing fewer groups and tiles.
@@ -189,10 +197,8 @@ impl TerrainGround<'_> {
         if center.is_some_and(|ground| ground.height >= feet.y - tolerance) {
             return center;
         }
-        let radius = shared::los::body::BODY_RADIUS;
-        [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z]
-            .into_iter()
-            .filter_map(|direction| self.sample_point(feet + direction * radius))
+        floor_footprint(feet)
+            .filter_map(|point| self.sample_point(point))
             .filter(|ground| (ground.height - feet.y).abs() <= tolerance)
             .max_by(|a, b| a.height.total_cmp(&b.height))
             .map(|mut ground| {

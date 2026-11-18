@@ -1,7 +1,29 @@
 //! Native ship-frame carrying and movement reports, using rendered authored decks.
-use crate::{GameClient, transport_motion::LocalTransport};
+use crate::{GameClient, ground::floor_footprint, transport_motion::LocalTransport};
+use glam::Vec3;
 use godot::prelude::*;
-use shared::{components::TransportPassenger, transport_route::TransportPose};
+use shared::{
+    components::TransportPassenger, movement::GROUND_SNAP_THRESHOLD, transport_route::TransportPose,
+};
+
+/// Sailing uses the same body footprint as ground prediction. A stair rail can be the
+/// first hit of the centre ray while a walkable landing still supports the survivor.
+fn on_transport(
+    feet: Vec3,
+    ship: u64,
+    sailing: bool,
+    contact: impl Fn(Vec3) -> Option<(u64, f32)>,
+) -> bool {
+    if contact(feet).is_some_and(|(object, _)| object == ship) {
+        return true;
+    }
+    sailing
+        && floor_footprint(feet)
+            .filter_map(contact)
+            .any(|(object, height)| {
+                object == ship && (height - feet.y).abs() <= GROUND_SNAP_THRESHOLD
+            })
+}
 
 impl GameClient {
     fn replicated_transport_passenger(&self) -> Option<TransportPassenger> {
@@ -10,6 +32,11 @@ impl GameClient {
             .and_then(|id| self.replica.unit(id))
             .and_then(|unit| unit.get::<TransportPassenger>())
             .copied()
+    }
+
+    pub(crate) fn aboard_survival_ship(&self) -> bool {
+        self.replicated_transport_passenger()
+            .is_some_and(|frame| self.game_objects.is_sailing_hull(frame.transport))
     }
 
     pub(super) fn transport_ready(&self) -> bool {
@@ -84,9 +111,13 @@ impl GameClient {
             .and_then(|world| world.get_direct_space_state())
             .ok_or("transport passenger physics space unavailable")?;
         let at = player.get_position();
-        let feet = glam::Vec3::new(at.x, at.y, at.z);
-        let floor = crate::game_objects::floor_object(&space, feet);
-        if !carrier.pending_board && floor != Some(carrier.ship) {
+        let feet = Vec3::from_array(at.to_array());
+        let sailing = self.game_objects.is_sailing_hull(carrier.ship);
+        let contact = |point| {
+            let (id, height) = crate::game_objects::floor_object_contact(&space, point)?;
+            Some((self.game_objects.carrying_object(id), height))
+        };
+        if !carrier.pending_board && !on_transport(feet, carrier.ship, sailing, contact) {
             carrier.attached = false;
             carrier.pending_disembark = true;
             return Ok(None);
@@ -104,5 +135,27 @@ impl GameClient {
             position: local.position,
             orientation: local.orientation,
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn survival_boat_keeps_a_passenger_supported_at_the_stair_edge() {
+        // Recorded while walking down the Westfall transport's aft stairs. The centre
+        // ray hits a nonwalkable face; the landing to the side is level with the feet.
+        let feet = Vec3::new(-11492.263, 12.337733, -2052.8416);
+        let ship = 100017;
+        let landing = |point: Vec3| (point.z > feet.z + 0.3).then_some((ship, 12.337953));
+        assert!(on_transport(feet, ship, true, landing));
+        assert!(!on_transport(feet, ship, false, landing));
+        assert!(!on_transport(feet, ship, true, |point| {
+            landing(point).map(|(object, _)| (object, 11.143822))
+        }));
+        assert!(!on_transport(feet, ship, true, |point| {
+            landing(point).map(|(_, height)| (ship + 1, height))
+        }));
     }
 }

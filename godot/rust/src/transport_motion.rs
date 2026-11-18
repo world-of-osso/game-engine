@@ -49,6 +49,55 @@ impl TransportView {
     }
 }
 
+/// Interpolate between received free-sailing poses. Never predict beyond server water admission.
+pub(crate) struct SailingView {
+    from: TransportPose,
+    target: TransportPose,
+    elapsed: f32,
+}
+
+impl SailingView {
+    const STEP: f32 = 0.05;
+
+    pub fn new(pose: TransportPose) -> Self {
+        Self {
+            from: pose,
+            target: pose,
+            elapsed: Self::STEP,
+        }
+    }
+
+    pub fn observe(&mut self, pose: TransportPose) {
+        if self.target == pose {
+            return;
+        }
+        self.from = self.pose();
+        self.target = pose;
+        self.elapsed = 0.0;
+    }
+
+    pub fn advance(&mut self, dt: f32) -> bool {
+        if self.elapsed >= Self::STEP {
+            return false;
+        }
+        self.elapsed = (self.elapsed + dt).min(Self::STEP);
+        true
+    }
+
+    pub fn pose(&self) -> TransportPose {
+        let t = self.elapsed / Self::STEP;
+        let position = std::array::from_fn(|i| {
+            self.from.position[i] + (self.target.position[i] - self.from.position[i]) * t
+        });
+        let radians = self.target.orientation - self.from.orientation;
+        let turn = radians.sin().atan2(radians.cos());
+        TransportPose {
+            position,
+            orientation: self.from.orientation + turn * t,
+        }
+    }
+}
+
 pub(crate) struct LocalTransport {
     pub ship: u64,
     pub epoch: u32,

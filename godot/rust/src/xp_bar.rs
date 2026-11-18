@@ -43,10 +43,12 @@ fn xp_bar_state(update: PlayerXpUpdate, hovered: bool) -> XpBarState {
 }
 
 impl GameClient {
-    /// No bar outside the world or before the server's first `PlayerXpUpdate`.
+    /// Retail OverrideActionBar owns vehicle XP layout (`UpdateXpBar`), not the
+    /// standalone Forever tracking strip. The Survival helm has no XP display.
     pub(super) fn update_xp_bar(&mut self) -> Result<(), FrameError> {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
-        let Some(update) = self.account.xp.filter(|_| in_world) else {
+        let helm = self.survival_npcs.sailing.helm.is_some();
+        let Some(update) = self.account.xp.filter(|_| in_world && !helm) else {
             self.xp_bar.free_ui();
             return Ok(());
         };

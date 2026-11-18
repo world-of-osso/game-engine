@@ -33,6 +33,9 @@ pub(crate) enum SurvivalNpcMessage {
     Cargo(SurvivalVehicleCargo),
     VehicleFailed(SurvivalVehicleFailed),
     VehicleWork(SurvivalVehicleProgress),
+    Helm(shared::protocol::SurvivalHelm),
+    BoatRepair(shared::protocol::SurvivalBoatRepair),
+    BoatError(shared::protocol::SurvivalBoatError),
 }
 
 /// Decode `message` as `M` into its variant, or hand it back.
@@ -52,7 +55,7 @@ fn survival_npc_message(
     use SurvivalNpcMessage as M;
     let decoders: [fn(
         ProtocolMessage,
-    ) -> Result<Result<SurvivalNpcMessage, ProtocolMessage>, String>; 16] = [
+    ) -> Result<Result<SurvivalNpcMessage, ProtocolMessage>, String>; 19] = [
         |m| as_variant(m, M::Dialog),
         |m| as_variant(m, M::Result),
         |m| as_variant(m, M::Closed),
@@ -69,6 +72,9 @@ fn survival_npc_message(
         |m| as_variant(m, M::Cargo),
         |m| as_variant(m, M::VehicleFailed),
         |m| as_variant(m, M::VehicleWork),
+        |m| as_variant(m, M::Helm),
+        |m| as_variant(m, M::BoatRepair),
+        |m| as_variant(m, M::BoatError),
     ];
     let mut message = message;
     for decoder in decoders {
@@ -139,6 +145,14 @@ impl Account {
         action: SurvivalVehicleAction,
     ) -> Result<(), SessionError> {
         self.send_survival(SurvivalVehicleRequest { vehicle, action })
+    }
+
+    pub fn send_survival_boat(
+        &self,
+        boat: u64,
+        action: shared::protocol::SurvivalBoatAction,
+    ) -> Result<(), SessionError> {
+        self.send_survival(shared::protocol::SurvivalBoatRequest { boat, action })
     }
 }
 

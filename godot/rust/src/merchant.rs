@@ -334,7 +334,13 @@ impl GameClient {
 
     fn use_game_object(&mut self, id: u64) -> Result<bool, FrameError> {
         // A survival tree: fell it with the axe in hand, or search it for wood once felled.
-        if self.survival_wood.is_tree(id)
+        let boat = self
+            .replica
+            .unit(id)
+            .and_then(|unit| unit.get::<shared::protocol::GameObjectInfo>())
+            .is_some_and(|info| info.entry == shared::protocol::SURVIVAL_BOAT_ENTRY);
+        if boat
+            || self.survival_wood.is_tree(id)
             || self
                 .replica
                 .unit(id)

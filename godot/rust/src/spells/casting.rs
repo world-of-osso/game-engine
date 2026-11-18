@@ -197,6 +197,7 @@ impl GameClient {
         self.account.survival_fields.advance(delta);
         self.account.survival_bases.advance(delta);
         self.survival_npcs.client.advance(delta);
+        self.survival_npcs.sailing.advance(delta);
         // An ended treatment, search, craft, aimed ability, field work, fishing channel,
         // build or vehicle work finishes or interrupts its bar before a next one starts.
         if let Some(player) = player {
@@ -206,6 +207,9 @@ impl GameClient {
             ended.extend(self.account.survival_fields.take_ended());
             ended.extend(self.account.survival_bases.take_ended());
             ended.extend(self.survival_npcs.client.take_ended());
+            if let Some(interrupted) = self.survival_npcs.sailing.ended.take() {
+                ended.push((game_engine_ui_survival::sailing::REPAIR_CAST, interrupted));
+            }
             for (cast_id, interrupted) in ended {
                 if interrupted {
                     let reason = shared::spell_data::CastFailReason::Interrupted;
@@ -225,6 +229,13 @@ impl GameClient {
             .or_else(|| self.account.survival_combat.cast())
             .or_else(|| self.account.survival_bases.cast())
             .or_else(|| self.survival_npcs.client.cast())
+            .or_else(|| {
+                self.survival_npcs
+                    .sailing
+                    .repair
+                    .as_ref()
+                    .map(|(_, cast)| cast)
+            })
             .cloned()
             .or_else(|| self.survival_field_cast());
         for id in units.into_iter().flatten() {
@@ -258,6 +269,9 @@ impl GameClient {
     fn survival_cast_art(&self, cast_id: u32) -> Option<u32> {
         use game_engine_ui_model::survival_ability_cast::AbilityCast;
         use game_engine_ui_model::survival_scavenging::{SEARCH_ART_SPELL, SEARCH_CAST_ID};
+        if cast_id == game_engine_ui_survival::sailing::REPAIR_CAST {
+            return Some(game_engine_ui_survival::sailing::REPAIR_ICON);
+        }
         if cast_id == game_engine_ui_survival::npc_client::VEHICLE_WORK_CAST_ID {
             return self.survival_npcs.client.work_icon();
         }
@@ -282,6 +296,12 @@ impl GameClient {
     /// Retail `ToggleGameMenu`'s `SpellStopCasting` for a survivor's search, craft, felling,
     /// field work, fishing, build or repair: asks the server to stop it; false while none runs.
     pub(crate) fn stop_survival_action(&self) -> bool {
+        if let Some((boat, _)) = self.survival_npcs.sailing.repair.as_ref() {
+            return self
+                .account
+                .send_survival_boat(*boat, shared::protocol::SurvivalBoatAction::CancelRepair)
+                .is_ok();
+        }
         let account = &self.account;
         if account.survival_scavenging.cast().is_some() {
             return account.send_survival_cancel_action().is_ok();
