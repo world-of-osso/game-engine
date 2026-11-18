@@ -126,6 +126,20 @@ pub fn quality_color(quality: u8) -> &'static str {
     }
 }
 
+/// Retail hyperlink colour from the same RGBA values used for item quality labels.
+pub fn quality_link_color(quality: u8) -> String {
+    let mut channels = quality_color(quality).split(',');
+    let [red, green, blue, alpha] = std::array::from_fn(|_| {
+        let channel = channels
+            .next()
+            .expect("item quality colour contains four channels")
+            .parse::<f32>()
+            .expect("item quality colour channel is numeric");
+        (channel * f32::from(u8::MAX)).round() as u8
+    });
+    format!("|c{alpha:02x}{red:02x}{green:02x}{blue:02x}")
+}
+
 /// A MerchantFrame action for the server, sent to the open vendor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MerchantRequest {
