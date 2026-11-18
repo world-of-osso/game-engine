@@ -10,7 +10,7 @@ Character select lists characters by game mode (Retail `C_GameRules`: `GetCurren
 - [x] A `GameModeCharacterList` for the asked-for mode replaces the roster and the current mode; a refused switch keeps both and shows the server's reason.
 - [x] `SurvivalRoster` gives the background and world of each listed survivor; leaving survival mode drops them.
 - [x] A created survivor (`SurvivalCreateCharacterResponse`) joins the roster only while the survival list is shown; the creation result reaches the create screen either way.
-- [x] `SurvivalSession` records the survival world the player entered.
+- [x] `SurvivalSession` records the survival world the player entered. Once the world is visible, its name appears once in the Retail `ZoneTextFrame` position/style and fades out on the Retail 0.5 s / 1 s / 2 s schedule. Loading does not consume this display time; standard entry does not trigger this banner.
 - [x] `SurvivalSkills` keeps the survivor's latest skills, abilities and recipes; entering the world with a character or logging in again drops them, so a standard character has none. `SurvivalAbilityResult` reaches the host; `Account::send_survival_ability` sends `SurvivalAbility` with the current target on `SurvivalChannel`.
 - [x] A survivor's Character frame shows Character and Skills tabs (game-server `docs/specs/survival-mode.md` sections 4 and 19); Reputation and Currency keys open Skills for a survivor.
 - [x] A survivor that loses its connection in the world reconnects through the survival list: the login list (standard) is never used to pick the character; the client asks for the survival list and enters the same character from it. Standard characters reconnect from the login list as before.
@@ -29,12 +29,14 @@ Character select lists characters by game mode (Retail `C_GameRules`: `GetCurren
 - `godot/rust/src/character_frame/survival_skills.rs` — the Skills tab's view, clicks and refused-ability errors; `godot/ui-model/src/character_frame/skills.rs` — the tab's frames (Classic SkillFrame, Forever Camelot SkillsFrame).
 - `godot/rust/src/account.rs` — message routing, `select_game_mode`, `send_survival_create_character`, effect sends.
 - `godot/network/src/lib.rs` — bridge subscriptions.
+- `godot/rust/src/survival_zone_text.rs`, `godot/ui-survival/src/zone_text.rs` and `godot/ui-model/src/survival_zone_text.rs` — world-entry banner, from Mainline `ZoneText.xml`, `ZoneText.lua`, `GameFontStyles.xml` and `GameFonts.xml`.
 - `godot/rust/src/lib.rs` — host arm for the game mode events; `godot/rust/src/game_modes.rs` feeds them to the drawer ([game mode select](game-mode-select.md)).
 
 ## Tests asserting this spec
 
 - `godot/session/tests/game_modes.rs` — mode list, selection rules, mode lists and survival details, refused switch, survivor creation, survivor and standard reconnect.
-- `godot/rust/src/account_game_modes_tests.rs` — wire messages through `Account::dispatch_message`, failed selection send.
+- `godot/rust/src/account_game_modes_tests.rs` — wire messages through `Account::dispatch_message`, including the banner event with the server world name, and failed selection send.
+- `godot/ui-model/src/survival_zone_text.rs` — fade-in, hold, fade-out and expiry.
 - `godot/session/tests/survival_skills.rs` — snapshot kept and dropped.
 - `godot/rust/src/account_survival_skills.rs` tests — skills and ability results through `Account::dispatch_message`.
 - `godot/ui-model/tests/character_skills.rs` — groups, ability lines, actions, tabs and list in both presets, abilities and the active toggle.
