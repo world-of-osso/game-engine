@@ -115,6 +115,36 @@ fn ring_tooltips_list_the_state_rate_and_each_contributor() {
 }
 
 #[test]
+fn severe_weather_contributors_have_tooltip_labels() {
+    let mut status = status();
+    status
+        .warmth
+        .contributors
+        .push(share(SurvivalContributor::Blizzard, -2.0));
+    status
+        .thirst_rate
+        .contributors
+        .push(share(SurvivalContributor::HeatWave, 2.5));
+    let hud = SurvivalNeedsHud {
+        status: Some(status),
+        comforts: Vec::new(),
+    };
+
+    assert!(
+        hud.ring(NeedRing::Warmth)
+            .unwrap()
+            .tooltip_text
+            .contains("Blizzard: -2.0 °C")
+    );
+    assert!(
+        hud.ring(NeedRing::Thirst)
+            .unwrap()
+            .tooltip_text
+            .ends_with("Heat wave: +2.5")
+    );
+}
+
+#[test]
 fn the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
     let mut hud = hud();
     assert_eq!(hud.waterskin(), (0.75, false));
