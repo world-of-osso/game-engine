@@ -28,6 +28,7 @@ pub const SURVIVAL_BUILD_FRAME: &str = "SurvivalBuildFrame";
 pub const SURVIVAL_BASE_PANEL: &str = "SurvivalBasePanel";
 pub const BUILD_TOGGLE_ACTION: &str = "survival:build:toggle";
 pub const BUILD_PICK_PREFIX: &str = "survival:build:pick:";
+pub const BUILD_TILE_PREFIX: &str = "SurvivalBuildTile";
 pub const PANEL_CLOSE_ACTION: &str = "survival:panel:close";
 pub const PANEL_REPAIR_ACTION: &str = "survival:panel:repair";
 pub const PANEL_TAKE_DOWN_ACTION: &str = "survival:panel:takedown";
@@ -196,7 +197,7 @@ fn tile_grid(
 /// under it (chosen: Retail tiles name decor only in their tooltip), the active art while
 /// it is placed. Unlearned structures are disabled; unaffordable ones are desaturated.
 fn build_tile(tile: &BuildTile, left: f32, top: f32) -> Element {
-    let prefix = format!("SurvivalBuildTile{:?}", tile.kind);
+    let prefix = format!("{BUILD_TILE_PREFIX}{:?}", tile.kind);
     let atlas = if tile.placing {
         ACTIVE_TILE
     } else {
@@ -214,7 +215,7 @@ fn build_tile(tile: &BuildTile, left: f32, top: f32) -> Element {
     };
     let action = format!("{BUILD_PICK_PREFIX}{:?}", tile.kind);
     rsx! {button {name:{DynName(prefix.clone())},width:TILE,height:TILE,left,top,pos_type:"absolute",onclick:action,disabled,button_default_skin:false,
-        tooltip_title:{tile.name.as_str()},tooltip_text:{tile.tooltip.as_str()},
+        tooltip_provider:"survival_build_tile",tooltip_anchor:"ANCHOR_RIGHT",
         {background}
         texture {name:{DynName(format!("{prefix}Icon"))},texture_fdid:{tile.icon_fdid},width:56.0,height:56.0,left:20.5,top:10.0,pos_type:"absolute",alpha,desaturated:dim,mouse_enabled:false}
         fontstring {name:{DynName(format!("{prefix}Name"))},text:{tile.name.as_str()},width:89.0,height:24.0,left:4.0,top:68.0,pos_type:"absolute",font_size:11.0,font_color:color,justify_h:"CENTER",shadow_color:"0.0,0.0,0.0,1.0",shadow_offset:"1,-1",mouse_enabled:false}

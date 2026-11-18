@@ -10,12 +10,14 @@ use std::time::Instant;
 use game_engine_core::input_bindings_data::InputAction;
 use game_engine_core::player_physics_data::GroundState;
 use game_engine_session::SessionScreen;
-use game_engine_ui_model::survival_bases::{Preview, SurvivalBuildView, SurvivalPanelView};
+use game_engine_ui_model::survival_bases::{
+    Preview, SurvivalBuildView, SurvivalPanelView, build_tooltip,
+};
 use game_engine_ui_survival::bases_component::{
-    BUILD_FRAMES, BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, EMPTY_SLOT, GRANT_NAME_BOX,
-    PANEL_BARRICADE_ACTION, PANEL_BRACE_ACTION, PANEL_CLOSE_ACTION, PANEL_GRANT_ACTION,
-    PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, PANEL_REVOKE_PREFIX, PANEL_TAKE_DOWN_ACTION,
-    STORAGE_TAKE_PREFIX,
+    BUILD_FRAMES, BUILD_PICK_PREFIX, BUILD_TILE_PREFIX, BUILD_TOGGLE_ACTION, EMPTY_SLOT,
+    GRANT_NAME_BOX, PANEL_BARRICADE_ACTION, PANEL_BRACE_ACTION, PANEL_CLOSE_ACTION,
+    PANEL_GRANT_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, PANEL_REVOKE_PREFIX,
+    PANEL_TAKE_DOWN_ACTION, STORAGE_TAKE_PREFIX,
 };
 use godot::classes::base_material_3d::{BlendMode, ShadingMode, Transparency};
 use godot::classes::{
@@ -30,6 +32,7 @@ use shared::protocol::{
 };
 
 use crate::rebuild_guard::{self, Rebuild};
+use crate::tooltips::{HoveredFrame, HoveredTooltip};
 use crate::ui::RegistryUi;
 
 /// Placement tints over the preview (chosen: Retail tints decor it cannot place red).
@@ -434,12 +437,38 @@ impl crate::GameClient {
         Ok(true)
     }
 
+    fn survival_build_bag_counts(&self) -> std::collections::BTreeMap<u32, u32> {
+        let bags = &self.merchant.session.inventory.slots;
+        game_engine_ui_model::professions_reagent_counts::crafting_reagent_counts(bags, &[])
+    }
+
+    pub(crate) fn survival_build_tile_tooltip(&self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
+        let ui = hit.ui.bind();
+        let name = ui.registry()?.get(hit.frame)?.name.as_deref()?;
+        self.survival_requirements_tooltip(kind_named(name.strip_prefix(BUILD_TILE_PREFIX)?)?)
+    }
+
+    pub(crate) fn survival_build_preview_tooltip(&self) -> Option<HoveredTooltip> {
+        if self.game_menu_ui.is_some() {
+            return None;
+        }
+        let kind = self.account.survival_bases.mode.preview?.kind;
+        self.survival_requirements_tooltip(kind)
+    }
+
+    fn survival_requirements_tooltip(&self, kind: SurvivalStructureKind) -> Option<HoveredTooltip> {
+        let option = self.account.survival_bases.option(kind)?;
+        let owned = self.survival_build_bag_counts();
+        Some(HoveredTooltip::text(build_tooltip(
+            option, &owned, item_name,
+        )))
+    }
+
     fn sync_build_ui(&mut self) -> Result<(), String> {
-        let owned = self.merchant.session.inventory.crafting_reagent_counts();
+        let owned = self.survival_build_bag_counts();
         let view = self.account.survival_bases.build_view(
             self.ui_viewport(),
             &owned,
-            item_name,
             self.rotate_key_texts(),
             self.aboard_survival_ship(),
         );

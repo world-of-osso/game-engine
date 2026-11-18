@@ -31,7 +31,6 @@ fn tile(kind: SurvivalStructureKind, learned: bool, placing: bool) -> BuildTile 
         kind,
         name: kind.name().into(),
         icon_fdid: 132_362,
-        tooltip: "|cffffffffSimple Wood 6/4|r".into(),
         learned,
         affordable: learned,
         placing,
@@ -172,6 +171,9 @@ fn build_controls_open_the_drawer_and_the_instructions_follow_placing() {
         );
         assert_eq!(text(&open, "SurvivalBuildTileMetalWallName"), "Metal Wall");
         let metal = open.get_by_name("SurvivalBuildTileMetalWall").unwrap();
+        let (_, tooltip) = ui_toolkit::tooltip::tooltip_owner(&open, metal)
+            .expect("unlearned structures still show their requirements");
+        assert_eq!(tooltip.provider.as_deref(), Some("survival_build_tile"));
         assert!(
             matches!(open.get(metal).and_then(|f| f.widget_data.as_ref()), Some(WidgetData::Button(button)) if button.state == ui_toolkit::widgets::button::ButtonState::Disabled),
             "{skin:?}: an unlearned structure is disabled"

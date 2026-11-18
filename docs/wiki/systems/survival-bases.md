@@ -14,6 +14,8 @@ The preview reuses the game-object model pipeline: `GameObjects::preview_visual(
 
 The client snaps the model for display but does not predict a verdict. The existing `SurvivalPlacementCheck` and the build start call the same server check, which includes bag supplies and server collision. A matching reply alone controls the instructions, tint and click. A changed pose or replicated input invalidates the reply, and a held pose is refreshed for changes such as a moving hull. The red and green overlay materials are shared and rebound only when the shown verdict changes.
 
+The build drawer and the world preview share `build_tooltip`, through the native `GameTooltip`. Like Retail recipe reagent lines, short counts and unmet requirements use `RED_FONT_COLOR`; met ones use the highlight color. Unlike the Retail crafting total, Survival counts only bag stacks, not banks or equipped items.
+
 ### Roofs and heights (WP10b)
 
 Roofs, the lean-to and the watchtower are ordinary structures with shapes (`SurvivalStructureShapes`, from game-server `data/structure_shapes.tsv`: GeoBox, scale, covers, deck, ladder). One set of rules in shared-protocol `survival_wp10b_messages.rs` serves every side: `SurvivalStructureShape::on_wall` puts a roof on a wall top (the preview's `survival_roof_placement`, the server's `survival_roof_at` accepts only those poses), `SurvivalCover::shelters` decides shelter on the server and draws the client's roof snow map, `on_deck` decides the server's lookout.

@@ -14,6 +14,11 @@ use std::time::{Duration, Instant};
 mod room_light;
 pub use room_light::RoomInteriorFaces;
 
+use crate::game_tooltip::GameTooltip;
+use crate::item_tooltip::RED_FONT_COLOR;
+use crate::tooltip_presentation::{
+    TOOLTIP_DESCRIPTION_COLOR, TOOLTIP_WHITE, TooltipLineState, TooltipPresentation,
+};
 use shared::casting::CastState;
 use shared::protocol::{
     ItemLocation, SurvivalAbilityId, SurvivalActionState, SurvivalBuildError, SurvivalBuildList,
@@ -42,8 +47,6 @@ pub const ROTATE_STEP: f32 = std::f32::consts::PI / 12.0;
 /// `NORMAL_FONT_COLOR`, `HIGHLIGHT_FONT_COLOR`, `RED_FONT_COLOR` and `GREEN_FONT_COLOR`
 /// as FontString colour codes.
 const NORMAL_CODE: &str = "|cffffd100";
-const HIGHLIGHT_CODE: &str = "|cffffffff";
-const RED_CODE: &str = "|cffff2020";
 const GREEN_CODE: &str = "|cff20ff20";
 
 /// Whether the segment from `from` to `to` passes through the box `(min, max)` (slab
@@ -502,7 +505,9 @@ impl SurvivalBasesState {
         let previous = self
             .placement_probe
             .filter(|probe| probe.request.place == place && probe.builder == builder);
-        if previous.is_some_and(|probe| now.saturating_duration_since(probe.sent_at) < PLACEMENT_RECHECK_INTERVAL) {
+        if previous.is_some_and(|probe| {
+            now.saturating_duration_since(probe.sent_at) < PLACEMENT_RECHECK_INTERVAL
+        }) {
             return None;
         }
         self.next_placement_check_id = self.next_placement_check_id.wrapping_add(1);
@@ -855,7 +860,6 @@ pub struct BuildTile {
     pub kind: SurvivalStructureKind,
     pub name: String,
     pub icon_fdid: u32,
-    pub tooltip: String,
     /// The survivor's skills allow it; others are disabled.
     pub learned: bool,
     /// Its materials and tools are in the bags.
@@ -927,7 +931,6 @@ impl SurvivalBasesState {
         &self,
         viewport: [f32; 2],
         owned: &BTreeMap<u32, u32>,
-        item_name: impl Fn(u32) -> String,
         (rotate_left, rotate_right): (String, String),
         aboard_ship: bool,
     ) -> SurvivalBuildView {
@@ -939,7 +942,6 @@ impl SurvivalBasesState {
                 kind: option.kind,
                 name: option.kind.name().into(),
                 icon_fdid: option.icon_file_data_id,
-                tooltip: build_tooltip(option, owned, &item_name),
                 learned: option.learned,
                 affordable: self.affordable(option.kind, owned),
                 placing: self.mode.placing == Some(option.kind),
@@ -1054,39 +1056,57 @@ fn storage_view(
     }
 }
 
-/// A build drawer tile's tooltip text under its name: the materials with the bags' counts
-/// (`have/need`, short ones in `RED_FONT_COLOR`), tools, skills, build time and health.
+/// The drawer tile and its active world preview share the same GameTooltip content.
 pub fn build_tooltip(
     option: &SurvivalBuildOption,
     owned: &BTreeMap<u32, u32>,
     item_name: impl Fn(u32) -> String,
-) -> String {
-    let count = |item: u32| owned.get(&item).copied().unwrap_or(0);
-    let colour = |met: bool| if met { HIGHLIGHT_CODE } else { RED_CODE };
+) -> GameTooltip {
+    let count = |item: u32| owned.get(&item).copied().unwrap_or_default();
     let materials = option.materials.iter().map(|material| {
         let (have, need) = (count(material.item_id), u32::from(material.count));
         let name = item_name(material.item_id);
-        format!("{}{name} {have}/{need}|r", colour(have >= need))
+        requirement_line(format!("{name} {have}/{need}"), have >= need)
     });
-    let tools = option.tools.iter().map(|&tool| {
-        let code = colour(count(tool) > 0);
-        format!("{code}Requires {}|r", item_name(tool))
-    });
+    let tools = option
+        .tools
+        .iter()
+        .map(|&tool| requirement_line(format!("Requires {}", item_name(tool)), count(tool) > 0));
     let seconds = option.build_ms as f32 / 1000.0;
-    let build_time = format!("{NORMAL_CODE}Build time:|r {seconds:.0} sec");
-    let health =
-        (option.max_health > 0).then(|| format!("{NORMAL_CODE}Health:|r {}", option.max_health));
-    let lines: Vec<String> = materials
+    let time = TooltipLineState::colored(
+        format!("Build time: {seconds:.0} sec"),
+        TOOLTIP_DESCRIPTION_COLOR,
+    );
+    let health = (option.max_health > 0).then(|| {
+        TooltipLineState::colored(
+            format!("Health: {}", option.max_health),
+            TOOLTIP_DESCRIPTION_COLOR,
+        )
+    });
+    let lines = materials
         .chain(tools)
         .chain(skills_line(option))
-        .chain(std::iter::once(build_time))
+        .chain([time])
         .chain(health)
         .collect();
-    lines.join("\n")
+    GameTooltip::new(
+        TooltipPresentation {
+            title: option.kind.name().into(),
+            title_color: TOOLTIP_WHITE,
+            lines,
+            ..TooltipPresentation::default()
+        },
+        None,
+    )
+}
+
+fn requirement_line(text: String, met: bool) -> TooltipLineState {
+    let color = if met { TOOLTIP_WHITE } else { RED_FONT_COLOR };
+    TooltipLineState::colored(text, color)
 }
 
 /// `Requires Carpentry 4, Mechanics 2`, red while the survivor's skills fall short.
-fn skills_line(option: &SurvivalBuildOption) -> Option<String> {
+fn skills_line(option: &SurvivalBuildOption) -> Option<TooltipLineState> {
     let skills: Vec<String> = [
         ("Carpentry", option.carpentry),
         ("Mechanics", option.mechanics),
@@ -1098,12 +1118,10 @@ fn skills_line(option: &SurvivalBuildOption) -> Option<String> {
     if skills.is_empty() {
         return None;
     }
-    let code = if option.learned {
-        NORMAL_CODE
-    } else {
-        RED_CODE
-    };
-    Some(format!("{code}Requires {}|r", skills.join(", ")))
+    Some(requirement_line(
+        format!("Requires {}", skills.join(", ")),
+        option.learned,
+    ))
 }
 
 /// The base panel's lines for `structure`: health with Quick Brace's share, owner, and

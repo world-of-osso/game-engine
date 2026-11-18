@@ -213,7 +213,6 @@ fn placement_presents_the_server_verdict_and_the_same_refusal_text_as_building()
         let view = state.build_view(
             [1920.0, 1080.0],
             &BTreeMap::new(),
-            |_| String::new(),
             (String::new(), String::new()),
             false,
         );
@@ -583,23 +582,37 @@ fn tooltips_and_panel_lines_name_materials_skills_health_and_access() {
         _ => "Salvaged Scrap Metal".to_string(),
     };
     let barricade = state.option(SurvivalStructureKind::Barricade).unwrap();
+    let tooltip = build_tooltip(barricade, &owned, name);
+    let lines: Vec<_> = tooltip
+        .content
+        .lines
+        .iter()
+        .map(|line| (line.left_text.as_str(), line.left_color))
+        .collect();
+    assert_eq!(tooltip.content.title, barricade.kind.name());
     assert_eq!(
-        build_tooltip(barricade, &owned, name),
-        "|cffffffffSimple Wood 6/4|r\n\
-         |cffff2020Handful of Copper Bolts 2/8|r\n\
-         |cffff2020Requires Blacksmith Hammer|r\n\
-         |cffffd100Build time:|r 6 sec\n\
-         |cffffd100Health:|r 300"
+        lines,
+        [
+            ("Simple Wood 6/4", TOOLTIP_WHITE),
+            ("Handful of Copper Bolts 2/8", RED_FONT_COLOR),
+            ("Requires Blacksmith Hammer", RED_FONT_COLOR),
+            ("Build time: 6 sec", TOOLTIP_DESCRIPTION_COLOR),
+            ("Health: 300", TOOLTIP_DESCRIPTION_COLOR),
+        ]
     );
     assert!(!state.affordable(SurvivalStructureKind::Barricade, &owned));
     owned.insert(COPPER_BOLTS, 8);
     owned.insert(BLACKSMITH_HAMMER, 1);
+    let ready = build_tooltip(barricade, &owned, name);
+    assert_eq!(ready.content.lines[1].left_color, TOOLTIP_WHITE);
+    assert_eq!(ready.content.lines[2].left_color, TOOLTIP_WHITE);
     assert!(state.affordable(SurvivalStructureKind::Barricade, &owned));
     let metal = state.option(SurvivalStructureKind::MetalWall).unwrap();
-    assert!(
-        build_tooltip(metal, &owned, name)
-            .contains("|cffff2020Requires Carpentry 4, Mechanics 2|r")
-    );
+    let unlearned = build_tooltip(metal, &owned, name);
+    assert!(unlearned.content.lines.contains(&TooltipLineState::colored(
+        "Requires Carpentry 4, Mechanics 2",
+        RED_FONT_COLOR
+    )));
 
     let mut stake = structure(10, SurvivalStructureKind::ClaimStake, SITE.0, SITE.1);
     stake.brace = 50;
@@ -632,13 +645,7 @@ fn the_build_view_lists_tiles_with_their_state_and_the_placement_reason() {
     let mut owned = BTreeMap::new();
     owned.insert(SIMPLE_WOOD, 2);
     let keys = ("Mouse Wheel Up".to_string(), "Mouse Wheel Down".to_string());
-    let view = state.build_view(
-        [1366.0, 768.0],
-        &owned,
-        |_| "Simple Wood".into(),
-        keys.clone(),
-        false,
-    );
+    let view = state.build_view([1366.0, 768.0], &owned, keys.clone(), false);
     assert!(!view.open);
     assert_eq!(view.status, "No base: place a Claim Stake to claim one.");
     let tiles: Vec<_> = view
@@ -662,13 +669,7 @@ fn the_build_view_lists_tiles_with_their_state_and_the_placement_reason() {
     });
     state.set_preview(Some((SITE.0, SITE.1, 40.0)), SITE, flat);
     confirm_placement(&mut state, SITE, Some(SurvivalBuildError::ClaimOverlap));
-    let view = state.build_view(
-        [1366.0, 768.0],
-        &owned,
-        |_| "Simple Wood".into(),
-        keys,
-        false,
-    );
+    let view = state.build_view([1366.0, 768.0], &owned, keys, false);
     assert!(view.open && view.placing);
     assert!(view.tiles[0].placing);
     assert_eq!(view.status, "Base of Ash (30 yd)");
@@ -685,7 +686,6 @@ fn survival_boat_build_drawer_names_the_ship_instead_of_a_land_claim() {
     let view = state.build_view(
         [1366.0, 768.0],
         &BTreeMap::new(),
-        |_| "Simple Wood".into(),
         ("Mouse Wheel Up".into(), "Mouse Wheel Down".into()),
         true,
     );
@@ -783,12 +783,7 @@ fn the_panel_offers_barricade_on_an_unboarded_door_and_quick_brace_to_survivors_
     let view = |state: &SurvivalBasesState, object, abilities: &[SurvivalAbilityId]| {
         let mut state = state.clone();
         state.panel = Some(object);
-        let view = state.panel_view(
-            [1366.0, 768.0],
-            ("Ash", abilities),
-            |_| 0,
-            |_| String::new(),
-        );
+        let view = state.panel_view([1366.0, 768.0], ("Ash", abilities), |_| 0);
         let view = view.expect("a panel");
         (view.barricade, view.brace)
     };
