@@ -22,6 +22,36 @@ use ui_toolkit::screen::{Screen, SharedContext};
 use ui_toolkit::strata::FrameStrata;
 use ui_toolkit::widgets::texture::TextureSource;
 
+#[test]
+fn xp_only_chapter_end_opens_a_forever_toast_without_an_item_catalog() {
+    use game_engine_ui_model::survival_story::{EXPERIENCE_ICON, chapter_toast};
+    use shared::protocol::SurvivalStoryChapterEnded;
+
+    set_thread_skin(ActiveSkin::Forever);
+    let end = SurvivalStoryChapterEnded {
+        world_id: 1,
+        story: "After the Harvest".into(),
+        act: 1,
+        chapter: "The Siege of Goldshire".into(),
+        place: "Goldshire".into(),
+        experience: 200,
+        items: vec![],
+        points: 1,
+        top_contributors: vec!["Wren".into()],
+        chat_line: "Most of the work was done by Wren.".into(),
+    };
+    let mut toast = chapter_toast(&end, None).unwrap().unwrap();
+    assert_eq!(toast.icon_file_data_id, EXPERIENCE_ICON);
+    toast.alpha = 1.0;
+    let registry = sync(SurvivalStoryView {
+        viewport: [1920., 1080.],
+        toast: Some(toast),
+        ..Default::default()
+    });
+    assert!(has(&registry, STORY_TOAST_FRAME));
+    assert_eq!(text(&registry, "StoryChapterToastRewards"), "200 XP");
+}
+
 fn data_root() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),

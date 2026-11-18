@@ -595,6 +595,11 @@ impl GameClient {
             cluster_style(self.minimap.skin).map_size,
         ));
         if let Some(map_id) = self.world_map_id {
+            blips.extend(game_engine_ui_model::survival_story::story_minimap_blips(
+                &view,
+                map_id,
+                self.survival_story_pois(),
+            ));
             blips.extend(game_engine_ui_model::death_flow::corpse_minimap_blip(
                 &self.death_flow,
                 &view,

@@ -304,6 +304,7 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalPrestigeRefused>()
             .receive::<protocol::SurvivalPrestigeResult>()
             .receive::<protocol::SurvivalStoryChapterEnded>()
+            .receive::<protocol::SurvivalStoryPois>()
             // Survival searches and crafts, container contents, recipes and stations.
             .receive::<protocol::SurvivalActionProgress>()
             .receive::<protocol::SurvivalContainerContents>()

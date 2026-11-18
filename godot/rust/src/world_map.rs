@@ -338,29 +338,14 @@ impl GameClient {
                 &self.account.quests,
                 now,
             ));
-        if let Some(uv) = self.world_map.hovered {
-            let layout =
-                WorldMapLayout::new(state.viewport, self.world_map.display.maximized, true);
-            let [_, _, w, h] = layout.canvas_rect();
-            let hovered = game_engine_ui_model::world_quest_ui::pin_at(&state.pins, uv, [w, h]);
-            if let Some(quest) = hovered.and_then(|id| {
-                self.account
-                    .quests
-                    .world_quests
-                    .iter()
-                    .find(|quest| quest.quest_id == id)
-            }) {
-                let position = [
-                    (uv[0] * w + 18.).min((w - 300.).max(0.)),
-                    (uv[1] * h + 18.).min((h - 160.).max(0.)),
-                ];
-                state.world_quest_tooltip = Some(game_engine_ui_model::world_quest_ui::tooltip(
-                    quest,
-                    now + self.account.quests.server_clock_offset,
-                    position,
-                ));
-            }
-        }
+        state
+            .pins
+            .extend(game_engine_ui_model::survival_story::story_map_pins(
+                &data.catalog,
+                state.map_id,
+                self.survival_story_pois(),
+            ));
+        self.update_map_pin_tooltip(&mut state, now);
         state.highlighted_quest = self.quests.ui.highlighted.or(self.quests.ui.super_tracked);
         state
             .pins
@@ -399,6 +384,46 @@ impl GameClient {
             }
         }
         Some(state)
+    }
+
+    fn update_map_pin_tooltip(&self, state: &mut WorldMapFrameState, now: i64) {
+        use game_engine_ui_model::{survival_story::story_area_poi_name_at, world_quest_ui};
+        let Some(uv) = self.world_map.hovered else {
+            return;
+        };
+        let layout = WorldMapLayout::new(state.viewport, self.world_map.display.maximized, true);
+        let [_, _, w, h] = layout.canvas_rect();
+        let [x, y] = [
+            (uv[0] * w + 18.).min((w - 300.).max(0.)),
+            (uv[1] * h + 18.).min((h - 160.).max(0.)),
+        ];
+        if let Some(name) = story_area_poi_name_at(&state.pins, uv, [w, h]) {
+            state.world_quest_tooltip = Some(
+                game_engine_ui_model::tooltip_presentation::TooltipPresentation {
+                    visible: true,
+                    x,
+                    y,
+                    title: name.into(),
+                    ..Default::default()
+                },
+            );
+            return;
+        }
+        let hovered = world_quest_ui::pin_at(&state.pins, uv, [w, h]);
+        let quest = hovered.and_then(|id| {
+            self.account
+                .quests
+                .world_quests
+                .iter()
+                .find(|q| q.quest_id == id)
+        });
+        if let Some(quest) = quest {
+            state.world_quest_tooltip = Some(world_quest_ui::tooltip(
+                quest,
+                now + self.account.quests.server_clock_offset,
+                [x, y],
+            ));
+        }
     }
 
     fn world_map_quest_offer_pins(

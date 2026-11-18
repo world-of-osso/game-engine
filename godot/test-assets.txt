@@ -2696,6 +2696,9 @@ models/921844.m2
 models/92184400.skin
 models/921844.skel
 
+# Survival chapter alert uses the Retail XP icon for chapters without item rewards.
+textures/894556.blp
+
 # game-engine-godot ui::flare_panel_tests: flare_bronze border and background
 textures/137057.blp
 textures/312922.blp

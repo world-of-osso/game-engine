@@ -697,6 +697,7 @@ impl Account {
             return Ok(());
         };
         self.session.begin_enter_world();
+        self.survival_story = Default::default();
         self.bridge()?
             .send::<_, AuthChannel>(request)
             .map_err(SessionError)
@@ -4169,6 +4170,7 @@ fn is_survival_story_message(message: &ProtocolMessage) -> bool {
         || message.is::<p::SurvivalPrestigeRefused>()
         || message.is::<p::SurvivalPrestigeResult>()
         || message.is::<p::SurvivalStoryChapterEnded>()
+        || message.is::<p::SurvivalStoryPois>()
 }
 
 /// The survival bases messages (`survival_wp10_messages`, roofs and heights
@@ -4217,6 +4219,8 @@ impl Account {
         } else if message.is::<p::SurvivalStoryChapterEnded>() {
             let chapter: p::SurvivalStoryChapterEnded = decode(message)?;
             self.survival_story.receive_chapter_end(chapter);
+        } else if message.is::<p::SurvivalStoryPois>() {
+            self.survival_story.receive_pois(decode(message)?);
         } else {
             return Ok(Err(message));
         }

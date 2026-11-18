@@ -654,4 +654,21 @@ fn survival_story_and_prestige_messages_reach_their_client_state() {
         .is_empty()
     );
     assert_eq!(account.survival_story.chapter_ends, vec![chapter]);
+
+    let poi = shared::protocol::SurvivalStoryPoi {
+        objective_id: 101,
+        map_id: 0,
+        position: [-9455.43, 73.73, 56.95],
+        label: "Goldshire".into(),
+    };
+    let pois = shared::protocol::SurvivalStoryPois {
+        world_id: 1,
+        pois: vec![poi.clone()],
+    };
+    assert!(
+        dispatch_named(&mut account, ProtocolMessage::for_tests(pois), "story POIs").is_empty()
+    );
+    assert_eq!(account.survival_story.pois(Some(1)), &[poi]);
+    assert!(account.survival_story.pois(Some(2)).is_empty());
+    assert!(account.survival_story.pois(None).is_empty());
 }

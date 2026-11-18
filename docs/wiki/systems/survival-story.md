@@ -8,6 +8,12 @@ The server owns world progress, approved text, campaigns and resets. The native 
 
 `survival_story.rs` compares the current view with the last shown view before updating its RegistryUi. The chapter toast uses the existing timed alpha progression. Radio messages use the shared [[survival-hordes]] TalkingHead model host, not a second portrait implementation.
 
+## Chapter completion and objective places
+
+`SurvivalStoryPois` replaces a chapter's POIs for the receiving copy. `survival_story::story_map_pins` uses the canonical `UiMapAssignment` transform; the minimap uses its own rotation, projection and clipping. The world-map pin uses Retail `AreaPOIPinTemplate` and `BaseMapPoiPinMixin:SetTexture` (atlas dimensions), with `poi-town` from `UiTextureAtlasMember` 6050 (32 × 32 on atlas 647, FDID 1121272). The minimap uses the same art at the existing 16-pixel minimap POI size.
+
+The toast queue plays `UI_SCENARIO_STAGE_END` (31757, Retail `SoundKitConstants.lua`) on opening an alert. The XP-only alert uses `interface/icons/xp_icon.blp` (FDID 894556), the same asset used by `DungeonCompletionAlertFrameReward_SetRewardXP` in Retail `AlertFrameSystems.lua`. The alert does not wait for item catalog initialization unless its payload contains items.
+
 ## Logout lifecycle
 
 VERIFIED, SOURCE: a successful prestige result goes through `GameClient::finish_logout`, which ends the account transport, resets the host world and shows the account screen. Calling only `Account::logout_to_character_select` left the host world attached.
