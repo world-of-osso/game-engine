@@ -18,7 +18,7 @@ pub fn zone_text_screen(ctx: &SharedContext) -> Element {
     let name = ctx.get::<String>().expect("survival world name in context");
     rsx! {
         r#frame {
-            name: ZONE_TEXT_FRAME,
+            name: "ZoneTextFrame",
             width: ZONE_FRAME_SIZE, height: ZONE_FRAME_SIZE,
             pos_type: "absolute", top: ZONE_FRAME_TOP, left: "50%", translate_x: "-50%",
             strata: FrameStrata::Low, mouse_enabled: false,
