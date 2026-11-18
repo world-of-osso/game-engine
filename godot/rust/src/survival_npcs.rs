@@ -14,13 +14,16 @@ use game_engine_ui_model::trade_frame_component::{FRAME_LEFT, FRAME_TOP, FRAME_W
 use game_engine_ui_survival::needs_hud_component::VehicleBarDock;
 use game_engine_ui_survival::npc_client::{NpcLine, SurvivalLootWindow, SurvivalNpcClient};
 use game_engine_ui_survival::npc_dialogs::{SurvivalNpcRequest, route};
+use game_engine_ui_survival::sailing::{self, Sailing};
 use game_engine_ui_survival::vehicle_bar::{bar_state, button_request};
 use game_engine_ui_survival::vehicle_bar_component::{
     ACTION_BUTTON_PREFIX, ACTION_LEAVE, VehicleBarState,
 };
 use godot::prelude::*;
 use shared::components::Player;
-use shared::protocol::{SurvivalBarterAction, SurvivalVehicleAction};
+use shared::protocol::{
+    SurvivalBarterAction, SurvivalBoatAction, SurvivalBoatError, SurvivalVehicleAction,
+};
 
 use crate::GameClient;
 use crate::account::SurvivalNpcMessage;
@@ -33,6 +36,7 @@ const STOCK_ANCHOR: [f32; 2] = [FRAME_LEFT + FRAME_W + 12.0, FRAME_TOP];
 #[derive(Default)]
 pub(crate) struct SurvivalNpcs {
     pub(crate) client: SurvivalNpcClient,
+    pub(crate) sailing: Sailing,
     bar_ui: Option<Gd<RegistryUi>>,
 }
 
@@ -52,6 +56,7 @@ impl SurvivalNpcs {
             ui.free();
         }
         self.client.reset();
+        self.sailing = Sailing::default();
     }
 }
 
@@ -143,6 +148,9 @@ impl GameClient {
             }
             M::VehicleFailed(failed) => return self.add_world_error(failed.error.message()),
             M::VehicleWork(progress) => client.receive_work(progress),
+            M::Helm(helm) => self.survival_npcs.sailing.receive_helm(helm),
+            M::BoatRepair(progress) => self.survival_npcs.sailing.receive_repair(progress),
+            M::BoatError(error) => return self.add_world_error(boat_error(error)),
         }
         Ok(())
     }
@@ -335,11 +343,13 @@ impl GameClient {
     /// Whether the survivor rides its vehicle: the OverrideActionBar replaces the main
     /// action bar (Retail `LE_ACTIONBAR_STATE_OVERRIDE`).
     pub(crate) fn riding_survival_vehicle(&self) -> bool {
-        self.survival_npcs
-            .client
-            .vehicle
-            .as_ref()
-            .is_some_and(|state| state.mounted)
+        self.survival_npcs.sailing.helm.is_some()
+            || self
+                .survival_npcs
+                .client
+                .vehicle
+                .as_ref()
+                .is_some_and(|state| state.mounted)
     }
 
     /// Per frame in world: the vehicle bar, its clicks, and the stock or cargo window.
@@ -354,10 +364,10 @@ impl GameClient {
         self.sync_survival_loot();
         let bar = self
             .survival_npcs
-            .client
-            .vehicle
-            .as_ref()
-            .map(bar_state)
+            .sailing
+            .helm
+            .map(sailing::vehicle_bar)
+            .or_else(|| self.survival_npcs.client.vehicle.as_ref().map(bar_state))
             .unwrap_or_default();
         let docked = VehicleBarDock(bar.visible);
         self.sync_vehicle_bar(bar)?;
@@ -419,6 +429,12 @@ impl GameClient {
     /// `ACTIONBUTTON{index + 1}` while riding: the vehicle bar's button (`false` when not
     /// riding, so the main bar's binding acts).
     pub(crate) fn press_vehicle_button(&mut self, index: usize) -> Result<bool, SessionError> {
+        if let Some(boat) = self.survival_npcs.sailing.helm.and_then(|helm| helm.boat) {
+            if let Some(action) = sailing::button(index) {
+                self.account.send_survival_boat(boat, action)?;
+            }
+            return Ok(true);
+        }
         let Some(state) = self
             .survival_npcs
             .client
@@ -438,24 +454,33 @@ impl GameClient {
         let Some(mut ui) = self.survival_npcs.bar_ui.clone() else {
             return Ok(());
         };
-        let Some(state) = self.survival_npcs.client.vehicle.clone() else {
-            return Ok(());
-        };
+        let boat = self.survival_npcs.sailing.helm.and_then(|helm| helm.boat);
+        let vehicle = self.survival_npcs.client.vehicle.clone();
         loop {
             let action = ui.bind_mut().pop_action().to_string();
             if action.is_empty() {
                 return Ok(());
             }
-            let request = if action == ACTION_LEAVE {
-                Some(SurvivalVehicleAction::Dismount)
-            } else {
-                action
-                    .strip_prefix(ACTION_BUTTON_PREFIX)
-                    .and_then(|index| index.parse().ok())
-                    .and_then(|index| button_request(state.kind, index))
-            };
-            if let Some(request) = request {
-                self.account.send_survival_vehicle(state.vehicle, request)?;
+            let leave = action == ACTION_LEAVE;
+            let index = action
+                .strip_prefix(ACTION_BUTTON_PREFIX)
+                .and_then(|index| index.parse().ok());
+            if let Some(boat) = boat {
+                if let Some(request) = if leave {
+                    Some(SurvivalBoatAction::Leave)
+                } else {
+                    index.and_then(sailing::button)
+                } {
+                    self.account.send_survival_boat(boat, request)?;
+                }
+            } else if let Some(state) = &vehicle {
+                if let Some(request) = if leave {
+                    Some(SurvivalVehicleAction::Dismount)
+                } else {
+                    index.and_then(|index| button_request(state.kind, index))
+                } {
+                    self.account.send_survival_vehicle(state.vehicle, request)?;
+                }
             }
         }
     }

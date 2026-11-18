@@ -240,6 +240,31 @@ pub(crate) fn attach_pick_area(visual: &Gd<Node3D>, server_id: u64) -> Result<()
     Ok(())
 }
 
+/// The ship's own faces, not a giant bounding box that occludes its cargo and fittings.
+pub(crate) fn attach_ship_pick(visual: &Gd<Node3D>, server_id: u64) -> Result<(), String> {
+    let shape = visual
+        .get_node_or_null("M2Collision")
+        .and_then(|node| node.get_child(0))
+        .and_then(|node| node.try_cast::<CollisionShape3D>().ok())
+        .and_then(|node| node.get_shape())
+        .ok_or_else(|| format!("Transport {server_id} has no pickable collision shape"))?;
+    let mut area = Area3D::new_alloc();
+    area.set_name(PICK_AREA);
+    area.set_collision_layer(UNIT_PICK_LAYER);
+    area.set_collision_mask(0);
+    area.set_monitoring(false);
+    area.set_meta(UNIT_ID_META, &(server_id as i64).to_variant());
+    area.set_meta(
+        UNIT_VISUAL_META,
+        &visual.instance_id().to_i64().to_variant(),
+    );
+    let mut node = CollisionShape3D::new_alloc();
+    node.set_shape(&shape);
+    area.add_child(&node);
+    visual.clone().add_child(&area);
+    Ok(())
+}
+
 /// The pick box of a unit node's visual, once its model has loaded.
 pub(crate) fn unit_pick_shape(unit: &Gd<Node3D>) -> Option<Gd<CollisionShape3D>> {
     unit.find_child_ex(PICK_AREA)

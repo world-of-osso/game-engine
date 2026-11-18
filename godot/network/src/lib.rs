@@ -353,6 +353,9 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalVehicleCargo>()
             .receive::<protocol::SurvivalVehicleFailed>()
             .receive::<protocol::SurvivalVehicleProgress>()
+            .receive::<protocol::SurvivalHelm>()
+            .receive::<protocol::SurvivalBoatRepair>()
+            .receive::<protocol::SurvivalBoatError>()
             // Survival wood gathering: felling a tree on the cast bar and its refusals.
             .receive::<protocol::SurvivalWoodcuttingProgress>()
             .receive::<protocol::SurvivalWoodcuttingFailed>()

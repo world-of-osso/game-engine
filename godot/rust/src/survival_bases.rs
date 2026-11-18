@@ -285,6 +285,10 @@ impl crate::GameClient {
             return Ok(());
         };
         let builder = wow([builder.x, builder.y, builder.z]);
+        if self.aboard_survival_ship() {
+            self.account.survival_bases.preview_ship_fixture(hit);
+            return self.check_build_preview(builder);
+        }
         let bases = &self.account.survival_bases;
         let footprint = bases
             .mode
@@ -304,6 +308,10 @@ impl crate::GameClient {
             .set_preview(hit, (builder.0, builder.1), |x, y| {
                 sample_ground(&ground, x, y, top)
             });
+        self.check_build_preview(builder)
+    }
+
+    fn check_build_preview(&mut self, builder: (f32, f32, f32)) -> Result<(), String> {
         if let Some(check) = self
             .account
             .survival_bases

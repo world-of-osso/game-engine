@@ -742,6 +742,29 @@ impl SurvivalBasesState {
         self.mode.preview = Some(self.ground_preview(kind, requested, builder, ground));
     }
 
+    /// A moving base has no land circle or terrain height. Use the clicked deck surface,
+    /// and wait for the same server verdict before accepting the placement.
+    pub fn preview_ship_fixture(&mut self, at: Option<(f32, f32, f32)>) {
+        let (Some(kind), Some((x, y, z))) = (self.mode.placing, at) else {
+            self.mode.preview = None;
+            self.clear_placement_check();
+            return;
+        };
+        let pose = SurvivalPose {
+            x,
+            y,
+            z,
+            facing: self.mode.facing,
+        };
+        self.mode.preview = Some(Preview::new(
+            kind,
+            pose,
+            pose,
+            1.0,
+            Some(SurvivalBuildError::NotInClaim),
+        ));
+    }
+
     /// Retail `PlaceInstruction`: the build request for a valid preview; placing ends
     /// (`C_HousingBasicMode.FinishPlacingNewDecor`). An invalid one stays and its reason
     /// goes to the UIErrorsFrame.

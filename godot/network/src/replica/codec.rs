@@ -67,6 +67,7 @@ fn shared_codecs() -> Vec<Codec> {
         Codec::of::<shared::components::VehicleDriverMovement>(),
         Codec::of::<shared::components::TransportState>(),
         Codec::of::<shared::components::TransportPassenger>(),
+        Codec::of::<shared::protocol::SurvivalBoatFixture>(),
         Codec::of::<MovementControl>(),
         Codec::of::<shared::components::ForcedFacing>(),
         Codec::of::<WorldArrival>(),

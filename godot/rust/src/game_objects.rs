@@ -185,6 +185,8 @@ pub(crate) struct GameObjects {
     /// Model-space bounds of each collision shape's faces, by shape instance.
     shape_bounds: HashMap<InstanceId, (glam::Vec3, glam::Vec3)>,
     transports: HashMap<u64, crate::transport_motion::TransportView>,
+    sailing: HashMap<u64, crate::transport_motion::SailingView>,
+    fixtures: HashMap<u64, shared::protocol::SurvivalBoatFixture>,
     light: Option<TerrainLight>,
     particles: Option<ParticlePools>,
     loader: AssetLoader<u32, LoadedVisual>,
@@ -276,7 +278,10 @@ pub(crate) fn is_survival_station(info: &GameObjectInfo) -> bool {
 
 /// Only the two authored scripted bombs admit manual trap interaction.
 pub(crate) fn game_object_info_cursor(info: &GameObjectInfo) -> Option<ActiveWowCursor> {
-    if is_seaforium_bomb(info) || is_survival_station(info) {
+    if info.entry == shared::protocol::SURVIVAL_BOAT_ENTRY
+        || is_seaforium_bomb(info)
+        || is_survival_station(info)
+    {
         Some(ActiveWowCursor::Interact)
     } else {
         game_object_cursor(info.go_type)
@@ -348,6 +353,8 @@ impl GameObjects {
             shape_bounds: HashMap::new(),
             collision_epoch: 0,
             transports: HashMap::new(),
+            sailing: HashMap::new(),
+            fixtures: HashMap::new(),
             light: None,
             particles: None,
         }
@@ -433,9 +440,13 @@ impl GameObjects {
         Some(self.objects.get(&id)?.node.get_global_position())
     }
     pub fn transport_pose(&self, id: u64) -> Option<shared::transport_route::TransportPose> {
-        Some(self.transports.get(&id)?.pose())
+        self.transports
+            .get(&id)
+            .map(|view| view.pose())
+            .or_else(|| self.sailing.get(&id).map(|view| view.pose()))
     }
     pub fn advance_transports(&mut self, delta: f32) {
+        self.advance_sailing(delta);
         for (id, view) in &mut self.transports {
             view.advance(delta);
             let pose = view.pose();
@@ -461,6 +472,41 @@ impl GameObjects {
             body.force_update_transform();
         }
     }
+    pub(crate) fn is_sailing_hull(&self, id: u64) -> bool {
+        self.sailing.contains_key(&id)
+    }
+
+    pub(crate) fn carrying_object(&self, id: u64) -> u64 {
+        self.fixtures
+            .get(&id)
+            .map_or(id, |fixture| fixture.transport)
+    }
+
+    fn advance_sailing(&mut self, dt: f32) {
+        for (id, view) in &mut self.sailing {
+            if !view.advance(dt) {
+                continue;
+            }
+            let hull = &mut self.objects.get_mut(id).expect("sailing hull visual").node;
+            place_on_transport(hull, view.pose());
+        }
+        for (&id, fixture) in &self.fixtures {
+            let Some(ship) = self.sailing.get(&fixture.transport) else {
+                continue;
+            };
+            let pose = ship
+                .pose()
+                .local_to_world(shared::transport_route::TransportPose {
+                    position: fixture.position,
+                    orientation: fixture.orientation,
+                });
+            let Some(obj) = self.objects.get_mut(&id) else {
+                continue;
+            };
+            place_on_transport(&mut obj.node, pose);
+        }
+    }
+
     /// The loaded model node of object `id`.
     fn model_node(&self, id: u64) -> Option<Gd<Node3D>> {
         self.objects
@@ -616,14 +662,28 @@ impl GameObjects {
                 .node
                 .set_meta("game_object_name", &info.name.to_variant());
         }
-        object
-            .node
-            .set_position(Vector3::new(position.x, position.y, position.z));
-        object.node.set_rotation(Vector3::new(
-            0.0,
-            unit.get::<Rotation>().map_or(0.0, |r| r.y),
-            0.0,
-        ));
+        let yaw = unit.get::<Rotation>().map_or(0.0, |rotation| rotation.y);
+        let hull = info.entry == shared::protocol::SURVIVAL_BOAT_ENTRY;
+        if hull {
+            let pose = shared::transport_route::TransportPose {
+                position: [position.x, -position.z, position.y],
+                orientation: yaw - std::f32::consts::FRAC_PI_2,
+            };
+            let view = self
+                .sailing
+                .entry(id)
+                .or_insert_with(|| crate::transport_motion::SailingView::new(pose));
+            view.observe(pose);
+            place_on_transport(&mut object.node, view.pose());
+        } else {
+            object
+                .node
+                .set_position(Vector3::new(position.x, position.y, position.z));
+            object.node.set_rotation(Vector3::new(0.0, yaw, 0.0));
+        }
+        if let Some(fixture) = unit.get::<shared::protocol::SurvivalBoatFixture>() {
+            self.fixtures.insert(id, *fixture);
+        }
         object.node.set_scale(Vector3::ONE * info.scale);
         if changed
             && self.fire_sound_gain.is_some_and(|gain| gain > 0.0)
@@ -787,11 +847,16 @@ impl GameObjects {
         ribbon_model: Option<(Arc<CachedModel>, PathBuf)>,
     ) -> Result<(), String> {
         let object = self.objects.get_mut(&id).expect("attached object exists");
-        if object.pickable
-            && let Err(error) = crate::targeting::attach_pick_area(&visual, id)
-        {
-            visual.free();
-            return Err(error);
+        if object.pickable {
+            let result = if object.entry == shared::protocol::SURVIVAL_BOAT_ENTRY {
+                crate::targeting::attach_ship_pick(&visual, id)
+            } else {
+                crate::targeting::attach_pick_area(&visual, id)
+            };
+            if let Err(error) = result {
+                visual.free();
+                return Err(error);
+            }
         }
         object.node.add_child(&visual);
         let particles = self.place_particles(parent, &visual, id, particle_model)?;
@@ -1010,11 +1075,13 @@ impl GameObjects {
     /// Whether a transport is present: its deck moves without a replicated placement
     /// change, so a floor sample under a foot cannot be reused while one exists.
     pub(crate) fn has_transport(&self) -> bool {
-        !self.transports.is_empty()
+        !self.transports.is_empty() || !self.sailing.is_empty()
     }
 
     pub fn remove(&mut self, id: u64) {
         self.transports.remove(&id);
+        self.sailing.remove(&id);
+        self.fixtures.remove(&id);
         self.waiting.retain(|&(waiting, _)| waiting != id);
         if let Some(object) = self.objects.remove(&id) {
             if object.collision {
@@ -1031,6 +1098,8 @@ impl GameObjects {
         self.colliding = 0;
         self.collision_epoch = self.collision_epoch.wrapping_add(1);
         self.transports.clear();
+        self.sailing.clear();
+        self.fixtures.clear();
         self.waiting.clear();
         self.arrived.clear();
         self.models.clear();
@@ -1038,6 +1107,22 @@ impl GameObjects {
             pools.reset();
         }
         self.light = None;
+    }
+}
+
+fn place_on_transport(node: &mut Gd<Node3D>, pose: shared::transport_route::TransportPose) {
+    let at = Vector3::new(pose.position[0], pose.position[2], -pose.position[1]);
+    let rotation = Vector3::new(0.0, pose.orientation + std::f32::consts::FRAC_PI_2, 0.0);
+    if node.get_position() == at && node.get_rotation().y == rotation.y {
+        return;
+    }
+    node.set_position(at);
+    node.set_rotation(rotation);
+    if let Some(mut body) = node
+        .get_node_or_null("GameObjectModel/M2Collision")
+        .and_then(|body| body.try_cast::<StaticBody3D>().ok())
+    {
+        body.force_update_transform();
     }
 }
 

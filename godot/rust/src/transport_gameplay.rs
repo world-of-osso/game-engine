@@ -12,6 +12,11 @@ impl GameClient {
             .copied()
     }
 
+    pub(crate) fn aboard_survival_ship(&self) -> bool {
+        self.replicated_transport_passenger()
+            .is_some_and(|frame| self.game_objects.is_sailing_hull(frame.transport))
+    }
+
     pub(super) fn transport_ready(&self) -> bool {
         self.replicated_transport_passenger()
             .is_none_or(|frame| self.game_objects.transport_pose(frame.transport).is_some())
@@ -85,7 +90,8 @@ impl GameClient {
             .ok_or("transport passenger physics space unavailable")?;
         let at = player.get_position();
         let feet = glam::Vec3::new(at.x, at.y, at.z);
-        let floor = crate::game_objects::floor_object(&space, feet);
+        let floor = crate::game_objects::floor_object(&space, feet)
+            .map(|object| self.game_objects.carrying_object(object));
         if !carrier.pending_board && floor != Some(carrier.ship) {
             carrier.attached = false;
             carrier.pending_disembark = true;
