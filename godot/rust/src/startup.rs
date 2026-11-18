@@ -108,6 +108,8 @@ impl GameClient {
         explicit_server: bool,
     ) -> Result<(), String> {
         match arguments.target {
+            // A client embedded by a native fixture may already have started its own login.
+            None if self.account.is_connected() => self.attach_login_ui(),
             None => self.connect_for_startup(None, false, false),
             Some(StartupTarget::Screen(screen)) => {
                 self.start_requested_screen(screen, explicit_server, arguments)
