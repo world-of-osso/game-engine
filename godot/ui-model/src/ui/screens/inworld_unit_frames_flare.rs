@@ -528,48 +528,47 @@ fn flare_power_text(spec: &FlareFrame, unit: &FlareUnit<'_>) -> Element {
         width - 2.0 * (FLARE_INSET + TEXT_INSET),
         spec.power_height,
     );
-    let value = if unit
-        .aura_state
-        .is_some_and(|state| state.survival_status.is_some())
-    {
-        format!("{} / {}", power.current, power.max)
-    } else {
-        power.current.to_string()
+    let survival = unit.aura_state.and_then(|state| state.survival_status);
+    let value = match survival {
+        Some(_) => format!("{} / {}", power.current, power.max),
+        None => power.current.to_string(),
     };
-    flare_label(
+    let mut captions = flare_label(
         dyn_name(format!("{}ManaBarText", spec.prefix)),
         &value,
         rect,
         (WHITE, 10.0),
         if spec.mirror { "LEFT" } else { "RIGHT" },
-    )
+    );
+    if let Some(status) = survival {
+        let (x, y, width, height) = rect;
+        // Both labels must be on the bar's overlay, not behind the bar fill.
+        captions.extend(flare_label(
+            dyn_name("PlayerStaminaLabel".into()),
+            status.stamina_label(),
+            (x, y, width / 2.0, height),
+            (WHITE, 10.0),
+            "LEFT",
+        ));
+    }
+    captions
 }
 
-/// The local survivor's stamina label and readouts, using the existing Flare font and shadow.
-pub(super) fn survival_status(
+/// The local survivor's readouts under the frame, using the Flare font and shadow.
+pub(super) fn survival_readouts(
     status: crate::survival_player_status::SurvivalPlayerStatus,
 ) -> Element {
     let (width, height) = FLARE_PLAYER.size;
     let left = FLARE_INSET + TEXT_INSET;
     let text_width = width - 2.0 * left;
-    let power_height = FLARE_PLAYER.power_height;
-    let stamina_y = height - FLARE_INSET - power_height;
-    let stamina = flare_label(
-        dyn_name("PlayerStaminaLabel".into()),
-        status.stamina_label(),
-        (left, stamina_y, text_width / 2.0, power_height),
-        (WHITE, 10.0),
-        "LEFT",
-    );
     let anchors = [
         ("Fatigue", "LEFT"),
         ("Wetness", "CENTER"),
         ("Noise", "RIGHT"),
     ];
     let values = anchors.into_iter().zip(status.readouts());
-    stamina
-        .into_iter()
-        .chain(values.flat_map(|((name, align), text)| {
+    values
+        .flat_map(|((name, align), text)| {
             flare_label(
                 dyn_name(format!("PlayerSurvival{name}")),
                 &text,
@@ -577,7 +576,7 @@ pub(super) fn survival_status(
                 (WHITE, 11.0),
                 align,
             )
-        }))
+        })
         .collect()
 }
 

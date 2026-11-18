@@ -481,7 +481,7 @@ fn player_frame(
         );
         let readouts = state
             .survival_status
-            .map(inworld_unit_frames_flare::survival_status)
+            .map(inworld_unit_frames_flare::survival_readouts)
             .unwrap_or_default();
         flare_frame(
             &FLARE_PLAYER,
