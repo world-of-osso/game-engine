@@ -211,6 +211,15 @@ pub(crate) fn facing_turn_animation_id(previous: f32, facing: f32) -> Option<u16
     turn_animation_id(delta)
 }
 
+fn helm_keys(bindings: &InputBindingsData, input: &impl InputState) -> (i8, i8) {
+    let pressed = |key| bindings.is_pressed(key, input);
+    let throttle =
+        i8::from(pressed(InputAction::MoveForward)) - i8::from(pressed(InputAction::MoveBackward));
+    let right = pressed(InputAction::TurnRight) || pressed(InputAction::StrafeRight);
+    let left = pressed(InputAction::TurnLeft) || pressed(InputAction::StrafeLeft);
+    (throttle, i8::from(right) - i8::from(left))
+}
+
 /// Retail `JumpOrAscendStart` / `SitStandOrDescendStart` (Bindings_Standard.xml:53-65, JUMP
 /// and SITORSTAND): the held ascend (+1) or descend (-1) of a swimmer or flyer.
 fn vertical_input(bindings: &InputBindingsData, input: &impl InputState) -> f32 {
@@ -973,7 +982,8 @@ impl crate::GameClient {
             },
         );
         if self.survival_npcs.sailing.helm.is_some() {
-            self.send_helm_keys(&input)?;
+            let keys = helm_keys(&self.client_options.bindings, &input);
+            self.send_helm_keys(keys)?;
             self.halt_player_movement();
             return Ok(());
         }
@@ -1035,24 +1045,19 @@ impl crate::GameClient {
         self.predict_player(frame, jump, yaw, delta)
     }
 
-    fn send_helm_keys(&mut self, input: &impl InputState) -> Result<(), String> {
+    fn send_helm_keys(&mut self, keys: (i8, i8)) -> Result<(), String> {
         let Some(boat) = self.survival_npcs.sailing.helm.and_then(|helm| helm.boat) else {
             return Ok(());
         };
-        let pressed = |key| self.client_options.bindings.is_pressed(key, input);
-        let throttle = i8::from(pressed(InputAction::MoveForward))
-            - i8::from(pressed(InputAction::MoveBackward));
-        let right = pressed(InputAction::TurnRight) || pressed(InputAction::StrafeRight);
-        let left = pressed(InputAction::TurnLeft) || pressed(InputAction::StrafeLeft);
-        let rudder = i8::from(right) - i8::from(left);
-        if self.survival_npcs.sailing.keys != (throttle, rudder) {
+        let (throttle, rudder) = keys;
+        if self.survival_npcs.sailing.keys != keys {
             self.account
                 .send_survival_boat(
                     boat,
                     shared::protocol::SurvivalBoatAction::Keys { throttle, rudder },
                 )
                 .map_err(|error| error.0)?;
-            self.survival_npcs.sailing.keys = (throttle, rudder);
+            self.survival_npcs.sailing.keys = keys;
         }
         Ok(())
     }

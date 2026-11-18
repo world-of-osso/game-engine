@@ -30,6 +30,18 @@ use crate::account::SurvivalNpcMessage;
 use crate::frame_error::{FrameError, SessionError};
 use crate::ui::RegistryUi;
 
+fn boat_error(error: SurvivalBoatError) -> &'static str {
+    match error {
+        SurvivalBoatError::TooFar => "Out of reach.",
+        SurvivalBoatError::NoAccess => "You don't have access to this ship.",
+        SurvivalBoatError::Busy => "Someone is already using that.",
+        SurvivalBoatError::MissingTools => "Requires a Blacksmith Hammer.",
+        SurvivalBoatError::MissingMaterials => "Missing repair materials.",
+        SurvivalBoatError::SkillTooLow => "Your Carpentry skill is too low.",
+        SurvivalBoatError::BlockedWater => "The ship needs clear, deeper water.",
+    }
+}
+
 /// The stock window stands right of the TradeFrame, its top level with the frame's.
 const STOCK_ANCHOR: [f32; 2] = [FRAME_LEFT + FRAME_W + 12.0, FRAME_TOP];
 
