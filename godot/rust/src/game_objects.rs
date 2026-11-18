@@ -40,7 +40,7 @@ use shared::protocol::{
     GAMEOBJECT_TYPE_GENERIC, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_MAILBOX,
     GAMEOBJECT_TYPE_MEETINGSTONE, GAMEOBJECT_TYPE_RITUAL, GAMEOBJECT_TYPE_SPELL_FOCUS,
     GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectVisible,
-    SURVIVAL_FIRE_ENTRY,
+    SURVIVAL_FARM_PLOT_ENTRY, SURVIVAL_FIRE_ENTRY,
 };
 use std::{
     collections::{HashMap, VecDeque},
@@ -255,6 +255,11 @@ const MODEL_YAW: f32 = -std::f32::consts::FRAC_PI_2;
 /// object, as the Bevy client maps them (`cursor_for_interaction`, wow_cursor.rs:141-178).
 pub(crate) fn is_seaforium_bomb(info: &GameObjectInfo) -> bool {
     info.go_type == 6 && matches!(info.entry, 195235 | 195331)
+}
+
+/// A ripe world-field anchor has no model of its own; its MDDF doodad is its visual.
+fn is_invisible_world_field_anchor(info: &GameObjectInfo) -> bool {
+    info.entry == SURVIVAL_FARM_PLOT_ENTRY && info.display_id == 0
 }
 
 /// A survival crafting station (workbench, campfire, forge, anvil, stove, tanning rack,
@@ -588,15 +593,17 @@ impl GameObjects {
                     fire_sound,
                 },
             );
-            let fdid = self.display_fdid(info)?;
-            if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
-                // Transports drive floors their riders stand on: built at once.
-                let visual = self.load_transport(info, fdid)?;
-                self.attach_visual(parent, id, visual, None, None)?;
-            } else {
-                self.waiting.push_back((id, fdid));
-                if !self.models.contains_key(&fdid) {
-                    self.loader.request(fdid, Priority::Now);
+            if !is_invisible_world_field_anchor(info) {
+                let fdid = self.display_fdid(info)?;
+                if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
+                    // Transports drive floors their riders stand on: built at once.
+                    let visual = self.load_transport(info, fdid)?;
+                    self.attach_visual(parent, id, visual, None, None)?;
+                } else {
+                    self.waiting.push_back((id, fdid));
+                    if !self.models.contains_key(&fdid) {
+                        self.loader.request(fdid, Priority::Now);
+                    }
                 }
             }
         }

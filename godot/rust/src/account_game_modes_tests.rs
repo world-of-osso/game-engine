@@ -405,7 +405,7 @@ fn survival_farming_and_fishing_messages_reach_the_fields_state() {
     use shared::protocol::{
         SurvivalActionState, SurvivalFarmPlot, SurvivalFieldError, SurvivalFieldWork,
         SurvivalFieldWorkFailed, SurvivalFieldWorkProgress, SurvivalFishing, SurvivalFishingState,
-        SurvivalPlotStage, SurvivalReelTension,
+        SurvivalPlotStage, SurvivalReelTension, SurvivalWorldFieldPlot,
     };
     let mut account = logged_in_account();
     let plot = SurvivalFarmPlot {
@@ -444,6 +444,36 @@ fn survival_farming_and_fishing_messages_reach_the_fields_state() {
     );
     assert_eq!(fields.cast().map(|(cast, _)| cast.spell_id), Some(111_123));
     assert_eq!(fields.take_errors(|_| String::new()), ["Out of range"]);
+
+    let visible = SurvivalWorldFieldPlot {
+        plot: SurvivalFarmPlot {
+            withers_in: None,
+            ..plot
+        },
+        doodad_unique_ids: vec![20_321, 20_322],
+        hide_doodads: false,
+    };
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(visible.clone()));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::SurvivalWorldFieldPlot(update)] if update == &visible
+    ));
+    assert_eq!(
+        account.survival_fields.plot(300).unwrap().withers_in,
+        None,
+        "the original field crop does not wither"
+    );
+
+    let mut hidden = visible.clone();
+    hidden.plot.stage = SurvivalPlotStage::Tilled;
+    hidden.plot.crop_object = None;
+    hidden.hide_doodads = true;
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(hidden.clone()));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::SurvivalWorldFieldPlot(update)] if update == &hidden
+    ));
+    assert_eq!(account.survival_fields.plot(300), Some(&hidden.plot));
 
     for message in [
         ProtocolMessage::for_tests(SurvivalFishing {

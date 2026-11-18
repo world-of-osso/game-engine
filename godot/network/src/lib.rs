@@ -330,6 +330,7 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalLookout>()
             // Survival farming and fishing: plots, field work, the fishing cast and its reel.
             .receive::<protocol::SurvivalFarmPlot>()
+            .receive::<protocol::SurvivalWorldFieldPlot>()
             .receive::<protocol::SurvivalFieldWorkProgress>()
             .receive::<protocol::SurvivalFieldWorkFailed>()
             .receive::<protocol::SurvivalFishing>()
