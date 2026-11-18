@@ -128,6 +128,7 @@ fn severe_weather_contributors_have_tooltip_labels() {
     let hud = SurvivalNeedsHud {
         status: Some(status),
         comforts: Vec::new(),
+        shelter: None,
     };
 
     assert!(
