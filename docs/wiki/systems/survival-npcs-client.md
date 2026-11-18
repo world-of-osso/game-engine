@@ -18,7 +18,7 @@ The native TradeFrame enables the shared bag/cursor queue. Both player-slot drop
 
 **VERIFIED (private UDP 5874):** Forever, 1920×1080. Two spring waters offered for one Linen Bandage, both values 6, request returned and re-added, server confirmation, and the inventory update. The dock showed both accepted missions under `Missions`; its details showed objectives, trust and rewards. The rescue alert named Homeless Stormwind Citizen near Lakeshire. After an admin-staged siege and four fixture hits, the bot was rescued while the accepted mission remained at 0/1. Nothing set the mission state directly. A server test checks escort proximity, arrival and turn-in. No live run walked the whole route or turned in the rescue.
 
-**VERIFIED (visual limits):** the existing TradeFrame name fields draw under its title chrome. In the shared quest log, the expanded header shows a yellow square and the two row badges show small dashes. The alert capture did not show the radio panel; the delivery includes the named system alert, not a radio PNG.
+**VERIFIED (live-7 visual baseline):** the TradeFrame names were hidden by the title chrome. The expanded quest header stretched its minus to a square, and the quest rows showed placeholder dashes. The shared TradeFrame and QuestMapFrame now fix those defects for all modes. The live-7 alert capture showed the named system alert, not the radio panel.
 
 - Captures and logs: `data/diagnostics/survival-traders-missions-2026-11-18/live-7/`; 3× PNGs in `/syncthing/AgentShared/2026-11-18/survival-traders-missions/`.
 - Engine runtime: `6d7327e17aaab4db2677aae23a41d2aab163add9`; server: `7fc8eae34a2beb099565ea1fd3937c752d3c926e`; shared protocol unchanged.

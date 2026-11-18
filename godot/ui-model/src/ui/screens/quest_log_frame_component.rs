@@ -5,17 +5,18 @@ use ui_toolkit::rsx;
 use ui_toolkit::widget_def::Element;
 use ui_toolkit::widgets::font_string::GameFont;
 
-use ui_toolkit::atlas::{ActiveSkin, thread_skin};
+use ui_toolkit::atlas::{ActiveSkin, get_region, thread_skin};
 
 use crate::ui::screens::quest_art::{
-    DynName, NORMAL_FONT_COLOR, POI_IN_PROGRESS, POI_TURN_IN, QUEST_TEXT_COLOR, atlas_texture,
-    named_atlas_texture,
+    DynName, NORMAL_FONT_COLOR, QUEST_TEXT_COLOR, named_atlas_texture,
 };
 use crate::ui::screens::quest_frame_component::RewardView;
 
 pub const QUEST_LOG_DETAILS_SCROLL: &str = "QuestMapDetailsScrollFrame";
 
-const HEADER_H: f32 = 22.0; // QuestLogHeaderTemplate.
+// QuestMapFrame.xml:81–86 `QuestLogHeaderTemplate`.
+const HEADER_W: f32 = 289.0;
+const HEADER_H: f32 = 22.0;
 // QuestMapFrame.lua:1792,1798,1866: text height +8 top +4 no objectives +6 POI room.
 const ROW_H: f32 = ROW_FONT + 18.0;
 const ROW_FONT: f32 = 12.0;
@@ -84,7 +85,6 @@ pub struct QuestLogRow {
     /// Displayed quest level (`difficultyLevel`): scaling quests show the player's.
     pub level: i32,
     pub difficulty: QuestDifficulty,
-    pub complete: bool,
     pub watched: bool,
     pub selected: bool,
 }
@@ -155,7 +155,7 @@ pub fn quest_list(state: &QuestLogFrameState, pane: QuestPane) -> Element {
     let mut y = pane.y;
     let mut elements = Vec::new();
     for group in &state.groups {
-        elements.extend(group_header(group, pane, y));
+        elements.extend(group_header(group, pane.x, y));
         y += HEADER_H;
         if group.collapsed {
             continue;
@@ -168,55 +168,53 @@ pub fn quest_list(state: &QuestLogFrameState, pane: QuestPane) -> Element {
     elements
 }
 
-/// Zone header on the `questlog_divider` plate with a +/- collapse marker.
-fn group_header(group: &QuestLogGroup, pane: QuestPane, y: f32) -> Element {
-    let left = pane.x;
-    let top = y;
-    let list_x = 0.0;
-    let y = 0.0;
-    let name = format!("QuestLogHeader{}", group.sort_id);
-    let action = format!("{HEADER_PREFIX}{}", group.sort_id);
-    let marker_atlas = if group.collapsed {
+/// `ListHeaderVisualTemplate`: the 20×20 collapse button sits 6 px from the
+/// right edge. `CollapseButtonMixin:UpdateCollapsedState` uses native atlas size
+/// for its centered icon; filling the button with the 13×4 minus made a square.
+fn collapse_marker(name: &str, collapsed: bool) -> Element {
+    const BUTTON_SIZE: f32 = 20.0;
+    const RIGHT_INSET: f32 = 6.0;
+    let atlas = if collapsed {
         "common-button-list-plus"
     } else {
         "common-button-list-minus"
     };
-    let collapse = named_atlas_texture(
+    let region = get_region(atlas).expect("Retail list-header collapse atlas");
+    let center_x = HEADER_W - RIGHT_INSET - BUTTON_SIZE / 2.0;
+    let x = center_x - region.width / 2.0;
+    let y = (HEADER_H - region.height) / 2.0;
+    named_atlas_texture(
         format!("{name}Marker"),
-        marker_atlas,
-        (list_x + 263.0, y + 1.0, 20.0, 20.0),
-    );
-    let mut elements = named_atlas_texture(
-        format!("{name}Background"),
-        "common-button-list-collapseExpand",
-        (list_x, y, 289.0, HEADER_H),
-    );
-    elements.extend(rsx! {
-        {collapse}
-        fontstring {
-            name: {DynName(format!("{name}Text"))},
-            width: {289.0 - 38.0},
-            height: HEADER_H,
-            text: {group.name.as_str()},
-            font: GameFont::FrizQuadrata,
-            font_size: 15.0,
-            font_color: NORMAL_FONT_COLOR,
-            shadow_color: "0.0,0.0,0.0,1.0",
-            shadow_offset: "1,-1",
-            justify_h: "LEFT",
-            pos_type: "absolute",
-            left: {list_x + 8.0},
-            top: y,
-        }
-    });
-    rsx! { button { name: {DynName(name)}, width: 289.0, height: HEADER_H,
-    left, top, pos_type: "absolute", button_default_skin: false,
-    onclick: {action.as_str()}, {elements} } }
+        atlas,
+        (x, y, region.width, region.height),
+    )
 }
 
-/// A quest title in its `QuestDifficultyColors` colour (QuestMapFrame.lua:1750-1751);
-/// Forever prefixes `[level] ` (Camelot/QuestMapFrameOverrides.lua:13-16, used at
-/// Forever Mainline/QuestMapFrame.lua:1631).
+fn group_header(group: &QuestLogGroup, x: f32, y: f32) -> Element {
+    let name = format!("QuestLogHeader{}", group.sort_id);
+    let action = format!("{HEADER_PREFIX}{}", group.sort_id);
+    let background = named_atlas_texture(
+        format!("{name}Background"),
+        "common-button-list-collapseExpand",
+        (0.0, 0.0, HEADER_W, HEADER_H),
+    );
+    let marker = collapse_marker(&name, group.collapsed);
+    let title = rsx! {
+        fontstring {
+            name: {DynName(format!("{name}Text"))}, width: {HEADER_W - 38.0}, height: HEADER_H,
+            text: {group.name.as_str()}, font: GameFont::FrizQuadrata, font_size: 15.0,
+            font_color: NORMAL_FONT_COLOR, shadow_color: "0.0,0.0,0.0,1.0", shadow_offset: "1,-1",
+            justify_h: "LEFT", pos_type: "absolute", left: 8.0, top: -1.0,
+        }
+    };
+    rsx! { button { name: {DynName(name)}, width: HEADER_W, height: HEADER_H,
+    left: x, top: y, pos_type: "absolute", button_default_skin: false,
+    onclick: {action.as_str()}, {background} {marker} {title} } }
+}
+
+/// `QuestLogTitleTemplate` has no bullet. The POI owned by the scroll contents is a
+/// separate button, not an icon in the title. `QuestLogQuests_AddQuestButton` colors
+/// the text by difficulty; Forever's Camelot `QuestUtilsOverrides` prefixes `[level]`.
 fn quest_row(row: &QuestLogRow, pane: QuestPane, y: f32) -> Element {
     let left = pane.x;
     let top = y;
@@ -225,11 +223,6 @@ fn quest_row(row: &QuestLogRow, pane: QuestPane, y: f32) -> Element {
     let y = 0.0;
     let name = format!("QuestLogTitle{}", row.quest_id);
     let action = format!("{SELECT_PREFIX}{}", row.quest_id);
-    let icon = if row.complete {
-        POI_TURN_IN
-    } else {
-        POI_IN_PROGRESS
-    };
     let color = row.difficulty.color();
     let title = match thread_skin() {
         ActiveSkin::Forever => format!("[{}] {}", row.level, row.title),
@@ -243,11 +236,6 @@ fn quest_row(row: &QuestLogRow, pane: QuestPane, y: f32) -> Element {
             (list_x + 31.0, y + 4.0, list_w - 31.0, ROW_H + 8.0),
         ));
     }
-    elements.extend(atlas_texture(
-        format!("{name}Icon"),
-        &icon,
-        (list_x + 6.0, y + 4.0, 16.0, 16.0),
-    ));
     elements.extend(rsx! {
         fontstring {
             name: {DynName(format!("{name}Text"))},
