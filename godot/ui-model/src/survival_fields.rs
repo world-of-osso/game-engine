@@ -30,8 +30,8 @@ const MINUTES_PER_DAY: u32 = 1440;
 const ARROW_SECS: f32 = 1.0;
 
 /// The name and icon item of field work without a Retail spell.
-pub fn field_work_text(work: SurvivalFieldWork) -> &'static str {
-    match work {
+fn field_work_text(work: SurvivalFieldWork) -> Option<&'static str> {
+    Some(match work {
         SurvivalFieldWork::Till { .. } => "Till Soil",
         SurvivalFieldWork::Plant { .. } => "Planting",
         SurvivalFieldWork::Water { .. } => "Watering",
@@ -47,7 +47,8 @@ pub fn field_work_text(work: SurvivalFieldWork) -> &'static str {
         SurvivalFieldWork::TendRack { .. } => "Tending Rack",
         SurvivalFieldWork::Climb { up: true, .. } => "Climb Up",
         SurvivalFieldWork::Climb { up: false, .. } => "Climb Down",
-    }
+        SurvivalFieldWork::Story { .. } => return None,
+    })
 }
 
 fn work_index(work: SurvivalFieldWork) -> u32 {
@@ -66,6 +67,7 @@ fn work_index(work: SurvivalFieldWork) -> u32 {
         SurvivalFieldWork::EmptyTrap { .. } => 11,
         SurvivalFieldWork::TendRack { .. } => 12,
         SurvivalFieldWork::Climb { .. } => 13,
+        SurvivalFieldWork::Story { .. } => 14,
     }
 }
 
@@ -92,11 +94,12 @@ pub fn field_work_item(work: SurvivalFieldWork) -> Option<u32> {
 }
 
 /// A refusal waiting for the UIErrorsFrame.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum FieldError {
     /// `SPELL_FAILED_TOTEMS` ("Requires %s") with the item's name.
     MissingTool(u32),
     Text(&'static str),
+    Story(String),
 }
 
 /// Where the survivor's fishing stands.
@@ -159,16 +162,7 @@ impl SurvivalFieldsState {
         let id = field_cast_id(&progress);
         match progress.state {
             SurvivalActionState::Started { duration_ms } => {
-                let mut cast = CastState::normal(id, 0, duration_ms as f32 / 1000.0, true);
-                if progress.spell.is_none() {
-                    cast.spell_name = field_work_text(progress.work).into();
-                }
-                self.end_cast(false);
-                let item = field_work_item(progress.work)
-                    .or_else(|| self.harvested_crop(progress.work))
-                    .filter(|_| progress.spell.is_none());
-                self.shown_item = item.map(|item| (id, item));
-                self.cast = Some((cast, item));
+                self.start_work_cast(id, duration_ms, progress);
             }
             SurvivalActionState::Completed | SurvivalActionState::Interrupted => {
                 if self.cast_id() == Some(id) {
@@ -178,6 +172,28 @@ impl SurvivalFieldsState {
                     .push((id, progress.state == SurvivalActionState::Interrupted));
             }
         }
+    }
+
+    fn start_work_cast(&mut self, id: u32, duration_ms: u32, progress: SurvivalFieldWorkProgress) {
+        let mut cast = CastState::normal(id, 0, duration_ms as f32 / 1000.0, true);
+        let item = match progress.work {
+            SurvivalFieldWork::Story { .. } => {
+                let Some(story) = progress.story else { return };
+                cast.spell_name = story.title;
+                Some(story.icon_item)
+            }
+            _ if progress.spell.is_some() => None,
+            work => {
+                let Some(name) = field_work_text(work) else {
+                    return;
+                };
+                cast.spell_name = name.into();
+                field_work_item(work).or_else(|| self.harvested_crop(work))
+            }
+        };
+        self.end_cast(false);
+        self.shown_item = item.map(|item| (id, item));
+        self.cast = Some((cast, item));
     }
 
     /// The crop a harvest gathers, whose icon the cast bar shows when the crop has no
@@ -192,7 +208,8 @@ impl SurvivalFieldsState {
     pub fn receive_failed(&mut self, failed: SurvivalFieldWorkFailed) {
         self.errors.push(match failed.error {
             SurvivalFieldError::MissingTool { item } => FieldError::MissingTool(item),
-            error => FieldError::Text(error.message().unwrap_or_default()),
+            SurvivalFieldError::Story(text) => FieldError::Story(text),
+            error => FieldError::Text(error.message().expect("ordinary field error has text")),
         });
     }
 
@@ -356,6 +373,7 @@ impl SurvivalFieldsState {
             .map(|error| match error {
                 FieldError::MissingTool(item) => format!("Requires {}", item_name(item)),
                 FieldError::Text(text) => text.to_string(),
+                FieldError::Story(text) => text,
             })
             .collect()
     }

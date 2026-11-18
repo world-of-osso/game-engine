@@ -8,6 +8,10 @@ The server owns world progress, approved text, campaigns and resets. The native 
 
 `survival_story.rs` compares the current view with the last shown view before updating its RegistryUi. The chapter toast uses the existing timed alpha progression. Radio messages use the shared [[survival-hordes]] TalkingHead model host, not a second portrait implementation.
 
+## Act II: work at story objects
+
+Using a granary or the signal-tower worksite starts the existing field-work cast. `SurvivalFieldWorkProgress` provides the approved title and a Retail item ID for the icon. `SurvivalFieldWorkFailed` carries the approved refusal to UIErrorsFrame. The client does not infer a title from the object entry. The server owns duration, eligibility, interruption and contribution; the client sends the same object-use and cancel requests it sends for the other field activities.
+
 ## Chapter completion and objective places
 
 `SurvivalStoryPois` replaces a chapter's POIs for the receiving copy. `survival_story::story_map_pins` uses the canonical `UiMapAssignment` transform; the minimap uses its own rotation, projection and clipping. The world-map pin uses Retail `AreaPOIPinTemplate` and `BaseMapPoiPinMixin:SetTexture` (atlas dimensions), with `poi-town` from `UiTextureAtlasMember` 6050 (32 × 32 on atlas 647, FDID 1121272). The minimap uses the same art at the existing 16-pixel minimap POI size.
