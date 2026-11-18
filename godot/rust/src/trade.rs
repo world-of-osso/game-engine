@@ -6,11 +6,14 @@ use game_engine_ui_model::cursor_item::{CursorItem, CursorTarget};
 use game_engine_ui_model::trade::{
     NativeTradeView, TradeRequest, TradeSession, money_texts, parse_money,
 };
-use game_engine_ui_model::trade_frame_component::{ACTION_RECIPIENT_SLOT_PREFIX, MONEY_BOXES};
+use game_engine_ui_model::trade_frame_component::{
+    ACTION_RECIPIENT_SLOT_PREFIX, FRAME_NAME, MONEY_BOXES,
+};
 use godot::prelude::*;
 use shared::components::Player;
 use shared::protocol::{TradePartySnapshot, TradeStateUpdate};
 use ui_toolkit::frame::WidgetData;
+use ui_toolkit::layout_values::Val;
 
 use crate::GameClient;
 use crate::frame_error::{FrameError, SessionError};
@@ -63,6 +66,19 @@ fn read_money(ui: &Gd<RegistryUi>) -> Option<([String; 3], bool)> {
         }
     }
     Some((texts, focused))
+}
+
+fn place_barter_quote(ui: &mut RegistryUi, position: [f32; 2]) -> Result<(), String> {
+    let registry = ui.registry().ok_or("Trade UI model missing")?;
+    let existing = registry
+        .get_by_name(FRAME_NAME)
+        .and_then(|id| registry.get(id))
+        .ok_or("TradeFrame missing")?
+        .position;
+    if [existing.left, existing.top] != position.map(Val::Px) {
+        ui.set_window_position(FRAME_NAME, position)?;
+    }
+    Ok(())
 }
 
 impl GameClient {
@@ -127,13 +143,19 @@ impl GameClient {
             .is_some_and(|ui| ui.instance_id().to_i64() == owner)
     }
 
-    /// A TradeFrame click from the shared cursor queue: a slot with an item on the
-    /// cursor takes it (`ClickTradeButton`); every other click is the frame's own.
+    /// The shared cursor queue owns TradeFrame clicks, including returned barter requests.
     pub(super) fn trade_cursor_click(
         &mut self,
         action: &str,
         target: Option<CursorTarget>,
     ) -> Result<(), FrameError> {
+        if let Some(slot) = action
+            .strip_prefix(ACTION_RECIPIENT_SLOT_PREFIX)
+            .and_then(|slot| slot.parse().ok())
+        {
+            return Ok(self.return_barter_item(slot)?);
+        }
+        // `ClickTradeButton` drops a carried item onto a player slot.
         if let Some(CursorTarget::TradeSlot(slot)) = target
             && !self.bags.cursor.item.is_empty()
         {
@@ -230,11 +252,7 @@ impl GameClient {
         ui.bind_mut().set_state(view)?;
         if bartering {
             // Retail NPC panel spacing; the quote moves with its stock browser.
-            let position = self.barter_quote_position();
-            return ui.bind_mut().set_window_position(
-                game_engine_ui_model::trade_frame_component::FRAME_NAME,
-                position,
-            );
+            return place_barter_quote(&mut ui.bind_mut(), self.barter_quote_position());
         }
         // `PLAYER_TRADE_MONEY`: the entry shows the offer unless it is being typed.
         let shown = match typed {
@@ -274,13 +292,6 @@ impl GameClient {
             }
             if action == ACTION_MONEY_SUBMIT {
                 submit = true;
-                continue;
-            }
-            if let Some(slot) = action
-                .strip_prefix(ACTION_RECIPIENT_SLOT_PREFIX)
-                .and_then(|slot| slot.parse().ok())
-            {
-                self.return_barter_item(slot)?;
                 continue;
             }
             let request = self.trade.session.click(&action);
