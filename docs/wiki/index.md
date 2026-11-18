@@ -466,6 +466,7 @@ The Bevy client was retired on 2026-10-02 ([log](log.md#2026-10-02--bevy-client-
 
 ## Systems
 
+- [Survival traders and missions](systems/survival-npcs-client.md) — Retail stock and trade quote, the `Missions` quest-log section, and live rescue evidence through siege clearance on private UDP 5874.
 - [Survival environment](systems/survival-environment.md) — clock/weather, precipitation, carried lights, footprints, snow and world events. VERIFIED (2026-11-17): flood river-input/depth fix passes six tests and matches 13 live liquid inputs; fire, radio and warning captures accepted. VERIFIED (lead review): daytime flood accepted; fire audio remains UNVERIFIED.
 - [Survival hordes](systems/survival-hordes.md) — horde radio reports in the native Retail TalkingHead frame (speaker model talking in a SubViewport, held while the world loads, docked above the bars and stacked on the survival needs HUD), moans as boss emote + chat + zombie pre-aggro kit 1472, end as a system line; live proof 2026-11-15.
 - [Survival story and prestige](systems/survival-story.md) — server-owned story surfaces, value-filled legacy cards, complete collector titles, level/campaign/reset roster data, copy-scoped logout and confirmed-reset proof; seven 3× crops and asset inventory.

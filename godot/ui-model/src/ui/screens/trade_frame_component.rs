@@ -5,8 +5,10 @@
 //! accept highlights, and the Trade / Cancel buttons. Positions are top-left
 //! offsets converted from the anchors.
 
+use ui_toolkit::font_object::resolve_font_object;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
+use ui_toolkit::text_measure::measure_text;
 use ui_toolkit::widget_def::Element;
 
 use crate::ui::screens::auction_house_frame_component::inset_border;
@@ -14,7 +16,9 @@ use crate::ui::screens::bank_art::{
     HIGHLIGHT_FONT_COLOR, ITEM_BUTTON, MoneyBoxNames, SlotItem, WHITE, cropped, item_slot, label,
     money_display, money_input_compact, texture,
 };
-use crate::ui::screens::quest_art::{DynName, NORMAL_FONT_COLOR, panel_button, window_chrome};
+use crate::ui::screens::quest_art::{
+    DynName, PANEL_TITLE_FRAME_LEVEL_OFFSET, panel_button, window_chrome,
+};
 use crate::ui::strata::FrameStrata;
 
 pub const FRAME_NAME: &str = "TradeFrame";
@@ -179,19 +183,39 @@ fn barter_values(values: BarterValues) -> Element {
 
 /// `TradeFramePlayerNameText` at 65,-5 and `TradeFrameRecipientNameText` at 230,-5.
 fn names(state: &TradeFrameState) -> Element {
-    let mut out = label(
-        "TradeFramePlayerNameText".into(),
-        &state.player_name,
-        (65.0, 5.0, 100.0, 12.0),
-        (12.0, NORMAL_FONT_COLOR, "CENTER"),
-    );
-    out.extend(label(
-        "TradeFrameRecipientNameText".into(),
+    let mut out = party_name("TradeFramePlayerNameText", &state.player_name, 65.0, 100.0);
+    out.extend(party_name(
+        "TradeFrameRecipientNameText",
         &state.recipient_name,
-        (230.0, 5.0, 80.0, 12.0),
-        (12.0, NORMAL_FONT_COLOR, "CENTER"),
+        230.0,
+        80.0,
     ));
     out
+}
+
+/// The `HIGH` child in TF.xml:218 draws the names over the title rail. Keep the
+/// authored rectangles and fit long names inside them before the native one-line label clips.
+fn party_name(name: &str, text: &str, x: f32, width: f32) -> Element {
+    const NAME_FONT: &str = "GameFontNormal";
+    const MIN_NAME_SIZE: f32 = 8.0;
+    let font = resolve_font_object(NAME_FONT);
+    let (text_width, _) =
+        measure_text(text, font.font, font.font_size).expect("TradeFrame GameFontNormal metrics");
+    let font_size = if text_width > width {
+        (font.font_size * width / text_width)
+            .floor()
+            .max(MIN_NAME_SIZE)
+    } else {
+        font.font_size
+    };
+    rsx! {
+        fontstring {
+            name: {DynName(name.into())}, width, height: 12.0, text,
+            font_object: NAME_FONT, font_size, justify_h: "CENTER",
+            frame_level_offset: PANEL_TITLE_FRAME_LEVEL_OFFSET,
+            pos_type: "absolute", left: x, top: 5.0,
+        }
+    }
 }
 
 /// `InsetFrameTemplate` borders under both item columns, the "Will not be traded"

@@ -5358,3 +5358,24 @@ textures/8254784.blp
 
 # Survival story radio: Argent Healer 27305 / display 24936, authored body bake.
 textures/1009630.blp
+# Housing room-kit Folk walls: placeholder group skip, theme slot and collision (local CASC).
+models/6426485.wmo
+models/6429946.wmo
+models/6429955.wmo
+models/6426484.wmo
+models/6430885.wmo
+models/6430890.wmo
+models/6426483.wmo
+models/6430557.wmo
+models/6430558.wmo
+textures/5658169.blp
+models/6426462.wmo
+models/6429883.wmo
+models/6429884.wmo
+textures/7535057.blp
+# Folk ceiling collision and the Human Simple gable's drawn LOD0 fit.
+models/6426444.wmo
+models/6430165.wmo
+models/6430169.wmo
+models/7420602.wmo
+models/7420693.wmo

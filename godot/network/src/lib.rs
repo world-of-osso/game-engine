@@ -268,8 +268,9 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalAmmo>()
             .receive::<protocol::SurvivalNoise>()
             .receive::<protocol::SurvivalCombatError>()
-            // Survival condition (needs HUD) and group members' ring values.
+            // Survival condition, local interior state and group members' ring values.
             .receive::<protocol::SurvivalStatus>()
+            .receive::<protocol::SurvivalInteriorState>()
             .receive::<protocol::SurvivalPartyNeeds>()
             // Survival item weights and the survivor's load.
             .receive::<protocol::SurvivalItemInfo>()

@@ -4,13 +4,12 @@
 //! - a survival NPC's dialog opens the QuestFrame greeting and its missions the QuestFrame
 //!   pages; the frame's requests about them go out as survival requests
 //!   ([`GameClient::send_npc_interaction`]);
-//! - a barter fills the TradeFrame and the trader's stock the LootFrame;
+//! - a barter browses stock in MerchantFrame and confirms the quote in TradeFrame;
 //! - the vehicle the survivor rides shows the OverrideActionBar, its cargo the LootFrame,
 //!   and a repair or taming the player cast bar.
 
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::quest_runtime::NpcInteractionRequest;
-use game_engine_ui_model::trade_frame_component::{FRAME_LEFT, FRAME_TOP, FRAME_W};
 use game_engine_ui_survival::needs_hud_component::VehicleBarDock;
 use game_engine_ui_survival::npc_client::{NpcLine, SurvivalLootWindow, SurvivalNpcClient};
 use game_engine_ui_survival::npc_dialogs::{SurvivalNpcRequest, route};
@@ -41,9 +40,6 @@ fn boat_error(error: SurvivalBoatError) -> &'static str {
         SurvivalBoatError::BlockedWater => "The ship needs clear, deeper water.",
     }
 }
-
-/// The stock window stands right of the TradeFrame, its top level with the frame's.
-const STOCK_ANCHOR: [f32; 2] = [FRAME_LEFT + FRAME_W + 12.0, FRAME_TOP];
 
 #[derive(Default)]
 pub(crate) struct SurvivalNpcs {
@@ -120,8 +116,14 @@ impl GameClient {
             M::Barter(state) => self.open_barter(state),
             M::BarterFailed(failed) => return self.add_world_error(failed.error.message()),
             M::BarterClosed(closed) => {
-                client.receive_barter(None);
-                self.trade.session.reset();
+                if client
+                    .barter
+                    .as_ref()
+                    .is_some_and(|state| state.npc == closed.npc)
+                {
+                    client.receive_barter(None);
+                    self.trade.session.reset();
+                }
                 if closed.traded {
                     return self.add_world_info(game_engine_ui_survival::barter::TRADE_COMPLETE);
                 }
@@ -167,8 +169,7 @@ impl GameClient {
         Ok(())
     }
 
-    /// A barter opened or changed: the TradeFrame shows it (choosing Barter closed the
-    /// greeting, as a Retail vendor option closes the GossipFrame).
+    /// A barter opened or changed; choosing Barter closes the QuestFrame greeting.
     fn open_barter(&mut self, state: shared::protocol::SurvivalBarterState) {
         let player = self.local_player_name();
         let snapshot = game_engine_ui_survival::barter::trade_snapshot(&state, &player);
@@ -228,9 +229,26 @@ impl GameClient {
         else {
             return Ok(false);
         };
-        if let Some(action) = game_engine_ui_survival::barter::barter_action(request) {
-            self.account.send_survival_barter(npc, action)?;
+        match game_engine_ui_survival::barter::barter_action(request) {
+            Some(SurvivalBarterAction::Close) => {
+                self.close_barter()?;
+            }
+            Some(action) => self.account.send_survival_barter(npc, action)?,
+            None => {}
         }
+        Ok(true)
+    }
+
+    /// Closing either pane closes the same server-held session, once.
+    pub(crate) fn close_barter(&mut self) -> Result<bool, SessionError> {
+        let client = &mut self.survival_npcs.client;
+        let Some(barter) = &client.barter else {
+            return Ok(false);
+        };
+        self.account
+            .send_survival_barter(barter.npc, SurvivalBarterAction::Close)?;
+        client.receive_barter(None);
+        self.trade.session.reset();
         Ok(true)
     }
 
@@ -257,30 +275,14 @@ impl GameClient {
         Some(game_engine_ui_survival::barter::values(barter))
     }
 
-    /// A LootFrame click on a trader's stock or a vehicle's cargo; `false` for a corpse or
-    /// container. A stock row asks for one item (with Shift a stack), a cargo row comes
-    /// back whole; closing ends the barter or closes the cargo.
+    /// A cargo row comes back whole; closing releases its LootFrame.
     pub(crate) fn survival_loot_action(
         &mut self,
         window: SurvivalLootWindow,
         action: Option<game_engine_ui_model::loot_frame_data::LootFrameAction>,
-        shift: bool,
     ) -> Result<(), SessionError> {
         use game_engine_ui_model::loot_frame_data::LootFrameAction as A;
         match (window, action) {
-            (SurvivalLootWindow::Stock(npc), Some(A::Take { slot })) => {
-                let barter = self.survival_npcs.client.barter.as_ref();
-                let request = barter.and_then(|state| {
-                    game_engine_ui_survival::barter::stock_request(state, slot, shift)
-                });
-                match request {
-                    Some(action) => self.account.send_survival_barter(npc, action),
-                    None => Ok(()),
-                }
-            }
-            (SurvivalLootWindow::Stock(npc), Some(A::Release)) => self
-                .account
-                .send_survival_barter(npc, SurvivalBarterAction::Close),
             (SurvivalLootWindow::Cargo(vehicle), Some(A::Take { slot })) => {
                 let count = self
                     .survival_npcs
@@ -328,7 +330,7 @@ impl GameClient {
         Ok(true)
     }
 
-    /// The stock or cargo in the LootFrame, reopened only when its rows change.
+    /// Cargo in the LootFrame, reopened only when its rows change.
     fn sync_survival_loot(&mut self) {
         let wanted = self.survival_npcs.client.loot_window();
         let shown = self.loot.survival_window;
@@ -338,9 +340,7 @@ impl GameClient {
                     && self.loot.state.corpse == Some(rows.corpse)
                     && self.loot.state.slots == rows.slots;
                 if !same {
-                    let anchor =
-                        matches!(window, SurvivalLootWindow::Stock(_)).then_some(STOCK_ANCHOR);
-                    self.loot.open_survival_window(window, rows, anchor);
+                    self.loot.open_survival_window(window, rows, None);
                 }
             }
             None => {
@@ -364,7 +364,7 @@ impl GameClient {
                 .is_some_and(|state| state.mounted)
     }
 
-    /// Per frame in world: the vehicle bar, its clicks, and the stock or cargo window.
+    /// Per frame in world: the vehicle bar, its clicks, and the cargo window.
     pub(crate) fn update_survival_npcs(&mut self) -> Result<(), FrameError> {
         if self.account.session.screen != SessionScreen::InWorld {
             self.survival_npcs.reset();

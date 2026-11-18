@@ -9,6 +9,10 @@
 
 use std::collections::BTreeMap;
 
+#[path = "survival_room_light.rs"]
+mod room_light;
+pub use room_light::RoomInteriorFaces;
+
 use shared::casting::CastState;
 use shared::protocol::{
     ItemLocation, SurvivalAbilityId, SurvivalActionState, SurvivalBuildError, SurvivalBuildList,
@@ -17,8 +21,9 @@ use shared::protocol::{
     SurvivalPlacementCheck, SurvivalPlacementCheckResult, SurvivalPlacementSite,
     SurvivalStorageContents, SurvivalStorageDeposit, SurvivalStorageWithdraw,
     SurvivalStructureFootprint, SurvivalStructureInfo, SurvivalStructureKind,
-    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
-    survival_placement_error,
+    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures, is_room_cell_piece,
+    is_room_wall, survival_placement_error, survival_roof_ladder, survival_room_cell,
+    survival_room_wall_level,
 };
 use shared::protocol::{
     SurvivalCover, SurvivalFenceSegment, SurvivalFenceSnap, SurvivalLookout, SurvivalPose,
@@ -157,6 +162,7 @@ pub struct SurvivalBasesState {
     placement_result: Option<SurvivalPlacementCheckResult>,
     /// The shapes roofs rest on and shelter by.
     pub shapes: Option<SurvivalStructureShapes>,
+    room_lighting_dirty: bool,
     /// What standing on a watchtower's deck gives the survivor, while it stands there.
     pub lookout: Option<SurvivalLookout>,
 }
@@ -179,6 +185,7 @@ impl SurvivalBasesState {
 
     pub fn receive_shapes(&mut self, shapes: SurvivalStructureShapes) {
         self.shapes = Some(shapes);
+        self.room_lighting_dirty = true;
         self.clear_placement_check();
     }
 
@@ -300,6 +307,7 @@ impl SurvivalBasesState {
 
     /// Changed structures replace their old state; removed ones close their panel.
     pub fn receive_structures(&mut self, update: SurvivalStructures) {
+        self.room_lighting_dirty = true;
         for structure in update.structures {
             self.structures.insert(structure.object, structure);
         }
@@ -310,6 +318,12 @@ impl SurvivalBasesState {
             }
         }
         self.clear_placement_check();
+    }
+
+    /// Interior faces change only with the placed structures or their shared shapes.
+    pub fn take_room_lighting(&mut self) -> Option<BTreeMap<u64, RoomInteriorFaces>> {
+        std::mem::take(&mut self.room_lighting_dirty)
+            .then(|| room_light::room_interior_faces(&self.structures, self.shapes.as_ref()))
     }
 
     pub fn option(&self, kind: SurvivalStructureKind) -> Option<&SurvivalBuildOption> {
@@ -589,11 +603,22 @@ impl SurvivalBasesState {
             .ok_or(SurvivalBuildError::OutsideWorld)?;
         let option = self.option(kind).ok_or(SurvivalBuildError::InvalidTarget)?;
         let claims = self.claim_circles();
-        let structures = self.footprints(excluded_structures);
+        // The server checks actual fitted hulls. A circular wall footprint would refuse
+        // any cell or ladder attached to a wall.
+        let fitted = is_room_cell_piece(kind) || kind == SurvivalStructureKind::RoofLadder;
+        let structures = if fitted {
+            Vec::new()
+        } else {
+            self.footprints(excluded_structures)
+        };
         let site = SurvivalPlacementSite {
             rules: &list.rules,
             kind,
-            footprint: option.footprint * scale_factor,
+            footprint: if is_room_cell_piece(kind) {
+                0.0
+            } else {
+                option.footprint * scale_factor
+            },
             builder,
             claims: &claims,
             structures: &structures,
@@ -640,13 +665,66 @@ impl SurvivalBasesState {
         Ok((snapped, joined_structures))
     }
 
+    /// The server's room-kit rules over the structures the client knows: a floor, ceiling
+    /// or gabled roof fills its cell; a room wall takes the level of the room it joins.
+    fn room_kit_pose(
+        &self,
+        kind: SurvivalStructureKind,
+        pose: SurvivalPose,
+        joined_structures: &[u64],
+        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+    ) -> Result<SurvivalPose, SurvivalBuildError> {
+        let shapes = self
+            .shapes
+            .as_ref()
+            .ok_or(SurvivalBuildError::InvalidTarget)?;
+        let tolerance = shapes.room_level_tolerance;
+        if is_room_cell_piece(kind) || kind == SurvivalStructureKind::RoofLadder {
+            let existing: Vec<(SurvivalStructureKind, SurvivalPose)> = self
+                .structures
+                .values()
+                .filter(|other| is_room_wall(other.kind) || is_room_cell_piece(other.kind))
+                .map(|other| (other.kind, self::pose(other)))
+                .collect();
+            if kind == SurvivalStructureKind::RoofLadder {
+                return Ok(survival_roof_ladder((pose.x, pose.y), &shapes.shapes, &existing)?.pose);
+            }
+            return survival_room_cell(
+                kind,
+                (pose.x, pose.y),
+                &shapes.shapes,
+                &existing,
+                tolerance,
+                ground,
+            );
+        }
+        let joined: Vec<(SurvivalStructureKind, SurvivalPose)> = joined_structures
+            .iter()
+            .filter_map(|object| self.structures.get(object))
+            .map(|other| (other.kind, self::pose(other)))
+            .collect();
+        let indices: Vec<usize> = (0..joined.len()).collect();
+        let z = survival_room_wall_level(
+            kind,
+            pose,
+            &shapes.shapes,
+            &joined,
+            &indices,
+            tolerance,
+            ground,
+        )?;
+        Ok(SurvivalPose { z, ..pose })
+    }
+
     fn ground_preview(
         &self,
         kind: SurvivalStructureKind,
         requested: SurvivalPose,
         builder: (f32, f32),
-        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+        mut ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
     ) -> Preview {
+        let room_kit = is_room_wall(kind) || is_room_cell_piece(kind);
+        let ladder = kind == SurvivalStructureKind::RoofLadder;
         let perimeter = is_survival_perimeter_segment(kind);
         let (mut pose, scale, joined_structures) = if perimeter {
             match self.perimeter_snap(kind, requested) {
@@ -656,6 +734,12 @@ impl SurvivalBasesState {
         } else {
             (requested, 1.0, Vec::new())
         };
+        if room_kit || ladder {
+            match self.room_kit_pose(kind, pose, &joined_structures, &mut ground) {
+                Ok(placed) => pose = placed,
+                Err(error) => return Preview::new(kind, pose, requested, scale, Some(error)),
+            }
+        }
         let error = match self.placement_excluding_structures(
             kind,
             (pose.x, pose.y),
@@ -665,7 +749,9 @@ impl SurvivalBasesState {
             ground,
         ) {
             Ok(height) => {
-                pose.z = height;
+                if !room_kit {
+                    pose.z = height;
+                }
                 None
             }
             Err(error) => Some(error),
@@ -696,7 +782,7 @@ impl SurvivalBasesState {
         self.structures
             .iter()
             .filter_map(|(object, structure)| {
-                (!excluded_structures.contains(object) && !structure.kind.is_overhead())
+                (!excluded_structures.contains(object) && !structure.kind.takes_no_ground())
                     .then(|| footprint(structure))
             })
             .collect()

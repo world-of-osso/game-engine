@@ -1,6 +1,9 @@
 ## Westfall shipboard bases — 2026-11-18
 
 VERIFIED (private live and targeted tests): WP10 fixtures and cargo use the boat's frame. The aft stair requires foot-height support across the survivor's ground footprint; the normal routed transport keeps its prior probe. See [Shipboard bases in Westfall](systems/survival-bases.md#shipboard-bases-in-westfall) and the private UDP 5876 proof receipts.
+## Survival traders and missions — 2026-11-18
+
+VERIFIED (private live, Forever): returned and re-added the requested item in the Retail TradeFrame, then confirmed the 6-for-6 barter and observed the bag change; `Missions` showed both tracked missions. A server-staged rescue announced the bot and place, and clearing the siege left its accepted escort active. See [[survival-npcs-client]] for the native input root cause, capture paths and proof limits.
 
 ## Farm loot receipts — 2026-11-18
 

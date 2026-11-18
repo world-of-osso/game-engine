@@ -1,6 +1,6 @@
 # Survival traders, missions, bot survivors and vehicles on the client
 
-A survivor (game-server `docs/specs/survival-mode.md` sections 15 "Survivors, traders and missions", 16 "Vehicles" and 19 "Interaction UI") talks to the traders and mission givers of the trader settlements, barters with no money, takes missions, recruits bot survivors to its base and rides a motorcycle or a horse. The server owns every NPC, stock, mission and vehicle (`survival_wp12_messages.rs`); the client shows them in the Retail frames that exist for the same jobs: the QuestFrame and GossipFrame greeting, the TradeFrame, the LootFrame, the objective tracker, the player cast bar and the OverrideActionBar. Standard characters and standard NPCs see no change.
+A survivor (game-server `docs/specs/survival-mode.md` sections 15 "Survivors, traders and missions", 16 "Vehicles" and 19 "Interaction UI") talks to the traders and mission givers of the trader settlements, barters with no money, takes missions, recruits bot survivors to its base and rides a motorcycle or a horse. The server owns every NPC, stock, mission and vehicle (`survival_wp12_messages.rs`); the client shows them in the Retail frames that exist for the same jobs: the QuestFrame and GossipFrame greeting, MerchantFrame for stock, TradeFrame for both offers, the LootFrame for cargo, the objective tracker, the player cast bar and the OverrideActionBar. Standard characters and standard NPCs see no change.
 
 ## What it must do
 
@@ -14,8 +14,8 @@ Dialogs and missions
 - [x] A rescue alert names the bot and the place in the UIErrorsFrame info line and chat (`Transient is under attack near Goldshire!`); its end says whether the bot was rescued.
 
 Barter
-- [x] Choosing a trader's barter option closes the greeting and opens the TradeFrame on `SurvivalBarterState`: the survivor's offer on the left, what it asks for on the right, the trader's accept highlight while the two values balance, and `Value: N` in place of each side's money.
-- [x] The trader's stock opens in the LootFrame right of the TradeFrame; clicking a row asks for one item, Shift-click for up to a stack. Clicking an asked-for item puts it back.
+- [x] Choosing a trader's barter option closes the greeting and opens the Retail MerchantFrame with the backpack (`MerchantFrame.lua:145-173`). It uses `MerchantItemTemplate` (two columns of five, XML:3-83,127-185), the NPC's name and portrait, limited stock, native paging, and a barter value at the alternate cost anchor instead of money. Buyback, repair and sell-junk do not apply. Clicking a stock cell asks for one item, Shift-click for up to a stack (the WP12 barter rule).
+- [x] The adjacent Retail TradeFrame shows the survivor's offer on the left and requested items on the right, with `Value: N` in the money insets and the trader's accept highlight while the offers balance (`TradeFrame.xml:288-470`; `TradeFrame.lua:206-224`). Clicking an asked-for item puts it back. Closing either frame closes both; a stock update is not a new service session.
 - [x] Right-clicking or dropping a bag item offers it; clicking an offered item takes it back; Trade confirms (`SurvivalBarterAction::Confirm`); Cancel, the close button and Escape close the barter. `Trade complete.` follows a trade; a refusal (`That's not a fair trade.`, `That item is currently sold out.`) shows in the UIErrorsFrame.
 
 Vehicles
@@ -27,17 +27,17 @@ Vehicles
 
 ## How it works
 
-- `docs/wiki/systems/survival-npcs-client.md` (stub).
+- [Survival traders and missions](../wiki/systems/survival-npcs-client.md).
 - game-server `docs/specs/survival-mode.md` sections 15, 16; game-server `crates/server-survival/src/npcs/`, `vehicles/`.
 
 ## Implementation inventory
 
 - `godot/ui-survival/src/npc_dialogs.rs` — dialogs and mission pages as QuestFrame pages and the quest log; QuestFrame requests routed back to survival requests (mission quest IDs from `MISSION_QUEST_BASE`, options from `OPTION_BASE`).
 - `godot/ui-survival/src/npc_client.rs` — `SurvivalNpcClient`: open dialog, mission titles, barter, vehicle, cargo, the work's cast and every answer's line.
-- `godot/ui-survival/src/barter.rs` — the barter as a TradeFrame trade, TradeFrame requests as barter actions, the stock as LootFrame rows.
+- `godot/ui-survival/src/barter.rs` — paged MerchantFrame stock and a TradeFrame quote from the same authoritative barter state; TradeFrame requests become barter actions.
 - `godot/ui-survival/src/vehicle_bar_component.rs`, `vehicle_bar.rs` — the OverrideActionBar screen and its state from `SurvivalVehicleState`.
 - `godot/ui-model/src/ui/screens/trade_frame_component.rs` — `TradeFrameState::barter`: values instead of money, asked-for slots that click.
-- `godot/rust/src/survival_npcs.rs` — the host: events, routing, the vehicle bar canvas, stock and cargo windows, ACTIONBUTTON keys while riding.
+- `godot/rust/src/survival_npcs.rs` — the host: events, routing, the vehicle bar canvas, the cargo window, ACTIONBUTTON keys while riding.
 - `godot/rust/src/account_survival_npcs.rs` — message dispatch (`AccountEvent::SurvivalNpc`) and the survival requests.
 - `godot/rust/src/quests.rs`, `trade.rs`, `loot.rs`, `bag_cursor.rs`, `spells/casting.rs`, `spells/action_bar.rs`, `spells.rs` — the routing hooks.
 - `godot/rust/src/ui/survival_vehicle_bar.rs` — the vehicle bar canvas.
@@ -47,17 +47,17 @@ Vehicles
 
 - `godot/ui-survival/src/npc_dialogs.rs` tests — greeting with trust and options, mission pages and request routing (standard quests untouched), the tracked mission log, event lines.
 - `godot/ui-survival/src/npc_client.rs` tests — dialogs, pages, log, turned-in reward page closing, rescue lines, the work's cast bar and icon, the cargo window and its load line.
-- `godot/ui-survival/src/barter.rs` tests — the barter as an open trade with the trader's highlight, TradeFrame requests and stock rows as barter actions.
+- `godot/ui-survival/src/barter.rs` tests — the Trader's highlight and amounts in the quote; the second MerchantFrame page displays real stock and clicks request the correct item.
 - `godot/ui-survival/src/vehicle_bar.rs` tests, `godot/ui-survival/tests/vehicle_bar.rs` — skins, bars, buttons and their requests; OverrideActionBar layout (`CalcSize` 930 with exit, buttons at BOTTOM -277,17, bars inside the end caps).
 - `godot/ui-model/tests/trade_barter.rs` — a player trade keeps its money and inert partner slots; a barter shows values and clickable asked-for slots (Forever skin).
 - `godot/rust/src/account_survival_npcs.rs` tests — survival messages become `AccountEvent::SurvivalNpc`.
-- Live proof (UDP 5856, Forever skin): `data/diagnostics/survival-wp12-2026-11-15/live-4/` and its `crops/`.
+- Live proof (UDP 5874, Forever skin): `data/diagnostics/survival-traders-missions-2026-11-18/live-7/` shows the stock, returned request, balanced trade and inventory change, mission log, named rescue alert, and active escort after the siege. The earlier UDP 5856 run is historical WP12 evidence.
 
 ## Known gaps (current cycle)
 
 - [ ] The TradeFrame's two name texts are drawn under the Forever window chrome (also for player trades); the frame component predates this work.
-- [ ] Recruitment needs WP10's claims (`ClaimAreas`); until WP10 lands the server answers `Your group has no base.`.
-- [ ] The protocol revision is shared-protocol `survival/wp12`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] Claim-based recruitment is covered by the server library tests, not the UDP 5874 capture. Without a claim the server answers `Your group has no base.`.
+- [ ] A named distress radio report is pending narrative review. The separate system alert already names the bot and place. The approved rescue objective text does not describe the escort step.
 
 ## Out of scope
 

@@ -1132,8 +1132,7 @@ impl GameClient {
     /// `MerchantItem{n}`: `SetMerchantItem` on the merchant tab, `SetBuybackItem` on buyback;
     /// the full item tooltip, compared on Shift (`GameTooltip_ShowCompareItem`, MF.lua:714).
     fn merchant_tooltip(&mut self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
-        let merchant = &self.merchant.session.merchant;
-        if !merchant.is_open() {
+        if !self.merchant_is_open() {
             return None;
         }
         let ui = hit.ui.bind();
@@ -1141,7 +1140,14 @@ impl GameClient {
             indexed(frame, "MerchantItem")?.checked_sub(1)
         })?;
         drop(ui);
-        let item = merchant_cell_item(merchant, index)?;
+        let client = &self.survival_npcs.client;
+        let item = if let Some(state) = &client.barter {
+            let stock =
+                game_engine_ui_survival::barter::stock_at(state, client.barter_page, index)?;
+            game_engine_ui_survival::barter::tooltip_item(stock)
+        } else {
+            merchant_cell_item(&self.merchant.session.merchant, index)?
+        };
         Some(self.item_tooltip(item))
     }
 

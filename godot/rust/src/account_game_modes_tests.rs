@@ -159,7 +159,11 @@ fn game_mode_wire_messages_reach_the_session_and_the_host() {
         map_id: 0,
         background: SurvivalBackground::Builder,
     };
-    assert!(dispatch(&mut account, ProtocolMessage::for_tests(session.clone())).is_empty());
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(session.clone()));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::SurvivalSessionEntered(name)] if name == "Stormwind Countryside"
+    ));
     assert_eq!(account.session.game_modes.session, Some(session));
 }
 
@@ -180,8 +184,7 @@ fn selecting_a_game_mode_without_a_connection_leaves_nothing_pending() {
     assert_eq!(account.session.game_modes.pending, None);
 }
 
-/// The needs HUD's `SurvivalStatus` and the group's `SurvivalPartyNeeds` reach the host
-/// unchanged.
+/// The needs HUD's condition, interior state and group ring messages reach the host unchanged.
 #[test]
 fn survival_condition_messages_reach_the_host() {
     let mut account = logged_in_account();
@@ -195,6 +198,12 @@ fn survival_condition_messages_reach_the_host() {
     assert!(
         matches!(events.as_slice(), [AccountEvent::SurvivalStatus(received)] if **received == status)
     );
+    let interior = shared::protocol::SurvivalInteriorState { indoors: true };
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(interior));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::SurvivalInteriorState(received)] if *received == interior
+    ));
     let needs = shared::protocol::SurvivalPartyNeeds {
         members: vec![shared::protocol::SurvivalPartyMemberNeeds {
             character_id: 2,

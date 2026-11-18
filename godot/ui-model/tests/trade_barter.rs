@@ -6,9 +6,11 @@ use game_engine_ui_model::trade_frame_component::{
     trade_frame_screen,
 };
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
-use ui_toolkit::frame::WidgetData;
+use ui_toolkit::frame::{Dimension, WidgetData};
+use ui_toolkit::layout_values::Val;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
+use ui_toolkit::text_measure::measure_text;
 
 fn mount(state: TradeFrameState) -> FrameRegistry {
     game_engine_ui_model::paths::set_data_root(
@@ -49,6 +51,46 @@ fn text(registry: &FrameRegistry, name: &str) -> Option<String> {
 fn onclick(registry: &FrameRegistry, name: &str) -> Option<String> {
     let frame = registry.get(registry.get_by_name(name)?)?;
     frame.onclick.clone().filter(|action| !action.is_empty())
+}
+
+#[test]
+fn both_trade_names_draw_over_the_windows_chrome_and_fit_their_title_slots() {
+    let balance = BarterValues {
+        offered: 6,
+        requested: 6,
+    };
+    for barter in [None, Some(balance)] {
+        let registry = mount(state(barter));
+        let find = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+        let border = find("TradeFrameNineSlice");
+        let ring = find("TradeFramePortraitRing");
+        for (name, expected, left, width) in [
+            ("TradeFramePlayerNameText", "Wrena", 65.0, 100.0),
+            (
+                "TradeFrameRecipientNameText",
+                "Quartermaster Lewis",
+                230.0,
+                80.0,
+            ),
+        ] {
+            let frame = find(name);
+            assert_eq!(frame.strata, border.strata);
+            assert!(frame.frame_level > border.frame_level && frame.frame_level > ring.frame_level);
+            assert_eq!(frame.position.left, Val::Px(left));
+            assert_eq!(frame.position.top, Val::Px(5.0));
+            assert_eq!(frame.width, Dimension::Fixed(width));
+            assert_eq!(frame.height, Dimension::Fixed(12.0));
+            let Some(WidgetData::FontString(text)) = &frame.widget_data else {
+                panic!("trade party name must be text")
+            };
+            assert_eq!(text.text, expected);
+            let (rendered_width, _) = measure_text(expected, text.font, text.font_size).unwrap();
+            assert!(
+                rendered_width <= width,
+                "{expected}: {rendered_width} px > {width} px"
+            );
+        }
+    }
 }
 
 #[test]

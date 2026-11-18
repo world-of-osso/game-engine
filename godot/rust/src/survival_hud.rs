@@ -1,7 +1,7 @@
 //! Survival needs HUD host (game-server docs/specs/survival-mode.md section 19): the
-//! server's `SurvivalStatus` and `SurvivalPartyNeeds` drive the needs HUD canvas, the
-//! thirst blur, temperature edge and waterskin click. Effects change only when the
-//! server's shown values change.
+//! server's `SurvivalStatus`, `SurvivalInteriorState` and `SurvivalPartyNeeds` drive the
+//! needs HUD canvas, the thirst blur, temperature edge and waterskin click. Effects change
+//! only when the server's shown values change.
 
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_data::InventoryState;
@@ -13,7 +13,9 @@ use game_engine_ui_model::talking_head::DockedFrame;
 use game_engine_ui_survival::needs_hud_component::{SURVIVAL_NEEDS_FRAME, WATERSKIN_ACTION};
 use godot::classes::{ColorRect, Shader};
 use godot::prelude::*;
-use shared::protocol::{ItemLocation, SurvivalPartyNeeds, SurvivalStatus, UseItem};
+use shared::protocol::{
+    ItemLocation, SurvivalInteriorState, SurvivalPartyNeeds, SurvivalStatus, UseItem,
+};
 
 use crate::rebuild_guard::{self, Rebuild};
 
@@ -82,6 +84,21 @@ pub(crate) struct SurvivalHud {
     shown_effects: Option<SurvivalScreenEffects>,
     /// Party frame name → ring fills last shown on it.
     shown_party: Vec<(String, [f32; 3])>,
+    /// The screen was the world at the last update.
+    in_world: bool,
+}
+
+impl SurvivalHud {
+    /// Leaving the world forgets the survivor's state. What arrives while the world loads
+    /// is kept: the server sends interior and shelter state only when they change.
+    fn follow_screen(&mut self, in_world: bool) {
+        if self.in_world && !in_world {
+            self.hud = SurvivalNeedsHud::default();
+            self.party = SurvivalPartyRings::default();
+            self.dirty = true;
+        }
+        self.in_world = in_world;
+    }
 }
 
 /// The bag location of the item `item_guid`.
@@ -169,6 +186,13 @@ impl crate::GameClient {
         Ok(())
     }
 
+    pub(crate) fn receive_survival_interior_state(&mut self, state: SurvivalInteriorState) {
+        if self.survival_hud.hud.indoors != state.indoors {
+            self.survival_hud.hud.indoors = state.indoors;
+            self.survival_hud.dirty = true;
+        }
+    }
+
     /// The needs HUD while it shows, for the bottom frames that dock above the action bars
     /// beside it (the talking head).
     pub(crate) fn survival_needs_dock(&self) -> Option<DockedFrame> {
@@ -199,11 +223,7 @@ impl crate::GameClient {
     /// Show the latest status in the world; leaving the world forgets it.
     pub(crate) fn update_survival_hud(&mut self) -> Result<(), String> {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
-        if !in_world && self.survival_hud.hud.status.is_some() {
-            self.survival_hud.hud = SurvivalNeedsHud::default();
-            self.survival_hud.party = SurvivalPartyRings::default();
-            self.survival_hud.dirty = true;
-        }
+        self.survival_hud.follow_screen(in_world);
         let Some(ui) = self.survival_hud.ui.as_mut() else {
             return Ok(());
         };
@@ -466,6 +486,26 @@ mod tests {
                 ("CompactPartyFrameMember3".to_string(), [1.0, 0.0, 0.0]),
             ]
         );
+    }
+
+    /// Live kit room: a survivor logging in inside a closed room got its interior and
+    /// shelter state during the loading screen, and the HUD dropped them.
+    #[test]
+    fn state_received_while_the_world_loads_survives_entering_and_leaving_forgets_it() {
+        let mut hud = SurvivalHud::default();
+        hud.follow_screen(false);
+        hud.hud.indoors = true;
+        hud.hud.shelter = Some(shared::protocol::SurvivalShelter {
+            under_roof: true,
+            ..Default::default()
+        });
+        hud.follow_screen(false);
+        hud.follow_screen(true);
+        assert!(hud.hud.indoors);
+        assert!(hud.hud.shelter.is_some());
+        hud.follow_screen(false);
+        assert!(!hud.hud.indoors);
+        assert!(hud.hud.shelter.is_none());
     }
 
     #[test]

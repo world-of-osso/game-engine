@@ -601,7 +601,7 @@ impl GameClient {
         let (merchant_host, merchant) = self.npc_portrait(
             self.merchant.ui.as_ref(),
             &MERCHANT_PORTRAIT,
-            self.merchant.session.portrait_unit(),
+            self.merchant_portrait_npc(),
         );
         let quest_npc = self.account.quests.dialog.as_ref().map(|dialog| dialog.npc);
         let (quest_host, quest) =

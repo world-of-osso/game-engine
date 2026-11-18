@@ -11,6 +11,7 @@ pub mod sailing;
 pub mod story_component;
 pub mod vehicle_bar;
 pub mod vehicle_bar_component;
+pub mod zone_text;
 
 /// The repository's data directory for tests, with the item catalog loaded.
 #[cfg(test)]
