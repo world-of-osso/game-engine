@@ -275,6 +275,8 @@ pub enum AccountEvent {
     SurvivalTrees(shared::protocol::SurvivalTrees),
     /// Crop field state and the MDDF doodads the client shows until the first harvest.
     SurvivalWorldFieldPlot(shared::protocol::SurvivalWorldFieldPlot),
+    /// A previously growing crop now needs the one-shot ripening cue.
+    SurvivalCropRipened(u64),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -307,6 +309,8 @@ pub enum AccountEvent {
     MirrorTimer(crate::mirror_timers::MirrorTimerMessage),
     /// The survivor's condition for the needs HUD.
     SurvivalStatus(Box<shared::protocol::SurvivalStatus>),
+    /// Whether the local survivor is indoors for weather and warmth presentation.
+    SurvivalInteriorState(shared::protocol::SurvivalInteriorState),
     /// The survivor's group-mates' ring values.
     SurvivalPartyNeeds(shared::protocol::SurvivalPartyNeeds),
     /// The survivor's injuries, illness and infections.
@@ -2142,6 +2146,10 @@ impl Account {
             output.push(AccountEvent::SurvivalStatus(Box::new(decode(message)?)));
             return Ok(());
         }
+        if message.is::<shared::protocol::SurvivalInteriorState>() {
+            output.push(AccountEvent::SurvivalInteriorState(decode(message)?));
+            return Ok(());
+        }
         if message.is::<shared::protocol::SurvivalPartyNeeds>() {
             output.push(AccountEvent::SurvivalPartyNeeds(decode(message)?));
             return Ok(());
@@ -2682,12 +2690,12 @@ impl Account {
         };
         if message.is::<shared::protocol::SurvivalWorldFieldPlot>() {
             let field: shared::protocol::SurvivalWorldFieldPlot = decode(message)?;
-            self.survival_fields.receive_plot(field.plot);
+            self.receive_farm_plot(field.plot, output);
             output.push(AccountEvent::SurvivalWorldFieldPlot(field));
             return Ok(());
         }
         if message.is::<shared::protocol::SurvivalFarmPlot>() {
-            self.survival_fields.receive_plot(decode(message)?);
+            self.receive_farm_plot(decode(message)?, output);
             return Ok(());
         }
         if message.is::<shared::protocol::SurvivalFieldWorkProgress>() {
@@ -4203,6 +4211,26 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
 }
 
 impl Account {
+    /// Record the replicated plot and signal a ripe edge for an already observed crop.
+    fn receive_farm_plot(
+        &mut self,
+        plot: shared::protocol::SurvivalFarmPlot,
+        output: &mut Vec<AccountEvent>,
+    ) {
+        use shared::protocol::SurvivalPlotStage::{Growing, Planted, Ripe, Sprouting};
+        if plot.stage == Ripe
+            && let Some(crop) = plot.crop_object
+            && let Some(previous) = self.survival_fields.plot(plot.object)
+        {
+            let same_crop = previous.crop_object == Some(crop);
+            let was_growing = matches!(previous.stage, Planted | Sprouting | Growing);
+            if same_crop && was_growing {
+                output.push(AccountEvent::SurvivalCropRipened(crop));
+            }
+        }
+        self.survival_fields.receive_plot(plot);
+    }
+
     /// A survival story/prestige message into `survival_story`; any other message comes back.
     fn receive_survival_story(
         &mut self,

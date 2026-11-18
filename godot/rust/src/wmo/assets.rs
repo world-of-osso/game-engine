@@ -11,7 +11,7 @@ use game_engine_core::{
     adt, asset::wmo_format::fog::WmoFogVolume, asset_product::AssetProduct, wmo,
 };
 use osso_asset_resolver::CascListfileResolver;
-use shared::ground::WmoGroupCollision;
+use shared::{ground::WmoGroupCollision, protocol::WmoPartFit};
 
 use super::doodad_light::{DoodadLight, doodad_light};
 
@@ -25,6 +25,32 @@ pub(crate) struct NativeWmoAsset {
 }
 
 impl NativeWmoAsset {
+    /// Put the housing theme texture `texture` into every MapObjDFShader material whose
+    /// first texture is the empty theme slot.
+    pub fn fill_theme_slot(&mut self, texture: u32) {
+        for material in &mut self.root.materials {
+            if material.shader == MAP_OBJ_DF_SHADER && material.texture_fdid == 0 {
+                material.texture_fdid = texture;
+            }
+        }
+    }
+
+    /// Fit drawn vertices in engine axes, preserving indices, materials and UVs.
+    pub fn fit_drawn_batches(&mut self, fit: WmoPartFit) {
+        if fit == WmoPartFit::Native {
+            return;
+        }
+        for batch in self.groups.iter_mut().flat_map(|group| &mut group.batches) {
+            for (point, normal) in batch.positions.iter_mut().zip(&mut batch.normals) {
+                let fitted_normal = fit.normal(*point, *normal);
+                *normal = glam::Vec3::from_array(fitted_normal)
+                    .normalize_or_zero()
+                    .to_array();
+                *point = fit.point(*point);
+            }
+        }
+    }
+
     /// The MODD doodads a placement with active `doodad_sets` draws, with their light.
     pub fn doodads(&self, doodad_sets: &[u16]) -> Vec<LitDoodad> {
         wmo::placed_doodads(
@@ -55,6 +81,10 @@ impl NativeWmoAsset {
         )
     }
 }
+
+/// MOMT shader 23, MapObjDFShader: the housing room kit leaves its first texture empty
+/// for the room's theme (`RoomComponentTexture`).
+const MAP_OBJ_DF_SHADER: u32 = 23;
 
 /// Whether a group with MOGP `flags` casts directional shadows: EXTERIOR (0x8) or
 /// EXTERIOR_LIT (0x40). Retail collects only those groups, and the MODR doodads they

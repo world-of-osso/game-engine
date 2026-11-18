@@ -184,8 +184,7 @@ fn selecting_a_game_mode_without_a_connection_leaves_nothing_pending() {
     assert_eq!(account.session.game_modes.pending, None);
 }
 
-/// The needs HUD's `SurvivalStatus` and the group's `SurvivalPartyNeeds` reach the host
-/// unchanged.
+/// The needs HUD's condition, interior state and group ring messages reach the host unchanged.
 #[test]
 fn survival_condition_messages_reach_the_host() {
     let mut account = logged_in_account();
@@ -199,6 +198,12 @@ fn survival_condition_messages_reach_the_host() {
     assert!(
         matches!(events.as_slice(), [AccountEvent::SurvivalStatus(received)] if **received == status)
     );
+    let interior = shared::protocol::SurvivalInteriorState { indoors: true };
+    let events = dispatch(&mut account, ProtocolMessage::for_tests(interior));
+    assert!(matches!(
+        events.as_slice(),
+        [AccountEvent::SurvivalInteriorState(received)] if *received == interior
+    ));
     let needs = shared::protocol::SurvivalPartyNeeds {
         members: vec![shared::protocol::SurvivalPartyMemberNeeds {
             character_id: 2,
@@ -436,6 +441,25 @@ fn survival_farming_and_fishing_messages_reach_the_fields_state() {
     ] {
         assert!(dispatch(&mut account, message).is_empty());
     }
+    let growing = SurvivalFarmPlot {
+        object: 310,
+        crop_object: Some(311),
+        stage: SurvivalPlotStage::Growing,
+        growth: 0.8,
+        ..plot
+    };
+    let ripe = SurvivalFarmPlot {
+        object: 310,
+        crop_object: Some(311),
+        ..plot
+    };
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(growing)).is_empty());
+    assert!(matches!(
+        dispatch(&mut account, ProtocolMessage::for_tests(ripe)).as_slice(),
+        [AccountEvent::SurvivalCropRipened(311)]
+    ));
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(ripe)).is_empty());
+
     let fields = &mut account.survival_fields;
     assert_eq!(
         fields.plot(301),

@@ -24,6 +24,7 @@ use game_engine_core::{
     csv_util::parse_csv_line,
 };
 use game_engine_network::replica::Unit;
+use game_engine_ui_model::survival_bases::RoomInteriorFaces;
 use game_engine_ui_model::wow_cursor_data::ActiveWowCursor;
 use godot::{
     classes::{
@@ -39,17 +40,18 @@ use shared::protocol::{
     GAMEOBJECT_TYPE_BATTLEGROUND_FLAG, GAMEOBJECT_TYPE_BUTTON, GAMEOBJECT_TYPE_CHAIR,
     GAMEOBJECT_TYPE_GENERIC, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_MAILBOX,
     GAMEOBJECT_TYPE_MEETINGSTONE, GAMEOBJECT_TYPE_RITUAL, GAMEOBJECT_TYPE_SPELL_FOCUS,
-    GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectVisible,
-    SURVIVAL_FARM_PLOT_ENTRY, SURVIVAL_FIRE_ENTRY,
+    GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectModelPart,
+    GameObjectModels, GameObjectVisible, SURVIVAL_FARM_PLOT_ENTRY, SURVIVAL_FIRE_ENTRY,
 };
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
 };
 
+pub(crate) mod farm_visuals;
 #[path = "game_objects/floor_ray_parity_fixture.rs"]
 mod floor_ray_parity_fixture;
 pub(crate) mod transport_wmo;
@@ -146,9 +148,27 @@ const VISUAL_BUDGET: Duration = Duration::from_millis(8);
 /// Worker result: a parsed model and its decoded textures not yet on the GPU.
 type LoadedVisual = (Arc<CachedModel>, DecodedTextures);
 
+struct FarmAppearance {
+    scale: f32,
+    shown_display: Option<u32>,
+    revealing_field: bool,
+}
+
+impl Default for FarmAppearance {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            shown_display: None,
+            revealing_field: false,
+        }
+    }
+}
+
 struct ObjectNode {
     /// The display its visual shows (or will show once loaded).
     display_id: u32,
+    /// The model parts it draws instead of a display (housing room-kit walls).
+    models: Option<Vec<GameObjectModelPart>>,
     /// Template entry, for error context.
     entry: u32,
     /// Whether the object takes a cursor and so a pick area.
@@ -162,6 +182,7 @@ struct ObjectNode {
     particles: Option<PlacedParticles>,
     ribbons: Option<crate::ribbons::PlacedRibbons>,
     fire_sound: Option<Gd<AudioStreamPlayer3D>>,
+    farm: Option<FarmAppearance>,
 }
 
 impl ObjectNode {
@@ -176,6 +197,10 @@ pub(crate) struct GameObjects {
     displays: Option<Result<HashMap<u32, u32>, String>>,
     animation_fallbacks: Option<Result<HashMap<u16, u16>, String>>,
     objects: HashMap<u64, ObjectNode>,
+    farm_visuals: farm_visuals::FarmVisuals,
+    field_reveals: Vec<u64>,
+    ripening_cues: HashSet<u64>,
+    kit_room_faces: BTreeMap<u64, RoomInteriorFaces>,
     /// Objects whose authored collision answers the game-object layer. When none does, a
     /// floor ray on that layer cannot hit and the query is skipped.
     colliding: usize,
@@ -344,6 +369,10 @@ impl GameObjects {
             displays: None,
             animation_fallbacks: None,
             objects: HashMap::new(),
+            farm_visuals: farm_visuals::FarmVisuals::default(),
+            field_reveals: Vec::new(),
+            ripening_cues: HashSet::new(),
+            kit_room_faces: BTreeMap::new(),
             colliding: 0,
             shape_bounds: HashMap::new(),
             collision_epoch: 0,
@@ -461,6 +490,26 @@ impl GameObjects {
             body.force_update_transform();
         }
     }
+    /// Rebind only the kit room surfaces that changed. A late-attached visual receives
+    /// the same settings when its model loads.
+    pub(crate) fn update_kit_room_faces(&mut self, faces: BTreeMap<u64, RoomInteriorFaces>) {
+        for (&id, &wanted) in &faces {
+            if self.kit_room_faces.get(&id) != Some(&wanted)
+                && let Some(model) = self.model_node(id)
+            {
+                crate::wmo::scene::bind_kit_room_ambient(&model, wanted);
+            }
+        }
+        for &id in self.kit_room_faces.keys() {
+            if !faces.contains_key(&id)
+                && let Some(model) = self.model_node(id)
+            {
+                crate::wmo::scene::bind_kit_room_ambient(&model, RoomInteriorFaces::default());
+            }
+        }
+        self.kit_room_faces = faces;
+    }
+
     /// The loaded model node of object `id`.
     fn model_node(&self, id: u64) -> Option<Gd<Node3D>> {
         self.objects
@@ -546,13 +595,23 @@ impl GameObjects {
                 info.scale
             ));
         }
-        let changed = self
-            .objects
-            .get(&id)
-            .is_none_or(|old| old.display_id != info.display_id);
+        let parts = unit
+            .get::<GameObjectModels>()
+            .map(|models| models.0.as_slice());
+        let previous = self.objects.get(&id);
+        let old_display = previous.map(|object| object.display_id);
+        let display_changed = old_display != Some(info.display_id);
+        let parts_changed = previous.is_some_and(|object| object.models.as_deref() != parts);
+        let changed = display_changed || parts_changed;
+        let farm = info.entry == SURVIVAL_FARM_PLOT_ENTRY && parts.is_none();
+        let rebuild = old_display.is_none() || parts_changed || (!farm && display_changed);
         let mut fire_sound_error = None;
-        if changed {
-            self.remove(id);
+        if rebuild {
+            if old_display.is_some() {
+                self.remove(id);
+            } else {
+                self.farm_visuals.clear(id);
+            }
             let mut node = Node3D::new_alloc();
             node.set_name(&format!("Mailbox_{id}"));
             let fire_sound = if info.entry == SURVIVAL_FIRE_ENTRY {
@@ -582,6 +641,7 @@ impl GameObjects {
                 id,
                 ObjectNode {
                     display_id: info.display_id,
+                    models: parts.map(<[_]>::to_vec),
                     entry: info.entry,
                     pickable: game_object_info_cursor(info).is_some(),
                     collision: false,
@@ -591,25 +651,19 @@ impl GameObjects {
                     particles: None,
                     ribbons: None,
                     fire_sound,
+                    farm: farm.then(FarmAppearance::default),
                 },
             );
-            if !is_invisible_world_field_anchor(info) {
-                let fdid = self.display_fdid(info)?;
-                if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
-                    // Transports drive floors their riders stand on: built at once.
-                    let visual = self.load_transport(info, fdid)?;
-                    self.attach_visual(parent, id, visual, None, None)?;
-                } else {
-                    self.waiting.push_back((id, fdid));
-                    if !self.models.contains_key(&fdid) {
-                        self.loader.request(fdid, Priority::Now);
-                    }
-                }
-            }
+        }
+        if farm {
+            self.observe_farm_appearance(id, info, old_display);
+        }
+        if changed {
+            self.request_visual(parent, id, info, parts)?;
         }
         let object = self.objects.get_mut(&id).expect("object node placed above");
         // A renamed object (a survival farm plot's stage) keeps its node.
-        if !changed
+        if !rebuild
             && object.node.get_meta("game_object_name").to::<GString>() != info.name.as_str()
         {
             object
@@ -624,7 +678,9 @@ impl GameObjects {
             unit.get::<Rotation>().map_or(0.0, |r| r.y),
             0.0,
         ));
-        object.node.set_scale(Vector3::ONE * info.scale);
+        if !farm {
+            object.node.set_scale(Vector3::ONE * info.scale);
+        }
         if changed
             && self.fire_sound_gain.is_some_and(|gain| gain > 0.0)
             && let Some(player) = object.fire_sound.as_mut()
@@ -677,6 +733,118 @@ impl GameObjects {
         }
         Ok(())
     }
+    fn observe_farm_appearance(&mut self, id: u64, info: &GameObjectInfo, previous: Option<u32>) {
+        let scale_only = {
+            let object = self.objects.get_mut(&id).expect("farm object exists");
+            let farm = object.farm.as_mut().expect("farm appearance exists");
+            let desired_changed = farm.scale != info.scale || previous != Some(info.display_id);
+            farm.revealing_field |= previous == Some(0) && info.display_id != 0;
+            farm.scale = info.scale;
+            object.display_id = info.display_id;
+            if previous != Some(info.display_id) {
+                object.node.set_meta(
+                    "game_object_display_id",
+                    &(info.display_id as i64).to_variant(),
+                );
+            }
+            desired_changed && farm.shown_display == Some(info.display_id)
+        };
+        if scale_only && let Some(model) = self.model_node(id) {
+            self.farm_visuals.resize_model(id, model, info.scale);
+        }
+    }
+
+    fn request_visual(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        id: u64,
+        info: &GameObjectInfo,
+        parts: Option<&[GameObjectModelPart]>,
+    ) -> Result<(), String> {
+        self.waiting.retain(|&(waiting, _)| waiting != id);
+        if let Some(parts) = parts {
+            let visual = self
+                .load_model_parts(parts, true)
+                .map_err(|error| format!("Game object entry {} models: {error}", info.entry))?;
+            return self.attach_visual(parent, id, visual, None, None);
+        }
+        let already_shown = self.objects[&id]
+            .farm
+            .as_ref()
+            .is_some_and(|farm| farm.shown_display == Some(info.display_id));
+        if is_invisible_world_field_anchor(info) || already_shown {
+            return Ok(());
+        }
+        self.load_display_visual(parent, id, info)
+    }
+
+    fn attach_farm_appearance(&mut self, id: u64, model: &mut Gd<Node3D>) -> Result<(), String> {
+        if self.objects[&id].farm.is_none() {
+            return Ok(());
+        }
+        let authored_birth = farm_visuals::play_authored_spawn(model)?;
+        let previous = self.model_node(id);
+        let object = self.objects.get_mut(&id).expect("farm object exists");
+        let farm = object.farm.as_mut().expect("farm appearance exists");
+        let is_crop = farm_visuals::is_crop(object.display_id);
+        let was_visible = previous.is_some();
+        if let Some(previous) = previous {
+            self.farm_visuals.retire_model(id, previous);
+        }
+        let revealed_field = std::mem::take(&mut farm.revealing_field);
+        if revealed_field {
+            self.field_reveals.push(id);
+        }
+        if was_visible || is_crop || revealed_field {
+            self.farm_visuals.reveal_model(
+                id,
+                model.clone(),
+                farm.scale,
+                is_crop && !authored_birth,
+            );
+        } else {
+            model.set_scale(Vector3::ONE * farm.scale);
+        }
+        farm.shown_display = Some(object.display_id);
+        Ok(())
+    }
+
+    pub(crate) fn queue_crop_ripening(&mut self, crop: u64) {
+        self.ripening_cues.insert(crop);
+    }
+
+    pub(crate) fn advance_farm_visuals(
+        &mut self,
+        delta: f32,
+        effects: &mut crate::spell_effects::SpellEffects,
+    ) -> Result<(), String> {
+        self.farm_visuals.advance(delta);
+        let mut result = Ok(());
+        self.ripening_cues.retain(|id| {
+            let Some(object) = self.objects.get(id).filter(|object| object.has_visual()) else {
+                return true;
+            };
+            match farm_visuals::play_ripening_dust(effects, &object.node) {
+                Ok(played) => !played,
+                Err(error) => {
+                    result = Err(format!("Crop {id} ripening dust: {error}"));
+                    false
+                }
+            }
+        });
+        result
+    }
+
+    pub(crate) fn take_field_reveals(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.field_reveals)
+    }
+
+    pub(crate) fn is_invisible_farm_anchor(&self, id: u64) -> bool {
+        self.objects.get(&id).is_some_and(|object| {
+            object.farm.is_some() && (object.display_id == 0 || !object.has_visual())
+        })
+    }
+
     fn place_particles(
         &mut self,
         parent: &mut Gd<Node3D>,
@@ -782,7 +950,7 @@ impl GameObjects {
         &mut self,
         parent: &mut Gd<Node3D>,
         id: u64,
-        visual: Gd<Node3D>,
+        mut visual: Gd<Node3D>,
         particle_model: Option<Rc<ModelParticles>>,
         ribbon_model: Option<(Arc<CachedModel>, PathBuf)>,
     ) -> Result<(), String> {
@@ -793,7 +961,18 @@ impl GameObjects {
             visual.free();
             return Err(error);
         }
-        object.node.add_child(&visual);
+        if let Err(error) = self.attach_farm_appearance(id, &mut visual) {
+            visual.free();
+            return Err(error);
+        }
+        self.objects
+            .get_mut(&id)
+            .expect("object exists")
+            .node
+            .add_child(&visual);
+        if let Some(&faces) = self.kit_room_faces.get(&id) {
+            crate::wmo::scene::bind_kit_room_ambient(&visual, faces);
+        }
         let particles = self.place_particles(parent, &visual, id, particle_model)?;
         let ribbons = if let (Some(_), Some((model, texture_dir))) = (&self.particles, ribbon_model)
         {
@@ -885,6 +1064,84 @@ impl GameObjects {
     /// Objects placed whose visual has not attached yet.
     pub fn visuals_pending(&self) -> usize {
         self.waiting.len()
+    }
+
+    fn load_display_visual(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        id: u64,
+        info: &GameObjectInfo,
+    ) -> Result<(), String> {
+        let fdid = self.display_fdid(info)?;
+        if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
+            // Riders stand on the transport's floor, so build it now.
+            let visual = self.load_transport(info, fdid)?;
+            return self.attach_visual(parent, id, visual, None, None);
+        }
+        self.waiting.push_back((id, fdid));
+        if !self.models.contains_key(&fdid) {
+            self.loader.request(fdid, Priority::Now);
+        }
+        Ok(())
+    }
+
+    /// The housing room-kit model parts of an object without a display: WMO roots drawn
+    /// under one model node, their authored collision one body when `collision` asks.
+    fn load_model_parts(
+        &self,
+        parts: &[GameObjectModelPart],
+        collision: bool,
+    ) -> Result<Gd<Node3D>, String> {
+        let mut model = Node3D::new_alloc();
+        model.set_name("GameObjectModel");
+        let mut faces = Vec::new();
+        let mut bounds: Option<Aabb> = None;
+        for part in parts {
+            let object =
+                match transport_wmo::load_object_wmo(&self.data_root, *part, self.light.as_ref()) {
+                    Ok(object) => object,
+                    Err(error) => {
+                        model.free();
+                        return Err(error);
+                    }
+                };
+            let mut node = object.node;
+            model.add_child(&node);
+            if part.drop_cm > 0 {
+                // A wall's foundation copy reaches down to lower ground; it is neither
+                // collision nor the object's bounds.
+                node.set_position(Vector3::new(0.0, -f32::from(part.drop_cm) / 100.0, 0.0));
+                continue;
+            }
+            faces.extend(object.faces);
+            bounds = Some(bounds.map_or(object.bounds, |all| all.merge(object.bounds)));
+        }
+        let Some(bounds) = bounds else {
+            model.free();
+            return Err("no model parts".into());
+        };
+        if collision && !faces.is_empty() {
+            crate::terrain::doodad_collision::attach_collision(
+                &mut model,
+                &transport_wmo::collision_shape(&faces),
+            );
+        }
+        model.set_meta(M2_BOUNDS_META, &bounds.to_variant());
+        model.set_meta(
+            "model_file_data_id",
+            &(parts[0].file_data_id as i64).to_variant(),
+        );
+        // WMO and M2 local axes match (ADT MODF and MDDF share `placement_rotation`).
+        model.set_rotation(Vector3::new(0.0, MODEL_YAW, 0.0));
+        Ok(model)
+    }
+
+    /// A placement preview of model parts, built like a placed object's without collision.
+    pub(crate) fn preview_parts(
+        &self,
+        parts: &[GameObjectModelPart],
+    ) -> Result<Gd<Node3D>, String> {
+        self.load_model_parts(parts, false)
     }
 
     fn load_transport(&self, info: &GameObjectInfo, fdid: u32) -> Result<Gd<Node3D>, String> {
@@ -1013,18 +1270,45 @@ impl GameObjects {
         !self.transports.is_empty()
     }
 
-    pub fn remove(&mut self, id: u64) {
+    fn take_object(&mut self, id: u64) -> Option<ObjectNode> {
         self.transports.remove(&id);
         self.waiting.retain(|&(waiting, _)| waiting != id);
-        if let Some(object) = self.objects.remove(&id) {
-            if object.collision {
-                self.colliding -= 1;
-                self.collision_epoch = self.collision_epoch.wrapping_add(1);
-            }
+        self.field_reveals.retain(|&plot| plot != id);
+        self.ripening_cues.remove(&id);
+        let object = self.objects.remove(&id)?;
+        if object.collision {
+            self.colliding -= 1;
+            self.collision_epoch = self.collision_epoch.wrapping_add(1);
+        }
+        Some(object)
+    }
+
+    pub fn remove(&mut self, id: u64) {
+        self.farm_visuals.clear(id);
+        if let Some(object) = self.take_object(id) {
             object.node.free();
         }
     }
+
+    pub fn despawn(&mut self, id: u64) {
+        let crop = self
+            .objects
+            .get(&id)
+            .and_then(|object| object.farm.as_ref())
+            .and_then(|farm| farm.shown_display)
+            .is_some_and(farm_visuals::is_crop);
+        if crop && let Some(model) = self.model_node(id) {
+            let object = self.take_object(id).expect("shown farm crop");
+            self.farm_visuals.fade_despawn(id, object.node, model);
+        } else {
+            self.remove(id);
+        }
+    }
+
     pub fn reset(&mut self) {
+        self.farm_visuals.reset();
+        self.field_reveals.clear();
+        self.ripening_cues.clear();
         for (_, object) in self.objects.drain() {
             object.node.free();
         }
