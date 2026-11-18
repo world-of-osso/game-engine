@@ -1,3 +1,4 @@
+- [Sunsong Ranch crop transitions](investigations/sunsong-crop-transitions.md) — DB2 and TrinityCore display joins, historical ripening puff, and the Survival blend when the M2 has no spawn clip.
 - [White NPC portrait after template caching](investigations/portrait-world-template.md) — VERIFIED: the direct Transient fixture isolates missing prepared NPC appearance in detached template hits; complete-parts requests restore pixel-identical cold/warm heads.
 - [M2 instance-uniform buffer overflow](investigations/m2-instance-uniform-buffer-overflow.md) — VERIFIED: private branch logs show the shared-M2 buffer overflow; the 4,100-mesh Vulkan regression fixture passes with a per-unit overlay fix. Live target-scope proof remains coordinated.
 - [Forever Glue click SoundKits](investigations/forever-glue-click-sounds.md) — VERIFIED: FrameXML kit IDs and active `wowf` Ogg receipts; INFERRED: selected rows from partial SoundKit tables; assets published 2026-11-13.
