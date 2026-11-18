@@ -75,10 +75,13 @@ const fn default_vsync_enabled() -> bool {
     true
 }
 const fn default_frame_rate_limit_enabled() -> bool {
-    false
+    true
 }
 const fn default_frame_rate_limit() -> u16 {
-    144
+    120
+}
+const fn default_water_scene_reflections() -> bool {
+    true
 }
 const fn default_colorblind_mode() -> bool {
     false
@@ -205,8 +208,11 @@ pub struct GraphicsOptionsFile {
     pub particle_effects_enabled: bool,
     #[serde(default, rename = "ssaoEnabled")]
     pub ssao_enabled: bool,
-    /// Opt in to screen-space reflections on exterior legacy water.
-    #[serde(default, rename = "waterSceneReflections")]
+    /// Screen-space reflections on exterior legacy water (default on).
+    #[serde(
+        default = "default_water_scene_reflections",
+        rename = "waterSceneReflections"
+    )]
     pub water_scene_reflections: bool,
     #[serde(default, rename = "antiAlias")]
     pub anti_alias: AntiAliasMode,
@@ -264,7 +270,7 @@ impl Default for GraphicsOptionsFile {
         Self {
             particle_effects_enabled: default_particle_effects_enabled(),
             ssao_enabled: false,
-            water_scene_reflections: false,
+            water_scene_reflections: default_water_scene_reflections(),
             anti_alias: AntiAliasMode::default(),
             particle_density: default_particle_density(),
             render_scale: default_render_scale(),
@@ -389,7 +395,8 @@ pub struct HudOptionsFile {
     pub status_text_display: StatusTextDisplay,
     #[serde(default = "default_enabled")]
     pub encounter_timeline: bool,
-    #[serde(default = "default_enabled")]
+    /// Encounter view: Timeline (false, default) or Bars (true).
+    #[serde(default)]
     pub encounter_bars: bool,
     #[serde(default = "default_enabled")]
     pub encounter_warnings: bool,
@@ -423,7 +430,7 @@ impl Default for HudOptionsFile {
             chat_font_size: default_chat_font_size(),
             status_text_display: StatusTextDisplay::default(),
             encounter_timeline: true,
-            encounter_bars: true,
+            encounter_bars: false,
             encounter_warnings: true,
             encounter_sounds: true,
             survival_screen_edge: true,
