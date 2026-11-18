@@ -273,6 +273,8 @@ pub enum AccountEvent {
     SurvivalDouseRefused(shared::protocol::SurvivalDouseRefused),
     /// The survival world's felled and regrowing trees.
     SurvivalTrees(shared::protocol::SurvivalTrees),
+    /// Crop field state and the MDDF doodads the client shows until the first harvest.
+    SurvivalWorldFieldPlot(shared::protocol::SurvivalWorldFieldPlot),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -2481,6 +2483,7 @@ impl Account {
             || is_survival_story_message(message)
             || is_survival_bases_message(message)
             || message.is::<shared::protocol::SurvivalFarmPlot>()
+            || message.is::<shared::protocol::SurvivalWorldFieldPlot>()
             || message.is::<shared::protocol::SurvivalFieldWorkProgress>()
             || message.is::<shared::protocol::SurvivalFieldWorkFailed>()
             || message.is::<shared::protocol::SurvivalFishing>()
@@ -2675,6 +2678,12 @@ impl Account {
             Ok(()) => return Ok(()),
             Err(message) => message,
         };
+        if message.is::<shared::protocol::SurvivalWorldFieldPlot>() {
+            let field: shared::protocol::SurvivalWorldFieldPlot = decode(message)?;
+            self.survival_fields.receive_plot(field.plot);
+            output.push(AccountEvent::SurvivalWorldFieldPlot(field));
+            return Ok(());
+        }
         if message.is::<shared::protocol::SurvivalFarmPlot>() {
             self.survival_fields.receive_plot(decode(message)?);
             return Ok(());
