@@ -66,6 +66,21 @@ pub(crate) struct SurvivalHud {
     shown_edge: Option<ScreenEdge>,
     /// Party frame name → ring fills last shown on it.
     shown_party: Vec<(String, [f32; 3])>,
+    /// The screen was the world at the last update.
+    in_world: bool,
+}
+
+impl SurvivalHud {
+    /// Leaving the world forgets the survivor's state. What arrives while the world loads
+    /// is kept: the server sends interior and shelter state only when they change.
+    fn follow_screen(&mut self, in_world: bool) {
+        if self.in_world && !in_world {
+            self.hud = SurvivalNeedsHud::default();
+            self.party = SurvivalPartyRings::default();
+            self.dirty = true;
+        }
+        self.in_world = in_world;
+    }
 }
 
 /// The bag location of the item `item_guid`.
@@ -190,11 +205,7 @@ impl crate::GameClient {
     /// Show the latest status in the world; leaving the world forgets it.
     pub(crate) fn update_survival_hud(&mut self) -> Result<(), String> {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
-        if !in_world && (self.survival_hud.hud.status.is_some() || self.survival_hud.hud.indoors) {
-            self.survival_hud.hud = SurvivalNeedsHud::default();
-            self.survival_hud.party = SurvivalPartyRings::default();
-            self.survival_hud.dirty = true;
-        }
+        self.survival_hud.follow_screen(in_world);
         let Some(ui) = self.survival_hud.ui.as_mut() else {
             return Ok(());
         };
@@ -430,6 +441,26 @@ mod tests {
                 ("CompactPartyFrameMember3".to_string(), [1.0, 0.0, 0.0]),
             ]
         );
+    }
+
+    /// Live kit room: a survivor logging in inside a closed room got its interior and
+    /// shelter state during the loading screen, and the HUD dropped them.
+    #[test]
+    fn state_received_while_the_world_loads_survives_entering_and_leaving_forgets_it() {
+        let mut hud = SurvivalHud::default();
+        hud.follow_screen(false);
+        hud.hud.indoors = true;
+        hud.hud.shelter = Some(shared::protocol::SurvivalShelter {
+            under_roof: true,
+            ..Default::default()
+        });
+        hud.follow_screen(false);
+        hud.follow_screen(true);
+        assert!(hud.hud.indoors);
+        assert!(hud.hud.shelter.is_some());
+        hud.follow_screen(false);
+        assert!(!hud.hud.indoors);
+        assert!(hud.hud.shelter.is_none());
     }
 
     #[test]
