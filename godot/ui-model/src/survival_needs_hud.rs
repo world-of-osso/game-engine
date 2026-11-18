@@ -5,8 +5,10 @@
 
 use shared::protocol::{
     SurvivalConditionState, SurvivalContribution, SurvivalContributor, SurvivalPartyNeeds,
-    SurvivalRate, SurvivalStatus,
+    SurvivalRate, SurvivalShelter, SurvivalStatus,
 };
+
+use crate::survival_world_events::shelter_line;
 
 /// Element sizes at UI scale 1 (spec 19, TUNABLE).
 pub const RING_PX: f32 = 64.0;
@@ -22,6 +24,9 @@ pub const COLD_C: f32 = 36.0;
 pub const HYPOTHERMIA_C: f32 = 35.0;
 pub const HOT_C: f32 = 38.5;
 pub const HEATSTROKE_C: f32 = 39.5;
+/// Blur radius and blend while Thirsty or Parched (spec 5, client presentation).
+pub const THIRST_BLUR_RADIUS_PX: f32 = 4.0;
+pub const THIRST_BLUR_AMOUNT: f32 = 0.75;
 /// Body water shown per Thirst point: 2000 ml at 0 Thirst (spec 19, TUNABLE display
 /// factor).
 pub const ML_PER_THIRST: f32 = 20.0;
@@ -80,6 +85,21 @@ pub struct SurvivalComfort {
 pub struct SurvivalNeedsHud {
     pub status: Option<SurvivalStatus>,
     pub comforts: Vec<SurvivalComfort>,
+    /// What shelters the survivor (`SurvivalShelter`), for the warmth tooltip.
+    pub shelter: Option<SurvivalShelter>,
+}
+
+/// The change-driven screen effects for the current survival status and client setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SurvivalScreenEffects {
+    pub thirst_blur: bool,
+    pub edge: ScreenEdge,
+}
+
+impl SurvivalScreenEffects {
+    pub fn visible(self) -> bool {
+        self.thirst_blur || self.edge != ScreenEdge::None
+    }
 }
 
 /// One ring as drawn.
@@ -208,6 +228,9 @@ impl SurvivalNeedsHud {
             NeedRing::Hunger => text.extend(rate_lines(&status.hunger_rate)),
             NeedRing::Thirst => text.extend(rate_lines(&status.thirst_rate)),
             NeedRing::Warmth => {
+                if let Some(shelter) = &self.shelter {
+                    text.push(shelter_line(shelter));
+                }
                 let warmth = &status.warmth;
                 // FRIZQT__.TTF has no arrow glyphs (U+2190-2193): the trend is a word.
                 let trend = if warmth.per_game_hour > 0.0 {
@@ -293,6 +316,29 @@ impl SurvivalNeedsHud {
             ScreenEdge::Warm { severe: false }
         } else {
             ScreenEdge::None
+        }
+    }
+
+    pub fn thirst_blur(&self) -> bool {
+        self.status.as_ref().is_some_and(|status| {
+            status.states.iter().any(|state| {
+                matches!(
+                    *state,
+                    SurvivalConditionState::Thirsty | SurvivalConditionState::Parched
+                )
+            })
+        })
+    }
+
+    pub fn screen_effects(&self, edge_enabled: bool) -> SurvivalScreenEffects {
+        let edge = if edge_enabled {
+            self.screen_edge()
+        } else {
+            ScreenEdge::None
+        };
+        SurvivalScreenEffects {
+            thirst_blur: self.thirst_blur(),
+            edge,
         }
     }
 }

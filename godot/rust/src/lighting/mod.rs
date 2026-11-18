@@ -268,7 +268,16 @@ impl WorldLighting {
             Some((clock, _)) => world_time::light_half_minutes_by(minutes, clock.light_step()),
             None => world_time::light_half_minutes(minutes),
         };
-        let survival_sky = survival.map(|(clock, lightning)| clock.sky(minutes, lightning));
+        // A blizzard's whiteout stays outside: inside a WMO interior the camera sees none.
+        let survival_sky = survival
+            .map(|(clock, lightning)| clock.sky(minutes, lightning))
+            .map(|sky| {
+                if wmo_fog.is_some() {
+                    sky.indoors()
+                } else {
+                    sky
+                }
+            });
         let inputs = Some((map_id, position, minutes, wmo_fog.copied(), survival_sky));
         if self.previous.is_some() && self.sampled == inputs {
             return Ok(None);

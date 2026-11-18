@@ -65,7 +65,7 @@ fn status() -> SurvivalStatus {
 fn hud() -> SurvivalNeedsHud {
     SurvivalNeedsHud {
         status: Some(status()),
-        comforts: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -161,6 +161,27 @@ fn the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
     assert_eq!(hud.waterskin(), (0.0, true));
     hud.status.as_mut().unwrap().waterskin = None;
     assert_eq!(hud.waterskin(), (0.0, true));
+}
+
+#[test]
+fn thirst_blur_follows_thirsty_and_parched_states() {
+    let mut hud = hud();
+    assert!(hud.thirst_blur());
+    assert!(hud.screen_effects(true).visible());
+
+    hud.status.as_mut().unwrap().states = vec![SurvivalConditionState::Parched];
+    assert!(hud.thirst_blur());
+    assert_eq!(
+        hud.screen_effects(false),
+        SurvivalScreenEffects {
+            thirst_blur: true,
+            edge: ScreenEdge::None,
+        }
+    );
+
+    hud.status.as_mut().unwrap().states.clear();
+    assert!(!hud.thirst_blur());
+    assert!(!hud.screen_effects(false).visible());
 }
 
 #[test]

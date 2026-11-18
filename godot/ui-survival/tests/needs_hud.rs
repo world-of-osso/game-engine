@@ -82,7 +82,7 @@ fn text(registry: &FrameRegistry, name: &str) -> String {
 fn hud() -> SurvivalNeedsHud {
     SurvivalNeedsHud {
         status: Some(status()),
-        comforts: Vec::new(),
+        ..Default::default()
     }
 }
 

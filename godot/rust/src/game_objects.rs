@@ -20,14 +20,16 @@ use crate::{
 use game_engine_core::{
     asset_loader::{AssetLoader, Priority},
     asset_product::AssetProduct,
+    client_options_data::SoundOptionsFile,
     csv_util::parse_csv_line,
 };
 use game_engine_network::replica::Unit;
 use game_engine_ui_model::wow_cursor_data::ActiveWowCursor;
 use godot::{
     classes::{
-        CollisionShape3D, ConcavePolygonShape3D, Node3D, PhysicsDirectSpaceState3D,
-        PhysicsRayQueryParameters3D, PhysicsServer3D, StaticBody3D, physics_server_3d::BodyState,
+        AudioStream, AudioStreamOggVorbis, AudioStreamPlayer3D, CollisionShape3D,
+        ConcavePolygonShape3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
+        PhysicsServer3D, StaticBody3D, physics_server_3d::BodyState,
     },
     prelude::*,
 };
@@ -38,6 +40,7 @@ use shared::protocol::{
     GAMEOBJECT_TYPE_GENERIC, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_MAILBOX,
     GAMEOBJECT_TYPE_MEETINGSTONE, GAMEOBJECT_TYPE_RITUAL, GAMEOBJECT_TYPE_SPELL_FOCUS,
     GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectVisible,
+    SURVIVAL_FIRE_ENTRY,
 };
 use std::{
     collections::{HashMap, VecDeque},
@@ -57,6 +60,54 @@ const COLLISION_BENCH_SAMPLES: usize = 1200;
 const COLLISION_BENCH_WARMUP: usize = 120;
 const COLLISION_BENCH_PLAYERS: usize = 6;
 const COLLISION_BENCH_WALL_LENGTH: f32 = 7.0;
+/// GameObjectDisplayInfoXSoundKit: display 200 uses SoundKit 3244, the large fire loop.
+const SURVIVAL_FIRE_SOUND_FILE_DATA_ID: u32 = 566129;
+/// SoundKit 3244 VolumeFloat and minimum distance.
+const SURVIVAL_FIRE_SOUND_VOLUME: f32 = 0.4;
+const SURVIVAL_FIRE_SOUND_MIN_DISTANCE: f32 = 8.0;
+/// SoundKit 3244 DistanceCutoff.
+const SURVIVAL_FIRE_SOUND_MAX_DISTANCE: f32 = 30.0;
+
+fn calculate_survival_fire_sound_gain(settings: &SoundOptionsFile) -> f32 {
+    if settings.muted {
+        0.0
+    } else {
+        SURVIVAL_FIRE_SOUND_VOLUME * settings.master_volume * settings.effects_volume
+    }
+}
+
+fn load_survival_fire_sound(data_root: &Path) -> Result<Gd<AudioStream>, String> {
+    let path = data_root.join(format!("sounds/{SURVIVAL_FIRE_SOUND_FILE_DATA_ID}.ogg"));
+    let bytes = std::fs::read(&path)
+        .map_err(|error| format!("Read survival fire sound {}: {error}", path.display()))?;
+    if !bytes.starts_with(b"OggS") {
+        return Err(format!(
+            "Survival fire sound {} is not Ogg data",
+            path.display()
+        ));
+    }
+    let buffer = PackedByteArray::from(bytes.as_slice());
+    let mut stream = AudioStreamOggVorbis::load_from_buffer(&buffer)
+        .ok_or_else(|| format!("Godot rejected survival fire sound {}", path.display()))?;
+    stream.set_loop(true);
+    stream.set_name("SurvivalFireLoop");
+    Ok(stream.upcast())
+}
+
+fn attach_survival_fire_sound(
+    parent: &mut Gd<Node3D>,
+    stream: &Gd<AudioStream>,
+    gain: f32,
+) -> Gd<AudioStreamPlayer3D> {
+    let mut player = AudioStreamPlayer3D::new_alloc();
+    player.set_name("SurvivalFireSound");
+    player.set_stream(stream);
+    player.set_unit_size(SURVIVAL_FIRE_SOUND_MIN_DISTANCE);
+    player.set_max_distance(SURVIVAL_FIRE_SOUND_MAX_DISTANCE);
+    player.set_volume_linear(gain);
+    parent.add_child(&player);
+    player
+}
 
 fn measure_live_queries(
     space: &Gd<PhysicsDirectSpaceState3D>,
@@ -110,6 +161,7 @@ struct ObjectNode {
     pending_animation: Option<GameObjectAnimation>,
     particles: Option<PlacedParticles>,
     ribbons: Option<crate::ribbons::PlacedRibbons>,
+    fire_sound: Option<Gd<AudioStreamPlayer3D>>,
 }
 
 impl ObjectNode {
@@ -119,6 +171,8 @@ impl ObjectNode {
 }
 pub(crate) struct GameObjects {
     data_root: PathBuf,
+    fire_sound_stream: Option<Result<Gd<AudioStream>, String>>,
+    fire_sound_gain: Option<f32>,
     displays: Option<Result<HashMap<u32, u32>, String>>,
     animation_fallbacks: Option<Result<HashMap<u16, u16>, String>>,
     objects: HashMap<u64, ObjectNode>,
@@ -276,6 +330,8 @@ impl GameObjects {
         };
         Self {
             loader,
+            fire_sound_stream: None,
+            fire_sound_gain: None,
             arrived: VecDeque::new(),
             models: HashMap::new(),
             waiting: VecDeque::new(),
@@ -298,6 +354,34 @@ impl GameObjects {
         if let Some(pools) = &mut self.particles {
             pools.set_density(density);
         }
+    }
+
+    pub(crate) fn sync_fire_sound_gain(&mut self, settings: &SoundOptionsFile) {
+        let gain = calculate_survival_fire_sound_gain(settings);
+        if self.fire_sound_gain == Some(gain) {
+            return;
+        }
+        self.fire_sound_gain = Some(gain);
+        for object in self.objects.values_mut() {
+            let Some(player) = object.fire_sound.as_mut() else {
+                continue;
+            };
+            player.set_volume_linear(gain);
+            if gain == 0.0 {
+                player.stop();
+            } else if !player.is_playing() {
+                player.play();
+            }
+        }
+    }
+
+    fn load_or_cache_fire_sound_stream(&mut self) -> Result<Gd<AudioStream>, String> {
+        if let Some(stream) = &self.fire_sound_stream {
+            return stream.clone();
+        }
+        let stream = load_survival_fire_sound(&self.data_root);
+        self.fire_sound_stream = Some(stream.clone());
+        stream
     }
     /// Measure actual Godot GO-floor and WMO/live-GO wall rays in the loaded arena.
     /// Synchronous query microbenchmark: six nearby simulated positions, not full frame time.
@@ -461,10 +545,26 @@ impl GameObjects {
             .objects
             .get(&id)
             .is_none_or(|old| old.display_id != info.display_id);
+        let mut fire_sound_error = None;
         if changed {
             self.remove(id);
             let mut node = Node3D::new_alloc();
             node.set_name(&format!("Mailbox_{id}"));
+            let fire_sound = if info.entry == SURVIVAL_FIRE_ENTRY {
+                match self.load_or_cache_fire_sound_stream() {
+                    Ok(stream) => Some(attach_survival_fire_sound(
+                        &mut node,
+                        &stream,
+                        self.fire_sound_gain.unwrap_or(0.0),
+                    )),
+                    Err(error) => {
+                        fire_sound_error = Some(error);
+                        None
+                    }
+                }
+            } else {
+                None
+            };
             node.set_meta("game_object_server_id", &(id as i64).to_variant());
             node.set_meta("game_object_name", &info.name.to_variant());
             node.set_meta("game_object_entry", &(info.entry as i64).to_variant());
@@ -485,6 +585,7 @@ impl GameObjects {
                     pending_animation: None,
                     particles: None,
                     ribbons: None,
+                    fire_sound,
                 },
             );
             let fdid = self.display_fdid(info)?;
@@ -517,6 +618,12 @@ impl GameObjects {
             0.0,
         ));
         object.node.set_scale(Vector3::ONE * info.scale);
+        if changed
+            && self.fire_sound_gain.is_some_and(|gain| gain > 0.0)
+            && let Some(player) = object.fire_sound.as_mut()
+        {
+            player.play();
+        }
         self.collision_epoch = self.collision_epoch.wrapping_add(1);
         if object.collision != collision.0 {
             object.collision = collision.0;
@@ -557,6 +664,9 @@ impl GameObjects {
                         .insert(id, crate::transport_motion::TransportView::new(state)?);
                 }
             }
+        }
+        if let Some(error) = fire_sound_error {
+            return Err(error);
         }
         Ok(())
     }
@@ -1169,6 +1279,16 @@ mod tests {
     use super::*;
     use godot::builtin::EulerOrder;
     use sha2::Digest;
+
+    #[test]
+    fn survival_fire_sound_gain_uses_effect_and_master_volume_and_respects_mute() {
+        let mut settings = SoundOptionsFile::default();
+        settings.master_volume = 0.5;
+        settings.effects_volume = 0.25;
+        assert!((calculate_survival_fire_sound_gain(&settings) - 0.05).abs() < 1e-6);
+        settings.muted = true;
+        assert_eq!(calculate_survival_fire_sound_gain(&settings), 0.0);
+    }
 
     /// The model node's global transform as `upsert` places it: the object node at the
     /// replicated position, yaw (orientation + pi/2, game-server `game_object_bundle`) and

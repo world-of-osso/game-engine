@@ -1,3 +1,10 @@
+## Flood river inputs — 2026-11-17
+
+VERIFIED (source/test/live): `87f8ede4e` removes WMO UV/full-depth inputs from survival floods. Six core geometry/depth tests pass; the rebuilt native client reports the same 13 inspected liquid shader/material inputs for the flood and a real river. The shared 3× captures include a noon river reference, the noon raised flood, and approved fire/Medic greetings; Quartermaster display 16336 has a separately delivered authentic appearance delta. VERIFIED (lead review, 2026-11-17): the daytime flood beside the real river is accepted. See [Survival environment](systems/survival-environment.md#world-events).
+
+## Survival world-event client, part 1 — 2026-11-16
+
+VERIFIED, TEST: on `survival/wp7b`, `game-engine-core --test survival_flood` passes 2/2 geometry cases, `game-engine-ui-model --test integration -- survival_world_events` passes 6/6, `game-engine-godot --lib -- account_game_modes_tests::world_event_news_floods_and_douse_refusals_reach_the_host survival_environment` passes 19/19, and `game-engine-network -- full_wire_fingerprint missing_registered_codec unknown_wire_codec` passes 3/3. The client receives `WorldEventNews`, `SurvivalFlood` and `SurvivalDouseRefused`; it routes event reports through the approved event lines, displays douse refusals in the error frame, and draws flood zones with the existing Slow Water material. Flood height updates only the surface transform; meshes are released before map liquid-material caches reset. Commits `8c255b1b4`, `d42fcf0a8`, `19f40207d`. Test logs: `/home/osso/.worktrees/logs/survival-wp7b/e5-{core,uimodel,godot,network}.log`. Live crops remain pending; no live proof is claimed.
 ## Survival story and prestige — 2026-11-16
 
 VERIFIED, TEST/PRIVATE LIVE: story messages reach the tracker, collector, TalkingHead and prestige UI. Local legacy-art coordinates and popup button strata correct the observed visual defects. A post-WP16 confirmed reset returns StoryWren at level 1; the survival roster and player tooltip show Reset 3 in Campaign 2. VERIFIED, SOURCE: prestige uses the world-detaching host logout path, and logout clears copy-scoped objectives before the next entry. Contribution state colours now match the authored table. VERIFIED, PRIVATE LIVE: the final cards show filled legacy descriptions, lungs/sprint icons, full collector names and survivor levels. WP12/WP16 are merged; the siege/refuge story adapter remains outside this proof. See [[survival-story]] for sources, seven 3× crops and delivery assets.
@@ -15,7 +22,6 @@ VERIFIED (native M2/SKIN): display 90529 has a horizontal canopy. Its post feet 
 
 ## Survival roofs and heights (WP10b) — 2026-11-16
 
-Roofs, the lean-to and the watchtower reach the client as shaped structures. The preview snaps a roof onto a wall top with the server's own rule. The own base's roofs fade and let the camera pass, snow stays off the ground under them, and a lookout's fog draws back. See [[survival-bases#roofs-and-heights-wp10b]].
 ### Forever atlas post-master verification — 2026-11-16 UTC
 
 VERIFIED, REBASE: branch `fix/forever-profession-atlas` is rebased onto master `387ea523`; `git merge-base` is that SHA. Its history includes portrait-mask commit `803c21ad9` and defined-items build-input commit `6ff1840`. VERIFIED, TESTS: `forever_atlas_data` 2/2, set-one bounds 1/1 with 10 cited missing-path exemptions and one separately asserted zero-area row, ui-model integration 806 passed/6 ignored, `portrait_mask_guard` 2/2, and engine-build source-staging tests 41/41; the native extension build also passes. VERIFIED, LIVE: the current-master profession-opener fixture passes against matching server/protocol builds; captures and the client log are recorded in [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]], and both client and server are stopped. VERIFIED, CASC: the local probe extracted 0/12 requested BLPs because the active local resolver index has no archive locations for their keys; it produced no candidate BLPs. See [[forever-data#local-casc-archive-gaps-2026-11-16-utc]] and the current-master test logs.
@@ -23,6 +29,9 @@ VERIFIED, REBASE: branch `fix/forever-profession-atlas` is rebased onto master `
 ## Forever atlas snapshot and coverage — 2026-11-15
 
 VERIFIED: the full local `wowf` 1.60.1.70938 atlas tables and provenance are active; 67 atlas IDs are in the changed-row audit. Six changed SetID 1 BLPs remain unverified, and the initial all-set-one real-BLP test stopped at missing FDID 8285995. The unit-frame preview changes; Auction attribution is unverified; minimap and nameplate captures are pixel-identical. See [[forever-data#profession-ui-atlas-rows--2026-11-15]] and the local audit receipts.
+## Survival roofs and heights (WP10b) — 2026-11-16
+
+Roofs, the lean-to and the watchtower reach the client as shaped structures. The preview snaps a roof onto a wall top with the server's own rule. The own base's roofs fade and let the camera pass, snow stays off the ground under them, and a lookout's fog draws back. See [[survival-bases#roofs-and-heights-wp10b]].
 
 ## Forever player cast fill hidden after the idle bar — 2026-11-15
 
