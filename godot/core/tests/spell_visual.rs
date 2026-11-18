@@ -41,6 +41,42 @@ fn warrior(main_hand_subclass: Option<u8>) -> CasterContext {
 }
 
 #[test]
+fn retail_meal_and_drink_kits_hold_the_eating_clip_and_authored_props() {
+    let catalog = catalog();
+    let caster = CasterContext::default();
+    // Retail 70448 ItemEffect 3 (Tough Jerky), 433 (Tough Hunk of Bread), and
+    // 5 (Refreshing Spring Water). The water also shows its authored Cast kit.
+    for (spell, kit, prop) in [
+        (433, 104405, 960850),
+        (1291822, 104405, 960850),
+        (1291950, 247, 167090),
+    ] {
+        let visual = catalog.visual_for_spell(spell, &caster).unwrap();
+        let kits = catalog.kits(visual, VisualEvent::AuraStart);
+        let shown = kits.iter().find(|entry| entry.kit_id == kit).unwrap();
+        assert_eq!(shown.end, VisualEvent::AuraEnd);
+        assert_eq!(
+            shown.animation,
+            Some(KitAnimation {
+                anim_id: 61,
+                looping: true
+            })
+        );
+        assert!(shown.models.iter().any(|model| model.model_fdid == prop));
+    }
+    let visual = catalog.visual_for_spell(1291950, &caster).unwrap();
+    let cast = catalog.kits(visual, VisualEvent::Cast);
+    let drink = cast.iter().find(|entry| entry.kit_id == 438).unwrap();
+    assert_eq!(
+        drink.animation,
+        Some(KitAnimation {
+            anim_id: 61,
+            looping: false
+        })
+    );
+}
+
+#[test]
 fn detection_aura_visuals_follow_viewer_concealment() {
     let catalog = catalog();
     let visual = catalog

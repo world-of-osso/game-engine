@@ -1,5 +1,27 @@
 use super::*;
 
+/// Some Retail food/drink aura kits attach the prop and sound but do not specify a unit
+/// animation. Use the consumed-item loop for those held hit-unit kits: Emotes 418
+/// STATE_EAT has AnimID 61, also the explicit Drink kit 438's SpellVisualAnim 233 loop.
+/// This pairing is inferred from those rows; it does not override authored animations.
+pub(super) fn consumption_animation(
+    kit: &KitRow,
+    target: KitTarget,
+    end: VisualEvent,
+) -> Option<KitAnimation> {
+    const CONSUMPTION_SOUNDS: [u32; 2] = [3373, 3374];
+    const EMOTE_EAT: u16 = 61;
+    let held = target == KitTarget::HitUnits && end == VisualEvent::AuraEnd;
+    let has_consumption_sound = kit
+        .sound_kits
+        .iter()
+        .any(|id| CONSUMPTION_SOUNDS.contains(id));
+    (held && has_consumption_sound).then_some(KitAnimation {
+        anim_id: EMOTE_EAT,
+        looping: true,
+    })
+}
+
 fn parse_allowed_scale_range(
     effect_name_id: i64,
     min: f32,

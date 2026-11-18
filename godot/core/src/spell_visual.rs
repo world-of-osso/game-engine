@@ -912,7 +912,8 @@ impl SpellVisualCatalog {
             models: kit.map(|kit| kit.models.clone()).unwrap_or_default(),
             animation: kit
                 .and_then(|kit| kit.anim)
-                .and_then(|anim| self.kit_animation(anim, end)),
+                .and_then(|anim| self.kit_animation(anim, end))
+                .or_else(|| kit.and_then(|kit| kits::consumption_animation(kit, target, end))),
             alpha: kit.and_then(|kit| kit.alpha),
             shadowy_effects: kit
                 .map(|kit| kit.shadowy_effects.clone())

@@ -22,6 +22,11 @@ The Godot client selects Retail DB2 spell visuals and plays their event kits on 
 
 Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_aura_condition_shows_without_disabling_aura`. Actual journal Spitzy kits/models were captured in both configured skins; precise rear-view attachment alignment and live present-aura exclusion are not certified. Mortar live acceptance remains pending; see the [toy evidence boundary](../wiki/systems/toy-box.md#toy-effects6-conditional-selection-and-summon-coverage-2026-10-10).
 
+## Consumption visuals (2026-11-18)
+
+- [x] Retail 12.1.5.70448: Tough Jerky (`117`, ItemEffect `3`) uses Food `433` → visual `51`; Tough Hunk of Bread (`4540`, ItemEffect `433`) uses Food `1291822` → visual `81099`. Both use AuraStart → AuraEnd kit `104405` (bread FDID `960850`, attach `1`). Refreshing Spring Water (`159`, ItemEffect `5`) uses Drink `1291950` → visual `281`; cast kit `438` has `SpellVisualAnim 233`, loop ID `61`, and aura kit `247` holds tankard FDID `167090` at attachment `22`.
+- [x] **INFERRED** from `Emotes 418` (`STATE_EAT`, animation `61`) and the Drink kit's explicit animation: held hit-unit kits with consumption sounds `3373`/`3374` use the same loop where no unit animation is authored. Explicit spell-kit animations take precedence. `godot/core/tests/spell_visual.rs::retail_meal_and_drink_kits_hold_the_eating_clip_and_authored_props` checks both food spells and the water spell's held and one-shot kits.
+
 ## Detection aura visibility (2026-10-31)
 
 - Auras with a unit-owned apply-aura effect and `EffectAura` 17 or 19 (stealth/invisibility detection) show their AuraStart and AuraEnd visual kits only when the local viewer has an active aura with `EffectAura` 16 or 18 (stealth/invisibility). Direct, area and pet aura effects follow TrinityCore's `IsUnitOwnedAuraEffect`; other aura visuals are unchanged.
