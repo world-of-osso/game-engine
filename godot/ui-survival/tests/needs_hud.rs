@@ -1,5 +1,5 @@
 //! The needs HUD frame (spec 19): layout of the rows, labels, tooltips, the waterskin and
-//! the comforts row, built from a real `SurvivalStatus`.
+//! the comforts row, built from a real `SurvivalStatus` and local interior state.
 
 use game_engine_ui_model::survival_needs_hud::{NeedRing, SurvivalComfort, SurvivalNeedsHud};
 use game_engine_ui_survival::needs_hud_component::{
@@ -84,6 +84,25 @@ fn hud() -> SurvivalNeedsHud {
         status: Some(status()),
         ..Default::default()
     }
+}
+
+#[test]
+fn warmth_tooltip_shows_indoors_only_for_a_closed_room() {
+    let mut indoors = hud();
+    indoors.indoors = true;
+    let indoors_registry = build(&indoors);
+    let indoors_tooltip = frame(&indoors_registry, &ring_frame(NeedRing::Warmth))
+        .tooltip
+        .clone()
+        .expect("warmth tooltip");
+    assert!(indoors_tooltip.text.unwrap().contains("Indoors"));
+
+    let open_registry = build(&hud());
+    let open_tooltip = frame(&open_registry, &ring_frame(NeedRing::Warmth))
+        .tooltip
+        .clone()
+        .expect("warmth tooltip");
+    assert!(!open_tooltip.text.unwrap().contains("Indoors"));
 }
 
 #[test]

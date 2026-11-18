@@ -21,6 +21,7 @@ fn build_list() -> SurvivalBuildList {
     let option = |kind, display_id, materials, tools, footprint, learned| SurvivalBuildOption {
         kind,
         display_id,
+        models: Vec::new(),
         icon_file_data_id: 132_362,
         materials,
         tools,
@@ -330,6 +331,7 @@ fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
         segment_snap_reach: 2.0,
         shelter_height: 10.0,
         deck_tolerance: 1.0,
+        room_level_tolerance: 1.0,
     });
     let shapes_changed = state.request_placement_check(moved_builder).unwrap();
     assert_ne!(
@@ -886,13 +888,97 @@ fn shapes() -> SurvivalStructureShapes {
         segment_snap_reach: 2.0,
         shelter_height: 10.0,
         deck_tolerance: 1.5,
+        room_level_tolerance: 1.0,
     }
+}
+
+fn folk_room_shapes() -> SurvivalStructureShapes {
+    use SurvivalStructureKind as K;
+    let mut sizes = shapes();
+    for kind in [K::WoodWall, K::Door] {
+        let wall = sizes
+            .shapes
+            .iter_mut()
+            .find(|wall| wall.kind == kind)
+            .unwrap();
+        wall.min = [-0.133, -5.618, 0.0];
+        wall.max = [0.953, 5.618, 7.103];
+        wall.scale = 1.0;
+    }
+    sizes
+}
+
+#[test]
+fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
+    use SurvivalStructureKind as K;
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let mut state = state();
+    state.receive_shapes(folk_room_shapes());
+    let placed = |id, kind, [x, y, z]: [f32; 3], facing| SurvivalStructureInfo {
+        z,
+        facing,
+        ..structure(id, kind, x, y)
+    };
+    state.receive_structures(SurvivalStructures {
+        structures: vec![
+            placed(1, K::WoodWall, [0.0, 0.0, 20.0], 0.0),
+            placed(2, K::WoodWall, [5.5, 5.5, 20.0], -FRAC_PI_2),
+            placed(3, K::WoodWall, [11.0, 0.0, 20.0], PI),
+            placed(4, K::Door, [5.5, -5.5, 20.0], FRAC_PI_2),
+            placed(5, K::Floor, [5.5, 0.0, 20.0], 0.0),
+        ],
+        removed: Vec::new(),
+    });
+    assert!(
+        state.take_room_lighting().unwrap().is_empty(),
+        "a ring without a ceiling stays outdoor-lit"
+    );
+    state.receive_structures(SurvivalStructures {
+        structures: vec![placed(6, K::Ceiling, [5.5, 0.0, 27.0], 0.0)],
+        removed: Vec::new(),
+    });
+    let faces = state.take_room_lighting().unwrap();
+    assert_eq!(faces.len(), 6);
+    assert_eq!(
+        faces[&1],
+        RoomInteriorFaces {
+            positive_x: true,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        faces[&5],
+        RoomInteriorFaces {
+            top: true,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        faces[&6],
+        RoomInteriorFaces {
+            underside: true,
+            ..Default::default()
+        },
+        "the roof deck still receives outdoor light"
+    );
+    assert!(
+        state.take_room_lighting().is_none(),
+        "idle frames do not rebind"
+    );
+    state.receive_structures(SurvivalStructures {
+        structures: Vec::new(),
+        removed: vec![2],
+    });
+    assert!(
+        state.take_room_lighting().unwrap().is_empty(),
+        "the gap removes ambient on all faces"
+    );
 }
 
 #[test]
 fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
     let mut list = build_list();
-    let shape_message = shapes();
+    let shape_message = folk_room_shapes();
     for (kind, display_id) in [
         (SurvivalStructureKind::LowFence, 93846),
         (SurvivalStructureKind::Palisade, 40499),
@@ -908,6 +994,7 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         list.options.push(SurvivalBuildOption {
             kind,
             display_id,
+            models: Vec::new(),
             icon_file_data_id: 135435,
             materials: vec![count(SIMPLE_WOOD, 2), count(COPPER_BOLTS, 4)],
             tools: vec![BLACKSMITH_HAMMER],
@@ -933,11 +1020,17 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         state.toggle_mode();
         assert!(state.pick(kind));
 
-        let requested = (SITE.0 + 0.75, SITE.1 + length, 40.0);
-        state.set_preview(Some(requested), SITE, flat);
+        let spacing = if kind == SurvivalStructureKind::WoodWall {
+            11.0
+        } else {
+            length
+        };
+        let requested = (SITE.0 + 0.75, SITE.1 + spacing, 40.0);
+        let builder = (SITE.0, SITE.1 + spacing / 2.0);
+        state.set_preview(Some(requested), builder, flat);
         let preview = state.mode.preview.unwrap();
         assert!((preview.x - SITE.0).abs() < 0.001);
-        assert!((preview.y - (SITE.1 + length)).abs() < 0.001);
+        assert!((preview.y - (SITE.1 + spacing)).abs() < 0.001);
         assert_eq!(preview.facing, 0.0);
         assert_eq!(preview.error, None);
         let placed = state.place().unwrap();
@@ -950,10 +1043,11 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
 #[test]
 fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
     let mut list = build_list();
-    let shape_message = shapes();
+    let shape_message = folk_room_shapes();
     let option = |kind, footprint| SurvivalBuildOption {
         kind,
         display_id: 40499,
+        models: Vec::new(),
         icon_file_data_id: 135_435,
         materials: vec![count(SIMPLE_WOOD, 2)],
         tools: Vec::new(),
@@ -964,21 +1058,12 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         footprint,
         learned: true,
     };
+    // Both 11.24 yd pieces extend slightly past the ends of the 11 yd grid.
+    let footprint = 5.7;
     list.options
-        .push(option(SurvivalStructureKind::WoodWall, 3.0));
-    list.options.push(option(SurvivalStructureKind::Door, 3.4));
-    let wall_shape = shape_message
-        .shapes
-        .iter()
-        .find(|shape| shape.kind == SurvivalStructureKind::WoodWall)
-        .unwrap();
-    let door_shape = shape_message
-        .shapes
-        .iter()
-        .find(|shape| shape.kind == SurvivalStructureKind::Door)
-        .unwrap();
-    let wall_length = wall_shape.max[1] - wall_shape.min[1];
-    let door_length = door_shape.max[1] - door_shape.min[1];
+        .push(option(SurvivalStructureKind::WoodWall, footprint));
+    list.options
+        .push(option(SurvivalStructureKind::Door, footprint));
 
     let mut state = SurvivalBasesState::default();
     state.receive_build_list(list);
@@ -986,7 +1071,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         claims: vec![claim(true)],
     });
     let mut wall = structure(50, SurvivalStructureKind::WoodWall, SITE.0, SITE.1);
-    wall.footprint = 3.0;
+    wall.footprint = footprint;
     state.receive_structures(SurvivalStructures {
         structures: vec![wall],
         removed: Vec::new(),
@@ -995,11 +1080,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
     state.toggle_mode();
     assert!(state.pick(SurvivalStructureKind::Door));
 
-    let requested = (
-        SITE.0 + 0.5,
-        SITE.1 + wall_length / 2.0 + door_length / 2.0,
-        40.0,
-    );
+    let requested = (SITE.0 + 0.5, SITE.1 + 11.0, 40.0);
     assert_eq!(
         state.placement(
             SurvivalStructureKind::Door,
@@ -1010,7 +1091,8 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         Err(SurvivalBuildError::Overlap),
         "the broad collision circles overlap before endpoint snapping"
     );
-    state.set_preview(Some(requested), SITE, flat);
+    let builder = (SITE.0, SITE.1 + 5.5);
+    state.set_preview(Some(requested), builder, flat);
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
     let gate = state.place().unwrap();
@@ -1022,7 +1104,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         removed: Vec::new(),
     });
     assert!(state.pick(SurvivalStructureKind::Door));
-    state.set_preview(Some(requested), SITE, flat);
+    state.set_preview(Some(requested), builder, flat);
     assert_eq!(
         state.mode.preview.unwrap().error,
         Some(SurvivalBuildError::Overlap),
@@ -1038,6 +1120,7 @@ fn a_door_preview_fits_both_palisades_but_sends_the_cursor_request() {
     list.options.push(SurvivalBuildOption {
         kind: K::Door,
         display_id: 10215,
+        models: Vec::new(),
         icon_file_data_id: 7423204,
         materials: Vec::new(),
         tools: Vec::new(),

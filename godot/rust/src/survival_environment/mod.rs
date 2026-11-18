@@ -24,6 +24,12 @@ use shared::protocol::{
     WORLD_EVENT_BLIZZARD, WORLD_EVENT_BLOOD_MOON,
 };
 
+/// `SurvivalInteriorState` is the survivor's authoritative indoor flag, distinct
+/// from roof-only shelter. A camera inside an authored WMO also hides the particles.
+fn precipitation_is_hidden(camera_in_wmo: bool, survivor_indoors: bool) -> bool {
+    camera_in_wmo || survivor_indoors
+}
+
 /// How each weather looks (chosen here, TUNABLE): the Storm LightParams weight, extra fog,
 /// precipitation and lightning (spec section 10: fog, rain, a storm is rain with lightning,
 /// snow in winter).
@@ -365,7 +371,8 @@ impl crate::GameClient {
             .precipitation
             .sync(&mut parent, &self.data_root, fall, light_scale)?;
         if let Some(camera) = self.world_camera.position() {
-            let indoors = self.world_objects.camera_fog(camera).is_some();
+            let camera_in_wmo = self.world_objects.camera_fog(camera).is_some();
+            let indoors = precipitation_is_hidden(camera_in_wmo, self.survival_hud.hud.indoors);
             self.survival.precipitation.place(camera, indoors);
         }
         Ok(())
@@ -375,6 +382,25 @@ impl crate::GameClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wmo_or_survival_indoor_state_hides_rain_and_snow() {
+        let rain = weather_look(SurvivalWeather::Rain).precipitation;
+        let snow = weather_look(SurvivalWeather::Snow).precipitation;
+        assert!(rain.is_some());
+        assert!(snow.is_some());
+        assert!(precipitation_is_hidden(true, false));
+        assert!(precipitation_is_hidden(false, true));
+        let under_roof_only = shared::protocol::SurvivalShelter {
+            under_roof: true,
+            ..Default::default()
+        };
+        assert!(!precipitation_is_hidden(false, under_roof_only.indoors));
+        assert!(
+            !precipitation_is_hidden(false, false),
+            "the flat deck is outdoors"
+        );
+    }
 
     #[test]
     fn rain_and_storm_fall_snow_falls_as_snow_and_storms_flash() {
