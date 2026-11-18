@@ -10,6 +10,9 @@ use game_engine_ui_model::game_tooltip::{GameTooltip, GameTooltipView, TooltipSc
 use godot::prelude::*;
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 
+#[cfg(debug_assertions)]
+use crate::GameClient;
+
 use super::{RegistryUi, party_preview};
 
 /// The frozen protocol's survival record.
@@ -167,7 +170,7 @@ impl RegistryUi {
 /// Enter Survival through the regular creation host without authenticating to a realm.
 #[cfg(debug_assertions)]
 #[godot_api(secondary)]
-impl crate::GameClient {
+impl GameClient {
     #[func]
     fn preview_survival_creation(&mut self) -> GString {
         if self.account.is_connected()
