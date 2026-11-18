@@ -8,6 +8,7 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 - [x] A plot is a game object (template `SURVIVAL_FARM_PLOT_ENTRY`, GOOBER): the soil (Sunsong Ranch `pa_farmsoil_untilled.m2` / `pa_farmsoil_tilled.m2`) and, from sprouting on, the crop standing on it (`v4w_farmcrops_*`). Both take the interact cursor; a right-click uses the plot, and the server does what it needs next (till, plant, pick pests, water, harvest, clear).
 - [x] The object's name is the server's: "Untilled Soil", "Tilled Soil", then "<Planted|Sprouting|Growing|Ripe|Parched|Infested|Withered> <crop>". A changed name or soil model replicates while the survivor stands nearby.
 - [x] The tooltip shows the name and, from the last `SurvivalFarmPlot` of the soil or its crop, lines under it (white, warnings in `RED_FONT_COLOR`): "Till the soil with a hoe." / "Ready to plant." / "Growth: N%", "Ripe in <time>" and "Watered today" or "Needs water" / "Ready to harvest.", "Withers in <time>" / "The crop has withered."; then "Nothing grows in winter.", "Out of season: not growing", "Infested: half the harvest" and "Covered against frost" as they apply. Times are game time as `SecondsToTime` spells it ("1 Day 4 Hr", "45 Min").
+- [ ] A replicated soil or crop visual change blends without snapping, including first growth, ripening, withering, harvesting, and clearing. If the model has an authored M2 Spawn or Birth, play it on arrival. Otherwise, over 0.60 real seconds (chosen for Survival), different models crossfade and the new crop grows from 65% of its server scale; a scale change on the same model blends in place. A second change starts from the last shown opacity and scale. A growing-to-ripe update plays the authored Sunsong Ranch appearance kit once; an initial ripe snapshot does not play it. Both overlapping models contribute while they fade; a nearly invisible incoming model does not cut a hole in the outgoing model. The authoritative state and interaction do not wait for the visual blend.
 - [ ] A `SurvivalWorldFieldPlot` ties the original ADT crop doodads to the normal plot object. Before harvest, the doodad is visible and pickable, with a server-provided title such as `Ripe Pumpkin` and the normal "Ready to harvest." tooltip; no duplicate crop model covers it. After harvest, the client hides those doodads and shows the normal tilled-soil model.
 
 ### Field work on the cast bar
@@ -43,6 +44,7 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 
 - game-server `docs/specs/survival-mode.md` sections 13, 14, 19.
 - [Survival fields client](../wiki/systems/survival-fields.md) — plot state, field doodad picking and visibility, and fishing UI.
+- [Sunsong Ranch crop transitions](../wiki/investigations/sunsong-crop-transitions.md) — source rows, video evidence and what Survival adds.
 - [Rebuild guard](../wiki/systems/rebuild-guard.md) — the tension bar rebuilds only when its state changes.
 
 ## Implementation inventory
@@ -55,7 +57,8 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 - `godot/rust/src/survival_fishing.rs` — tension bar UI, reel input, UIErrorsFrame lines.
 - `godot/rust/src/spells/casting.rs` — field work and fishing on the player cast bar, `stop_survival_action`.
 - `godot/rust/src/tooltip_units.rs` — `farm_plot_lines`.
-- `godot/rust/src/survival_world_fields.rs` — binds world-field doodads to plot picks, suppresses them after harvest and clears bindings on reset.
+- `godot/rust/src/survival_world_fields.rs` — binds world-field doodads to plot picks, fades them on harvest and clears bindings on reset.
+- `godot/rust/src/game_objects/farm_visuals.rs` — tracks active Survival farm blends and their old and new model opacity and scale.
 - `godot/rust/src/game_objects.rs`, `godot/rust/src/meeting_stones.rs` — bobber cursor and use; no duplicate model for a ripe world-field anchor, tilled model after harvest.
 - `godot/rust/src/bag_cursor.rs` — a survivor's bag use of a fishing pole.
 - `godot/rust/src/account.rs`, `godot/network/src/lib.rs` — incoming plot updates and field messages, plus the existing fishing/cancel sends.
@@ -64,4 +67,6 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 ## Tests asserting this spec
 
 - `godot/rust/src/account_game_modes_tests.rs::survival_farming_and_fishing_messages_reach_the_fields_state` — verifies world-field updates preserve the plot state and forward doodad visibility changes.
+- `godot/rust/src/game_objects/farm_visuals.rs::tests` — start, midpoint and end of seedling → cabbage, same-model ripening, and interrupted wither → removal.
+- `godot/tests/survival_farm_crossfade_pixels.gd` — both overlapping M2 models reach the framebuffer near the start and at the midpoint.
 - Private live captures at Brackwell Pumpkin Patch and Maclure Vineyards — verify crop picking, harvest, doodad hiding and the tilled-soil model.

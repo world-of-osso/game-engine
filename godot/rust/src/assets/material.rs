@@ -441,6 +441,7 @@ pub(crate) struct SceneryFade {
     /// and, when opaque, its fade shader.
     batches: Vec<FadedBatch>,
     opacity: f32,
+    scenery_shader_active: bool,
     camera_admitted: bool,
     shadow_admitted: bool,
 }
@@ -611,6 +612,7 @@ impl SceneryFade {
         Self {
             batches,
             opacity: 1.0,
+            scenery_shader_active: false,
             camera_admitted: true,
             shadow_admitted: true,
         }
@@ -660,21 +662,36 @@ impl SceneryFade {
         }
     }
 
-    /// Opaque batches blend only while `opacity` is below 1.
+    /// Distance fades retain authored depth writes through the scenery shader.
     pub fn set_opacity(&mut self, opacity: f32) {
-        if opacity == self.opacity {
+        self.set_instance_opacity(opacity, opacity < 1.0);
+    }
+
+    /// Forward+ blends an opaque batch with instance transparency alone. Leaving
+    /// its authored shader in place avoids the scenery shader's transparent depth
+    /// writes: a nearly invisible layer must not occlude the other crop model.
+    pub(crate) fn set_crossfade_opacity(&mut self, opacity: f32) {
+        self.set_instance_opacity(opacity, false);
+    }
+
+    fn set_instance_opacity(&mut self, opacity: f32, scenery_shader: bool) {
+        let shader_changed = scenery_shader != self.scenery_shader_active;
+        let opacity_changed = opacity != self.opacity;
+        if !shader_changed && !opacity_changed {
             return;
         }
-        let fading = opacity < 1.0;
-        let swap = fading != (self.opacity < 1.0);
+        let cast_before = self.casts_shadows();
         for batch in &mut self.batches {
-            if swap {
-                batch.swap_fade_shader(fading);
+            if shader_changed {
+                batch.swap_fade_shader(scenery_shader);
             }
-            batch.mesh.set_transparency(1.0 - opacity);
+            if opacity_changed {
+                batch.mesh.set_transparency(1.0 - opacity);
+            }
         }
+        self.scenery_shader_active = scenery_shader;
         self.opacity = opacity;
-        if swap {
+        if cast_before != self.casts_shadows() {
             self.apply_shadows();
         }
     }
@@ -762,6 +779,14 @@ impl WowSceneryFadeProbe {
             .as_mut()
             .expect("scenery probe is not tracking a model")
             .set_opacity(opacity);
+    }
+
+    #[func]
+    fn set_crossfade_opacity(&mut self, opacity: f32) {
+        self.fade
+            .as_mut()
+            .expect("scenery probe is not tracking a model")
+            .set_crossfade_opacity(opacity);
     }
 
     #[func]

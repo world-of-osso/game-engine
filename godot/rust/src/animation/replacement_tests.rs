@@ -22,6 +22,26 @@ fn player(ids: &[u16]) -> AnimationState {
     unit
 }
 
+#[test]
+fn farm_visuals_play_only_authored_spawn_then_blend_back_to_stand() {
+    let mut seedling = player(&[0]);
+    assert!(!seedling.select_authored_spawn().unwrap());
+    assert!(seedling.transition.is_none());
+
+    for clip in [145, 158] {
+        let mut plant = player(&[0, clip]);
+        assert!(plant.select_authored_spawn().unwrap());
+        assert_eq!(plant.sequences[plant.current].id, clip);
+        assert!(!plant.looping);
+        plant.advance(1100.0).unwrap();
+        assert_eq!(plant.sequences[plant.current].id, 0);
+        assert!(plant.looping);
+        assert_eq!(plant.transition.as_ref().unwrap().weight(), 0.5);
+        plant.advance(100.0).unwrap();
+        assert!(plant.transition.is_none());
+    }
+}
+
 fn matrix_set(id: u32) -> std::collections::HashMap<u16, u16> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
     AnimationReplacementCatalog::load(&root)
