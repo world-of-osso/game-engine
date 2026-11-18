@@ -258,7 +258,7 @@ fn the_skills_list_shows_earned_legacy_tooltips_only_in_the_matching_campaign() 
         }],
     });
     let mut closed: BTreeSet<_> = (0..LEGACIES_HEADER).collect();
-    let make = |character, world, collapsed| {
+    let make = |character, world, collapsed: &BTreeSet<u8>| {
         let journal = story.legacy_journal(character, world);
         let mut pane = view(CharacterTab::Skills, collapsed);
         pane.skills = Some(skills_view(&militia(), collapsed, None, journal));
