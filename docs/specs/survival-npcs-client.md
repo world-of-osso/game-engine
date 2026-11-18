@@ -19,6 +19,7 @@ Barter
 - [x] Right-clicking or dropping a bag item offers it; clicking an offered item takes it back; Trade confirms (`SurvivalBarterAction::Confirm`); Cancel, the close button and Escape close the barter. `Trade complete.` follows a trade; a refusal (`That's not a fair trade.`, `That item is currently sold out.`) shows in the UIErrorsFrame.
 
 Vehicles
+- [x] An idle mounted rider keeps native Mount (AnimationData 91) at the mount model's MountMain point. Ground-foot correction must not straighten the rider's knees or move the rider's skeleton away from the saddle.
 - [x] A repair or a taming runs on the player cast bar (`SurvivalVehicleProgress`) named `Repair Engine`, `Taming` with the `Trade_Engineering` or `Ability_Hunter_BeastTaming` icon.
 - [x] While the survivor rides, the OverrideActionBar replaces the main action bar: the motorcycle's Mechanical and the horse's Natural `UnitVehicleSkin` (`Interface\PlayerActionBarAlt`), the vehicle's condition as the health bar and its fuel or stamina as the power bar with Retail's `%s/%s (%s%%)` tooltips (one decimal place for fuel, whole stamina), its actions on the buttons (motorcycle Refuel, Cargo; horse Feed, Water, Calm, Cargo), ACTIONBUTTON1-6 pressing them, and the Leave button dismounting. The needs HUD and the conditions row over it dock above the bar while it shows, 4 px over its art under the centre (Divider2's top, 112 px), as they dock above the action bars; a place saved in HUD Edit Mode keeps its place.
 - [x] The cargo opens in the LootFrame with its load in the UIErrorsFrame info line (`Mechano-Hog cargo: 0.0/20 kg`) on opening and when the server reports a new cargo weight; fuel and stamina changes do not repeat that line. Clicking a row takes it back, including when the LootFrame is on top of a unit frame. A click on the uncovered unit frame still selects the unit. Right-clicking a bag item stores its stack; closing the frame closes the cargo.
@@ -28,6 +29,7 @@ Vehicles
 ## How it works
 
 - [Survival traders and missions](../wiki/systems/survival-npcs-client.md).
+- [Mount pose and foot contact](../wiki/systems/mounts.md#foot-contact-on-a-seat).
 - game-server `docs/specs/survival-mode.md` sections 15, 16; game-server `crates/server-survival/src/npcs/`, `vehicles/`.
 
 ## Implementation inventory
@@ -41,6 +43,7 @@ Vehicles
 - `godot/rust/src/account_survival_npcs.rs` — message dispatch (`AccountEvent::SurvivalNpc`) and the survival requests.
 - `godot/rust/src/quests.rs`, `trade.rs`, `loot.rs`, `bag_cursor.rs`, `spells/casting.rs`, `spells/action_bar.rs`, `spells.rs` — the routing hooks.
 - `godot/rust/src/ui/survival_vehicle_bar.rs` — the vehicle bar canvas.
+- `godot/rust/src/{world_mount,world,foot_ik}.rs` — the rider's seat, animation, and release of ground-foot correction.
 - `godot/network/src/lib.rs`, `godot/network/src/replica/codec.rs` — bridge subscriptions and the `SurvivalVehicleInfo` codec.
 
 ## Tests asserting this spec
@@ -49,6 +52,7 @@ Vehicles
 - `godot/ui-survival/src/npc_client.rs` tests — dialogs, pages, log, turned-in reward page closing, rescue lines, the work's cast bar and icon, the cargo window and its load line on open and after transfer.
 - `godot/ui-survival/src/barter.rs` tests — the Trader's highlight and amounts in the quote; the second MerchantFrame page displays real stock and clicks request the correct item.
 - `godot/ui-survival/src/vehicle_bar.rs` tests, `godot/ui-survival/tests/vehicle_bar.rs` — skins, bars, buttons and their requests; OverrideActionBar layout (`CalcSize` 930 with exit, buttons at BOTTOM -277,17, bars inside the end caps).
+- `godot/tests/mounted_rider_probe.gd` — Brown Horse native pose check, run after the frame draws on the private Survival and Standard realms: animated knee angles, saddle height, and skeleton origin.
 - `godot/ui-model/tests/trade_barter.rs` — a player trade keeps its money and inert partner slots; a barter shows values and clickable asked-for slots (Forever skin).
 - `godot/rust/src/account_survival_npcs.rs` tests — survival messages become `AccountEvent::SurvivalNpc`.
 - Live proof (UDP 5874, Forever skin): `data/diagnostics/survival-traders-missions-2026-11-18/live-7/` shows the stock, returned request, balanced trade and inventory change, mission log, named rescue alert, and active escort after the siege. The earlier UDP 5856 run is historical WP12 evidence.

@@ -1214,8 +1214,11 @@ impl WowAnimationPlayer {
         self.paused || !self.sampling
     }
 
-    /// Rewrites the sampled animation pose, discarding last frame's foot IK rotations.
+    /// Restore every sampled transform, including the sole and end changed by foot IK.
     pub(crate) fn restore_sampled_pose(&mut self) {
+        if self.callbacks_eligible() {
+            self.written.clear();
+        }
         self.write_poses();
     }
 
