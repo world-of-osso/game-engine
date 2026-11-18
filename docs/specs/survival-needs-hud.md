@@ -1,6 +1,6 @@
 # Survival needs HUD
 
-The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth rings, waterskin and timed comforts bottom-centred above the action bars, a frost or warm screen edge, and the group's ring fills on party frames. The server owns every value: game-server `docs/specs/survival-mode.md` section 19 "Needs HUD" is the design (layout and behaviour of the Gnomnom addon, art our own or Retail), section 5 the needs it shows. The client turns `SurvivalStatus` and `SurvivalPartyNeeds` into `SurvivalNeedsHud` state (ui-model) and draws it with the `game-engine-ui-survival` frame plus native shader overlays.
+The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth rings, waterskin and timed comforts bottom-centred above the action bars, a thirst blur, a frost or warm screen edge, and the group's ring fills on party frames. The server owns every value: game-server `docs/specs/survival-mode.md` section 19 "Needs HUD" is the design (layout and behaviour of the Gnomnom addon, art our own or Retail), section 5 the needs it shows. The client turns `SurvivalStatus` and `SurvivalPartyNeeds` into `SurvivalNeedsHud` state (ui-model) and draws it with the `game-engine-ui-survival` frame plus native shader overlays.
 
 ## What it must do
 
@@ -12,7 +12,8 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - [x] Ring tooltips: value and state name, net change per game hour and each server contributor with its share; warmth shows the felt temperature, rising/falling trend, each contributor, fever and the temperature the body moves toward.
 - [x] The warmth tooltip's second line is the shelter status from `SurvivalShelter` (game-server spec section 10 "World events"): `Sheltered: indoors, under a roof, by a fire` (the ones that hold) in `GREEN_FONT_COLOR`, `Exposed to the blizzard` (or thunderstorm, heat wave) in `RED_FONT_COLOR` while an event under way reaches the survivor (its name from the server), else `Exposed` in white; the breakdown names the `Blizzard` chill and the thirst ring the `Heat wave` share (`godot/ui-model/tests/survival_world_events.rs`).
 - [x] The waterskin shows its water level and greys out when empty or missing; a click drinks a sip (`UseItem` on its bag slot) or, at open water, fills it (`FillWaterskin`); its tooltip says which.
-- [x] Screen edge: frost below 36 °C, stronger below 35 °C; warm glow above 38.5 °C, stronger above 39.5 °C; off with the `survivalScreenEdge` HUD option.
+- [x] Screen edge: frost below 36 °C, stronger below 35 °C; warm glow above 38.5 °C, stronger above 39.5 °C; off with the `survivalScreenEdge` HUD option. It shares one change-driven shader overlay with the thirst blur.
+- [x] Thirsty and Parched blur the world view; the screen overlay changes only when these states or the edge tint change.
 - [x] Party: each group-mate with ring values gets three small ring fills on its portrait and compact party frames.
 - [x] The frame is a HUD Edit Mode element ("Survival Needs") so it moves and locks like the other HUD frames; its placement is saved relative to the bottom centre and Reset Selected returns it to the preset place.
 - [ ] Ring frames, fills, the waterskin level and the heart's beat are shader overlays whose uniforms change only when a shown value changes (rebuild guard); the heart beats at the shown rate on the shader clock. Live: rebuild guard idle check in a survival world.
@@ -28,7 +29,7 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - `godot/ui-model/src/survival_needs_hud.rs` — `SurvivalNeedsHud`: fills, labels, tooltips, waterskin, screen edge, comfort labels, party ring fills.
 - `godot/ui-survival/src/needs_hud_component.rs` — the rsx! frame and its layout.
 - `godot/rust/src/ui/survival_needs.rs` — HUD canvas, ring/heart/waterskin shader overlays.
-- `godot/rust/src/survival_hud.rs` — host: status/party events, waterskin click, screen edge, party frame rings.
+- `godot/rust/src/survival_hud.rs` — host: status/party events, waterskin click, thirst blur and temperature edge overlay, party frame rings.
 - `godot/rust/src/account.rs` — message routing, `send_fill_waterskin`.
 - `godot/network/src/lib.rs` — bridge subscriptions.
 - `godot/ui-model/src/hud_edit_elements.rs` — Edit Mode element.
@@ -38,7 +39,7 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 
 ## Tests asserting this spec
 
-- `godot/ui-model/src/survival_needs_hud_tests.rs` — fills, labels, red hot label, tooltips, waterskin, screen edge, heart/comfort labels, party fills.
+- `godot/ui-model/src/survival_needs_hud_tests.rs` — fills, labels, red hot label, tooltips, waterskin, thirst blur, screen edge, heart/comfort labels, party fills.
 - `godot/ui-survival/tests/needs_hud.rs` — hidden without status, row layout and labels, tooltips, waterskin click/desaturation, comforts row, overlay frames.
 - `godot/rust/src/survival_hud.rs` tests — waterskin click target, party frame rings.
 - `godot/rust/src/account_game_modes_tests.rs` — survival condition messages reach the host.

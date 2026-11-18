@@ -9,9 +9,10 @@ use crate::ui::widgets::font_string::{FontColor, GameFont};
 
 pub const UI_ERRORS_FRAME: FrameName = FrameName("UIErrorsFrame");
 
-/// Retail `UIErrorsFrame`: 512x60, TOP of UIParent at y -122.
+/// Retail `UIErrorsFrame`: 512x60, DIALOG level 1, TOP of UIParent at y -122.
 const FRAME_W: f32 = 512.0;
 const FRAME_TOP: f32 = 122.0;
+const FRAME_LEVEL: f32 = 1.0;
 const LINE_H: f32 = 20.0;
 const FONT_SIZE: f32 = 16.0;
 
@@ -37,6 +38,7 @@ pub fn ui_errors_frame_screen(ctx: &SharedContext) -> Element {
             width: FRAME_W,
             height: {LINE_H * MAX_ERROR_LINES as f32},
             strata: FrameStrata::Dialog,
+            frame_level: FRAME_LEVEL,
             pos_type: "absolute",
             left: "50%",
             translate_x: "-50%",
