@@ -12,7 +12,7 @@ glob = "0.3"
 peercred-ipc = { git = "https://github.com/Osso/peercred-ipc.git", rev = "9f6050675df2de9d8cc7995db74352a105c7dbe3" }
 serde = "1"
 serde_json = "1"
-shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "53f903a025cecde723936198365f9f2d6f0230b9" }
+shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "793984aa80f3b601c0bc582f10959a34dd19d505" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "net", "macros"] }

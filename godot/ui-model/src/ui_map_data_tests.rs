@@ -110,9 +110,49 @@ fn survival_story_places_pin_to_goldshire_without_leaking_to_other_maps() {
     let blips = story_minimap_blips(&view, EASTERN_KINGDOMS_MAP, &snapshot);
     assert_eq!(
         (blips[0].unit, blips[0].kind, blips[0].offset),
-        (101, BlipKind::StoryAreaPoi, [0., 0.])
+        (0, BlipKind::StoryAreaPoi, [0., 0.])
     );
     assert!(story_minimap_blips(&view, 36, &snapshot).is_empty());
+}
+
+#[test]
+fn survival_story_multiple_sites_of_one_objective_keep_distinct_minimap_pins() {
+    use crate::survival_story::{story_map_pins, story_minimap_blips};
+    use game_engine_core::minimap_data::MinimapView;
+    use shared::protocol::SurvivalStoryPoi;
+
+    const WESTFALL: u32 = 52;
+    const FURLBROW: [f32; 3] = [-9878.77, 1358.26, 43.30];
+    const MOLSEN: [f32; 3] = [-10031.60, 1274.97, 43.83];
+    let granary = |position, label: &str| SurvivalStoryPoi {
+        objective_id: 201,
+        map_id: EASTERN_KINGDOMS_MAP,
+        position,
+        label: label.into(),
+    };
+    let snapshot = [
+        granary(FURLBROW, "Furlbrow's Pumpkin Farm"),
+        granary(MOLSEN, "The Molsen Farm"),
+    ];
+    let pins = story_map_pins(catalog(), WESTFALL, &snapshot);
+    assert_eq!(
+        pins.iter()
+            .map(|pin| pin.label.as_str())
+            .collect::<Vec<_>>(),
+        ["Furlbrow's Pumpkin Farm", "The Molsen Farm"]
+    );
+    let midpoint = [
+        (FURLBROW[0] + MOLSEN[0]) / 2.0,
+        -(FURLBROW[1] + MOLSEN[1]) / 2.0,
+    ];
+    let view = MinimapView::new(midpoint, 0);
+    let blips = story_minimap_blips(&view, EASTERN_KINGDOMS_MAP, &snapshot);
+    assert_eq!(blips.len(), 2);
+    assert_ne!(blips[0].offset, blips[1].offset);
+    assert_ne!(
+        blips[0].unit, blips[1].unit,
+        "both native frame names must be unique"
+    );
 }
 
 #[test]
