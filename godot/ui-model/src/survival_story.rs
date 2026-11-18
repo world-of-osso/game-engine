@@ -3,12 +3,18 @@
 //! the Retail ContributionCollectionFrame, PlayerChoiceFrame and StaticPopup shapes; this
 //! state holds only what the server sent and the choice the survivor made.
 
+use crate::item_catalog::ItemCatalog;
+use crate::minimap::{BlipKind, MinimapBlip};
 use crate::survival_horde::RADIO_TEXTURE_KIT;
 use crate::talking_head::TalkingHeadLine;
+use crate::ui::screens::world_map_frame_component::{MapPin, MapPinType};
+use crate::ui_map_data::{UiMapCatalog, map_type};
+use game_engine_core::minimap_data::MinimapView;
 use shared::protocol::{
     SurvivalContribute, SurvivalContributionCard, SurvivalContributionCollector,
-    SurvivalContributionCollectorClosed, SurvivalContributionResult, SurvivalPrestigeOffer,
-    SurvivalPrestigeReset, SurvivalPrestigeResult, SurvivalStoryChapterEnded,
+    SurvivalContributionCollectorClosed, SurvivalContributionResult, SurvivalLegacyJournal,
+    SurvivalPrestigeOffer, SurvivalPrestigeReset, SurvivalPrestigeResult,
+    SurvivalStoryChapterEnded, SurvivalStoryPoi, SurvivalStoryPois,
 };
 
 /// One Retail ContributionTemplate card, with the item icon used by its contribute button.
@@ -137,6 +143,45 @@ pub struct StoryChapterToastView {
     pub alpha: f32,
 }
 
+pub use game_engine_core::ui_sound_kits::UI_SCENARIO_STAGE_END as CHAPTER_END_SOUND;
+/// Retail AlertFrameSystems.lua: DungeonCompletionAlertFrameReward_SetRewardXP.
+pub const EXPERIENCE_ICON: u32 = 894_556;
+
+/// XP-only chapters do not depend on the item catalog. If a chapter awards items, wait
+/// for their catalog and report unknown items rather than leaving the alert queue stuck.
+pub fn chapter_toast(
+    chapter: &SurvivalStoryChapterEnded,
+    catalog: Option<&ItemCatalog>,
+) -> Result<Option<StoryChapterToastView>, String> {
+    let mut rewards = vec![format!("{} XP", chapter.experience)];
+    if !chapter.items.is_empty() {
+        let Some(catalog) = catalog else {
+            return Ok(None);
+        };
+        for &(item, count) in &chapter.items {
+            let name = &catalog
+                .get(item)
+                .ok_or_else(|| format!("story reward item {item} is not installed"))?
+                .name;
+            rewards.push(format!("{count} × {name}"));
+        }
+    }
+    let icon = match chapter.items.first() {
+        Some(&(item, _)) => catalog
+            .and_then(|catalog| catalog.icon_fdid(item))
+            .ok_or_else(|| format!("story reward item {item} has no icon"))?,
+        None => EXPERIENCE_ICON,
+    };
+    Ok(Some(StoryChapterToastView {
+        story: chapter.story.clone(),
+        chapter: chapter.chapter.clone(),
+        place: chapter.place.clone(),
+        reward_line: rewards.join("  "),
+        icon_file_data_id: icon,
+        alpha: 0.0,
+    }))
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SurvivalStoryView {
     pub viewport: [f32; 2],
@@ -163,11 +208,69 @@ pub fn radio_line(radio: &shared::protocol::SurvivalRadio) -> TalkingHeadLine {
     }
 }
 
+/// Retail AreaPOIDataProvider acquires pins only for the selected map. Do not show town
+/// pins on the world map; use the same map assignment as the player's other map pins.
+pub fn story_map_pins(catalog: &UiMapCatalog, map: u32, pois: &[SurvivalStoryPoi]) -> Vec<MapPin> {
+    if catalog
+        .map(map)
+        .is_none_or(|info| info.kind == map_type::WORLD)
+    {
+        return Vec::new();
+    }
+    pois.iter()
+        .filter_map(|poi| {
+            let [x, y] = catalog.map_position(map, poi.map_id, poi.position)?;
+            Some(MapPin {
+                pin_type: MapPinType::StoryAreaPoi,
+                quest_id: None,
+                label: poi.label.clone(),
+                badge: String::new(),
+                x,
+                y,
+            })
+        })
+        .collect()
+}
+
+pub fn story_minimap_blips(
+    view: &MinimapView,
+    map: u32,
+    pois: &[SurvivalStoryPoi],
+) -> Vec<MinimapBlip> {
+    pois.iter()
+        .filter(|poi| poi.map_id == map)
+        .filter_map(|poi| {
+            let [x, y, _] = poi.position;
+            let offset = view.blip_offset([x, -y])?;
+            Some(MinimapBlip {
+                unit: u64::from(poi.objective_id),
+                kind: BlipKind::StoryAreaPoi,
+                offset,
+            })
+        })
+        .collect()
+}
+
+/// `AreaPOIPinMixin` displays the name on hover, at the normal map pin size.
+pub fn story_area_poi_name_at(pins: &[MapPin], uv: [f32; 2], [w, h]: [f32; 2]) -> Option<&str> {
+    let radius = MapPinType::StoryAreaPoi.size() / 2.0;
+    pins.iter()
+        .rev()
+        .find(|pin| {
+            let dx = (uv[0] - pin.x) * w;
+            let dy = (uv[1] - pin.y) * h;
+            pin.pin_type == MapPinType::StoryAreaPoi && dx.abs() <= radius && dy.abs() <= radius
+        })
+        .map(|pin| pin.label.as_str())
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SurvivalStoryState {
     pub collector: Option<SurvivalContributionCollector>,
     pub contribution_results: Vec<SurvivalContributionResult>,
     pub chapter_ends: Vec<SurvivalStoryChapterEnded>,
+    pois: Option<SurvivalStoryPois>,
+    legacy_journal: Option<SurvivalLegacyJournal>,
     pub prestige_offer: Option<SurvivalPrestigeOffer>,
     pub selected_legacy: Option<String>,
     /// The survivor picked a legacy and is reading the confirm popup.
@@ -198,6 +301,32 @@ impl SurvivalStoryState {
 
     pub fn take_contribution_results(&mut self) -> Vec<SurvivalContributionResult> {
         std::mem::take(&mut self.contribution_results)
+    }
+
+    pub fn receive_pois(&mut self, snapshot: SurvivalStoryPois) {
+        self.pois = Some(snapshot);
+    }
+
+    pub fn pois(&self, world_id: Option<u16>) -> &[SurvivalStoryPoi] {
+        self.pois
+            .as_ref()
+            .filter(|snapshot| Some(snapshot.world_id) == world_id)
+            .map_or(&[], |snapshot| snapshot.pois.as_slice())
+    }
+
+    pub fn receive_legacy_journal(&mut self, journal: SurvivalLegacyJournal) {
+        self.legacy_journal = Some(journal);
+    }
+
+    /// The list belongs to both the selected character and its current campaign.
+    pub fn legacy_journal(
+        &self,
+        character_id: u64,
+        world_id: u16,
+    ) -> Option<&SurvivalLegacyJournal> {
+        self.legacy_journal
+            .as_ref()
+            .filter(|entry| entry.character_id == character_id && entry.world_id == world_id)
     }
 
     pub fn receive_chapter_end(&mut self, chapter: SurvivalStoryChapterEnded) {

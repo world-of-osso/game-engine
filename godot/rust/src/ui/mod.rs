@@ -1913,7 +1913,18 @@ impl RegistryUi {
 
     /// Initialize a dedicated RegistryUi instance for the objective tracker.
     pub fn show_objective_tracker(&mut self, state: ObjectiveTrackerState) -> Result<(), String> {
-        self.show_viewport_screen(state, objective_tracker_screen, ScreenPostsetup::None)
+        self.show_viewport_screen(state, objective_tracker_screen, ScreenPostsetup::None)?;
+        // ObjectiveTrackerLineFont has an offset shadow, not an expanded shadow outline.
+        // Godot's default 1 px outline merges the shadows of adjacent small glyphs.
+        let mut theme = godot::classes::Theme::new_gd();
+        theme.set_constant("shadow_outline_size", "Label", 0);
+        crate::rebuild_guard::count(crate::rebuild_guard::Rebuild::Theme, 1);
+        self.projection
+            .as_mut()
+            .expect("objective tracker canvas initialized")
+            .root
+            .set_theme(&theme);
+        Ok(())
     }
 
     /// Retail's watched reputation status-bar canvas, sharing the HUD skin/scale mirror.

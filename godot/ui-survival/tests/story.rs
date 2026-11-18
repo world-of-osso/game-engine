@@ -22,6 +22,36 @@ use ui_toolkit::screen::{Screen, SharedContext};
 use ui_toolkit::strata::FrameStrata;
 use ui_toolkit::widgets::texture::TextureSource;
 
+#[test]
+fn xp_only_chapter_end_opens_a_forever_toast_without_an_item_catalog() {
+    use game_engine_ui_model::survival_story::{EXPERIENCE_ICON, chapter_toast};
+    use shared::protocol::SurvivalStoryChapterEnded;
+
+    set_thread_skin(ActiveSkin::Forever);
+    let end = SurvivalStoryChapterEnded {
+        world_id: 1,
+        story: "After the Harvest".into(),
+        act: 1,
+        chapter: "The Siege of Goldshire".into(),
+        place: "Goldshire".into(),
+        experience: 200,
+        items: vec![],
+        points: 1,
+        top_contributors: vec!["Wren".into()],
+        chat_line: "Most of the work was done by Wren.".into(),
+    };
+    let mut toast = chapter_toast(&end, None).unwrap().unwrap();
+    assert_eq!(toast.icon_file_data_id, EXPERIENCE_ICON);
+    toast.alpha = 1.0;
+    let registry = sync(SurvivalStoryView {
+        viewport: [1920., 1080.],
+        toast: Some(toast),
+        ..Default::default()
+    });
+    assert!(has(&registry, STORY_TOAST_FRAME));
+    assert_eq!(text(&registry, "StoryChapterToastRewards"), "200 XP");
+}
+
 fn data_root() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
@@ -418,7 +448,7 @@ fn chapter_toast_uses_retail_invasion_alert_dimensions() {
             story: "After the Harvest".into(),
             chapter: "Take Back Goldshire".into(),
             place: "Goldshire".into(),
-            reward_line: "200 XP  2 × Pathogen Antidote".into(),
+            reward_line: "200 XP  2 × Pathogen Antidote  4 × Wool Bandage".into(),
             icon_file_data_id: 133518,
             alpha: 0.5,
         }),
@@ -434,6 +464,29 @@ fn chapter_toast_uses_retail_invasion_alert_dimensions() {
     );
     assert_eq!(
         text(&registry, "StoryChapterToastRewards"),
-        "200 XP  2 × Pathogen Antidote"
+        "200 XP  2 × Pathogen Antidote  4 × Wool Bandage"
+    );
+    let rewards = registry
+        .get(registry.get_by_name("StoryChapterToastRewards").unwrap())
+        .unwrap();
+    let title = registry
+        .get(registry.get_by_name("StoryChapterToastTitle").unwrap())
+        .unwrap();
+    let (Val::Px(title_top), Val::Px(rewards_top)) = (title.position.top, rewards.position.top)
+    else {
+        panic!("toast lines must use authored pixel offsets");
+    };
+    let lower_vine_trim_top = 64.0; // Atlas member 5009.
+    assert!(title_top + title.height.value() <= rewards_top);
+    assert!(rewards_top + rewards.height.value() <= lower_vine_trim_top);
+    let Some(WidgetData::FontString(label)) = &rewards.widget_data else {
+        panic!("missing reward label");
+    };
+    let (pixels, _) =
+        ui_toolkit::text_measure::measure_text(&label.text, label.font, label.font_size)
+            .expect("chapter toast font is loaded");
+    assert!(
+        pixels <= rewards.width.value() + 1.0,
+        "reward text must fit the Retail alert"
     );
 }

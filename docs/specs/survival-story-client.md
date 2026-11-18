@@ -1,13 +1,17 @@
 # Survival story and prestige client
 
-The client presents the world-shared survival story and prestige decisions from game-server `docs/specs/survival-mode.md` section 22. [The system page](../wiki/systems/survival-story.md) describes the native hosts and wire routing.
+The client presents the world-shared survival story and prestige decisions from game-server `docs/specs/survival-mode.md` section 23. [The system page](../wiki/systems/survival-story.md) describes the native hosts and wire routing.
 
 ## What it must do
 
 - [x] Present server story progress in the existing scenario tracker, approved radio lines in TalkingHead, and chapter rewards in the invasion alert toast.
+- [ ] Wrap long scenario objective labels to two lines without covering the next objective.
+- [ ] Replace the active chapter's area POIs on the world map and minimap, without showing another campaign's pins. The world map shows the place label on hover.
+- [ ] A chapter with only experience still opens the invasion alert, using the Retail XP icon; the scenario stage end sound plays when its toast opens.
 - [x] Use the Retail ContributionCollectionFrame layout, per-state artwork and state colours. Fit the complete project name within its banner without truncation; send only an available contribution ID and close the active collector by object identity.
 - [x] Page the offered legacy choices through PlayerChoiceFrame. Show each approved, value-filled effect description on the card body. Use lung/stamina artwork for Steady Breathing and boots/sprint artwork for Road Legs. A choice opens the approved reset confirmation; confirmation sends only an offered, selected legacy.
 - [x] Show `Level N <race> <background>`, campaign and reset rank in character select, and reset rank in the player tooltip.
+- [ ] In a survivor's Skills tab, show its earned legacy perks in a collapsible rank group. The perk tooltip shows its current cumulative effect. No other character or campaign may show the list.
 - [x] Route story, prestige roster and replicated reset-rank data through the native account and replica codec paths. Standard characters do not receive survival presentation.
 - [x] A successful prestige reset uses the full host logout path: detach the character world, retain account authentication and remain at character select without auto-entry.
 
@@ -27,6 +31,7 @@ The client presents the world-shared survival story and prestige decisions from 
 ## Tests asserting this spec
 
 - `godot/ui-survival/tests/story.rs` — layouts, local child coordinates, state colours, paging and popup actions.
+- `godot/ui-model/tests/scenarios.rs` — a long Act I criterion uses the Retail two-line limit and stays above the next objective.
 - `godot/ui-model/src/survival_story.rs` tests — collector identity, approved server radio and offered legacy selection.
 - `godot/rust/src/account_game_modes_tests.rs` — real decoded messages reach the correct client state.
 - `godot/ui-model/tests/roster_mapping.rs` — campaign/reset card mapping.
@@ -36,7 +41,7 @@ The client presents the world-shared survival story and prestige decisions from 
 
 ## Known gaps (current cycle)
 
-- [ ] Connect story event requests/outcomes to live siege scheduling and story flags to refuge/NPC changes. WP12 and WP16 are merged, but the story's production event/flag consumers are not wired; injected outcomes prove only the typed contracts.
+- [ ] Render and verify the objective places of later acts as their server chapters are authored.
 
 ## Out of scope
 

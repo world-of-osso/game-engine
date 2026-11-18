@@ -37,6 +37,8 @@ pub const RAID_BOSS_EMOTE_WARNING: u32 = 12197;
 pub const READY_CHECK: u32 = 8960;
 /// Retail `RaidWarningFrameMixin:OnEvent` CHAT_MSG_RAID_WARNING / SoundKitConstants.lua:83.
 pub const RAID_WARNING: u32 = 8959;
+/// Retail ScenarioObjectiveTracker's stage completion sound.
+pub const UI_SCENARIO_STAGE_END: u32 = 31_757;
 /// Retail SoundKitConstants.lua PlayerCountdown kits.
 pub const UI_COUNTDOWN_TIMER: u32 = 158565;
 pub const UI_COUNTDOWN_FINISHED: u32 = 158566;
@@ -173,6 +175,12 @@ const KITS: &[UiSoundKit] = &[
         volume: 0.79,
         files: &[4_906_955],
     },
+    // SoundKit 31757 VolumeFloat 0.899999976; SoundKitEntry 61667, Volume 1.
+    UiSoundKit {
+        id: UI_SCENARIO_STAGE_END,
+        volume: 0.9,
+        files: &[648_557],
+    },
 ];
 
 // The active wowf 1.60.1.70938 root resolves these table FIDs, while their WDC5
@@ -285,6 +293,12 @@ mod tests {
     fn timeline_native_sound_uses_cached_retail_raid_boss_warning_rows() {
         let warning = ui_sound_kit(12197).expect("Retail RaidBossEmote warning kit");
         assert_eq!((warning.volume, warning.file(0)), (0.398_107_17, 567_394));
+    }
+
+    #[test]
+    fn scenario_stage_end_plays_the_retail_clip_at_its_authored_gain() {
+        let kit = ui_sound_kit(31_757).expect("Retail scenario stage end is playable");
+        assert_eq!((kit.volume, kit.file(17)), (0.9, 648_557));
     }
 
     #[test]
