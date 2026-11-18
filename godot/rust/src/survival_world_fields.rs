@@ -110,14 +110,14 @@ fn find_pick_area(visual: &Gd<Node3D>) -> Option<Gd<Area3D>> {
 }
 
 fn pick_area_matches(visual: &Gd<Node3D>, plot_object: u64) -> bool {
-    let Some(mut area) = find_pick_area(visual) else {
+    let Some(area) = find_pick_area(visual) else {
         return false;
     };
     area.get_meta(UNIT_ID_META).to::<i64>() == plot_object as i64
 }
 
 fn remove_pick_area(visual: &Gd<Node3D>) {
-    let Some(mut area) = find_pick_area(visual) else {
+    let Some(area) = find_pick_area(visual) else {
         return;
     };
     area.free();
