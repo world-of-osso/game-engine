@@ -2696,6 +2696,14 @@ models/921844.m2
 models/92184400.skin
 models/921844.skel
 
+# Survival story's Retail ContributionCollectionFrame and invasion alert.
+textures/1579862.blp
+textures/1579863.blp
+textures/1243535.blp
+# Retail XP icon for chapters without item rewards; stage-end kit 31757, entry 61667.
+textures/894556.blp
+sounds/ui/648557.ogg
+
 # game-engine-godot ui::flare_panel_tests: flare_bronze border and background
 textures/137057.blp
 textures/312922.blp

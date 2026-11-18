@@ -83,6 +83,39 @@ fn map_position_matches_retail_coordinates() {
 }
 
 #[test]
+fn survival_story_places_pin_to_goldshire_without_leaking_to_other_maps() {
+    use crate::minimap::BlipKind;
+    use crate::survival_story::{story_area_poi_name_at, story_map_pins, story_minimap_blips};
+    use crate::ui::screens::world_map_frame_component::MapPinType;
+    use game_engine_core::minimap_data::MinimapView;
+    use shared::protocol::SurvivalStoryPoi;
+
+    let snapshot = [SurvivalStoryPoi {
+        objective_id: 101,
+        map_id: EASTERN_KINGDOMS_MAP,
+        position: GOLDSHIRE,
+        label: "Goldshire".into(),
+    }];
+    let pins = story_map_pins(catalog(), ELWYNN, &snapshot);
+    assert_eq!(pins.len(), 1);
+    assert_eq!(pins[0].pin_type, MapPinType::StoryAreaPoi);
+    assert!(close([pins[0].x, pins[0].y], [0.4178, 0.6456]));
+    assert_eq!(
+        story_area_poi_name_at(&pins, [0.4178, 0.6456], [697., 465.]),
+        Some("Goldshire")
+    );
+    assert!(story_map_pins(catalog(), NORTHSHIRE, &snapshot).is_empty());
+    assert!(story_map_pins(catalog(), AZEROTH, &snapshot).is_empty());
+    let view = MinimapView::new([GOLDSHIRE[0], -GOLDSHIRE[1]], 0);
+    let blips = story_minimap_blips(&view, EASTERN_KINGDOMS_MAP, &snapshot);
+    assert_eq!(
+        (blips[0].unit, blips[0].kind, blips[0].offset),
+        (101, BlipKind::StoryAreaPoi, [0., 0.])
+    );
+    assert!(story_minimap_blips(&view, 36, &snapshot).is_empty());
+}
+
+#[test]
 fn child_at_finds_the_zone_and_continent_under_the_cursor() {
     let catalog = catalog();
     let on_continent = catalog
