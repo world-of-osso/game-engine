@@ -360,8 +360,12 @@ impl crate::GameClient {
             rebuild_guard::count(Rebuild::MaterialRebind, 1);
             shown.valid = Some(valid);
         }
-        let scale = self.account.survival_bases.scale(preview.kind);
-        pose_preview(&mut shown.node, &preview, scale);
+        let authored_scale = self.account.survival_bases.scale(preview.kind);
+        pose_preview(
+            &mut shown.node,
+            &preview,
+            authored_scale * preview.scale_factor,
+        );
         Ok(())
     }
 
