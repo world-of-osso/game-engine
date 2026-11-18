@@ -1120,6 +1120,7 @@ fn a_door_preview_fits_both_palisades_but_sends_the_cursor_request() {
     list.options.push(SurvivalBuildOption {
         kind: K::Door,
         display_id: 10215,
+        models: Vec::new(),
         icon_file_data_id: 7423204,
         materials: Vec::new(),
         tools: Vec::new(),
