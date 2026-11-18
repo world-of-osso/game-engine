@@ -318,6 +318,13 @@ pub fn minimap_texture_fdids(state: &MinimapClusterState, skin: ActiveSkin) -> V
     if !state.blips.is_empty() {
         fdids.push(QUEST_AVAILABLE.fdid);
     }
+    if state
+        .blips
+        .iter()
+        .any(|blip| blip.kind == BlipKind::StoryAreaPoi)
+    {
+        fdids.push(crate::ui::screens::world_map_frame_art::STORY_AREA_POI.fdid);
+    }
     if state.blips.iter().any(|blip| blip.kind == BlipKind::Corpse) {
         fdids.push(CORPSE_ARROW_FDID);
     }
@@ -369,6 +376,7 @@ pub enum BlipKind {
     },
     QuestPoiTurnIn,
     WorldQuest,
+    StoryAreaPoi,
     QuestSuperTrackArrow,
     /// A creature vignette (`VignetteKill`, `VignetteKillElite`).
     Vignette {
@@ -777,6 +785,17 @@ fn blip(blip: &MinimapBlip, style: &ClusterStyle) -> Element {
         BlipKind::QuestTurnIn => (MINIMAP_BLIP_PREFIX, QUEST_TURN_IN),
         BlipKind::QuestPoiTurnIn => (MINIMAP_OBJECTIVE_PREFIX, QUEST_TURN_IN),
         BlipKind::WorldQuest => return world_quest_blip(blip, style),
+        BlipKind::StoryAreaPoi => {
+            use crate::ui::screens::world_map_frame_art::STORY_AREA_POI as art;
+            (
+                "MinimapStoryAreaPoi",
+                SheetArt {
+                    fdid: art.fdid,
+                    sheet: art.sheet,
+                    crop: art.rect,
+                },
+            )
+        }
         BlipKind::QuestObjective { .. } => (MINIMAP_OBJECTIVE_PREFIX, QUEST_NUMBER),
         BlipKind::QuestSuperTrackArrow => (
             MINIMAP_SUPERTRACK_PREFIX,

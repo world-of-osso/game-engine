@@ -133,6 +133,8 @@ pub enum MapPinType {
     FlightHorde,
     FlightNeutral,
     Corpse,
+    /// A survivor's current chapter objective place (`AreaPOIPinTemplate`).
+    StoryAreaPoi,
     /// A creature vignette (`VignettePinTemplate`).
     Vignette {
         elite: bool,
@@ -150,17 +152,19 @@ impl MapPinType {
             Self::FlightHorde => art::TAXI_HORDE,
             Self::FlightNeutral => art::TAXI_NEUTRAL,
             Self::Corpse => art::CORPSE,
+            Self::StoryAreaPoi => art::STORY_AREA_POI,
             Self::Vignette { elite: false } => art::VIGNETTE_KILL,
             Self::Vignette { elite: true } => art::VIGNETTE_KILL_ELITE,
         }
     }
 
-    fn size(self) -> f32 {
+    pub(crate) fn size(self) -> f32 {
         match self {
             Self::QuestObjective | Self::QuestAvailable | Self::QuestTurnIn | Self::Corpse => {
                 QUEST_PIN_SIZE
             }
             Self::Vignette { .. } => VIGNETTE_PIN_SIZE,
+            Self::StoryAreaPoi => art::STORY_AREA_POI.size().0,
             _ => PIN_SIZE,
         }
     }

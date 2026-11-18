@@ -179,6 +179,7 @@ impl Session {
     /// Entering the world with another character: its skills come with it, a standard
     /// character has none.
     pub fn begin_enter_world(&mut self) {
+        self.game_modes.session = None;
         self.game_modes.skills = None;
     }
 }

@@ -43,9 +43,18 @@ impl GameClient {
 
     /// The Skills tab of a survivor; `None` for a standard character.
     pub(super) fn survival_skills_view(&mut self) -> Option<SkillsView> {
-        let snapshot = self.account.session.game_modes.skills.as_ref()?;
+        let session = &self.account.session;
+        let snapshot = session.game_modes.skills.as_ref()?;
+        let journal = session
+            .selected_character_id
+            .zip(session.game_modes.session.as_ref())
+            .and_then(|(character, survival)| {
+                self.account
+                    .survival_story
+                    .legacy_journal(character, survival.world_id)
+            });
         let state = &self.character_frame.skills;
-        let view = skills_view(snapshot, &state.collapsed, state.selected);
+        let view = skills_view(snapshot, &state.collapsed, state.selected, journal);
         if self.character_frame.tab == CharacterTab::Skills {
             for fdid in skills_art_fdids(&view) {
                 self.drawable_fdid(fdid);
