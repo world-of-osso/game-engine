@@ -903,6 +903,7 @@ impl SurvivalBasesState {
         owned: &BTreeMap<u32, u32>,
         item_name: impl Fn(u32) -> String,
         (rotate_left, rotate_right): (String, String),
+        aboard_ship: bool,
     ) -> SurvivalBuildView {
         let tiles = self
             .build_list
@@ -918,9 +919,12 @@ impl SurvivalBasesState {
                 placing: self.mode.placing == Some(option.kind),
             })
             .collect();
-        let status = match self.own_claim() {
-            Some(claim) => format!("Base of {} ({:.0} yd)", claim.owner, claim.radius),
-            None => "No base: place a Claim Stake to claim one.".into(),
+        let status = if aboard_ship {
+            "Aboard the Transport Ship".into()
+        } else if let Some(claim) = self.own_claim() {
+            format!("Base of {} ({:.0} yd)", claim.owner, claim.radius)
+        } else {
+            "No base: place a Claim Stake to claim one.".into()
         };
         SurvivalBuildView {
             viewport,

@@ -418,6 +418,7 @@ impl crate::GameClient {
             &owned,
             item_name,
             self.rotate_key_texts(),
+            self.aboard_survival_ship(),
         );
         if self.survival_bases.shown_build.as_ref() == Some(&view) {
             return Ok(());

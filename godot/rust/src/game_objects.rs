@@ -1136,15 +1136,20 @@ pub(crate) fn floor_hit(space: &Gd<PhysicsDirectSpaceState3D>, feet: glam::Vec3)
     )
 }
 
-pub(crate) fn floor_object(space: &Gd<PhysicsDirectSpaceState3D>, feet: glam::Vec3) -> Option<u64> {
+pub(crate) fn floor_object_contact(
+    space: &Gd<PhysicsDirectSpaceState3D>,
+    feet: glam::Vec3,
+) -> Option<(u64, f32)> {
     let hit = walkable_floor_hit(space, feet)?;
+    let height = hit.get("position")?.to::<Vector3>().y;
     let mut node = hit
         .get("collider")?
         .try_to::<Gd<godot::classes::Node>>()
         .ok()?;
     loop {
         if node.has_meta("game_object_server_id") {
-            return Some(node.get_meta("game_object_server_id").to::<i64>() as u64);
+            let id = node.get_meta("game_object_server_id").to::<i64>() as u64;
+            return Some((id, height));
         }
         node = node.get_parent()?;
     }

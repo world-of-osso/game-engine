@@ -623,6 +623,7 @@ fn the_build_view_lists_tiles_with_their_state_and_the_placement_reason() {
         &owned,
         |_| "Simple Wood".into(),
         keys.clone(),
+        false,
     );
     assert!(!view.open);
     assert_eq!(view.status, "No base: place a Claim Stake to claim one.");
@@ -646,12 +647,34 @@ fn the_build_view_lists_tiles_with_their_state_and_the_placement_reason() {
         claims: vec![claim(true)],
     });
     state.set_preview(Some((SITE.0, SITE.1, 40.0)), SITE, flat);
-    let view = state.build_view([1366.0, 768.0], &owned, |_| "Simple Wood".into(), keys);
+    let view = state.build_view(
+        [1366.0, 768.0],
+        &owned,
+        |_| "Simple Wood".into(),
+        keys,
+        false,
+    );
     assert!(view.open && view.placing);
     assert!(view.tiles[0].placing);
     assert_eq!(view.status, "Base of Ash (30 yd)");
     assert_eq!(view.invalid, Some("Too close to another base."));
     assert_eq!(view.rotate_left, "Mouse Wheel Up");
+}
+
+#[test]
+fn survival_boat_build_drawer_names_the_ship_instead_of_a_land_claim() {
+    let mut state = state();
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(true)],
+    });
+    let view = state.build_view(
+        [1366.0, 768.0],
+        &BTreeMap::new(),
+        |_| "Simple Wood".into(),
+        ("Mouse Wheel Up".into(), "Mouse Wheel Down".into()),
+        true,
+    );
+    assert_eq!(view.status, "Aboard the Transport Ship");
 }
 
 #[test]
