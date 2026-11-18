@@ -134,8 +134,14 @@ impl GameClient {
                 let line = client.rescue_ended(&ended);
                 return self.show_valid_npc_line(line);
             }
-            M::Vehicle(state) => client.receive_vehicle(Some(state)),
-            M::VehicleGone(_) => client.receive_vehicle(None),
+            M::Vehicle(state) => {
+                if let Some(line) = client.receive_vehicle(Some(state)) {
+                    return self.show_npc_line(line);
+                }
+            }
+            M::VehicleGone(_) => {
+                client.receive_vehicle(None);
+            }
             M::Cargo(cargo) => {
                 if let Some(line) = client.receive_cargo(cargo) {
                     return self.show_npc_line(line);

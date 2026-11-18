@@ -20,8 +20,8 @@ Barter
 
 Vehicles
 - [x] A repair or a taming runs on the player cast bar (`SurvivalVehicleProgress`) named `Repair Engine`, `Taming` with the `Trade_Engineering` or `Ability_Hunter_BeastTaming` icon.
-- [x] While the survivor rides, the OverrideActionBar replaces the main action bar: the motorcycle's Mechanical and the horse's Natural `UnitVehicleSkin` (`Interface\PlayerActionBarAlt`), the vehicle's condition as the health bar and its fuel or stamina as the power bar with Retail's `%s/%s (%s%%)` tooltips, its actions on the buttons (motorcycle Refuel, Cargo; horse Feed, Water, Calm, Cargo), ACTIONBUTTON1-6 pressing them, and the Leave button dismounting. The needs HUD and the conditions row over it dock above the bar while it shows, 4 px over its art under the centre (Divider2's top, 112 px), as they dock above the action bars; a place saved in HUD Edit Mode keeps its place.
-- [x] The cargo opens in the LootFrame with its load in the UIErrorsFrame info line (`Mechano-Hog cargo: 0.0/20 kg`); clicking a row takes it back, right-clicking a bag item stores its stack, closing the frame closes the cargo.
+- [x] While the survivor rides, the OverrideActionBar replaces the main action bar: the motorcycle's Mechanical and the horse's Natural `UnitVehicleSkin` (`Interface\PlayerActionBarAlt`), the vehicle's condition as the health bar and its fuel or stamina as the power bar with Retail's `%s/%s (%s%%)` tooltips (one decimal place for fuel, whole stamina), its actions on the buttons (motorcycle Refuel, Cargo; horse Feed, Water, Calm, Cargo), ACTIONBUTTON1-6 pressing them, and the Leave button dismounting. The needs HUD and the conditions row over it dock above the bar while it shows, 4 px over its art under the centre (Divider2's top, 112 px), as they dock above the action bars; a place saved in HUD Edit Mode keeps its place.
+- [x] The cargo opens in the LootFrame with its load in the UIErrorsFrame info line (`Mechano-Hog cargo: 0.0/20 kg`) on opening and when the server reports a new cargo weight; fuel and stamina changes do not repeat that line. Clicking a row takes it back, right-clicking a bag item stores its stack, closing the frame closes the cargo.
 - [x] Vehicle refusals show their text in the UIErrorsFrame (`Out of fuel.`, `Requires Mechanics 3`).
 - [x] Parked vehicles replicate `SurvivalVehicleInfo`; the client's replica codec knows it, so connecting to a server with the WP12 protocol does not fail.
 
@@ -46,7 +46,7 @@ Vehicles
 ## Tests asserting this spec
 
 - `godot/ui-survival/src/npc_dialogs.rs` tests — greeting with trust and options, mission pages and request routing (standard quests untouched), the tracked mission log, event lines.
-- `godot/ui-survival/src/npc_client.rs` tests — dialogs, pages, log, turned-in reward page closing, rescue lines, the work's cast bar and icon, the cargo window and its load line.
+- `godot/ui-survival/src/npc_client.rs` tests — dialogs, pages, log, turned-in reward page closing, rescue lines, the work's cast bar and icon, the cargo window and its load line on open and after transfer.
 - `godot/ui-survival/src/barter.rs` tests — the barter as an open trade with the trader's highlight, TradeFrame requests and stock rows as barter actions.
 - `godot/ui-survival/src/vehicle_bar.rs` tests, `godot/ui-survival/tests/vehicle_bar.rs` — skins, bars, buttons and their requests; OverrideActionBar layout (`CalcSize` 930 with exit, buttons at BOTTOM -277,17, bars inside the end caps).
 - `godot/ui-model/tests/trade_barter.rs` — a player trade keeps its money and inert partner slots; a barter shows values and clickable asked-for slots (Forever skin).
