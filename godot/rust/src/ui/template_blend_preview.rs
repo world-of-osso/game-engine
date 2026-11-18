@@ -423,7 +423,6 @@ fn load_world_map(
                 title: "Wine Shop Advert".into(),
                 level: 1,
                 difficulty: QuestDifficulty::Trivial,
-                complete: false,
                 watched: true,
                 selected: true,
             }],

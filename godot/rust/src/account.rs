@@ -2613,6 +2613,10 @@ impl Account {
         }
         if message.is::<QuestLogSnapshot>() {
             let snapshot: QuestLogSnapshot = decode(message)?;
+            // The ordinary quest channel is independent of the survival mission log.
+            if self.is_survivor() {
+                return Ok(());
+            }
             self.quests
                 .observe_timer_clock(&snapshot.entries, quest_local_unix());
             self.quests.apply_snapshot(snapshot);
@@ -2620,6 +2624,9 @@ impl Account {
         }
         if message.is::<QuestLogUpdate>() {
             let update: QuestLogUpdate = decode(message)?;
+            if self.is_survivor() {
+                return Ok(());
+            }
             self.quests
                 .observe_timer_clock(&update.changed, quest_local_unix());
             let notices = self.quests.apply_update(update);

@@ -13,10 +13,12 @@ use crate::GameClient;
 use crate::world_map::{WindowDrag, title_hit};
 
 const DEFAULT_POSITION: [f32; 2] = [16.0, 104.0];
+/// The normal gap between adjacent NPC panel slots (`quests.rs` `PANEL_GAP`).
+const PANEL_GAP: f32 = 16.0;
 
 impl GameClient {
     pub(super) fn load_merchant_position(&mut self) -> Result<(), String> {
-        if !self.merchant.session.is_open() {
+        if !self.merchant_is_open() {
             self.merchant.position = None;
             self.merchant.position_character = None;
             self.merchant.drag = None;
@@ -49,16 +51,30 @@ impl GameClient {
         let scale = self.effective_ui_scale();
         let viewport = size / scale;
         let [x, y] = self.merchant.position.unwrap_or(DEFAULT_POSITION);
+        let (width, height) = if self.survival_npcs.client.barter.is_some() {
+            use game_engine_ui_model::trade_frame_component as trade;
+            (
+                FRAME_W + PANEL_GAP + trade::FRAME_W,
+                FRAME_H.max(trade::FRAME_H),
+            )
+        } else {
+            (FRAME_W, FRAME_H)
+        };
         [
-            x.clamp(0.0, (viewport.x - FRAME_W).max(0.0)),
-            y.clamp(0.0, (viewport.y - FRAME_H).max(0.0)),
-            FRAME_W,
-            FRAME_H,
+            x.clamp(0.0, (viewport.x - width).max(0.0)),
+            y.clamp(0.0, (viewport.y - height).max(0.0)),
+            width,
+            height,
         ]
     }
 
+    pub(super) fn barter_quote_position(&self) -> [f32; 2] {
+        let [x, y, ..] = self.merchant_rect();
+        [x + FRAME_W + PANEL_GAP, y]
+    }
+
     pub(super) fn place_merchant(&mut self) -> Result<(), String> {
-        if !self.merchant.session.is_open() {
+        if !self.merchant_is_open() {
             return Ok(());
         }
         let [x, y, _, _] = self.merchant_rect();
@@ -77,7 +93,7 @@ impl GameClient {
     }
 
     pub(super) fn merchant_pointer(&mut self, event: &Gd<InputEvent>) -> bool {
-        if !self.merchant.session.is_open() || self.game_menu_ui.is_some() {
+        if !self.merchant_is_open() || self.game_menu_ui.is_some() {
             return false;
         }
         let rect = self.merchant_rect();
@@ -88,7 +104,9 @@ impl GameClient {
         let Ok(button) = event.clone().try_cast::<InputEventMouseButton>() else {
             return false;
         };
-        self.scroll_merchant(&button) || self.press_merchant_title(&button, rect, scale)
+        let [x, y, ..] = rect;
+        self.scroll_merchant(&button)
+            || self.press_merchant_title(&button, [x, y, FRAME_W, FRAME_H], scale)
     }
 
     /// `MerchantFrame_OnMouseWheel` (MF.lua:177-187): up pages back, down forward, when
@@ -105,7 +123,7 @@ impl GameClient {
         if !button.is_pressed() {
             return true;
         }
-        let state = self.merchant.session.frame_state();
+        let state = self.merchant_frame_state();
         let action = match (state.page_text.is_some(), up) {
             (true, true) if state.prev_enabled => ACTION_PAGE_PREV,
             (true, false) if state.next_enabled => ACTION_PAGE_NEXT,

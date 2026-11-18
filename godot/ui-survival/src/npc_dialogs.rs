@@ -28,6 +28,8 @@ pub const OPTION_BASE: u32 = 0x7F00_0000;
 pub const SURVIVAL_MENU: u32 = 0x7F00_0000;
 /// Quest log header (`QuestEntrySnapshot::zone`) of the missions.
 pub const MISSIONS_HEADER: &str = "Missions";
+/// A single QuestMapFrame header for all survival missions, outside Retail's sort IDs.
+pub const MISSIONS_SORT_ID: i32 = -0x7F00_0000;
 
 const OPTIONS: [SurvivalNpcOption; 5] = [
     SurvivalNpcOption::Barter,
@@ -280,7 +282,7 @@ pub fn route(
     }
 }
 
-fn log_entry(index: usize, active: &SurvivalActiveMission) -> QuestEntrySnapshot {
+fn log_entry(active: &SurvivalActiveMission) -> QuestEntrySnapshot {
     let info = &active.info;
     QuestEntrySnapshot {
         quest_id: mission_quest_id(info.mission),
@@ -293,7 +295,7 @@ fn log_entry(index: usize, active: &SurvivalActiveMission) -> QuestEntrySnapshot
         repeatability: QuestRepeatability::Normal,
         objectives: objectives(info),
         level: -1,
-        sort_id: index as i32,
+        sort_id: MISSIONS_SORT_ID,
         objectives_text: info.objectives_text.clone(),
         description: with_trust(&info.description, info),
         rewards: rewards(info),
@@ -306,12 +308,7 @@ fn log_entry(index: usize, active: &SurvivalActiveMission) -> QuestEntrySnapshot
 
 /// The active missions as the quest log, all tracked.
 pub fn mission_log_snapshot(log: &SurvivalMissionLog) -> QuestLogSnapshot {
-    let entries: Vec<QuestEntrySnapshot> = log
-        .missions
-        .iter()
-        .enumerate()
-        .map(|(index, active)| log_entry(index, active))
-        .collect();
+    let entries: Vec<QuestEntrySnapshot> = log.missions.iter().map(log_entry).collect();
     let watched_quest_ids = entries.iter().map(|entry| entry.quest_id).collect();
     QuestLogSnapshot {
         entries,
@@ -493,8 +490,49 @@ mod tests {
             }],
             max_active: 3,
         };
+        let second = SurvivalMissionInfo {
+            mission: 2,
+            title: "The Moonbrook Dead".into(),
+            ..info()
+        };
+        let mut log = log;
+        log.missions.push(SurvivalActiveMission {
+            info: second,
+            state: SurvivalMissionState::Complete,
+        });
         let snapshot = mission_log_snapshot(&log);
-        assert_eq!(snapshot.watched_quest_ids, [MISSION_QUEST_BASE + 1]);
+        assert_eq!(
+            snapshot.watched_quest_ids,
+            [MISSION_QUEST_BASE + 1, MISSION_QUEST_BASE + 2]
+        );
+        let mut runtime = game_engine_ui_model::quest_runtime::QuestRuntime::default();
+        runtime.apply_snapshot(snapshot.clone());
+        let view = game_engine_ui_model::quest_view::quest_log_state(
+            &runtime,
+            &Default::default(),
+            false,
+            &Default::default(),
+            &mut |sort| {
+                if sort == MISSIONS_SORT_ID {
+                    MISSIONS_HEADER.into()
+                } else {
+                    "Unknown".into()
+                }
+            },
+            1,
+            true,
+        );
+        assert_eq!(view.groups.len(), 1);
+        assert_eq!(view.groups[0].name, "Missions");
+        let rows = &view.groups[0].quests;
+        assert_eq!(
+            (&*rows[0].title, rows[0].complete),
+            ("Fuel for the Hill", false)
+        );
+        assert_eq!(
+            (&*rows[1].title, rows[1].complete),
+            ("The Moonbrook Dead", true)
+        );
         let entry = &snapshot.entries[0];
         assert_eq!(
             (entry.zone.as_str(), entry.completed),

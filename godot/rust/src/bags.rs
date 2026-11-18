@@ -285,7 +285,7 @@ impl GameClient {
     /// GuildBankFrame do not open bags. A new NPC window adds its entry here.
     fn npc_bag_windows(&self) -> [(WindowId, bool); 4] {
         [
-            (WindowId::Merchant, self.merchant.session.is_open()),
+            (WindowId::Merchant, self.merchant_is_open()),
             (WindowId::Mail, self.mailbox.session.is_open()),
             (
                 WindowId::AuctionHouse,
@@ -297,7 +297,7 @@ impl GameClient {
 
     /// NPC windows that draw the backpack inside their own canvas.
     fn npc_backpack_embedded(&self) -> bool {
-        self.merchant.session.is_open()
+        self.merchant_is_open()
             || self.mailbox.session.is_open()
             || self.guild_bank_backpack_embedded()
     }

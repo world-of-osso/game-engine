@@ -1,3 +1,7 @@
+## Survival traders and missions — 2026-11-18
+
+VERIFIED (private live, Forever): returned and re-added the requested item in the Retail TradeFrame, then confirmed the 6-for-6 barter and observed the bag change; `Missions` showed both tracked missions. A server-staged rescue announced the bot and place, and clearing the siege left its accepted escort active. See [[survival-npcs-client]] for the native input root cause, capture paths and proof limits.
+
 ## Farm loot receipts — 2026-11-18
 
 VERIFIED (source/test): farm harvest sends the existing `LootResponse` → `LootSlotRemoved` → `LootClosed` sequence on `LootChannel`, after the bag update; it sends no system `ChatMessage`. VERIFIED (source/test): standard item removals use the local Loot channel, quality-coloured item links and Retail punctuation. VERIFIED (source/test): `loot_plain_text` keeps the IPC response free of chat markup.
