@@ -55,7 +55,6 @@ fn row(quest_id: u32, title: &str, level: i32, difficulty: QuestDifficulty) -> Q
         title: title.into(),
         level,
         difficulty,
-        complete: false,
         watched: quest_id == 28762,
         selected: false,
     }
@@ -321,19 +320,64 @@ fn maximize_toggles_the_frame_size_and_hides_the_quest_panel() {
     assert!(shown(&restored, "QuestLogTitle28762Text"));
 }
 
-/// Forever prefixes the quest level (Camelot/QuestMapFrameOverrides.lua:13-16).
 #[test]
-fn forever_prefixes_quest_titles_with_their_level() {
+fn quest_map_header_centers_the_authored_plus_and_minus_at_native_size() {
+    use ui_toolkit::atlas::{AtlasSource, resolve_region};
+    use ui_toolkit::widgets::texture::TextureSource;
+
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        for (collapsed, atlas, dimensions, top) in [
+            (false, "common-button-list-minus", [13.0, 4.0], 9.0),
+            (true, "common-button-list-plus", [13.0, 13.0], 4.5),
+        ] {
+            let mut state = map_state(WorldMapDisplay::default());
+            state.quest_panel.as_mut().unwrap().log.groups[0].collapsed = collapsed;
+            let registry = render(state);
+            let name = "QuestLogHeader9Marker";
+            assert_eq!(size(&registry, name), dimensions);
+            let marker = frame(&registry, name).unwrap();
+            assert_eq!(marker.position.left, Val::Px(266.5));
+            assert_eq!(marker.position.top, Val::Px(top));
+            let Some(WidgetData::Texture(texture)) = &marker.widget_data else {
+                panic!("collapse marker must have a texture")
+            };
+            let region = resolve_region(atlas, skin).unwrap();
+            let AtlasSource::FileDataId(fdid) = region.source else {
+                panic!("collapse marker must use a Retail atlas FDID")
+            };
+            assert_eq!(texture.source, TextureSource::FileDataId(fdid));
+            assert_eq!(
+                texture.tex_coords,
+                [region.left, region.right, region.top, region.bottom]
+            );
+            assert_eq!(shown(&registry, "QuestLogTitle28762Text"), !collapsed);
+        }
+    }
+}
+
+/// Forever prefixes the quest level through Camelot/QuestUtilsOverrides.lua:6–8.
+#[test]
+fn quest_map_titles_keep_difficulty_colored_text_without_a_placeholder_bullet() {
     set_thread_skin(ActiveSkin::Forever);
     let forever = render(map_state(WorldMapDisplay::default()));
     set_thread_skin(ActiveSkin::Modern);
     let modern = render(map_state(WorldMapDisplay::default()));
+    let expected_difficulty_color = [1.0, 0.82, 0.0, 1.0];
     assert_eq!(
-        text(&forever, "QuestLogTitle28762Text").0,
-        "[2] Beating Them Back!"
+        text(&forever, "QuestLogTitle28762Text"),
+        (
+            "[2] Beating Them Back!".to_owned(),
+            expected_difficulty_color
+        ),
     );
     assert_eq!(
-        text(&modern, "QuestLogTitle28762Text").0,
-        "Beating Them Back!"
+        text(&modern, "QuestLogTitle28762Text"),
+        ("Beating Them Back!".to_owned(), expected_difficulty_color),
     );
+    for registry in [&forever, &modern] {
+        assert!(!shown(registry, "QuestLogTitle28762Icon"));
+        assert!(!shown(registry, "QuestLogTitle28763Icon"));
+        assert!(shown(registry, "QuestLogTitle28762Check"));
+    }
 }

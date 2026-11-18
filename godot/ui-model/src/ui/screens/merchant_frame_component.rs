@@ -136,8 +136,10 @@ pub struct MerchantCell {
     pub count: u32,
     /// Limited stock, shown as `(%d)`.
     pub stock: Option<u32>,
-    /// Copper.
+    /// Copper (ordinary vendors only).
     pub price: u64,
+    /// A survival item value, shown at `$parentAltCurrencyFrame` instead of coins.
+    pub barter_value: Option<u32>,
     pub extra_costs: Vec<shared::protocol::VendorCost>,
     /// `canAfford == false` greys the price (MF.lua:316).
     pub price_gray: bool,
@@ -150,6 +152,8 @@ pub struct MerchantFrameState {
     pub visible: bool,
     pub title: String,
     pub buyback_tab: bool,
+    /// Survival stock has no coin, buyback, selling or repair services.
+    pub barter: bool,
     pub cells: Vec<MerchantCell>,
     /// `MERCHANT_PAGE_NUMBER` text; `None` hides paging (10 items or fewer).
     pub page_text: Option<String>,
@@ -194,8 +198,10 @@ pub fn merchant_frame_screen(ctx: &SharedContext) -> Element {
     if !state.buyback_tab {
         children.extend(merchant_tab_extras(state));
     }
-    children.extend(money_bar(state.money));
-    children.extend(tabs(state.buyback_tab));
+    if !state.barter {
+        children.extend(money_bar(state.money));
+    }
+    children.extend(tabs(state.buyback_tab, state.barter));
     crate::panel_lifecycle::bind_close(
         rsx! {
             r#frame {
@@ -345,6 +351,10 @@ fn item_contents(prefix: &str, cell: &MerchantCell) -> Element {
         color: cell.name_color,
         justify: "LEFT",
     }));
+    if let Some(value) = cell.barter_value {
+        children.extend(barter_cost(prefix, value));
+        return children;
+    }
     // `$parentMoneyFrame` BOTTOMLEFT to NameFrame BOTTOMLEFT 2,31 (MF.xml:72-81).
     if cell.price > 0 || cell.extra_costs.is_empty() {
         children.extend(money(
@@ -357,6 +367,19 @@ fn item_contents(prefix: &str, cell: &MerchantCell) -> Element {
     }
     children.extend(alternate_costs(prefix, cell));
     children
+}
+
+/// MF.xml:72-81, the alternate-cost anchor. No currency texture for a barter value.
+fn barter_cost(prefix: &str, value: u32) -> Element {
+    text(Text {
+        name: format!("{prefix}AltCurrencyFrameValue"),
+        text: &format!("Value: {value}"),
+        rect: (44.0, 31.0, 100.0, MONEY_H),
+        font: GameFont::ArialNarrow,
+        size: MONEY_FONT_SIZE,
+        color: WHITE,
+        justify: "LEFT",
+    })
 }
 
 /// SmallAlternateCurrencyFrameTemplate:13px denominations,4px between them.
@@ -456,6 +479,9 @@ fn merchant_tab_extras(state: &MerchantFrameState) -> Element {
     );
     if let Some(page_text) = &state.page_text {
         children.extend(paging(page_text, state.prev_enabled, state.next_enabled));
+    }
+    if state.barter {
+        return children;
     }
     let layout = state.repair.map(|_| RepairLayout::new(state.guild_repair));
     if let (Some(enabled), Some(layout)) = (state.repair, &layout) {
@@ -984,7 +1010,7 @@ fn render_money_parts(
 
 /// `MerchantFrameTab1` CENTER at BOTTOMLEFT 50,-15 (MF.xml:583-594). Its
 /// `PanelTemplates_SetNumTabs` call replaces the XML's -16 chain with LEFT-to-RIGHT +3.
-fn tabs(buyback_tab: bool) -> Element {
+fn tabs(buyback_tab: bool, barter: bool) -> Element {
     let tabs = [
         PanelTab::new(
             "MerchantFrameTab1",
@@ -999,8 +1025,9 @@ fn tabs(buyback_tab: bool) -> Element {
             buyback_tab,
         ),
     ];
+    let tabs = if barter { &tabs[..1] } else { &tabs };
     panel_tabs_centered_first(
-        &tabs,
+        tabs,
         50.0,
         FRAME_H + 15.0 - 16.0,
         PanelTabResize::default(),

@@ -84,6 +84,7 @@ pub struct SurvivalComfort {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SurvivalNeedsHud {
     pub status: Option<SurvivalStatus>,
+    pub indoors: bool,
     pub comforts: Vec<SurvivalComfort>,
     /// What shelters the survivor (`SurvivalShelter`), for the warmth tooltip.
     pub shelter: Option<SurvivalShelter>,
@@ -224,6 +225,9 @@ impl SurvivalNeedsHud {
             Some(state) => format!("{value} ({state})"),
             None => value,
         });
+        if ring == NeedRing::Warmth && self.indoors {
+            text.push("Indoors".into());
+        }
         match ring {
             NeedRing::Hunger => text.extend(rate_lines(&status.hunger_rate)),
             NeedRing::Thirst => text.extend(rate_lines(&status.thirst_rate)),

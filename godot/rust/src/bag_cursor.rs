@@ -236,6 +236,9 @@ impl GameClient {
         if let CursorTarget::TradeSlot(slot) = target {
             return Ok(self.place_trade_item(slot)?);
         }
+        if target == CursorTarget::MerchantFrame && self.survival_npcs.client.barter.is_some() {
+            return Ok(self.offer_cursor_barter_item()?);
+        }
         let session = &self.merchant.session;
         let effect = self
             .bags
@@ -553,7 +556,7 @@ impl GameClient {
 
     fn find_bag_split_owner(&self, bag: u8, slot: u8) -> Result<Gd<Control>, String> {
         let owner_name = format!("ContainerFrame{bag}Slot{slot}");
-        if self.merchant.session.is_open() && bag == 0 {
+        if self.merchant_is_open() && bag == 0 {
             return self.merchant_frame_control(&owner_name);
         }
         let ui = self.bags.ui.as_ref().ok_or("Split owner Bags UI missing")?;
