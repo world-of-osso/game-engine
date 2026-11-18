@@ -73,11 +73,16 @@ func open_picker() -> bool:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		ui = client.get_node_or_null("CharacterCreateUI")
-		if ui != null and control("ClassGrid") != null:
+		if ui != null:
 			break
-	if not completion.require(ui != null and control("ClassGrid") != null, "Pass --screen charcreate after --"):
+	if not completion.require(ui != null, "Pass --screen charcreate after --"):
 		return false
-	var error: String = client.preview_survival_creation()
+	var error: String = client.preview_world_skin(true)
+	if not completion.require(error.is_empty(), error):
+		return false
+	if not completion.require(control("ClassGrid") != null, "Standard retains its class grid"):
+		return false
+	error = client.preview_survival_creation()
 	if not completion.require(error.is_empty(), error):
 		return false
 	await frames()
