@@ -472,9 +472,13 @@ fn chapter_toast_uses_retail_invasion_alert_dimensions() {
     let title = registry
         .get(registry.get_by_name("StoryChapterToastTitle").unwrap())
         .unwrap();
-    let last_ink_row = 64.0; // Lower vine trim of atlas member 5009 starts here.
-    assert!(title.position.top.value() + title.height.value() <= rewards.position.top.value());
-    assert!(rewards.position.top.value() + rewards.height.value() <= last_ink_row);
+    let (Val::Px(title_top), Val::Px(rewards_top)) = (title.position.top, rewards.position.top)
+    else {
+        panic!("toast lines must use authored pixel offsets");
+    };
+    let lower_vine_trim_top = 64.0; // Atlas member 5009.
+    assert!(title_top + title.height.value() <= rewards_top);
+    assert!(rewards_top + rewards.height.value() <= lower_vine_trim_top);
     let Some(WidgetData::FontString(label)) = &rewards.widget_data else {
         panic!("missing reward label");
     };
