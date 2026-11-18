@@ -122,8 +122,6 @@ impl Layer {
             alpha: 1.0,
             scale: model.get_scale().x,
         };
-        // Keep the model's own materials. SceneryFade swaps the opaque shader only at
-        // the blend boundaries; intermediate samples use geometry transparency.
         let fade = SceneryFade::from_model(&model, false);
         Self {
             model,
@@ -138,7 +136,7 @@ impl Layer {
         if next.scale != self.pose.scale {
             self.model.set_scale(Vector3::ONE * next.scale);
         }
-        self.fade.set_opacity(next.alpha);
+        self.fade.set_crossfade_opacity(next.alpha);
         self.pose = next;
     }
 

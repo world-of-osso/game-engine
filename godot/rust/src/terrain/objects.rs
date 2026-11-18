@@ -515,10 +515,20 @@ impl CulledDoodad {
         if shown != (self.opacity > 0.0) {
             self.node.set_visible(shown);
         }
-        if shown {
-            self.fade.set_opacity(opacity * self.farm_opacity);
-        }
         self.opacity = opacity;
+        self.apply_opacity();
+    }
+
+    fn apply_opacity(&mut self) {
+        if self.opacity <= 0.0 {
+            return;
+        }
+        if self.farm_opacity < 1.0 {
+            self.fade
+                .set_crossfade_opacity(self.opacity * self.farm_opacity);
+        } else {
+            self.fade.set_opacity(self.opacity);
+        }
     }
 
     fn animate(
@@ -886,9 +896,7 @@ impl TerrainObjects {
         };
         let doodad = &mut self.doodads[index];
         doodad.farm_opacity = opacity;
-        if doodad.opacity > 0.0 {
-            doodad.fade.set_opacity(doodad.opacity * opacity);
-        }
+        doodad.apply_opacity();
     }
 
     /// Hide the ADT doodad `unique_id` and its collision whatever its distance (a felled

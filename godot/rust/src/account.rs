@@ -275,6 +275,7 @@ pub enum AccountEvent {
     SurvivalTrees(shared::protocol::SurvivalTrees),
     /// Crop field state and the MDDF doodads the client shows until the first harvest.
     SurvivalWorldFieldPlot(shared::protocol::SurvivalWorldFieldPlot),
+    /// A previously growing crop now needs the one-shot ripening cue.
     SurvivalCropRipened(u64),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
@@ -4197,7 +4198,7 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
 }
 
 impl Account {
-    /// A survival story/prestige message into `survival_story`; any other message comes back.
+    /// Record the replicated plot and signal a ripe edge for an already observed crop.
     fn receive_farm_plot(
         &mut self,
         plot: shared::protocol::SurvivalFarmPlot,
@@ -4217,6 +4218,7 @@ impl Account {
         self.survival_fields.receive_plot(plot);
     }
 
+    /// A survival story/prestige message into `survival_story`; any other message comes back.
     fn receive_survival_story(
         &mut self,
         message: ProtocolMessage,
