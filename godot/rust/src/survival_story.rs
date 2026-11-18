@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::survival_story::{
-    ContributionCardView, ContributionFrameView, LegacyChoiceView, ResetConfirmView,
-    StoryChapterToastView, SurvivalStoryView,
+    CHAPTER_END_SOUND, ContributionCardView, ContributionFrameView, LegacyChoiceView,
+    ResetConfirmView, StoryChapterToastView, SurvivalStoryView, chapter_toast,
 };
 use godot::prelude::*;
 use shared::protocol::SurvivalStoryChapterEnded;
@@ -43,6 +43,17 @@ impl SurvivalStoryHud {
 }
 
 impl GameClient {
+    pub(crate) fn survival_story_pois(&self) -> &[shared::protocol::SurvivalStoryPoi] {
+        let world = self
+            .account
+            .session
+            .game_modes
+            .session
+            .as_ref()
+            .map(|session| session.world_id);
+        self.account.survival_story.pois(world)
+    }
+
     fn story_viewport(&self) -> [f32; 2] {
         let size = self
             .base()
@@ -98,48 +109,20 @@ impl GameClient {
         if self.survival_story.toast.is_some() || self.survival_story.pending_toasts.is_empty() {
             return Ok(());
         }
-        let Some(catalog) = game_engine_ui_model::item_catalog::item_catalog() else {
-            return Ok(());
-        };
         let chapter = self
             .survival_story
             .pending_toasts
             .front()
-            .expect("nonempty toast queue");
-        let item = chapter
-            .items
-            .first()
-            .ok_or("chapter-end toast has no reward icon")?
-            .0;
-        let icon = catalog
-            .icon_fdid(item)
-            .ok_or_else(|| format!("chapter-end toast item {item} has no icon"))?;
-        let chapter = self.survival_story.pending_toasts.pop_front().unwrap();
-        let rewards = chapter
-            .items
-            .iter()
-            .map(|(item, count)| {
-                let name = catalog
-                    .get(*item)
-                    .ok_or_else(|| format!("story reward item {item} is not installed"))?
-                    .name
-                    .clone();
-                Ok(format!("{count} × {name}"))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
-        let reward_line = std::iter::once(format!("{} XP", chapter.experience))
-            .chain(rewards)
-            .collect::<Vec<_>>()
-            .join("  ");
-        self.survival_story.toast = Some(StoryChapterToastView {
-            story: chapter.story,
-            chapter: chapter.chapter,
-            place: chapter.place,
-            reward_line,
-            icon_file_data_id: icon,
-            alpha: 1.0,
-        });
+            .expect("nonempty queue");
+        let catalog = game_engine_ui_model::item_catalog::item_catalog();
+        let view = chapter_toast(chapter, catalog);
+        if matches!(view, Ok(None)) {
+            return Ok(());
+        }
+        self.survival_story.pending_toasts.pop_front();
+        self.survival_story.toast = view?;
         self.survival_story.toast_started = Some(Instant::now());
+        self.play_ui_sound_kit(CHAPTER_END_SOUND)?;
         Ok(())
     }
 

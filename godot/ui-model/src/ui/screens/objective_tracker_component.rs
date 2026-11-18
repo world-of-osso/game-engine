@@ -15,7 +15,7 @@ use crate::ui::screens::quest_art::{
     DynName, POI_NUMBER, POI_TURN_IN, POI_WORLD_QUEST, TRACKER_CHECK, TRACKER_COLLAPSE_ALL,
     TRACKER_EXPAND_ALL, TRACKER_PRIMARY_HEADER, TRACKER_SECONDARY_COLLAPSE,
     TRACKER_SECONDARY_EXPAND, TRACKER_SECONDARY_HEADER, atlas_texture, line_height,
-    wrapped_text_height,
+    wrapped_line_count, wrapped_text_height,
 };
 
 pub const TRACKER_FRAME: &str = "ObjectiveTrackerFrame";
@@ -456,6 +456,8 @@ fn world_quests_module(state: &ObjectiveTrackerState, height: &mut f32, scale: f
 
 const SUPPRESS_STAGE_TEXT: u32 = 0x2;
 const DUNGEON_DISPLAY: u32 = 3;
+/// Retail `ObjectiveTrackerBlockMixin:SetStringText` without `useFullHeight`.
+const SCENARIO_CRITERION_MAX_LINES: usize = 2;
 
 fn scenario_module(scenario: &ScenarioStage, height: &mut f32, scale: f32) -> Element {
     let top = TOP_MODULE_PADDING;
@@ -508,17 +510,25 @@ fn scenario_criteria(scenario: &ScenarioStage, height: &mut f32, scale: f32) -> 
             },
         };
         let name = format!("ScenarioCriteria{index}");
-        elements.extend(objective_line(&name, &line, y, scale, true));
-        if !criterion.completed {
-            elements.extend(atlas_texture(
-                format!("{name}Nub"),
-                &crate::quest_art::TRACKER_NUB,
-                scaled((BLOCK_OFFSET_X - 10.0, y - 2.0, 16.0, 16.0), scale),
-            ));
-        }
-        y += wrapped_text_height(&line.text, BLOCK_W - DASH_W, LINE_FONT) + LINE_SPACING;
+        elements.extend(scenario_objective_line(&name, &line, &mut y, scale));
     }
     *height = y;
+    elements
+}
+
+fn scenario_objective_line(name: &str, line: &ObjectiveLine, top: &mut f32, scale: f32) -> Element {
+    let lines = wrapped_line_count(&line.text, BLOCK_W - DASH_W, LINE_FONT)
+        .clamp(1, SCENARIO_CRITERION_MAX_LINES);
+    let text_height = lines as f32 * line_height(LINE_FONT);
+    let mut elements = objective_line(name, line, *top, scale, Some(text_height));
+    if line.style == ObjectiveLineStyle::InProgress {
+        elements.extend(atlas_texture(
+            format!("{name}Nub"),
+            &crate::quest_art::TRACKER_NUB,
+            scaled((BLOCK_OFFSET_X - 10.0, *top - 2.0, 16.0, 16.0), scale),
+        ));
+    }
+    *top += text_height + LINE_SPACING;
     elements
 }
 
@@ -596,16 +606,7 @@ fn dungeon_module(dungeon: &DungeonBlock, height: &mut f32, scale: f32) -> Eleme
     let mut y = top + MODULE_HEADER_HEIGHT + FROM_HEADER_OFFSET_Y;
     for (index, boss) in dungeon.bosses.iter().enumerate() {
         let name = format!("DungeonBoss{index}");
-        elements.extend(objective_line(&name, boss, y, scale, true));
-        if boss.style == ObjectiveLineStyle::InProgress {
-            // ScenarioObjectiveTracker.lua:404: nub, not a quest dash.
-            elements.extend(atlas_texture(
-                format!("{name}Nub"),
-                &crate::quest_art::TRACKER_NUB,
-                scaled((BLOCK_OFFSET_X - 10.0, y - 2.0, 16.0, 16.0), scale),
-            ));
-        }
-        y += wrapped_text_height(&boss.text, BLOCK_W - DASH_W, LINE_FONT) + LINE_SPACING;
+        elements.extend(scenario_objective_line(&name, boss, &mut y, scale));
     }
     *height = y;
     if dungeon.challenge {
@@ -669,7 +670,7 @@ fn achievements_module(
                 &line,
                 y,
                 scale,
-                false,
+                None,
             ));
             y += wrapped_text_height(&line.text, BLOCK_W - DASH_W, LINE_FONT);
         }
@@ -736,7 +737,7 @@ fn quest_block(quest: &TrackedQuest, number: Option<usize>, y: &mut f32, scale: 
             line,
             *y,
             scale,
-            false,
+            None,
         ));
         *y += wrapped_text_height(&line.text, BLOCK_W - DASH_W, LINE_FONT);
     }
@@ -836,8 +837,17 @@ fn objective_line(
     line: &ObjectiveLine,
     top: f32,
     scale: f32,
-    scenario: bool,
+    scenario_height: Option<f32>,
 ) -> Element {
+    let scenario = scenario_height.is_some();
+    let single_line_height = line_height(LINE_FONT);
+    let text_height = scenario_height.unwrap_or(single_line_height);
+    let max_lines = if scenario {
+        SCENARIO_CRITERION_MAX_LINES.to_string()
+    } else {
+        "none".into()
+    };
+    let justify_v = if scenario { "TOP" } else { "MIDDLE" };
     let (color, dash) = match line.style {
         ObjectiveLineStyle::InProgress => (NORMAL_COLOR, if scenario { "" } else { "- " }),
         ObjectiveLineStyle::Completed => (COMPLETE_COLOR, ""),
@@ -847,7 +857,7 @@ fn objective_line(
         fontstring {
             name: {DynName(format!("{name}Dash"))},
             width: {DASH_W * scale},
-            height: {line_height(LINE_FONT) * scale},
+            height: {single_line_height * scale},
             text: dash,
             font: GameFont::FrizQuadrata,
             font_size: {LINE_FONT * scale},
@@ -862,7 +872,10 @@ fn objective_line(
         fontstring {
             name: {DynName(format!("{name}Text"))},
             width: {(BLOCK_W - DASH_W) * scale},
-            height: {line_height(LINE_FONT) * scale},
+            height: {text_height * scale},
+            word_wrap: scenario,
+            max_lines,
+            justify_v,
             text: {line.text.as_str()},
             font: GameFont::FrizQuadrata,
             font_size: {LINE_FONT * scale},
