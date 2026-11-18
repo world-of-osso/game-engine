@@ -287,6 +287,8 @@ pub enum AccountEvent {
     RosterChanged,
     /// The server listed its game modes (`session.game_modes.modes`).
     GameModesChanged,
+    /// The entered survival world's display name for the ZoneText banner.
+    SurvivalSessionEntered(String),
     /// The survivor's skills snapshot changed (`session.game_modes.skills`).
     SurvivalSkillsChanged,
     /// The server's answer to a survivor ability, or the end of its cast.
@@ -3028,7 +3030,11 @@ impl Account {
             return Ok(());
         }
         if message.is::<SurvivalSession>() {
-            self.session.receive_survival_session(decode(message)?);
+            let session: SurvivalSession = decode(message)?;
+            output.push(AccountEvent::SurvivalSessionEntered(
+                session.world_name.clone(),
+            ));
+            self.session.receive_survival_session(session);
             return Ok(());
         }
         let result = self

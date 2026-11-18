@@ -113,6 +113,50 @@ fn plain_text_is_said_and_channel_commands_pick_their_channel() {
 }
 
 #[test]
+fn numbered_mode_channels_send_and_label_retail_chat_lines() {
+    use crate::chat_data::runtime_chat_channel;
+
+    for (input, channel, expected) in [
+        (
+            "/1 Rally in Goldshire",
+            ModeChatChannel::General,
+            "[1. General] [Aster]: Rally in Goldshire",
+        ),
+        (
+            "/2 Trading bandages",
+            ModeChatChannel::Trade,
+            "[2. Trade] [Aster]: Trading bandages",
+        ),
+        (
+            "/3 Walkers at the bridge",
+            ModeChatChannel::LocalDefense,
+            "[3. LocalDefense] [Aster]: Walkers at the bridge",
+        ),
+    ] {
+        let ChatCommand::Send {
+            channel: sent,
+            text,
+        } = parse_chat_input(input, None)
+        else {
+            panic!("{input} did not send a message");
+        };
+        assert_eq!(sent, ChatType::ModeChannel(channel));
+        let (channel_type, channel_name) = runtime_chat_channel(&sent, "Aster", Some("Aster"));
+        let message = ChatMessage {
+            channel_type,
+            channel_name,
+            sender: "Aster".into(),
+            text,
+            timestamp: 0.0,
+        };
+        assert_eq!(
+            chat_message_line(&message).plain_text(|_| unreachable!()),
+            expected
+        );
+    }
+}
+
+#[test]
 fn whisper_and_reply_target_the_named_player() {
     assert_eq!(
         parse_chat_input("/w Bob hi there", None),

@@ -274,6 +274,11 @@ pub fn runtime_chat_channel(
         ChatType::MonsterYell(_) => ChatChannelType::MonsterYell,
         ChatType::MonsterEmote(_) => ChatChannelType::MonsterEmote,
         ChatType::RaidBossEmote(_) => ChatChannelType::RaidBossEmote,
+        // Mainline ChatFrameUtil.lua:902 shortens the label to `[number. name]`.
+        ChatType::ModeChannel(channel) => {
+            let label = format!("{}. {}", channel.number(), channel.name());
+            return (ChatChannelType::Custom, label);
+        }
         ChatType::Whisper(target) => {
             let outgoing = local_name.is_some_and(|name| sender.eq_ignore_ascii_case(name));
             let partner = if outgoing {
