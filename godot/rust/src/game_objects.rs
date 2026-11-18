@@ -2003,7 +2003,7 @@ mod tests {
             (
                 SURVIVAL_STRUCTURE_ENTRY,
                 GAMEOBJECT_TYPE_GOOBER,
-                327,
+                0, // Survival door is drawn from replicated WMO parts.
                 "Door",
                 ActiveWowCursor::Interact,
             ),
@@ -2017,7 +2017,7 @@ mod tests {
             (
                 142075,
                 GAMEOBJECT_TYPE_MAILBOX,
-                2606,
+                1907,
                 "Mailbox",
                 ActiveWowCursor::Mail,
             ),

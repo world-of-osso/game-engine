@@ -1157,7 +1157,14 @@ pub fn reset_category_defaults(model: &mut OptionsModel) {
             model.draft_camera = camera_draft_from_file(&CameraOptionsFile::default())
         }
         OptionsCategory::Interface | OptionsCategory::Hud => {
-            model.draft_hud = hud_draft_from_file(&HudOptionsFile::default())
+            model.draft_hud = HudDraft {
+                interact_on_left_click: model.draft_hud.interact_on_left_click,
+                ..hud_draft_from_file(&HudOptionsFile::default())
+            }
+        }
+        OptionsCategory::Controls => {
+            model.draft_hud.interact_on_left_click =
+                HudOptionsFile::default().interact_on_left_click;
         }
         OptionsCategory::ActionBars => model.draft_hud.extra_action_bars = Default::default(),
         OptionsCategory::Nameplates => model.draft_hud.nameplate_style = NameplateStyle::default(),

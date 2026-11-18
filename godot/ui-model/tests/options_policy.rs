@@ -456,6 +456,13 @@ fn controls_checkbox_commits_interact_on_left_click() {
     let mut hud = HudOptionsFile::default();
     apply_hud_file_snapshot(&mut hud, &apply_snapshot(&mut state).hud);
     assert!(!hud.interact_on_left_click);
+
+    state.category = OptionsCategory::Hud;
+    reset_category_defaults(&mut state);
+    assert!(!build_view_model(&state).options.hud.interact_on_left_click);
+    state.category = OptionsCategory::Controls;
+    reset_category_defaults(&mut state);
+    assert!(build_view_model(&state).options.hud.interact_on_left_click);
 }
 
 #[test]
