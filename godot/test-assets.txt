@@ -5369,3 +5369,7 @@ models/6426483.wmo
 models/6430557.wmo
 models/6430558.wmo
 textures/5658169.blp
+models/6426462.wmo
+models/6429883.wmo
+models/6429884.wmo
+textures/7535057.blp

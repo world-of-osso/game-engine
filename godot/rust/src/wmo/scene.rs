@@ -1011,6 +1011,23 @@ mod tests {
         assert_batch_textures_decode(&batches, &resolver, &data_root);
     }
 
+    /// The Folk Tiny-room floor (12ph_square_room_tiny_floor_0_0_folk01.wmo) takes its
+    /// Folk Hardwood theme texture (7535057) in the same MapObjDFShader slot as the walls.
+    #[test]
+    fn housing_kit_floor_draws_its_folk_hardwood_theme_texture() {
+        let (mut asset, resolver, data_root) = read_asset(6_426_462);
+        asset.fill_theme_slot(7_535_057);
+        let batches = prepared(&asset);
+        assert!(
+            batches
+                .iter()
+                .all(|batch| batch.material.texture_fdid == 7_535_057),
+            "every drawn floor batch samples the theme texture"
+        );
+        assert!(!batches.is_empty());
+        assert_batch_textures_decode(&batches, &resolver, &data_root);
+    }
+
     #[test]
     fn retail_table_matches_web_wow_viewer_pairs_for_every_momt_shader() {
         let expected = [
