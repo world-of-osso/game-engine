@@ -274,6 +274,7 @@ pub struct HudDraft {
     pub show_health_bars: bool,
     pub show_target_marker: bool,
     pub auto_loot: bool,
+    pub interact_on_left_click: bool,
     pub personal_resource_display: bool,
     pub soft_target_interact: bool,
     pub soft_target: SoftTargetOptions,
@@ -401,6 +402,7 @@ pub fn hud_draft_from_file(hud: &HudOptionsFile) -> HudDraft {
         show_health_bars: hud.show_health_bars,
         show_target_marker: hud.show_target_marker,
         auto_loot: hud.auto_loot,
+        interact_on_left_click: hud.interact_on_left_click,
         personal_resource_display: hud.personal_resource_display,
         soft_target_interact: hud.soft_target_interact,
         soft_target: hud.soft_target,
@@ -467,6 +469,7 @@ fn hud_to_view(h: &HudDraft) -> HudOptionsView {
         show_health_bars: h.show_health_bars,
         show_target_marker: h.show_target_marker,
         auto_loot: h.auto_loot,
+        interact_on_left_click: h.interact_on_left_click,
         personal_resource_display: h.personal_resource_display,
         soft_target_interact: h.soft_target_interact,
         interact_key_icons: h.soft_target.interact_key_icons(),
@@ -1106,6 +1109,7 @@ fn apply_hud_toggle(
         "show_health_bars" => hud.show_health_bars = !hud.show_health_bars,
         "show_target_marker" => hud.show_target_marker = !hud.show_target_marker,
         "auto_loot" => hud.auto_loot = !hud.auto_loot,
+        "interact_on_left_click" => hud.interact_on_left_click = !hud.interact_on_left_click,
         "personal_resource_display" => {
             hud.personal_resource_display = !hud.personal_resource_display
         }
@@ -1242,6 +1246,7 @@ pub fn apply_hud_file_snapshot(h: &mut HudOptionsFile, d: &HudDraft) {
     h.show_health_bars = d.show_health_bars;
     h.show_target_marker = d.show_target_marker;
     h.auto_loot = d.auto_loot;
+    h.interact_on_left_click = d.interact_on_left_click;
     h.personal_resource_display = d.personal_resource_display;
     h.soft_target_interact = d.soft_target_interact;
     h.soft_target = d.soft_target;

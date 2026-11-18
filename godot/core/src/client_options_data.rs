@@ -370,6 +370,9 @@ pub struct HudOptionsFile {
     pub show_target_marker: bool,
     #[serde(default, rename = "autoLoot")]
     pub auto_loot: bool,
+    /// Retail Controls: Interact On Left Click, enabled by default.
+    #[serde(default = "default_enabled", rename = "interactOnLeftClick")]
+    pub interact_on_left_click: bool,
     /// Retail `nameplateShowSelf`: Combat "Personal Resource Display" (Combat.lua:14-17),
     /// off by default.
     #[serde(default, rename = "nameplateShowSelf")]
@@ -416,6 +419,7 @@ impl Default for HudOptionsFile {
             show_health_bars: true,
             show_target_marker: true,
             auto_loot: false,
+            interact_on_left_click: true,
             personal_resource_display: false,
             soft_target_interact: false,
             soft_target: SoftTargetOptions::default(),

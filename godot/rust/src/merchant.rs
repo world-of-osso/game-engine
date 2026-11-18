@@ -22,17 +22,20 @@ use godot::classes::{ImageTexture, Input};
 use godot::global::Key;
 use godot::prelude::*;
 use shared::components::{Health, Npc};
-use shared::protocol::{GameObjectInfo, InteractionKind, NpcFlags, NpcRole};
+use shared::protocol::{
+    GAMEOBJECT_TYPE_CHAIR, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_MAILBOX, GameObjectInfo,
+    GatherableResource, InteractionKind, NpcFlags, NpcRole,
+};
 use ui_toolkit::lifecycle::VisibilityEdge;
 
 use crate::GameClient;
 use crate::account::NpcMessage;
 use crate::faction_reaction::{Reaction, reaction};
 use crate::frame_error::{FrameError, SessionError, report_once};
-use crate::game_objects::game_object_info_cursor;
-use crate::replicated::UnitFields;
-use crate::targeting::pick_unit;
+use crate::game_objects::{game_object_info_cursor, game_object_use_request};
+use crate::replicated::{UnitFields, is_unit};
 use crate::ui::{MerchantStates, RegistryUi};
+use crate::unit_pick::WorldPointerHit;
 use crate::world_map::WindowDrag;
 
 /// Bevy `INTERACT_RANGE`: non-banker right-click interaction limit, in yards.
@@ -248,8 +251,7 @@ impl GameClient {
         Ok(())
     }
 
-    /// Per frame, after targeting and the shared window input poll (`update_bags`):
-    /// right-click interaction, the hover cursor, then the frame's presentation.
+    /// Per frame, after the shared window input poll (`update_bags`).
     pub(super) fn update_merchant(&mut self) -> Result<(), FrameError> {
         if self.account.session.screen != SessionScreen::InWorld {
             self.merchant.visibility.reset();
@@ -259,49 +261,50 @@ impl GameClient {
             self.set_world_cursor(None);
             return Ok(());
         }
-        let interactive =
-            self.game_menu_ui.is_none() && self.account.session.gameplay_input_allowed();
-        if interactive {
-            self.right_click_interact()?;
-        }
         let open = self.merchant_is_open();
         let kit = self.merchant.visibility.observe(open, &LIFECYCLE_SOUNDS);
         self.play_ui_lifecycle_sound(kit)?;
         Ok(self.sync_merchant_ui()?)
     }
 
-    /// Bevy `right_click_interact`: the unit under the pointer, else the current target.
-    fn right_click_interact(&mut self) -> Result<(), FrameError> {
-        if !self
+    /// Both buttons act on the same model hit that supplied the cursor. Only units
+    /// are selectable, even if a game object is usable.
+    pub(crate) fn apply_world_pointer_click(
+        &mut self,
+        cursor: Option<ActiveWowCursor>,
+    ) -> Result<(), FrameError> {
+        let input_allowed =
+            self.game_menu_ui.is_none() && self.account.session.gameplay_input_allowed();
+        if !input_allowed {
+            return Ok(());
+        }
+        let left = self
             .physical_input
-            .mouse_just_pressed(BindingMouseButton::Right)
-        {
+            .mouse_just_pressed(BindingMouseButton::Left);
+        let right = self
+            .physical_input
+            .mouse_just_pressed(BindingMouseButton::Right);
+        if !left && !right {
             return Ok(());
         }
-        let Some(viewport) = self.base().get_viewport() else {
+        let Some(hit) = self.world_hover_pick else {
             return Ok(());
         };
-        if viewport.gui_get_hovered_control().is_some() {
-            return Ok(());
+        let id = match hit {
+            WorldPointerHit::Model(id)
+            | WorldPointerHit::Nameplate(id)
+            | WorldPointerHit::HealerRing(id) => id,
+        };
+        if self.replica.unit(id).is_some_and(is_unit) {
+            self.set_target(Some(id));
         }
-        let clicked = viewport.get_camera_3d().and_then(|camera| {
-            pick_unit(&camera, Vector2::from_array(self.physical_input.pointer()))
-        });
-        let unit = match clicked {
-            Some(unit) => {
-                if self.use_game_object(unit)? {
-                    return Ok(());
-                }
-                // Right-click targets, as Retail does.
-                self.set_target(Some(unit));
-                unit
-            }
-            None => match self.targeting_target() {
-                Some(unit) => unit,
-                None => return Ok(()),
-            },
-        };
-        self.interact_unit(unit)
+        let left_interact = left
+            && self.client_options.hud.interact_on_left_click
+            && cursor.is_some_and(ActiveWowCursor::advertises_world_interaction);
+        if matches!(hit, WorldPointerHit::Model(_)) && (right || left_interact) {
+            self.interact_unit(id)?;
+        }
+        Ok(())
     }
 
     /// `InteractUnit`: use a game object, else loot, attack or talk to a unit.
@@ -333,28 +336,38 @@ impl GameClient {
     }
 
     fn use_game_object(&mut self, id: u64) -> Result<bool, FrameError> {
-        // A survival tree: fell it with the axe in hand, or search it for wood once felled.
-        let boat = self
-            .replica
-            .unit(id)
-            .and_then(|unit| unit.get::<shared::protocol::GameObjectInfo>())
-            .is_some_and(|info| info.entry == shared::protocol::SURVIVAL_BOAT_ENTRY);
-        if boat
-            || self.survival_wood.is_tree(id)
+        // Harvesting a tree uses the same request but has its own replicated data.
+        if self.survival_wood.is_tree(id)
             || self
                 .replica
                 .unit(id)
-                .is_some_and(|unit| unit.has::<shared::protocol::GatherableResource>())
+                .is_some_and(|unit| unit.has::<GatherableResource>())
         {
             self.account.send_use_game_object(id)?;
             return Ok(true);
         }
-        Ok(self.use_font_of_power(id)?
-            || self.use_survival_station(id)
-            || self.use_spell_or_quest_object(id)?
-            || self.use_guild_vault(id)?
-            || self.use_mailbox(id)?
-            || self.use_chair(id)?)
+        let Some(info) = self
+            .replica
+            .unit(id)
+            .and_then(|unit| unit.get::<GameObjectInfo>())
+        else {
+            return Ok(false);
+        };
+        let Some(request) =
+            game_object_use_request(id, info).filter(|_| self.game_objects.contains(id))
+        else {
+            return Ok(false);
+        };
+        match info.go_type {
+            GAMEOBJECT_TYPE_GUILD_BANK => self.use_guild_vault(id),
+            GAMEOBJECT_TYPE_MAILBOX => self.use_mailbox(id),
+            GAMEOBJECT_TYPE_CHAIR => self.use_chair(id),
+            _ if self.use_survival_station(id) => Ok(true),
+            _ => {
+                self.account.send_use_game_object(request.object)?;
+                Ok(true)
+            }
+        }
     }
 
     fn unit_interaction_has_priority(&mut self, id: u64) -> Result<bool, String> {
@@ -396,7 +409,7 @@ impl GameClient {
     }
 
     /// Update the cursor after world motion and culling, using the shared hover pick.
-    pub(crate) fn update_hover_cursor(&mut self) {
+    pub(crate) fn update_hover_cursor(&mut self) -> Option<ActiveWowCursor> {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
         let interactive =
             self.game_menu_ui.is_none() && self.account.session.gameplay_input_allowed();
@@ -410,9 +423,10 @@ impl GameClient {
             None
         };
         self.set_world_cursor(cursor);
+        cursor
     }
 
-    /// Bevy `pick_desired_cursor` for units: the cursor of the NPC under the pointer.
+    /// The cursor of the world model under the pointer, or the hovered merchant item.
     fn hover_cursor(&mut self) -> Option<ActiveWowCursor> {
         let viewport = self.base().get_viewport()?;
         if viewport.gui_get_hovered_control().is_some() {
@@ -422,7 +436,7 @@ impl GameClient {
             );
         }
         viewport.get_camera_3d()?;
-        let Some(id) = self.world_hover_pick else {
+        let Some(WorldPointerHit::Model(id)) = self.world_hover_pick else {
             return Some(ActiveWowCursor::Default);
         };
         if let Some(info) = self.replica.unit(id)?.get::<GameObjectInfo>() {
@@ -434,7 +448,7 @@ impl GameClient {
     /// The cursor a unit shows under the pointer; the pointer for one that is no NPC.
     pub(crate) fn unit_cursor(&mut self, id: u64) -> Option<ActiveWowCursor> {
         let unit = self.replica.unit(id)?;
-        if unit.has::<shared::protocol::GatherableResource>() {
+        if unit.has::<GatherableResource>() {
             return Some(ActiveWowCursor::Interact);
         }
         if !unit.has::<Npc>() {

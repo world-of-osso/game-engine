@@ -46,6 +46,15 @@ References:
   - Player immunity (`UNIT_FLAG_IMMUNE_TO_PC`, 0x100) prevents the attack path even for neutral quest givers/enders. NPC-only immunity does not prevent player attacks. Source: TrinityCore `WorldObject::IsValidAttackTarget`; concrete TDB Lord Autumnvale127080 flags320 regression in `auto_attack::tests`.
 - [ ] Enemy and friend soft targets (`softTargetIconEnemy` is saved but nothing reads it), `SoftTargetInteractRangeIsHard`, world text icon distance scaling, soft target tooltips.
 
+## Mouse interaction
+
+Retail `interactOnLeftClick` defaults to `1` (Retail CVar dump and wow-ui-sim `src/cvars.yaml`). `Blizzard_SettingsDefinitions_Frame/Controls.lua` registers **Interact On Left Click** under **Options → Controls**. Retail GlobalStrings 22472–22473 describe left or right click on objects and friendly NPCs.
+
+- [ ] The Controls checkbox is on by default, including for a saved file with no `hud.interactOnLeftClick`. An explicit off value survives reload.
+- [ ] With the option on, left-click on a world model with a use or service cursor (gear, mail, talk, vendor, loot, etc.) runs the same action as right-click: use the game object, talk to a non-hostile service NPC, or loot an eligible corpse. This includes Survival workbenches, stations, storage and doors, and normal-mode interactables such as chests, goober objects and mailboxes. Server reach, access and use rules still apply.
+- [ ] The cursor and click use the same topmost visible world hit. UI controls consume their own clicks; nameplates and healer ground rings remain unit-selection surfaces and do not click through to the model behind them.
+- [ ] Left-click targets units with the option on or off, including units with an Attack cursor without starting an attack from the click itself. Clicking a game object or empty ground keeps the existing unit target. With the option off, left-click does not use, talk or loot; right-click interaction is unchanged on world models.
+
 ## Quest objects
 
 - [x] Replicated Type 3 chests and Type 10 goobers render through build-pinned GameObjectDisplayInfo, show the Interact cursor on hover, and right-click sends `UseGameObject` with the object ID (not `InteractNpc`). The server owns model-box reach and objective/loot validation.

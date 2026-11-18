@@ -427,7 +427,7 @@ pub struct GameClient {
     server_hostname: String,
     startup_panel: Option<startup::StartupPanel>,
     targeting: targeting::Targeting,
-    world_hover_pick: Option<u64>,
+    world_hover_pick: Option<unit_pick::WorldPointerHit>,
     nameplates: nameplates::Nameplates,
     /// The local player's and the target's cast bars, on their own clocks: neither
     /// needs a nameplate.
@@ -3161,11 +3161,8 @@ impl GameClient {
             ("UI scale after updates", |c, _| {
                 Ok(c.sync_registry_ui_scale()?)
             }),
-            // Both consumers use the pick after camera, unit motion and culling.
-            ("World hover", |c, _| {
-                c.update_world_hover();
-                Ok(())
-            }),
+            // Cursor, click and tooltip share the post-camera, post-culling pick.
+            ("World hover", |c, _| c.update_world_hover()),
             // Tooltip ownership must use the final projected owner bounds.
             ("Tooltips", |c, _| c.update_tooltips()),
             ("Pet battle HUD isolation", |c, _| {

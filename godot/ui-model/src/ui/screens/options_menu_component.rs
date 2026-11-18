@@ -195,6 +195,7 @@ pub struct HudOptionsView {
     pub show_health_bars: bool,
     pub show_target_marker: bool,
     pub auto_loot: bool,
+    pub interact_on_left_click: bool,
     pub personal_resource_display: bool,
     pub soft_target_interact: bool,
     pub interact_key_icons: crate::soft_target_data::InteractKeyIcons,
@@ -674,7 +675,7 @@ fn category_body(
             options_menu_active_sections::action_bars_body(&model.hud, model.layout.skin)
         }
         OptionsCategory::Nameplates => options_menu_active_sections::nameplates_body(&model.hud),
-        OptionsCategory::Controls => options_menu_sections::controls_body(),
+        OptionsCategory::Controls => options_menu_sections::controls_body(&model.hud),
         OptionsCategory::Accessibility => {
             options_menu_active_sections::accessibility_body(&model.graphics, &model.hud, open)
         }

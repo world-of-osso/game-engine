@@ -42,6 +42,7 @@ use shared::protocol::{
     GAMEOBJECT_TYPE_MEETINGSTONE, GAMEOBJECT_TYPE_RITUAL, GAMEOBJECT_TYPE_SPELL_FOCUS,
     GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectModelPart,
     GameObjectModels, GameObjectVisible, SURVIVAL_FARM_PLOT_ENTRY, SURVIVAL_FIRE_ENTRY,
+    UseGameObject,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
@@ -280,13 +281,8 @@ pub(crate) const GAMEOBJECT_TYPE_SPELLCASTER: u8 = 22;
 /// The model's yaw inside its object node.
 const MODEL_YAW: f32 = -std::f32::consts::FRAC_PI_2;
 
-/// The cursor a shown game object takes under the pointer and as its soft target icon.
-/// Retail sends the template's `IconName` (TrinityCore `GameObjectTemplate::IconName`,
-/// GameObjectData.h:67); world.db leaves it empty for the Goldshire Mailbox 142075 and
-/// its Wooden Chairs, so the client's type default applies: `interface/cursor/mail.blp`
-/// over a mailbox and the gears of `interface/cursor/interact.blp` over any other usable
-/// object, as the Bevy client maps them (`cursor_for_interaction`, wow_cursor.rs:141-178).
-pub(crate) fn is_seaforium_bomb(info: &GameObjectInfo) -> bool {
+/// Only the two authored scripted bombs admit manual trap interaction.
+fn is_seaforium_bomb(info: &GameObjectInfo) -> bool {
     info.go_type == 6 && matches!(info.entry, 195235 | 195331)
 }
 
@@ -307,7 +303,8 @@ pub(crate) fn is_survival_station(info: &GameObjectInfo) -> bool {
         )
 }
 
-/// Only the two authored scripted bombs admit manual trap interaction.
+/// The shown object's pointer cursor and soft-target icon. Retail templates can send
+/// `IconName`; by default mailboxes use Mail and other usable objects use the gear.
 pub(crate) fn game_object_info_cursor(info: &GameObjectInfo) -> Option<ActiveWowCursor> {
     if info.entry == shared::protocol::SURVIVAL_BOAT_ENTRY
         || is_seaforium_bomb(info)
@@ -317,6 +314,12 @@ pub(crate) fn game_object_info_cursor(info: &GameObjectInfo) -> Option<ActiveWow
     } else {
         game_object_cursor(info.go_type)
     }
+}
+
+/// Use exactly the game objects that advertise interaction. The server validates
+/// reach, locks and whether the object has an implemented action.
+pub(crate) fn game_object_use_request(id: u64, info: &GameObjectInfo) -> Option<UseGameObject> {
+    game_object_info_cursor(info).map(|_| UseGameObject { object: id })
 }
 
 pub(crate) fn game_object_cursor(go_type: u8) -> Option<ActiveWowCursor> {
@@ -1958,7 +1961,7 @@ mod tests {
                 scale: 1.0,
             };
             assert_eq!(
-                crate::meeting_stones::spell_or_quest_object_request(77, &bomb),
+                game_object_use_request(77, &bomb),
                 Some(shared::protocol::UseGameObject { object: 77 }),
                 "normal source bomb interaction must reach the disarm request"
             );
@@ -1974,7 +1977,7 @@ mod tests {
             name: "Shadow Sight".into(),
             scale: 1.0,
         };
-        assert!(crate::meeting_stones::spell_or_quest_object_request(77, &shadow_sight).is_none());
+        assert!(game_object_use_request(77, &shadow_sight).is_none());
         assert!(game_object_info_cursor(&shadow_sight).is_none());
     }
 
@@ -1983,6 +1986,55 @@ mod tests {
         for kind in [0, 6, shared::protocol::GAMEOBJECT_TYPE_TRAPDOOR] {
             assert!(game_object_is_renderable(kind));
             assert!(game_object_cursor(kind).is_none());
+        }
+    }
+
+    #[test]
+    fn world_use_targets_the_objects_that_advertise_use() {
+        use shared::protocol::{SURVIVAL_STRUCTURE_ENTRY, SURVIVAL_WORKBENCH_ENTRY};
+        for (entry, go_type, display_id, name, cursor) in [
+            (
+                SURVIVAL_WORKBENCH_ENTRY,
+                GAMEOBJECT_TYPE_SPELL_FOCUS,
+                15597,
+                "Workbench",
+                ActiveWowCursor::Interact,
+            ),
+            (
+                SURVIVAL_STRUCTURE_ENTRY,
+                GAMEOBJECT_TYPE_GOOBER,
+                327,
+                "Door",
+                ActiveWowCursor::Interact,
+            ),
+            (
+                2843,
+                GAMEOBJECT_TYPE_CHEST,
+                259,
+                "Battered Chest",
+                ActiveWowCursor::Interact,
+            ),
+            (
+                142075,
+                GAMEOBJECT_TYPE_MAILBOX,
+                2606,
+                "Mailbox",
+                ActiveWowCursor::Mail,
+            ),
+        ] {
+            let info = GameObjectInfo {
+                entry,
+                go_type,
+                display_id,
+                name: name.into(),
+                scale: 1.0,
+            };
+            assert_eq!(game_object_info_cursor(&info), Some(cursor), "{name}");
+            assert_eq!(
+                game_object_use_request(77, &info),
+                Some(UseGameObject { object: 77 }),
+                "{name}"
+            );
         }
     }
 
@@ -2099,7 +2151,7 @@ mod tests {
             game_object_cursor(rack.go_type),
             Some(ActiveWowCursor::Interact)
         );
-        let request = crate::meeting_stones::spell_or_quest_object_request(7, &rack);
+        let request = game_object_use_request(7, &rack);
         assert_eq!(request.map(|use_object| use_object.object), Some(7));
     }
 

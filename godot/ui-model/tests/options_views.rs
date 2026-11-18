@@ -75,6 +75,7 @@ fn model() -> GameMenuViewModel {
                 show_health_bars: true,
                 show_target_marker: true,
                 auto_loot: false,
+                interact_on_left_click: true,
                 personal_resource_display: false,
                 soft_target_interact: false,
                 interact_key_icons:

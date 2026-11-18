@@ -710,7 +710,7 @@ fn camera_distance_sliders(camera: &CameraOptionsView) -> Element {
     .collect()
 }
 
-fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
+pub(super) fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
     rsx! {
         r#frame {
             name: {DynName(format!("ToggleRow{key}"))},

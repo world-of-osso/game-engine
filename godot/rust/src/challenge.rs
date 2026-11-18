@@ -30,21 +30,6 @@ impl ChallengeUi {
     }
 }
 impl GameClient {
-    pub(crate) fn use_font_of_power(&mut self, id: u64) -> Result<bool, FrameError> {
-        let font = self
-            .replica
-            .unit(id)
-            .and_then(|unit| unit.get::<shared::protocol::GameObjectInfo>())
-            .is_some_and(|info| {
-                info.go_type == shared::protocol::GAMEOBJECT_TYPE_KEYSTONE_RECEPTACLE
-            });
-        if !font || !self.game_objects.contains(id) {
-            return Ok(false);
-        }
-        self.account.send_use_game_object(id)?;
-        Ok(true)
-    }
-
     pub(super) fn update_challenge(&mut self) -> Result<(), FrameError> {
         if self.account.session.screen != SessionScreen::InWorld {
             self.challenge_ui.free();

@@ -3,6 +3,19 @@ use crate::input_bindings_data::{BindingKey, InputAction, InputBinding};
 use crate::realm_preset_data::RealmPreset;
 
 #[test]
+fn interact_on_left_click_defaults_on_and_an_explicit_off_survives_reload() {
+    assert!(ClientOptionsFile::default().hud.interact_on_left_click);
+    let legacy = "(hud:(show_minimap:true,show_action_bars:true,show_nameplates:true,show_health_bars:true,show_target_marker:true,show_fps_overlay:false))";
+    let mut options: ClientOptionsFile = ron::de::from_str(legacy).unwrap();
+    assert!(options.hud.interact_on_left_click);
+    options.hud.interact_on_left_click = false;
+    let saved = ron::ser::to_string(&options).unwrap();
+    assert!(saved.contains("interactOnLeftClick:false"));
+    let reloaded: ClientOptionsFile = ron::de::from_str(&saved).unwrap();
+    assert!(!reloaded.hud.interact_on_left_click);
+}
+
+#[test]
 fn full_options_round_trip_keeps_custom_values() {
     let mut file = ClientOptionsFile::default();
     file.accepted_eula = true;
