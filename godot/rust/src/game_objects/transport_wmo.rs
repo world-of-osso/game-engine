@@ -7,6 +7,7 @@ use std::{path::Path, sync::Arc};
 use glam::Vec3;
 use godot::{classes::ConcavePolygonShape3D, prelude::*};
 use osso_asset_resolver::CascListfileResolver;
+use shared::protocol::{GameObjectModelPart, WmoPartFit};
 
 use crate::{
     lighting::TerrainLight,
@@ -67,30 +68,18 @@ pub(super) struct ObjectWmo {
     pub bounds: Aabb,
 }
 
-impl ObjectWmo {
-    /// Scale native WMO Y (Godot −Z) before the whole object's rotation.
-    pub(super) fn scale_depth(&mut self, depth: f32) {
-        let scale = Vector3::new(1.0, 1.0, depth);
-        self.node.set_scale(scale);
-        for point in &mut self.faces {
-            point.z *= depth;
-        }
-        self.bounds = Aabb::new(self.bounds.position * scale, self.bounds.size * scale);
-    }
-}
-
-/// WMO root `fdid` drawn as a game object's model; `theme_texture` (0 for none) fills
-/// its housing theme slot.
+/// Draw the model part with its housing theme and any pre-placement fit.
 pub(super) fn load_object_wmo(
     data_root: &Path,
-    fdid: u32,
-    theme_texture: u32,
+    part: GameObjectModelPart,
     light: Option<&TerrainLight>,
 ) -> Result<ObjectWmo, String> {
+    let fdid = part.file_data_id;
     let (mut asset, resolver) = read_transport_wmo(data_root, fdid)?;
-    if theme_texture != 0 {
-        asset.fill_theme_slot(theme_texture);
+    if part.theme_texture != 0 {
+        asset.fill_theme_slot(part.theme_texture);
     }
+    asset.fit_drawn_batches(part.fit);
     let built = build_wmo_node(
         &asset,
         &resolver,
@@ -103,10 +92,17 @@ pub(super) fn load_object_wmo(
         built.node.free();
         return Err(format!("WMO {fdid}: {}", built.batch_errors.join("; ")));
     }
+    let faces = collision_faces(&asset)
+        .into_iter()
+        .map(|point| Vec3::from_array(part.fit.point(point.to_array())))
+        .collect();
+    let bounds = crate::assets::wow_aabb(asset.root.bbox_min, asset.root.bbox_max);
+    let min = Vector3::from_array(part.fit.point(bounds.position.to_array()));
+    let max = Vector3::from_array(part.fit.point((bounds.position + bounds.size).to_array()));
     Ok(ObjectWmo {
         node: built.node,
-        faces: collision_faces(&asset),
-        bounds: crate::assets::wow_aabb(asset.root.bbox_min, asset.root.bbox_max),
+        faces,
+        bounds: Aabb::new(min, max - min),
     })
 }
 
@@ -132,7 +128,16 @@ pub(super) fn load_transport_wmo(
         node: mut model,
         faces,
         ..
-    } = load_object_wmo(data_root, fdid, 0, light)?;
+    } = load_object_wmo(
+        data_root,
+        GameObjectModelPart {
+            file_data_id: fdid,
+            theme_texture: 0,
+            drop_cm: 0,
+            fit: WmoPartFit::Native,
+        },
+        light,
+    )?;
     if faces.is_empty() {
         model.free();
         return Err(format!("Transport WMO {fdid} has no collidable faces"));

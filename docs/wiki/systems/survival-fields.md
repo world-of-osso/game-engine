@@ -14,6 +14,10 @@ How the client shows a survivor's farm plots, field work and fishing (spec: [sur
 
 Plots, crops, bobbers, nets, ice holes and racks are server mode objects with ordinary `GameObjectInfo`; `game_objects.rs` renders them by display ID. GOOBER and FISHINGNODE objects take the interact cursor and a right-click sends `UseGameObject` (`meeting_stones.rs` for the bobber). A plot's name and soil model change with its stage; a changed display rebuilds the node, a changed name reaches the replica (and the tooltip) — the server must mark the object in `ReplicationDirtyQueue` for either to arrive.
 
+## Existing world crops
+
+The server's `SurvivalWorldFieldPlot` carries the normal plot state, each covered ADT MDDF unique ID and a hide flag. `account.rs` stores the nested plot in `SurvivalFieldsState` and forwards the message to `SurvivalWorldFields`. Before the first harvest, the client attaches a pick area from each crop doodad to the farm-anchor server ID; the anchor's `GameObjectInfo` has display ID 0, so it does not load a second crop model. After harvest, the client removes those pick areas and calls `TerrainObjects::set_doodad_suppressed`; the normal farm-object pipeline then shows the tilled-soil model. World reset removes the old bindings and restores suppressed doodads. The server names the anchor `Ripe <crop>`, and the existing plot tooltip adds “Ready to harvest.”
+
 ## Tension bar
 
 Retail `TugOfWar` laid out as `UIWidgetTemplateTugOfWarMixin:Setup` with the `genericwidgetbar`/`plain` kits (`fishing_tension_component.rs`). It docks like the talking head: `dock_above(bars_top + BOTTOM_FRAME_CONTAINER_MARGIN, size, survival_needs_dock())`, so it sits over the survival needs HUD rather than on the second action bar row.
@@ -21,3 +25,16 @@ Retail `TugOfWar` laid out as `UIWidgetTemplateTugOfWarMixin:Setup` with the `ge
 ## Live proof harness
 
 `/home/osso/.worktrees/logs/survival-wp11/live/` (`stage-server.sh`, `start-server.sh`, `drive-final.sh`, `wpeleven.js`): a private server on UDP 5854 with `GAME_SERVER_SURVIVAL_FARM_SPEED=120`, a Farmer survivor created by the JS script, tackle granted at character select, the plot worked through `quest interact --gameobject`, hovered with `hover --gameobject`, the rod used with `inventory use`, the bite read from `dump-scene` (bobber `animation=Some(153)`), and the reel held by the script's `ui.mouseDown("right")` rhythm (held 0.36 s of every 0.6 s, open loop: it lands some fish and loses others).
+
+## Sources
+
+- [client farming spec](../../specs/survival-fields-client.md) — visible farming and fishing behavior.
+- [world-field message routing](../../../godot/rust/src/account.rs) — state update and host event.
+- [world-field doodad binding](../../../godot/rust/src/survival_world_fields.rs) — pick areas, suppression and reset.
+- [game-object rendering](../../../godot/rust/src/game_objects.rs) — the invisible ripe anchor and normal post-harvest model.
+- [terrain doodad suppression](../../../godot/rust/src/terrain/objects.rs) — visibility and collision state.
+- [network receive configuration](../../../godot/network/src/lib.rs) — registered client message.
+
+## See Also
+
+- [[terrain]] — streamed ADT doodads and their scene lifecycle.

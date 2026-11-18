@@ -41,7 +41,7 @@ use shared::protocol::{
     GAMEOBJECT_TYPE_GENERIC, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_MAILBOX,
     GAMEOBJECT_TYPE_MEETINGSTONE, GAMEOBJECT_TYPE_RITUAL, GAMEOBJECT_TYPE_SPELL_FOCUS,
     GameObjectAnimation, GameObjectCollision, GameObjectInfo, GameObjectModelPart,
-    GameObjectModels, GameObjectVisible, SURVIVAL_FIRE_ENTRY,
+    GameObjectModels, GameObjectVisible, SURVIVAL_FARM_PLOT_ENTRY, SURVIVAL_FIRE_ENTRY,
 };
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
@@ -259,6 +259,11 @@ const MODEL_YAW: f32 = -std::f32::consts::FRAC_PI_2;
 /// object, as the Bevy client maps them (`cursor_for_interaction`, wow_cursor.rs:141-178).
 pub(crate) fn is_seaforium_bomb(info: &GameObjectInfo) -> bool {
     info.go_type == 6 && matches!(info.entry, 195235 | 195331)
+}
+
+/// A ripe world-field anchor has no model of its own; its MDDF doodad is its visual.
+fn is_invisible_world_field_anchor(info: &GameObjectInfo) -> bool {
+    info.entry == SURVIVAL_FARM_PLOT_ENTRY && info.display_id == 0
 }
 
 /// A survival crafting station (workbench, campfire, forge, anvil, stove, tanning rack,
@@ -622,17 +627,8 @@ impl GameObjects {
                     .load_model_parts(parts, true)
                     .map_err(|error| format!("Game object entry {} models: {error}", info.entry))?;
                 self.attach_visual(parent, id, visual, None, None)?;
-            } else if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
-                let fdid = self.display_fdid(info)?;
-                // Transports drive floors their riders stand on: built at once.
-                let visual = self.load_transport(info, fdid)?;
-                self.attach_visual(parent, id, visual, None, None)?;
-            } else {
-                let fdid = self.display_fdid(info)?;
-                self.waiting.push_back((id, fdid));
-                if !self.models.contains_key(&fdid) {
-                    self.loader.request(fdid, Priority::Now);
-                }
+            } else if !is_invisible_world_field_anchor(info) {
+                self.load_display_visual(parent, id, info)?;
             }
         }
         let object = self.objects.get_mut(&id).expect("object node placed above");
@@ -918,6 +914,25 @@ impl GameObjects {
         self.waiting.len()
     }
 
+    fn load_display_visual(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        id: u64,
+        info: &GameObjectInfo,
+    ) -> Result<(), String> {
+        let fdid = self.display_fdid(info)?;
+        if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
+            // Riders stand on the transport's floor, so build it now.
+            let visual = self.load_transport(info, fdid)?;
+            return self.attach_visual(parent, id, visual, None, None);
+        }
+        self.waiting.push_back((id, fdid));
+        if !self.models.contains_key(&fdid) {
+            self.loader.request(fdid, Priority::Now);
+        }
+        Ok(())
+    }
+
     /// The housing room-kit model parts of an object without a display: WMO roots drawn
     /// under one model node, their authored collision one body when `collision` asks.
     fn load_model_parts(
@@ -930,19 +945,14 @@ impl GameObjects {
         let mut faces = Vec::new();
         let mut bounds: Option<Aabb> = None;
         for part in parts {
-            let mut object = match transport_wmo::load_object_wmo(
-                &self.data_root,
-                part.file_data_id,
-                part.theme_texture,
-                self.light.as_ref(),
-            ) {
-                Ok(object) => object,
-                Err(error) => {
-                    model.free();
-                    return Err(error);
-                }
-            };
-            object.scale_depth(part.depth_factor());
+            let object =
+                match transport_wmo::load_object_wmo(&self.data_root, *part, self.light.as_ref()) {
+                    Ok(object) => object,
+                    Err(error) => {
+                        model.free();
+                        return Err(error);
+                    }
+                };
             let mut node = object.node;
             model.add_child(&node);
             if part.drop_cm > 0 {

@@ -1050,8 +1050,8 @@ mod tests {
     #[test]
     fn folk_doorway_posts_meet_the_drawn_wall_on_both_sides_of_a_divider() {
         use shared::protocol::{
-            SurvivalPose, SurvivalStructureKind as Kind, SurvivalStructureShape,
-            survival_fence_snap,
+            SurvivalFenceSegment, SurvivalPose, SurvivalStructureKind as Kind,
+            SurvivalStructureShape, survival_fence_snap,
         };
         use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -1075,7 +1075,11 @@ mod tests {
             z: 0.0,
             facing: PI,
         };
-        let existing = [(Kind::WoodWall, wall)];
+        let existing = [SurvivalFenceSegment {
+            kind: Kind::WoodWall,
+            pose: wall,
+            scale_factor: 1.0,
+        }];
         for x in [5.7, 16.3] {
             let request = SurvivalPose {
                 x,
@@ -1139,6 +1143,99 @@ mod tests {
         let first_t = delta.perp_dot(second) / det;
         let second_t = delta.perp_dot(first) / det;
         (0.0..=1.0).contains(&first_t) && (0.0..=1.0).contains(&second_t)
+    }
+
+    #[test]
+    fn folk_gable_overhangs_the_wall_tops_without_a_setback_at_either_end() {
+        use glam::{Vec2, Vec3};
+        use shared::protocol::{ROOF_CAP_RISE, WmoPartFit};
+        let (mut roof, _, _) = read_asset(7_420_602);
+        roof.fit_drawn_batches(WmoPartFit::FolkGable);
+        let triangles: Vec<_> = prepared(&roof)
+            .iter()
+            .flat_map(|batch| {
+                batch.mesh.indices.chunks_exact(3).map(|indices| {
+                    std::array::from_fn::<_, 3, _>(|i| {
+                        let native = Vec3::from_array(batch.mesh.positions[indices[i] as usize]);
+                        native * 0.72 + Vec3::Y * ROOF_CAP_RISE
+                    })
+                })
+            })
+            .collect();
+        let mut min = Vec3::splat(f32::INFINITY);
+        let mut max = Vec3::splat(f32::NEG_INFINITY);
+        for &point in triangles.iter().flatten() {
+            min = min.min(point);
+            max = max.max(point);
+        }
+        assert!((min.x + max.x).abs() < 0.002 && (min.z + max.z).abs() < 0.002);
+        assert!(((max.x - min.x) - (max.z - min.z)).abs() < 0.002);
+        assert!(min.x < -6.18 && max.x > 6.18 && min.z < -6.18 && max.z > 6.18);
+        // Sample the outer wall posts, not just the ±5.5 yd centreline.
+        for x in -28..=28 {
+            for z in -28..=28 {
+                let point = Vec2::new(x as f32, z as f32) * (5.66 / 28.0);
+                assert!(
+                    triangles
+                        .iter()
+                        .any(|&face| height_in_triangle(point, face).is_some()),
+                    "sky visible above wall footprint at {point}"
+                );
+            }
+        }
+        for x in [-5.63, 5.63] {
+            let point = Vec2::new(x, 0.0);
+            assert!(
+                triangles
+                    .iter()
+                    .filter_map(|&face| height_in_triangle(point, face))
+                    .any(|height| (6.94..=7.10).contains(&height)),
+                "eave floats above wall at {point}"
+            );
+        }
+        assert_gable_faces_reach_both_outer_walls(&roof);
+    }
+
+    fn height_in_triangle(point: glam::Vec2, [a, b, c]: [glam::Vec3; 3]) -> Option<f32> {
+        use glam::Vec3Swizzles;
+        let ab = (b - a).xz();
+        let ac = (c - a).xz();
+        let det = ab.perp_dot(ac);
+        if det.abs() <= 1e-7 {
+            return None;
+        }
+        let delta = point - a.xz();
+        let u = delta.perp_dot(ac) / det;
+        let v = ab.perp_dot(delta) / det;
+        (u >= -1e-5 && v >= -1e-5 && u + v <= 1.00001)
+            .then_some(a.y + (b.y - a.y) * u + (c.y - a.y) * v)
+    }
+
+    fn assert_gable_faces_reach_both_outer_walls(roof: &NativeWmoAsset) {
+        use shared::protocol::ROOF_CAP_RISE;
+        let mut ends = [false; 2];
+        for batch in prepared(roof)
+            .into_iter()
+            .filter(|batch| batch.mesh.material_index == 0)
+        {
+            for face in batch.mesh.indices.chunks_exact(3) {
+                let [a, b, c] = std::array::from_fn(|i| batch.mesh.positions[face[i] as usize]);
+                for (a, b) in [(a, b), (b, c), (c, a)] {
+                    let at = (7.194_442 - ROOF_CAP_RISE) / 0.72;
+                    if (a[1] < at) == (b[1] < at) {
+                        continue;
+                    }
+                    let t = (at - a[1]) / (b[1] - a[1]);
+                    let x = 0.72 * (a[0] + t * (b[0] - a[0]));
+                    let z = 0.72 * (a[2] + t * (b[2] - a[2]));
+                    if x.abs() < 2.0 && z.abs() > 4.0 {
+                        assert!((5.75..6.0).contains(&z.abs()), "gable face at {z} yd");
+                        ends[usize::from(z > 0.0)] = true;
+                    }
+                }
+            }
+        }
+        assert_eq!(ends, [true, true]);
     }
 
     /// The Folk Tiny-room floor (12ph_square_room_tiny_floor_0_0_folk01.wmo) takes its

@@ -97,6 +97,7 @@ fn structure(object: u64, kind: SurvivalStructureKind, x: f32, y: f32) -> Surviv
         y,
         z: 40.0,
         facing: 0.0,
+        scale_factor: 1.0,
         footprint: 1.5,
         health: 250,
         max_health: 300,
@@ -891,11 +892,8 @@ fn shapes() -> SurvivalStructureShapes {
     }
 }
 
-#[test]
-fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
+fn folk_room_shapes() -> SurvivalStructureShapes {
     use SurvivalStructureKind as K;
-    use std::f32::consts::{FRAC_PI_2, PI};
-    let mut state = state();
     let mut sizes = shapes();
     for kind in [K::WoodWall, K::Door] {
         let wall = sizes
@@ -905,8 +903,17 @@ fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
             .unwrap();
         wall.min = [-0.133, -5.618, 0.0];
         wall.max = [0.953, 5.618, 7.103];
+        wall.scale = 1.0;
     }
-    state.receive_shapes(sizes);
+    sizes
+}
+
+#[test]
+fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
+    use SurvivalStructureKind as K;
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let mut state = state();
+    state.receive_shapes(folk_room_shapes());
     let placed = |id, kind, [x, y, z]: [f32; 3], facing| SurvivalStructureInfo {
         z,
         facing,
@@ -971,7 +978,7 @@ fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
 #[test]
 fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
     let mut list = build_list();
-    let shape_message = shapes();
+    let shape_message = folk_room_shapes();
     for (kind, display_id) in [
         (SurvivalStructureKind::LowFence, 93846),
         (SurvivalStructureKind::Palisade, 40499),
@@ -1027,19 +1034,16 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         assert_eq!(preview.facing, 0.0);
         assert_eq!(preview.error, None);
         let placed = state.place().unwrap();
-        assert_eq!(
-            (placed.x, placed.y, placed.facing),
-            (preview.x, preview.y, preview.facing)
-        );
+        assert_eq!((placed.x, placed.y, placed.z), requested);
+        assert_eq!(placed.facing, 0.0);
         assert_eq!(placed.kind, kind);
-        assert_eq!(placed.z, 40.0);
     }
 }
 
 #[test]
 fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
     let mut list = build_list();
-    let shape_message = shapes();
+    let shape_message = folk_room_shapes();
     let option = |kind, footprint| SurvivalBuildOption {
         kind,
         display_id: 40499,
@@ -1087,11 +1091,12 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         Err(SurvivalBuildError::Overlap),
         "the broad collision circles overlap before endpoint snapping"
     );
-    state.set_preview(Some(requested), SITE, flat);
+    let builder = (SITE.0, SITE.1 + 5.5);
+    state.set_preview(Some(requested), builder, flat);
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
     let gate = state.place().unwrap();
-    assert_eq!((gate.x, gate.y), (preview.x, preview.y));
+    assert_eq!((gate.x, gate.y, gate.z), requested);
 
     let obstruction = structure(51, SurvivalStructureKind::Barricade, preview.x, preview.y);
     state.receive_structures(SurvivalStructures {
@@ -1099,12 +1104,92 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         removed: Vec::new(),
     });
     assert!(state.pick(SurvivalStructureKind::Door));
-    state.set_preview(Some(requested), SITE, flat);
+    state.set_preview(Some(requested), builder, flat);
     assert_eq!(
         state.mode.preview.unwrap().error,
         Some(SurvivalBuildError::Overlap),
         "the endpoint exemption does not hide another structure"
     );
+}
+
+#[test]
+fn a_door_preview_fits_both_palisades_but_sends_the_cursor_request() {
+    use SurvivalStructureKind as K;
+    let mut state = state();
+    let mut list = build_list();
+    list.options.push(SurvivalBuildOption {
+        kind: K::Door,
+        display_id: 10215,
+        icon_file_data_id: 7423204,
+        materials: Vec::new(),
+        tools: Vec::new(),
+        build_ms: 10_000,
+        max_health: 400,
+        carpentry: 0,
+        mechanics: 0,
+        footprint: 3.4,
+        learned: true,
+    });
+    state.receive_build_list(list);
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(true)],
+    });
+    let authored = shapes();
+    let wall = authored.get(K::Palisade).unwrap();
+    let door = authored.get(K::Door).unwrap();
+    let door_min_y = door.min[1];
+    let door_max_y = door.max[1];
+    let door_mid_x = (door.min[0] + door.max[0]) / 2.0;
+    let expected_scale = 1.02;
+    let half_opening = (door_max_y - door_min_y) * expected_scale / 2.0;
+    let south = SITE.1 - half_opening;
+    let north = SITE.1 + half_opening;
+    let opening_x = SITE.0 + (wall.min[0] + wall.max[0]) / 2.0;
+    let palisade = |object, y| SurvivalStructureInfo {
+        footprint: 4.0,
+        ..structure(object, K::Palisade, SITE.0, y)
+    };
+    state.receive_structures(SurvivalStructures {
+        structures: vec![
+            palisade(50, south - wall.max[1]),
+            palisade(51, north - wall.min[1]),
+        ],
+        removed: Vec::new(),
+    });
+    state.receive_shapes(authored);
+    assert!(state.pick(K::Door));
+
+    let (x, y) = (SITE.0 + 0.5, SITE.1 + 0.01);
+    state.set_preview(Some((x, y, 40.0)), SITE, flat);
+    let preview = state.mode.preview.unwrap();
+    assert_eq!(preview.error, None);
+    assert!((preview.scale_factor - expected_scale).abs() < 0.001);
+    let pose = SurvivalPose {
+        x: preview.x,
+        y: preview.y,
+        z: preview.z,
+        facing: preview.facing,
+    };
+    for (local_y, end_y) in [(door_min_y, south), (door_max_y, north)] {
+        let local = [
+            door_mid_x * preview.scale_factor,
+            local_y * preview.scale_factor,
+        ];
+        let (end_x, preview_y) = pose.to_world(local);
+        assert!((end_x - opening_x).hypot(preview_y - end_y) <= 0.002);
+    }
+    let request = state.request_placement_check(SITE).unwrap().place;
+    assert_eq!(
+        request,
+        SurvivalPlaceStructure {
+            kind: K::Door,
+            x,
+            y,
+            z: 40.0,
+            facing: 0.0
+        }
+    );
+    assert_eq!(state.place(), Some(request));
 }
 
 #[test]

@@ -5373,3 +5373,9 @@ models/6426462.wmo
 models/6429883.wmo
 models/6429884.wmo
 textures/7535057.blp
+# Folk ceiling collision and the Human Simple gable's drawn LOD0 fit.
+models/6426444.wmo
+models/6430165.wmo
+models/6430169.wmo
+models/7420602.wmo
+models/7420693.wmo

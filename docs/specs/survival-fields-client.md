@@ -1,6 +1,6 @@
 # Survival farming and fishing (client)
 
-A survivor's farm plots, field work and fishing show in the Retail frames: field work and the fishing wait run on the player cast bar as their Retail spells, farm plots carry their state in the object tooltip, the bobber takes the interact cursor, and a hooked fish shows Retail's `TugOfWar` UI widget while the survivor holds the reel. Rules and numbers: game-server `docs/specs/survival-mode.md` section 13 "Farming", section 14 "Fishing" and section 19 "Client presentation"; work package WP11 in game-server `docs/wiki/design/survival-architecture.md`. Protocol: shared-protocol `src/protocol/survival_wp11_messages.rs` (`SurvivalFarmPlot`, `SurvivalFieldWorkProgress`, `SurvivalFieldWorkFailed`, `SurvivalCancelFieldWork`, `SurvivalFishing`, `SurvivalReelTension`, `SurvivalReel`, `SurvivalStopFishing`).
+A survivor's farm plots, field work and fishing show in the Retail frames: field work and the fishing wait run on the player cast bar as their Retail spells, farm plots carry their state in the object tooltip, the bobber takes the interact cursor, and a hooked fish shows Retail's `TugOfWar` UI widget while the survivor holds the reel. Rules and numbers: game-server `docs/specs/survival-mode.md` section 13 "Farming", section 14 "Fishing" and section 19 "Client presentation"; work package WP11 in game-server `docs/wiki/design/survival-architecture.md`. Implementation: [survival fields client](../wiki/systems/survival-fields.md). Protocol: shared-protocol `src/protocol/survival_wp11_messages.rs` (`SurvivalFarmPlot`, `SurvivalFieldWorkProgress`, `SurvivalFieldWorkFailed`, `SurvivalCancelFieldWork`, `SurvivalFishing`, `SurvivalReelTension`, `SurvivalReel`, `SurvivalStopFishing`) and `src/protocol/survival_world_fields_messages.rs` (`SurvivalWorldFieldPlot`).
 
 ## What it must do
 
@@ -8,6 +8,7 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 - [x] A plot is a game object (template `SURVIVAL_FARM_PLOT_ENTRY`, GOOBER): the soil (Sunsong Ranch `pa_farmsoil_untilled.m2` / `pa_farmsoil_tilled.m2`) and, from sprouting on, the crop standing on it (`v4w_farmcrops_*`). Both take the interact cursor; a right-click uses the plot, and the server does what it needs next (till, plant, pick pests, water, harvest, clear).
 - [x] The object's name is the server's: "Untilled Soil", "Tilled Soil", then "<Planted|Sprouting|Growing|Ripe|Parched|Infested|Withered> <crop>". A changed name or soil model replicates while the survivor stands nearby.
 - [x] The tooltip shows the name and, from the last `SurvivalFarmPlot` of the soil or its crop, lines under it (white, warnings in `RED_FONT_COLOR`): "Till the soil with a hoe." / "Ready to plant." / "Growth: N%", "Ripe in <time>" and "Watered today" or "Needs water" / "Ready to harvest.", "Withers in <time>" / "The crop has withered."; then "Nothing grows in winter.", "Out of season: not growing", "Infested: half the harvest" and "Covered against frost" as they apply. Times are game time as `SecondsToTime` spells it ("1 Day 4 Hr", "45 Min").
+- [ ] A `SurvivalWorldFieldPlot` ties the original ADT crop doodads to the normal plot object. Before harvest, the doodad is visible and pickable, with a server-provided title such as `Ripe Pumpkin` and the normal "Ready to harvest." tooltip; no duplicate crop model covers it. After harvest, the client hides those doodads and shows the normal tilled-soil model.
 
 ### Field work on the cast bar
 - [x] `SurvivalFieldWorkProgress` `Started` shows the work on the player cast bar for its duration with the Retail spell the server names (`spell`): Till Soil 115344, the seed's plant spell and the crop's "Harvest <crop>" spell, Rusty Watering Can 111108, Vintage Bug Sprayer 115481, Tuskarr Fishing Net 188264. Work without a Retail spell shows its name ("Picking Pests", "Cutting Ice", ...) with its item's icon.
@@ -32,6 +33,7 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 
 ### Leaving
 - [x] Leaving the world forgets the plots, the running work and the fishing state.
+- [ ] Leaving the world also removes world-field pick areas and restores any suppressed ADT doodads before clearing their bindings.
 
 ## Live evidence
 
@@ -40,6 +42,7 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 ## How it works
 
 - game-server `docs/specs/survival-mode.md` sections 13, 14, 19.
+- [Survival fields client](../wiki/systems/survival-fields.md) — plot state, field doodad picking and visibility, and fishing UI.
 - [Rebuild guard](../wiki/systems/rebuild-guard.md) — the tension bar rebuilds only when its state changes.
 
 ## Implementation inventory
@@ -52,7 +55,13 @@ A survivor's farm plots, field work and fishing show in the Retail frames: field
 - `godot/rust/src/survival_fishing.rs` — tension bar UI, reel input, UIErrorsFrame lines.
 - `godot/rust/src/spells/casting.rs` — field work and fishing on the player cast bar, `stop_survival_action`.
 - `godot/rust/src/tooltip_units.rs` — `farm_plot_lines`.
-- `godot/rust/src/game_objects.rs`, `godot/rust/src/meeting_stones.rs` — bobber cursor and use.
+- `godot/rust/src/survival_world_fields.rs` — binds world-field doodads to plot picks, suppresses them after harvest and clears bindings on reset.
+- `godot/rust/src/game_objects.rs`, `godot/rust/src/meeting_stones.rs` — bobber cursor and use; no duplicate model for a ripe world-field anchor, tilled model after harvest.
 - `godot/rust/src/bag_cursor.rs` — a survivor's bag use of a fishing pole.
-- `godot/rust/src/account.rs`, `godot/network/src/lib.rs` — messages, `send_survival_reel`, `send_survival_cancel_field_work`, `send_survival_stop_fishing`.
+- `godot/rust/src/account.rs`, `godot/network/src/lib.rs` — incoming plot updates and field messages, plus the existing fishing/cancel sends.
 - Automation used by the live proof: `ui.mouseDown`/`ui.mouseUp` (`godot/network/src/ui/js_automation.rs`, `godot/rust/src/js_automation.rs`), `hover --gameobject` and `inventory use` (`godot/cli`, `godot/rust/src/ipc/dev.rs`, `godot/rust/src/ipc/items.rs`).
+
+## Tests asserting this spec
+
+- `godot/rust/src/account_game_modes_tests.rs::survival_farming_and_fishing_messages_reach_the_fields_state` — verifies world-field updates preserve the plot state and forward doodad visibility changes.
+- Private live captures at Brackwell Pumpkin Patch and Maclure Vineyards — verify crop picking, harvest, doodad hiding and the tilled-soil model.
