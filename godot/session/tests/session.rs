@@ -1,6 +1,6 @@
 use game_engine_session::{
-    AuthRequest, ReconnectPhase, Session, SessionEffect, SessionOptions, SessionScreen,
-    normalize_auth_token, token_path,
+    AuthRequest, ReconnectPhase, SavedTokenStartup, Session, SessionEffect, SessionOptions,
+    SessionScreen, normalize_auth_token, token_path,
 };
 use shared::components::{CharacterAppearance, EquipmentAppearance};
 use shared::protocol::{
@@ -63,6 +63,12 @@ fn launcher_handoff_authenticates_without_credentials_and_opens_character_select
     let mut session = Session::default();
     session.token = Some("other-account-cache".into());
     session.set_launcher_token(" launcher-account-token \n");
+    assert!(session.begin_saved_token_startup());
+    assert_eq!(session.screen, SessionScreen::CharacterSelect);
+    assert_eq!(
+        session.saved_token_startup(),
+        Some(SavedTokenStartup::Connecting)
+    );
     let AuthRequest::Login(request) = session.auth_request("", "", false) else {
         panic!("expected token login");
     };
@@ -74,6 +80,17 @@ fn launcher_handoff_authenticates_without_credentials_and_opens_character_select
     );
     assert_eq!(session.screen, SessionScreen::CharacterSelect);
     assert_eq!(session.characters[0].name, "Launcherhero");
+    assert_eq!(
+        session.saved_token_startup(),
+        Some(SavedTokenStartup::RetrievingCharacterList)
+    );
+    assert!(
+        !effects
+            .iter()
+            .any(|effect| matches!(effect, SessionEffect::Transition(SessionScreen::Login)))
+    );
+    session.finish_saved_token_startup();
+    assert_eq!(session.saved_token_startup(), None);
     assert!(effects.iter().any(|effect| matches!(
         effect,
         SessionEffect::Transition(SessionScreen::CharacterSelect)
@@ -89,6 +106,8 @@ fn launcher_handoff_authenticates_without_credentials_and_opens_character_select
 fn launcher_handoff_rejection_shows_login_feedback_without_password_retry() {
     let mut session = Session::default();
     session.set_launcher_token("expired-launcher-token");
+    assert!(session.begin_saved_token_startup());
+    assert_eq!(session.screen, SessionScreen::CharacterSelect);
     let effects = session.receive_login(
         LoginResponse {
             success: false,
@@ -108,11 +127,10 @@ fn launcher_handoff_rejection_shows_login_feedback_without_password_retry() {
             .iter()
             .any(|effect| matches!(effect, SessionEffect::RemoveSavedToken))
     );
-    assert!(
-        session
-            .feedback
-            .as_deref()
-            .is_some_and(|message| !message.is_empty())
+    assert_eq!(session.saved_token_startup(), None);
+    assert_eq!(
+        session.feedback.as_deref(),
+        Some("Saved session expired. Please log in again.")
     );
     assert!(
         effects
@@ -124,6 +142,58 @@ fn launcher_handoff_rejection_shows_login_feedback_without_password_retry() {
             .iter()
             .any(|effect| matches!(effect, SessionEffect::SelectCharacter(_)))
     );
+}
+
+#[test]
+fn account_logout_after_token_login_leaves_the_roster_for_login_and_removes_token() {
+    let mut session = Session::default();
+    session.token = Some("saved-account-token".into());
+    assert!(session.begin_saved_token_startup());
+    session.receive_login(
+        success(vec![character(42, "Rosterhero")]),
+        SessionOptions::default(),
+    );
+    session.finish_saved_token_startup();
+
+    let effects = session.logout_account();
+
+    assert_eq!(session.screen, SessionScreen::Login);
+    assert!(session.characters.is_empty());
+    assert_eq!(session.selected_index, None);
+    assert_eq!(session.saved_token_startup(), None);
+    assert!(matches!(
+        effects.as_slice(),
+        [
+            SessionEffect::ResetNetworkWorld,
+            SessionEffect::RemoveSavedToken,
+            SessionEffect::Transition(SessionScreen::Login)
+        ]
+    ));
+    assert!(!session.begin_saved_token_startup());
+}
+
+#[test]
+fn saved_token_transport_failure_reports_error_on_character_select_without_a_login_fallback() {
+    let mut session = Session::default();
+    session.token = Some("saved-account-token".into());
+    assert!(session.begin_saved_token_startup());
+
+    let effects = session.receive_connect_failed("Realm is not reachable");
+
+    assert_eq!(session.screen, SessionScreen::CharacterSelect);
+    assert_eq!(
+        session.saved_token_startup(),
+        Some(SavedTokenStartup::Failed)
+    );
+    assert_eq!(session.feedback.as_deref(), Some("Realm is not reachable"));
+    assert_eq!(session.token.as_deref(), Some("saved-account-token"));
+    assert!(matches!(
+        effects.as_slice(),
+        [
+            SessionEffect::ResetNetworkWorld,
+            SessionEffect::ShowFeedback
+        ]
+    ));
 }
 
 #[test]

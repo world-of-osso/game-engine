@@ -136,6 +136,8 @@ pub mod campsite_component;
 pub mod char_select_component;
 #[path = "ui/screens/char_select_delete_confirm_component.rs"]
 mod char_select_delete_confirm_component;
+#[path = "ui/screens/char_select_startup_component.rs"]
+pub mod char_select_startup_component;
 #[path = "ui/screens/char_select_top_nav_component.rs"]
 pub mod char_select_top_nav_component;
 #[path = "ui/screens/default_button_atlas.rs"]

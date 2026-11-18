@@ -4,8 +4,11 @@ Native character selection prepares its campsite and selected character before r
 
 ## What it must do
 
-- [x] Cover selected-character preparation with the loading screen; never expose a sky-only character-select frame.
+- [x] Cover selected-character preparation until the full campsite and character are ready. A regular roster transition uses the loading screen; saved-token startup uses its character-select glue view instead. Never reveal a sky-only roster frame.
 - [x] Report Loading to automation while the selected scene is preparing; CharSelect means the scene can be revealed.
+- [ ] With a saved token, the first account screen is character select in Forever. Show the campsite's authored art until the live campsite can be drawn. Do not render the login form on the successful path.
+- [ ] Show **Connecting** during token authentication, then **Retrieving character list** while the roster and selected scene become ready. Enable the populated roster on readiness, not after a timer. Neither a slow reply nor a transport error opens the login form.
+- [ ] On token rejection, clear the rejected token and show the login form with the existing server error. Account logout (Back or Change Account) clears the saved token and opens the login form. [Game Menu Log Out](logout.md) is a separate in-world action and still returns to the roster.
 - [x] Reveal only after the selected model, requested terrain, sky and selected campsite-object drawables are attached. Preparation errors remain visible on the loading screen and are logged; failure never reveals an incomplete scene.
 - [x] Keep empty-roster creation available; it must not await a nonexistent selected model.
 - [x] Reuse loaded player outfit catalogs across selection and world entry, with isolated data-root/product namespaces. Prepare the default Retail namespace from client start instead of importing CSV rows on the selection critical path.
@@ -13,18 +16,23 @@ Native character selection prepares its campsite and selected character before r
 ## How it works
 
 - [Character preparation and profiling](../wiki/investigations/world-entry-stalls.md#character-select-and-enter-world-loads--2026-10-01).
+- [Authentication](../authentication.md#login). Retail references: `Blizzard_GlueParent/Mainline/GlueParent.lua` (`GlueParent_UpdateDialogs`), `Blizzard_StaticPopup_Glue/GlueDialogDefs.lua` (`CANCEL`, `RETRIEVING_CHARACTER_LIST`), and `Blizzard_GlueXML/Mainline/CharacterSelect.lua` (`CharacterSelect_UpdateState` and `CharacterSelect_SetRetrievingCharacters`). `LOGIN_STATE_CONNECTING` and `CHAR_LIST_RETRIEVING` are the exact enUS GlobalStrings keys.
 
 ## Implementation inventory
 
 - `godot/rust/src/assets/player.rs`: shared player outfit catalogs, default Retail prewarm and asynchronous player preparation.
 - `godot/rust/src/character_select.rs`: preparation lifetime and selected-model ownership.
 - `godot/rust/src/character_select/background.rs` and `objects.rs`: campsite drawable readiness.
-- `godot/rust/src/lib.rs`: loading/roster visibility projection.
+- `godot/session/src/lib.rs`: saved-token startup, rejection and account logout decisions.
+- `godot/rust/src/startup.rs`, `account.rs`, `character_select_startup.rs`, and `lib.rs`: auth startup and glue/roster visibility projection.
+- `godot/ui-model/src/ui/screens/char_select_startup_component.rs`: character-select GlueDialog art and status.
 
 ## Tests asserting this spec
 
 - `assets::player::catalog_lifetime_tests`: real prepared equipment remains usable after its CSV source leaves.
 - `godot/tests/charselect_scene_reveal.gd`: process-frame regression rejecting roster reveal before actual terrain and character meshes.
+- `godot/session/tests/session.rs`: token startup, server rejection and account logout decisions; transport failure does not reveal Login.
+- `godot/tests/saved_token_startup.gd`: private UDP fixture checks each rendered frame for login visibility and exact statuses, verifies the revealed roster, token rejection, and Back to Login.
 
 ## Known gaps (current cycle)
 
