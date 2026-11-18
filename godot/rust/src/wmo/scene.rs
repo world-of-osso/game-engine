@@ -1047,6 +1047,100 @@ mod tests {
         assert_batch_textures_decode(&batches, &resolver, &data_root);
     }
 
+    #[test]
+    fn folk_doorway_posts_meet_the_drawn_wall_on_both_sides_of_a_divider() {
+        use shared::protocol::{
+            SurvivalPose, SurvivalStructureKind as Kind, SurvivalStructureShape,
+            survival_fence_snap,
+        };
+        use std::f32::consts::{FRAC_PI_2, PI};
+
+        let (wood, _, _) = read_asset(6_426_485);
+        let (door, _, _) = read_asset(6_426_484);
+        let shapes = [(Kind::WoodWall, -0.133, 0.953), (Kind::Door, -0.13, 0.956)].map(
+            |(kind, x_min, x_max)| SurvivalStructureShape {
+                kind,
+                scale: 1.0,
+                min: [x_min, -5.618, 0.0],
+                max: [x_max, 5.618, 7.103],
+                snap: None,
+                covers: Vec::new(),
+                deck: None,
+                ladder: None,
+            },
+        );
+        let wall = SurvivalPose {
+            x: 11.0,
+            y: 0.0,
+            z: 0.0,
+            facing: PI,
+        };
+        let existing = [(Kind::WoodWall, wall)];
+        for x in [5.7, 16.3] {
+            let request = SurvivalPose {
+                x,
+                y: -5.8,
+                z: 0.0,
+                facing: FRAC_PI_2,
+            };
+            let snap = survival_fence_snap(Kind::Door, request, &shapes, &existing, 2.0).unwrap();
+            assert_eq!(snap.joined_indices, [0]);
+            for height in [0.15, 1.1, 2.0, 3.0, 4.0, 5.0, 6.0, 6.5, 7.0] {
+                let side = drawn_wall_slice(&wood, wall, height);
+                let entry = drawn_wall_slice(&door, snap.pose, height);
+                assert!(
+                    side.iter()
+                        .any(|a| entry.iter().any(|b| segments_cross(*a, *b))),
+                    "drawn corner gap at {height} yd, doorway {snap:?}"
+                );
+            }
+        }
+    }
+
+    /// Slice the LOD0 triangles the renderer actually submits, not the collision box.
+    fn drawn_wall_slice(
+        asset: &NativeWmoAsset,
+        pose: shared::protocol::SurvivalPose,
+        z: f32,
+    ) -> Vec<[glam::Vec2; 2]> {
+        use glam::Vec2;
+        prepared(asset)
+            .iter()
+            .flat_map(|batch| {
+                batch.mesh.indices.chunks_exact(3).filter_map(|face| {
+                    let [a, b, c] = std::array::from_fn(|i| batch.mesh.positions[face[i] as usize]);
+                    let points: Vec<_> = [(a, b), (b, c), (c, a)]
+                        .into_iter()
+                        .filter_map(|(lo, hi)| {
+                            if (lo[1] < z) == (hi[1] < z) {
+                                return None;
+                            }
+                            let t = (z - lo[1]) / (hi[1] - lo[1]);
+                            let x = lo[0] + t * (hi[0] - lo[0]);
+                            let y = -(lo[2] + t * (hi[2] - lo[2]));
+                            let (x, y) = pose.to_world([x, y]);
+                            Some(Vec2::new(x, y))
+                        })
+                        .collect();
+                    points.try_into().ok()
+                })
+            })
+            .collect()
+    }
+
+    fn segments_cross([a, b]: [glam::Vec2; 2], [c, d]: [glam::Vec2; 2]) -> bool {
+        let first = b - a;
+        let second = d - c;
+        let det = first.perp_dot(second);
+        if det.abs() < 1.0e-6 {
+            return false;
+        }
+        let delta = c - a;
+        let first_t = delta.perp_dot(second) / det;
+        let second_t = delta.perp_dot(first) / det;
+        (0.0..=1.0).contains(&first_t) && (0.0..=1.0).contains(&second_t)
+    }
+
     /// The Folk Tiny-room floor (12ph_square_room_tiny_floor_0_0_folk01.wmo) takes its
     /// Folk Hardwood theme texture (7535057) in the same MapObjDFShader slot as the walls.
     #[test]

@@ -915,10 +915,10 @@ fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
     state.receive_structures(SurvivalStructures {
         structures: vec![
             placed(1, K::WoodWall, [0.0, 0.0, 20.0], 0.0),
-            placed(2, K::WoodWall, [6.571, 5.485, 20.0], -FRAC_PI_2),
-            placed(3, K::WoodWall, [12.056, -1.086, 20.0], PI),
-            placed(4, K::Door, [5.485, -6.571, 20.0], FRAC_PI_2),
-            placed(5, K::Floor, [6.028, -0.543, 20.0], 0.0),
+            placed(2, K::WoodWall, [5.5, 5.5, 20.0], -FRAC_PI_2),
+            placed(3, K::WoodWall, [11.0, 0.0, 20.0], PI),
+            placed(4, K::Door, [5.5, -5.5, 20.0], FRAC_PI_2),
+            placed(5, K::Floor, [5.5, 0.0, 20.0], 0.0),
         ],
         removed: Vec::new(),
     });
@@ -927,7 +927,7 @@ fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
         "a ring without a ceiling stays outdoor-lit"
     );
     state.receive_structures(SurvivalStructures {
-        structures: vec![placed(6, K::Ceiling, [6.028, -0.543, 27.0], 0.0)],
+        structures: vec![placed(6, K::Ceiling, [5.5, 0.0, 27.0], 0.0)],
         removed: Vec::new(),
     });
     let faces = state.take_room_lighting().unwrap();
@@ -1013,11 +1013,16 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         state.toggle_mode();
         assert!(state.pick(kind));
 
-        let requested = (SITE.0 + 0.75, SITE.1 + length, 40.0);
+        let spacing = if kind == SurvivalStructureKind::WoodWall {
+            11.0
+        } else {
+            length
+        };
+        let requested = (SITE.0 + 0.75, SITE.1 + spacing, 40.0);
         state.set_preview(Some(requested), SITE, flat);
         let preview = state.mode.preview.unwrap();
         assert!((preview.x - SITE.0).abs() < 0.001);
-        assert!((preview.y - (SITE.1 + length)).abs() < 0.001);
+        assert!((preview.y - (SITE.1 + spacing)).abs() < 0.001);
         assert_eq!(preview.facing, 0.0);
         assert_eq!(preview.error, None);
         let placed = state.place().unwrap();
