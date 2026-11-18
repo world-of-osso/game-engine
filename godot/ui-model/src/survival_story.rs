@@ -238,12 +238,15 @@ pub fn story_minimap_blips(
     pois: &[SurvivalStoryPoi],
 ) -> Vec<MinimapBlip> {
     pois.iter()
-        .filter(|poi| poi.map_id == map)
-        .filter_map(|poi| {
+        // A criterion can have several places. Use each pin's index in the received
+        // snapshot, before clipping, so they keep separate native frame identities.
+        .enumerate()
+        .filter(|(_, poi)| poi.map_id == map)
+        .filter_map(|(index, poi)| {
             let [x, y, _] = poi.position;
             let offset = view.blip_offset([x, -y])?;
             Some(MinimapBlip {
-                unit: u64::from(poi.objective_id),
+                unit: index as u64,
                 kind: BlipKind::StoryAreaPoi,
                 offset,
             })

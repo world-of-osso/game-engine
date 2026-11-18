@@ -14,7 +14,7 @@ Using a granary or the signal-tower worksite starts the existing field-work cast
 
 ## Chapter completion and objective places
 
-`SurvivalStoryPois` replaces a chapter's POIs for the receiving copy. `survival_story::story_map_pins` uses the canonical `UiMapAssignment` transform; the minimap uses its own rotation, projection and clipping. The world-map pin uses Retail `AreaPOIPinTemplate` and `BaseMapPoiPinMixin:SetTexture` (atlas dimensions), with `poi-town` from `UiTextureAtlasMember` 6050 (32 × 32 on atlas 647, FDID 1121272). The minimap uses the same art at the existing 16-pixel minimap POI size.
+`SurvivalStoryPois` replaces a chapter's POIs for the receiving copy. `survival_story::story_map_pins` uses the canonical `UiMapAssignment` transform; the minimap uses its own rotation, projection and clipping. The world-map pin uses Retail `AreaPOIPinTemplate` and `BaseMapPoiPinMixin:SetTexture` (atlas dimensions), with `poi-town` from `UiTextureAtlasMember` 6050 (32 × 32 on atlas 647, FDID 1121272). The minimap uses the same art at the existing 16-pixel minimap POI size. Each pin uses its snapshot index for the frame key, since one Act II criterion has six farmsteads.
 
 The toast queue plays `UI_SCENARIO_STAGE_END` (Retail `SoundKitConstants.lua`, kit 31757 and entry 61667, FDID 648557) on opening an alert. The Retail toast frame uses atlas member 5009 (`legioninvasion-toast-frame`, FDID 1243535). The XP-only alert uses `interface/icons/xp_icon.blp` (FDID 894556), the same asset used by `DungeonCompletionAlertFrameReward_SetRewardXP` in Retail `AlertFrameSystems.lua`. The alert does not wait for item catalog initialization unless its payload contains items.
 
