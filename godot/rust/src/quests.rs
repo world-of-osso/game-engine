@@ -593,6 +593,10 @@ impl GameClient {
 
     /// Quest log header: `QuestSortID` > 0 is an `AreaTable` zone.
     fn quest_header_name(&mut self, sort_id: i32) -> String {
+        use game_engine_ui_survival::npc_dialogs::{MISSIONS_HEADER, MISSIONS_SORT_ID};
+        if sort_id == MISSIONS_SORT_ID {
+            return MISSIONS_HEADER.into();
+        }
         if let Some(name) = self.quests.zone_names.get(&sort_id) {
             return name.clone();
         }
@@ -617,7 +621,7 @@ impl GameClient {
             .map(|sort_id| (sort_id, self.quest_header_name(sort_id)))
             .collect();
         let frame = quest_frame_state(self.account.quests.dialog.as_ref(), &tokens);
-        let log = quest_log_state(
+        let mut log = quest_log_state(
             &self.account.quests,
             &self.quests.ui,
             self.account.group.in_group(),
@@ -626,6 +630,9 @@ impl GameClient {
             self.player_level().map_or(1, i32::from),
             self.world_map.quest_log_is_open(),
         );
+        if let Some(limit) = self.survival_npcs.client.mission_limit {
+            log.max_quests = usize::from(limit);
+        }
         (frame, log)
     }
 

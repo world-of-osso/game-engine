@@ -143,9 +143,28 @@ impl GameClient {
         Ok(self.send_trade(request)?)
     }
 
+    /// Dropping onto the MerchantFrame background offers the carried cursor item.
+    pub(super) fn offer_cursor_barter_item(&mut self) -> Result<(), SessionError> {
+        let slot = self
+            .survival_npcs
+            .client
+            .barter
+            .as_ref()
+            .and_then(|state| state.offered.iter().position(Option::is_none));
+        match slot.and_then(|slot| u8::try_from(slot).ok()) {
+            Some(slot) => self.place_trade_item(slot),
+            None => Ok(()),
+        }
+    }
+
     /// The cursor item dropped on a trade slot; the cursor empties and the server's
     /// snapshot shows the offer.
     pub(super) fn place_trade_item(&mut self, slot: u8) -> Result<(), SessionError> {
+        if self.survival_npcs.client.barter.is_some()
+            && usize::from(slot) >= shared::protocol::BARTER_SLOTS
+        {
+            return Ok(());
+        }
         let request = self.trade.session.place(
             usize::from(slot),
             &self.bags.cursor.item,
@@ -210,8 +229,12 @@ impl GameClient {
         ui.bind_mut().set_ui_scale(scale)?;
         ui.bind_mut().set_state(view)?;
         if bartering {
-            // A barter has no money entry.
-            return Ok(());
+            // Retail NPC panel spacing; the quote moves with its stock browser.
+            let position = self.barter_quote_position();
+            return ui.bind_mut().set_window_position(
+                game_engine_ui_model::trade_frame_component::FRAME_NAME,
+                position,
+            );
         }
         // `PLAYER_TRADE_MONEY`: the entry shows the offer unless it is being typed.
         let shown = match typed {
