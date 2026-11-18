@@ -108,7 +108,10 @@ fn forever_survivor_power_uses_stamina_and_renders_its_condition_readouts() {
                 power: PowerType::Rage,
                 current: 20,
                 max: 100,
+                partial: 0,
+                regen_per_sec: 0.0,
             }],
+            charged_points: vec![],
         },
     );
     let unit = replica.unit(WAVEHOLT).unwrap();
