@@ -930,7 +930,7 @@ impl GameObjects {
         let mut faces = Vec::new();
         let mut bounds: Option<Aabb> = None;
         for part in parts {
-            let object = match transport_wmo::load_object_wmo(
+            let mut object = match transport_wmo::load_object_wmo(
                 &self.data_root,
                 part.file_data_id,
                 part.theme_texture,
@@ -942,6 +942,7 @@ impl GameObjects {
                     return Err(error);
                 }
             };
+            object.scale_depth(part.depth_factor());
             let mut node = object.node;
             model.add_child(&node);
             if part.drop_cm > 0 {

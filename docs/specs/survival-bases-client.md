@@ -28,7 +28,8 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 12 "Bases", 17 "M
 - [x] No rain or snow falls and no snow lies on the ground, grass or models under a roof: a height map of the roofs' undersides (`survival_snow_roofs`, `survival_snow_roof_area`) masks the snow and precipitation shaders below them, redrawn only when the covers change or the survivor walks 32 yd off its middle (`rebuild_guard` ShaderBroadcast). Standard play never writes it; its area's side 0 skips it.
 
 - [ ] User decision 2026-11-17: closed Folk kit cells with a ceiling light their inward wall faces, floor top and ceiling underside through the [WMO interior ambient path](../wiki/investigations/wmo-retail-lighting.md). Removing a wall or ceiling restores outdoor lighting. The outside surfaces, including an uncapped ceiling's walkable top, remain outdoor-lit.
-- [ ] User decision 2026-11-17: the Roof Ladder preview snaps to an exterior wall of a closed kit cell with a ceiling. The existing cast bar shows Climb Up and Climb Down from the server, for either the flat roof or its hip cap. No Lookout applies on either.
+- [ ] Roof options for the 11 yd cell: the Folk ceiling (`6426444`) alone is walkable. The Human Simple gable (`7420602`) rests on that ceiling and is not walkable. Both the preview and placed gable use the same INFERRED fit.
+- [ ] The Roof Ladder preview snaps to an exterior wall of a closed kit cell with an uncapped ceiling. The existing cast bar shows Climb Up and Climb Down from the server. Capping a cell disables its climb route. No Lookout applies on the flat roof.
 
 ## How it works
 

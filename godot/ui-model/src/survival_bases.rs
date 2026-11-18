@@ -645,7 +645,7 @@ impl SurvivalBasesState {
     }
 
     /// The server's room-kit rules over the structures the client knows: a floor, ceiling
-    /// or hip roof fills its cell; a room wall takes the level of the room it joins.
+    /// or gabled roof fills its cell; a room wall takes the level of the room it joins.
     fn room_kit_pose(
         &self,
         kind: SurvivalStructureKind,

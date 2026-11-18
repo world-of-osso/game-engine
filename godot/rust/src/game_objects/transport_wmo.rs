@@ -67,6 +67,18 @@ pub(super) struct ObjectWmo {
     pub bounds: Aabb,
 }
 
+impl ObjectWmo {
+    /// Scale native WMO Y (Godot −Z) before the whole object's rotation.
+    pub(super) fn scale_depth(&mut self, depth: f32) {
+        let scale = Vector3::new(1.0, 1.0, depth);
+        self.node.set_scale(scale);
+        for point in &mut self.faces {
+            point.z *= depth;
+        }
+        self.bounds = Aabb::new(self.bounds.position * scale, self.bounds.size * scale);
+    }
+}
+
 /// WMO root `fdid` drawn as a game object's model; `theme_texture` (0 for none) fills
 /// its housing theme slot.
 pub(super) fn load_object_wmo(
