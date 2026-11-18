@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use game_engine_core::input_bindings_data::InputState;
 use game_engine_session::SessionScreen;
-use game_engine_ui_model::loot_data::{LootState, auto_loot, loot_chat_text, loot_plain_text};
+use game_engine_ui_model::loot_data::{LootState, auto_loot, loot_plain_text};
 use game_engine_ui_model::loot_frame_data::{
     LootFrameAction, anchor_under_cursor, build_state, request_for_action,
 };
