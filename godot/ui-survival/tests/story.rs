@@ -469,6 +469,12 @@ fn chapter_toast_uses_retail_invasion_alert_dimensions() {
     let rewards = registry
         .get(registry.get_by_name("StoryChapterToastRewards").unwrap())
         .unwrap();
+    let title = registry
+        .get(registry.get_by_name("StoryChapterToastTitle").unwrap())
+        .unwrap();
+    let last_ink_row = 64.0; // Lower vine trim of atlas member 5009 starts here.
+    assert!(title.position.top.value() + title.height.value() <= rewards.position.top.value());
+    assert!(rewards.position.top.value() + rewards.height.value() <= last_ink_row);
     let Some(WidgetData::FontString(label)) = &rewards.widget_data else {
         panic!("missing reward label");
     };
