@@ -892,6 +892,83 @@ fn shapes() -> SurvivalStructureShapes {
 }
 
 #[test]
+fn kit_room_ambient_applies_only_to_closed_cell_faces_and_clears_on_a_gap() {
+    use SurvivalStructureKind as K;
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let mut state = state();
+    let mut sizes = shapes();
+    for kind in [K::WoodWall, K::Door] {
+        let wall = sizes
+            .shapes
+            .iter_mut()
+            .find(|wall| wall.kind == kind)
+            .unwrap();
+        wall.min = [-0.133, -5.618, 0.0];
+        wall.max = [0.953, 5.618, 7.103];
+    }
+    state.receive_shapes(sizes);
+    let placed = |id, kind, [x, y, z]: [f32; 3], facing| SurvivalStructureInfo {
+        z,
+        facing,
+        ..structure(id, kind, x, y)
+    };
+    state.receive_structures(SurvivalStructures {
+        structures: vec![
+            placed(1, K::WoodWall, [0.0, 0.0, 20.0], 0.0),
+            placed(2, K::WoodWall, [6.571, 5.485, 20.0], -FRAC_PI_2),
+            placed(3, K::WoodWall, [12.056, -1.086, 20.0], PI),
+            placed(4, K::Door, [5.485, -6.571, 20.0], FRAC_PI_2),
+            placed(5, K::Floor, [6.028, -0.543, 20.0], 0.0),
+        ],
+        removed: Vec::new(),
+    });
+    assert!(
+        state.take_room_lighting().unwrap().is_empty(),
+        "a ring without a ceiling stays outdoor-lit"
+    );
+    state.receive_structures(SurvivalStructures {
+        structures: vec![placed(6, K::Ceiling, [6.028, -0.543, 27.0], 0.0)],
+        removed: Vec::new(),
+    });
+    let faces = state.take_room_lighting().unwrap();
+    assert_eq!(faces.len(), 6);
+    assert_eq!(
+        faces[&1],
+        RoomInteriorFaces {
+            positive_x: true,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        faces[&5],
+        RoomInteriorFaces {
+            top: true,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        faces[&6],
+        RoomInteriorFaces {
+            underside: true,
+            ..Default::default()
+        },
+        "the roof deck still receives outdoor light"
+    );
+    assert!(
+        state.take_room_lighting().is_none(),
+        "idle frames do not rebind"
+    );
+    state.receive_structures(SurvivalStructures {
+        structures: Vec::new(),
+        removed: vec![2],
+    });
+    assert!(
+        state.take_room_lighting().unwrap().is_empty(),
+        "the gap removes ambient on all faces"
+    );
+}
+
+#[test]
 fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
     let mut list = build_list();
     let shape_message = shapes();

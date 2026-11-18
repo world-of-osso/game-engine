@@ -635,6 +635,42 @@ fn bind_retail_streams(arrays: &mut VarArray, streams: &RetailWmoStreams) -> mes
     mesh::ArrayFormat::try_from_ord(format).expect("Godot custom format")
 }
 
+/// Assembled Folk kit pieces have no MAVG/MAVD room volume. Supply a warm room colour
+/// in the same gamma-space ambient units as `wmo_interior_ambient` (chosen here), and
+/// let `wmo.gdshader` use that interior branch only on the faces toward the closed cell.
+pub(crate) fn bind_kit_room_ambient(
+    model: &Gd<Node3D>,
+    faces: game_engine_ui_model::survival_bases::RoomInteriorFaces,
+) {
+    const FOLK_AMBIENT: Vector3 = Vector3::new(0.90, 0.82, 0.71);
+    let weights = [
+        faces.positive_x,
+        faces.negative_x,
+        faces.top,
+        faces.underside,
+    ]
+    .map(|face| f32::from(u8::from(face)));
+    let mask = Vector4::from_array(weights).to_variant();
+    let ambient = FOLK_AMBIENT.to_variant();
+    let meshes = model
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done();
+    for mesh in meshes.iter_shared() {
+        let mesh = mesh.cast::<MeshInstance3D>();
+        let Some(material) = mesh.get_surface_override_material(0) else {
+            continue;
+        };
+        let Ok(mut shader) = material.try_cast::<ShaderMaterial>() else {
+            continue;
+        };
+        shader.set_shader_parameter("kit_room_faces", &mask);
+        shader.set_shader_parameter("kit_room_ambient", &ambient);
+        crate::rebuild_guard::count(crate::rebuild_guard::Rebuild::MaterialRebind, 1);
+    }
+}
+
 fn build_batch_material(
     batch: &PreparedWmoBatch<'_>,
     source: &str,

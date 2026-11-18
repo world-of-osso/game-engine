@@ -262,7 +262,11 @@ impl crate::GameClient {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
         if !in_world || !self.account.survival_bases.active() {
             self.survival_bases.clear();
+            self.game_objects.update_kit_room_faces(Default::default());
             return Ok(());
+        }
+        if let Some(faces) = self.account.survival_bases.take_room_lighting() {
+            self.game_objects.update_kit_room_faces(faces);
         }
         self.update_build_preview()?;
         self.sync_build_ui()?;

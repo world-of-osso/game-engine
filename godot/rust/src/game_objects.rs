@@ -24,6 +24,7 @@ use game_engine_core::{
     csv_util::parse_csv_line,
 };
 use game_engine_network::replica::Unit;
+use game_engine_ui_model::survival_bases::RoomInteriorFaces;
 use game_engine_ui_model::wow_cursor_data::ActiveWowCursor;
 use godot::{
     classes::{
@@ -43,7 +44,7 @@ use shared::protocol::{
     GameObjectModels, GameObjectVisible, SURVIVAL_FIRE_ENTRY,
 };
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque},
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
@@ -178,6 +179,7 @@ pub(crate) struct GameObjects {
     displays: Option<Result<HashMap<u32, u32>, String>>,
     animation_fallbacks: Option<Result<HashMap<u16, u16>, String>>,
     objects: HashMap<u64, ObjectNode>,
+    kit_room_faces: BTreeMap<u64, RoomInteriorFaces>,
     /// Objects whose authored collision answers the game-object layer. When none does, a
     /// floor ray on that layer cannot hit and the query is skipped.
     colliding: usize,
@@ -341,6 +343,7 @@ impl GameObjects {
             displays: None,
             animation_fallbacks: None,
             objects: HashMap::new(),
+            kit_room_faces: BTreeMap::new(),
             colliding: 0,
             shape_bounds: HashMap::new(),
             collision_epoch: 0,
@@ -458,6 +461,26 @@ impl GameObjects {
             body.force_update_transform();
         }
     }
+    /// Rebind only the kit room surfaces that changed. A late-attached visual receives
+    /// the same settings when its model loads.
+    pub(crate) fn update_kit_room_faces(&mut self, faces: BTreeMap<u64, RoomInteriorFaces>) {
+        for (&id, &wanted) in &faces {
+            if self.kit_room_faces.get(&id) != Some(&wanted)
+                && let Some(model) = self.model_node(id)
+            {
+                crate::wmo::scene::bind_kit_room_ambient(&model, wanted);
+            }
+        }
+        for &id in self.kit_room_faces.keys() {
+            if !faces.contains_key(&id)
+                && let Some(model) = self.model_node(id)
+            {
+                crate::wmo::scene::bind_kit_room_ambient(&model, RoomInteriorFaces::default());
+            }
+        }
+        self.kit_room_faces = faces;
+    }
+
     /// The loaded model node of object `id`.
     fn model_node(&self, id: u64) -> Option<Gd<Node3D>> {
         self.objects
@@ -799,6 +822,9 @@ impl GameObjects {
             return Err(error);
         }
         object.node.add_child(&visual);
+        if let Some(&faces) = self.kit_room_faces.get(&id) {
+            crate::wmo::scene::bind_kit_room_ambient(&visual, faces);
+        }
         let particles = self.place_particles(parent, &visual, id, particle_model)?;
         let ribbons = if let (Some(_), Some((model, texture_dir))) = (&self.particles, ribbon_model)
         {

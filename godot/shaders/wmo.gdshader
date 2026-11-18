@@ -18,6 +18,10 @@ uniform vec4 base_color : source_color = vec4(1.0);
 uniform vec3 emissive;
 uniform vec3 interior_ambient;
 uniform bool exterior_lit = false;
+// Assembled housing rooms have no ambient volume in their individual WMO files.
+// An enclosed cell supplies the ambient input for its exposed-to-room faces only.
+uniform vec4 kit_room_faces; // WMO +x, -x, +z(up), -z(down)
+uniform vec3 kit_room_ambient;
 uniform bool unlit = false;
 uniform bool unfogged = false;
 uniform bool has_mocv = false;
@@ -36,6 +40,7 @@ uniform int blend_mode = 0;
 #include "res://shaders/survival_snow.gdshaderinc"
 
 varying vec3 world_position;
+varying vec3 kit_room_local_normal;
 varying vec3 world_normal;
 varying vec3 camera_position;
 varying float second_mocv_alpha;
@@ -251,6 +256,7 @@ WmoFragment wmo_fragment(vec4 tex, vec4 tex2, vec4 tex3, WmoInputs i) {
 }
 
 void vertex() {
+	kit_room_local_normal = NORMAL;
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	second_mocv_alpha = has_second_mocv ? CUSTOM2.x : 1.0;
 	moc2 = has_moc2 ? CUSTOM1 : vec4(0.0, 0.0, 0.0, 1.0);
@@ -301,6 +307,13 @@ void fragment() {
 	emission_authored = linear_to_gamma(emissive);
 	vec3 mocv = has_mocv ? COLOR.rgb * 2.0 : vec3(0.0);
 	exterior_weight = exterior_lit ? 1.0 : (has_mocv ? COLOR.a : 0.0);
+	float room_weight = 0.0;
+	if (dot(kit_room_faces, vec4(1.0)) > 0.0) {
+		vec3 local_normal = normalize(kit_room_local_normal);
+		vec4 sides = vec4(local_normal.x, -local_normal.x, local_normal.y, -local_normal.y);
+		room_weight = step(0.5, dot(max(sides, vec4(0.0)), kit_room_faces));
+		exterior_weight *= 1.0 - room_weight;
+	}
 	// Snow settles outside only: on exterior groups and the outdoor-lit parts of others.
 	if (survival_snow_cover > 0.0 && scene_light && !unlit && blend_mode <= 1) {
 		diffuse_authored = survival_snowy(diffuse_authored, survival_snow_weight(world_normal, world_position) * exterior_weight);
@@ -309,7 +322,8 @@ void fragment() {
 	// Retail's fixed interior sun only weights the ambients; it adds no direct light.
 	vec3 interior_sun = normalize(vec3(-0.30822, -0.9, 0.30822));
 	float interior_dot = clamp(dot(world_normal, -interior_sun), 0.0, 1.0);
-	vec3 interior = retail_ambient(interior_ambient + mocv, interior_ambient + mocv, interior_ambient + mocv, world_normal, interior_dot);
+	vec3 room_ambient = mix(interior_ambient, kit_room_ambient, room_weight) + mocv;
+	vec3 interior = retail_ambient(room_ambient, room_ambient, room_ambient, world_normal, interior_dot);
 	vec3 exterior = retail_ambient(light_ambient() + mocv, light_horizon_ambient() + mocv, light_ground_ambient() + mocv, world_normal, exterior_dot);
 	// calcLight adds the pixel-shader emissive after lighting; F_UNLIT keeps matDiffuse only.
 	ambient_authored = diffuse_authored * mix(interior, exterior, exterior_weight) + emission_authored + texel.emissive;
