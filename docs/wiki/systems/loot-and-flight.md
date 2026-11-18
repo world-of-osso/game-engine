@@ -8,6 +8,8 @@ How corpses, the LootFrame, the flight map and server-driven flights fit togethe
 - `CorpseLootable` (per looter, not replicated) inserts or removes `loot_state::Lootable` on the mirrored entity (`networking/loot.rs`). `quest_sparkle.rs` adds a gold sparkle child for `Lootable`; `wow_cursor.rs` shows `LootAll`.
 - Right-click (`target.rs::interact_or_loot`) and IPC `quest interact` both use `loot_state::npc_right_click`: loot a `Lootable` corpse (`LootRequest::Open`, auto = Auto Loot option XOR Shift), only target another corpse, interact with a living NPC.
 - `LootState` holds the open corpse's remaining slots; `scenes/loot_frame` places the frame under the cursor once per corpse (`LootFrameAnchor`) and turns card clicks into `LootRequest::Take`.
+- **Item receipts.** VERIFIED (source/test/private live): `LootMessage::Removed` and owned survival-container removals call `add_loot_line`. VERIFIED (source/test): item lines use local `ChatChannelType::Loot` (Retail 0/170/0); `loot_chat_text` builds a quality-coloured `|Hitem:` link and adds the Retail final period. VERIFIED (source/test): money remains System, and `loot_plain_text` keeps `loot take-all` IPC output free of chat markup and punctuation.
+- **Farm harvest.** VERIFIED (server test/private live): after `store_pickup` succeeds, `farming::actions::harvest` sends `LootResponse { auto: true }`, `LootSlotRemoved` and `LootClosed` on the existing `LootChannel`. VERIFIED (source/test): the client prints the receipt through its normal slot-removal handler; farming sends no `ChatMessage::System` and adds no protocol type.
 - Chrome: `quest_art::flat_panel_chrome` = `DefaultPanelFlatTemplate` on the `metal_frame_no_portrait` panel style (the portrait layout with `ui-frame-metal-cornertopleft-2x` in the top-left cell).
 
 ### ItemButton input ownership — 2026-10-16
@@ -53,6 +55,8 @@ The [rendered overflow investigation](godot-conversion.md#native-options-and-loo
 ## Sources
 
 - [loot-frame spec](../../specs/loot-frame.md), [flight-master spec](../../specs/flight-master.md)
+- `godot/ui-model/src/loot_data.rs`, `godot/ui-model/src/game/merchant_data.rs`, and `godot/ui-model/src/ui/chat_frame.rs` — item-link colour, Retail wording and local channel routing.
+- `godot/rust/src/loot.rs` and `godot/rust/src/survival_fishing.rs` — standard loot and landed fish use the shared local receipt path.
 - Live run: `data/diagnostics/npcloot-20260925/`
 - Native evidence and overflow sources: [[godot-conversion#Native loot — implemented, proof pending]]; `/tmp/claude/native-ui-overflow-red.log`; `godot/rust/src/ui/projection.rs`.
 
@@ -62,3 +66,4 @@ The [rendered overflow investigation](godot-conversion.md#native-options-and-loo
 - [[networking]] — replication mirror that now carries `MovementControl`
 - [[animation]] — the `DeathPose` exception to movement animation
 - [[unit-tooltip]] — NPC tooltips list the loot table's drops; grey drops arrive as coins in the money slot (game-server `loot.md` junk rule)
+- [[chat-frame]] — local channel colour and item-link rendering for loot receipts
