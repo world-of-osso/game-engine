@@ -1,3 +1,7 @@
+## Sunsong Ranch crop transitions — 2026-11-18
+
+VERIFIED: the summon, actor, display and M2 rows distinguish Retail soil and cabbage states; the delivered crop models have only Stand. Historical quest 30256 shows a brief ripening puff, whose match to the authored farm appearance kit 23768 is INFERRED. See [Sunsong Ranch crop transitions](investigations/sunsong-crop-transitions.md).
+
 ## Farm loot receipts — 2026-11-18
 
 VERIFIED (source/test): farm harvest sends the existing `LootResponse` → `LootSlotRemoved` → `LootClosed` sequence on `LootChannel`, after the bag update; it sends no system `ChatMessage`. VERIFIED (source/test): standard item removals use the local Loot channel, quality-coloured item links and Retail punctuation. VERIFIED (source/test): `loot_plain_text` keeps the IPC response free of chat markup.

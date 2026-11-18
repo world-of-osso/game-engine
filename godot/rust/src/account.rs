@@ -275,6 +275,7 @@ pub enum AccountEvent {
     SurvivalTrees(shared::protocol::SurvivalTrees),
     /// Crop field state and the MDDF doodads the client shows until the first harvest.
     SurvivalWorldFieldPlot(shared::protocol::SurvivalWorldFieldPlot),
+    SurvivalCropRipened(u64),
     LoadTerrain(LoadTerrain),
     NewWorld(NewWorld),
     TransferError(String),
@@ -2675,12 +2676,12 @@ impl Account {
         };
         if message.is::<shared::protocol::SurvivalWorldFieldPlot>() {
             let field: shared::protocol::SurvivalWorldFieldPlot = decode(message)?;
-            self.survival_fields.receive_plot(field.plot);
+            self.receive_farm_plot(field.plot, output);
             output.push(AccountEvent::SurvivalWorldFieldPlot(field));
             return Ok(());
         }
         if message.is::<shared::protocol::SurvivalFarmPlot>() {
-            self.survival_fields.receive_plot(decode(message)?);
+            self.receive_farm_plot(decode(message)?, output);
             return Ok(());
         }
         if message.is::<shared::protocol::SurvivalFieldWorkProgress>() {
@@ -4197,6 +4198,25 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
 
 impl Account {
     /// A survival story/prestige message into `survival_story`; any other message comes back.
+    fn receive_farm_plot(
+        &mut self,
+        plot: shared::protocol::SurvivalFarmPlot,
+        output: &mut Vec<AccountEvent>,
+    ) {
+        use shared::protocol::SurvivalPlotStage::{Growing, Planted, Ripe, Sprouting};
+        if plot.stage == Ripe
+            && let Some(crop) = plot.crop_object
+            && let Some(previous) = self.survival_fields.plot(plot.object)
+        {
+            let same_crop = previous.crop_object == Some(crop);
+            let was_growing = matches!(previous.stage, Planted | Sprouting | Growing);
+            if same_crop && was_growing {
+                output.push(AccountEvent::SurvivalCropRipened(crop));
+            }
+        }
+        self.survival_fields.receive_plot(plot);
+    }
+
     fn receive_survival_story(
         &mut self,
         message: ProtocolMessage,

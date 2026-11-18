@@ -43,7 +43,7 @@ use shared::protocol::{
     SURVIVAL_FARM_PLOT_ENTRY, SURVIVAL_FIRE_ENTRY,
 };
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
@@ -196,6 +196,7 @@ pub(crate) struct GameObjects {
     objects: HashMap<u64, ObjectNode>,
     farm_visuals: farm_visuals::FarmVisuals,
     field_reveals: Vec<u64>,
+    ripening_cues: HashSet<u64>,
     /// Objects whose authored collision answers the game-object layer. When none does, a
     /// floor ray on that layer cannot hit and the query is skipped.
     colliding: usize,
@@ -366,6 +367,7 @@ impl GameObjects {
             objects: HashMap::new(),
             farm_visuals: farm_visuals::FarmVisuals::default(),
             field_reveals: Vec::new(),
+            ripening_cues: HashSet::new(),
             colliding: 0,
             shape_bounds: HashMap::new(),
             collision_epoch: 0,
@@ -744,12 +746,14 @@ impl GameObjects {
         Ok(())
     }
 
-    fn attach_farm_appearance(&mut self, id: u64, model: &mut Gd<Node3D>, authored_birth: bool) {
+    fn attach_farm_appearance(&mut self, id: u64, model: &mut Gd<Node3D>) -> Result<(), String> {
+        if self.objects[&id].farm.is_none() {
+            return Ok(());
+        }
+        let authored_birth = farm_visuals::play_authored_spawn(model)?;
         let previous = self.model_node(id);
         let object = self.objects.get_mut(&id).expect("farm object exists");
-        let Some(farm) = object.farm.as_mut() else {
-            return;
-        };
+        let farm = object.farm.as_mut().expect("farm appearance exists");
         let is_crop = farm_visuals::is_crop(object.display_id);
         let was_visible = previous.is_some();
         if let Some(previous) = previous {
@@ -770,10 +774,33 @@ impl GameObjects {
             model.set_scale(Vector3::ONE * farm.scale);
         }
         farm.shown_display = Some(object.display_id);
+        Ok(())
     }
 
-    pub(crate) fn advance_farm_visuals(&mut self, delta: f32) {
+    pub(crate) fn queue_crop_ripening(&mut self, crop: u64) {
+        self.ripening_cues.insert(crop);
+    }
+
+    pub(crate) fn advance_farm_visuals(
+        &mut self,
+        delta: f32,
+        effects: &mut crate::spell_effects::SpellEffects,
+    ) -> Result<(), String> {
         self.farm_visuals.advance(delta);
+        let mut result = Ok(());
+        self.ripening_cues.retain(|id| {
+            let Some(object) = self.objects.get(id).filter(|object| object.has_visual()) else {
+                return true;
+            };
+            match farm_visuals::play_ripening_dust(effects, &object.node) {
+                Ok(played) => !played,
+                Err(error) => {
+                    result = Err(format!("Crop {id} ripening dust: {error}"));
+                    false
+                }
+            }
+        });
+        result
     }
 
     pub(crate) fn take_field_reveals(&mut self) -> Vec<u64> {
@@ -902,16 +929,9 @@ impl GameObjects {
             visual.free();
             return Err(error);
         }
-        let farm = object.farm.is_some();
-        if farm {
-            let authored_birth = match farm_visuals::play_authored_spawn(&visual) {
-                Ok(played) => played,
-                Err(error) => {
-                    visual.free();
-                    return Err(error);
-                }
-            };
-            self.attach_farm_appearance(id, &mut visual, authored_birth);
+        if let Err(error) = self.attach_farm_appearance(id, &mut visual) {
+            visual.free();
+            return Err(error);
         }
         self.objects
             .get_mut(&id)
@@ -1146,6 +1166,7 @@ impl GameObjects {
             self.collision_epoch = self.collision_epoch.wrapping_add(1);
         }
         self.field_reveals.retain(|&plot| plot != id);
+        self.ripening_cues.remove(&id);
         Some(object)
     }
 
@@ -1174,6 +1195,7 @@ impl GameObjects {
     pub fn reset(&mut self) {
         self.farm_visuals.reset();
         self.field_reveals.clear();
+        self.ripening_cues.clear();
         for (_, object) in self.objects.drain() {
             object.node.free();
         }

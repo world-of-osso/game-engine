@@ -35,10 +35,15 @@ impl SurvivalWorldFields {
             hidden: field.hide_doodads,
         };
         for unique_id in field.doodad_unique_ids {
-            if self.doodads.get(&unique_id) == Some(&next) {
+            let previous = self.doodads.get(&unique_id).copied();
+            // A harvested original crop never returns in this campaign. The older
+            // field message can still be in flight when the replicated soil appears.
+            if previous.is_some_and(|old| {
+                old == next || (old.hidden && old.plot_object == next.plot_object)
+            }) {
                 continue;
             }
-            let previous = self.doodads.insert(unique_id, next);
+            self.doodads.insert(unique_id, next);
             if next.hidden
                 && previous.is_some_and(|old| !old.hidden && old.plot_object == next.plot_object)
             {

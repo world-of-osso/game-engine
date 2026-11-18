@@ -436,6 +436,25 @@ fn survival_farming_and_fishing_messages_reach_the_fields_state() {
     ] {
         assert!(dispatch(&mut account, message).is_empty());
     }
+    let growing = SurvivalFarmPlot {
+        object: 310,
+        crop_object: Some(311),
+        stage: SurvivalPlotStage::Growing,
+        growth: 0.8,
+        ..plot
+    };
+    let ripe = SurvivalFarmPlot {
+        object: 310,
+        crop_object: Some(311),
+        ..plot
+    };
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(growing)).is_empty());
+    assert!(matches!(
+        dispatch(&mut account, ProtocolMessage::for_tests(ripe)).as_slice(),
+        [AccountEvent::SurvivalCropRipened(311)]
+    ));
+    assert!(dispatch(&mut account, ProtocolMessage::for_tests(ripe)).is_empty());
+
     let fields = &mut account.survival_fields;
     assert_eq!(
         fields.plot(301),

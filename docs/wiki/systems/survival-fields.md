@@ -12,11 +12,11 @@ How the client shows a survivor's farm plots, field work and fishing (spec: [sur
 
 ## Objects
 
-Plots, crops, bobbers, nets, ice holes and racks are server mode objects with ordinary `GameObjectInfo`; `game_objects.rs` renders them by display ID. GOOBER and FISHINGNODE objects take the interact cursor and a right-click sends `UseGameObject` (`meeting_stones.rs` for the bobber). A plot's name and soil model change with its stage; a changed display rebuilds the node, a changed name reaches the replica (and the tooltip) — the server must mark the object in `ReplicationDirtyQueue` for either to arrive.
+Plots, crops, bobbers, nets, ice holes and racks are server mode objects with ordinary `GameObjectInfo`; `game_objects.rs` renders them by display ID. GOOBER and FISHINGNODE objects take the interact cursor and a right-click sends `UseGameObject` (`meeting_stones.rs` for the bobber). A plot's name reaches the replica (and the tooltip) at once. The stable GameObject root keeps the old stage visual until the new one has loaded; the blend takes 0.60 s. A display change leaves the outgoing mesh to fade after its pick shape is removed, and a scale-only change uses the same mesh. A despawned crop fades off its existing soil. The [Ranch evidence](../investigations/sunsong-crop-transitions.md) covers the authored M2 search, the ripening dust cue and the chosen Survival timing. `SceneryFade` reuses the model's materials: the transitions tick instance transparency and transform only, with a fade shader change at each opacity-band boundary, not a material rebuild each frame.
 
 ## Existing world crops
 
-The server's `SurvivalWorldFieldPlot` carries the normal plot state, each covered ADT MDDF unique ID and a hide flag. `account.rs` stores the nested plot in `SurvivalFieldsState` and forwards the message to `SurvivalWorldFields`. Before the first harvest, the client attaches a pick area from each crop doodad to the farm-anchor server ID; the anchor's `GameObjectInfo` has display ID 0, so it does not load a second crop model. After harvest, the client removes those pick areas and calls `TerrainObjects::set_doodad_suppressed`; the normal farm-object pipeline then shows the tilled-soil model. World reset removes the old bindings and restores suppressed doodads. The server names the anchor `Ripe <crop>`, and the existing plot tooltip adds “Ready to harvest.”
+The server's `SurvivalWorldFieldPlot` carries the normal plot state, each covered ADT MDDF unique ID and a hide flag. `account.rs` stores the nested plot in `SurvivalFieldsState` and forwards the message to `SurvivalWorldFields`. Before the first harvest, the client attaches a pick area from each crop doodad to the farm-anchor server ID; the anchor's `GameObjectInfo` has display ID 0, so it does not load a second crop model. After harvest, the client removes those pick areas and fades the original MDDF crop out when the tilled-soil model is ready. It applies the fade on top of scenery distance opacity, then suppresses the doodad. World reset removes the old bindings and restores suppressed doodads. The server names the anchor `Ripe <crop>`, and the existing plot tooltip adds “Ready to harvest.”
 
 ## Tension bar
 
@@ -37,4 +37,5 @@ Retail `TugOfWar` laid out as `UIWidgetTemplateTugOfWarMixin:Setup` with the `ge
 
 ## See Also
 
+- [[sunsong-crop-transitions]] — Retail spawn, display and spell kit evidence.
 - [[terrain]] — streamed ADT doodads and their scene lifecycle.

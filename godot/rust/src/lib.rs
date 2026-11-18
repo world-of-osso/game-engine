@@ -3124,7 +3124,8 @@ impl GameClient {
                 Ok(c.update_survival_wood(d)?)
             }),
             ("Survival farm visuals", |c, d| {
-                c.game_objects.advance_farm_visuals(d);
+                c.game_objects
+                    .advance_farm_visuals(d, &mut c.spell_effects)?;
                 Ok(c.update_survival_world_fields(d)?)
             }),
             ("Loading", |c, d| c.update_loading_readiness(d)),
@@ -3309,6 +3310,7 @@ impl GameClient {
             AccountEvent::SurvivalWorldFieldPlot(field) => {
                 self.survival_world_fields.receive(field)
             }
+            AccountEvent::SurvivalCropRipened(crop) => self.game_objects.queue_crop_ripening(crop),
             AccountEvent::SurvivalFootprints(footprints) => {
                 self.receive_survival_footprints(footprints)
             }
