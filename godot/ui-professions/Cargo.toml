@@ -15,7 +15,7 @@ game-engine-core = { path = "../core" }
 # ProfessionBook/Recipe, quality/counts, shared CSV readers, chrome and tooltips stay base.
 game-engine-ui-model = { path = "../ui-model" }
 # Authoritative crafting/order/specialization snapshots retain wire identities.
-shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "53f903a025cecde723936198365f9f2d6f0230b9" }
+shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "793984aa80f3b601c0bc582f10959a34dd19d505" }
 ui-toolkit = { package = "ui-toolkit-core", path = "../../../ui-toolkit/core" }
 
 [dev-dependencies]
