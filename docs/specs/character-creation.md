@@ -37,11 +37,11 @@ Character creation in `src/scenes/char_create/` and `godot/ui-model/src/ui/scree
 
 ### Survival backgrounds
 
-- [ ] In Forever, Survival replaces the class grid with icon buttons for Medic, Mechanic, Hunter, Builder, Farmer and Militia, in shared-protocol order. They fit in one centered row at 1280×720. Each has a visible name and a distinct icon from the installed Retail art.
-- [ ] Use the Retail `CharacterCreateClassButtonTemplate` circle mask, metal ring, hover and selected glow, and its disabled treatment if a choice is disabled. All six backgrounds are available to each survivor race. The row starts without a selection; a click selects only that background and enables Customize.
-- [ ] The hovered button owns a tooltip on its right with the background name, starting skills, kit and signature action ([game-mode select](game-mode-select.md#character-creation)); leaving the button hides it. Standard class choices and Survival creation payloads do not change.
+- [x] In Forever, Survival replaces the class grid with icon buttons for Medic, Mechanic, Hunter, Builder, Farmer and Militia, in shared-protocol order. They fit in one centered row at 1280×720. Each has a visible name and a distinct icon from the installed Retail art.
+- [x] Use the Retail `CharacterCreateClassButtonTemplate` circle mask, metal ring, hover and selected glow, and its disabled treatment if a choice is disabled. All six backgrounds are available to each survivor race. The row starts without a selection; a click selects only that background and enables Customize.
+- [x] The hovered button owns a tooltip on its right with the background name, starting skills, kit and signature action; leaving the button hides it. Standard class choices and the [Survival creation request](game-mode-select.md#character-creation) do not change.
 
-Tests: `godot/ui-model/tests/char_create.rs` checks authored icon and hover art identities and tooltip placement. `godot/tests/survival_background_icons.gd` drives the offline Forever creation screen through the native mouse input and tooltip routes.
+Tests: `godot/ui-model/tests/char_create.rs` checks the FileDataIDs, ring and hover art, disabled class treatment, and tooltip placement. `godot/tests/survival_background_icons.gd` drives the offline Forever creation screen: each icon has a rendered texture, each hover shows its tooltip, each click transfers the selected glow, and Customize opens after selection.
 
 ### Skyborne (Forever 1.60.1.70205)
 

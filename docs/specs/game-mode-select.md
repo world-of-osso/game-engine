@@ -81,6 +81,7 @@ GDExtension routes actions. The session and network side is
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
 - `godot/tests/game_mode_select_capture.gd` — live layout (drawer, name on Enter World clear of the drawer), hover, tooltip and pulse states with crops; the survival race picker with Blood Elf labelled Sunborn
 - `godot/tests/game_mode_drawer_close.gd` — real-server Escape, inside, MODE and outside presses through the GameClient input route (`GODOT_TEST_SERVER`, `GODOT_TEST_ACCOUNT`, `GODOT_TEST_PASSWORD`)
+- `godot/tests/survival_background_icons.gd` — offline Forever preview with the native creation screen, pointer selection and GlueTooltip.
 
 ## Current proof
 
