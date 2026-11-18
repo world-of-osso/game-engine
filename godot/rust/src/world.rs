@@ -1177,8 +1177,27 @@ fn sync_unit_sheath(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModel
     unit.model_bounds = unit.visual.as_ref().and_then(model_bounds_of);
 }
 
+fn sync_corpse_pose(unit: &mut UnitNode) {
+    let Some(mut animation) = unit.animation_player() else {
+        return;
+    };
+    match animation.bind_mut().hold_corpse_pose() {
+        Ok(clip) => {
+            unit.death_applied = true;
+            unit.animation = Some(clip);
+        }
+        Err(error) => {
+            godot_error!("Player corpse pose: {error}");
+        }
+    }
+}
+
 fn sync_unit_animation(unit: &mut UnitNode, snapshot: Unit, fallbacks: &HashMap<u16, u16>) {
     if unit.is_player || unit.death_applied {
+        return;
+    }
+    if crate::replicated::is_player_corpse(snapshot) {
+        sync_corpse_pose(unit);
         return;
     }
     let Some(mut animation) = unit
@@ -1526,6 +1545,7 @@ impl WorldUnits {
             .get::<Player>()
             .map(|player| player.name.as_str())
             .or_else(|| snapshot.get::<Npc>().map(|npc| npc.name.as_str()))
+            .or_else(|| crate::replicated::is_player_corpse(snapshot).then_some("PlayerCorpse"))
         else {
             return;
         };
