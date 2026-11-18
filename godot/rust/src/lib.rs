@@ -143,6 +143,7 @@ mod survival_roofs;
 mod survival_story;
 mod survival_wood;
 mod survival_world_fields;
+mod survival_zone_text;
 mod swim;
 mod talking_head;
 mod targeting;
@@ -329,6 +330,7 @@ pub struct GameClient {
     survival_bases: survival_bases::SurvivalBasesHud,
     /// Survival story collector, prestige choice/reset and chapter toast.
     survival_story: survival_story::SurvivalStoryHud,
+    survival_zone_text: survival_zone_text::SurvivalZoneText,
     chat: chat::Chat,
     encounter: encounter::EncounterHud,
     /// The TalkingHead frame and its speaker (survival horde radio reports).
@@ -550,6 +552,7 @@ impl INode3D for GameClient {
             survival_health: Default::default(),
             survival_bases: Default::default(),
             survival_story: Default::default(),
+            survival_zone_text: Default::default(),
             chat: Default::default(),
             encounter: Default::default(),
             talking_head: Default::default(),
@@ -3126,6 +3129,9 @@ impl GameClient {
             ("Loading", |c, d| c.update_loading_readiness(d)),
             ("World errors", |c, d| Ok(c.update_world_errors(d)?)),
             ("Mirror timers", |c, d| Ok(c.update_mirror_timers(d)?)),
+            ("Survival zone text", |c, d| {
+                Ok(c.update_survival_zone_text(d)?)
+            }),
             ("Survival HUD", |c, _| Ok(c.update_survival_hud()?)),
             ("Survival conditions", |c, _| {
                 Ok(c.update_survival_conditions()?)
@@ -3426,6 +3432,7 @@ impl GameClient {
                 self.receive_creation_result(success, error)?
             }
             AccountEvent::MirrorTimer(message) => self.receive_mirror_timer(message)?,
+            AccountEvent::SurvivalSessionEntered(name) => self.survival_zone_text.queue(name),
             AccountEvent::SurvivalStatus(status) => self.receive_survival_status(*status)?,
             AccountEvent::SurvivalInteriorState(state) => {
                 self.receive_survival_interior_state(state)

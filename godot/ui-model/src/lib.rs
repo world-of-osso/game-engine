@@ -193,6 +193,7 @@ pub mod survival_needs_hud;
 pub mod survival_stashes;
 pub mod survival_story;
 pub mod survival_treatment;
+pub mod survival_zone_text;
 
 #[path = "ui/screens/mirror_timer_component.rs"]
 pub mod mirror_timer_component;
