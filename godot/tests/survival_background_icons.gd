@@ -3,6 +3,7 @@ extends SceneTree
 ## SURVIVAL_BG_CAPTURE_PATH optionally saves the full Forever picker row as a 3x PNG.
 
 const SIZE := Vector2i(1280, 720)
+const STARTUP_TIMEOUT_MS := 120000
 const BACKGROUNDS := ["Medic", "Mechanic", "Hunter", "Builder", "Farmer", "Militia"]
 const SIGNATURES := ["Triage:", "Field Repair:", "Track:", "Quick Brace:", "Forage:", "Steady Aim:"]
 
@@ -60,22 +61,30 @@ func check_picker() -> bool:
 		return false
 	if not await capture_row():
 		return false
-	await click(next.get_global_rect().get_center())
+	var next_center := next.get_global_rect().get_center()
+	move(next_center)
+	await process_frame
+	await click(next_center)
 	return completion.require(control("CharCreateNameInput") != null, "Customize opens") and completion.case_done()
 
 func open_picker() -> bool:
-	for argument in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	var screen := args.find("--screen")
+	if not completion.require(screen >= 0 and screen + 1 < args.size() and args[screen + 1] == "charcreate", "Pass --screen charcreate after --"):
+		return false
+	for argument in args:
 		if argument == "--server" or argument.begins_with("--server="):
 			return completion.fail("This fixture must stay offline")
 	client = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
-	var deadline := Time.get_ticks_msec() + 30000
+	# Cold runs initialize the local CASC resolver and customization catalogs.
+	var deadline := Time.get_ticks_msec() + STARTUP_TIMEOUT_MS
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		ui = client.get_node_or_null("CharacterCreateUI")
 		if ui != null:
 			break
-	if not completion.require(ui != null, "Pass --screen charcreate after --"):
+	if not completion.require(ui != null, "CharacterCreateUI did not mount after asset startup"):
 		return false
 	var error: String = client.preview_world_skin(true)
 	if not completion.require(error.is_empty(), error):

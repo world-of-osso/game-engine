@@ -16,6 +16,13 @@ fn frame<'a>(model: &'a CharacterCreateModel, name: &str) -> &'a ui_toolkit::fra
         .unwrap()
 }
 
+fn texture_source<'a>(model: &'a CharacterCreateModel, name: &str) -> &'a TextureSource {
+    let Some(WidgetData::Texture(texture)) = &frame(model, name).widget_data else {
+        panic!("{name} is not a texture");
+    };
+    &texture.source
+}
+
 fn action(model: &CharacterCreateModel, name: &str) -> Option<CharCreateAction> {
     frame(model, name)
         .onclick
@@ -76,7 +83,13 @@ fn authored_race_class_mode_retains_named_actions_and_navigation() {
         action(&model, "Class_2"),
         Some(CharCreateAction::SelectClass(2))
     );
-    assert_eq!(action(&model, "Class_7"), None); // Human Shaman is unavailable.
+    // Human Shaman uses the disabled version of the shared class-style button.
+    assert_eq!(action(&model, "Class_7"), None);
+    assert_eq!(
+        texture_source(&model, "Class_7_Ring"),
+        &TextureSource::Atlas("charactercreate-ring-metaldark-disabled".into())
+    );
+    assert_eq!(frame(&model, "Class_7_Icon").alpha, 0.25);
     assert_eq!(action(&model, BACK_BUTTON.0), Some(CharCreateAction::Back));
     assert_eq!(
         action(&model, NEXT_BUTTON.0),
@@ -233,11 +246,15 @@ fn survival_creation_replaces_the_class_grid_with_retail_icon_buttons() {
         (Militia, 1373908),
     ] {
         let name = background_button_name(background);
-        let icon = frame(&model, &format!("{name}_Icon"));
-        assert!(
-            matches!(&icon.widget_data, Some(WidgetData::Texture(texture))
-            if texture.source == TextureSource::FileDataId(fdid) && !icon.hidden),
-            "{name}"
+        let icon = format!("{name}_Icon");
+        assert_eq!(
+            texture_source(&model, &icon),
+            &TextureSource::FileDataId(fdid)
+        );
+        assert!(!frame(&model, &icon).hidden, "{icon}");
+        assert_eq!(
+            texture_source(&model, &format!("{name}_Ring")),
+            &TextureSource::Atlas("charactercreate-ring-metaldark".into())
         );
         assert_eq!(
             label_text(&model, &format!("{name}_Label")),
