@@ -75,7 +75,7 @@ func record_frame() -> void:
 	var login := visible_control("LoginUI", "LoginRoot") != null or visible_control("LoginUI", "UsernameInput") != null
 	var camp := visible_control("CharacterSelectStartupUI", "CharSelectStartupCampsite") != null
 	var card := visible_control("CharacterSelectUI", "CharCard_0")
-	trace.store_line("%d\t%d\t%d\t%s\t%d\t%d\t%s\t%s" % [frame, elapsed, login, label, camp, card != null, state.ui_skin, bounds])
+	trace.store_line("%d\t%d\t%d\t%s\t%d\t%d\t%s\t%s" % [frame, elapsed, int(login), label, int(camp), int(card != null), state.ui_skin, bounds])
 	if (status != null or card != null) and state.ui_skin != "Forever":
 		fail("saved-token glue did not use Forever")
 		return
