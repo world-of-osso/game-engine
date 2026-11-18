@@ -916,7 +916,14 @@ impl GameObjects {
                     return Err(error);
                 }
             };
-            model.add_child(&object.node);
+            let mut node = object.node;
+            model.add_child(&node);
+            if part.drop_cm > 0 {
+                // A wall's foundation copy reaches down to lower ground; it is neither
+                // collision nor the object's bounds.
+                node.set_position(Vector3::new(0.0, -f32::from(part.drop_cm) / 100.0, 0.0));
+                continue;
+            }
             faces.extend(object.faces);
             bounds = Some(bounds.map_or(object.bounds, |all| all.merge(object.bounds)));
         }

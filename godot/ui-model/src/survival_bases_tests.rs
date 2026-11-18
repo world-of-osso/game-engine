@@ -330,6 +330,7 @@ fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
         segment_snap_reach: 2.0,
         shelter_height: 10.0,
         deck_tolerance: 1.0,
+        room_level_tolerance: 1.0,
     });
     let shapes_changed = state.request_placement_check(moved_builder).unwrap();
     assert_ne!(
@@ -886,6 +887,7 @@ fn shapes() -> SurvivalStructureShapes {
         segment_snap_reach: 2.0,
         shelter_height: 10.0,
         deck_tolerance: 1.5,
+        room_level_tolerance: 1.0,
     }
 }
 

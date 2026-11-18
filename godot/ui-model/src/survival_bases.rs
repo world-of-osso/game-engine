@@ -17,8 +17,8 @@ use shared::protocol::{
     SurvivalPlacementCheck, SurvivalPlacementCheckResult, SurvivalPlacementSite,
     SurvivalStorageContents, SurvivalStorageDeposit, SurvivalStorageWithdraw,
     SurvivalStructureFootprint, SurvivalStructureInfo, SurvivalStructureKind,
-    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures,
-    survival_placement_error,
+    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures, is_room_cell_piece,
+    is_room_wall, survival_placement_error, survival_room_cell, survival_room_wall_level,
 };
 use shared::protocol::{
     SurvivalCover, SurvivalLookout, SurvivalPose, SurvivalRoofSite, SurvivalStructureShape,
@@ -619,13 +619,62 @@ impl SurvivalBasesState {
         Ok((snapped.pose, joined_structures))
     }
 
+    /// The server's room-kit rules over the structures the client knows: a floor, ceiling
+    /// or hip roof fills its cell; a room wall takes the level of the room it joins.
+    fn room_kit_pose(
+        &self,
+        kind: SurvivalStructureKind,
+        pose: SurvivalPose,
+        joined_structures: &[u64],
+        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+    ) -> Result<SurvivalPose, SurvivalBuildError> {
+        let shapes = self
+            .shapes
+            .as_ref()
+            .ok_or(SurvivalBuildError::InvalidTarget)?;
+        let tolerance = shapes.room_level_tolerance;
+        if is_room_cell_piece(kind) {
+            let existing: Vec<(SurvivalStructureKind, SurvivalPose)> = self
+                .structures
+                .values()
+                .filter(|other| is_room_wall(other.kind) || is_room_cell_piece(other.kind))
+                .map(|other| (other.kind, self::pose(other)))
+                .collect();
+            return survival_room_cell(
+                kind,
+                (pose.x, pose.y),
+                &shapes.shapes,
+                &existing,
+                tolerance,
+                ground,
+            );
+        }
+        let joined: Vec<(SurvivalStructureKind, SurvivalPose)> = joined_structures
+            .iter()
+            .filter_map(|object| self.structures.get(object))
+            .map(|other| (other.kind, self::pose(other)))
+            .collect();
+        let indices: Vec<usize> = (0..joined.len()).collect();
+        let z = survival_room_wall_level(
+            kind,
+            pose,
+            &shapes.shapes,
+            &joined,
+            &indices,
+            tolerance,
+            ground,
+        )?;
+        Ok(SurvivalPose { z, ..pose })
+    }
+
     fn ground_preview(
         &self,
         kind: SurvivalStructureKind,
         requested: SurvivalPose,
         builder: (f32, f32),
-        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
+        mut ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
     ) -> (SurvivalPose, Option<SurvivalBuildError>) {
+        let room_kit = is_room_wall(kind) || is_room_cell_piece(kind);
         let (mut pose, joined_structures) = if is_survival_perimeter_segment(kind) {
             match self.perimeter_snap(kind, requested) {
                 Ok(snap) => snap,
@@ -634,6 +683,12 @@ impl SurvivalBasesState {
         } else {
             (requested, Vec::new())
         };
+        if room_kit {
+            match self.room_kit_pose(kind, pose, &joined_structures, &mut ground) {
+                Ok(placed) => pose = placed,
+                Err(error) => return (pose, Some(error)),
+            }
+        }
         match self.placement_excluding_structures(
             kind,
             (pose.x, pose.y),
@@ -642,7 +697,9 @@ impl SurvivalBasesState {
             ground,
         ) {
             Ok(height) => {
-                pose.z = height;
+                if !room_kit {
+                    pose.z = height;
+                }
                 (pose, None)
             }
             Err(error) => (pose, Some(error)),
@@ -671,7 +728,7 @@ impl SurvivalBasesState {
         self.structures
             .iter()
             .filter_map(|(object, structure)| {
-                (!excluded_structures.contains(object) && !structure.kind.is_overhead())
+                (!excluded_structures.contains(object) && !structure.kind.takes_no_ground())
                     .then(|| footprint(structure))
             })
             .collect()
