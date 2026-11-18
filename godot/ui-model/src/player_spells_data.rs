@@ -21,10 +21,17 @@ impl PlayerSpellsTab {
     }
 }
 
-/// One spell entry of a category.
+/// Spells and survival abilities use separate server protocols and ID spaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpellbookItemId {
+    Spell(u32),
+    Survival(shared::protocol::SurvivalAbilityId),
+}
+
+/// One entry of a spellbook category.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpellbookItemView {
-    pub spell_id: u32,
+    pub id: SpellbookItemId,
     pub name: String,
     pub subtext: String,
     pub icon_fdid: u32,

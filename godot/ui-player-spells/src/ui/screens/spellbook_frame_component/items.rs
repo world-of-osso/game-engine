@@ -135,7 +135,7 @@ fn render_item_texts(
 
 pub(super) fn item(item: &SpellbookItemView, rect: [f32; 2], s: f32) -> Element {
     let [x, y] = rect;
-    let name = spell_item_name(item.spell_id);
+    let name = book_item_name(item.id);
     let children = item_children(&name, item, s);
     let button = item_button(&name, item, s);
     rsx! {
@@ -249,7 +249,7 @@ fn item_button(name: &str, item: &SpellbookItemView, s: f32) -> Element {
         }
     };
     if !item.passive && item.available_at.is_none() {
-        let onclick = format!("{ACTION_SPELLBOOK_CAST}{}", item.spell_id);
+        let onclick = book_item_action(item.id);
         let WidgetChild::Widget(widget) = &mut button[0] else {
             unreachable!("rsx button produces a widget");
         };
@@ -340,8 +340,9 @@ pub fn apply_spellbook_postsetup(state: &SpellbookFrameState, registry: &mut Fra
         return;
     };
     for item in category.groups.iter().flat_map(|group| &group.items) {
-        fit_item_name(registry, &format!("{}Name", spell_item_name(item.spell_id)));
-        let name = format!("{}Icon", spell_item_name(item.spell_id));
+        let item_name = book_item_name(item.id);
+        fit_item_name(registry, &format!("{item_name}Name"));
+        let name = format!("{item_name}Icon");
         if let Some(id) = registry.get_by_name(&name)
             && let Some(frame) = registry.get_mut(id)
             && let Some(WidgetData::Texture(texture)) = frame.widget_data.as_mut()

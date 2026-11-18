@@ -1,5 +1,5 @@
 //! Existing spell-caption case, retaining its original module/test name.
-use game_engine_ui_model::player_spells_data::SpellbookItemView;
+use game_engine_ui_model::player_spells_data::{SpellbookItemId, SpellbookItemView};
 use game_engine_ui_player_spells::spellbook_frame_component::{
     SpellbookCategory, SpellbookFrameState, SpellbookGroup, apply_spellbook_postsetup,
     spellbook_frame_screen,
@@ -67,7 +67,7 @@ fn textfit_long_spell_name_stays_above_subtext_and_level_in_both_skins() {
                         ]
                         .into_iter()
                         .map(|(spell_id, name)| SpellbookItemView {
-                            spell_id,
+                            id: SpellbookItemId::Spell(spell_id),
                             name: name.into(),
                             subtext: "Passive".into(),
                             icon_fdid: 135911,

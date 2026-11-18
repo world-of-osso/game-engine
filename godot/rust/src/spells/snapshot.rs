@@ -179,7 +179,16 @@ impl GameClient {
             .flat_map(|group| &group.items)
             .map(|item| {
                 let mut entry = VarDictionary::new();
-                entry.set("id", i64::from(item.spell_id));
+                match item.id {
+                    game_engine_ui_model::player_spells_data::SpellbookItemId::Spell(id) => {
+                        entry.set("id", i64::from(id));
+                    }
+                    game_engine_ui_model::player_spells_data::SpellbookItemId::Survival(
+                        ability,
+                    ) => {
+                        entry.set("ability", format!("{ability:?}"));
+                    }
+                }
                 entry.set("name", item.name.as_str());
                 entry.set("available_at", i64::from(item.available_at.unwrap_or(0)));
                 entry

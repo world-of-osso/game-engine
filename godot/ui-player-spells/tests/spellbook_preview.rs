@@ -1,4 +1,4 @@
-use game_engine_ui_model::player_spells_data::PlayerSpellsTab;
+use game_engine_ui_model::player_spells_data::{PlayerSpellsTab, SpellbookItemId};
 use game_engine_ui_player_spells::spellbook_frame_component::{
     SPELLBOOK_FRAME, apply_spellbook_postsetup, spellbook_frame_screen,
 };
@@ -26,7 +26,7 @@ fn mage_preview_projects_visible_player_spells_in_both_skins_and_all_pages() {
                     .iter()
                     .flat_map(|c| &c.groups)
                     .flat_map(|g| &g.items)
-                    .any(|spell| spell.spell_id == 116
+                    .any(|spell| spell.id == SpellbookItemId::Spell(116)
                         && spell.name == "Frostbolt"
                         && spell.icon_fdid != 0)
             );
