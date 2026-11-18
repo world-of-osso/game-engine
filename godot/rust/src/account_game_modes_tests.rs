@@ -433,6 +433,7 @@ fn survival_farming_and_fishing_messages_reach_the_fields_state() {
             work,
             state: SurvivalActionState::Started { duration_ms: 2_000 },
             spell: Some(111_123),
+            story: None,
         }),
         ProtocolMessage::for_tests(SurvivalFieldWorkFailed {
             work,

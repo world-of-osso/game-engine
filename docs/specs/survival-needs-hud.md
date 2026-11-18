@@ -53,7 +53,7 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - [ ] Body weight label (candidate C1) and comforts (candidate C3) wait for design changes on the server; the comforts row is ready but nothing adds a comfort.
 - [ ] The protocol revision is shared-protocol `survival/wave1`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
 - [ ] With a comfort shown, the Forever comforts row (60 units above the rings) reaches the cast bar at BOTTOM (0, 268); nothing adds a comfort yet. The pet action bar slot (4 above Action Bar 3) overlaps the frame; survivors have no pet bar.
-- [ ] The Forever PlayerFrame keeps the survivor's health and labels its stamina current and maximum in place of the class resource. Fatigue, wetness and last-noise readouts sit below that frame. Carry weight remains in the backpack, injuries and infection in the conditions row, and the day, season and weather in the minimap clock tooltip (§19).
+- [x] The Forever PlayerFrame keeps the survivor's health and labels its stamina current and maximum in place of the class resource. Fatigue, wetness and last-noise readouts sit below it. Carry weight stays in the backpack, injuries and infection in the conditions row, and day, season and weather in the minimap clock tooltip (§19). `forever_survivor_power_uses_stamina_and_renders_its_condition_readouts` checks the frame; the lead accepted both private Forever crops in `AgentShared/2026-11-18/survival-spec-gaps-5/`.
 
 ## Out of scope
 

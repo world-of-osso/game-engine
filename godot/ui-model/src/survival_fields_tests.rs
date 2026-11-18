@@ -103,9 +103,10 @@ fn camp_crafting_boiling_uses_the_waterskin_icon_and_its_own_cast() {
         work,
         state: SurvivalActionState::Started { duration_ms: 5_000 },
         spell: None,
+        story: None,
     };
-    state.receive_progress(progress);
-    assert_eq!(field_work_text(work), "Boiling Water");
+    state.receive_progress(progress.clone());
+    assert_eq!(state.cast().unwrap().0.spell_name, "Boiling Water");
     assert_eq!(state.cast_item(field_cast_id(&progress)), Some(7770));
     state.receive_failed(SurvivalFieldWorkFailed {
         work,
@@ -126,14 +127,57 @@ fn camp_crafting_boiling_uses_the_waterskin_icon_and_its_own_cast() {
 /// item icon; its end finishes or interrupts the bar; a refusal waits for the
 /// UIErrorsFrame.
 #[test]
+fn story_work_uses_only_the_server_title_icon_and_refusal() {
+    let mut state = SurvivalFieldsState::default();
+    let work = SurvivalFieldWork::Story { object: 42 };
+    let mut progress = SurvivalFieldWorkProgress {
+        work,
+        state: SurvivalActionState::Started {
+            duration_ms: 10_000,
+        },
+        spell: None,
+        story: None,
+    };
+    state.receive_progress(progress.clone());
+    assert!(state.cast().is_none(), "there is no guessed story title");
+    progress.story = Some(shared::protocol::SurvivalStoryWorkPresentation {
+        title: "Plagued Granary".into(),
+        icon_item: 23_480,
+    });
+    state.receive_progress(progress);
+    let (cast, item) = state.cast().expect("server-authored work cast");
+    assert_eq!(cast.spell_name, "Plagued Granary");
+    assert_eq!(cast.duration, 10.0);
+    assert_eq!(item, Some(23_480));
+    let id = cast.spell_id;
+    state.receive_progress(SurvivalFieldWorkProgress {
+        work,
+        state: SurvivalActionState::Interrupted,
+        spell: None,
+        story: None,
+    });
+    assert_eq!(state.take_ended(), [(id, true)]);
+    assert!(state.cast().is_none());
+    state.receive_failed(SurvivalFieldWorkFailed {
+        work,
+        error: SurvivalFieldError::Story("Light a torch first.".into()),
+    });
+    assert_eq!(
+        state.take_errors(|_| String::new()),
+        ["Light a torch first."]
+    );
+}
+
+#[test]
 fn field_work_runs_on_the_cast_bar_and_refusals_wait_for_the_error_frame() {
     let mut state = SurvivalFieldsState::default();
     let till = SurvivalFieldWorkProgress {
         work: SurvivalFieldWork::Till { object: SOIL },
         state: SurvivalActionState::Started { duration_ms: 3_000 },
         spell: Some(115_344),
+        story: None,
     };
-    state.receive_progress(till);
+    state.receive_progress(till.clone());
     let (cast, item) = state.cast().unwrap();
     assert_eq!((cast.spell_id, cast.duration, item), (115_344, 3.0, None));
     assert!(cast.spell_name.is_empty(), "named from the spell catalog");
@@ -153,8 +197,9 @@ fn field_work_runs_on_the_cast_bar_and_refusals_wait_for_the_error_frame() {
             duration_ms: 10_000,
         },
         spell: None,
+        story: None,
     };
-    state.receive_progress(cut);
+    state.receive_progress(cut.clone());
     let (cast, item) = state.cast().unwrap();
     assert_eq!(cast.spell_name, "Cutting Ice");
     assert_eq!(item, Some(853));
@@ -182,6 +227,7 @@ fn field_work_runs_on_the_cast_bar_and_refusals_wait_for_the_error_frame() {
         work: SurvivalFieldWork::Harvest { object: CROP },
         state: SurvivalActionState::Started { duration_ms: 2_000 },
         spell: None,
+        story: None,
     });
     let (cast, item) = state.cast().unwrap();
     assert_eq!(

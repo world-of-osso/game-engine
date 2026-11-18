@@ -5,6 +5,7 @@ The client presents the world-shared survival story and prestige decisions from 
 ## What it must do
 
 - [x] Present server story progress in the existing scenario tracker, approved radio lines in TalkingHead, and chapter rewards in the invasion alert toast.
+- [x] Show the server-authored Act II work title and Retail item icon on the existing player cast bar. Show the precise refusal in UIErrorsFrame; interrupt the cast on server cancellation.
 - [ ] Wrap long scenario objective labels to two lines without covering the next objective.
 - [ ] Replace the active chapter's area POIs on the world map and minimap, without showing another campaign's pins. The world map shows the place label on hover.
 - [ ] A chapter with only experience still opens the invasion alert, using the Retail XP icon; the scenario stage end sound plays when its toast opens.
@@ -41,8 +42,8 @@ The client presents the world-shared survival story and prestige decisions from 
 
 ## Known gaps (current cycle)
 
-- [ ] Render and verify the objective places of later acts as their server chapters are authored.
+- [ ] Render and verify Act III–V objective places as their server chapters are authored.
 
 ## Out of scope
 
-Acts II–V content, and new player magic. Story and prestige prose remains owned by the server's approved `story_strings.tsv` table.
+Acts III–V content, and new player magic. Story and prestige prose remains owned by the server's approved `story_strings.tsv` table.
