@@ -76,6 +76,15 @@ def allowed(repo_name, path, tracked):
         return False
     if repo_name == ROOT_NAME and parts[0] not in ROOT_PATHS:
         return False
+    # Protocol crate sources embed tracked string tables with include_str!
+    # (survival_wp11_strings.tsv); a context without them cannot compile.
+    if (
+        tracked
+        and repo_name == "shared-protocol"
+        and parts[0] == "src"
+        and path.suffix in {".tsv", ".csv"}
+    ):
+        return True
     # Shared battleground brackets embed tracked reference CSVs at compile time.
     if (
         tracked

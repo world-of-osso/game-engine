@@ -426,6 +426,17 @@ class EngineBuildTests(unittest.TestCase):
         self.assertEqual(files.get("shared-protocol/" + relative), rows)
         self.assertNotIn("shared-protocol/scripts/reference/private.csv", files)
 
+    def test_shared_protocol_string_table_is_staged(self):
+        shared = self.base / "shared-protocol"
+        relative = "src/protocol/survival_wp11_strings.tsv"
+        rows = "key\ttext\nfrozen\tThe ground is frozen.\n"
+        self._put(shared, relative, rows)
+        self._git(shared, "add", relative)
+        self._git(shared, "commit", "-qm", "add embedded string table")
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.records()[0]["files"].get("shared-protocol/" + relative), rows)
+
     def test_source_snapshot_and_originating_install(self):
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
