@@ -362,6 +362,33 @@ fn promo_button_pulses_until_hovered_or_selected_and_keeps_its_label() {
 }
 
 #[test]
+fn a_confirmed_promo_mode_keeps_its_label_but_does_not_pulse_again() {
+    let mut model = model();
+    let mut state = hosted(true);
+    let survival = button_name(GAME_MODE_SURVIVAL);
+    let pulse = format!("{survival}Pulse");
+    sync_state(&mut model, &state);
+    assert!(shown(&model, &pulse));
+
+    assert_eq!(state.request(GAME_MODE_SURVIVAL), Some(GAME_MODE_SURVIVAL));
+    assert!(!state.accept_character_list(GAME_MODE_STANDARD, Some("Unavailable".into())));
+    sync_state(&mut model, &state);
+    assert!(
+        shown(&model, &pulse),
+        "a failed switch does not acknowledge the pulse"
+    );
+
+    assert_eq!(state.request(GAME_MODE_SURVIVAL), Some(GAME_MODE_SURVIVAL));
+    assert!(state.accept_character_list(GAME_MODE_SURVIVAL, None));
+    assert_eq!(state.request(GAME_MODE_STANDARD), Some(GAME_MODE_STANDARD));
+    assert!(state.accept_character_list(GAME_MODE_STANDARD, None));
+    state.toggle_drawer();
+    sync_state(&mut model, &state);
+    assert!(!shown(&model, &pulse));
+    assert_eq!(label(&model, &format!("{survival}PromoLabel")), "New");
+}
+
+#[test]
 fn promo_logo_shrinks_and_rises_to_fit_its_label() {
     let mode = survival(true);
     let rect = logo_rect(&mode, 0.9);
