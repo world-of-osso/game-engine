@@ -1,7 +1,9 @@
 //! Synchronize authored child regions with their owning Retail template button state.
+use crate::menu_primitives::MENU_HIGHLIGHT;
 use ui_toolkit::{
     frame::{Frame, WidgetData},
     registry::FrameRegistry,
+    strata::DrawLayer,
     widgets::{
         button::{ButtonData, ButtonState},
         texture::TextureSource,
@@ -89,6 +91,7 @@ fn template_region_update(registry: &FrameRegistry, frame: &Frame) -> Option<Reg
         return None;
     };
     let visible = match &frame.widget_data {
+        _ if is_menu_hover_region(frame) => Some(button.hovered && button.enabled),
         Some(WidgetData::Texture(texture))
             if matches!(
                 texture.source,
@@ -167,7 +170,7 @@ fn apply_texture_flags(registry: &mut FrameRegistry) {
             };
             let template_art = matches!(
                 texture.source,
-                TextureSource::FileDataId(516764 | 516763 | 136810 | 6839810)
+                TextureSource::FileDataId(516764 | 516763 | 6839810)
             );
             template_art.then_some(frame.id)
         })
@@ -321,18 +324,31 @@ fn find_filter_background<'a>(registry: &'a FrameRegistry, owner: &Frame) -> Opt
     })
 }
 
+fn is_menu_hover_region(frame: &Frame) -> bool {
+    frame.draw_layer == DrawLayer::Background
+        && matches!(&frame.widget_data, Some(WidgetData::Texture(texture))
+            if texture.source == TextureSource::FileDataId(MENU_HIGHLIGHT))
+}
+
 /// MenuTemplates.SetHierarchyEnabled desaturates every texture under disabled entries.
 fn apply_menu_disabled_art(registry: &mut FrameRegistry) {
-    let updates: Vec<_> = registry.frames_iter().filter_map(|frame| {
-        let Some(WidgetData::Texture(_))=&frame.widget_data else {return None;};
-        let owner=registry.get(frame.parent_id?)?;
-        let Some(WidgetData::Button(button))=&owner.widget_data else {return None;};
-        let menu_element=owner.children.iter().any(|id| {
-            registry.get(*id).is_some_and(|child| child.draw_layer==ui_toolkit::strata::DrawLayer::Highlight
-                && matches!(&child.widget_data,Some(WidgetData::Texture(texture)) if texture.source==TextureSource::FileDataId(136810)))
-        });
-        menu_element.then_some((frame.id,button.state==ButtonState::Disabled))
-    }).collect();
+    let updates: Vec<_> = registry
+        .frames_iter()
+        .filter_map(|frame| {
+            let Some(WidgetData::Texture(_)) = &frame.widget_data else {
+                return None;
+            };
+            let owner = registry.get(frame.parent_id?)?;
+            let Some(WidgetData::Button(button)) = &owner.widget_data else {
+                return None;
+            };
+            let menu_element = owner
+                .children
+                .iter()
+                .any(|id| registry.get(*id).is_some_and(is_menu_hover_region));
+            menu_element.then_some((frame.id, button.state == ButtonState::Disabled))
+        })
+        .collect();
     for (id, disabled) in updates {
         let Some(WidgetData::Texture(texture)) =
             &mut registry.get_mut(id).expect("menu art").widget_data
