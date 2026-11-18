@@ -27,7 +27,7 @@ Vehicles
 
 ## How it works
 
-- `docs/wiki/systems/survival-npcs-client.md` (stub).
+- [Survival traders and missions](../wiki/systems/survival-npcs-client.md).
 - game-server `docs/specs/survival-mode.md` sections 15, 16; game-server `crates/server-survival/src/npcs/`, `vehicles/`.
 
 ## Implementation inventory
@@ -51,13 +51,13 @@ Vehicles
 - `godot/ui-survival/src/vehicle_bar.rs` tests, `godot/ui-survival/tests/vehicle_bar.rs` — skins, bars, buttons and their requests; OverrideActionBar layout (`CalcSize` 930 with exit, buttons at BOTTOM -277,17, bars inside the end caps).
 - `godot/ui-model/tests/trade_barter.rs` — a player trade keeps its money and inert partner slots; a barter shows values and clickable asked-for slots (Forever skin).
 - `godot/rust/src/account_survival_npcs.rs` tests — survival messages become `AccountEvent::SurvivalNpc`.
-- Live proof (UDP 5856, Forever skin): `data/diagnostics/survival-wp12-2026-11-15/live-4/` and its `crops/`.
+- Live proof (UDP 5874, Forever skin): `data/diagnostics/survival-traders-missions-2026-11-18/live-7/` shows the stock, returned request, balanced trade and inventory change, mission log, named rescue alert, and active escort after the siege. The earlier UDP 5856 run is historical WP12 evidence.
 
 ## Known gaps (current cycle)
 
 - [ ] The TradeFrame's two name texts are drawn under the Forever window chrome (also for player trades); the frame component predates this work.
-- [ ] Recruitment needs WP10's claims (`ClaimAreas`); until WP10 lands the server answers `Your group has no base.`.
-- [ ] The protocol revision is shared-protocol `survival/wp12`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] Claim-based recruitment is covered by the server library tests, not the UDP 5874 capture. Without a claim the server answers `Your group has no base.`.
+- [ ] A named distress radio report is pending narrative review. The separate system alert already names the bot and place. The approved rescue objective text does not describe the escort step.
 
 ## Out of scope
 
