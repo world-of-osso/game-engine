@@ -46,7 +46,7 @@ struct Ray {
 
 /// The topmost world hit. Nameplates and healer rings are selection surfaces,
 /// not interactions with the model underneath them.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WorldPointerHit {
     Nameplate(u64),
     HealerRing(u64),
@@ -54,6 +54,12 @@ pub(crate) enum WorldPointerHit {
 }
 
 impl WorldPointerHit {
+    pub(crate) fn id(self) -> u64 {
+        match self {
+            Self::Nameplate(id) | Self::HealerRing(id) | Self::Model(id) => id,
+        }
+    }
+
     pub(crate) fn tooltip_unit(self) -> Option<u64> {
         match self {
             Self::Nameplate(id) | Self::Model(id) => Some(id),
@@ -67,7 +73,10 @@ impl crate::GameClient {
     pub(crate) fn update_world_hover(&mut self) -> Result<(), crate::frame_error::FrameError> {
         self.world_hover_pick = self.pick_world_pointer();
         let cursor = self.update_hover_cursor();
-        self.apply_world_pointer_click(cursor)
+        if let Some(hit) = self.world_hover_pick {
+            self.apply_world_pointer_click(hit, cursor)?;
+        }
+        Ok(())
     }
 
     fn pick_world_pointer(&self) -> Option<WorldPointerHit> {

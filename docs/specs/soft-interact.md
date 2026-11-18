@@ -48,10 +48,10 @@ References:
 
 ## Mouse interaction
 
-Retail `interactOnLeftClick` defaults to `1` (Retail CVar dump and wow-ui-sim `src/cvars.yaml`). `Blizzard_SettingsDefinitions_Frame/Controls.lua` registers **Interact On Left Click** under **Options → Controls**. Retail GlobalStrings 22472–22473 describe left or right click on objects and friendly NPCs.
+Retail `interactOnLeftClick` defaults to `1` (`BlizzardInterfaceResources/Resources/CVars.lua`, also wow-ui-sim `src/cvars.yaml`). `Blizzard_SettingsDefinitions_Frame/Controls.lua:55` registers **Interact On Left Click** under **Options → Controls**. Retail `GlobalStrings.db2` (12.1.5.70448, IDs 22472–22473) describes left or right click on objects and friendly NPCs.
 
 - [ ] The Controls checkbox is on by default, including for a saved file with no `hud.interactOnLeftClick`. An explicit off value survives reload.
-- [ ] With the option on, left-click on a world model with a use or service cursor (gear, mail, talk, vendor, loot, etc.) runs the same action as right-click: use the game object, talk to a non-hostile service NPC, or loot an eligible corpse. This includes Survival workbenches, stations, storage and doors, and normal-mode interactables such as chests, goober objects and mailboxes. Server reach, access and use rules still apply.
+- [ ] With the option on, left-click on a world model with a use or service cursor (gear, mail, talk, vendor, loot, etc.) runs the same action as right-click: use the game object, talk to a non-hostile service NPC, or loot an eligible corpse. This includes Survival workbenches, stations, storage and doors, and normal-mode interactables such as chests, goober objects and mailboxes. Both buttons follow the same reach and access rules. Automatic doors and decorations with no use cursor do not become clickable.
 - [ ] The cursor and click use the same topmost visible world hit. UI controls consume their own clicks; nameplates and healer ground rings remain unit-selection surfaces and do not click through to the model behind them.
 - [ ] Left-click targets units with the option on or off, including units with an Attack cursor without starting an attack from the click itself. Clicking a game object or empty ground keeps the existing unit target. With the option off, left-click does not use, talk or loot; right-click interaction is unchanged on world models.
 

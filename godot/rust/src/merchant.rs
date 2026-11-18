@@ -126,6 +126,12 @@ pub(crate) enum RightClick {
     Interact,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WorldInteraction {
+    Use,
+    UseOrAttack,
+}
+
 pub(crate) fn right_click(is_npc: bool, dead: bool, distance: f32, flags: NpcFlags) -> RightClick {
     if !is_npc || dead {
         return RightClick::Target;
@@ -271,11 +277,10 @@ impl GameClient {
     /// are selectable, even if a game object is usable.
     pub(crate) fn apply_world_pointer_click(
         &mut self,
+        hit: WorldPointerHit,
         cursor: Option<ActiveWowCursor>,
     ) -> Result<(), FrameError> {
-        let input_allowed =
-            self.game_menu_ui.is_none() && self.account.session.gameplay_input_allowed();
-        if !input_allowed {
+        if self.game_menu_ui.is_some() || !self.account.session.gameplay_input_allowed() {
             return Ok(());
         }
         let left = self
@@ -287,28 +292,34 @@ impl GameClient {
         if !left && !right {
             return Ok(());
         }
-        let Some(hit) = self.world_hover_pick else {
-            return Ok(());
-        };
-        let id = match hit {
-            WorldPointerHit::Model(id)
-            | WorldPointerHit::Nameplate(id)
-            | WorldPointerHit::HealerRing(id) => id,
-        };
-        if self.replica.unit(id).is_some_and(is_unit) {
+        let model = matches!(hit, WorldPointerHit::Model(_));
+        let id = hit.id();
+        if (left || model) && self.replica.unit(id).is_some_and(is_unit) {
             self.set_target(Some(id));
         }
-        let left_interact = left
-            && self.client_options.hud.interact_on_left_click
-            && cursor.is_some_and(ActiveWowCursor::advertises_world_interaction);
-        if matches!(hit, WorldPointerHit::Model(_)) && (right || left_interact) {
-            self.interact_unit(id)?;
+        if !model {
+            return Ok(());
+        }
+        if right {
+            return self.interact_unit(id);
+        }
+        let advertises_use = cursor.is_some_and(ActiveWowCursor::advertises_world_interaction);
+        if advertises_use && self.client_options.hud.interact_on_left_click {
+            self.interact_world_entity(id, WorldInteraction::Use)?;
         }
         Ok(())
     }
 
     /// `InteractUnit`: use a game object, else loot, attack or talk to a unit.
     pub(crate) fn interact_unit(&mut self, unit: u64) -> Result<(), FrameError> {
+        self.interact_world_entity(unit, WorldInteraction::UseOrAttack)
+    }
+
+    fn interact_world_entity(
+        &mut self,
+        unit: u64,
+        interaction: WorldInteraction,
+    ) -> Result<(), FrameError> {
         if self.interact_spirit_healer(unit) {
             return Ok(());
         }
@@ -328,7 +339,9 @@ impl GameClient {
         }
         // Interacting with an attackable unit attacks it (`CMSG_ATTACK_SWING`).
         if self.can_auto_attack(unit) {
-            self.start_auto_attack(unit)?;
+            if interaction == WorldInteraction::UseOrAttack {
+                self.start_auto_attack(unit)?;
+            }
         } else if self.unit_right_click(unit) == RightClick::Interact {
             self.account.send_interact(unit)?;
         }
