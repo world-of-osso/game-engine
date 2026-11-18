@@ -50,6 +50,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) mod farm_visuals;
 #[path = "game_objects/floor_ray_parity_fixture.rs"]
 mod floor_ray_parity_fixture;
 pub(crate) mod transport_wmo;
@@ -146,6 +147,22 @@ const VISUAL_BUDGET: Duration = Duration::from_millis(8);
 /// Worker result: a parsed model and its decoded textures not yet on the GPU.
 type LoadedVisual = (Arc<CachedModel>, DecodedTextures);
 
+struct FarmAppearance {
+    scale: f32,
+    shown_display: Option<u32>,
+    revealing_field: bool,
+}
+
+impl Default for FarmAppearance {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            shown_display: None,
+            revealing_field: false,
+        }
+    }
+}
+
 struct ObjectNode {
     /// The display its visual shows (or will show once loaded).
     display_id: u32,
@@ -162,6 +179,7 @@ struct ObjectNode {
     particles: Option<PlacedParticles>,
     ribbons: Option<crate::ribbons::PlacedRibbons>,
     fire_sound: Option<Gd<AudioStreamPlayer3D>>,
+    farm: Option<FarmAppearance>,
 }
 
 impl ObjectNode {
@@ -176,6 +194,8 @@ pub(crate) struct GameObjects {
     displays: Option<Result<HashMap<u32, u32>, String>>,
     animation_fallbacks: Option<Result<HashMap<u16, u16>, String>>,
     objects: HashMap<u64, ObjectNode>,
+    farm_visuals: farm_visuals::FarmVisuals,
+    field_reveals: Vec<u64>,
     /// Objects whose authored collision answers the game-object layer. When none does, a
     /// floor ray on that layer cannot hit and the query is skipped.
     colliding: usize,
@@ -344,6 +364,8 @@ impl GameObjects {
             displays: None,
             animation_fallbacks: None,
             objects: HashMap::new(),
+            farm_visuals: farm_visuals::FarmVisuals::default(),
+            field_reveals: Vec::new(),
             colliding: 0,
             shape_bounds: HashMap::new(),
             collision_epoch: 0,
@@ -546,12 +568,12 @@ impl GameObjects {
                 info.scale
             ));
         }
-        let changed = self
-            .objects
-            .get(&id)
-            .is_none_or(|old| old.display_id != info.display_id);
+        let old_display = self.objects.get(&id).map(|object| object.display_id);
+        let changed = old_display != Some(info.display_id);
+        let farm = info.entry == SURVIVAL_FARM_PLOT_ENTRY;
+        let rebuild = old_display.is_none() || (!farm && changed);
         let mut fire_sound_error = None;
-        if changed {
+        if rebuild {
             self.remove(id);
             let mut node = Node3D::new_alloc();
             node.set_name(&format!("Mailbox_{id}"));
@@ -591,25 +613,19 @@ impl GameObjects {
                     particles: None,
                     ribbons: None,
                     fire_sound,
+                    farm: farm.then(FarmAppearance::default),
                 },
             );
-            if !is_invisible_world_field_anchor(info) {
-                let fdid = self.display_fdid(info)?;
-                if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
-                    // Transports drive floors their riders stand on: built at once.
-                    let visual = self.load_transport(info, fdid)?;
-                    self.attach_visual(parent, id, visual, None, None)?;
-                } else {
-                    self.waiting.push_back((id, fdid));
-                    if !self.models.contains_key(&fdid) {
-                        self.loader.request(fdid, Priority::Now);
-                    }
-                }
-            }
+        }
+        if farm {
+            self.observe_farm_appearance(id, info, old_display);
+        }
+        if changed || rebuild {
+            self.request_visual(parent, id, info)?;
         }
         let object = self.objects.get_mut(&id).expect("object node placed above");
         // A renamed object (a survival farm plot's stage) keeps its node.
-        if !changed
+        if !rebuild
             && object.node.get_meta("game_object_name").to::<GString>() != info.name.as_str()
         {
             object
@@ -624,7 +640,9 @@ impl GameObjects {
             unit.get::<Rotation>().map_or(0.0, |r| r.y),
             0.0,
         ));
-        object.node.set_scale(Vector3::ONE * info.scale);
+        if !farm {
+            object.node.set_scale(Vector3::ONE * info.scale);
+        }
         if changed
             && self.fire_sound_gain.is_some_and(|gain| gain > 0.0)
             && let Some(player) = object.fire_sound.as_mut()
@@ -677,6 +695,97 @@ impl GameObjects {
         }
         Ok(())
     }
+    fn observe_farm_appearance(&mut self, id: u64, info: &GameObjectInfo, previous: Option<u32>) {
+        let scale_only = {
+            let object = self.objects.get_mut(&id).expect("farm object exists");
+            let farm = object.farm.as_mut().expect("farm appearance exists");
+            let desired_changed = farm.scale != info.scale || previous != Some(info.display_id);
+            farm.revealing_field |= previous == Some(0) && info.display_id != 0;
+            farm.scale = info.scale;
+            object.display_id = info.display_id;
+            if previous != Some(info.display_id) {
+                object.node.set_meta(
+                    "game_object_display_id",
+                    &(info.display_id as i64).to_variant(),
+                );
+            }
+            desired_changed && farm.shown_display == Some(info.display_id)
+        };
+        if scale_only && let Some(model) = self.model_node(id) {
+            self.farm_visuals.resize_model(id, model, info.scale);
+        }
+    }
+
+    fn request_visual(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        id: u64,
+        info: &GameObjectInfo,
+    ) -> Result<(), String> {
+        self.waiting.retain(|&(waiting, _)| waiting != id);
+        let object = &self.objects[&id];
+        let already_shown = object
+            .farm
+            .as_ref()
+            .is_some_and(|farm| farm.shown_display == Some(info.display_id));
+        if is_invisible_world_field_anchor(info) || already_shown {
+            return Ok(());
+        }
+        let fdid = self.display_fdid(info)?;
+        if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
+            // Transports drive floors their riders stand on: built at once.
+            let visual = self.load_transport(info, fdid)?;
+            return self.attach_visual(parent, id, visual, None, None);
+        }
+        self.waiting.push_back((id, fdid));
+        if !self.models.contains_key(&fdid) {
+            self.loader.request(fdid, Priority::Now);
+        }
+        Ok(())
+    }
+
+    fn attach_farm_appearance(&mut self, id: u64, model: &mut Gd<Node3D>, authored_birth: bool) {
+        let previous = self.model_node(id);
+        let object = self.objects.get_mut(&id).expect("farm object exists");
+        let Some(farm) = object.farm.as_mut() else {
+            return;
+        };
+        let is_crop = farm_visuals::is_crop(object.display_id);
+        let was_visible = previous.is_some();
+        if let Some(previous) = previous {
+            self.farm_visuals.retire_model(id, previous);
+        }
+        let revealed_field = std::mem::take(&mut farm.revealing_field);
+        if revealed_field {
+            self.field_reveals.push(id);
+        }
+        if was_visible || is_crop || revealed_field {
+            self.farm_visuals.reveal_model(
+                id,
+                model.clone(),
+                farm.scale,
+                is_crop && !authored_birth,
+            );
+        } else {
+            model.set_scale(Vector3::ONE * farm.scale);
+        }
+        farm.shown_display = Some(object.display_id);
+    }
+
+    pub(crate) fn advance_farm_visuals(&mut self, delta: f32) {
+        self.farm_visuals.advance(delta);
+    }
+
+    pub(crate) fn take_field_reveals(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.field_reveals)
+    }
+
+    pub(crate) fn is_invisible_farm_anchor(&self, id: u64) -> bool {
+        self.objects.get(&id).is_some_and(|object| {
+            object.farm.is_some() && (object.display_id == 0 || !object.has_visual())
+        })
+    }
+
     fn place_particles(
         &mut self,
         parent: &mut Gd<Node3D>,
@@ -782,7 +891,7 @@ impl GameObjects {
         &mut self,
         parent: &mut Gd<Node3D>,
         id: u64,
-        visual: Gd<Node3D>,
+        mut visual: Gd<Node3D>,
         particle_model: Option<Rc<ModelParticles>>,
         ribbon_model: Option<(Arc<CachedModel>, PathBuf)>,
     ) -> Result<(), String> {
@@ -793,7 +902,22 @@ impl GameObjects {
             visual.free();
             return Err(error);
         }
-        object.node.add_child(&visual);
+        let farm = object.farm.is_some();
+        if farm {
+            let authored_birth = match farm_visuals::play_authored_spawn(&visual) {
+                Ok(played) => played,
+                Err(error) => {
+                    visual.free();
+                    return Err(error);
+                }
+            };
+            self.attach_farm_appearance(id, &mut visual, authored_birth);
+        }
+        self.objects
+            .get_mut(&id)
+            .expect("object exists")
+            .node
+            .add_child(&visual);
         let particles = self.place_particles(parent, &visual, id, particle_model)?;
         let ribbons = if let (Some(_), Some((model, texture_dir))) = (&self.particles, ribbon_model)
         {
@@ -1013,18 +1137,43 @@ impl GameObjects {
         !self.transports.is_empty()
     }
 
-    pub fn remove(&mut self, id: u64) {
+    fn take_object(&mut self, id: u64) -> Option<ObjectNode> {
         self.transports.remove(&id);
         self.waiting.retain(|&(waiting, _)| waiting != id);
-        if let Some(object) = self.objects.remove(&id) {
-            if object.collision {
-                self.colliding -= 1;
-                self.collision_epoch = self.collision_epoch.wrapping_add(1);
-            }
+        let object = self.objects.remove(&id)?;
+        if object.collision {
+            self.colliding -= 1;
+            self.collision_epoch = self.collision_epoch.wrapping_add(1);
+        }
+        self.field_reveals.retain(|&plot| plot != id);
+        Some(object)
+    }
+
+    pub fn remove(&mut self, id: u64) {
+        self.farm_visuals.clear(id);
+        if let Some(object) = self.take_object(id) {
             object.node.free();
         }
     }
+
+    pub fn despawn(&mut self, id: u64) {
+        let crop = self
+            .objects
+            .get(&id)
+            .and_then(|object| object.farm.as_ref())
+            .and_then(|farm| farm.shown_display)
+            .is_some_and(farm_visuals::is_crop);
+        if crop && let Some(model) = self.model_node(id) {
+            let object = self.take_object(id).expect("shown farm crop");
+            self.farm_visuals.fade_despawn(id, object.node, model);
+        } else {
+            self.remove(id);
+        }
+    }
+
     pub fn reset(&mut self) {
+        self.farm_visuals.reset();
+        self.field_reveals.clear();
         for (_, object) in self.objects.drain() {
             object.node.free();
         }

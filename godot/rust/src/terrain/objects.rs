@@ -394,6 +394,7 @@ struct CulledDoodad {
     node: Gd<Node3D>,
     scenery: SceneryDistance,
     opacity: f32,
+    farm_opacity: f32,
     fade: crate::assets::material::SceneryFade,
     unique_id: u32,
     bones: Option<Gd<WowAnimationPlayer>>,
@@ -463,6 +464,7 @@ impl CulledDoodad {
             node,
             scenery,
             opacity: 1.0,
+            farm_opacity: 1.0,
             unique_id,
             clock: DeferredClock::default(),
             driven: false,
@@ -514,7 +516,7 @@ impl CulledDoodad {
             self.node.set_visible(shown);
         }
         if shown {
-            self.fade.set_opacity(opacity);
+            self.fade.set_opacity(opacity * self.farm_opacity);
         }
         self.opacity = opacity;
     }
@@ -875,6 +877,18 @@ impl TerrainObjects {
     pub fn doodad_node(&self, unique_id: u32) -> Option<Gd<Node3D>> {
         let index = *self.doodad_index.get(&unique_id)?;
         Some(self.doodads[index].node.clone())
+    }
+
+    /// Compose a live farm harvest's opacity with the doodad's ordinary scenery fade.
+    pub fn set_doodad_farm_opacity(&mut self, unique_id: u32, opacity: f32) {
+        let Some(&index) = self.doodad_index.get(&unique_id) else {
+            return;
+        };
+        let doodad = &mut self.doodads[index];
+        doodad.farm_opacity = opacity;
+        if doodad.opacity > 0.0 {
+            doodad.fade.set_opacity(doodad.opacity * opacity);
+        }
     }
 
     /// Hide the ADT doodad `unique_id` and its collision whatever its distance (a felled

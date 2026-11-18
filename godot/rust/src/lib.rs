@@ -3120,8 +3120,9 @@ impl GameClient {
                 c.expire_survival_wood_anchors(d);
                 Ok(c.update_survival_wood(d)?)
             }),
-            ("Survival world fields", |c, _| {
-                Ok(c.update_survival_world_fields()?)
+            ("Survival farm visuals", |c, d| {
+                c.game_objects.advance_farm_visuals(d);
+                Ok(c.update_survival_world_fields(d)?)
             }),
             ("Loading", |c, d| c.update_loading_readiness(d)),
             ("World errors", |c, d| Ok(c.update_world_errors(d)?)),
@@ -3538,7 +3539,8 @@ impl GameClient {
                 } => (server_id, components),
                 UnitChange::Despawned(server_id) => {
                     log_replication_removal(server_id, None);
-                    self.remove_replicated(server_id);
+                    self.game_objects.despawn(server_id);
+                    self.forget_replicated(server_id);
                     continue;
                 }
             };
@@ -3560,7 +3562,8 @@ impl GameClient {
                 }
             } else {
                 log_replication_removal(server_id, Some(unit));
-                self.remove_replicated(server_id);
+                self.game_objects.remove(server_id);
+                self.forget_replicated(server_id);
             }
         }
         if errors.is_empty() {
@@ -3570,8 +3573,7 @@ impl GameClient {
         }
     }
 
-    fn remove_replicated(&mut self, server_id: u64) {
-        self.game_objects.remove(server_id);
+    fn forget_replicated(&mut self, server_id: u64) {
         self.survival_wood.forget_object(server_id);
         self.mailbox.close_for(server_id);
         self.loot.lootable.remove(&server_id);

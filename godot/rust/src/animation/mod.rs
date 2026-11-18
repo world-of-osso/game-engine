@@ -39,6 +39,9 @@ const MIN_MOVEMENT_BLEND_MS: f32 = 150.0;
 const ANIM_DEATH: u16 = 1;
 const ANIM_DEAD: u16 = 6;
 const ANIM_STAND: u16 = 0;
+// GameObject spawn (solarityclient GameObjectAnimationState) and creature Birth.
+const ANIM_SPAWN: u16 = 145;
+const ANIM_BIRTH: u16 = 158;
 const ANIM_CLOSE: u16 = 146;
 const ANIM_OPEN: u16 = 148;
 const ANIM_OPENED: u16 = 149;
@@ -1445,6 +1448,25 @@ impl WowAnimationPlayer {
             .select_game_object_animation(requested, looping, fallbacks)?;
         self.write_poses();
         Ok(())
+    }
+
+    /// Start an actual M2 placement clip, not an AnimationData fallback to Stand.
+    pub(crate) fn play_authored_spawn(&mut self) -> Result<bool, String> {
+        let Some(animation) = self.animation.as_mut() else {
+            return Ok(false);
+        };
+        let clip = [ANIM_SPAWN, ANIM_BIRTH]
+            .into_iter()
+            .find(|&id| animation.has_base_sequence(id));
+        let Some(clip) = clip else {
+            return Ok(false);
+        };
+        animation.select_animation_id(clip, false)?;
+        animation.completion_id = animation
+            .has_base_sequence(ANIM_STAND)
+            .then_some(ANIM_STAND);
+        self.write_poses();
+        Ok(true)
     }
 
     /// `id`, or the first clip of its `AnimationData.Fallback` chain the model has.
