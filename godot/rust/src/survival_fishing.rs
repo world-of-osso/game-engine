@@ -84,10 +84,7 @@ impl crate::GameClient {
                 quality: entry.map_or(1, |entry| entry.quality),
                 count: 1,
             };
-            game_engine_ui_model::chat_frame::add_system_line(
-                &mut self.chat.model.log,
-                &game_engine_ui_model::loot_data::loot_chat_text(&content),
-            );
+            game_engine_ui_model::chat_frame::add_loot_line(&mut self.chat.model.log, &content);
         }
     }
 }

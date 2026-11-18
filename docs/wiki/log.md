@@ -1,3 +1,11 @@
+## Farm loot receipts — 2026-11-18
+
+VERIFIED (source/test): farm harvest sends the existing `LootResponse` → `LootSlotRemoved` → `LootClosed` sequence on `LootChannel`, after the bag update; it sends no system `ChatMessage`. VERIFIED (source/test): standard item removals use the local Loot channel, quality-coloured item links and Retail punctuation. VERIFIED (source/test): `loot_plain_text` keeps the IPC response free of chat markup.
+
+VERIFIED (tests/build): current server code HEAD `6c59ce643231e4fbf09ab138fe84506d8d254cb0` passes the targeted harvest test 1/1 and `server-survival --lib` 435 passed, 1 ignored. Current engine code HEAD `413112ffeb97196a4ce16587763170de65096c82` passes 16 loot-filtered UI-model tests; native extension and CLI builds exit 0 against protocol master `c3251b6c25d882f169d73de5bf9e690c84497345`.
+
+VERIFIED (private live, 2026-11-18): the replacement loot crop shows `You receive loot: [Green Cabbage]x3.` in the green Loot channel with its quality-coloured item link; the bag count rises from three to six. The other accepted crop captures remain in place. Server/admin builds exit 0 and report six dead-code warnings in unchanged `server-combat` files. See [loot and flight](systems/loot-and-flight.md#loot); the game-server evidence page is `docs/wiki/investigations/farm-crop-display-assets.md`.
+
 ## Flood river inputs — 2026-11-17
 
 VERIFIED (source/test/live): `87f8ede4e` removes WMO UV/full-depth inputs from survival floods. Six core geometry/depth tests pass; the rebuilt native client reports the same 13 inspected liquid shader/material inputs for the flood and a real river. The shared 3× captures include a noon river reference, the noon raised flood, and approved fire/Medic greetings; Quartermaster display 16336 has a separately delivered authentic appearance delta. VERIFIED (lead review, 2026-11-17): the daytime flood beside the real river is accepted. See [Survival environment](systems/survival-environment.md#world-events).
