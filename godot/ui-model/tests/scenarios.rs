@@ -5,6 +5,7 @@ use game_engine_ui_model::scenario_progress::ScenarioObjectives;
 use shared::protocol::*;
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 use ui_toolkit::frame::WidgetData;
+use ui_toolkit::layout_values::Val;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
 
@@ -64,6 +65,56 @@ fn render(objectives: &ScenarioObjectives, skin: ActiveSkin) -> FrameRegistry {
     let mut registry = FrameRegistry::new(1920., 1080.);
     Screen::new(objective_tracker_screen).sync(&ctx, &mut registry);
     registry
+}
+
+#[test]
+fn a_long_survival_criterion_wraps_without_covering_the_next_objective() {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    set_thread_skin(ActiveSkin::Forever);
+    let mut packet = progress(false);
+    packet.map_id = 0;
+    packet.instance_id = 1_000_001;
+    let stage = packet.scenario.as_mut().unwrap();
+    stage.name = "After the Harvest".into();
+    stage.title = "Static on the Line: Take Back Goldshire".into();
+    stage.kind = 0;
+    stage.flags = 0;
+    stage.num_stages = 5;
+    let first = &mut stage.criteria[0];
+    first.description = "Plagued Flesh Samples for the Argent Medic".into();
+    first.required = 8;
+    stage.criteria.push(AchievementCriterionLine {
+        order_index: 1,
+        description: "Zombies killed in Goldshire".into(),
+        current: 13,
+        required: 30,
+        ..stage.criteria[0].clone()
+    });
+    let mut objectives = ScenarioObjectives::default();
+    objectives.begin_map(0);
+    assert!(objectives.apply(packet));
+    let registry = render(&objectives, ActiveSkin::Forever);
+    let criterion = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let wrapped = criterion("ScenarioCriteria0Text");
+    let next = criterion("ScenarioCriteria1Text");
+    let (Val::Px(wrapped_top), Val::Px(next_top)) = (wrapped.position.top, next.position.top)
+    else {
+        panic!("scenario objectives must have pixel positions");
+    };
+    let Some(WidgetData::FontString(caption)) = &wrapped.widget_data else {
+        panic!("scenario objective has no caption");
+    };
+    assert_eq!(
+        caption.text,
+        "0/8 Plagued Flesh Samples for the Argent Medic"
+    );
+    assert!(caption.word_wrap);
+    assert_eq!(caption.max_lines, Some(2));
+    assert!(wrapped.height.value() >= 2.0 * next.height.value());
+    assert!(wrapped_top + wrapped.height.value() < next_top);
 }
 
 #[test]
