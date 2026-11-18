@@ -93,6 +93,7 @@ pub(super) fn player(with_running_landing: bool) -> AnimationState {
         upper_body: vec![false],
         legs_free: true,
         locomotion_speed: None,
+        work_period_ms: None,
         pose_transition: false,
         momentum: Default::default(),
     }

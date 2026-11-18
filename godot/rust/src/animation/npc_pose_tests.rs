@@ -96,6 +96,35 @@ fn guard_holds_ready1h_still_and_walks_when_moving() {
     }
 }
 
+/// The real HumanMale chop clip crosses the server contact phase at the same time as
+/// the strike, even with a conditioned (slower) period. Stand ↔ work uses normal blends.
+#[test]
+fn survival_chop_crossfades_and_reaches_contact_once_per_server_period() {
+    use shared::protocol::SURVIVAL_CHOP_CONTACT_PHASE;
+    let mut player = human_male_hd();
+    let before = player.poses();
+    let fallbacks = [(136, 62)].into_iter().collect();
+    let work = player.resolve_clip(136, &fallbacks).unwrap();
+    assert!(matches!(work, 136 | 62));
+    player.update_locomotion(work, false, false).unwrap();
+    let period = 1830_u32;
+    player.work_period_ms = std::num::NonZeroU32::new(period);
+    assert!(pose_distance(&before, &player.poses()) < 1e-4);
+    let duration = f64::from(player.sequences[player.current].duration);
+    let contact_ms = f64::from(period) * SURVIVAL_CHOP_CONTACT_PHASE;
+    for delta in [contact_ms, f64::from(period), f64::from(period)] {
+        player.advance(delta).unwrap();
+        assert!((player.time_ms / duration - SURVIVAL_CHOP_CONTACT_PHASE).abs() < 1e-5);
+    }
+    let contact = player.poses();
+    assert!(pose_distance(&before, &contact) > 0.1);
+    player.update_locomotion(0, false, false).unwrap();
+    player.work_period_ms = None;
+    assert!(pose_distance(&contact, &player.poses()) < 1e-4);
+    player.advance(1000.0).unwrap();
+    assert!(player.transition.is_none());
+}
+
 /// A sleeping (100) or sitting (97) Petty Criminal lies or sits: its keyframes come from
 /// the external `.anim` files and move the body well away from Stand.
 #[test]

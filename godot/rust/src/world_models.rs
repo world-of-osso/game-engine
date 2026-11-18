@@ -1235,6 +1235,79 @@ mod tests {
         );
     }
 
+    #[test]
+    fn survival_chop_moves_the_equipped_axe_to_the_right_palm_and_back() {
+        use game_engine_network::replica::Replica;
+        use shared::components::{EquippedAppearanceEntry, Player};
+        use shared::item_data::ItemDefinitionSource;
+        use shared::protocol::SurvivalChop;
+
+        let data_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let mut models = WorldModels::new(data_root);
+        let gear = models.catalogs.gear().unwrap();
+        assert_eq!(
+            gear.pose_anim_id(&crate::world::chop_pose()).unwrap(),
+            Some(136)
+        );
+        for (item_id, inventory_type, model, sheath) in
+            [(853, 13, 144424, 32), (3189, 17, 144910, 26)]
+        {
+            let mut replica = Replica::for_tests();
+            replica.insert(
+                5,
+                Player {
+                    name: "Woodcutter".into(),
+                    race: 1,
+                    class: 1,
+                    appearance: Default::default(),
+                },
+            );
+            replica.insert(
+                5,
+                EquipmentAppearance {
+                    entries: vec![EquippedAppearanceEntry {
+                        slot: EquipmentVisualSlot::MainHand,
+                        item_id: Some(item_id),
+                        definition_source: Some(ItemDefinitionSource::Retail),
+                        display_info_id: None,
+                        inventory_type,
+                        hidden: false,
+                    }],
+                },
+            );
+            fn placement(
+                replica: &Replica,
+                models: &mut WorldModels,
+            ) -> Vec<(EquipmentSlot, Option<u32>)> {
+                let player = replica.unit(5).unwrap();
+                models
+                    .player_weapon_placements(
+                        player.get().unwrap(),
+                        crate::world::unit_sheath(player),
+                    )
+                    .unwrap()
+            }
+            let equipment = replica.unit(5).unwrap().get().unwrap();
+            let resolved = resolve_equipment_appearance(equipment, models.outfit(), 1, 0).unwrap();
+            assert_eq!(resolved.runtime_models[0].slot, EquipmentSlot::MainHand);
+            assert_eq!(resolved.runtime_models[0].fdid, model);
+            assert_eq!(
+                placement(&replica, &mut models),
+                [(EquipmentSlot::MainHand, Some(sheath))]
+            );
+            replica.insert(5, SurvivalChop { period_ms: 1500 });
+            assert_eq!(
+                placement(&replica, &mut models),
+                [(EquipmentSlot::MainHand, Some(1))]
+            );
+            replica.remove::<SurvivalChop>(5);
+            assert_eq!(
+                placement(&replica, &mut models),
+                [(EquipmentSlot::MainHand, Some(sheath))]
+            );
+        }
+    }
+
     /// Stockade Guard 46405's sword and shield leave the hands for the hip and back when
     /// sheathed; the rifleman's ranged copy of its rifle is not shown.
     #[test]

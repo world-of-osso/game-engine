@@ -1,6 +1,47 @@
 //! Playback of DB2 kits on a detached caster: the spell census, preview kits and placed
 //! objects without a unit.
 use super::*;
+use crate::spell_assets::sound_assets;
+
+/// How a kit's authored models are placed without its original caster.
+#[derive(Clone, Copy)]
+pub(crate) enum PlacedModels {
+    Authored,
+    AtAnchor,
+    Without(u32),
+    SoundOnly,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PlacedKit {
+    pub visual: u32,
+    pub kit: u32,
+    pub spell: u32,
+    /// The authored delay already elapsed when the caller observed the event.
+    pub advance_seconds: f32,
+    pub models: PlacedModels,
+}
+
+impl PlacedKit {
+    pub(crate) fn project(self, mut kit: VisualKit) -> VisualKit {
+        match self.models {
+            PlacedModels::SoundOnly => kit.models.clear(),
+            PlacedModels::Without(fdid) => kit.models.retain(|model| model.model_fdid != fdid),
+            PlacedModels::AtAnchor => {
+                for model in &mut kit.models {
+                    model.attachment = None;
+                    model.offset = [0.0; 3];
+                }
+            }
+            PlacedModels::Authored => {}
+        }
+        for model in &mut kit.models {
+            model.start_delay = (model.start_delay - self.advance_seconds).max(0.0);
+        }
+        kit.end = VisualEvent::OneShot;
+        kit
+    }
+}
 
 impl SpellEffects {
     /// Return None while the client catalog or one of the kit's models is loading.
@@ -9,24 +50,53 @@ impl SpellEffects {
         visual: u32,
         kit_id: u32,
     ) -> Result<Option<VisualKit>, String> {
+        let Some(kit) = self.lookup_placed_kit(visual, kit_id)? else {
+            return Ok(None);
+        };
+        self.request_kit_assets(&kit);
+        Ok(self.kit_models_ready(&kit)?.then_some(kit))
+    }
+
+    fn lookup_placed_kit(&mut self, visual: u32, kit_id: u32) -> Result<Option<VisualKit>, String> {
         let Some(catalog) = self.catalog()? else {
             return Ok(None);
         };
-        let kit = catalog
+        catalog
             .diagnostic_kit(visual, kit_id)
-            .ok_or_else(|| format!("visual {visual} has no kit {kit_id}"))?;
-        for model in &kit.models {
-            self.assets
-                .request(SpellAsset::Model(model.model_fdid), Priority::Now);
+            .map(Some)
+            .ok_or_else(|| format!("visual {visual} has no kit {kit_id}"))
+    }
+
+    fn request_kit_assets(&mut self, kit: &VisualKit) {
+        let models = kit
+            .models
+            .iter()
+            .map(|model| SpellAsset::Model(model.model_fdid));
+        let sounds = kit.sounds.iter().flat_map(sound_assets);
+        for asset in models.chain(sounds) {
+            self.assets.request(asset, Priority::Now);
         }
+    }
+
+    fn kit_models_ready(&self, kit: &VisualKit) -> Result<bool, String> {
         for model in &kit.models {
             match self.assets.model(model.model_fdid) {
-                None => return Ok(None),
+                None => return Ok(false),
                 Some(Err(error)) => return Err(error),
                 Some(Ok(_)) => {}
             }
         }
-        Ok(Some(kit))
+        Ok(true)
+    }
+
+    /// Queue all models and sounds this placed event will use, not the models it omits.
+    /// Returns false only while the DB2 catalog is not available to queue them.
+    pub(crate) fn prefetch_placed_kit(&mut self, spec: PlacedKit) -> Result<bool, String> {
+        let Some(kit) = self.lookup_placed_kit(spec.visual, spec.kit)? else {
+            return Ok(false);
+        };
+        self.request_kit_assets(&spec.project(kit));
+        Ok(true)
     }
 
     /// Queue a detached kit, with the EffectName scale range on the AreaTrigger path.
@@ -51,35 +121,26 @@ impl SpellEffects {
         );
     }
 
-    /// Play `kit` once at `anchor`, a placed object with no unit (a survival tree's cut or
-    /// its landing): its models (when `models`) and its own sound kits on the anchor.
-    /// `advance` seconds come off every model's start delay: the caller starts the kit at
-    /// the moment its delay leads up to. Returns false while its models are loading.
+    /// Play a one-shot DB2 kit at a placed anchor with no unit. Returns false while
+    /// its catalog or a required model is loading.
     pub(crate) fn play_placed_kit(
         &mut self,
-        (visual, kit_id, spell_id): (u32, u32, u32),
+        spec: PlacedKit,
         anchor: &Gd<Node3D>,
-        advance: f32,
-        models: bool,
-        omit_model: Option<u32>,
     ) -> Result<bool, String> {
-        let Some(mut kit) = self.census_prepare(visual, kit_id)? else {
+        let Some(kit) = self.lookup_placed_kit(spec.visual, spec.kit)? else {
             return Ok(false);
         };
-        if models {
-            for model in &mut kit.models {
-                model.start_delay = (model.start_delay - advance).max(0.0);
-            }
-            if let Some(omit) = omit_model {
-                kit.models.retain(|model| model.model_fdid != omit);
-            }
-            kit.end = VisualEvent::OneShot;
-            self.census_start(&kit, anchor.instance_id(), spell_id, false);
+        let kit = spec.project(kit);
+        self.request_kit_assets(&kit);
+        if !self.kit_models_ready(&kit)? {
+            return Ok(false);
         }
+        self.census_start(&kit, anchor.instance_id(), spec.spell, false);
         let cue = SoundCue {
             unit: 0,
-            spell_id,
-            kit_id,
+            spell_id: spec.spell,
+            kit_id: spec.kit,
             hold: None,
             source: SoundSource::Kit,
         };

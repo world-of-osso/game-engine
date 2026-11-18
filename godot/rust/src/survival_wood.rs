@@ -25,22 +25,39 @@ use godot::prelude::*;
 use shared::protocol::{SurvivalTree, SurvivalTreeState, SurvivalTrees};
 
 use crate::assets::material::{SceneryFade, copy_material, shared_texture};
+use crate::spell_effects::{PlacedKit, PlacedModels};
 use crate::terrain::objects::TerrainObjects;
 
-/// Harvesting Timber (spell 269331), SpellVisual 70228: kit 97409 throws
-/// `spells/splintering_wood.m2` at each swing after its 1.0 s StartDelay; kit 99849 is the
-/// final blow's splinters and `spells/xplosion_dust_impact_noflash.m2`.
 const TIMBER_SPELL: u32 = 269_331;
 const TIMBER_VISUAL: u32 = 70_228;
-const CHIPS_KIT: u32 = 97_409;
-const DUST_KIT: u32 = 99_849;
-/// `xplosion_dust_impact_noflash.m2` drew as a dark, solid disc in the held-out prototype
-/// capture. Keep the landing kit's authored splinters and omit this one bad particle model.
-const DARK_DUST_MODEL: u32 = 522_081;
-/// "Lumberjackin'" SpellVisual 77582 kit 98909: SoundKit 107345, the
-/// `fx_emote_chopping_wood` strike sounds.
-const CHOP_SOUND_VISUAL: u32 = 77_582;
-const CHOP_SOUND_KIT: u32 = 98_909;
+/// Retail `SpellVisualKitModelAttach` 365955: splinters 1.5 yd in front of the
+/// caster after a 1 s wind-up. Our anchor already marks the cut at contact.
+const CHIPS: PlacedKit = PlacedKit {
+    visual: TIMBER_VISUAL,
+    kit: 97_409,
+    spell: TIMBER_SPELL,
+    advance_seconds: 1.0,
+    models: PlacedModels::AtAnchor,
+};
+/// Lumberjackin' visual 77582 kit 98909: SoundKit 107345 at the cut, not its
+/// separate caster model effects.
+const CHOP_SOUND: PlacedKit = PlacedKit {
+    visual: 77_582,
+    kit: 98_909,
+    spell: TIMBER_SPELL,
+    advance_seconds: 0.0,
+    models: PlacedModels::SoundOnly,
+};
+/// Keep the final kit's splinters. `xplosion_dust_impact_noflash.m2` (522081)
+/// drew a dark disc in the prototype.
+const LANDING: PlacedKit = PlacedKit {
+    visual: TIMBER_VISUAL,
+    kit: 99_849,
+    spell: TIMBER_SPELL,
+    advance_seconds: 0.0,
+    models: PlacedModels::Without(522_081),
+};
+const WOOD_KITS: [PlacedKit; 3] = [CHIPS, CHOP_SOUND, LANDING];
 /// The crown's branches bend: in the landing test they count at this share of their
 /// spread (the prototype's 35%, with the landed crown then pressed onto the terrain).
 const CROWN_GIVE: f32 = 0.35;
@@ -86,7 +103,7 @@ struct TreeView {
     rest: Option<Transform3D>,
     /// Its trunk's base in the world, read when first needed (reading a mesh's arrays
     /// waits for the renderer).
-    base: Option<Vector3>,
+    trunk: Option<TrunkPlacement>,
     /// The fall was seen live: its object in view went from standing to felled.
     fell_live: bool,
     felled: Option<Felled>,
@@ -153,6 +170,7 @@ pub(crate) struct SurvivalWood {
     objects: HashMap<u64, u32>,
     /// The terrain objects' surface epoch the doodad bindings were last checked at.
     epoch: Option<u64>,
+    kits_prefetched: bool,
     effects: Vec<WoodEffect>,
     root: Option<Gd<Node3D>>,
 }
@@ -215,7 +233,7 @@ impl SurvivalWood {
             object: None,
             picked: None,
             rest: None,
-            base: None,
+            trunk: None,
             fell_live: false,
             felled: None,
             growth: None,
@@ -252,6 +270,7 @@ impl SurvivalWood {
         }
         self.objects.clear();
         self.epoch = None;
+        self.kits_prefetched = false;
         self.effects.clear();
         if let Some(root) = self.root.take()
             && root.is_instance_valid()
@@ -446,10 +465,13 @@ fn animate_view(
     if !needs_base {
         return animate_fall(view, delta, effects);
     }
-    let base = *view.base.get_or_insert_with(|| trunk_base(&node, rest));
+    let trunk = view
+        .trunk
+        .get_or_insert_with(|| trunk_placement(&node, rest));
+    let base = trunk.base;
     if view.strikes > 0 && view.tree.standing() {
         view.strikes = 0;
-        effects.push(WoodEffect::Strike(base + Vector3::UP * CUT_HEIGHT));
+        effects.push(WoodEffect::Strike(trunk.cut));
         // The tree shakes in the plane of the camera's view of it: any horizontal axis.
         let axis = Vector3::new(base.z.sin(), 0.0, base.x.cos()).normalized_or_zero();
         view.shake = Some((
@@ -505,8 +527,13 @@ fn animate_fall(view: &mut TreeView, delta: f32, effects: &mut Vec<WoodEffect>) 
     }
 }
 
-/// The trunk's base in world space: the middle of the model's lowest vertices.
-fn trunk_base(node: &Gd<Node3D>, rest: Transform3D) -> Vector3 {
+struct TrunkPlacement {
+    base: Vector3,
+    cut: Vector3,
+}
+
+/// World-space pivot and cut, using the same foliage-adjusted cut as the stump mesh.
+fn trunk_placement(node: &Gd<Node3D>, rest: Transform3D) -> TrunkPlacement {
     let surfaces = batch_surfaces(node)
         .into_iter()
         .map(|(_, surface)| surface)
@@ -517,9 +544,13 @@ fn trunk_base(node: &Gd<Node3D>, rest: Transform3D) -> Vector3 {
         .map(|point| point.y)
         .reduce(f32::min)
         .unwrap_or(0.0);
-    let axis =
-        tree_felling::trunk_cut(&surfaces, f32::INFINITY).map_or(Vec2::ZERO, |(axis, _)| axis);
-    rest * Vector3::new(axis.x, base, axis.y)
+    let scale = rest.basis.get_scale().x;
+    let (axis, cut) = tree_felling::trunk_cut(&surfaces, CUT_HEIGHT / scale)
+        .unwrap_or((Vec2::ZERO, CUT_HEIGHT / scale));
+    TrunkPlacement {
+        base: rest * Vector3::new(axis.x, base, axis.y),
+        cut: rest * Vector3::new(axis.x, cut, axis.y),
+    }
 }
 
 /// The doodad's M2 batch meshes with their vertex streams in the doodad's model space.
@@ -1027,6 +1058,7 @@ fn to_glam(value: Vector3) -> Vec3 {
 impl crate::GameClient {
     /// Trees bound, cut and animated this frame; their strike and landing effects played.
     pub(crate) fn update_survival_wood(&mut self, delta: f32) -> Result<(), String> {
+        self.prefetch_wood_kits()?;
         let minutes = self.survival_world_minutes();
         let space = self
             .base()
@@ -1053,6 +1085,19 @@ impl crate::GameClient {
         result
     }
 
+    fn prefetch_wood_kits(&mut self) -> Result<(), String> {
+        if self.survival_wood.kits_prefetched || !self.account.is_survivor() {
+            return Ok(());
+        }
+        for kit in WOOD_KITS {
+            if !self.spell_effects.prefetch_placed_kit(kit)? {
+                return Ok(());
+            }
+        }
+        self.survival_wood.kits_prefetched = true;
+        Ok(())
+    }
+
     /// The survival world's game minutes now, from its last clock message.
     fn survival_world_minutes(&self) -> Option<f64> {
         let clock = self.survival.clock()?;
@@ -1061,36 +1106,23 @@ impl crate::GameClient {
     }
 
     fn play_wood_effect(&mut self, effect: WoodEffect) -> Result<(), String> {
-        let (at, kits): (Vector3, &[((u32, u32), f32, bool, Option<u32>)]) = match effect {
-            WoodEffect::Strike(at) => (
-                at,
-                &[
-                    ((TIMBER_VISUAL, CHIPS_KIT), 0.0, true, None),
-                    ((CHOP_SOUND_VISUAL, CHOP_SOUND_KIT), 0.0, false, None),
-                ],
-            ),
-            WoodEffect::Landed(at) => (
-                at,
-                &[((TIMBER_VISUAL, DUST_KIT), 0.0, true, Some(DARK_DUST_MODEL))],
-            ),
+        let (at, kits): (Vector3, &[PlacedKit]) = match effect {
+            WoodEffect::Strike(at) => (at, &[CHIPS, CHOP_SOUND]),
+            WoodEffect::Landed(at) => (at, &[LANDING]),
         };
         let anchor = crate::spell_effects::effect_anchor("SurvivalWoodEffect", at);
         let mut parent = self.to_gd().upcast::<Node3D>();
         parent.add_child(&anchor);
-        for &((visual, kit), advance, models, omit_model) in kits {
-            let played = self.spell_effects.play_placed_kit(
-                (visual, kit, TIMBER_SPELL),
-                &anchor,
-                advance,
-                models,
-                omit_model,
-            )?;
-            if !played {
-                godot_print!("survival wood: kit {kit} still loading, skipped at {at}");
+        self.survival_wood_anchors
+            .push((anchor.clone(), WOOD_EFFECT_SECS));
+        for &kit in kits {
+            if !self.spell_effects.play_placed_kit(kit, &anchor)? {
+                godot_print!(
+                    "survival wood: kit {} still loading, skipped at {at}",
+                    kit.kit
+                );
             }
         }
-        // The anchor goes once its chips and dust have played out.
-        self.survival_wood_anchors.push((anchor, WOOD_EFFECT_SECS));
         Ok(())
     }
 
@@ -1113,5 +1145,51 @@ impl crate::GameClient {
                 anchor.free();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use game_engine_core::spell_visual::SpellVisualCatalog;
+    use std::path::Path;
+
+    #[test]
+    fn survival_chop_contact_uses_retail_splinters_without_caster_windup_or_dark_disc() {
+        const SPLINTERS: u32 = 517_176;
+        const DARK_DISC: u32 = 522_081;
+        let db2 = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/data/db2/active");
+        let catalog = SpellVisualCatalog::build(&db2).unwrap();
+        let authored = |spec: PlacedKit| catalog.diagnostic_kit(spec.visual, spec.kit).unwrap();
+
+        let timber = authored(CHIPS);
+        assert_eq!(timber.models[0].attachment, Some(34));
+        assert_eq!(timber.models[0].offset, [1.5, 0.0, 0.5]);
+        assert_eq!(timber.models[0].start_delay, 1.0);
+        let contact = CHIPS.project(timber);
+        assert_eq!(contact.models.len(), 1);
+        let chips = &contact.models[0];
+        assert_eq!(chips.model_fdid, SPLINTERS);
+        assert_eq!(chips.attachment, None);
+        assert_eq!(chips.offset, [0.0; 3]);
+        assert_eq!(chips.start_delay, 0.0);
+
+        let retail_landing = authored(LANDING);
+        assert!(
+            retail_landing
+                .models
+                .iter()
+                .any(|model| model.model_fdid == DARK_DISC)
+        );
+        let impact = LANDING.project(retail_landing);
+        assert_eq!(impact.models.len(), 1);
+        assert_eq!(impact.models[0].model_fdid, SPLINTERS);
+        assert_eq!(impact.models[0].offset, [0.0, 0.0, 0.5]);
+
+        let chop = authored(CHOP_SOUND);
+        assert!(!chop.sounds.is_empty());
+        let sound = CHOP_SOUND.project(chop.clone());
+        assert_eq!(sound.sounds.len(), chop.sounds.len());
+        assert!(sound.models.is_empty());
     }
 }
