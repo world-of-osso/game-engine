@@ -34,21 +34,15 @@ pub struct CharacterSelectStartupView {
     pub notice: CharacterSelectNotice,
     /// The authored art for the same campsite covers its incomplete 3D drawables.
     pub backdrop: Option<CampsitePreview>,
-    pub cover_incomplete_scene: bool,
 }
 
 pub fn character_select_startup_screen(ctx: &SharedContext) -> Element {
     let view = ctx
         .get::<CharacterSelectStartupView>()
         .expect("startup view");
-    let cover_color = if view.cover_incomplete_scene {
-        "0,0,0,1"
-    } else {
-        "0,0,0,0"
-    };
     rsx! {
         r#frame { name: "CharSelectStartupBackground", stretch: true, mouse_enabled: true,
-            strata: FrameStrata::Background, background_color: cover_color,
+            strata: FrameStrata::Background,
             {campsite_art(view.backdrop)}
         }
         {glue_dialog(&view.notice)}
@@ -82,7 +76,7 @@ fn glue_dialog(notice: &CharacterSelectNotice) -> Element {
             translate_x: "-50%", translate_y: "-50%",
             texture { name: "CharSelectGlueDialogBackground", width: "auto", height: "auto",
                 texture_atlas: "UI-Frame-DialogBox-BackgroundTile", pos_type: "absolute",
-                left: 8.0, right: 8.0, top: 9.0, bottom: 9.0, }
+                left: 8.0, right: 8.0, top: 9.0, bottom: 9.0, horiz_tile: true, vert_tile: true, }
             {crate::game_menu_main::sliced_atlas("CharSelectGlueDialogBorder", "UI-DiamondDialogBox-Border", [WIDTH,height], [32.0;4])}
             fontstring { name: "CharSelectGlueDialogText", width: 450.0, height: TEXT_HEIGHT,
                 text, font: GameFont::FrizQuadrata, font_size: 18.0, font_color: GOLD,

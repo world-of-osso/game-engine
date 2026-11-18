@@ -18,7 +18,7 @@ use crate::{GameClient, frame_error::FrameError, ui::RegistryUi};
 pub(super) struct CharacterSelectStartupUi {
     pub ui: Gd<RegistryUi>,
     view: CharacterSelectStartupView,
-    campsite_art: Option<CampsitePreview>,
+    campsite_art: CampsitePreview,
 }
 
 impl GameClient {
@@ -27,14 +27,15 @@ impl GameClient {
         let campsite_art = campsites
             .scenes
             .first()
-            .and_then(|scene| scene.preview_image);
+            .and_then(|scene| scene.preview_image)
+            .ok_or("The default campsite has no character-select backdrop art")?;
         let view = CharacterSelectStartupView {
             notice: self.character_select_startup_notice(),
-            backdrop: campsite_art,
-            cover_incomplete_scene: true,
+            backdrop: Some(campsite_art),
         };
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("CharacterSelectStartupUI");
+        ui.set_visible(false);
         self.base_mut().add_child(&ui);
         let result = ui
             .bind_mut()
@@ -49,6 +50,20 @@ impl GameClient {
             campsite_art,
         });
         Ok(())
+    }
+
+    /// Publish the first complete glue frame before processing authentication replies.
+    pub(super) fn presenting_initial_glue(&mut self) -> bool {
+        let Some(startup) = self.character_select_startup_ui.as_mut() else {
+            return false;
+        };
+        if startup.ui.is_visible() {
+            return false;
+        }
+        if !startup.ui.bind().waiting_for_art() {
+            startup.ui.set_visible(true);
+        }
+        true
     }
 
     pub(super) fn close_character_select_startup(&mut self) {
@@ -86,23 +101,20 @@ impl GameClient {
             .ok_or("Missing character select startup UI")?;
         // A fast combined auth/roster reply can arrive after the camp is ready. Publish
         // the retrieval view before allowing a later frame to reveal the roster.
-        let retrieval_shown = startup.view.notice == CharacterSelectNotice::RetrievingCharacterList;
+        let retrieval_shown = startup.view.notice == CharacterSelectNotice::RetrievingCharacterList
+            && !startup.ui.bind().waiting_for_art();
+        let roster_ready = self.character_ui.is_some() && self.character_preview.is_ready();
         if notice == CharacterSelectNotice::RetrievingCharacterList
             && retrieval_shown
-            && self.character_preview.is_ready()
-            && self.character_ui.is_some()
+            && roster_ready
         {
             self.account.session.finish_saved_token_startup();
             self.close_character_select_startup();
             self.set_account_ui_visibility(SessionScreen::CharacterSelect);
             return Ok(());
         }
-        let cover_incomplete_scene = !self.character_preview.background_ready();
-        let view = CharacterSelectStartupView {
-            notice,
-            backdrop: startup.campsite_art.filter(|_| cover_incomplete_scene),
-            cover_incomplete_scene,
-        };
+        let backdrop = (!self.character_preview.background_ready()).then_some(startup.campsite_art);
+        let view = CharacterSelectStartupView { notice, backdrop };
         if view != startup.view {
             startup.ui.bind_mut().set_state(view.clone())?;
             startup.view = view;

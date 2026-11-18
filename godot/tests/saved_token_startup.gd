@@ -45,7 +45,7 @@ func _initialize() -> void:
 	if trace == null:
 		fail("could not open frame ledger")
 		return
-	trace.store_line("frame\tms\tlogin_visible\tstatus\tcamp_art_visible\troster_visible")
+	trace.store_line("frame\tms\tlogin_visible\tstatus\tcamp_art_visible\troster_visible\tskin\tdialog_rect")
 	root.size = Vector2i(1920, 1080)
 	client = load("res://scenes/client.tscn").instantiate()
 	started = Time.get_ticks_msec()
@@ -53,8 +53,11 @@ func _initialize() -> void:
 	root.add_child(client)
 	current_scene = client
 
-func visible_control(name: String) -> Control:
-	var control := client.find_child(name, true, false) as Control
+func visible_control(layer_name: String, name: String) -> Control:
+	var layer := client.get_node_or_null(layer_name) as CanvasLayer
+	if layer == null or not layer.visible:
+		return null
+	var control := layer.find_child(name, true, false) as Control
 	if control != null and control.is_visible_in_tree():
 		return control
 	return null
@@ -64,12 +67,18 @@ func record_frame() -> void:
 		return
 	frame += 1
 	var elapsed := Time.get_ticks_msec() - started
-	var status := visible_control("CharSelectGlueDialogText") as Label
+	var state: Dictionary = client.account_state()
+	var status := visible_control("CharacterSelectStartupUI", "CharSelectGlueDialogText") as Label
 	var label := status.text if status != null else ""
-	var login := visible_control("LoginRoot") != null and visible_control("UsernameInput") != null
-	var camp := visible_control("CharSelectStartupCampsite") != null
-	var card := visible_control("CharCard_0")
-	trace.store_line("%d\t%d\t%d\t%s\t%d\t%d" % [frame, elapsed, login, label, camp, card != null])
+	var dialog := visible_control("CharacterSelectStartupUI", "CharSelectGlueDialog")
+	var bounds := str(dialog.get_global_rect()) if dialog != null else ""
+	var login := visible_control("LoginUI", "LoginRoot") != null or visible_control("LoginUI", "UsernameInput") != null
+	var camp := visible_control("CharacterSelectStartupUI", "CharSelectStartupCampsite") != null
+	var card := visible_control("CharacterSelectUI", "CharCard_0")
+	trace.store_line("%d\t%d\t%d\t%s\t%d\t%d\t%s\t%s" % [frame, elapsed, login, label, camp, card != null, state.ui_skin, bounds])
+	if (status != null or card != null) and state.ui_skin != "Forever":
+		fail("saved-token glue did not use Forever")
+		return
 	if save_frames and not save_frame("frame-%04d.png" % frame):
 		return
 	if elapsed > FRAME_TIMEOUT_MS:
@@ -78,7 +87,10 @@ func record_frame() -> void:
 	if login:
 		verify_login()
 		return
-	if label == CONNECTING:
+	if label == CONNECTING and not connecting_seen:
+		if not camp:
+			fail("first Connecting frame is missing character-select backdrop art")
+			return
 		connecting_seen = true
 	if label == RETRIEVING:
 		if not connecting_seen:
@@ -86,11 +98,11 @@ func record_frame() -> void:
 			return
 		retrieving_seen = true
 	if card != null and not roster_seen:
-		verify_roster(card)
+		verify_roster()
 
 func verify_login() -> void:
 	var state: Dictionary = client.account_state()
-	var status := visible_control("LoginStatus") as Label
+	var status := visible_control("LoginUI", "LoginStatus") as Label
 	if mode == "rejected" and connecting_seen and not retrieving_seen and state.reply_received and status != null and status.text == EXPIRED:
 		finish_login("rejected")
 		return
@@ -99,13 +111,13 @@ func verify_login() -> void:
 		return
 	fail("login form was visible before token rejection or Back")
 
-func verify_roster(card: Control) -> void:
+func verify_roster() -> void:
 	if mode == "rejected" or not connecting_seen or not retrieving_seen:
 		fail("unexpected roster or missing startup dialog states")
 		return
 	var state: Dictionary = client.account_state()
-	var name_label := visible_control("CharSelectCharacterName") as Label
-	var enter := visible_control("EnterWorld") as Button
+	var name_label := visible_control("CharacterSelectUI", "CharSelectCharacterName") as Label
+	var enter := visible_control("CharacterSelectUI", "EnterWorld") as Button
 	if not state.reply_received or enter == null or enter.disabled or name_label == null or name_label.text != character:
 		fail("revealed roster is not usable or does not show the server character")
 		return
@@ -115,26 +127,30 @@ func verify_roster(card: Control) -> void:
 	if mode == "roster":
 		finish("roster")
 		return
-	var back := visible_control("BackToLogin") as Button
+	var back := visible_control("CharacterSelectUI", "BackToLogin") as Control
 	if back == null:
 		fail("no Back button on the roster")
 		return
-	card.get_tree().process_frame.connect(click_back.bind(back.get_global_rect().get_center()), CONNECT_ONE_SHOT)
+	click_back.call_deferred(back.get_global_rect().get_center())
 
 func click_back(point: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = point
-	root.push_input(motion)
+	root.push_input(motion, true)
+	await process_frame
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.position = point
+		event.global_position = point
 		event.pressed = pressed
-		root.push_input(event)
-	back_clicked = true
+		if not pressed:
+			back_clicked = true
+		root.push_input(event, true)
+		await process_frame
 
 func finish_login(result: String) -> void:
-	if visible_control("CharSelectGlueDialog") != null:
+	if visible_control("CharacterSelectStartupUI", "CharSelectGlueDialog") != null:
 		fail("startup dialog remains visible on Login")
 		return
 	if FileAccess.file_exists(endpoint_token):

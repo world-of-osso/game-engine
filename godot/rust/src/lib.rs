@@ -3000,7 +3000,6 @@ impl GameClient {
     /// One frame of client steps (`process`, which times it).
     fn run_frame(&mut self, delta: f64) {
         self.frame_id = self.frame_id.wrapping_add(1);
-        let opening_startup_screen = self.asset_startup.is_some();
         if !self.poll_asset_startup() {
             if let Err(error) = shader_warmup::compile_next() {
                 self.handle_frame_error("Shader compilation", error.into());
@@ -3009,8 +3008,7 @@ impl GameClient {
             self.physical_input.finish_frame();
             return;
         }
-        if opening_startup_screen && self.character_select_startup_ui.is_some() {
-            // Paint the initial glue view before dispatching any queued authentication reply.
+        if self.presenting_initial_glue() {
             self.physical_input.finish_frame();
             return;
         }
