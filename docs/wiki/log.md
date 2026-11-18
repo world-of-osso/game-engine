@@ -1,3 +1,7 @@
+## Westfall shipboard bases — 2026-11-18
+
+VERIFIED (private live and targeted tests): WP10 fixtures and cargo use the boat's frame. The aft stair requires foot-height support across the survivor's ground footprint; the normal routed transport keeps its prior probe. See [Shipboard bases in Westfall](systems/survival-bases.md#shipboard-bases-in-westfall) and the private UDP 5876 proof receipts.
+
 ## Farm loot receipts — 2026-11-18
 
 VERIFIED (source/test): farm harvest sends the existing `LootResponse` → `LootSlotRemoved` → `LootClosed` sequence on `LootChannel`, after the bag update; it sends no system `ChatMessage`. VERIFIED (source/test): standard item removals use the local Loot channel, quality-coloured item links and Retail punctuation. VERIFIED (source/test): `loot_plain_text` keeps the IPC response free of chat markup.

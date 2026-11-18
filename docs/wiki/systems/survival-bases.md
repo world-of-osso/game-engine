@@ -27,6 +27,12 @@ Roofs, the lean-to and the watchtower are ordinary structures with shapes (`Surv
 
 VERIFIED, LIVE: `data/diagnostics/survival-wp10b-canopy-2026-11-16/shots/canopy-final-10yd.webp` and `crops/canopy-final-10yd-3x.png` show the wall, horizontal awning and survivor under it with the warmth tooltip. The orbit is 10 yd, yaw 45°, pitch −10°, at noon in rain. VERIFIED, BYTES: the survivor's native model point `(3.0, 1.2)` has a canopy triangle at z 3.85014; after the actual placement and scale, the roof is at world z 35.5863 above feet near z 33.3 (`position-proof.json`). The tooltip says `Shelter: +4.0 °C`; the client log has no shader compilation errors. The earlier high-slab retake is not visual acceptance evidence.
 
+### Shipboard bases in Westfall
+
+The repaired transport, its fixtures and its passengers share a hull coordinate frame. `GameObjects` interpolates between received sailing poses; it does not predict a new pose past the server's water checks. A `SurvivalBoatFixture` supplies the local position and orientation of each WP10 object. The build drawer names the ship instead of requesting a land stake; placement and storage still use WP10 requests and server validation. Repair uses the existing player cast bar; taking the helm uses the Retail `OverrideActionBar` wrapper from WP12.
+
+VERIFIED (private live, November 18, 2026): on the aft stair, the centre floor ray hit a rail while an outer part of the survivor's ground footprint still rested on the deck. Dropping the hull frame there made an adjacent chest reject the survivor as too far away. The engine now checks the same ground footprint for Survival ship support, limits the extra samples to deck contact at foot height, and leaves the routed-transport rule unchanged. After the fix the survivor walked down the stair and could withdraw and redeposit cargo by mouse. After a private restart, the same hull and fixtures restored with 3 Rough Stone and 23 Simple Wood (49.0/100 kg).
+
 ### Gotchas
 
 - HUD canvases are laid out in UIParent units (`UiParent::for_viewport`: height 768), not window size ÷ `effective_ui_scale`. Using the latter put the instructions off-screen and the JS "screen centre" click off-centre in the first live run.
@@ -36,10 +42,10 @@ VERIFIED, LIVE: `data/diagnostics/survival-wp10b-canopy-2026-11-16/shots/canopy-
 
 ## Sources
 
-- docs/specs/survival-bases-client.md
-- game-server docs/specs/survival-mode.md sections 12, 17, 19
-- Retail Blizzard_HouseEditor (BasicDecorMode, StorageFrame) and Blizzard_HousingControls XML
-- Live proof data/diagnostics/survival-wp10-2026-11-15/
+- [Survival bases contract](../../specs/survival-bases-client.md) and [Survival sailing contract](../../specs/survival-sailing-client.md).
+- game-server `docs/specs/survival-mode.md` sections 12, 17, 19 and `docs/wiki/systems/survival-boats.md`.
+- Retail Blizzard_HouseEditor (BasicDecorMode, StorageFrame), Blizzard_HousingControls and Blizzard_OverrideActionBar XML.
+- Live proof: `data/diagnostics/survival-wp10-2026-11-15/` and `data/diagnostics/survival-boats-2026-11-18/live-5876/` (including pre/post stair traces and crop provenance).
 
 ## See also
 
