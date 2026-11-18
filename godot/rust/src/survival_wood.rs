@@ -1163,12 +1163,14 @@ mod tests {
         let authored = |spec: PlacedKit| catalog.diagnostic_kit(spec.visual, spec.kit).unwrap();
 
         let timber = authored(CHIPS);
+        assert_eq!(timber.models[0].attachment, Some(34));
         assert_eq!(timber.models[0].offset, [1.5, 0.0, 0.5]);
         assert_eq!(timber.models[0].start_delay, 1.0);
         let contact = CHIPS.project(timber);
         assert_eq!(contact.models.len(), 1);
         let chips = &contact.models[0];
         assert_eq!(chips.model_fdid, SPLINTERS);
+        assert_eq!(chips.attachment, None);
         assert_eq!(chips.offset, [0.0; 3]);
         assert_eq!(chips.start_delay, 0.0);
 

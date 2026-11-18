@@ -29,6 +29,7 @@ impl PlacedKit {
             PlacedModels::Without(fdid) => kit.models.retain(|model| model.model_fdid != fdid),
             PlacedModels::AtAnchor => {
                 for model in &mut kit.models {
+                    model.attachment = None;
                     model.offset = [0.0; 3];
                 }
             }
