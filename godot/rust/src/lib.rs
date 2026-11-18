@@ -142,6 +142,7 @@ mod survival_npcs;
 mod survival_roofs;
 mod survival_story;
 mod survival_wood;
+mod survival_world_fields;
 mod swim;
 mod talking_head;
 mod targeting;
@@ -382,6 +383,8 @@ pub struct GameClient {
     survival_npcs: survival_npcs::SurvivalNpcs,
     /// The fellable trees of the survival world: their doodads, stumps and falls.
     survival_wood: survival_wood::SurvivalWood,
+    /// World crop doodads until their fields are harvested.
+    survival_world_fields: survival_world_fields::SurvivalWorldFields,
     /// Anchors of tree strike and landing effects, freed when they played out.
     survival_wood_anchors: Vec<(Gd<Node3D>, f32)>,
     /// `Map.db2` ID of the map whose terrain is loaded; lighting selects its Light rows.
@@ -589,6 +592,7 @@ impl INode3D for GameClient {
             survival: Default::default(),
             survival_npcs: Default::default(),
             survival_wood: Default::default(),
+            survival_world_fields: Default::default(),
             survival_wood_anchors: Vec::new(),
             world_map_id: None,
             line_of_sight: line_of_sight::LineOfSight::new(&data_root),
@@ -3116,6 +3120,9 @@ impl GameClient {
                 c.expire_survival_wood_anchors(d);
                 Ok(c.update_survival_wood(d)?)
             }),
+            ("Survival world fields", |c, _| {
+                Ok(c.update_survival_world_fields()?)
+            }),
             ("Loading", |c, d| c.update_loading_readiness(d)),
             ("World errors", |c, d| Ok(c.update_world_errors(d)?)),
             ("Mirror timers", |c, d| Ok(c.update_mirror_timers(d)?)),
@@ -3287,10 +3294,14 @@ impl GameClient {
                 // A standard character lives by the realm's game time.
                 self.survival.reset();
                 self.survival_wood.reset();
+                self.survival_world_fields.reset(&mut self.world_objects);
                 self.world_clock = Some((time.second_of_day(), time.new_speed, Instant::now()));
             }
             AccountEvent::SurvivalClock(clock) => self.receive_survival_clock(clock),
             AccountEvent::SurvivalTrees(trees) => self.survival_wood.receive_list(trees),
+            AccountEvent::SurvivalWorldFieldPlot(field) => {
+                self.survival_world_fields.receive(field)
+            }
             AccountEvent::SurvivalFootprints(footprints) => {
                 self.receive_survival_footprints(footprints)
             }
@@ -4020,6 +4031,7 @@ impl GameClient {
         self.world_lighting.reset();
         self.survival.reset();
         self.survival_wood.reset();
+        self.survival_world_fields.reset(&mut self.world_objects);
         self.expire_survival_wood_anchors(f32::INFINITY);
         self.world_map_id = None;
         self.entrance_bar.close();
