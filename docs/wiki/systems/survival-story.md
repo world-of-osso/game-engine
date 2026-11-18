@@ -4,7 +4,7 @@ The server owns world progress, approved text, campaigns and resets. The native 
 
 ## State and routing
 
-`account.rs` decodes story messages into `SurvivalStoryState`. Its collector keeps the server object ID; the presentation contains only cards and viewport data. A choice must occur in the current offer before confirmation can send its key. `SurvivalPrestigeRoster` updates the game-mode roster; `SurvivorResets` is a registered replica component used by player tooltips.
+`account.rs` decodes story messages into `SurvivalStoryState`. Its collector keeps the server object ID; the presentation contains only cards and viewport data. A choice must occur in the current offer before confirmation can send its key. `SurvivalPrestigeRoster` updates the game-mode roster; `SurvivorResets` is a registered replica component used by player tooltips. On entry and relink, `SurvivalLegacyJournal` sends the character's current perk effects and reset rank. Only the matching character and campaign can show the rank group and read-only tooltip rows in Skills.
 
 `survival_story.rs` compares the current view with the last shown view before updating its RegistryUi. The chapter toast uses the existing timed alpha progression. Radio messages use the shared [[survival-hordes]] TalkingHead model host, not a second portrait implementation.
 

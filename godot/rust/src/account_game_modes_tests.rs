@@ -671,4 +671,27 @@ fn survival_story_and_prestige_messages_reach_their_client_state() {
     assert_eq!(account.survival_story.pois(Some(1)), &[poi]);
     assert!(account.survival_story.pois(Some(2)).is_empty());
     assert!(account.survival_story.pois(None).is_empty());
+
+    let journal = shared::protocol::SurvivalLegacyJournal {
+        character_id: 22,
+        world_id: 1,
+        rank_label: "Reset 1".into(),
+        perks: vec![shared::protocol::SurvivalLegacyChoice {
+            key: "quick_study".into(),
+            name: "Quick Study".into(),
+            description: "Your skills gain 10% more experience.".into(),
+            icon_file_data_id: 133741,
+        }],
+    };
+    assert!(
+        dispatch_named(
+            &mut account,
+            ProtocolMessage::for_tests(journal.clone()),
+            "earned legacy list"
+        )
+        .is_empty()
+    );
+    assert_eq!(account.survival_story.legacy_journal(22, 1), Some(&journal));
+    assert!(account.survival_story.legacy_journal(22, 2).is_none());
+    assert!(account.survival_story.legacy_journal(23, 1).is_none());
 }

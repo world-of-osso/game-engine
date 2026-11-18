@@ -10,8 +10,8 @@
 use std::collections::BTreeSet;
 
 use shared::protocol::{
-    SurvivalAbilityId, SurvivalAbilityInfo, SurvivalAbilityRefusal, SurvivalSkillId,
-    SurvivalSkillProgress, SurvivalSkills,
+    SurvivalAbilityId, SurvivalAbilityInfo, SurvivalAbilityRefusal, SurvivalLegacyChoice,
+    SurvivalLegacyJournal, SurvivalSkillId, SurvivalSkillProgress, SurvivalSkills,
 };
 use ui_toolkit::atlas::{ActiveSkin, thread_skin};
 use ui_toolkit::rsx;
@@ -87,6 +87,7 @@ const GROUPS: [(&str, &[SurvivalSkillId]); 4] = [
 /// The abilities header follows the skill groups.
 pub const ABILITIES_HEADER: u8 = GROUPS.len() as u8;
 const ABILITIES_TITLE: &str = "Abilities";
+pub const LEGACIES_HEADER: u8 = ABILITIES_HEADER + 1;
 
 /// One skill as its row and the detail pane show it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,11 +113,12 @@ pub struct AbilityRow {
 pub enum SkillsEntry {
     Header {
         index: u8,
-        name: &'static str,
+        name: String,
         collapsed: bool,
     },
     Skill(SkillRow),
     Ability(AbilityRow),
+    Legacy(SurvivalLegacyChoice),
 }
 
 /// What the Skills tab shows.
@@ -247,6 +249,7 @@ pub fn skills_view(
     snapshot: &SurvivalSkills,
     collapsed: &BTreeSet<u8>,
     selected: Option<SurvivalSkillId>,
+    journal: Option<&SurvivalLegacyJournal>,
 ) -> SkillsView {
     let mut entries = Vec::new();
     for (index, (name, skills)) in GROUPS.iter().enumerate() {
@@ -254,7 +257,7 @@ pub fn skills_view(
         let closed = collapsed.contains(&index);
         entries.push(SkillsEntry::Header {
             index,
-            name,
+            name: (*name).into(),
             collapsed: closed,
         });
         if !closed {
@@ -268,7 +271,7 @@ pub fn skills_view(
     let closed = collapsed.contains(&ABILITIES_HEADER);
     entries.push(SkillsEntry::Header {
         index: ABILITIES_HEADER,
-        name: ABILITIES_TITLE,
+        name: ABILITIES_TITLE.into(),
         collapsed: closed,
     });
     if !closed {
@@ -280,6 +283,17 @@ pub fn skills_view(
                 active: info.active,
             })
         }));
+    }
+    if let Some(journal) = journal.filter(|journal| !journal.perks.is_empty()) {
+        let closed = collapsed.contains(&LEGACIES_HEADER);
+        entries.push(SkillsEntry::Header {
+            index: LEGACIES_HEADER,
+            name: journal.rank_label.clone(),
+            collapsed: closed,
+        });
+        if !closed {
+            entries.extend(journal.perks.iter().cloned().map(SkillsEntry::Legacy));
+        }
     }
     let selected = selected.unwrap_or(GROUPS[0].1[0]);
     SkillsView {
@@ -315,7 +329,7 @@ pub fn parse_header_action(action: &str) -> Option<u8> {
         .strip_prefix(ACTION_HEADER)?
         .parse()
         .ok()
-        .filter(|&index| index <= ABILITIES_HEADER)
+        .filter(|&index| index <= LEGACIES_HEADER)
 }
 
 /// The UI error for a refused ability (GlobalStrings `ERR_ABILITY_COOLDOWN`,
@@ -407,6 +421,11 @@ pub(super) fn entries(view: &SkillsView, offset: usize) -> Element {
                     row,
                     (10.0 + ENTRY_INDENT, y, box_w - 20.0 - ENTRY_INDENT),
                 ),
+                SkillsEntry::Legacy(row) => legacy_entry(
+                    &name,
+                    row,
+                    (10.0 + ENTRY_INDENT, y, box_w - 20.0 - ENTRY_INDENT),
+                ),
             });
         }
         y += h + ENTRY_SPACING;
@@ -430,6 +449,7 @@ fn entry_name(entry: &SkillsEntry) -> String {
         SkillsEntry::Header { index, .. } => format!("SkillsHeader{index}"),
         SkillsEntry::Skill(row) => format!("SkillsSkill{}", skill_index(row.skill)),
         SkillsEntry::Ability(row) => format!("SkillsAbility{}", ability_index(row.ability)),
+        SkillsEntry::Legacy(row) => format!("SkillsLegacy_{}", row.key),
     }
 }
 
@@ -656,6 +676,37 @@ fn ability_entry(name: &str, row: &AbilityRow, (x, y, width): (f32, f32, f32)) -
     }
 }
 
+/// A read-only SkillsEntryTemplate row. The current effect belongs to the row's tooltip,
+/// not to the live ability or rank-bar actions.
+fn legacy_entry(name: &str, row: &SurvivalLegacyChoice, (x, y, width): (f32, f32, f32)) -> Element {
+    let height = list_layout().entry_h;
+    let icon = height - 4.0;
+    let label_x = 2.0 + icon + 6.0;
+    let mut children = texture(
+        format!("{name}Icon"),
+        row.icon_file_data_id,
+        (2.0, 2.0, icon, icon),
+        "0.08,0.92,0.08,0.92",
+        WHITE,
+    );
+    children.extend(text(
+        format!("{name}Name"),
+        &row.name,
+        (label_x, (height - 15.0) / 2.0, width - label_x, 15.0),
+        (12.0, HIGHLIGHT_FONT_COLOR),
+        "LEFT",
+    ));
+    rsx! {
+        r#frame {
+            name: {DynName(name.into())}, width, height, mouse_enabled: true,
+            pos_type: "absolute", left: x, top: y,
+            tooltip_title: {row.name.as_str()}, tooltip_text: {row.description.as_str()},
+            tooltip_anchor: "ANCHOR_RIGHT", tooltip_wrap: true,
+            {children}
+        }
+    }
+}
+
 /// `SkillDetailFrame` (CSF.xml:172-181, CSF.lua:198-260) on Forever's
 /// `CharacterFrameSidePaneTemplate` (Camelot CharacterFrame.xml:317-388): the skill name as
 /// `Title`, the `Divider`, the `RankBar` 6 below it and the description 8 below that,
@@ -757,6 +808,7 @@ pub fn skills_art_fdids(view: &SkillsView) -> Vec<u32> {
     }
     fdids.extend(view.entries.iter().filter_map(|entry| match entry {
         SkillsEntry::Ability(row) => Some(row.icon),
+        SkillsEntry::Legacy(row) => Some(row.icon_file_data_id),
         _ => None,
     }));
     fdids.sort_unstable();

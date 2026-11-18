@@ -12,9 +12,9 @@ use crate::ui_map_data::{UiMapCatalog, map_type};
 use game_engine_core::minimap_data::MinimapView;
 use shared::protocol::{
     SurvivalContribute, SurvivalContributionCard, SurvivalContributionCollector,
-    SurvivalContributionCollectorClosed, SurvivalContributionResult, SurvivalPrestigeOffer,
-    SurvivalPrestigeReset, SurvivalPrestigeResult, SurvivalStoryChapterEnded, SurvivalStoryPoi,
-    SurvivalStoryPois,
+    SurvivalContributionCollectorClosed, SurvivalContributionResult, SurvivalLegacyJournal,
+    SurvivalPrestigeOffer, SurvivalPrestigeReset, SurvivalPrestigeResult,
+    SurvivalStoryChapterEnded, SurvivalStoryPoi, SurvivalStoryPois,
 };
 
 /// One Retail ContributionTemplate card, with the item icon used by its contribute button.
@@ -270,6 +270,7 @@ pub struct SurvivalStoryState {
     pub contribution_results: Vec<SurvivalContributionResult>,
     pub chapter_ends: Vec<SurvivalStoryChapterEnded>,
     pois: Option<SurvivalStoryPois>,
+    legacy_journal: Option<SurvivalLegacyJournal>,
     pub prestige_offer: Option<SurvivalPrestigeOffer>,
     pub selected_legacy: Option<String>,
     /// The survivor picked a legacy and is reading the confirm popup.
@@ -311,6 +312,21 @@ impl SurvivalStoryState {
             .as_ref()
             .filter(|snapshot| Some(snapshot.world_id) == world_id)
             .map_or(&[], |snapshot| snapshot.pois.as_slice())
+    }
+
+    pub fn receive_legacy_journal(&mut self, journal: SurvivalLegacyJournal) {
+        self.legacy_journal = Some(journal);
+    }
+
+    /// The list belongs to both the selected character and its current campaign.
+    pub fn legacy_journal(
+        &self,
+        character_id: u64,
+        world_id: u16,
+    ) -> Option<&SurvivalLegacyJournal> {
+        self.legacy_journal
+            .as_ref()
+            .filter(|entry| entry.character_id == character_id && entry.world_id == world_id)
     }
 
     pub fn receive_chapter_end(&mut self, chapter: SurvivalStoryChapterEnded) {

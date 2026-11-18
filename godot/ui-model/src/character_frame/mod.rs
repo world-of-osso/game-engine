@@ -23,9 +23,10 @@ pub use reputation_detail::{
     reputation_description_pan_extent, reputation_selection,
 };
 pub use skills::{
-    ABILITIES_HEADER, AbilityRow, SKILLS_SCROLL, SkillRow, SkillsEntry, SkillsView, ability_action,
-    ability_detail, ability_icon, parse_ability_action, parse_header_action, parse_skill_action,
-    refusal_text, skill_action, skills_art_fdids, skills_view,
+    ABILITIES_HEADER, AbilityRow, LEGACIES_HEADER, SKILLS_SCROLL, SkillRow, SkillsEntry,
+    SkillsView, ability_action, ability_detail, ability_icon, parse_ability_action,
+    parse_header_action, parse_skill_action, refusal_text, skill_action, skills_art_fdids,
+    skills_view,
 };
 
 use game_engine_core::spell_catalog::PrimaryStat;

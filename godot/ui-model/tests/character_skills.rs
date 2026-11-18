@@ -6,14 +6,14 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use game_engine_ui_model::character_frame::{
-    ABILITIES_HEADER, ACTION_TAB_SKILLS, CharacterFrameView, CharacterTab, PAPERDOLL_BUTTONS,
-    PaperDollSlotView, SkillsEntry, ability_action, ability_detail,
+    ABILITIES_HEADER, ACTION_TAB_SKILLS, CharacterFrameView, CharacterTab, LEGACIES_HEADER,
+    PAPERDOLL_BUTTONS, PaperDollSlotView, SkillsEntry, ability_action, ability_detail,
     apply_character_frame_postsetup, character_frame_screen, parse_ability_action,
     parse_header_action, parse_skill_action, refusal_text, skill_action, skills_view,
 };
 use shared::protocol::{
-    SurvivalAbilityId, SurvivalAbilityInfo, SurvivalAbilityRefusal, SurvivalSkillId,
-    SurvivalSkillProgress, SurvivalSkills,
+    SurvivalAbilityId, SurvivalAbilityInfo, SurvivalAbilityRefusal, SurvivalLegacyChoice,
+    SurvivalLegacyJournal, SurvivalSkillId, SurvivalSkillProgress, SurvivalSkills,
 };
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 use ui_toolkit::frame::WidgetData;
@@ -76,7 +76,7 @@ fn view(tab: CharacterTab, collapsed: &BTreeSet<u8>) -> CharacterFrameView {
     CharacterFrameView {
         visible: true,
         tab,
-        skills: Some(skills_view(&militia(), collapsed, None)),
+        skills: Some(skills_view(&militia(), collapsed, None, None)),
         title: "Wren".into(),
         slots: vec![PaperDollSlotView::default(); PAPERDOLL_BUTTONS.len()],
         race_id: 1,
@@ -131,12 +131,12 @@ fn set_data_root() {
 
 #[test]
 fn skills_are_grouped_like_classic_skill_categories_and_abilities_follow() {
-    let view = skills_view(&militia(), &BTreeSet::new(), None);
+    let view = skills_view(&militia(), &BTreeSet::new(), None, None);
     let headers: Vec<_> = view
         .entries
         .iter()
         .filter_map(|entry| match entry {
-            SkillsEntry::Header { name, .. } => Some(*name),
+            SkillsEntry::Header { name, .. } => Some(name.as_str()),
             _ => None,
         })
         .collect();
@@ -175,7 +175,12 @@ fn skills_are_grouped_like_classic_skill_categories_and_abilities_follow() {
 
     // Collapsing Weapon Skills and Abilities drops their rows only.
     let collapsed = BTreeSet::from([1, ABILITIES_HEADER]);
-    let view = skills_view(&militia(), &collapsed, Some(SurvivalSkillId::FirstAid));
+    let view = skills_view(
+        &militia(),
+        &collapsed,
+        Some(SurvivalSkillId::FirstAid),
+        None,
+    );
     assert_eq!(view.entries.len(), 5 + 15 - 5);
     assert!(
         view.entries
@@ -225,7 +230,68 @@ fn actions_round_trip_and_reject_unknown_indices() {
     assert_eq!(parse_skill_action("survival_skill:15"), None);
     assert_eq!(parse_ability_action("survival_ability:12"), None);
     assert_eq!(parse_header_action("survival_skills_header:4"), Some(4));
-    assert_eq!(parse_header_action("survival_skills_header:5"), None);
+    assert_eq!(
+        parse_header_action("survival_skills_header:5"),
+        Some(LEGACIES_HEADER)
+    );
+    assert_eq!(parse_header_action("survival_skills_header:6"), None);
+}
+
+#[test]
+fn the_skills_list_shows_earned_legacy_tooltips_only_in_the_matching_campaign() {
+    use game_engine_ui_model::game_tooltip::GameTooltip;
+    use game_engine_ui_model::survival_story::SurvivalStoryState;
+    use ui_toolkit::tooltip::tooltip_owner;
+
+    set_data_root();
+    set_thread_skin(ActiveSkin::Forever);
+    let mut story = SurvivalStoryState::default();
+    story.receive_legacy_journal(SurvivalLegacyJournal {
+        character_id: 37,
+        world_id: 2,
+        rank_label: "Reset 9".into(),
+        perks: vec![SurvivalLegacyChoice {
+            key: "quick_study".into(),
+            name: "Quick Study".into(),
+            description: "Your skills gain 20% more experience.".into(),
+            icon_file_data_id: 133741,
+        }],
+    });
+    let mut closed: BTreeSet<_> = (0..LEGACIES_HEADER).collect();
+    let make = |character, world, collapsed| {
+        let journal = story.legacy_journal(character, world);
+        let mut pane = view(CharacterTab::Skills, collapsed);
+        pane.skills = Some(skills_view(&militia(), collapsed, None, journal));
+        build(pane)
+    };
+    let registry = make(37, 2, &closed);
+    assert_eq!(text(&registry, "SkillsHeader5Name"), "Reset 9");
+    assert_eq!(
+        text(&registry, "SkillsLegacy_quick_studyName"),
+        "Quick Study"
+    );
+    let icon = registry
+        .get_by_name("SkillsLegacy_quick_studyIcon")
+        .unwrap();
+    let (owner, binding) = tooltip_owner(&registry, icon).unwrap();
+    assert!(
+        owner.onclick.is_none(),
+        "a legacy is not an ability to activate"
+    );
+    let tooltip = GameTooltip::from_binding(binding, true, [10.0, 10.0, 100.0, 20.0]).unwrap();
+    assert_eq!(tooltip.content.title, "Quick Study");
+    assert_eq!(
+        tooltip.content.lines[0].left_text,
+        "Your skills gain 20% more experience."
+    );
+
+    for other in [make(42, 2, &closed), make(37, 1, &closed)] {
+        assert!(other.get_by_name("SkillsHeader5").is_none());
+    }
+    closed.insert(LEGACIES_HEADER);
+    let collapsed = make(37, 2, &closed);
+    assert_eq!(text(&collapsed, "SkillsHeader5Name"), "Reset 9");
+    assert!(collapsed.get_by_name("SkillsLegacy_quick_study").is_none());
 }
 
 #[test]

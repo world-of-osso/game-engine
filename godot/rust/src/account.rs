@@ -4171,6 +4171,7 @@ fn is_survival_story_message(message: &ProtocolMessage) -> bool {
         || message.is::<p::SurvivalPrestigeResult>()
         || message.is::<p::SurvivalStoryChapterEnded>()
         || message.is::<p::SurvivalStoryPois>()
+        || message.is::<p::SurvivalLegacyJournal>()
 }
 
 /// The survival bases messages (`survival_wp10_messages`, roofs and heights
@@ -4221,6 +4222,8 @@ impl Account {
             self.survival_story.receive_chapter_end(chapter);
         } else if message.is::<p::SurvivalStoryPois>() {
             self.survival_story.receive_pois(decode(message)?);
+        } else if message.is::<p::SurvivalLegacyJournal>() {
+            self.survival_story.receive_legacy_journal(decode(message)?);
         } else {
             return Ok(Err(message));
         }
