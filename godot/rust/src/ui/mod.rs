@@ -1940,6 +1940,14 @@ impl RegistryUi {
         )
     }
 
+    pub(crate) fn show_zone_text(&mut self, world_name: String) -> Result<(), String> {
+        self.show_viewport_screen(
+            world_name,
+            game_engine_ui_survival::zone_text::zone_text_screen,
+            ScreenPostsetup::None,
+        )
+    }
+
     pub(crate) fn show_raid_warnings(
         &mut self,
         state: game_engine_ui_model::raid_warning::RaidWarnings,
