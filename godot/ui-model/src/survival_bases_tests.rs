@@ -171,113 +171,120 @@ fn the_build_list_makes_a_survivor_that_builds_and_claims_and_structures_follow_
     );
 }
 
-#[test]
-fn placement_follows_the_server_check_over_the_known_claims_and_structures() {
-    let mut state = state();
-    let builder = (SITE.0 + 2.0, SITE.1);
-    let barricade = SurvivalStructureKind::Barricade;
-    assert_eq!(
-        state.placement(barricade, SITE, builder, flat),
-        Err(SurvivalBuildError::NotInClaim),
-        "no claim yet"
-    );
-    assert_eq!(
-        state.placement(SurvivalStructureKind::ClaimStake, SITE, builder, flat),
-        Ok(40.0)
-    );
-    let near_northshire = (-8914.0 + 50.0, -133.0);
-    assert_eq!(
-        state.placement(
-            SurvivalStructureKind::ClaimStake,
-            near_northshire,
-            near_northshire,
-            flat
-        ),
-        Err(SurvivalBuildError::Excluded)
-    );
-
-    state.receive_claims(SurvivalClaims {
-        claims: vec![claim(false)],
+fn confirm_placement(
+    state: &mut SurvivalBasesState,
+    builder: (f32, f32),
+    error: Option<SurvivalBuildError>,
+) -> SurvivalPlaceStructure {
+    let check = state
+        .request_placement_check(builder, Instant::now())
+        .unwrap();
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: check.request_id,
+        error,
     });
-    assert_eq!(
-        state.placement(barricade, SITE, builder, flat),
-        Err(SurvivalBuildError::NotInClaim),
-        "another group's claim"
-    );
-    state.receive_claims(SurvivalClaims {
-        claims: vec![claim(true)],
-    });
-    assert_eq!(state.placement(barricade, SITE, builder, flat), Ok(40.0));
-    assert_eq!(
-        state.placement(barricade, (SITE.0 + 20.0, SITE.1), builder, flat),
-        Err(SurvivalBuildError::TooFar)
-    );
-    assert_eq!(
-        state.placement(barricade, SITE, builder, |_, _| Some((40.0, true))),
-        Err(SurvivalBuildError::InWater)
-    );
-    assert_eq!(
-        state.placement(barricade, SITE, builder, |x, _| Some((x * 2.0, false))),
-        Err(SurvivalBuildError::TooSteep)
-    );
-    state.receive_structures(SurvivalStructures {
-        structures: vec![structure(
-            12,
-            SurvivalStructureKind::WoodWall,
-            SITE.0 + 1.0,
-            SITE.1,
-        )],
-        removed: Vec::new(),
-    });
-    assert_eq!(
-        state.placement(barricade, SITE, builder, flat),
-        Err(SurvivalBuildError::Overlap)
-    );
+    check.place
 }
 
 #[test]
-fn server_placement_verdict_updates_the_preview_and_ignores_stale_results() {
-    let mut state = state();
-    state.receive_claims(SurvivalClaims {
-        claims: vec![claim(true)],
-    });
-    assert!(state.pick(SurvivalStructureKind::Barricade));
-    let builder = (SITE.0, SITE.1);
-    state.set_preview(Some((SITE.0, SITE.1, 40.0)), builder, flat);
-    let first = state.request_placement_check(builder).unwrap();
-    assert_eq!(first.place.kind, SurvivalStructureKind::Barricade);
-    assert_eq!(
-        state.request_placement_check(builder),
-        None,
-        "unchanged check is not resent"
-    );
-    state.receive_placement_check(SurvivalPlacementCheckResult {
-        request_id: first.request_id,
-        error: Some(SurvivalBuildError::Overlap),
-    });
-    assert_eq!(
-        state.mode.preview.unwrap().error,
-        Some(SurvivalBuildError::Overlap)
-    );
+fn placement_presents_the_server_verdict_and_the_same_refusal_text_as_building() {
+    use SurvivalBuildError as E;
+    for error in [
+        E::MissingMaterials,
+        E::MissingTools,
+        E::SkillTooLow,
+        E::NotInClaim,
+        E::InWater,
+        E::Overlap,
+        E::Busy,
+    ] {
+        let mut state = state();
+        state.pick(SurvivalStructureKind::ClaimStake);
+        state.set_preview(Some((SITE.0, SITE.1, 40.0)), SITE, flat);
+        assert_eq!(state.placement_verdict(), None, "unchecked is not green");
+        assert_eq!(
+            state.place(),
+            None,
+            "unchecked cannot place even on clear ground"
+        );
+        assert!(state.take_errors().is_empty());
+        confirm_placement(&mut state, SITE, Some(error));
+        assert_eq!(state.placement_verdict(), Some(Err(error)));
+        let view = state.build_view(
+            [1920.0, 1080.0],
+            &BTreeMap::new(),
+            |_| String::new(),
+            (String::new(), String::new()),
+            false,
+        );
+        assert_eq!(view.invalid, Some(error.message()));
+        assert_eq!(state.place(), None);
+        assert!(state.mode.placing.is_some());
+        assert_eq!(state.take_errors(), vec![error.message()]);
+        state.receive_result(SurvivalBuildResult {
+            work: SurvivalBuildWork::Build(SurvivalStructureKind::ClaimStake),
+            error: Some(error),
+        });
+        assert_eq!(state.take_errors(), vec![error.message()]);
+    }
+}
 
-    state.set_preview(Some((SITE.0 + 1.0, SITE.1, 40.0)), builder, flat);
-    let second = state.request_placement_check(builder).unwrap();
-    assert_ne!(first.request_id, second.request_id);
+#[test]
+fn a_stale_approval_cannot_tint_or_place_a_changed_preview() {
+    let mut state = state();
+    state.pick(SurvivalStructureKind::ClaimStake);
+    state.set_preview(Some((SITE.0, SITE.1, 40.0)), SITE, flat);
+    let now = Instant::now();
+    let first = state.request_placement_check(SITE, now).unwrap();
+    assert_eq!(state.request_placement_check(SITE, now), None);
+    state.set_preview(Some((SITE.0 + 1.0, SITE.1, 40.0)), SITE, flat);
+    let current = state.request_placement_check(SITE, now).unwrap();
     state.receive_placement_check(SurvivalPlacementCheckResult {
         request_id: first.request_id,
-        error: Some(SurvivalBuildError::Overlap),
-    });
-    assert_eq!(
-        state.mode.preview.unwrap().error,
-        None,
-        "stale result ignored"
-    );
-    state.receive_placement_check(SurvivalPlacementCheckResult {
-        request_id: second.request_id,
         error: None,
     });
-    assert_eq!(state.mode.preview.unwrap().error, None);
-    assert!(state.place().is_some());
+    assert_eq!(state.placement_verdict(), None);
+    assert_eq!(state.place(), None);
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: current.request_id,
+        error: None,
+    });
+    assert_eq!(state.placement_verdict(), Some(Ok(())));
+    assert_eq!(state.place(), Some(current.place));
+}
+
+#[test]
+fn stationary_preview_rechecks_authority_on_bag_updates_and_live_changes() {
+    let mut state = state();
+    state.pick(SurvivalStructureKind::ClaimStake);
+    state.set_preview(Some((SITE.0, SITE.1, 40.0)), SITE, flat);
+    let now = Instant::now();
+    let before = state.request_placement_check(SITE, now).unwrap();
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: before.request_id,
+        error: Some(SurvivalBuildError::MissingMaterials),
+    });
+    state.clear_placement_check(); // An inventory delta arrives without pointer motion.
+    assert_eq!(state.placement_verdict(), None);
+    let after = state.request_placement_check(SITE, now).unwrap();
+    assert_eq!(before.place, after.place);
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: after.request_id,
+        error: None,
+    });
+    assert_eq!(state.placement_verdict(), Some(Ok(())));
+    let refresh = state
+        .request_placement_check(SITE, now + PLACEMENT_RECHECK_INTERVAL)
+        .unwrap();
+    state.receive_placement_check(SurvivalPlacementCheckResult {
+        request_id: refresh.request_id,
+        error: Some(SurvivalBuildError::Overlap),
+    });
+    assert_eq!(
+        state.placement_verdict(),
+        Some(Err(SurvivalBuildError::Overlap))
+    );
+    assert_eq!(state.place(), None);
 }
 
 #[test]
@@ -290,9 +297,13 @@ fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
     let builder = (SITE.0, SITE.1);
     state.set_preview(Some((SITE.0, SITE.1, 40.0)), builder, flat);
 
-    let mut request_id = state.request_placement_check(builder).unwrap().request_id;
+    let now = Instant::now();
+    let mut request_id = state
+        .request_placement_check(builder, now)
+        .unwrap()
+        .request_id;
     let moved_builder = (builder.0 + 1.0, builder.1);
-    let moved = state.request_placement_check(moved_builder).unwrap();
+    let moved = state.request_placement_check(moved_builder, now).unwrap();
     assert_ne!(
         request_id, moved.request_id,
         "builder movement changes the check"
@@ -302,7 +313,7 @@ fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
     state.receive_claims(SurvivalClaims {
         claims: vec![claim(false)],
     });
-    let claims_changed = state.request_placement_check(moved_builder).unwrap();
+    let claims_changed = state.request_placement_check(moved_builder, now).unwrap();
     assert_ne!(
         request_id, claims_changed.request_id,
         "claims change the check"
@@ -318,7 +329,7 @@ fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
         )],
         removed: Vec::new(),
     });
-    let structures_changed = state.request_placement_check(moved_builder).unwrap();
+    let structures_changed = state.request_placement_check(moved_builder, now).unwrap();
     assert_ne!(
         request_id, structures_changed.request_id,
         "structure changes the check"
@@ -333,7 +344,7 @@ fn a_new_placement_check_is_sent_after_builder_or_world_state_changes() {
         deck_tolerance: 1.0,
         room_level_tolerance: 1.0,
     });
-    let shapes_changed = state.request_placement_check(moved_builder).unwrap();
+    let shapes_changed = state.request_placement_check(moved_builder, now).unwrap();
     assert_ne!(
         request_id, shapes_changed.request_id,
         "shape changes the check"
@@ -362,8 +373,8 @@ fn build_mode_picks_learned_structures_rotates_previews_and_places_valid_ones() 
     let builder = (SITE.0 + 2.0, SITE.1);
     state.set_preview(Some((SITE.0 + 20.0, SITE.1, 41.0)), builder, flat);
     let far = state.mode.preview.expect("a preview under the pointer");
-    assert_eq!(far.error, Some(SurvivalBuildError::TooFar));
-    assert_eq!(far.z, 41.0, "an invalid preview stays where the pointer is");
+    assert_eq!(far.x, SITE.0 + 20.0, "preview follows the pointer");
+    confirm_placement(&mut state, builder, Some(SurvivalBuildError::TooFar));
     assert_eq!(state.place(), None);
     assert_eq!(state.take_errors(), vec!["You are too far away."]);
     assert!(
@@ -374,6 +385,7 @@ fn build_mode_picks_learned_structures_rotates_previews_and_places_valid_ones() 
     state.set_preview(None, builder, flat);
     assert_eq!(state.mode.preview, None, "no ground under the pointer");
     state.set_preview(Some((SITE.0, SITE.1, 41.0)), builder, flat);
+    confirm_placement(&mut state, builder, None);
     let request = state.place().expect("a valid place");
     assert_eq!(
         request,
@@ -649,6 +661,7 @@ fn the_build_view_lists_tiles_with_their_state_and_the_placement_reason() {
         claims: vec![claim(true)],
     });
     state.set_preview(Some((SITE.0, SITE.1, 40.0)), SITE, flat);
+    confirm_placement(&mut state, SITE, Some(SurvivalBuildError::ClaimOverlap));
     let view = state.build_view(
         [1366.0, 768.0],
         &owned,
@@ -1055,84 +1068,12 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         assert!((preview.x - SITE.0).abs() < 0.001);
         assert!((preview.y - (SITE.1 + spacing)).abs() < 0.001);
         assert_eq!(preview.facing, 0.0);
-        assert_eq!(preview.error, None);
+        confirm_placement(&mut state, builder, None);
         let placed = state.place().unwrap();
         assert_eq!((placed.x, placed.y, placed.z), requested);
         assert_eq!(placed.facing, 0.0);
         assert_eq!(placed.kind, kind);
     }
-}
-
-#[test]
-fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
-    let mut list = build_list();
-    let shape_message = folk_room_shapes();
-    let option = |kind, footprint| SurvivalBuildOption {
-        kind,
-        display_id: 40499,
-        models: Vec::new(),
-        icon_file_data_id: 135_435,
-        materials: vec![count(SIMPLE_WOOD, 2)],
-        tools: Vec::new(),
-        build_ms: 4_000,
-        max_health: 120,
-        carpentry: 0,
-        mechanics: 0,
-        footprint,
-        learned: true,
-    };
-    // Both 11.24 yd pieces extend slightly past the ends of the 11 yd grid.
-    let footprint = 5.7;
-    list.options
-        .push(option(SurvivalStructureKind::WoodWall, footprint));
-    list.options
-        .push(option(SurvivalStructureKind::Door, footprint));
-
-    let mut state = SurvivalBasesState::default();
-    state.receive_build_list(list);
-    state.receive_claims(SurvivalClaims {
-        claims: vec![claim(true)],
-    });
-    let mut wall = structure(50, SurvivalStructureKind::WoodWall, SITE.0, SITE.1);
-    wall.footprint = footprint;
-    state.receive_structures(SurvivalStructures {
-        structures: vec![wall],
-        removed: Vec::new(),
-    });
-    state.receive_shapes(shape_message);
-    state.toggle_mode();
-    assert!(state.pick(SurvivalStructureKind::Door));
-
-    let requested = (SITE.0 + 0.5, SITE.1 + 11.0, 40.0);
-    assert_eq!(
-        state.placement(
-            SurvivalStructureKind::Door,
-            (requested.0, requested.1),
-            (requested.0, requested.1),
-            flat,
-        ),
-        Err(SurvivalBuildError::Overlap),
-        "the broad collision circles overlap before endpoint snapping"
-    );
-    let builder = (SITE.0, SITE.1 + 5.5);
-    state.set_preview(Some(requested), builder, flat);
-    let preview = state.mode.preview.unwrap();
-    assert_eq!(preview.error, None);
-    let gate = state.place().unwrap();
-    assert_eq!((gate.x, gate.y, gate.z), requested);
-
-    let obstruction = structure(51, SurvivalStructureKind::Barricade, preview.x, preview.y);
-    state.receive_structures(SurvivalStructures {
-        structures: vec![obstruction],
-        removed: Vec::new(),
-    });
-    assert!(state.pick(SurvivalStructureKind::Door));
-    state.set_preview(Some(requested), builder, flat);
-    assert_eq!(
-        state.mode.preview.unwrap().error,
-        Some(SurvivalBuildError::Overlap),
-        "the endpoint exemption does not hide another structure"
-    );
 }
 
 #[test]
@@ -1186,7 +1127,6 @@ fn a_door_preview_fits_both_palisades_but_sends_the_cursor_request() {
     let (x, y) = (SITE.0 + 0.5, SITE.1 + 0.01);
     state.set_preview(Some((x, y, 40.0)), SITE, flat);
     let preview = state.mode.preview.unwrap();
-    assert_eq!(preview.error, None);
     assert!((preview.scale_factor - expected_scale).abs() < 0.001);
     let pose = SurvivalPose {
         x: preview.x,
@@ -1202,7 +1142,7 @@ fn a_door_preview_fits_both_palisades_but_sends_the_cursor_request() {
         let (end_x, preview_y) = pose.to_world(local);
         assert!((end_x - opening_x).hypot(preview_y - end_y) <= 0.002);
     }
-    let request = state.request_placement_check(SITE).unwrap().place;
+    let request = confirm_placement(&mut state, SITE, None);
     assert_eq!(
         request,
         SurvivalPlaceStructure {
@@ -1232,16 +1172,13 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     });
     state.mode.placing = Some(SurvivalStructureKind::FlatRoof);
     let builder = (SITE.0, SITE.1);
-    // Without the shapes there is no wall top to rest on.
+    // Without the shapes the draw pose stays at the pointer, pending the server.
     state.set_preview(Some((SITE.0 + 6.0, SITE.1, 40.0)), builder, flat);
-    assert_eq!(
-        state.mode.preview.unwrap().error,
-        Some(SurvivalBuildError::NoWall)
-    );
+    assert_eq!(state.mode.preview.unwrap().z, 40.0);
+    assert_eq!(state.placement_verdict(), None);
     state.receive_shapes(shapes());
     state.set_preview(Some((SITE.0 + 6.0, SITE.1 + 0.5, 40.0)), builder, flat);
     let preview = state.mode.preview.unwrap();
-    assert_eq!(preview.error, None);
     // The shared snap: model x extends outward from the wall's top (40 + 2.153359).
     let walls = [shapes()
         .get(SurvivalStructureKind::WoodWall)
@@ -1277,6 +1214,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         (1.8..2.0).contains(&(underside - wall.z)),
         "plank canopy clears the survivor after the wall-height change"
     );
+    confirm_placement(&mut state, builder, None);
     assert_eq!(
         state.place(),
         Some(SurvivalPlaceStructure {
@@ -1291,9 +1229,11 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
     // Far from every wall top: refused with the server's reason.
     state.mode.placing = Some(SurvivalStructureKind::FlatRoof);
     state.set_preview(Some((SITE.0 - 10.0, SITE.1, 40.0)), builder, flat);
+    confirm_placement(&mut state, builder, Some(SurvivalBuildError::NoWall));
+    assert_eq!(state.place(), None);
     assert_eq!(
-        state.mode.preview.unwrap().error,
-        Some(SurvivalBuildError::NoWall)
+        state.take_errors(),
+        vec![SurvivalBuildError::NoWall.message()]
     );
 }
 
@@ -1317,7 +1257,6 @@ fn a_canvas_roof_preview_rests_its_eave_on_the_new_wall_top() {
     let builder = (SITE.0, SITE.1);
     state.set_preview(Some((SITE.0 + 2.0, SITE.1, 40.0)), builder, flat);
     let preview = state.mode.preview.unwrap();
-    assert_eq!(preview.error, None);
     let wall_top = shape_message
         .get(SurvivalStructureKind::WoodWall)
         .unwrap()
@@ -1340,6 +1279,7 @@ fn a_canvas_roof_preview_rests_its_eave_on_the_new_wall_top() {
         (expected.x, expected.y, expected.z, expected.facing)
     );
     assert!((preview.z - 0.31 - wall_top.top).abs() < 0.001);
+    confirm_placement(&mut state, builder, None);
     assert_eq!(
         state.place(),
         Some(SurvivalPlaceStructure {
@@ -1353,7 +1293,7 @@ fn a_canvas_roof_preview_rests_its_eave_on_the_new_wall_top() {
 }
 
 #[test]
-fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
+fn roofs_cover_the_ground_and_are_the_bases_own_to_fade() {
     let mut state = state();
     state.receive_shapes(shapes());
     let roof = SurvivalStructureInfo {
@@ -1392,23 +1332,6 @@ fn roofs_cover_the_ground_take_none_and_are_the_bases_own_to_fade() {
     );
     assert_eq!(state.scale(SurvivalStructureKind::FlatRoof), 0.8);
     assert_eq!(state.scale(SurvivalStructureKind::Bed), 1.0);
-    // Ground goes up under a roof: its footprint takes none; a chest's does.
-    state.receive_claims(SurvivalClaims {
-        claims: vec![claim(true)],
-    });
-    let barricade = |at| {
-        state.placement(
-            SurvivalStructureKind::Barricade,
-            at,
-            (SITE.0 + 4.0, SITE.1 + 2.0),
-            flat,
-        )
-    };
-    assert_eq!(barricade((SITE.0 + 7.0, SITE.1)), Ok(40.0));
-    assert_eq!(
-        barricade((SITE.0 + 1.0, SITE.1 + 6.0)),
-        Err(SurvivalBuildError::Overlap)
-    );
     // The lookout: what the deck gives, until the survivor steps off.
     assert_eq!(state.sight_factor(), 1.0);
     state.receive_lookout(SurvivalLookout {

@@ -5,6 +5,8 @@
 //! bags and the refusals in the UIErrorsFrame. The canvases change only when what they
 //! show changes; the preview's tint only when its validity does.
 
+use std::time::Instant;
+
 use game_engine_core::input_bindings_data::InputAction;
 use game_engine_core::player_physics_data::GroundState;
 use game_engine_session::SessionScreen;
@@ -49,7 +51,7 @@ const WATER_PROBE: f32 = 0.05;
 struct PreviewNode {
     kind: SurvivalStructureKind,
     node: Gd<Node3D>,
-    valid: Option<bool>,
+    tint: Option<bool>,
 }
 
 #[derive(Default)]
@@ -107,15 +109,14 @@ fn tint_material(color: Color) -> Gd<Material> {
     material.upcast()
 }
 
-fn set_overlay(node: &Gd<Node3D>, material: &Gd<Material>) {
+fn set_overlay(node: &Gd<Node3D>, material: Option<&Gd<Material>>) {
     let meshes = node
         .find_children_ex("*")
         .type_("MeshInstance3D")
         .owned(false)
         .done();
     for mesh in meshes.iter_shared() {
-        mesh.cast::<MeshInstance3D>()
-            .set_material_overlay(Some(material));
+        mesh.cast::<MeshInstance3D>().set_material_overlay(material);
     }
 }
 
@@ -286,7 +287,8 @@ impl crate::GameClient {
         }
         let hit = self.pointer_ground_hit();
         let Some(builder) = self.world.local_player_server_position() else {
-            return Ok(());
+            self.account.survival_bases.clear_placement_check();
+            return self.place_preview_node();
         };
         let builder = wow([builder.x, builder.y, builder.z]);
         if self.aboard_survival_ship() {
@@ -319,7 +321,7 @@ impl crate::GameClient {
         if let Some(check) = self
             .account
             .survival_bases
-            .request_placement_check((builder.0, builder.1))
+            .request_placement_check((builder.0, builder.1), Instant::now())
         {
             self.account
                 .send_survival_base(check)
@@ -349,23 +351,17 @@ impl crate::GameClient {
         if !self.ensure_preview_node(preview.kind)? {
             return Ok(());
         }
-        let valid = preview.error.is_none();
-        let shown_valid = self
+        let valid = self
+            .account
             .survival_bases
-            .preview
-            .as_ref()
-            .and_then(|shown| shown.valid);
-        let tint = (shown_valid != Some(valid)).then(|| self.survival_bases.tint(valid));
+            .placement_verdict()
+            .map(|result| result.is_ok());
+        self.sync_preview_tint(valid);
         let shown = self
             .survival_bases
             .preview
             .as_mut()
             .expect("ensure_preview_node placed it");
-        if let Some(tint) = tint {
-            set_overlay(&shown.node, &tint);
-            rebuild_guard::count(Rebuild::MaterialRebind, 1);
-            shown.valid = Some(valid);
-        }
         let authored_scale = self.account.survival_bases.scale(preview.kind);
         pose_preview(
             &mut shown.node,
@@ -373,6 +369,27 @@ impl crate::GameClient {
             authored_scale * preview.scale_factor,
         );
         Ok(())
+    }
+
+    /// Tint only confirmed verdicts; an unchecked pose has no overlay.
+    fn sync_preview_tint(&mut self, valid: Option<bool>) {
+        let shown_tint = self
+            .survival_bases
+            .preview
+            .as_ref()
+            .and_then(|shown| shown.tint);
+        if shown_tint == valid {
+            return;
+        }
+        let tint = valid.map(|valid| self.survival_bases.tint(valid));
+        let shown = self
+            .survival_bases
+            .preview
+            .as_mut()
+            .expect("a preview node is mounted");
+        set_overlay(&shown.node, tint.as_ref());
+        rebuild_guard::count(Rebuild::MaterialRebind, 1);
+        shown.tint = valid;
     }
 
     /// The preview node of structure `kind`, made once its model loaded; false while it
@@ -412,7 +429,7 @@ impl crate::GameClient {
         self.survival_bases.preview = Some(PreviewNode {
             kind,
             node,
-            valid: None,
+            tint: None,
         });
         Ok(true)
     }
