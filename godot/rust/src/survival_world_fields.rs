@@ -6,6 +6,7 @@ use godot::classes::{Area3D, Node3D};
 use godot::prelude::*;
 use shared::protocol::SurvivalWorldFieldPlot;
 
+use crate::game_objects::{GameObjects, farm_visuals::FarmBlendClock};
 use crate::targeting::attach_pick_area;
 use crate::terrain::objects::TerrainObjects;
 use crate::unit_pick::UNIT_ID_META;
@@ -22,6 +23,7 @@ struct DoodadState {
 #[derive(Default)]
 pub(crate) struct SurvivalWorldFields {
     doodads: BTreeMap<u32, DoodadState>,
+    harvests: BTreeMap<u32, FarmBlendClock>,
     dirty: bool,
     terrain_epoch: Option<u64>,
 }
@@ -33,15 +35,73 @@ impl SurvivalWorldFields {
             hidden: field.hide_doodads,
         };
         for unique_id in field.doodad_unique_ids {
-            if self.doodads.get(&unique_id) == Some(&next) {
+            let previous = self.doodads.get(&unique_id).copied();
+            // A harvested original crop never returns in this campaign. The older
+            // field message can still be in flight when the replicated soil appears.
+            if previous.is_some_and(|old| {
+                old == next || (old.hidden && old.plot_object == next.plot_object)
+            }) {
                 continue;
             }
             self.doodads.insert(unique_id, next);
+            if next.hidden
+                && previous.is_some_and(|old| !old.hidden && old.plot_object == next.plot_object)
+            {
+                self.harvests.entry(unique_id).or_default();
+            }
             self.dirty = true;
         }
     }
 
-    pub fn update(&mut self, objects: &mut TerrainObjects) -> Result<(), String> {
+    /// A previously invisible anchor acquires its tilled model on harvest. This GO
+    /// update and the field message travel separately; either can arrive first.
+    fn reveal_soil(&mut self, plot: u64) {
+        for (&unique_id, state) in &mut self.doodads {
+            if state.plot_object == plot && !state.hidden {
+                state.hidden = true;
+                self.harvests.entry(unique_id).or_default();
+                self.dirty = true;
+            }
+        }
+    }
+
+    fn advance_harvests(
+        &mut self,
+        objects: &mut TerrainObjects,
+        game_objects: &GameObjects,
+        delta: f32,
+    ) {
+        self.harvests.retain(|&unique_id, clock| {
+            let plot = self.doodads[&unique_id].plot_object;
+            if game_objects.is_invisible_farm_anchor(plot) {
+                return true;
+            }
+            clock.advance(delta);
+            if clock.finished() {
+                objects.set_doodad_suppressed(unique_id, true);
+                objects.set_doodad_farm_opacity(unique_id, 1.0);
+                return false;
+            }
+            objects.set_doodad_farm_opacity(unique_id, 1.0 - clock.weight());
+            true
+        });
+    }
+
+    pub fn update(
+        &mut self,
+        objects: &mut TerrainObjects,
+        game_objects: &mut GameObjects,
+        delta: f32,
+    ) -> Result<(), String> {
+        for plot in game_objects.take_field_reveals() {
+            self.reveal_soil(plot);
+        }
+        let result = self.sync_doodad_states(objects);
+        self.advance_harvests(objects, game_objects, delta);
+        result
+    }
+
+    fn sync_doodad_states(&mut self, objects: &mut TerrainObjects) -> Result<(), String> {
         let epoch = objects.surface_epoch();
         if !self.dirty && self.terrain_epoch == Some(epoch) {
             return Ok(());
@@ -50,7 +110,8 @@ impl SurvivalWorldFields {
             .doodads
             .iter()
             .filter_map(|(&unique_id, &state)| {
-                apply_doodad_state(objects, unique_id, state)
+                let fading = self.harvests.contains_key(&unique_id);
+                apply_doodad_state(objects, unique_id, state, fading)
                     .err()
                     .map(|error| format!("MDDF {}: {error}", unique_id))
             })
@@ -71,9 +132,11 @@ impl SurvivalWorldFields {
                 remove_pick_area(&node);
             }
             if state.hidden {
+                objects.set_doodad_farm_opacity(unique_id, 1.0);
                 objects.set_doodad_suppressed(unique_id, false);
             }
         }
+        self.harvests.clear();
         self.doodads.clear();
         self.dirty = false;
         self.terrain_epoch = None;
@@ -84,13 +147,16 @@ fn apply_doodad_state(
     objects: &mut TerrainObjects,
     unique_id: u32,
     state: DoodadState,
+    fading: bool,
 ) -> Result<(), String> {
     let Some(node) = objects.doodad_node(unique_id) else {
         return Ok(());
     };
     if state.hidden {
         remove_pick_area(&node);
-        objects.set_doodad_suppressed(unique_id, true);
+        if !fading {
+            objects.set_doodad_suppressed(unique_id, true);
+        }
         return Ok(());
     }
     objects.set_doodad_suppressed(unique_id, false);
@@ -124,7 +190,8 @@ fn remove_pick_area(visual: &Gd<Node3D>) {
 }
 
 impl crate::GameClient {
-    pub(crate) fn update_survival_world_fields(&mut self) -> Result<(), String> {
-        self.survival_world_fields.update(&mut self.world_objects)
+    pub(crate) fn update_survival_world_fields(&mut self, delta: f32) -> Result<(), String> {
+        self.survival_world_fields
+            .update(&mut self.world_objects, &mut self.game_objects, delta)
     }
 }
