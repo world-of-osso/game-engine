@@ -266,6 +266,7 @@ unsafe impl ExtensionLibrary for GameEngineExtension {
     fn on_stage_init(stage: godot::init::InitStage) {
         if stage == godot::init::InitStage::Core {
             power_throttling::opt_out();
+            display_options::initialize_window_mode();
         }
         if stage == godot::init::InitStage::Servers {
             display_options::initialize_ssao_prepass();

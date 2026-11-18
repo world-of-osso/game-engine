@@ -107,6 +107,14 @@ pub enum AntiAliasMode {
     Taa,
 }
 
+/// Retail's `gxMaximize` choices. Windowed preserves the previous client default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum DisplayMode {
+    #[default]
+    Windowed,
+    WindowedFullscreen,
+}
+
 /// Project policy; the Retail communitiesShowOffline CVar default is unverified.
 pub const COMMUNITIES_SHOW_OFFLINE_DEFAULT_ON: bool = true;
 
@@ -198,6 +206,8 @@ pub struct CameraOptionsFile {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GraphicsOptionsFile {
+    #[serde(default, rename = "displayMode")]
+    pub display_mode: DisplayMode,
     #[serde(
         default = "default_particle_effects_enabled",
         rename = "particleEffectsEnabled"
@@ -262,6 +272,7 @@ pub struct GraphicsOptionsFile {
 impl Default for GraphicsOptionsFile {
     fn default() -> Self {
         Self {
+            display_mode: DisplayMode::default(),
             particle_effects_enabled: default_particle_effects_enabled(),
             ssao_enabled: false,
             water_scene_reflections: false,

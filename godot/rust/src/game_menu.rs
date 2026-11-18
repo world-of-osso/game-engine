@@ -480,6 +480,17 @@ impl GameClient {
             }
             return Ok(true);
         }
+        if let Some(mode) = policy::parse_display_mode_action(action) {
+            self.game_menu_options
+                .as_mut()
+                .expect("menu has options model")
+                .draft_graphics
+                .display_mode = mode;
+            self.commit_game_menu_options()?;
+            crate::display_options::apply_window_mode(mode);
+            self.refresh_game_menu()?;
+            return Ok(true);
+        }
         if let Some(layout_action) = policy::parse_layout_action(action) {
             let layout = &mut self
                 .game_menu_options
@@ -506,6 +517,8 @@ impl GameClient {
             .expect("menu has options model");
         let mut changed = false;
         let mut committed = false;
+        let reset_display =
+            action == ACTION_OPTIONS_DEFAULTS && model.category == OptionsCategory::Graphics;
         if action.starts_with("options_") && policy::apply_settings_navigation(model, action) {
             changed = true;
         } else if let Some(category) = policy::parse_category_action(action) {
@@ -533,6 +546,9 @@ impl GameClient {
         }
         if committed {
             self.commit_game_menu_options()?;
+        }
+        if reset_display {
+            crate::display_options::apply_window_mode(self.client_options.graphics.display_mode);
         }
         if changed {
             self.refresh_game_menu()?;

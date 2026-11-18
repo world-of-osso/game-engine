@@ -1,6 +1,6 @@
 //! Shared Options UI policy. Runtime resources, input events and persistence remain host-owned.
 use crate::client_options_data::{
-    self, CameraOptionsFile, GraphicsOptionsFile, HudOptionsFile, SoundOptionsFile,
+    self, CameraOptionsFile, DisplayMode, GraphicsOptionsFile, HudOptionsFile, SoundOptionsFile,
 };
 use crate::input_bindings_data::{
     BindingSection, InputAction, InputBinding, InputBindingsData, actions_for_section,
@@ -10,7 +10,7 @@ use crate::soft_target_data::{InteractKeyIcons, SoftTargetOptions};
 use crate::status_text_data::StatusTextDisplay;
 use crate::ui::screens::game_menu_component::{GameMenuView, GameMenuViewModel};
 use crate::ui::screens::options_menu_active_sections::{
-    LAYOUT_CHOICE_KEY, LAYOUT_FONT_KEY, LAYOUT_SYSTEM_KEY,
+    DISPLAY_MODE_KEY, LAYOUT_CHOICE_KEY, LAYOUT_FONT_KEY, LAYOUT_SYSTEM_KEY,
 };
 use crate::ui::screens::options_menu_component::{
     ACTION_RESET_LAYOUT_SETTINGS, BindingOutputView, CameraOptionsView, GraphicsOptionsView,
@@ -236,6 +236,7 @@ pub struct SoundDraft {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphicsDraft {
+    pub display_mode: DisplayMode,
     pub particle_density: f32,
     pub render_scale: f32,
     pub ui_scale: f32,
@@ -361,6 +362,7 @@ pub fn sound_draft_from_file(s: &SoundOptionsFile) -> SoundDraft {
 
 pub fn graphics_draft_from_file(graphics: &GraphicsOptionsFile) -> GraphicsDraft {
     GraphicsDraft {
+        display_mode: graphics.display_mode,
         particle_density: graphics.particle_density as f32,
         render_scale: graphics.render_scale,
         ui_scale: graphics.ui_scale,
@@ -416,6 +418,7 @@ pub fn hud_draft_from_file(hud: &HudOptionsFile) -> HudDraft {
 
 fn graphics_to_view(g: &GraphicsDraft) -> GraphicsOptionsView {
     GraphicsOptionsView {
+        display_mode: g.display_mode,
         particle_density: g.particle_density,
         render_scale: g.render_scale,
         ui_scale: g.ui_scale,
@@ -992,6 +995,17 @@ fn apply_camera_step(key: &str, step: f32, c: &mut CameraDraft) {
     normalize_camera_limits(c);
 }
 
+/// The numeric radio values mirror the false/true `gxMaximize` choices.
+pub fn parse_display_mode_action(action: &str) -> Option<DisplayMode> {
+    let key = parse_toggle_action(action)?;
+    let value = key.strip_prefix(DISPLAY_MODE_KEY)?.strip_prefix(':')?;
+    match value {
+        "0" => Some(DisplayMode::Windowed),
+        "1" => Some(DisplayMode::WindowedFullscreen),
+        _ => None,
+    }
+}
+
 pub fn apply_toggle(key: &str, model: &mut OptionsModel) -> bool {
     let toggled = match key {
         "water_scene_reflections" => {
@@ -1179,6 +1193,7 @@ pub fn apply_snapshot(model: &mut OptionsModel) -> ApplySnapshot {
 }
 
 pub fn apply_graphics_file_snapshot(graphics: &mut GraphicsOptionsFile, draft: &GraphicsDraft) {
+    graphics.display_mode = draft.display_mode;
     graphics.particle_density = draft.particle_density.round().clamp(10.0, 100.0) as u8;
     graphics.render_scale = draft.render_scale.clamp(0.5, 1.0);
     graphics.ui_scale = draft.ui_scale.clamp(

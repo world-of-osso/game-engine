@@ -1,3 +1,7 @@
+## Display Mode — 2026-11-18
+
+[Retail dropdown and Godot mapping](systems/display-mode.md): `gxMaximize` offers only Fullscreen (Windowed) and Windowed; the client saves and restores the corresponding native window mode. Windows Vulkan present notes remain separate from the window-mode choice.
+
 ## Opaque-scene water reflections — 2026-11-18
 
 [Retail evidence and engine adaptation](investigations/ocean-reflection.md): Liquid Detail distinguishes sky, screen-based and full reflections. The engine reuses opaque color and depth for eligible exterior Water; the saved switch defaults off. VERIFIED (Windows release, fixed scene): median viewport GPU time increased 0.16 ms at Stormwind harbour and 0.05 ms at Westfall coast; both measurements use 1920×1080.
