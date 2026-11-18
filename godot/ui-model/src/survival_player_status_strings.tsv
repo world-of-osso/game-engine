@@ -1,0 +1,7 @@
+# Lead approved these lines, 2026-11-18 (game-narrative §4).
+id	surface	speaker	text	status	lore
+stamina	PlayerFrame	System	Stamina	approved	survivor_condition
+fatigue	PlayerFrame	System	Fatigue {percent}%	approved	survivor_condition
+wetness	PlayerFrame	System	Wetness {percent}%	approved	survivor_condition
+noise	PlayerFrame	System	Noise {distance} yd	approved	survivor_condition
+no_noise	PlayerFrame	System	Quiet	approved	survivor_condition
