@@ -339,15 +339,15 @@ impl GameClient {
             if action.is_empty() {
                 break;
             }
-            self.send_loot_frame_action(&action, false)?;
+            self.send_loot_frame_action(&action)?;
         }
-        while let Some((action, _, shift)) = ui.bind_mut().pop_alt_click() {
-            self.send_loot_frame_action(&action, shift)?;
+        while let Some((action, _, _)) = ui.bind_mut().pop_alt_click() {
+            self.send_loot_frame_action(&action)?;
         }
         Ok(())
     }
 
-    fn send_loot_frame_action(&mut self, action: &str, shift: bool) -> Result<(), FrameError> {
+    fn send_loot_frame_action(&mut self, action: &str) -> Result<(), FrameError> {
         let Some(corpse) = self.loot.state.corpse else {
             return Ok(());
         };
@@ -356,7 +356,7 @@ impl GameClient {
             .survival_window
             .filter(|window| window.id() == corpse)
         {
-            return Ok(self.survival_loot_action(window, request_for_action(action), shift)?);
+            return Ok(self.survival_loot_action(window, request_for_action(action))?);
         }
         if self.loot.container == Some(corpse) {
             match request_for_action(action) {

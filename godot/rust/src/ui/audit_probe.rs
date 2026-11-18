@@ -407,7 +407,6 @@ impl UiAuditProbe {
                                 title: "Wine Shop Advert".into(),
                                 level: 1,
                                 difficulty: QuestDifficulty::Trivial,
-                                complete: true,
                                 watched: false,
                                 selected: true,
                             }],

@@ -5,6 +5,7 @@
 use chrono::TimeZone;
 use shared::protocol::{
     ChatType, CombatLogEvent, CombatLogKind, EmoteKind, EnvironmentalKind, LootContent,
+    ModeChatChannel,
 };
 
 use crate::character_frame::break_up_large_numbers;
@@ -22,8 +23,9 @@ pub const LINK_COLOR: [f32; 4] = [0.443, 0.835, 1.0, 1.0];
 /// Chattynator copies at most 200 lines (Display/CopyChat.lua:96).
 pub const MAX_COPY_LINES: usize = 200;
 
-pub const HELP_LINES: [&str; 6] = [
+pub const HELP_LINES: [&str; 7] = [
     "Chat: /s /say, /y /yell, /p /party, /g /guild, /e /emote",
+    "Channels: /1 General, /2 Trade, /3 LocalDefense",
     "Whisper: /w /whisper <name> <message>, /r /reply <message>",
     "Emotes: /dance /wave /sit /sleep /kneel",
     "Social: /who <query>; Group: /invite /uninvite /promote <name>, /leave, /readycheck",
@@ -628,6 +630,9 @@ pub fn parse_chat_input(line: &str, reply_target: Option<&str>) -> ChatCommand {
         return send(ChatType::Say, line);
     };
     let (command, rest) = split_word(command_line);
+    if let Some(channel) = numbered_channel(command) {
+        return send(ChatType::ModeChannel(channel), rest);
+    }
     match command.to_ascii_lowercase().as_str() {
         "s" | "say" => send(ChatType::Say, rest),
         "y" | "yell" => send(ChatType::Yell, rest),
@@ -690,6 +695,15 @@ pub fn parse_chat_input(line: &str, reply_target: Option<&str>) -> ChatCommand {
             None => ChatCommand::System(vec![UNKNOWN_COMMAND_TEXT.to_string()]),
         },
     }
+}
+
+fn numbered_channel(command: &str) -> Option<ModeChatChannel> {
+    let [digit @ b'1'..=b'9'] = command.as_bytes() else {
+        return None;
+    };
+    ModeChatChannel::ALL
+        .into_iter()
+        .find(|channel| channel.number() == digit - b'0')
 }
 
 fn named_group_command(rest: &str, command: fn(String) -> GroupCommand) -> ChatCommand {

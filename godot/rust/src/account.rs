@@ -287,6 +287,8 @@ pub enum AccountEvent {
     RosterChanged,
     /// The server listed its game modes (`session.game_modes.modes`).
     GameModesChanged,
+    /// The entered survival world's display name for the ZoneText banner.
+    SurvivalSessionEntered(String),
     /// The survivor's skills snapshot changed (`session.game_modes.skills`).
     SurvivalSkillsChanged,
     /// The server's answer to a survivor ability, or the end of its cast.
@@ -2611,6 +2613,10 @@ impl Account {
         }
         if message.is::<QuestLogSnapshot>() {
             let snapshot: QuestLogSnapshot = decode(message)?;
+            // The ordinary quest channel is independent of the survival mission log.
+            if self.is_survivor() {
+                return Ok(());
+            }
             self.quests
                 .observe_timer_clock(&snapshot.entries, quest_local_unix());
             self.quests.apply_snapshot(snapshot);
@@ -2618,6 +2624,9 @@ impl Account {
         }
         if message.is::<QuestLogUpdate>() {
             let update: QuestLogUpdate = decode(message)?;
+            if self.is_survivor() {
+                return Ok(());
+            }
             self.quests
                 .observe_timer_clock(&update.changed, quest_local_unix());
             let notices = self.quests.apply_update(update);
@@ -3021,7 +3030,11 @@ impl Account {
             return Ok(());
         }
         if message.is::<SurvivalSession>() {
-            self.session.receive_survival_session(decode(message)?);
+            let session: SurvivalSession = decode(message)?;
+            output.push(AccountEvent::SurvivalSessionEntered(
+                session.world_name.clone(),
+            ));
+            self.session.receive_survival_session(session);
             return Ok(());
         }
         let result = self

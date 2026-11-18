@@ -60,7 +60,8 @@ Modern chrome follows the contracts below. Forever overrides only panel/header/t
 - [x] `/s /say`, `/y /yell`, `/p /party`, `/g /guild`, `/e /em /me /emote`, `/w /whisper /t /tell <name>`, `/r /reply`; plain text is Say.
 - [x] `/dance /wave /sit /sleep /kneel` send the server emote.
 - [x] `/who <query>` uses the who query path; `/invite <name>` sends a group invite.
-- [x] `/help` prints a command list. Unknown commands, including `/join` and `/leave` (no server channels), print `Type '/help' for a listing of a few commands.`
+- [x] `/1`, `/2` and `/3` send to General, Trade and LocalDefense. The server scopes these channels to the sender's game mode. Received lines use Retail's shortened `[number. name]` label in the existing chat frame (`Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua:902`); they do not add tabs.
+- [x] `/help` lists the channel shortcuts. Custom `/join` and `/leave <number>` are unsupported.
 
 ### Combat log
 
