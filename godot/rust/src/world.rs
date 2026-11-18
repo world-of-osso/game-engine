@@ -44,7 +44,7 @@ use shared::components::{
     Rotation, SheathState, StandState, UnitFlags, UnitPose,
 };
 use shared::death::DeathState;
-use shared::protocol::EmoteKind;
+use shared::protocol::{EmoteKind, SURVIVAL_CHOP_EMOTE, SurvivalChop};
 
 #[path = "animation/replicated.rs"]
 mod animation_replacements;
@@ -110,6 +110,7 @@ struct UnitNode {
     pose: Option<UnitPose>,
     /// The looping animation `pose` holds while the creature stands still.
     pose_anim: Option<u16>,
+    chop: Option<SurvivalChop>,
     /// The sheath state `visual`'s virtual items are placed for.
     sheath: Option<SheathState>,
     /// Replicated `CombatStatus`: a standing unit holds its Ready stance.
@@ -421,6 +422,7 @@ fn spawn_unit(
         animation_facing: None,
         pose: None,
         pose_anim: None,
+        chop: None,
         sheath: None,
         in_combat: false,
         weapon: MeleeWeapon::Unarmed,
@@ -512,10 +514,12 @@ fn unit_appearance(snapshot: Unit, native_display: Option<u32>) -> Option<UnitAp
     })
 }
 
-/// A unit's replicated sheath state. A player has none replicated: its weapons are drawn
-/// in combat and otherwise sheathed (`SHEATH_STATE_UNARMED`, the `SheatheState` a
-/// TrinityCore unit starts with, UnitDefines.h:82).
-fn unit_sheath(snapshot: Unit) -> SheathState {
+/// A unit's replicated sheath state. Players draw their weapons in combat or while
+/// chopping; otherwise `SHEATH_STATE_UNARMED` (TrinityCore UnitDefines.h:82).
+pub(crate) fn unit_sheath(snapshot: Unit) -> SheathState {
+    if snapshot.has::<Player>() && snapshot.has::<SurvivalChop>() {
+        return SheathState::Melee;
+    }
     match snapshot.get::<UnitPose>() {
         Some(pose) => pose.sheath_state,
         None if snapshot.has::<Player>() && snapshot.in_combat() => SheathState::Melee,
@@ -1010,15 +1014,39 @@ fn player_movement_clip(
     )
 }
 
+/// Use the ordinary movement blend for work as well as for locomotion. The authored
+/// clip runs at the server's conditioned cadence only while the work loop is selected.
+fn update_player_animation(
+    unit: &mut UnitNode,
+    animation: &mut Gd<WowAnimationPlayer>,
+    locomotion: Locomotion,
+    fallbacks: &HashMap<u16, u16>,
+) -> Result<(), String> {
+    let Locomotion {
+        animation_id,
+        jumping,
+        running_forward,
+    } = locomotion;
+    let movement = player_movement_clip(unit, animation, animation_id, jumping, fallbacks);
+    let period_ms = unit
+        .chop
+        .filter(|_| {
+            unit.pose_anim
+                .and_then(|work| animation.bind().resolve_clip(work, fallbacks))
+                == Some(movement)
+        })
+        .map(|chop| chop.period_ms);
+    animation
+        .bind_mut()
+        .update_paced_locomotion(movement, jumping, running_forward, period_ms)
+}
+
 /// Resolve the held animation of a changed replicated pose; an unmapped pose holds none.
 /// Until the gear rows load the pose stays unresolved; the visual's arrival resolves it.
-/// A player's pose carries only its work loop (a survivor felling a tree: its axe drawn,
-/// `EmoteState` STATE_WORK_CHOPWOOD); its stand state is `PlayerStandState`'s.
+/// A player's pose carries only its work loop; its stand state is `PlayerStandState`'s.
 fn sync_unit_pose(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModels) {
-    let pose = snapshot
-        .get::<UnitPose>()
-        .copied()
-        .map(|pose| player_work_pose(unit.is_player, pose));
+    unit.chop = snapshot.get::<SurvivalChop>().copied();
+    let pose = replicated_pose(snapshot);
     if unit.pose == pose {
         return;
     }
@@ -1041,6 +1069,25 @@ fn sync_unit_pose(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModels)
             );
             None
         });
+}
+
+fn replicated_pose(snapshot: Unit) -> Option<UnitPose> {
+    let player = snapshot.has::<Player>();
+    if player && snapshot.has::<SurvivalChop>() {
+        return Some(chop_pose());
+    }
+    snapshot
+        .get::<UnitPose>()
+        .copied()
+        .map(|pose| player_work_pose(player, pose))
+}
+
+pub(crate) fn chop_pose() -> UnitPose {
+    UnitPose {
+        stand_state: StandState::Stand,
+        sheath_state: SheathState::Melee,
+        emote_state: SURVIVAL_CHOP_EMOTE,
+    }
 }
 
 /// A player's replicated pose as its work loop alone: standing, its emote state.
@@ -1994,18 +2041,8 @@ impl WorldUnits {
             else {
                 continue;
             };
-            let movement = player_movement_clip(
-                unit,
-                &animation,
-                locomotion.animation_id,
-                locomotion.jumping,
-                fallbacks,
-            );
-            if let Err(error) = animation.bind_mut().update_locomotion(
-                movement,
-                locomotion.jumping,
-                locomotion.running_forward,
-            ) {
+            if let Err(error) = update_player_animation(unit, &mut animation, locomotion, fallbacks)
+            {
                 errors.push(format!("Player {} {locomotion:?}: {error}", unit.name));
             }
         }
@@ -2356,10 +2393,7 @@ impl WorldUnits {
         let mut animation = unit
             .animation_player()
             .ok_or_else(|| format!("Local player {} has no bone animation", unit.name))?;
-        let movement = player_movement_clip(unit, &animation, animation_id, jumping, fallbacks);
-        animation
-            .bind_mut()
-            .update_locomotion(movement, jumping, running_forward)
+        update_player_animation(unit, &mut animation, locomotion, fallbacks)
             .map_err(|error| format!("Local player {} animation: {error}", unit.name))
     }
 

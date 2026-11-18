@@ -246,6 +246,8 @@ pub struct AnimationState {
     legs_free: bool,
     /// The unit's current ground speed for its movement clip, yd/s.
     locomotion_speed: Option<f32>,
+    /// Server period of an active, stationary work loop, not a velocity-based clip.
+    work_period_ms: Option<std::num::NonZeroU32>,
     /// The next `update_locomotion` may enter or leave a stand state pose through its
     /// down or up clip.
     pose_transition: bool,
@@ -347,6 +349,7 @@ impl AnimationState {
             fired_events: Vec::new(),
             legs_free: true,
             locomotion_speed: None,
+            work_period_ms: None,
             pose_transition: false,
             momentum: momentum::MomentumSway::new(model),
         })
@@ -788,8 +791,11 @@ impl AnimationState {
         self.locomotion_speed = speed;
     }
 
-    /// The current sequence's playback rate: 1 unless a paced movement clip.
+    /// The work cadence takes precedence over the ordinary movement-speed mapping.
     pub fn playback_rate(&self) -> f32 {
+        if let Some(period) = self.work_period_ms {
+            return self.sequences[self.current].duration as f32 / period.get() as f32;
+        }
         locomotion_playback_rate(
             self.sequences[self.current].movespeed,
             self.locomotion_speed,
@@ -880,7 +886,7 @@ impl AnimationState {
             }
             return Ok(());
         }
-        if !self.vary_loops {
+        if !self.vary_loops || self.work_period_ms.is_some() {
             self.time_ms = elapsed % duration;
             self.tick_transition(delta_ms / rate);
             return Ok(());
@@ -1288,11 +1294,25 @@ impl WowAnimationPlayer {
         jumping: bool,
         running_forward: bool,
     ) -> Result<(), String> {
-        let changed = self
+        self.update_paced_locomotion(movement_id, jumping, running_forward, None)
+    }
+
+    pub(crate) fn update_paced_locomotion(
+        &mut self,
+        movement_id: u16,
+        jumping: bool,
+        running_forward: bool,
+        period_ms: Option<u32>,
+    ) -> Result<(), String> {
+        let state = self
             .animation
             .as_mut()
-            .ok_or_else(|| "M2 animation has no bound model".to_string())?
-            .update_locomotion(movement_id, jumping, running_forward)?;
+            .ok_or("M2 animation has no bound model")?;
+        let changed = state.update_locomotion(movement_id, jumping, running_forward)?;
+        let work_selected = state.source_id == movement_id && !jumping;
+        state.work_period_ms = period_ms
+            .filter(|_| work_selected)
+            .and_then(std::num::NonZeroU32::new);
         if changed {
             self.write_poses();
         }

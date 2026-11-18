@@ -33,6 +33,9 @@ use crate::terrain::objects::TerrainObjects;
 const TIMBER_SPELL: u32 = 269_331;
 const TIMBER_VISUAL: u32 = 70_228;
 const CHIPS_KIT: u32 = 97_409;
+/// SpellVisualKitModelAttach 365955: the Retail kit waits for the swing. A server cut
+/// already means contact, so advance past this wind-up, not a second later.
+const CHIPS_WINDUP_SECS: f32 = 1.0;
 const DUST_KIT: u32 = 99_849;
 /// `xplosion_dust_impact_noflash.m2` drew as a dark, solid disc in the held-out prototype
 /// capture. Keep the landing kit's authored splinters and omit this one bad particle model.
@@ -153,6 +156,7 @@ pub(crate) struct SurvivalWood {
     objects: HashMap<u64, u32>,
     /// The terrain objects' surface epoch the doodad bindings were last checked at.
     epoch: Option<u64>,
+    chips_ready: bool,
     effects: Vec<WoodEffect>,
     root: Option<Gd<Node3D>>,
 }
@@ -1027,6 +1031,12 @@ fn to_glam(value: Vector3) -> Vec3 {
 impl crate::GameClient {
     /// Trees bound, cut and animated this frame; their strike and landing effects played.
     pub(crate) fn update_survival_wood(&mut self, delta: f32) -> Result<(), String> {
+        if !self.survival_wood.chips_ready && !self.survival_wood.objects.is_empty() {
+            self.survival_wood.chips_ready = self
+                .spell_effects
+                .census_prepare(TIMBER_VISUAL, CHIPS_KIT)?
+                .is_some();
+        }
         let minutes = self.survival_world_minutes();
         let space = self
             .base()
@@ -1065,7 +1075,7 @@ impl crate::GameClient {
             WoodEffect::Strike(at) => (
                 at,
                 &[
-                    ((TIMBER_VISUAL, CHIPS_KIT), 0.0, true, None),
+                    ((TIMBER_VISUAL, CHIPS_KIT), CHIPS_WINDUP_SECS, true, None),
                     ((CHOP_SOUND_VISUAL, CHOP_SOUND_KIT), 0.0, false, None),
                 ],
             ),
