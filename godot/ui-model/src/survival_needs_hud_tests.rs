@@ -134,6 +134,38 @@ fn the_warmth_tooltip_names_an_indoor_room_but_not_a_roof_with_a_wall_gap() {
 }
 
 #[test]
+fn severe_weather_contributors_have_tooltip_labels() {
+    let mut status = status();
+    status
+        .warmth
+        .contributors
+        .push(share(SurvivalContributor::Blizzard, -2.0));
+    status
+        .thirst_rate
+        .contributors
+        .push(share(SurvivalContributor::HeatWave, 2.5));
+    let hud = SurvivalNeedsHud {
+        status: Some(status),
+        comforts: Vec::new(),
+        shelter: None,
+        indoors: false,
+    };
+
+    assert!(
+        hud.ring(NeedRing::Warmth)
+            .unwrap()
+            .tooltip_text
+            .contains("Blizzard: -2.0 °C")
+    );
+    assert!(
+        hud.ring(NeedRing::Thirst)
+            .unwrap()
+            .tooltip_text
+            .ends_with("Heat wave: +2.5")
+    );
+}
+
+#[test]
 fn the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
     let mut hud = hud();
     assert_eq!(hud.waterskin(), (0.75, false));
@@ -147,6 +179,27 @@ fn the_waterskin_shows_its_water_and_greys_out_empty_or_missing() {
     assert_eq!(hud.waterskin(), (0.0, true));
     hud.status.as_mut().unwrap().waterskin = None;
     assert_eq!(hud.waterskin(), (0.0, true));
+}
+
+#[test]
+fn thirst_blur_follows_thirsty_and_parched_states() {
+    let mut hud = hud();
+    assert!(hud.thirst_blur());
+    assert!(hud.screen_effects(true).visible());
+
+    hud.status.as_mut().unwrap().states = vec![SurvivalConditionState::Parched];
+    assert!(hud.thirst_blur());
+    assert_eq!(
+        hud.screen_effects(false),
+        SurvivalScreenEffects {
+            thirst_blur: true,
+            edge: ScreenEdge::None,
+        }
+    );
+
+    hud.status.as_mut().unwrap().states.clear();
+    assert!(!hud.thirst_blur());
+    assert!(!hud.screen_effects(false).visible());
 }
 
 #[test]
