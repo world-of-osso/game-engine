@@ -35,11 +35,11 @@ func check_picker() -> bool:
 		var background: String = BACKGROUNDS[index]
 		var prefix := "SurvivalBackground_" + background
 		var button := control(prefix) as BaseButton
-		var icon := control(prefix + "_Icon") as TextureRect
+		var icon := control(prefix + "_Icon")
 		var label := control(prefix + "_Label") as Label
 		if not completion.require(button != null and button.is_visible_in_tree() and not button.disabled, prefix + " enabled"):
 			return false
-		if not completion.require(icon != null and icon.is_visible_in_tree() and icon.texture != null, prefix + " draws its icon"):
+		if not completion.require(draws_texture(icon), prefix + " draws its icon"):
 			return false
 		if not completion.require(label != null and label.is_visible_in_tree() and label.text == background, prefix + " label"):
 			return false
@@ -118,6 +118,14 @@ func capture_row() -> bool:
 	var image := root.get_texture().get_image().get_region(Rect2i(region.grow(8)).intersection(Rect2i(Vector2i.ZERO, root.size)))
 	image.resize(image.get_width() * 3, image.get_height() * 3, Image.INTERPOLATE_NEAREST)
 	return completion.require(image.save_png(output) == OK, "Save Forever background row to " + output)
+
+func draws_texture(frame: Control) -> bool:
+	if frame == null or not frame.is_visible_in_tree():
+		return false
+	for part in frame.find_children("*", "TextureRect", true, false):
+		if part.is_visible_in_tree() and (part as TextureRect).texture != null:
+			return true
+	return false
 
 func control(name: String) -> Control:
 	return ui.find_child(name, true, false) as Control
