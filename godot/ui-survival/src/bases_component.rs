@@ -17,6 +17,8 @@ use game_engine_ui_model::quest_art::{
 };
 use game_engine_ui_model::survival_bases::{BuildTile, SurvivalBuildView, SurvivalPanelView};
 use game_engine_ui_model::ui::strata::FrameStrata;
+use ui_toolkit::frame::{NineSlice, TextureSource};
+use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
 use ui_toolkit::text_measure::measure_text;
@@ -60,6 +62,14 @@ const DRAWER_PAD: f32 = 20.0;
 const DRAWER_TOP: f32 = 150.0;
 const ROW: f32 = 45.0;
 const GAP: f32 = 10.0;
+const KEY_FONT_SIZE: f32 = 16.0;
+const KEY_HEIGHT: f32 = 40.0;
+const KEY_ATLAS: &str = "housing-hotkey-icon-key-9slice";
+const KEY_ROWS: &[&str] = &["RotateLeft", "RotateRight", "Cancel"];
+// Retail 1× member: a 32px keycap with its corners entirely in the outer 10px.
+// Preserve those proportions at the XML's 40px height; only the middle grows.
+const KEY_ART_EDGE: f32 = 10.0;
+const KEY_DRAW_EDGE: f32 = KEY_ART_EDGE * KEY_HEIGHT / 32.0;
 /// Tile rows the drawer shows; more scroll (Retail `HouseEditorStorageFrame` scrolls its
 /// catalog grid in a fixed frame). Chosen: three rows keep the drawer clear of the chat
 /// frame at the bottom left, which Retail hides in the house editor and build mode keeps.
@@ -229,10 +239,31 @@ fn text_width(text: &str) -> f32 {
 }
 
 fn key_width(text: &str) -> f32 {
-    measure_text(text, GameFont::ArialNarrow, 16.0)
+    let number16_width = measure_text(text, GameFont::ArialNarrow, KEY_FONT_SIZE)
         .expect("Build instruction keys require initialized fonts")
-        .0
-        + 26.0
+        .0;
+    // HouseEditorInstructionMixin:UpdateControl uses Number16Font width + 26.
+    number16_width.ceil() + 26.0
+}
+
+/// Apply the keycap atlas as a nine-slice rather than stretching its corners.
+pub fn apply_build_keycaps(registry: &mut FrameRegistry) {
+    for row in KEY_ROWS {
+        let name = format!("SurvivalBuild{row}InstructionControlBackground");
+        if let Some(frame) = registry
+            .get_by_name(&name)
+            .and_then(|id| registry.get_mut(id))
+        {
+            frame.nine_slice = Some(NineSlice {
+                texture: Some(TextureSource::Atlas(KEY_ATLAS.into())),
+                edge_size: KEY_DRAW_EDGE,
+                uv_edge_size: Some(KEY_ART_EDGE),
+                bg_color: [1.0; 4],
+                border_color: [1.0; 4],
+                ..Default::default()
+            });
+        }
+    }
 }
 
 /// `HouseEditorBasicDecorModeTemplate.Instructions`: Select while nothing is placed;
@@ -269,7 +300,7 @@ fn instructions(view: &SurvivalBuildView) -> Element {
     let mut children: Element = rows
         .into_iter()
         .enumerate()
-        .flat_map(|(index, row)| instruction_row(row, label_width, index as f32 * ROW))
+        .flat_map(|(index, row)| instruction_row(row, label_width, width, index as f32 * ROW))
         .collect();
     if let Some(reason) = view.invalid {
         let reason_width = text_width(reason).max(width);
@@ -282,21 +313,17 @@ fn instructions(view: &SurvivalBuildView) -> Element {
 fn instruction_row(
     (name, label, key): (&str, &str, Option<&str>),
     label_width: f32,
+    width: f32,
     top: f32,
 ) -> Element {
     let prefix = format!("SurvivalBuild{name}Instruction");
     let control_width = key.map(key_width).unwrap_or(ROW);
-    let width = label_width + GAP + control_width;
-    let left = label_width + GAP;
+    let left = width - control_width;
     let art = if let Some(key) = key {
-        let background = named_atlas_texture(
-            format!("{prefix}ControlBackground"),
-            "housing-hotkey-icon-key-9slice",
-            (0.0, 2.5, control_width, 40.0),
-        );
-        rsx! {r#frame {name:{DynName(format!("{prefix}Control"))},width:control_width,height:45.0,left,top:0.0,pos_type:"absolute",
-            {background}
-            fontstring {name:{DynName(format!("{prefix}ControlText"))},text:key,width:control_width,height:45.0,font_size:16.0,font:GameFont::ArialNarrow,justify_h:"CENTER",mouse_enabled:false}
+        let key_top = (ROW - KEY_HEIGHT) / 2.0;
+        rsx! {r#frame {name:{DynName(format!("{prefix}Control"))},width:control_width,height:ROW,left,top:0.0,pos_type:"absolute",
+            r#frame {name:{DynName(format!("{prefix}ControlBackground"))},width:control_width,height:KEY_HEIGHT,left:0.0,top:key_top,pos_type:"absolute",mouse_enabled:false}
+            fontstring {name:{DynName(format!("{prefix}ControlText"))},text:key,width:control_width,height:KEY_HEIGHT,left:0.0,top:key_top,pos_type:"absolute",font_size:KEY_FONT_SIZE,font:GameFont::ArialNarrow,justify_h:"CENTER",word_wrap:false,mouse_enabled:false}
         }}
     } else {
         let icon = named_atlas_texture(

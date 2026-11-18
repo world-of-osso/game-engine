@@ -9,7 +9,7 @@ use super::{RegistryUi, ScreenPostsetup};
 
 impl RegistryUi {
     pub fn show_survival_build(&mut self, view: SurvivalBuildView) -> Result<(), String> {
-        self.show_viewport_screen(view, survival_build_screen, ScreenPostsetup::None)
+        self.show_viewport_screen(view, survival_build_screen, ScreenPostsetup::SurvivalBuild)
     }
 
     /// A `ButtonFrameTemplate` window: the portrait `metal_frame` border is registered like

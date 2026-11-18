@@ -10,7 +10,8 @@ use game_engine_ui_model::ui_errors_frame_component::ui_errors_frame_screen;
 use game_engine_ui_survival::bases_component::{
     BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, GRANT_NAME_BOX, PANEL_BARRICADE_ACTION,
     PANEL_BRACE_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, STORAGE_TAKE_PREFIX,
-    SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, survival_base_panel_screen, survival_build_screen,
+    SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, apply_build_keycaps, survival_base_panel_screen,
+    survival_build_screen,
 };
 use shared::protocol::{SurvivalFieldError, SurvivalStructureKind};
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
@@ -200,6 +201,52 @@ fn build_controls_open_the_drawer_and_the_instructions_follow_placing() {
             text(&placing, "SurvivalBuildInvalid"),
             "Too close to another base."
         );
+    }
+}
+
+#[test]
+fn forever_build_keycaps_fit_complete_wheel_text_and_align_right() {
+    use ui_toolkit::layout_values::Val;
+    use ui_toolkit::text_measure::measure_text;
+    let mut registry = {
+        data_root();
+        set_thread_skin(ActiveSkin::Forever);
+        sync(build_view(true, true), survival_build_screen)
+    };
+    apply_build_keycaps(&mut registry);
+    let get = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let instructions = get("SurvivalBuildInstructions");
+    let width = instructions.width.value();
+    assert_eq!(instructions.position.left, Val::Px(1366.0 - 30.0 - width));
+    for (row, key) in [
+        ("RotateLeft", "Mouse Wheel Up"),
+        ("RotateRight", "Mouse Wheel Down"),
+        ("Cancel", "Escape"),
+    ] {
+        let prefix = format!("SurvivalBuild{row}InstructionControl");
+        let control = get(&prefix);
+        assert_eq!(
+            control.position.left,
+            Val::Px(width - control.width.value())
+        );
+        let background = get(&format!("{prefix}Background"));
+        assert_eq!(background.height.value(), 40.0);
+        assert_eq!(background.width, control.width);
+        assert!(background.nine_slice.is_some());
+        let label = get(&format!("{prefix}Text"));
+        let Some(WidgetData::FontString(font)) = &label.widget_data else {
+            panic!("missing key label")
+        };
+        assert_eq!(font.text, key);
+        assert!(!font.word_wrap);
+        let measured = measure_text(
+            key,
+            ui_toolkit::widgets::font_string::GameFont::ArialNarrow,
+            16.0,
+        )
+        .unwrap()
+        .0;
+        assert!(label.width.value() >= measured + 26.0);
     }
 }
 
