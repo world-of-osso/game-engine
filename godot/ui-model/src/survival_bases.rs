@@ -21,9 +21,9 @@ use shared::protocol::{
     survival_placement_error,
 };
 use shared::protocol::{
-    SurvivalCover, SurvivalLookout, SurvivalPose, SurvivalRoofSite, SurvivalStructureShape,
-    SurvivalStructureShapes, SurvivalWallTop, is_survival_perimeter_segment, survival_fence_snap,
-    survival_roof_placement,
+    SurvivalCover, SurvivalFenceSegment, SurvivalFenceSnap, SurvivalLookout, SurvivalPose,
+    SurvivalRoofSite, SurvivalStructureShape, SurvivalStructureShapes, SurvivalWallTop,
+    is_survival_perimeter_segment, survival_fence_snap, survival_roof_placement,
 };
 
 /// Cast bar spell IDs of builds and repairs: server-defined like the scavenging actions'
@@ -90,16 +90,36 @@ pub struct Preview {
     pub y: f32,
     pub z: f32,
     pub facing: f32,
+    pub scale_factor: f32,
     pub error: Option<SurvivalBuildError>,
+    /// Send the unsnapped perimeter request so the server fits the same endpoints itself.
+    request: SurvivalPlaceStructure,
 }
 
-fn placement_request(preview: Preview) -> SurvivalPlaceStructure {
-    SurvivalPlaceStructure {
-        kind: preview.kind,
-        x: preview.x,
-        y: preview.y,
-        z: preview.z,
-        facing: preview.facing,
+impl Preview {
+    fn new(
+        kind: SurvivalStructureKind,
+        pose: SurvivalPose,
+        request: SurvivalPose,
+        scale_factor: f32,
+        error: Option<SurvivalBuildError>,
+    ) -> Self {
+        Self {
+            kind,
+            x: pose.x,
+            y: pose.y,
+            z: pose.z,
+            facing: pose.facing,
+            scale_factor,
+            error,
+            request: SurvivalPlaceStructure {
+                kind,
+                x: request.x,
+                y: request.y,
+                z: request.z,
+                facing: request.facing,
+            },
+        }
     }
 }
 
@@ -462,7 +482,7 @@ impl SurvivalBasesState {
             self.clear_placement_check();
             return None;
         };
-        let place = placement_request(preview);
+        let place = preview.request;
         if self
             .placement_check
             .is_some_and(|request| request.place == place)
@@ -501,7 +521,7 @@ impl SurvivalBasesState {
         ) else {
             return;
         };
-        if request.request_id == result.request_id && request.place == placement_request(*preview) {
+        if request.request_id == result.request_id && request.place == preview.request {
             preview.error = result.error;
         }
     }
@@ -551,7 +571,7 @@ impl SurvivalBasesState {
         builder: (f32, f32),
         ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
     ) -> Result<f32, SurvivalBuildError> {
-        self.placement_excluding_structures(kind, at, builder, &[], ground)
+        self.placement_excluding_structures(kind, at, builder, 1.0, &[], ground)
     }
 
     fn placement_excluding_structures(
@@ -559,6 +579,7 @@ impl SurvivalBasesState {
         kind: SurvivalStructureKind,
         at: (f32, f32),
         builder: (f32, f32),
+        scale_factor: f32,
         excluded_structures: &[u64],
         ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
     ) -> Result<f32, SurvivalBuildError> {
@@ -572,7 +593,7 @@ impl SurvivalBasesState {
         let site = SurvivalPlacementSite {
             rules: &list.rules,
             kind,
-            footprint: option.footprint,
+            footprint: option.footprint * scale_factor,
             builder,
             claims: &claims,
             structures: &structures,
@@ -584,21 +605,26 @@ impl SurvivalBasesState {
         &self,
         kind: SurvivalStructureKind,
         requested: SurvivalPose,
-    ) -> Result<(SurvivalPose, Vec<u64>), SurvivalBuildError> {
+    ) -> Result<(SurvivalFenceSnap, Vec<u64>), SurvivalBuildError> {
         let shapes = self
             .shapes
             .as_ref()
             .ok_or(SurvivalBuildError::InvalidTarget)?;
-        let existing: Vec<(u64, SurvivalStructureKind, SurvivalPose)> = self
+        let (objects, segments): (Vec<_>, Vec<_>) = self
             .structures
-            .iter()
-            .filter(|(_, structure)| is_survival_perimeter_segment(structure.kind))
-            .map(|(&object, structure)| (object, structure.kind, pose(structure)))
-            .collect();
-        let segments = existing
-            .iter()
-            .map(|(_, kind, pose)| (*kind, *pose))
-            .collect::<Vec<_>>();
+            .values()
+            .filter(|structure| is_survival_perimeter_segment(structure.kind))
+            .map(|structure| {
+                (
+                    structure.object,
+                    SurvivalFenceSegment {
+                        kind: structure.kind,
+                        pose: pose(structure),
+                        scale_factor: structure.scale_factor,
+                    },
+                )
+            })
+            .unzip();
         let snapped = survival_fence_snap(
             kind,
             requested,
@@ -608,15 +634,10 @@ impl SurvivalBasesState {
         )?;
         let joined_structures = snapped
             .joined_indices
-            .into_iter()
-            .map(|index| {
-                existing
-                    .get(index)
-                    .map(|(object, _, _)| *object)
-                    .ok_or(SurvivalBuildError::InvalidTarget)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok((snapped.pose, joined_structures))
+            .iter()
+            .map(|&index| objects[index])
+            .collect();
+        Ok((snapped, joined_structures))
     }
 
     fn ground_preview(
@@ -625,28 +646,32 @@ impl SurvivalBasesState {
         requested: SurvivalPose,
         builder: (f32, f32),
         ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
-    ) -> (SurvivalPose, Option<SurvivalBuildError>) {
-        let (mut pose, joined_structures) = if is_survival_perimeter_segment(kind) {
+    ) -> Preview {
+        let perimeter = is_survival_perimeter_segment(kind);
+        let (mut pose, scale, joined_structures) = if perimeter {
             match self.perimeter_snap(kind, requested) {
-                Ok(snap) => snap,
-                Err(error) => return (requested, Some(error)),
+                Ok((snap, joined)) => (snap.pose, snap.scale_factor, joined),
+                Err(error) => return Preview::new(kind, requested, requested, 1.0, Some(error)),
             }
         } else {
-            (requested, Vec::new())
+            (requested, 1.0, Vec::new())
         };
-        match self.placement_excluding_structures(
+        let error = match self.placement_excluding_structures(
             kind,
             (pose.x, pose.y),
             builder,
+            scale,
             &joined_structures,
             ground,
         ) {
             Ok(height) => {
                 pose.z = height;
-                (pose, None)
+                None
             }
-            Err(error) => (pose, Some(error)),
-        }
+            Err(error) => Some(error),
+        };
+        let request = if perimeter { requested } else { pose };
+        Preview::new(kind, pose, request, scale, error)
     }
 
     /// The known claims as the placement check sees them.
@@ -705,14 +730,7 @@ impl SurvivalBasesState {
                     Some(error),
                 ),
             };
-            self.mode.preview = Some(Preview {
-                kind,
-                x: pose.x,
-                y: pose.y,
-                z: pose.z,
-                facing: pose.facing,
-                error,
-            });
+            self.mode.preview = Some(Preview::new(kind, pose, pose, 1.0, error));
             return;
         }
         let requested = SurvivalPose {
@@ -721,15 +739,7 @@ impl SurvivalBasesState {
             z,
             facing: self.mode.facing,
         };
-        let (pose, error) = self.ground_preview(kind, requested, builder, ground);
-        self.mode.preview = Some(Preview {
-            kind,
-            x: pose.x,
-            y: pose.y,
-            z: pose.z,
-            facing: pose.facing,
-            error,
-        });
+        self.mode.preview = Some(self.ground_preview(kind, requested, builder, ground));
     }
 
     /// Retail `PlaceInstruction`: the build request for a valid preview; placing ends
@@ -742,7 +752,7 @@ impl SurvivalBasesState {
             return None;
         }
         self.cancel_placement();
-        Some(placement_request(preview))
+        Some(preview.request)
     }
 
     /// The storage window's take request for `slot`.

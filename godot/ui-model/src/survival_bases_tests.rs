@@ -96,6 +96,7 @@ fn structure(object: u64, kind: SurvivalStructureKind, x: f32, y: f32) -> Surviv
         y,
         z: 40.0,
         facing: 0.0,
+        scale_factor: 1.0,
         footprint: 1.5,
         health: 250,
         max_health: 300,
@@ -940,12 +941,9 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
         assert_eq!(preview.facing, 0.0);
         assert_eq!(preview.error, None);
         let placed = state.place().unwrap();
-        assert_eq!(
-            (placed.x, placed.y, placed.facing),
-            (preview.x, preview.y, preview.facing)
-        );
+        assert_eq!((placed.x, placed.y, placed.z), requested);
+        assert_eq!(placed.facing, 0.0);
         assert_eq!(placed.kind, kind);
-        assert_eq!(placed.z, 40.0);
     }
 }
 
@@ -1016,7 +1014,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
     let gate = state.place().unwrap();
-    assert_eq!((gate.x, gate.y), (preview.x, preview.y));
+    assert_eq!((gate.x, gate.y, gate.z), requested);
 
     let obstruction = structure(51, SurvivalStructureKind::Barricade, preview.x, preview.y);
     state.receive_structures(SurvivalStructures {
@@ -1030,6 +1028,61 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         Some(SurvivalBuildError::Overlap),
         "the endpoint exemption does not hide another structure"
     );
+}
+
+#[test]
+fn a_door_preview_fits_both_palisades_but_sends_the_cursor_request() {
+    use SurvivalStructureKind as K;
+    let mut state = state();
+    let mut list = build_list();
+    list.options.push(SurvivalBuildOption {
+        kind: K::Door,
+        display_id: 10215,
+        icon_file_data_id: 7423204,
+        materials: Vec::new(),
+        tools: Vec::new(),
+        build_ms: 10_000,
+        max_health: 400,
+        carpentry: 0,
+        mechanics: 0,
+        footprint: 3.4,
+        learned: true,
+    });
+    state.receive_build_list(list);
+    state.receive_claims(SurvivalClaims {
+        claims: vec![claim(true)],
+    });
+    // The opening is 3.06 yd wide, versus the Door's 3 yd authored span.
+    let palisade = |object, offset| SurvivalStructureInfo {
+        footprint: 4.0,
+        ..structure(object, K::Palisade, SITE.0, SITE.1 + offset)
+    };
+    state.receive_structures(SurvivalStructures {
+        structures: vec![palisade(50, -5.5), palisade(51, 5.56)],
+        removed: Vec::new(),
+    });
+    state.receive_shapes(shapes());
+    assert!(state.pick(K::Door));
+
+    let (x, y) = (SITE.0 + 0.5, SITE.1 + 0.01);
+    state.set_preview(Some((x, y, 40.0)), SITE, flat);
+    let preview = state.mode.preview.unwrap();
+    assert_eq!(preview.error, None);
+    assert!((preview.scale_factor - 1.02).abs() < 0.001);
+    assert_eq!(preview.x, SITE.0);
+    assert!((preview.y - (SITE.1 + 0.03)).abs() < 0.001);
+    let request = state.request_placement_check(SITE).unwrap().place;
+    assert_eq!(
+        request,
+        SurvivalPlaceStructure {
+            kind: K::Door,
+            x,
+            y,
+            z: 40.0,
+            facing: 0.0
+        }
+    );
+    assert_eq!(state.place(), Some(request));
 }
 
 #[test]
