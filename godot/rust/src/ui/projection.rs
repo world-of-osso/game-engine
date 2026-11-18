@@ -798,6 +798,12 @@ impl UiProjection {
                 connect_button(pending, frame.id, node);
                 connect_housing_storage_drag(pending, frame.id, node);
             }
+            WidgetType::Button
+                if frame.onclick.as_deref() == Some(game_engine_ui_survival::needs_hud_component::WATERSKIN_ACTION) =>
+            {
+                connect_button(pending, frame.id, node);
+                connect_right_release(pending, frame.id, node);
+            }
             WidgetType::Button => connect_button(pending, frame.id, node),
             WidgetType::EditBox => connect_edit_box(pending, frame, node),
             WidgetType::Slider => connect_slider(pending, &self.slider_capture, frame.id, node),
@@ -812,7 +818,7 @@ impl UiProjection {
                     .as_ref()
                     .is_some_and(|action| !action.is_empty()) =>
             {
-                connect_buff_cancel(pending, frame.id, node);
+                connect_right_release(pending, frame.id, node);
             }
             _ if frame.onclick.is_some() => connect_frame_click(pending, frame.id, node),
             _ => {}
@@ -1415,9 +1421,9 @@ fn connect_pointer_down(pending: &PendingInputs, id: u64, node: &mut Gd<Control>
 }
 
 /// Retail aura buttons register `RightButtonUp`, not a press or a left-click.
-fn connect_buff_cancel(pending: &PendingInputs, id: u64, node: &mut Gd<Control>) {
+fn connect_right_release(pending: &PendingInputs, id: u64, node: &mut Gd<Control>) {
     let pending = pending.clone();
-    let callback = Callable::from_fn("registry-buff-cancel", move |args| {
+    let callback = Callable::from_fn("registry-right-release", move |args| {
         let Some(event) = args
             .first()
             .and_then(|event| event.try_to::<Gd<InputEventMouseButton>>().ok())

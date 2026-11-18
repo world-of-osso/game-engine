@@ -299,10 +299,12 @@ impl SurvivalNeedsHud {
         } else {
             "Click to drink 250 ml"
         };
-        (
-            "Waterskin".into(),
-            format!("{} / {} ml, {water}\n{action}", skin.ml, skin.capacity_ml),
-        )
+        let mut tooltip = format!("{} / {} ml, {water}\n{action}", skin.ml, skin.capacity_ml);
+        if skin.ml > 0 && !skin.boiled {
+            tooltip.push('\n');
+            tooltip.push_str(shared::protocol::CampCraftingText::BoilHint.approved());
+        }
+        ("Waterskin".into(), tooltip)
     }
 
     pub fn screen_edge(&self) -> ScreenEdge {

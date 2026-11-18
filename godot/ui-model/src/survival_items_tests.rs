@@ -130,6 +130,23 @@ fn item_tooltips_show_survival_stats_before_the_flavor_text_and_no_sell_price() 
 }
 
 #[test]
+fn camp_crafting_a_repair_kit_has_a_green_use_line_only_on_its_item() {
+    let state = SurvivalItemsState::default();
+    let item = shared::protocol::SURVIVAL_CLOTHING_REPAIR_KIT;
+    let expected = "Use: Repairs equipped cloth and leather armor.";
+    let repair = state.item_tooltip(item, 1, tooltip());
+    assert!(
+        repair
+            .content
+            .lines
+            .iter()
+            .any(|line| { line.left_text == expected && line.left_color == GREEN_FONT_COLOR })
+    );
+    let other = state.item_tooltip(WOOLEN_CAPE, 1, tooltip());
+    assert!(!texts(&other).contains(&expected));
+}
+
+#[test]
 fn the_backpack_watches_the_carried_weight_in_its_load_state_colour() {
     let mut state = SurvivalItemsState::default();
     assert_eq!(state.backpack_load(), None);

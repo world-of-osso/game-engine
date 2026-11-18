@@ -235,9 +235,19 @@ impl crate::GameClient {
             ui.bind_mut().update_survival_needs(hud)?;
             self.survival_hud.dirty = !ui.bind_mut().sync_survival_overlays()?;
         }
-        let action = ui.bind_mut().pop_action().to_string();
-        if action == WATERSKIN_ACTION {
+        let (drinks_or_fills, boils) = {
+            let mut ui = ui.bind_mut();
+            let primary = ui.pop_action().to_string() == WATERSKIN_ACTION;
+            let secondary = ui
+                .pop_alt_click()
+                .is_some_and(|(action, right, _)| right && action == WATERSKIN_ACTION);
+            (primary, secondary)
+        };
+        if drinks_or_fills {
             self.click_waterskin()?;
+        }
+        if boils {
+            self.boil_waterskin()?;
         }
         self.sync_screen_effects()?;
         self.sync_party_rings()
@@ -331,6 +341,16 @@ impl crate::GameClient {
             None => Ok(()),
         }
         .map_err(|error| error.0)
+    }
+
+    fn boil_waterskin(&self) -> Result<(), String> {
+        let status = self.survival_hud.hud.status.as_ref();
+        let Some(skin) = status.and_then(|status| status.waterskin) else {
+            return Ok(());
+        };
+        self.account
+            .send_boil_waterskin(skin.item_guid)
+            .map_err(|error| error.0)
     }
 
     fn create_screen_effect_overlay(&mut self) {

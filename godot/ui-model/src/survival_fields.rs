@@ -47,6 +47,9 @@ pub fn field_work_text(work: SurvivalFieldWork) -> &'static str {
         SurvivalFieldWork::TendRack { .. } => "Tending Rack",
         SurvivalFieldWork::Climb { up: true, .. } => "Climb Up",
         SurvivalFieldWork::Climb { up: false, .. } => "Climb Down",
+        SurvivalFieldWork::BoilWaterskin { .. } => {
+            shared::protocol::CampCraftingText::BoilCast.approved()
+        }
     }
 }
 
@@ -66,6 +69,7 @@ fn work_index(work: SurvivalFieldWork) -> u32 {
         SurvivalFieldWork::EmptyTrap { .. } => 11,
         SurvivalFieldWork::TendRack { .. } => 12,
         SurvivalFieldWork::Climb { .. } => 13,
+        SurvivalFieldWork::BoilWaterskin { .. } => 14,
     }
 }
 
@@ -87,6 +91,7 @@ pub fn field_work_item(work: SurvivalFieldWork) -> Option<u32> {
         SurvivalFieldWork::Cover { .. } => Some(2996),
         SurvivalFieldWork::EmptyTrap { .. } => Some(127_894),
         SurvivalFieldWork::TendRack { .. } => Some(81_402),
+        SurvivalFieldWork::BoilWaterskin { .. } => Some(shared::protocol::SURVIVAL_WATERSKIN_ITEM),
         _ => None,
     }
 }

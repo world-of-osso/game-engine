@@ -95,6 +95,33 @@ fn plot_tooltips_say_how_far_the_crop_is_and_what_it_needs() {
     assert_eq!(game_time_text(60 * 3 + 20), "3 Hr 20 Min");
 }
 
+#[test]
+fn camp_crafting_boiling_uses_the_waterskin_icon_and_its_own_cast() {
+    let mut state = SurvivalFieldsState::default();
+    let work = SurvivalFieldWork::BoilWaterskin { item_guid: 42 };
+    let progress = SurvivalFieldWorkProgress {
+        work,
+        state: SurvivalActionState::Started { duration_ms: 5_000 },
+        spell: None,
+    };
+    state.receive_progress(progress);
+    assert_eq!(field_work_text(work), "Boiling Water");
+    assert_eq!(state.cast_item(field_cast_id(&progress)), Some(7770));
+    state.receive_failed(SurvivalFieldWorkFailed {
+        work,
+        error: SurvivalFieldError::NeedsLitCampfire,
+    });
+    assert_eq!(
+        state.take_errors(|_| unreachable!()),
+        ["You need a lit campfire."]
+    );
+    state.receive_progress(SurvivalFieldWorkProgress {
+        state: SurvivalActionState::Interrupted,
+        ..progress
+    });
+    assert!(state.cast().is_none());
+}
+
 /// Field work runs on the player cast bar as its Retail spell, or under its own name and
 /// item icon; its end finishes or interrupts the bar; a refusal waits for the
 /// UIErrorsFrame.
