@@ -164,6 +164,12 @@ impl Default for FarmAppearance {
     }
 }
 
+struct VisualRequest {
+    object: u64,
+    fdid: u32,
+    doodad: Option<Box<transport_wmo::TransportDoodad>>,
+}
+
 struct ObjectNode {
     /// The display its visual shows (or will show once loaded).
     display_id: u32,
@@ -219,8 +225,8 @@ pub(crate) struct GameObjects {
     arrived: VecDeque<(u32, Result<LoadedVisual, String>)>,
     /// Models whose textures are all published, by FileDataID.
     models: HashMap<u32, Result<Arc<CachedModel>, String>>,
-    /// Objects waiting for their model, in arrival order: (server id, model FileDataID).
-    waiting: VecDeque<(u64, u32)>,
+    /// Objects and hull doodads waiting for their model, in arrival order.
+    waiting: VecDeque<VisualRequest>,
 }
 
 /// Worker: extract and parse model `fdid` and decode the textures it draws with.
@@ -822,7 +828,7 @@ impl GameObjects {
         info: &GameObjectInfo,
         parts: Option<&[GameObjectModelPart]>,
     ) -> Result<(), String> {
-        self.waiting.retain(|&(waiting, _)| waiting != id);
+        self.waiting.retain(|request| request.object != id);
         if let Some(parts) = parts {
             let visual = self
                 .load_model_parts(parts, true)
@@ -1077,32 +1083,51 @@ impl GameObjects {
             let Some(index) = self
                 .waiting
                 .iter()
-                .position(|(_, fdid)| self.models.contains_key(fdid))
+                .position(|request| self.models.contains_key(&request.fdid))
             else {
                 break;
             };
-            let (id, fdid) = self.waiting.remove(index).expect("found above");
-            let Some(object) = self.objects.get(&id) else {
-                continue;
-            };
-            let context = format!(
-                "Game object {id} entry {} display {} model {fdid}",
-                object.entry, object.display_id
-            );
-            let _span = crate::profile::span(|| format!("game_objects.attach {fdid}"));
-            let attached = match &self.models[&fdid] {
-                Ok(cached) => {
-                    let cached = Arc::clone(cached);
-                    self.build_visual(fdid, &cached)
-                        .and_then(|(visual, particles, ribbons)| {
-                            self.attach_visual(parent, id, visual, particles, ribbons)
-                        })
-                }
-                Err(error) => Err(error.clone()),
-            };
-            errors.extend(attached.err().map(|error| format!("{context}: {error}")));
+            let request = self.waiting.remove(index).expect("found above");
+            if let Err(error) = self.attach_request(parent, request) {
+                errors.push(error);
+            }
         }
         errors
+    }
+
+    fn attach_request(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        request: VisualRequest,
+    ) -> Result<(), String> {
+        let VisualRequest {
+            object: id,
+            fdid,
+            doodad,
+        } = request;
+        let Some(object) = self.objects.get(&id) else {
+            return Ok(());
+        };
+        let context = format!(
+            "Game object {id} entry {} display {} model {fdid}",
+            object.entry, object.display_id
+        );
+        let _span = crate::profile::span(|| format!("game_objects.attach {fdid}"));
+        let cached = self.models[&fdid]
+            .as_ref()
+            .map_err(|error| format!("{context}: {error}"))?
+            .clone();
+        if let Some(doodad) = doodad {
+            let mut hull = object.node.get_node_as::<Node3D>("GameObjectModel");
+            return doodad
+                .attach(&mut hull, &cached, self.light.as_ref())
+                .map_err(|error| format!("{context} doodad {}: {error}", doodad.index()));
+        }
+        self.build_visual(fdid, &cached)
+            .and_then(|(visual, particles, ribbons)| {
+                self.attach_visual(parent, id, visual, particles, ribbons)
+            })
+            .map_err(|error| format!("{context}: {error}"))
     }
 
     /// One texture of an arrived model per call; the model is ready once all are published.
@@ -1141,14 +1166,30 @@ impl GameObjects {
         let fdid = self.display_fdid(info)?;
         if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
             // Riders stand on the transport's floor, so build it now.
-            let visual = self.load_transport(info, fdid)?;
-            return self.attach_visual(parent, id, visual, None, None);
-        }
-        self.waiting.push_back((id, fdid));
-        if !self.models.contains_key(&fdid) {
-            self.loader.request(fdid, Priority::Now);
+            let (visual, doodads) = self.load_transport(info, fdid)?;
+            self.attach_visual(parent, id, visual, None, None)?;
+            for doodad in doodads {
+                self.queue_visual(VisualRequest {
+                    object: id,
+                    fdid: doodad.fdid,
+                    doodad: Some(Box::new(doodad)),
+                });
+            }
+        } else {
+            self.queue_visual(VisualRequest {
+                object: id,
+                fdid,
+                doodad: None,
+            });
         }
         Ok(())
+    }
+
+    fn queue_visual(&mut self, request: VisualRequest) {
+        if !self.models.contains_key(&request.fdid) {
+            self.loader.request(request.fdid, Priority::Now);
+        }
+        self.waiting.push_back(request);
     }
 
     /// The housing room-kit model parts of an object without a display: WMO roots drawn
@@ -1210,21 +1251,25 @@ impl GameObjects {
         self.load_model_parts(parts, false)
     }
 
-    fn load_transport(&self, info: &GameObjectInfo, fdid: u32) -> Result<Gd<Node3D>, String> {
-        let mut model =
-            transport_wmo::load_transport_wmo(&self.data_root, fdid, self.light.as_ref()).map_err(
-                |e| {
+    fn load_transport(
+        &self,
+        info: &GameObjectInfo,
+        fdid: u32,
+    ) -> Result<(Gd<Node3D>, Vec<transport_wmo::TransportDoodad>), String> {
+        let survival = info.entry == shared::protocol::SURVIVAL_BOAT_ENTRY;
+        let (mut model, doodads) =
+            transport_wmo::load_transport_wmo(&self.data_root, fdid, self.light.as_ref(), survival)
+                .map_err(|e| {
                     format!(
                         "Game object entry {} display {}: {e}",
                         info.entry, info.display_id
                     )
-                },
-            )?;
+                })?;
         model.set_name("GameObjectModel");
         model.set_meta("model_file_data_id", &(fdid as i64).to_variant());
         // WMO and M2 local axes match (ADT MODF and MDDF share `placement_rotation`).
         model.set_rotation(Vector3::new(0.0, MODEL_YAW, 0.0));
-        Ok(model)
+        Ok((model, doodads))
     }
     /// Advance visible game-object emitters and defer their off-screen time.
     pub fn update_particles(&mut self, camera: Transform3D, frustum: &[HalfSpace], delta: f32) {
@@ -1340,7 +1385,7 @@ impl GameObjects {
         self.transports.remove(&id);
         self.sailing.remove(&id);
         self.fixtures.remove(&id);
-        self.waiting.retain(|&(waiting, _)| waiting != id);
+        self.waiting.retain(|request| request.object != id);
         self.field_reveals.retain(|&plot| plot != id);
         self.ripening_cues.remove(&id);
         let object = self.objects.remove(&id)?;

@@ -4,17 +4,25 @@
 //! game-object floor and wall rays follow the node wherever it is placed.
 use std::{path::Path, sync::Arc};
 
+use game_engine_core::{
+    asset_product::AssetProduct,
+    wmo::{WmoDoodad, WmoDoodadModel},
+};
 use glam::Vec3;
 use godot::{classes::ConcavePolygonShape3D, prelude::*};
 use osso_asset_resolver::CascListfileResolver;
 use shared::protocol::{GameObjectModelPart, WmoPartFit};
 
 use crate::{
+    assets::{M2_BOUNDS_META, build_model, creature::CachedModel},
     lighting::TerrainLight,
+    terrain::objects::{affine, disable_shadows},
     wmo::{
         assets::{NativeWmoAsset, read_wmo_with_product},
+        doodad_light::{DoodadLight, bind_doodad_light},
         scene::build_wmo_node,
     },
+    world_models::bind_visual_light,
 };
 
 pub(crate) const GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT: u8 = 15;
@@ -28,11 +36,7 @@ fn read_transport_wmo(
     data_root: &Path,
     fdid: u32,
 ) -> Result<(NativeWmoAsset, Arc<CascListfileResolver>), String> {
-    let resolver = crate::assets::creature::wmo_resolver(
-        data_root,
-        game_engine_core::asset_product::AssetProduct::Retail,
-        fdid,
-    )?;
+    let resolver = crate::assets::creature::wmo_resolver(data_root, AssetProduct::Retail, fdid)?;
     let path = resolver
         .resolve_path(fdid)
         .ok_or_else(|| format!("Transport display FDID {fdid} is not in the listfile"))?;
@@ -41,12 +45,7 @@ fn read_transport_wmo(
             "Transport display FDID {fdid} is {path}, not a WMO root"
         ));
     }
-    let asset = read_wmo_with_product(
-        &resolver,
-        data_root,
-        fdid,
-        Some(game_engine_core::asset_product::AssetProduct::Retail),
-    )?;
+    let asset = read_wmo_with_product(&resolver, data_root, fdid, Some(AssetProduct::Retail))?;
     Ok((asset, resolver))
 }
 
@@ -80,25 +79,39 @@ pub(super) fn load_object_wmo(
         asset.fill_theme_slot(part.theme_texture);
     }
     asset.fit_drawn_batches(part.fit);
+    draw_wmo(&asset, &resolver, data_root, part.fit, light)
+}
+
+fn draw_wmo(
+    asset: &NativeWmoAsset,
+    resolver: &CascListfileResolver,
+    data_root: &Path,
+    fit: WmoPartFit,
+    light: Option<&TerrainLight>,
+) -> Result<ObjectWmo, String> {
     let built = build_wmo_node(
-        &asset,
-        &resolver,
+        asset,
+        resolver,
         data_root,
-        Some(game_engine_core::asset_product::AssetProduct::Retail),
+        Some(AssetProduct::Retail),
         &DEFAULT_DOODAD_SETS,
         light,
     )?;
     if !built.batch_errors.is_empty() {
         built.node.free();
-        return Err(format!("WMO {fdid}: {}", built.batch_errors.join("; ")));
+        return Err(format!(
+            "WMO {}: {}",
+            asset.root_fdid,
+            built.batch_errors.join("; ")
+        ));
     }
-    let faces = collision_faces(&asset)
+    let faces = collision_faces(asset)
         .into_iter()
-        .map(|point| Vec3::from_array(part.fit.point(point.to_array())))
+        .map(|point| Vec3::from_array(fit.point(point.to_array())))
         .collect();
     let bounds = crate::assets::wow_aabb(asset.root.bbox_min, asset.root.bbox_max);
-    let min = Vector3::from_array(part.fit.point(bounds.position.to_array()));
-    let max = Vector3::from_array(part.fit.point((bounds.position + bounds.size).to_array()));
+    let min = Vector3::from_array(fit.point(bounds.position.to_array()));
+    let max = Vector3::from_array(fit.point((bounds.position + bounds.size).to_array()));
     Ok(ObjectWmo {
         node: built.node,
         faces,
@@ -118,33 +131,117 @@ pub(super) fn collision_shape(faces: &[Vec3]) -> Gd<ConcavePolygonShape3D> {
     shape
 }
 
-/// The drawn WMO of a transport display with its authored collision body attached.
+/// One visual MODD placement selected by MODS and referenced by a group's MODR.
+pub(super) struct TransportDoodad {
+    pub fdid: u32,
+    placement: WmoDoodad,
+    light: DoodadLight,
+    casts_shadow: bool,
+}
+
+impl TransportDoodad {
+    pub fn index(&self) -> u16 {
+        self.placement.index
+    }
+
+    pub fn attach(
+        &self,
+        hull: &mut Gd<Node3D>,
+        cached: &CachedModel,
+        scene_light: Option<&TerrainLight>,
+    ) -> Result<(), String> {
+        let path = GString::from(cached.path.to_string_lossy().as_ref());
+        let (mut model, missing) = build_model(&cached.model, &path, &[0; 3], None)?;
+        if !missing.is_empty() {
+            model.free();
+            return Err(format!("missing texture FDIDs {missing:?}"));
+        }
+        self.place(&mut model);
+        bind_visual_light(&model, scene_light);
+        hull.add_child(&model);
+        self.bind_light(hull, &model);
+        Ok(())
+    }
+
+    fn place(&self, model: &mut Gd<Node3D>) {
+        let doodad = &self.placement;
+        let [x, y, z, w] = doodad.rotation.to_array();
+        model.set_name(&format!("WmoDoodad{}", doodad.index));
+        model.set_meta("model_file_data_id", &(self.fdid as i64).to_variant());
+        model.set_position(Vector3::from_array(doodad.translation.to_array()));
+        model.set_quaternion(Quaternion::new(x, y, z, w));
+        model.set_scale(Vector3::ONE * doodad.scale);
+        if !self.casts_shadow {
+            disable_shadows(model);
+        }
+    }
+
+    fn bind_light(&self, hull: &Gd<Node3D>, model: &Gd<Node3D>) {
+        let bounds = model.get_meta(M2_BOUNDS_META).to::<Aabb>();
+        let center = model.get_global_transform() * bounds.get_center();
+        bind_doodad_light(
+            model,
+            &self.light,
+            affine(hull.get_global_transform()),
+            Vec3::from_array(center.to_array()),
+        );
+    }
+}
+
+fn transport_doodads(
+    asset: &NativeWmoAsset,
+    resolver: &CascListfileResolver,
+) -> Result<Vec<TransportDoodad>, String> {
+    let shadow_groups = asset.shadow_groups();
+    asset
+        .doodads(&DEFAULT_DOODAD_SETS)
+        .into_iter()
+        .map(|(placement, light)| {
+            let fdid = match &placement.model {
+                WmoDoodadModel::FileId(fdid) => *fdid,
+                WmoDoodadModel::Path(path) => resolver.lookup_path(path).ok_or_else(|| {
+                    format!(
+                        "WMO {} doodad {}: {path} not in listfile",
+                        asset.root_fdid, placement.index
+                    )
+                })?,
+            };
+            let casts_shadow = shadow_groups.casts(&placement.groups);
+            Ok(TransportDoodad {
+                fdid,
+                placement,
+                light,
+                casts_shadow,
+            })
+        })
+        .collect()
+}
+
+/// The solid hull builds immediately for riders. Survival-only MODD visuals enter the
+/// same background M2 loader as other game objects, without adding collision bodies.
 pub(super) fn load_transport_wmo(
     data_root: &Path,
     fdid: u32,
     light: Option<&TerrainLight>,
-) -> Result<Gd<Node3D>, String> {
+    draw_doodads: bool,
+) -> Result<(Gd<Node3D>, Vec<TransportDoodad>), String> {
+    let (asset, resolver) = read_transport_wmo(data_root, fdid)?;
+    let doodads = if draw_doodads {
+        transport_doodads(&asset, &resolver)?
+    } else {
+        Vec::new()
+    };
     let ObjectWmo {
         node: mut model,
         faces,
         ..
-    } = load_object_wmo(
-        data_root,
-        GameObjectModelPart {
-            file_data_id: fdid,
-            theme_texture: 0,
-            drop_cm: 0,
-            fit: WmoPartFit::Native,
-        },
-        light,
-    )?;
+    } = draw_wmo(&asset, &resolver, data_root, WmoPartFit::Native, light)?;
     if faces.is_empty() {
         model.free();
         return Err(format!("Transport WMO {fdid} has no collidable faces"));
     }
-    // The same body game-object M2s carry, so the replicated collision state toggles it.
     crate::terrain::doodad_collision::attach_collision(&mut model, &collision_shape(&faces));
-    Ok(model)
+    Ok((model, doodads))
 }
 
 #[cfg(test)]
@@ -252,6 +349,29 @@ pub(crate) mod tests {
         assert!(!collision_faces(&asset).is_empty());
         assert!(!data.join("models/307812.wmo").exists());
         std::fs::remove_dir_all(data).unwrap();
+    }
+
+    #[test]
+    fn survival_boat_default_set_carries_the_retail_sails_and_cabin_lights() {
+        let data = data_root();
+        let (asset, resolver) = read_transport_wmo(&data, 116317).unwrap();
+        let doodads = transport_doodads(&asset, &resolver).unwrap();
+        assert_eq!(doodads.len(), 134);
+        let sails = doodads.iter().find(|doodad| doodad.fdid == 200049).unwrap();
+        assert_eq!(sails.index(), 133);
+        assert_eq!(sails.placement.groups, [0, 1, 2, 3]);
+        assert!(
+            sails
+                .placement
+                .translation
+                .abs_diff_eq(Vec3::new(-11.11111, 27.77778, 0.0), 0.0001)
+        );
+        assert_eq!(sails.light.exterior_blend, 1.0);
+        let lamp = doodads.iter().find(|doodad| doodad.index() == 82).unwrap();
+        assert_eq!(lamp.fdid, 198329);
+        assert!(lamp.placement.groups.contains(&2));
+        assert_eq!(lamp.light.exterior_blend, 0.0);
+        assert!(lamp.light.ambient[0].max_element() > 0.0);
     }
 
     #[test]
