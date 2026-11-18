@@ -1052,25 +1052,50 @@ fn a_door_preview_fits_both_palisades_but_sends_the_cursor_request() {
     state.receive_claims(SurvivalClaims {
         claims: vec![claim(true)],
     });
-    // The opening is 3.06 yd wide, versus the Door's 3 yd authored span.
-    let palisade = |object, offset| SurvivalStructureInfo {
+    let authored = shapes();
+    let wall = authored.get(K::Palisade).unwrap();
+    let door = authored.get(K::Door).unwrap();
+    let door_min_y = door.min[1];
+    let door_max_y = door.max[1];
+    let door_mid_x = (door.min[0] + door.max[0]) / 2.0;
+    let expected_scale = 1.02;
+    let half_opening = (door_max_y - door_min_y) * expected_scale / 2.0;
+    let south = SITE.1 - half_opening;
+    let north = SITE.1 + half_opening;
+    let opening_x = SITE.0 + (wall.min[0] + wall.max[0]) / 2.0;
+    let palisade = |object, y| SurvivalStructureInfo {
         footprint: 4.0,
-        ..structure(object, K::Palisade, SITE.0, SITE.1 + offset)
+        ..structure(object, K::Palisade, SITE.0, y)
     };
     state.receive_structures(SurvivalStructures {
-        structures: vec![palisade(50, -5.5), palisade(51, 5.56)],
+        structures: vec![
+            palisade(50, south - wall.max[1]),
+            palisade(51, north - wall.min[1]),
+        ],
         removed: Vec::new(),
     });
-    state.receive_shapes(shapes());
+    state.receive_shapes(authored);
     assert!(state.pick(K::Door));
 
     let (x, y) = (SITE.0 + 0.5, SITE.1 + 0.01);
     state.set_preview(Some((x, y, 40.0)), SITE, flat);
     let preview = state.mode.preview.unwrap();
     assert_eq!(preview.error, None);
-    assert!((preview.scale_factor - 1.02).abs() < 0.001);
-    assert_eq!(preview.x, SITE.0);
-    assert!((preview.y - (SITE.1 + 0.03)).abs() < 0.001);
+    assert!((preview.scale_factor - expected_scale).abs() < 0.001);
+    let pose = SurvivalPose {
+        x: preview.x,
+        y: preview.y,
+        z: preview.z,
+        facing: preview.facing,
+    };
+    for (local_y, end_y) in [(door_min_y, south), (door_max_y, north)] {
+        let local = [
+            door_mid_x * preview.scale_factor,
+            local_y * preview.scale_factor,
+        ];
+        let (end_x, preview_y) = pose.to_world(local);
+        assert!((end_x - opening_x).hypot(preview_y - end_y) <= 0.002);
+    }
     let request = state.request_placement_check(SITE).unwrap().place;
     assert_eq!(
         request,
