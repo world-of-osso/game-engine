@@ -164,6 +164,23 @@ impl RegistryUi {
     }
 }
 
+/// Enter Survival through the regular creation host without authenticating to a realm.
+#[cfg(debug_assertions)]
+#[godot_api(secondary)]
+impl crate::GameClient {
+    #[func]
+    fn preview_survival_creation(&mut self) -> GString {
+        if self.account.is_connected()
+            || self.account.session.screen != game_engine_session::SessionScreen::CharacterCreate
+            || self.creation.is_none()
+        {
+            return "Start standalone character creation before setting the preview mode".into();
+        }
+        self.game_modes.current = GAME_MODE_SURVIVAL;
+        GString::from(self.start_creation().err().unwrap_or_default().as_str())
+    }
+}
+
 /// `GameClient::frame_tooltip` for one named frame of `owner`, placed on a screen of
 /// `screen_size` with the cursor at the owner's centre.
 fn frame_tooltip_view(
