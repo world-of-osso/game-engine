@@ -1019,7 +1019,8 @@ fn perimeter_and_wall_previews_snap_end_to_end_to_the_shared_server_pose() {
             length
         };
         let requested = (SITE.0 + 0.75, SITE.1 + spacing, 40.0);
-        state.set_preview(Some(requested), SITE, flat);
+        let builder = (SITE.0, SITE.1 + spacing / 2.0);
+        state.set_preview(Some(requested), builder, flat);
         let preview = state.mode.preview.unwrap();
         assert!((preview.x - SITE.0).abs() < 0.001);
         assert!((preview.y - (SITE.1 + spacing)).abs() < 0.001);
@@ -1053,21 +1054,12 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         footprint,
         learned: true,
     };
+    // Both 11.24 yd pieces extend slightly past the ends of the 11 yd grid.
+    let footprint = 5.7;
     list.options
-        .push(option(SurvivalStructureKind::WoodWall, 3.0));
-    list.options.push(option(SurvivalStructureKind::Door, 3.4));
-    let wall_shape = shape_message
-        .shapes
-        .iter()
-        .find(|shape| shape.kind == SurvivalStructureKind::WoodWall)
-        .unwrap();
-    let door_shape = shape_message
-        .shapes
-        .iter()
-        .find(|shape| shape.kind == SurvivalStructureKind::Door)
-        .unwrap();
-    let wall_length = wall_shape.max[1] - wall_shape.min[1];
-    let door_length = door_shape.max[1] - door_shape.min[1];
+        .push(option(SurvivalStructureKind::WoodWall, footprint));
+    list.options
+        .push(option(SurvivalStructureKind::Door, footprint));
 
     let mut state = SurvivalBasesState::default();
     state.receive_build_list(list);
@@ -1075,7 +1067,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
         claims: vec![claim(true)],
     });
     let mut wall = structure(50, SurvivalStructureKind::WoodWall, SITE.0, SITE.1);
-    wall.footprint = 3.0;
+    wall.footprint = footprint;
     state.receive_structures(SurvivalStructures {
         structures: vec![wall],
         removed: Vec::new(),
@@ -1084,11 +1076,7 @@ fn a_door_preview_ignores_only_the_wall_endpoint_it_joins() {
     state.toggle_mode();
     assert!(state.pick(SurvivalStructureKind::Door));
 
-    let requested = (
-        SITE.0 + 0.5,
-        SITE.1 + wall_length / 2.0 + door_length / 2.0,
-        40.0,
-    );
+    let requested = (SITE.0 + 0.5, SITE.1 + 11.0, 40.0);
     assert_eq!(
         state.placement(
             SurvivalStructureKind::Door,
