@@ -178,12 +178,14 @@ impl TransportDoodad {
 
     fn bind_light(&self, hull: &Gd<Node3D>, model: &Gd<Node3D>) {
         let bounds = model.get_meta(M2_BOUNDS_META).to::<Aabb>();
-        let center = model.get_global_transform() * bounds.get_center();
+        let local_center = bounds.position + bounds.size * 0.5;
+        let world_from_model = affine(model.get_global_transform());
+        let center = world_from_model.transform_point3(Vec3::from_array(local_center.to_array()));
         bind_doodad_light(
             model,
             &self.light,
             affine(hull.get_global_transform()),
-            Vec3::from_array(center.to_array()),
+            center,
         );
     }
 }
@@ -352,7 +354,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn survival_boat_default_set_carries_the_retail_sails_and_cabin_lights() {
+    fn survival_boat_default_set_carries_the_retail_sails_and_lit_cabin_doodads() {
         let data = data_root();
         let (asset, resolver) = read_transport_wmo(&data, 116317).unwrap();
         let doodads = transport_doodads(&asset, &resolver).unwrap();
