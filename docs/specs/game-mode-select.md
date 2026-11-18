@@ -16,7 +16,7 @@ GDExtension routes actions. The session and network side is
 - [x] The MODE button toggles the drawer (`ToggleGameModeDrawer`); it is as wide as its label plus the 28-unit down arrow plus `NavBarButtonWidthBuffer` 70.
 - [x] A closed drawer shows the down arrow after the label: `glues-characterselect-icon-arrowdown`, its `-hover` atlas while hovered and `-disabled` while the button is disabled. An open drawer drops the arrow and boxes the button (`SetLockHighlight`).
 - [x] While an enabled promo mode was never chosen, entering character select forces the drawer open once and shows the `plunderstorm-new-dot-sm` tutorial badge left of the label (`UpdateGameModeSelectionTutorial`). Choosing a promo mode acknowledges it (`g_newGameModeAvailableAcknowledged`): the badge goes and later visits do not force the drawer. A promo that becomes available later runs the tutorial again. A disabled promo mode never forces it.
-- [x] A press outside the button and drawer (`GLOBAL_MOUSE_DOWN`) and Escape (`GameModeFrameMixin:OnKeyDown`) close the drawer; the press still reaches its target, and Escape leaves character select. A press inside the drawer keeps it open; MODE toggles it.
+- [x] A press outside the button and drawer (`GLOBAL_MOUSE_DOWN`) and Escape (`GameModeFrameMixin:OnKeyDown`) close the drawer; the press still reaches its target, and Escape closes only the drawer. A press inside the drawer keeps it open; MODE toggles it.
 
 ### Drawer
 
@@ -76,7 +76,7 @@ GDExtension routes actions. The session and network side is
 - `godot/ui-model/tests/game_mode_select.rs`
 - `godot/ui-model/tests/character_select.rs` (`top_navigation_uses_retail_geometry_labels_and_actions`, `enter_world_is_disabled_for_an_empty_roster`)
 - `godot/ui-model/tests/char_create.rs` (survival background cases, `the_survival_race_picker_offers_exactly_the_survivor_races`, `survival_race_picker_names_blood_and_void_elves_sunborn_and_shadowborn`, `the_selected_race_name_draws_above_the_next_race_icon`)
-- `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_race_and_background_without_level_or_class`, `survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn`); `godot/ui-model/src/survival_races.rs` table lookup
+- `godot/ui-model/tests/roster_mapping.rs` (`survival_roster_reads_level_race_and_background_without_class`, `survival_roster_names_blood_and_void_elves_sunborn_and_shadowborn`); `godot/ui-model/src/survival_races.rs` table lookup
 - `godot/session/tests/session.rs` (`a_created_character_is_selected`), `godot/session/tests/game_modes.rs` (`a_created_survivor_joins_only_the_survival_list`)
 - `godot/rust/src/char_create/tests.rs` (`survival_creation_*`, `standard_creation_ignores_backgrounds_*`, `survivor_and_standard_with_the_same_choices_round_trip_identically`); game-server `crates/server-combat/src/game_modes_tests.rs` (`mode_and_standard_characters_with_the_same_choices_round_trip_identically`)
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
@@ -97,9 +97,7 @@ GDExtension routes actions. The session and network side is
 - 2026-11-15, engine `c1dd98a18` and game-server survival/charselect-cards `aa67410664` (protocol `1129ed3`), on a private server. A standard Human and a survivor Human were created through the Customize dropdowns with the same six picks: the darkest skin (4972), face 15416, hair style 4993, crimson hair (32257), beard 83 and eyes 4143. Both stored the same core selectors and rendered alike at the campsite and in-world. Crops are in `/syncthing/AgentShared/2026-11-15/survival-appearance/`.
 - 2026-11-15, engine survival/wp13 `2509456ac` against a private game-server survival/wp13 on loopback UDP 5857: in survival creation a Blood Elf Militia was created; its card and the line under Enter World read "Sunborn Militia" beside the Human Medic. The picker label read "Sunborn" in the UI tree but the Goblin icon below covered it; `52056475a` moves it into Retail's RaceName child frame and `game_mode_select_capture.gd` (10/10) shows it whole at 1920x1080. Crops: `data/diagnostics/survival-wp13-2026-11-15/crops/` (`10-roster-card-sunborn-3x.png`, `11-enter-world-status-3x.png`, `12-race-picker-sunborn-1080p-3x.png`, `13-race-picker-720p-before-fix-3x.png`).
 
-## Known gaps (current cycle)
-
-- The character-select GlueTooltip is covered through GameClient pointer input by `godot/tests/game_mode_disabled_tooltip.gd` (November 18, 2026, private UDP 5880; Forever).
+- 2026-11-18, engine `ba6d8b92c`, server `0a7bb8f608`, private UDP 5880 (Forever): Escape closed only the drawer; real creation displayed `Level 1 Human Militia` in the roster. `godot/tests/game_mode_disabled_tooltip.gd` exercised the native GameClient pointer route with a disabled record supplied by the preview fixture and confirmed that leaving the button hides the tooltip.
 
 ## Out of scope
 
