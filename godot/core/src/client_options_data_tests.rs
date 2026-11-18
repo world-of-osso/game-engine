@@ -51,6 +51,18 @@ fn full_options_round_trip_keeps_custom_values() {
 }
 
 #[test]
+fn water_scene_reflections_default_off_and_round_trip_independently() {
+    let old: ClientOptionsFile = ron::de::from_str("(graphics:(ssaoEnabled:false))").unwrap();
+    assert!(!old.graphics.water_scene_reflections);
+    let mut enabled = old;
+    enabled.graphics.water_scene_reflections = true;
+    let serialized = ron::ser::to_string(&enabled).unwrap();
+    let restored: ClientOptionsFile = ron::de::from_str(&serialized).unwrap();
+    assert!(restored.graphics.water_scene_reflections);
+    assert!(!restored.graphics.ssao_enabled);
+}
+
+#[test]
 fn removed_depth_of_field_old_file_loads_and_is_not_saved() {
     use crate::client_options_data::{load_options_file_from_path, save_options_file_to_path};
     let path = std::env::temp_dir().join(format!("removed-dof-options-{}.ron", std::process::id()));

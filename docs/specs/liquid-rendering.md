@@ -29,15 +29,24 @@ WMO MLIQ and terrain MH2O liquids use LiquidType-backed material data. The [liqu
 - [x] RF3 Forever PBR depth (2026-11-05): the PBRWater shading pass binds no scene depth and `Float_11` is not a fade scale. Thickness now comes from the water's own inputs: the `_depth` element of the row's six-mask `LiquidTypeXTexture` set (slot 4 canonically; slot 3 in rows 1250 and 1296, which the catalog detects by comparing each row's slot-3/slot-4 pair with the modal pair). The six masks are bound by role (`foam_high/mid/low/rim/depth/river`) for the PBR shader only, and `pbr_water_pixels` proves `foam_depth` drives the water (shallow 0.32/0.34/0.30 vs deep 0.008). Register 36's hard-coded `(100000.0 or 50000.0, 1.0)` distance pair is uploaded by an unpublished per-draw float, so only its unit scale participates (labelled ADAPTED). The screen-space refraction keeps Godot's screen copy at a small depth-art-scaled offset because there is no scene depth to reject an offset.
 - [ ] PBR default flip: **not flipped.** The Forever three-pose comparison is inconclusive: the same build renders the Zephras coast water in two states (water-region mean 28.7 or 229.4) at roughly one run in four, so same-mode repeats differ by 66-75% of pixels, which swamps every between-mode delta; the PBR path is also markedly brighter than the fallback (mean 192 vs 68). The opt-in `GAME_ENGINE_PBR_WATER=1` stays.
 
+## Opaque-scene water reflections
+
+- [ ] Options → Graphics → Water Scene Reflections persists independently of SSAO; it defaults off and applies without a restart.
+- [ ] When enabled, eligible exterior legacy Water (including ocean, river and WMO water) reflects visible opaque geometry. Eligibility comes from the resolved material, not liquid or object names.
+- [ ] Reflection misses and the disabled setting keep the existing transmission; neither the draw geometry, waterline, shore alpha nor the transport datum changes.
+
 ## How it works
 
 - [Liquid investigation](../wiki/investigations/northshire-pale-water.md)
+- [Opaque-scene water reflections](../wiki/investigations/ocean-reflection.md)
 
 ## Implementation inventory
 
 - `godot/core/src/liquid_data.rs` — LiquidType, LiquidObject, LiquidMaterial and texture resolution.
 - `godot/core/src/wmo_liquid.rs` — WMO liquid type and geometry.
 - `godot/rust/src/terrain/wmo_liquid.rs` and `water.rs` — shared material creation for WMO and terrain.
+- `godot/shaders/water_scene_reflection.gdshaderinc` — bounded opaque-scene ray for legacy Water.
+- `godot/rust/src/display_options.rs` — apply the saved reflection toggle without rebuilding materials.
 - `godot/shaders/liquid_magma.gdshader` and `liquid_fel.gdshader` — current reference ports, not proven Retail procedural variants.
 
 ## Tests asserting this spec

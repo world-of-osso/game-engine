@@ -246,6 +246,7 @@ pub struct GraphicsDraft {
     pub bloom_enabled: bool,
     pub bloom_intensity: f32,
     pub ssao_enabled: bool,
+    pub water_scene_reflections: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -370,6 +371,7 @@ pub fn graphics_draft_from_file(graphics: &GraphicsOptionsFile) -> GraphicsDraft
         bloom_enabled: graphics.bloom_enabled,
         bloom_intensity: graphics.bloom_intensity,
         ssao_enabled: graphics.ssao_enabled,
+        water_scene_reflections: graphics.water_scene_reflections,
     }
 }
 
@@ -424,6 +426,7 @@ fn graphics_to_view(g: &GraphicsDraft) -> GraphicsOptionsView {
         bloom_enabled: g.bloom_enabled,
         bloom_intensity: g.bloom_intensity,
         ssao_enabled: g.ssao_enabled,
+        water_scene_reflections: g.water_scene_reflections,
     }
 }
 
@@ -991,6 +994,11 @@ fn apply_camera_step(key: &str, step: f32, c: &mut CameraDraft) {
 
 pub fn apply_toggle(key: &str, model: &mut OptionsModel) -> bool {
     let toggled = match key {
+        "water_scene_reflections" => {
+            model.draft_graphics.water_scene_reflections =
+                !model.draft_graphics.water_scene_reflections;
+            true
+        }
         "ssao_enabled" => {
             model.draft_graphics.ssao_enabled = !model.draft_graphics.ssao_enabled;
             true
@@ -1187,6 +1195,7 @@ pub fn apply_graphics_file_snapshot(graphics: &mut GraphicsOptionsFile, draft: &
     graphics.bloom_enabled = draft.bloom_enabled;
     graphics.bloom_intensity = draft.bloom_intensity.clamp(0.0, 1.0);
     graphics.ssao_enabled = draft.ssao_enabled;
+    graphics.water_scene_reflections = draft.water_scene_reflections;
 }
 
 pub fn apply_sound_file_snapshot(s: &mut SoundOptionsFile, d: &SoundDraft) {

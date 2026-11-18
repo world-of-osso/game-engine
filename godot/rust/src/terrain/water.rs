@@ -465,6 +465,9 @@ fn bind_liquid_material(material: &mut Gd<ShaderMaterial>, native: &NativeLiquid
         WaterColorSource::Wmo => 2,
     };
     material.set_shader_parameter("color_source", &color_source.to_variant());
+    if params.shader == LiquidShader::Water {
+        material.set_shader_parameter("reflects_scene", &params.scene_reflection.to_variant());
+    }
     let frame_counts = native
         .slots
         .each_ref()

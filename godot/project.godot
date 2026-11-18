@@ -67,6 +67,10 @@ liquid_animation_time_ms={
 "type": "float",
 "value": 0.0
 }
+water_scene_reflections={
+"type": "bool",
+"value": false
+}
 survival_snow_cover={
 "type": "float",
 "value": 0.0
