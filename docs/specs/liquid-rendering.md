@@ -31,9 +31,9 @@ WMO MLIQ and terrain MH2O liquids use LiquidType-backed material data. The [liqu
 
 ## Opaque-scene water reflections
 
-- [ ] Options → Graphics → Water Scene Reflections persists independently of SSAO; it defaults off and applies without a restart.
-- [ ] When enabled, eligible exterior legacy Water (including ocean, river and WMO water) reflects visible opaque geometry. Eligibility comes from the resolved material, not liquid or object names.
-- [ ] Reflection misses and the disabled setting keep the existing transmission; neither the draw geometry, waterline, shore alpha nor the transport datum changes.
+- [x] Options → Graphics → Water Scene Reflections persists independently of SSAO; it defaults off and applies without a restart.
+- [x] When enabled, eligible exterior legacy Water (including ocean, river and WMO water) reflects visible opaque geometry. Eligibility comes from the resolved material, not liquid or object names.
+- [x] Reflection misses and the disabled setting keep the existing transmission; neither the draw geometry, waterline, shore alpha nor the transport datum changes.
 
 ## How it works
 
@@ -52,7 +52,9 @@ WMO MLIQ and terrain MH2O liquids use LiquidType-backed material data. The [liqu
 ## Tests asserting this spec
 
 - `godot/core/tests/wmo_liquid.rs` — WMO resolution and geometry.
-- `godot/core/tests/liquid_water.rs` — magma/slime material and real MH2O vertex inputs.
+- `godot/core/tests/liquid_water.rs` — authored DB2 eligibility, magma/slime materials and real MH2O vertex inputs.
+- `godot/tests/water_scene_reflection_pixels.gd` — visible opaque hit, exact opt-out, interior and submerged-miss controls.
+- `godot/core/src/client_options_data_tests.rs` and `godot/ui-model/tests/options_policy.rs` — save/restore, apply/reset and independence from SSAO.
 
 ## Known gaps (current cycle)
 
