@@ -1,3 +1,7 @@
+## Brown Horse rider pose — 2026-11-18
+
+VERIFIED: the Survival ride and Standard summon both selected Mount 91 and the authored saddle. World ground-foot IK then straightened the knees and displaced the rider's skeleton. [Mounts](systems/mounts.md#foot-contact-on-a-seat) records the measured cause and the seating rule.
+
 ## Sunsong Ranch crop transitions — 2026-11-18
 
 VERIFIED: the summon, actor, display and M2 rows distinguish Retail soil and cabbage states; the delivered crop models have only Stand. Historical quest 30256 shows a brief ripening puff, whose match to the authored farm appearance kit 23768 is INFERRED. See [Sunsong Ranch crop transitions](investigations/sunsong-crop-transitions.md).

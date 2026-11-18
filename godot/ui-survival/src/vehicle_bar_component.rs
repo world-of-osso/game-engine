@@ -70,6 +70,7 @@ pub struct VehicleBarValue {
     pub max: f32,
     pub color: String,
     pub label: String,
+    pub decimals: usize,
 }
 
 impl VehicleBarValue {
@@ -84,12 +85,14 @@ impl VehicleBarValue {
     /// `OverrideActionBar_StatusBars_ShowTooltip`: "%s/%s (%s%%)".
     pub fn tooltip(&self) -> String {
         let percent = (self.fraction() * 100.0).ceil();
-        format!(
-            "{}\n{}/{} ({percent}%)",
-            self.label,
-            self.value.round(),
-            self.max.round()
-        )
+        let Self {
+            value,
+            max,
+            label,
+            decimals,
+            ..
+        } = self;
+        format!("{label}\n{value:.decimals$}/{max:.decimals$} ({percent}%)")
     }
 }
 

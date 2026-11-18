@@ -8,6 +8,12 @@ Player mounts, Retail "Steady Flight" and Skyriding flight physics on the Godot 
 
 Animation: the rider holds Mount (91). The mount plays the rider's locomotion clip on the ground; while flying (`PlayerMotion::FLYING` for other players, `PlayerMovement::flying` for the local one) its flight clips: MountFlightIdle 548, MountFlightRun 556, MountFlightBackwards 550, MountFlightLeft 552, MountFlightRight 554 (resolved through `AnimationData.Fallback`).
 
+### Foot contact on a seat
+
+Standard and Survival Brown Horse use Mount 6 → MountXDisplay 1 → display 2404 → model 125614. Retail `CreatureModelData` 216 sets `MountHeight` to 1.98562455 yd; native MountMain is 1.98562 yd above the unit. `MountCapability` 226/227 selects the ordinary ground-speed auras, not a different rider clip. Brown Horse has no `MountSpecialRiderAnimKitID`.
+
+The 2026-11-18 live trace showed the Human Male HD rider already sampling Mount 91, with 74.13° and 76.35° of knee flexion. The next world foot-IK pass pulled its feet toward the road: the visible skeleton dropped 0.5 yd while the final knees nearly straightened (1.67°). The same spot reproduced this on the Standard summon of Brown Horse. No clip fallback or saddle offset was at fault. The world foot solver now skips mounted riders and passengers; seating releases the previous on-foot correction before moving the visual. Mount clip selection and authored attachment transforms do not change.
+
 ## Mount Journal
 
 [Collections source layout](collections-ui.md) owns shared chrome/menu composition and the2026-10-14 both-skin native fidelity proof.
