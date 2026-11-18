@@ -1,5 +1,5 @@
 use super::*;
-use shared::protocol::MissKind;
+use shared::protocol::{LootContent, MissKind};
 
 fn say(body: &str) -> ChatCommand {
     ChatCommand::Send {
@@ -254,12 +254,54 @@ fn received_lines_use_retail_wording_and_channel_colour() {
             [1.0, 0.5, 1.0, 1.0],
         ),
         (ChatChannelType::System, "", "hi", [1.0, 1.0, 0.0, 1.0]),
+        (
+            ChatChannelType::Loot,
+            "",
+            "hi",
+            [0.0, 170.0 / 255.0, 0.0, 1.0],
+        ),
     ];
     for (channel, name, expected, color) in cases {
         let line = chat_message_line(&message(channel, "Bob", name));
         assert_eq!(line.plain_text(|_| String::new()), expected);
         assert_eq!(line.color, color, "{expected}");
     }
+}
+
+#[test]
+fn item_loot_uses_retail_loot_colour_and_quality_link() {
+    let content = LootContent::Item {
+        item_id: 4536,
+        name: "Shiny Red Apple".into(),
+        quality: 2,
+        count: 2,
+    };
+    let mut chat = ChatState::default();
+    add_loot_line(&mut chat, &content);
+    let message = chat.messages.last().unwrap();
+    assert_eq!(message.channel_type, ChatChannelType::Loot);
+    assert_eq!(
+        message.text,
+        "You receive loot: |cff1fff00|Hitem:4536|h[Shiny Red Apple]|h|rx2."
+    );
+    assert_eq!(message.formatted(), message.text);
+
+    let line = chat_message_line(message);
+    assert_eq!(line.color, [0.0, 170.0 / 255.0, 0.0, 1.0]);
+    assert_eq!(
+        line.plain_text(|_| String::new()),
+        "You receive loot: [Shiny Red Apple]x2."
+    );
+    let Some(ChatSpan::ItemLink { id, display, color }) = line
+        .spans
+        .iter()
+        .find(|span| matches!(span, ChatSpan::ItemLink { .. }))
+    else {
+        panic!("loot item is a chat hyperlink");
+    };
+    assert_eq!(*id, 4536);
+    assert_eq!(display, "[Shiny Red Apple]");
+    assert_eq!(*color, Some([31.0 / 255.0, 1.0, 0.0, 1.0]));
 }
 
 #[test]

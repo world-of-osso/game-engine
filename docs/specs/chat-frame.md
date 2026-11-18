@@ -36,6 +36,7 @@ Modern chrome follows the contracts below. Forever overrides only panel/header/t
 - [x] Buttons: ChatButton texture tinted 0.15 with a 15×15 icon tinted 0.8 (Skins/Dark.lua:27-150).
 - [x] Lines word-wrap to the text width; links never split. A differently coloured piece starts where the text before it ends (the row's text measured as one string).
 - [x] Retail wording and colours: `[Bob] says:` white, `[Bob] yells:` red, `[Party] [Bob]:` blue, `[Guild] [Bob]:` green, `[Bob] whispers:` / `To [Bob]:` pink, system yellow.
+- [ ] Loot item receipts use `CHAT_MSG_LOOT` green (0/170/0), item-quality-coloured hyperlinks, and Retail's trailing-period wording.
 
 ### Experience notices
 

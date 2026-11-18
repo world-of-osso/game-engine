@@ -3,7 +3,9 @@
 //! scrolling and word wrapping. Chattynator references are to its Lua source.
 
 use chrono::TimeZone;
-use shared::protocol::{ChatType, CombatLogEvent, CombatLogKind, EmoteKind, EnvironmentalKind};
+use shared::protocol::{
+    ChatType, CombatLogEvent, CombatLogKind, EmoteKind, EnvironmentalKind, LootContent,
+};
 
 use crate::character_frame::break_up_large_numbers;
 use crate::chat_data::{ChatChannelType, ChatMessage, ChatState, now_timestamp};
@@ -432,6 +434,21 @@ pub fn add_system_line(chat: &mut ChatState, text: &str) {
     });
 }
 
+/// Add a received loot line; item receipts use Retail's Loot chat colour, money stays System.
+pub fn add_loot_line(chat: &mut ChatState, content: &LootContent) {
+    let channel_type = match content {
+        LootContent::Item { .. } => ChatChannelType::Loot,
+        LootContent::Money { .. } => ChatChannelType::System,
+    };
+    chat.add_message(ChatMessage {
+        channel_type,
+        channel_name: String::new(),
+        sender: String::new(),
+        text: crate::loot_data::loot_chat_text(content),
+        timestamp: now_timestamp(),
+    });
+}
+
 /// [`copy_chat_text`] with local timestamps, as [`local_timestamp`] shows them.
 pub fn local_copy_chat_text(entries: &[ChatEntry], spell_name: impl Fn(u32) -> String) -> String {
     copy_chat_text(entries, spell_name, &chrono::Local)
@@ -450,7 +467,9 @@ pub fn chat_message_line(msg: &ChatMessage) -> ChatLine {
         ChatChannelType::Whisper => format!("To [{}]: {body}", msg.channel_name),
         ChatChannelType::Emote => format!("{sender} {body}"),
         // ChatFrameOverrides.lua:398-399 passes COMBAT_* text through unchanged.
-        ChatChannelType::System | ChatChannelType::CombatXpGain => body.clone(),
+        ChatChannelType::System | ChatChannelType::CombatXpGain | ChatChannelType::Loot => {
+            body.clone()
+        }
         ChatChannelType::Custom => format!("[{}] [{sender}]: {body}", msg.channel_name),
         // CHAT_MONSTER_SAY_GET / CHAT_MONSTER_YELL_GET: the creature's name, no link.
         ChatChannelType::MonsterSay => format!("{sender} says: {body}"),

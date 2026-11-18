@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use game_engine_core::input_bindings_data::InputState;
 use game_engine_session::SessionScreen;
-use game_engine_ui_model::loot_data::{LootState, auto_loot, loot_chat_text};
+use game_engine_ui_model::loot_data::{LootState, auto_loot, loot_chat_text, loot_plain_text};
 use game_engine_ui_model::loot_frame_data::{
     LootFrameAction, anchor_under_cursor, build_state, request_for_action,
 };
@@ -107,9 +107,9 @@ impl GameClient {
             }
             LootMessage::Removed(removed) => {
                 if let Some(content) = self.loot.state.remove(removed.corpse, removed.slot) {
-                    game_engine_ui_model::chat_frame::add_system_line(
+                    game_engine_ui_model::chat_frame::add_loot_line(
                         &mut self.chat.model.log,
-                        &loot_chat_text(&content),
+                        &content,
                     );
                 }
             }
@@ -167,10 +167,7 @@ impl GameClient {
         let content = self.loot.state.remove(object, slot);
         let own = self.loot.taking.remove(&(object, slot));
         if let Some(content) = content.filter(|_| own) {
-            game_engine_ui_model::chat_frame::add_system_line(
-                &mut self.chat.model.log,
-                &loot_chat_text(&content),
-            );
+            game_engine_ui_model::chat_frame::add_loot_line(&mut self.chat.model.log, &content);
         }
     }
 
@@ -205,7 +202,7 @@ impl GameClient {
         }
         Ok(slots
             .iter()
-            .map(|slot| loot_chat_text(&slot.content))
+            .map(|slot| loot_plain_text(&slot.content))
             .collect::<Vec<_>>()
             .join("\n"))
     }

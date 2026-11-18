@@ -2,6 +2,8 @@
 
 use shared::protocol::{LootContent, LootResponse, LootSlot};
 
+use crate::merchant_data::quality_link_color;
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LootState {
     /// Server entity bits of the open corpse.
@@ -96,9 +98,33 @@ pub fn coin_icon_fdid(copper: u64) -> u32 {
     }
 }
 
-/// The chat line for a taken slot: `LOOT_ITEM_SELF` ("You receive loot: %s",
-/// `LOOT_ITEM_SELF_MULTIPLE` "%sx%d") or `YOU_LOOT_MONEY` ("You loot %s").
+/// The local chat line for a taken slot: Retail `LOOT_ITEM_SELF` ("You receive loot: %s.")
+/// or `LOOT_ITEM_SELF_MULTIPLE` ("You receive loot: %sx%d."), with an item hyperlink;
+/// money uses `YOU_LOOT_MONEY` ("You loot %s").
 pub fn loot_chat_text(content: &LootContent) -> String {
+    match content {
+        LootContent::Money { .. } => loot_plain_text(content),
+        LootContent::Item {
+            item_id,
+            name,
+            quality,
+            count,
+        } => {
+            let item = format!(
+                "{}|Hitem:{item_id}|h[{name}]|h|r",
+                quality_link_color(*quality)
+            );
+            if *count > 1 {
+                format!("You receive loot: {item}x{count}.")
+            } else {
+                format!("You receive loot: {item}.")
+            }
+        }
+    }
+}
+
+/// Plain-text response for IPC `loot take-all`; it does not include chat markup or periods.
+pub fn loot_plain_text(content: &LootContent) -> String {
     match content {
         LootContent::Money { copper } => {
             format!("You loot {}", money_lines(*copper).replace('\n', ", "))
@@ -189,20 +215,28 @@ mod tests {
     fn taken_slots_print_retail_loot_lines() {
         assert_eq!(
             loot_chat_text(&candle()),
-            "You receive loot: [Melted Candle]"
+            "You receive loot: |cff9e9e9e|Hitem:755|h[Melted Candle]|h|r."
         );
         assert_eq!(
             loot_chat_text(&LootContent::Money { copper: 120 }),
             "You loot 1 Silver, 20 Copper"
         );
+        assert_eq!(
+            loot_plain_text(&candle()),
+            "You receive loot: [Melted Candle]"
+        );
         let apples = LootContent::Item {
             item_id: 4536,
             name: "Shiny Red Apple".into(),
-            quality: 1,
+            quality: 2,
             count: 2,
         };
         assert_eq!(
             loot_chat_text(&apples),
+            "You receive loot: |cff1fff00|Hitem:4536|h[Shiny Red Apple]|h|rx2."
+        );
+        assert_eq!(
+            loot_plain_text(&apples),
             "You receive loot: [Shiny Red Apple]x2"
         );
     }

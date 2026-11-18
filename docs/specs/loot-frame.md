@@ -18,7 +18,7 @@ References:
 - [x] An out-of-range lootable corpse right-click displays `ERR_LOOT_TOO_FAR` without opening a window or sending a loot request.
 - [x] Right-click on a lootable corpse in range sends `LootUnit { auto }` with `auto = autoLootDefault XOR Shift` (`AUTOLOOTTOGGLE` default Shift, Bindings_Standard.xml:1773). Other corpses are only targeted; living NPCs are interacted with. IPC `quest interact` makes the same choice (auto off).
 - [x] The Auto Loot option (`autoLootDefault`, off by default) is in the options menu and saved with the HUD options.
-- [x] `LootResponse` opens the frame; `LootSlotRemoved` removes the card and prints `LOOT_ITEM_SELF` "You receive loot: %s" (`LOOT_ITEM_SELF_MULTIPLE` "%sx%d") or `YOU_LOOT_MONEY` "You loot %s"; `LootClosed` closes it; `LootFailed` shows its Retail text (`ERR_LOOT_TOO_FAR`, `ERR_LOOT_DIDNT_KILL`, `ERR_INV_FULL`, ...).
+- [ ] `LootResponse` opens the frame; `LootSlotRemoved` removes the card and prints item receipts through `CHAT_MSG_LOOT` as `LOOT_ITEM_SELF` ("You receive loot: %s.") or `LOOT_ITEM_SELF_MULTIPLE` ("You receive loot: %sx%d."), with item-quality-coloured links. Money uses `YOU_LOOT_MONEY` ("You loot %s"); `LootClosed` closes the frame; `LootFailed` shows its Retail text (`ERR_LOOT_TOO_FAR`, `ERR_LOOT_DIDNT_KILL`, `ERR_INV_FULL`, ...).
 - [x] Frame: 220 wide `ScrollingFlatPanelTemplate` titled `ITEMS` "Items" (LF.xml:113-117): `DefaultPanelFlatTemplate` background tinted `PANEL_BACKGROUND_COLOR` (GlobalColor 191) at 6,20 / -2,2 with the `uiframebackground-nineslice-corner*` bottom corners (SUPT:404-436, 527-536), the `ButtonFrameTemplateNoPortrait` metal border (`metal_frame_no_portrait`), title and close button.
 - [x] Placement: Retail `lootUnderMouse` (LF.lua:180-190): TOPLEFT at the cursor x-30, 50 above it and at least 350 above the screen bottom, clamped to the screen.
 - [x] Cards 46 tall, 2 apart, inside the 6 px padding of the `ScrollBox` at 4,22 (LF.lua:1-3, SFP): height = cards + 46.
@@ -60,7 +60,8 @@ The [saved reach gate](../wiki/systems/godot-conversion.md#native-loot-reach--bo
 
 - `godot/ui-model/tests/loot_frame.rs` and `godot/tests/loot_item_hitarea.gd`: source Item hit rectangle, slot binding after removal, left-release/cancellation and both-skin money/item targets. [Bounded native/pixel evidence](../wiki/systems/loot-and-flight.md#itembutton-input-ownership--2026-10-16); not a fresh server-lifecycle or full-window proof.
 
-- `src/game/loot_state.rs` tests: slots taken until close, Shift inversion, right-click choice, money lines and coin icon, loot chat lines.
+- `src/game/loot_state.rs` tests: slots taken until close, Shift inversion, right-click choice, money lines and coin icon.
+- `godot/ui-model/src/loot_data.rs` and `godot/ui-model/src/ui/chat_frame_tests.rs`: exact item receipt wording, quality-coloured item link, Loot channel colour and rendered label.
 - `godot/ui-model/src/ui/screens/loot_frame_component_tests.rs`: frame size, title, card offsets, quality tag only on items, stack count.
 - `src/scenes/loot_frame/mod.rs` tests: placement under the cursor, card clicks, card state.
 - `tests/unit/target_tests/interactions.rs`: right-click loots with Shift inversion, empty corpse, living NPC.
