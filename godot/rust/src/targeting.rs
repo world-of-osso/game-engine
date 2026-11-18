@@ -1048,6 +1048,12 @@ impl GameClient {
         state.focus = focus;
         state.menu = self.unit_menu.state.clone();
         state.personal_resource = personal_resource;
+        // The ship is not a controllable unit with a vehicle PlayerFrame. The helm
+        // uses the Survival needs HUD for the pilot and the override bar for speed.
+        if self.survival_npcs.sailing.helm.is_some() {
+            state.show_player_frame = false;
+            state.personal_resource = None;
+        }
         if let Some(ui) = self.targeting.frame_ui.as_mut() {
             ui.bind_mut().set_state(state)?;
         } else {

@@ -10,12 +10,16 @@ pub const REPAIR_CAST: u32 = 9_000_117;
 /// Retail `INV_Hammer_20` (Blacksmith Hammer build art).
 pub const REPAIR_ICON: u32 = 133_057;
 
+// Retail SpellMisc.SpellIconFileDataID: Kul Tiran Corvette override set 931
+// supplies Ahead, Port and Starboard (249491, 249489, 249490). It has no
+// reverse or anchor slots: use the Retail Back (334375) and Weighing Anchor
+// (269646) art for those Survival actions.
 const BUTTONS: [(SurvivalBoatAction, u32, &str); 5] = [
-    (SurvivalBoatAction::Ahead, 252_183, "Ahead"), // Ability_Vehicle_RocketBoost
-    (SurvivalBoatAction::Astern, 252_181, "Astern"), // Ability_Vehicle_PowerToWheels
-    (SurvivalBoatAction::Port, 450_906, "Port"),   // Misc_ArrowLeft
-    (SurvivalBoatAction::Starboard, 450_908, "Starboard"), // Misc_ArrowRight
-    (SurvivalBoatAction::Anchor, 1_686_581, "Anchor"), // INV_Misc_Anchor
+    (SurvivalBoatAction::Ahead, 1_126_431, "Ahead"),
+    (SurvivalBoatAction::Astern, 450_905, "Astern"),
+    (SurvivalBoatAction::Port, 450_906, "Port"),
+    (SurvivalBoatAction::Starboard, 450_908, "Starboard"),
+    (SurvivalBoatAction::Anchor, 1_686_581, "Anchor"),
 ];
 
 pub fn button(index: usize) -> Option<SurvivalBoatAction> {
@@ -112,6 +116,8 @@ mod tests {
         sailing.receive_helm(helm);
         let bar = vehicle_bar(sailing.helm.unwrap());
         assert!(bar.visible);
+        let icons: Vec<_> = bar.buttons.iter().map(|button| button.icon_fdid).collect();
+        assert_eq!(icons, [1_126_431, 450_905, 450_906, 450_908, 1_686_581]);
         assert_eq!(bar.buttons[4].tooltip, "Cast Off");
         assert_eq!(button(4), Some(SurvivalBoatAction::Anchor));
         sailing.keys = (1, -1);
