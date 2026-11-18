@@ -576,7 +576,11 @@ impl GameObjects {
         let rebuild = old_display.is_none() || (!farm && changed);
         let mut fire_sound_error = None;
         if rebuild {
-            self.remove(id);
+            if old_display.is_some() {
+                self.remove(id);
+            } else {
+                self.farm_visuals.clear(id);
+            }
             let mut node = Node3D::new_alloc();
             node.set_name(&format!("Mailbox_{id}"));
             let fire_sound = if info.entry == SURVIVAL_FIRE_ENTRY {
@@ -1160,13 +1164,13 @@ impl GameObjects {
     fn take_object(&mut self, id: u64) -> Option<ObjectNode> {
         self.transports.remove(&id);
         self.waiting.retain(|&(waiting, _)| waiting != id);
+        self.field_reveals.retain(|&plot| plot != id);
+        self.ripening_cues.remove(&id);
         let object = self.objects.remove(&id)?;
         if object.collision {
             self.colliding -= 1;
             self.collision_epoch = self.collision_epoch.wrapping_add(1);
         }
-        self.field_reveals.retain(|&plot| plot != id);
-        self.ripening_cues.remove(&id);
         Some(object)
     }
 
