@@ -1105,22 +1105,24 @@ pub(crate) fn player_weapon_placements(
     equipment: &EquipmentAppearance,
     sheath: SheathState,
 ) -> Vec<(EquipmentSlot, Option<u32>)> {
-    let weapons = EquipmentAppearance {
-        entries: equipment
-            .entries
-            .iter()
-            .filter(|entry| {
-                matches!(
-                    entry.slot,
-                    EquipmentVisualSlot::MainHand
-                        | EquipmentVisualSlot::OffHand
-                        | EquipmentVisualSlot::Ranged
-                )
-            })
-            .cloned()
-            .collect(),
-    };
-    virtual_item_placements(gear, &weapons, sheath)
+    equipment
+        .entries
+        .iter()
+        .filter(|entry| {
+            matches!(
+                entry.slot,
+                EquipmentVisualSlot::MainHand
+                    | EquipmentVisualSlot::OffHand
+                    | EquipmentVisualSlot::Ranged
+            )
+        })
+        .flat_map(|entry| {
+            let attachment = gear.player_weapon_placement(entry, sheath);
+            visual_slot_to_runtime_slots(entry.slot)
+                .into_iter()
+                .map(move |slot| (slot, attachment))
+        })
+        .collect()
 }
 
 /// Move a creature visual's virtual item models to their `placements`.
@@ -1205,6 +1207,50 @@ mod tests {
             );
         }
         assert!(resolved.hidden_character_geoset_groups.is_empty());
+    }
+
+    #[test]
+    fn survival_weapon_visual_swaps_the_gun_and_club_without_reequipping() {
+        use shared::components::EquippedAppearanceEntry;
+        use shared::item_data::ItemDefinitionSource;
+        let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let mut models = WorldModels::new(data);
+        let entry = |slot, item_id, inventory_type| EquippedAppearanceEntry {
+            slot,
+            item_id: Some(item_id),
+            inventory_type,
+            definition_source: Some(ItemDefinitionSource::Retail),
+            display_info_id: None,
+            hidden: false,
+        };
+        let equipment = EquipmentAppearance {
+            entries: vec![
+                entry(EquipmentVisualSlot::MainHand, 2130, 13), // Club (hip).
+                entry(EquipmentVisualSlot::Ranged, 156940, 26), // Snubnose Blunderbuss (back).
+            ],
+        };
+        let mut place = |sheath| models.player_weapon_placements(&equipment, sheath).unwrap();
+        assert_eq!(
+            place(SheathState::Ranged),
+            [
+                (EquipmentSlot::MainHand, Some(32)),
+                (EquipmentSlot::Ranged, Some(1))
+            ]
+        );
+        assert_eq!(
+            place(SheathState::Melee),
+            [
+                (EquipmentSlot::MainHand, Some(1)),
+                (EquipmentSlot::Ranged, Some(26))
+            ]
+        );
+        assert_eq!(
+            place(SheathState::Unarmed),
+            [
+                (EquipmentSlot::MainHand, Some(32)),
+                (EquipmentSlot::Ranged, Some(26))
+            ]
+        );
     }
 
     /// The mage starter set (showcase gear.json): Bent Staff 35 (InventoryType 17,

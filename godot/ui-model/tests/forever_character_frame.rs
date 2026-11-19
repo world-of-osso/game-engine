@@ -477,6 +477,46 @@ fn character_frame_skin_art_and_layout_preserve_modern_bytes() {
 }
 
 #[test]
+fn survival_ranged_slot_is_a_forever_only_equipment_button() {
+    use game_engine_ui_model::character_frame::parse_equipment_slot_action;
+    use shared::protocol::EquipmentSlot;
+    set_thread_skin(ActiveSkin::Forever);
+    let standard = build(view(true));
+    assert!(standard.get_by_name("CharacterRangedSlot").is_none());
+
+    let mut survivor = view(true);
+    survivor.survival_ranged_slot = Some(PaperDollSlotView::default());
+    let empty = build(survivor.clone());
+    assert_eq!(icon_fdid(&empty, "CharacterRangedSlotIconTexture"), 136_520);
+
+    survivor.survival_ranged_slot.as_mut().unwrap().icon_fdid = 135_619;
+    let equipped = build(survivor.clone());
+    assert_eq!(
+        icon_fdid(&equipped, "CharacterRangedSlotIconTexture"),
+        135_619
+    );
+    let off_hand = rect(&equipped, "CharacterSecondaryHandSlot");
+    let ranged = rect(&equipped, "CharacterRangedSlot");
+    assert_eq!(
+        ranged,
+        (
+            off_hand.0 + off_hand.2 + 6.0,
+            off_hand.1,
+            off_hand.2,
+            off_hand.3
+        )
+    );
+    let button = frame(&equipped, "CharacterRangedSlot");
+    assert_eq!(
+        parse_equipment_slot_action(button.onclick.as_deref().unwrap()),
+        Some(EquipmentSlot::Ranged)
+    );
+
+    set_thread_skin(ActiveSkin::Modern);
+    assert!(build(survivor).get_by_name("CharacterRangedSlot").is_none());
+}
+
+#[test]
 fn forever_level_line_uses_the_top_strip_and_renders_the_full_colored_label() {
     game_engine_ui_model::paths::set_data_root(
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),

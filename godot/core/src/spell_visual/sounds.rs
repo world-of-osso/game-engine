@@ -1,6 +1,21 @@
+use shared::protocol::RangedWeapon;
+
 use super::*;
 
+// Active SoundKitEntry: BowRelease02 (15926), GunFire01–03 (39329),
+// spell_hu_crossbowshoot_01–06 (40010). The visuals fire on the M2 $BWR event.
+const RANGED_KITS: &[(RangedWeapon, u32)] = &[
+    (RangedWeapon::Bow, 15_926),
+    (RangedWeapon::Gun, 39_329),
+    (RangedWeapon::Crossbow, 40_010),
+];
+
 impl SpellVisualCatalog {
+    pub fn ranged_release_sound(&self, weapon: RangedWeapon) -> Option<&KitSound> {
+        let (_, kit) = RANGED_KITS.iter().find(|(kind, _)| *kind == weapon)?;
+        self.sound_kits.get(kit)
+    }
+
     /// The `SoundKit`s kits, missiles, unit voices and melee reference, with their
     /// `SoundKitEntry` files.
     pub(super) fn read_sound_kits(&mut self, dir: &Path) -> Result<(), String> {
@@ -11,6 +26,7 @@ impl SpellVisualCatalog {
             .chain(self.missiles.values().flatten().map(|row| row.sound_kit))
             .chain(self.voices.sound_kits())
             .chain(self.melee.sound_kits())
+            .chain(RANGED_KITS.iter().map(|(_, kit)| *kit))
             .filter(|&id| id != 0)
             .collect();
         self.read_referenced_sounds(dir, &referenced)?;

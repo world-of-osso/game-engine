@@ -330,6 +330,8 @@ pub struct SpellEffects {
     voices: HashMap<u64, VoiceSource>,
     /// Each attacker's latest melee swing, landing at its clip's `$CAH`.
     swings: HashMap<u64, melee::PendingSwing>,
+    /// Survival shots waiting for the shooting clip's `$BWR` release.
+    ranged_shots: HashMap<u64, shared::protocol::RangedWeapon>,
     /// Newest melee swings seen, oldest first, bounded.
     melee_seen: Vec<melee::MeleeSeen>,
     /// Auras whose kits are held on their units, by (unit, instance).
@@ -403,6 +405,7 @@ impl SpellEffects {
             clock: 0.0,
             voices: HashMap::new(),
             swings: HashMap::new(),
+            ranged_shots: HashMap::new(),
             melee_seen: Vec::new(),
             auras: HashMap::new(),
             aura_alpha: aura_alpha::AuraAlpha::default(),
@@ -524,6 +527,7 @@ impl SpellEffects {
     pub fn reset(&mut self) {
         self.sounds.reset();
         self.swings.clear();
+        self.ranged_shots.clear();
         self.auras.clear();
         self.shadowy.reset();
         self.displays.clear();

@@ -46,7 +46,7 @@ use shared::components::{
     Rotation, SheathState, StandState, UnitFlags, UnitPose,
 };
 use shared::death::DeathState;
-use shared::protocol::{EmoteKind, SURVIVAL_CHOP_EMOTE, SurvivalChop};
+use shared::protocol::{EmoteKind, RangedWeapon, SURVIVAL_CHOP_EMOTE, SurvivalChop};
 
 #[path = "animation/replicated.rs"]
 mod animation_replacements;
@@ -68,6 +68,8 @@ mod unit_transform_fixture;
 #[path = "world_vehicle_fixture.rs"]
 mod vehicle_fixture;
 use combat::MeleeWeapon;
+#[cfg(test)]
+pub(crate) use combat::ranged_attack_anim as ranged_attack_clip;
 
 /// Main-thread time per frame for attaching loaded unit visuals: the headroom of a 120 FPS
 /// frame (8.33 ms) over the outdoor Stormwind frame of the Windows receipt (about 5 ms,
@@ -117,12 +119,15 @@ struct UnitNode {
     chop: Option<SurvivalChop>,
     /// The sheath state `visual`'s virtual items are placed for.
     sheath: Option<SheathState>,
+    /// Drawn pose of a Survival attack over a potentially older UnitPose update.
+    attack_sheath: Option<(SheathState, u16)>,
     /// Replicated `CombatStatus`: a standing unit holds its Ready stance.
     in_combat: bool,
     /// Main-hand weapon class of `appearance`, for combat clips.
     weapon: MeleeWeapon,
     /// `Item.SubclassID` of the main-hand weapon, for spell visual conditions.
     main_hand_subclass: Option<u8>,
+    ranged_weapon: Option<RangedWeapon>,
     /// The particle emitters of `visual`'s creature model.
     particles: Option<PlacedParticles>,
     /// The particle emitters of `visual`'s item models, on each item model node.
@@ -460,9 +465,11 @@ fn spawn_unit(
         pose_anim: None,
         chop: None,
         sheath: None,
+        attack_sheath: None,
         in_combat: false,
         weapon: MeleeWeapon::Unarmed,
         main_hand_subclass: None,
+        ranged_weapon: None,
         particles: None,
         item_particles: Vec::new(),
         ribbons: None,
@@ -1045,6 +1052,7 @@ fn player_movement_clip(
         animation_id,
         unit.in_combat,
         unit.weapon,
+        unit.drawn_ranged_weapon(),
         fallbacks,
     )
 }
@@ -1180,10 +1188,19 @@ fn sync_player_stand_state(unit: &mut UnitNode, snapshot: Unit, models: &mut Wor
 /// Move the weapons of a creature or player whose sheath state changed; a visual still
 /// loading places them for the current state when it arrives.
 fn sync_unit_sheath(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModels) {
+    let active_sheath = unit.attack_sheath.filter(|&(_, clip)| {
+        unit.animation_player()
+            .is_some_and(|player| player.bind().action_id() == i32::from(clip))
+    });
+    unit.attack_sheath = active_sheath;
+    let sheath = active_sheath.map_or_else(|| unit_sheath(snapshot), |(sheath, _)| sheath);
+    place_unit_weapons(unit, sheath, models);
+}
+
+fn place_unit_weapons(unit: &mut UnitNode, sheath: SheathState, models: &mut WorldModels) {
     if unit.loading.is_some() {
         return;
     }
-    let sheath = unit_sheath(snapshot);
     let (Some(visual), Some(appearance)) = (&unit.visual, &unit.appearance) else {
         return;
     };
@@ -1202,7 +1219,7 @@ fn sync_unit_sheath(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModel
             .and_then(|placements| place_items(visual, &placements)),
     };
     if let Err(error) = placed {
-        godot_error!("Unit {} {sheath:?}: {error}", snapshot.server_id);
+        godot_error!("Unit {} {sheath:?}: {error}", unit.name);
     }
     // Placing items reparents the model's equipment meshes, so its merged bounds move.
     unit.model_bounds = unit.visual.as_ref().and_then(model_bounds_of);
@@ -1242,7 +1259,7 @@ fn sync_unit_animation(unit: &mut UnitNode, snapshot: Unit, fallbacks: &HashMap<
     // of its held pose.
     let ready = unit
         .in_combat
-        .then(|| combat::stance_clip(&animation.bind(), 0, true, unit.weapon, fallbacks));
+        .then(|| combat::stance_clip(&animation.bind(), 0, true, unit.weapon, None, fallbacks));
     // A held pose the model lacks plays its `AnimationData.Fallback` chain (Dead 6 →
     // Death 1 → Stand), as the combat stance does.
     let pose_anim = ready.or_else(|| {
@@ -1628,9 +1645,7 @@ impl WorldUnits {
             }
             mount::sync_mount(unit, snapshot.get::<Mounted>(), &mut self.models);
         }
-        if let Some(class) = combat::unit_weapon_class(unit, &self.models) {
-            (unit.weapon, unit.main_hand_subclass) = class;
-        }
+        combat::sync_weapon_classes(unit, &self.models);
         sync_unit_sheath(unit, snapshot, &mut self.models);
         sync_unit_pose(unit, snapshot, &mut self.models);
         sync_player_stand_state(unit, snapshot, &mut self.models);
@@ -1838,9 +1853,7 @@ impl WorldUnits {
         if let Some(snapshot) = replica.unit(id) {
             sync_unit_pick_selectability(unit, snapshot);
             // Every visual load read the gear rows, so the weapon and pose resolve now.
-            if let Some(class) = combat::unit_weapon_class(unit, &self.models) {
-                (unit.weapon, unit.main_hand_subclass) = class;
-            }
+            combat::sync_weapon_classes(unit, &self.models);
             sync_unit_pose(unit, snapshot, &mut self.models);
             sync_player_stand_state(unit, snapshot, &mut self.models);
             sync_unit_sheath(unit, snapshot, &mut self.models);

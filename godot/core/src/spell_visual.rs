@@ -28,7 +28,7 @@ pub use melee::{MeleeHand, SwingResult};
 pub use voice::{UnitSound, VoiceSource, player_displays};
 
 /// Bump when the cached catalog layout or its build rules change.
-const CACHE_FORMAT: u32 = 21;
+const CACHE_FORMAT: u32 = 22;
 
 const SOURCE_TABLES: [&str; 31] = [
     "SpellEffect",

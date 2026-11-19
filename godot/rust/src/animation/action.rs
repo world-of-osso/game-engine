@@ -32,7 +32,7 @@ const MISSILE_RELEASE_EVENTS: [&[u8; 4]; 3] = [b"$CSL", b"$CSR", b"$CST"];
 /// M2 events an action clip reports as it passes them (wowdev.wiki/M2 Events): `$SCD`
 /// plays the unit's spell-cast-directed voice, `$CSS` its weapon swoosh and `$CAH`
 /// lands its melee swing.
-const REPORTED_EVENTS: [&[u8; 4]; 3] = [b"$SCD", b"$CSS", b"$CAH"];
+const REPORTED_EVENTS: &[&[u8; 4]] = &[b"$SCD", b"$CSS", b"$CAH", b"$BWR"];
 
 /// Which actions may replace a playing one: a spell's kit animation is not cut short
 /// by a melee swing or hit reaction arriving mid-cast, nor a swing by a hit reaction

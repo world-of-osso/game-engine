@@ -10,10 +10,10 @@ use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_data::InventoryRequest;
 use game_engine_ui_model::character_frame::{
     ACTION_CLOSE, ACTION_MODEL, CharacterFrameView, CharacterTab, MIN_LEVEL_FOR_ITEM_LEVEL,
-    PAPERDOLL_BUTTONS, PORTRAIT, StaminaSource, attribute_lines, average_equipped_item_level,
-    class_background, enhancement_lines, level_line, paperdoll_slots, paperdoll_unequip_request,
-    parse_equipment_slot_action, race_background, reputation_art_fdids, reputation_rows,
-    survival_level_line,
+    PAPERDOLL_BUTTONS, PORTRAIT, SURVIVAL_RANGED_BUTTON, StaminaSource, attribute_lines,
+    average_equipped_item_level, class_background, enhancement_lines, level_line, paperdoll_slot,
+    paperdoll_slots, paperdoll_unequip_request, parse_equipment_slot_action, race_background,
+    reputation_art_fdids, reputation_rows, survival_level_line,
 };
 use game_engine_ui_model::cursor_item::{CursorItem, CursorTarget};
 use game_engine_ui_model::damage_meter_data::class_color;
@@ -26,7 +26,7 @@ use game_engine_ui_model::micro_menu::{
 };
 use godot::prelude::*;
 use shared::components::{CombatRatings, DerivedStats, Player, UnitLevel, UnitStats};
-use shared::protocol::{EquipItem, ItemLocation};
+use shared::protocol::{EquipItem, EquipmentSlot, ItemLocation};
 
 use crate::GameClient;
 use crate::frame_error::FrameError;
@@ -436,8 +436,12 @@ impl GameClient {
             (player.race, player.class, player.name.clone())
         });
         let inventory = &self.merchant.session.inventory;
-        let mut slots = paperdoll_slots(inventory, self.bags.cursor.item.source());
-        for slot in &mut slots {
+        let source = self.bags.cursor.item.source();
+        let mut slots = paperdoll_slots(inventory, source);
+        let mut survival_ranged_slot = self
+            .is_survivor()
+            .then(|| paperdoll_slot(inventory, EquipmentSlot::Ranged, source));
+        for slot in slots.iter_mut().chain(survival_ranged_slot.iter_mut()) {
             slot.icon_fdid = self.drawable_fdid(slot.icon_fdid);
         }
         self.draw_character_backdrops(race_id, class_id);
@@ -490,6 +494,7 @@ impl GameClient {
             title,
             level: self.character_level_line(level, class_id),
             slots,
+            survival_ranged_slot,
             item_level: (level >= MIN_LEVEL_FOR_ITEM_LEVEL)
                 .then(|| self.equipped_item_level().to_string()),
             attributes,
@@ -556,6 +561,9 @@ impl GameClient {
         }
         for button in &PAPERDOLL_BUTTONS {
             self.drawable_fdid(button.empty_texture);
+        }
+        if self.is_survivor() {
+            self.drawable_fdid(SURVIVAL_RANGED_BUTTON.empty_texture);
         }
     }
 

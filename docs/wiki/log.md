@@ -1,3 +1,7 @@
+## Survival dual-weapon presentation — 2026-11-19
+
+- Added [Survival dual-weapon presentation](systems/survival-dual-weapon-client.md): a Forever Ranged slot alongside Main Hand, drawn weapons driven by the server's pose and resolved attack, and native ranged release sounds.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.
