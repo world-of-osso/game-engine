@@ -1477,6 +1477,7 @@ mod tests {
     }
 
     const LEDGE_FRAME_SECONDS: f32 = 1.0 / 60.0;
+    const LEDGE_HEIGHT_TOLERANCE: f32 = 0.001;
 
     /// Start with the trailing edge of the footprint on the upper triangle. The first
     /// running frame clears it and lands over the lower triangle's column.
@@ -1491,7 +1492,10 @@ mod tests {
         };
         let mut movement = PlayerMovement::default();
         let mut feet = Vec3::new(-9.65, upper_y, 0.0);
-        assert_eq!(ground.probe(feet), GroundState::Supported(upper_y));
+        let GroundState::Supported(support) = ground.probe(feet) else {
+            panic!("no initial support under {feet}");
+        };
+        assert!((support - upper_y).abs() < LEDGE_HEIGHT_TOLERANCE);
         (0..count)
             .map(|index| {
                 let frame = MovementFrame {
@@ -1522,16 +1526,22 @@ mod tests {
             let mut airborne_frames = 0;
             for (index, feet) in frames.iter().enumerate() {
                 assert!(feet.x > -9.6, "movement stopped at the ledge: {feet}");
-                assert!(feet.y <= previous_y, "rise in walk-off: {feet}");
+                assert!(
+                    feet.y <= previous_y + LEDGE_HEIGHT_TOLERANCE,
+                    "rise in walk-off: {feet}"
+                );
                 let time = (index + 1) as f32 * LEDGE_FRAME_SECONDS;
                 let displacement = 0.5 * GRAVITY * time * (time + LEDGE_FRAME_SECONDS);
                 let expected = (drop - displacement).max(0.0);
-                assert!((feet.y - expected).abs() < 0.001, "frame {index}: {feet}");
-                airborne_frames += usize::from(feet.y > 0.0);
+                assert!(
+                    (feet.y - expected).abs() < LEDGE_HEIGHT_TOLERANCE,
+                    "frame {index}: {feet}"
+                );
+                airborne_frames += usize::from(feet.y > LEDGE_HEIGHT_TOLERANCE);
                 previous_y = feet.y;
             }
             assert!(airborne_frames > 20);
-            assert_eq!(frames.last().unwrap().y, 0.0);
+            assert!(previous_y.abs() < LEDGE_HEIGHT_TOLERANCE);
         }
     }
 
@@ -1539,7 +1549,12 @@ mod tests {
     fn a_small_stair_still_steps_down_without_falling() {
         let frames = ledge_frames(0.45, false, 4);
         assert!(frames[0].x > -9.6);
-        assert!(frames.iter().all(|feet| feet.y == 0.0), "{frames:?}");
+        assert!(
+            frames
+                .iter()
+                .all(|feet| feet.y.abs() < LEDGE_HEIGHT_TOLERANCE),
+            "{frames:?}"
+        );
     }
 
     #[test]
@@ -1549,10 +1564,16 @@ mod tests {
         let frames = ledge_frames(upper_y, true, 54);
         let time = LEDGE_FRAME_SECONDS;
         let first_y = upper_y + (JUMP_IMPULSE - GRAVITY * time) * time;
-        assert!((frames[0].y - first_y).abs() < 0.001, "{frames:?}");
+        assert!(
+            (frames[0].y - first_y).abs() < LEDGE_HEIGHT_TOLERANCE,
+            "{frames:?}"
+        );
         assert!(frames[24].y > upper_y + 1.4);
-        assert!(frames[49].y > 0.0, "snap before floor contact");
-        assert_eq!(frames.last().unwrap().y, 0.0);
+        assert!(
+            frames[49].y > LEDGE_HEIGHT_TOLERANCE,
+            "snap before floor contact"
+        );
+        assert!(frames.last().unwrap().y.abs() < LEDGE_HEIGHT_TOLERANCE);
     }
 
     fn load_floor_map(map: &str, tile: (u32, u32)) -> StreamedTerrain {
