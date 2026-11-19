@@ -358,6 +358,19 @@ fn level_line_uses_player_level_with_and_without_a_spec() {
 }
 
 #[test]
+fn survivor_sheet_shows_background_not_carrier_class() {
+    use game_engine_ui_model::character_frame::survival_level_line;
+    use shared::protocol::SurvivalBackground;
+
+    assert_eq!(survival_level_line(1, None).class_text, "");
+    let mut sheet = view(&InventoryState::default(), None);
+    sheet.level = survival_level_line(1, Some(SurvivalBackground::Militia));
+    let registry = build(sheet);
+    assert_eq!(text(&registry, "CharacterLevelText"), "Level 1 ");
+    assert_eq!(text(&registry, "CharacterLevelTextClass"), "Militia");
+}
+
+#[test]
 fn item_level_shows_from_level_ten_and_is_hidden_below() {
     assert_eq!(MIN_LEVEL_FOR_ITEM_LEVEL, 10);
     let registry = build(view(&InventoryState::default(), None));

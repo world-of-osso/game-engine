@@ -13,6 +13,7 @@ use game_engine_ui_model::character_frame::{
     PAPERDOLL_BUTTONS, PORTRAIT, attribute_lines, average_equipped_item_level, class_background,
     enhancement_lines, level_line, paperdoll_slots, paperdoll_unequip_request,
     parse_equipment_slot_action, race_background, reputation_art_fdids, reputation_rows,
+    survival_level_line,
 };
 use game_engine_ui_model::cursor_item::{CursorItem, CursorTarget};
 use game_engine_ui_model::damage_meter_data::class_color;
@@ -503,6 +504,16 @@ impl GameClient {
         level: u8,
         class_id: u8,
     ) -> game_engine_ui_model::character_frame::LevelLine {
+        if self.account.is_survivor() {
+            let background = self
+                .account
+                .session
+                .game_modes
+                .session
+                .as_ref()
+                .map(|session| session.background);
+            return survival_level_line(level, background);
+        }
         let tabs = self.spells.catalog().map(|data| &data.tabs);
         let class = tabs
             .and_then(|tabs| tabs.class_names.get(&u32::from(class_id)))

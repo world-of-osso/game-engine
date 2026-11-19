@@ -17,7 +17,8 @@ References:
 - [x] Equip: drag a bag item onto a slot, click-drop it, or right-click it in the bag (`UseContainerItem` → `EquipItem`). Unequip: drag a slot to a bag slot, or right-click equipped gear to move it to the first free bag slot. Full bags keep it equipped and show "Inventory is full." A wrong slot shows the server's `ERR_WRONG_SLOT` text.
 - [x] A drop on a slot raised over another window equips once and does nothing to the window underneath: with the MerchantFrame under the Hands slot, a bag item released there sends one `SwapItem` to `Equipment(Hands)` and no `SellItem` (ui-ownership `E1_EQUIP_OVER_MERCHANT`). No layout puts a bag under the frame: both keep fixed Retail anchors and the HUD scale follows the window width.
 - [x] Model preview of the local player in `CharacterModelScene`, re-dressed when the replicated appearance changes, weapons sheathed, left-drag rotates; a cursor item dropped on it auto-equips.
-- [x] Level line `PLAYER_LEVEL` with spec and class in the class colour; average item level from level 10.
+- [x] Level line `PLAYER_LEVEL` with spec and class in the class colour for standard characters; average item level from level 10.
+- [ ] The survivor's level line shows their background from `SurvivalSession` instead of their carrier class or specialization (for example, `Level 1 Militia`).
 - [x] `AttributesCategory`: Strength, Agility, Intellect, Stamina and Armor as `BreakUpLargeNumbers` integers, under the item level, or at the pane top with 5 more between lines below level 10; hidden until the stats arrive.
 - [x] The server replicates `UnitStats` / `CombatRatings` / `DerivedStats` only to the owning connection; equipping updates them.
 - [x] With a known spec only its primary stat shows (`ChrSpecialization.PrimaryStatPriority` mapped as TrinityCore `Player::GetPrimaryStat`); without one all three show.

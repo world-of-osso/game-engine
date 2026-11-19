@@ -341,6 +341,19 @@ pub fn level_line(level: u8, spec: Option<&str>, class: &str, rgb: [f32; 3]) -> 
     }
 }
 
+/// Survivors use their server-supplied background instead of a class or specialization.
+pub fn survival_level_line(
+    level: u8,
+    background: Option<shared::protocol::SurvivalBackground>,
+) -> LevelLine {
+    level_line(
+        level,
+        None,
+        background.map_or("", |background| background.name()),
+        [1.0; 3],
+    )
+}
+
 /// The CharacterFrame subframe its tabs select (`CHARACTERFRAME_SUBFRAMES`,
 /// Mainline/CharacterFrame.lua:1; `CharacterFrameTabButtonMixin:OnClick`, :394-406).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
