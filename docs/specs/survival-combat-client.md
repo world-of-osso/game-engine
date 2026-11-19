@@ -49,7 +49,7 @@ A survivor (game-server `docs/specs/survival-mode.md` section 8 "Combat, ammunit
 
 ## Known gaps (current cycle)
 
-- [ ] The protocol revision is shared-protocol `survival/wp5`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] The ranged attack field changes `CombatEvent` on the wire. Until `survival-dual-weapon` lands in shared-protocol, build the client with `SIBLING_SHARED_PROTOCOL` pointing at that checkout and run against a server built against the same revision.
 - [ ] `SurvivalNoise` is kept but not shown; the spec gives no noise display.
 - [ ] Dragging from the Skills tab has no automated test and was not exercised in the live proof (2026-11-15).
 
