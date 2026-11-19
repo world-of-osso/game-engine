@@ -54,7 +54,13 @@ func submit_loc(chat: Node, player: Node3D) -> bool:
 	var input := chat.find_child("ChatFrame1EditBox", true, false) as LineEdit
 	if input == null or not input.has_focus():
 		return fail("Enter did not focus the chat edit box")
-	input.text = "/LoC"
+	for code in [KEY_SLASH, KEY_L, KEY_O, KEY_C]:
+		var character := "/" if code == KEY_SLASH else OS.get_keycode_string(code).to_lower()
+		key(code, true, character.unicode_at(0))
+		await process_frame
+		key(code, false)
+	if input.text != "/loc" or chat.frame_text("ChatFrame1EditBox") != "/loc":
+		return fail("Typed /loc did not reach the chat model: " + input.text)
 	var rendered := player.position
 	var authority: Vector3 = client.account_state().local_server_position
 	# Change only the view node for the synchronous input dispatch, not the replica or server.
@@ -67,19 +73,23 @@ func submit_loc(chat: Node, player: Node3D) -> bool:
 
 func check_chat_output(chat: Node) -> Rect2:
 	var deadline := Time.get_ticks_msec() + 10000
+	var authority: Vector3 = client.account_state().local_server_position
+	# Elwynn UiMap 37: UiMapAssignment 39462. Derive expected UVs separately from the host.
+	var x_percent := 100.0 * (1535.42004 + authority.z) / 3470.84008
+	var y_percent := 100.0 * (-7939.58008 - authority.x) / 2314.62012
+	var expected := "Eastern Kingdoms / Elwynn Forest (Goldshire): %.2f, %.2f, %.2f | %.2f%%, %.2f%%" % [authority.x, -authority.z, authority.y, x_percent, y_percent]
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		var authority: Vector3 = client.account_state().local_server_position
-		# Elwynn UiMap 37: UiMapAssignment 39462. Derive expected UVs separately from the host.
-		var x_percent := 100.0 * (1535.42004 + authority.z) / 3470.84008
-		var y_percent := 100.0 * (-7939.58008 - authority.x) / 2314.62012
-		var expected := "Eastern Kingdoms / Elwynn Forest (Goldshire): %.2f, %.2f, %.2f | %.2f%%, %.2f%%" % [authority.x, -authority.z, authority.y, x_percent, y_percent]
 		var bounds := assert_system_line(chat, expected)
 		if bounds.has_area():
 			print("LOC_CHAT ", expected)
 			print("LOC_AUTHORITY ", authority)
 			return bounds
-	fail("No local system line matching the replicated coordinates")
+	var actual := []
+	for label: Label in chat.find_children("ChatFrame1MessagesRow*Run*", "Label", true, false):
+		if label.is_visible_in_tree():
+			actual.append([label.text, label.get_theme_color("font_color")])
+	fail("Expected '%s'; visible chat: %s" % [expected, actual])
 	return Rect2()
 
 func assert_system_line(chat: Node, expected: String) -> Rect2:
@@ -116,10 +126,11 @@ func capture(output: String, bounds: Rect2) -> bool:
 	print("LOC_CROP ", rect)
 	return true
 
-func key(code: Key, pressed: bool) -> void:
+func key(code: Key, pressed: bool, unicode: int = 0) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = code
+	event.unicode = unicode
 	event.pressed = pressed
 	root.push_input(event, true)
 
