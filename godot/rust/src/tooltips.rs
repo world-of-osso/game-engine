@@ -126,9 +126,9 @@ impl GameClient {
     pub(super) fn update_tooltips(&mut self) -> Result<(), FrameError> {
         let view = match self.account.session.screen {
             SessionScreen::InWorld => self.game_tooltip_view()?,
-            SessionScreen::CharacterSelect | SessionScreen::CharacterCreate => {
-                self.glue_tooltip_view()?
-            }
+            SessionScreen::CharacterSelect
+            | SessionScreen::CharacterCreate
+            | SessionScreen::GameMenu => self.ui_tooltip_view()?,
             _ => {
                 self.tooltips.reset();
                 return Ok(());
@@ -148,9 +148,8 @@ impl GameClient {
         })
     }
 
-    /// GlueTooltip: only tooltips the hovered glue frame declares. Glue screens have
-    /// no world, minimap or item tooltips.
-    fn glue_tooltip_view(&mut self) -> Result<GameTooltipView, FrameError> {
+    /// Glue and the standalone Game Menu only show tooltips declared by UI frames.
+    fn ui_tooltip_view(&mut self) -> Result<GameTooltipView, FrameError> {
         let Some(screen) = self.tooltip_screen() else {
             return Ok(GameTooltipView::default());
         };

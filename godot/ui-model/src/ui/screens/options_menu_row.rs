@@ -42,17 +42,12 @@ impl<'a> Caption<'a> {
         self.height().max(HEIGHT)
     }
 
-    pub(crate) fn element(&self, name: &str, top_align: bool) -> Element {
-        let (top, translate_y) = if top_align {
-            ("0%", "0%")
-        } else {
-            ("50%", "-50%")
-        };
+    pub(crate) fn element(&self, name: &str) -> Element {
         let wrap = self.lines > 1;
         rsx! { fontstring {
             name:{DynName(name.into())},width:LABEL_WIDTH,height:{self.height()},
             text:self.text,font_object:LABEL_FONT,justify_h:"LEFT",word_wrap:wrap,max_lines:self.lines,
-            pos_type:"absolute",left:LABEL_LEFT,top,translate_y
+            pos_type:"absolute",left:LABEL_LEFT,top:"50%",translate_y:"-50%"
         } }
     }
 }

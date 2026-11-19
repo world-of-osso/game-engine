@@ -34,7 +34,7 @@ pub struct OptionsPage {
 }
 
 impl OptionsPage {
-    /// Search complete rendered row labels, retaining controls with their labels.
+    /// Search row labels and descriptions, retaining controls with their labels.
     pub fn filter(self, query: &str) -> Self {
         if query.is_empty() {
             return self;
@@ -197,7 +197,10 @@ fn widgets(children: &[WidgetChild]) -> Box<dyn Iterator<Item = &WidgetDef> + '_
 }
 
 fn widget_matches(def: &WidgetDef, query: &str) -> bool {
-    attr(def, "text").is_some_and(|text| text.to_lowercase().contains(query))
+    ["text", "tooltip_text"]
+        .into_iter()
+        .filter_map(|name| attr(def, name))
+        .any(|text| text.to_lowercase().contains(query))
         || widgets(&def.children).any(|child| widget_matches(child, query))
 }
 

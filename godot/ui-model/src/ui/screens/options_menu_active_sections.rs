@@ -284,7 +284,7 @@ fn choice_row(
         })
         .unwrap_or_default();
     rsx! { r#frame { name: DynName(format!("ChoiceRow{key}")), width: OPTIONS_ROW_W, height: row_height,
-        {caption.element(&format!("ChoiceLabel{key}"), false)} {dropdown} {popup}
+        {caption.element(&format!("ChoiceLabel{key}"))} {dropdown} {popup}
     } }
 }
 
@@ -715,7 +715,7 @@ pub(super) fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
             name: {DynName(format!("ToggleRow{key}"))},
             width: OPTIONS_ROW_W,
             height: {caption.row_height()},
-            {caption.element(&format!("ToggleLabel{key}"), false)}
+            {caption.element(&format!("ToggleLabel{key}"))}
             {checkbox_at(key, enabled, CONTROL_LEFT)}
         }
     }
@@ -734,7 +734,7 @@ fn slider_row(key: &str, label: &str, value: f32, min: f32, max: f32) -> Element
     };
     rsx! { r#frame {
         name:{DynName(format!("SliderRow{key}"))},width:OPTIONS_ROW_W,height:{caption.row_height()},
-        {caption.element(&format!("SliderLabel{key}"), false)} {slider.element()}
+        {caption.element(&format!("SliderLabel{key}"))} {slider.element()}
     } }
 }
 
