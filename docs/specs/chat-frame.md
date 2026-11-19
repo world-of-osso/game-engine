@@ -63,7 +63,7 @@ Modern chrome follows the contracts below. Forever overrides only panel/header/t
 - [x] `/1`, `/2` and `/3` send to General, Trade and LocalDefense. The server scopes these channels to the sender's game mode. Received lines use Retail's shortened `[number. name]` label in the existing chat frame (`Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua:902`); they do not add tabs.
 - [x] `/help` lists the channel shortcuts. Custom `/join` and `/leave <number>` are unsupported.
 - [x] In Forever, typing `/loc` (case-insensitive, no arguments) adds one local system message to General. It gives the current world map and zone/area, WoW `x, y, z` in yards, and two percentages on the player's best World Map. It uses the latest server-replicated player position even when the rendered player differs. If there is no map projection, it reports that map coordinates are unavailable. See [the `/loc` system notes](../wiki/systems/chat-frame.md#forever-loc).
-- [ ] In Modern, `/loc` gives the normal unknown-command hint, with no location line.
+- [x] In Modern, `/loc` gives the normal unknown-command hint, with no location line.
 - [ ] With Forever active and no replicated position, `/loc` reports that the position is unavailable.
 
 ### Combat log
