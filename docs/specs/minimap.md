@@ -22,7 +22,7 @@ Retail sources are in `~/.cache/wow-ui-sim/blizzard-ui`: `Blizzard_Minimap/Mainl
 
 - [x] Show one localized row below the map: lowest equipped-item durability percentage, free bag slots, current engine FPS and measured network RTT. Use active GlobalStrings for Durability, Bags, FPS and milliseconds; labels are grey.
 - [x] Read durability from equipped inventory slots and display the lowest percentage with valid maximum durability; read free slots from `InventoryState::total_free_slots`, FPS from Godot's engine counter and RTT from measured Lightyear `Link.stats.rtt`. Missing FPS/RTT show `--`; do not invent a value.
-- [x] Sample at most once per second and update the text frame only when the rendered row changes. The footer is a child of `MinimapCluster`; HUD Edit Mode moves it with the minimap.
+- [x] The FPS and `RTT` readout remains visible whenever the minimap is shown, regardless of pointer location. Keep the last sample across clock, marker, movement and zoom-hover redraws, and sample at most once per second. The footer remains a child of `MinimapCluster`; HUD Edit Mode moves it with the minimap. `RTT` names one Lightyear game-link estimate, not separate Retail Home and World latencies.
 - [x] Use these footer thresholds: durability 80–100% blue, 30–79% yellow, 0–29% red; bags pink when nonzero and red at zero; FPS green at 60+, yellow at 30–59 and red below 30; RTT green through 100 ms, yellow 101–200 ms and red above 200 ms. These are footer choices, not a claim of Retail color parity.
 - [x] Keep the Forever objective tracker below the footer, with its width and horizontal alignment unchanged. The footer, actual map display and tracker header/body do not overlap at 1366×768 or 1920×1080; this tracker shift was authorized on 2026-11-13.
 
@@ -92,6 +92,7 @@ Earlier grey-arrow captures are regression evidence, not final acceptance. Rende
 
 ## Tests asserting this spec
 
+- `same_performance_sample_survives_minimap_state_changes_without_hover` in `godot/ui-model/tests/minimap_info_bar.rs`: one unchanged sample survives clock and zoom-hover redraws. The native Forever off-hover capture in `/syncthing/AgentShared/2026-11-18/forever-ui-402a85e6c/performance-bar/` uses injected data, not a live connection.
 - `godot/ui-model/tests/minimapblips.rs`: concrete member positions, offsets, texture colours, dot/arrow rotation and round/square edge clamping; target placement and removal; raid art and offline/missing/left-member exclusion. Direction/header regression RED then GREEN: five blip cases and eight existing both-skin minimap cases passed. Final integration/live proof recorded in canonical `data/diagnostics/minimapblips-20261007/proof-ledger.txt`.
 - `godot/ui-model/tests/minimap_tracking.rs`: nine supported role flags, local selection toggles and invalid actions, duplicate-role suppression, concrete positions and range clipping, menu check marks and selected service atlas art in both skins. Three cases passed; live native class-filter toggles are recorded below.
 

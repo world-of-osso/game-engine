@@ -31,6 +31,8 @@ HOUSING_UI_MAP_SYSTEM = 2
 WORLD_UI_MAP_TYPES = {2, 3}
 # ui-model::paths configures atlas lookup from both DB2 exports.
 ATLAS_DB2_VERSIONS = ('active', '1.60.1.70938')
+# NavigationBar.xml direct file regions are not in either skin's atlas tables.
+NAV_BAR_FILE_FDIDS = frozenset({130757, 423808, 423811, 516763, 516764, 796423, 796424})
 # These DB2 atlas rows point to files absent from the installed CASC build; see the player-bundle spec.
 KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS = frozenset({
     3307666, 6227333,
@@ -259,7 +261,7 @@ def ui_texture_fdids(root):
             if int(row['ID']) in atlas_ids and int(row['FileDataID']) > 0
             and (version == 'active' or int(row['UiTextureAtlasSetID']) == 1)
         )
-    return fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS
+    return (fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS) | NAV_BAR_FILE_FDIDS
 
 
 def extract_ui_texture_ids(root, texture_dir, missing):

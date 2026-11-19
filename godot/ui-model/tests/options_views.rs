@@ -215,6 +215,100 @@ fn native_game_menu_model_projects_authored_options_and_reactive_slider_values()
 }
 
 #[test]
+fn forever_minimal_slider_places_source_art_and_real_steppers() {
+    use ui_toolkit::{
+        atlas::{self, ActiveSkin},
+        layout_values::Val::Px,
+        widgets::texture::TextureSource,
+    };
+    atlas::set_thread_skin(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1280.0, 720.0);
+    let mut shared = SharedContext::new();
+    shared.insert(model());
+    Screen::new(game_menu_screen).sync(&shared, &mut registry);
+    let frame = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let track = frame("Slidermaster_volume");
+    assert_eq!(track.position.left, Px(19.0));
+    assert_eq!(track.width.value(), 212.0);
+    let thumb = frame("Slidermaster_volumeThumb");
+    assert_eq!((thumb.width.value(), thumb.height.value()), (20.0, 19.0));
+    let Some(WidgetData::Texture(art)) = &thumb.widget_data else {
+        panic!("slider thumb")
+    };
+    assert_eq!(
+        art.source,
+        TextureSource::Atlas("Minimal_SliderBar_Button".into())
+    );
+    let back = frame("Slidermaster_volumeBack");
+    let next = frame("Slidermaster_volumeForward");
+    assert_eq!(back.position.left, Px(4.0));
+    assert_eq!(next.position.left, Px(235.0));
+    assert_eq!(
+        back.onclick.as_deref(),
+        Some("options_slider_step:master_volume:-1")
+    );
+    assert_eq!(
+        next.onclick.as_deref(),
+        Some("options_slider_step:master_volume:1")
+    );
+    let value = frame("SliderValuemaster_volume");
+    assert_eq!(value.position.left, Px(256.0));
+    assert!(value.width.value() >= 40.0, "numeric value has a text box");
+}
+
+#[test]
+fn forever_options_rows_reserve_the_retail_label_and_control_columns() {
+    use ui_toolkit::{
+        atlas::{self, ActiveSkin},
+        layout_values::Val::Px,
+    };
+    atlas::set_thread_skin(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut shared = SharedContext::new();
+    shared.insert(model());
+    Screen::new(game_menu_screen).sync(&shared, &mut registry);
+    let frame = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let label = frame("ToggleLabelmuted");
+    let control = frame("ToggleSwitchmuted");
+    assert_eq!(label.position.left, Px(37.0));
+    assert_eq!(label.width.value(), 195.5);
+    assert_eq!(control.position.left, Px(237.5));
+    assert_eq!(frame("ToggleRowmuted").height.value(), 26.0);
+    assert_eq!(frame("SoundSpacerHeader").height.value(), 45.0);
+    assert_eq!(
+        frame("MinimalSlidermaster_volume").position.left,
+        control.position.left
+    );
+}
+
+#[test]
+fn long_hud_label_fits_without_invading_the_control_column() {
+    let mut view = model();
+    view.options.category = OptionsCategory::Hud;
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut shared = SharedContext::new();
+    shared.insert(ui_toolkit::atlas::ActiveSkin::Forever);
+    shared.insert(view);
+    Screen::new(game_menu_screen).sync(&shared, &mut registry);
+    let frame = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let caption = frame("ToggleLabelcooldown_assisted_highlight");
+    let row = frame("ToggleRowcooldown_assisted_highlight");
+    let control = frame("ToggleSwitchcooldown_assisted_highlight");
+    let Some(WidgetData::FontString(text)) = &caption.widget_data else {
+        panic!("missing HUD setting caption");
+    };
+    assert_eq!(text.text, "Highlight Cooldown Icons (World of Osso)");
+    assert!(text.word_wrap && text.max_lines.is_some_and(|lines| lines > 1));
+    assert!(row.height.value() >= caption.height.value());
+    use ui_toolkit::layout_values::Val;
+    let (Val::Px(left), Val::Px(control_left)) = (caption.position.left, control.position.left)
+    else {
+        panic!("settings row needs fixed label and control columns");
+    };
+    assert!(left + caption.width.value() < control_left);
+}
+
+#[test]
 fn sound_values_update_without_replacing_the_screen() {
     let mut registry = FrameRegistry::new(1280.0, 720.0);
     let mut shared = SharedContext::new();

@@ -43,13 +43,17 @@ The host keeps the set of NPCs it has queried. It sends one `QuestGiverStatusQue
 
 ## Equipment and network info footer
 
-VERIFIED by `godot/ui-model/tests/minimap_info_bar.rs`, `godot/network/src/link_rtt_tests.rs` and `godot/rust/src/ui/hud_layout_tests.rs`: the footer displays the lowest valid equipped-item durability percentage, total free bag slots, engine FPS and measured Lightyear RTT. The host samples once per second and writes the text frame only when the formatted row changes; unavailable FPS/RTT render `--`. Labels use the active `GlobalStrings` table (`HUD_EDIT_MODE_DURABILITY_FRAME_LABEL`, `HUD_EDIT_MODE_BAGS_LABEL`, `SETTINGS_FMT_FPS`, `MILLISECONDS_ABBR`).
+VERIFIED by `godot/ui-model/tests/minimap_info_bar.rs`, `godot/network/src/link_rtt_tests.rs` and `godot/rust/src/ui/hud_layout_tests.rs`: the footer displays the lowest valid equipped-item durability percentage, total free bag slots, engine FPS and measured Lightyear RTT. The host samples once per second and updates the screen state only when the formatted row changes; unavailable FPS/RTT render `--`. Labels use the active `GlobalStrings` table (`DURABILITY`, `HUD_EDIT_MODE_BAGS_LABEL`, `SETTINGS_FMT_FPS`, `MILLISECONDS_ABBR`).
 
 The footer's client-chosen colours are durability blue at 80–100%, yellow at 30–79%, red below 30%; bag count pink above zero and red at zero; FPS green at 60+, yellow at 30–59 and red below 30; RTT green through 100 ms, yellow through 200 ms and red above 200 ms. These thresholds are not claims of Retail colour parity.
 
 The footer is a child of `MinimapCluster`, and the HUD mover bounds include it without changing the map dimensions or top-right anchor. Forever's tracker now sits below the footer with its width and right alignment retained; the map display, footer, tracker header and frame do not overlap at 1366×768 or 1920×1080. This tracker adjustment was explicitly authorized on 2026-11-13. Modern retains its original tracker geometry.
 
-Sources: `godot/ui-model/src/minimap_info_bar.rs` (formatting, thresholds, cadence), `godot/rust/src/minimap.rs` (engine FPS and host update), and `godot/network/src/lib.rs` (`Link.stats.rtt`).
+VERIFIED: On a minimap screen sync, the old authored empty caption overwrote the manually patched `FontString`. The 1 Hz poll did not repaint an unchanged sample. Hover also changed the minimap state; it was not a requirement for visibility. The caption now reads the sample from the same reactive inputs as the rest of the screen.
+
+VERIFIED: `Link.stats.rtt` is Lightyear 0.28's smoothed transport RTT, read on the 60 Hz client network worker and displayed as integer milliseconds. Its estimator takes both ordinary packet ACK samples (`lightyear_transport/src/packet/header.rs:201–211`) and ping/pong elapsed time minus the responder's measured in-frame work (`lightyear_sync/src/ping/manager.rs:130–199`, `ping/plugin.rs:38–115`). The nominal 50 ms server poll interval and up to one normal 16.7 ms client network poll interval can affect packet scheduling, alongside wire and queue delays; neither is added as a constant. Godot render-frame wait can delay the display refresh, not the measured RTT. Retail `MainMenuBarMicroButtons.xml:315–320` always shows a gauge with its button; `PerformanceBar.lua:60–87` exposes separate `GetNetStats` Home/World and FPS numbers on hover. This client has only one game-link measurement and labels it RTT. The reported production 100 ms was not independently sampled; the code does not support subtracting 50 ms or calling it wire-only latency.
+
+Sources: `godot/ui-model/src/minimap_info_bar.rs`, `godot/rust/src/minimap.rs`, and `godot/network/src/lib.rs`.
 
 ## Member, target and service tracking blips
 

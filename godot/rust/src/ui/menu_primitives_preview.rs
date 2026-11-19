@@ -60,14 +60,17 @@ fn screen(_: &SharedContext) -> Element {
             MapBreadcrumb {
                 map_id: 947,
                 name: "World".into(),
+                has_dropdown: false,
             },
             MapBreadcrumb {
                 map_id: 0,
                 name: "Eastern Kingdoms".into(),
+                has_dropdown: false,
             },
             MapBreadcrumb {
                 map_id: 37,
                 name: "Elwynn Forest".into(),
+                has_dropdown: false,
             },
         ],
         ..Default::default()

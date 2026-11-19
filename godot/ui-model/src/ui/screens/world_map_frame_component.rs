@@ -58,6 +58,7 @@ pub const ACTION_QUEST_MAP_BACK: &str = "quest_map_back";
 /// Breadcrumb click: `world_map_nav:<UiMapID>`.
 pub const ACTION_WORLD_MAP_NAV_PREFIX: &str = "world_map_nav:";
 pub const ACTION_WORLD_MAP_NAV_OVERFLOW: &str = "world_map_nav_overflow";
+pub const ACTION_WORLD_MAP_NAV_MENU_PREFIX: &str = "world_map_nav_menu:";
 
 /// `minimizedWidth`/`minimizedHeight`/`questLogWidth` (Blizzard_WorldMap.lua:95-97).
 pub const MINIMIZED_W: f32 = 702.0;
@@ -187,6 +188,7 @@ pub struct MapPin {
 pub struct MapBreadcrumb {
     pub map_id: u32,
     pub name: String,
+    pub has_dropdown: bool,
 }
 
 /// One layer-0 art tile: normalized canvas `rect` `[x, y, w, h]`, texture crop
@@ -238,6 +240,7 @@ pub struct WorldMapFrameState {
     /// Root (World) to the displayed map.
     pub breadcrumbs: Vec<MapBreadcrumb>,
     pub nav_overflow_open: bool,
+    pub nav_menu: Option<(u32, Vec<(u32, String)>)>,
     pub tiles: Vec<MapTile>,
     pub highlight: Option<MapHighlight>,
     pub pins: Vec<MapPin>,
@@ -256,6 +259,7 @@ pub struct WorldMapDisplay {
     pub maximized: bool,
     pub quest_details: bool,
     pub nav_overflow_open: bool,
+    pub nav_menu: Option<u32>,
 }
 
 /// What a frame click leaves for the host after [`WorldMapDisplay::click`].
@@ -292,19 +296,35 @@ impl WorldMapDisplay {
             let id = id
                 .parse()
                 .map_err(|_| format!("Bad world map breadcrumb action {action}"))?;
-            self.nav_overflow_open = false;
+            self.close_nav_menus();
             return Ok(WorldMapClick::Navigate(id));
+        }
+        if let Some(id) = action.strip_prefix(ACTION_WORLD_MAP_NAV_MENU_PREFIX) {
+            let id = id
+                .parse()
+                .map_err(|_| format!("Bad world map dropdown action {action}"))?;
+            self.nav_menu = (self.nav_menu != Some(id)).then_some(id);
+            self.nav_overflow_open = false;
+            return Ok(WorldMapClick::None);
         }
         match action {
             "" => {}
             ACTION_WORLD_MAP_CLOSE => return Ok(WorldMapClick::Close),
-            ACTION_WORLD_MAP_NAV_OVERFLOW => self.nav_overflow_open = !self.nav_overflow_open,
+            ACTION_WORLD_MAP_NAV_OVERFLOW => {
+                self.nav_menu = None;
+                self.nav_overflow_open = !self.nav_overflow_open;
+            }
             ACTION_QUEST_MAP_BACK => self.quest_details = false,
             ACTION_WORLD_MAP_MAXIMIZE => self.maximized = true,
             ACTION_WORLD_MAP_MINIMIZE => self.maximized = false,
             _ => return Err(format!("Unknown world map action: {action}")),
         }
         Ok(WorldMapClick::None)
+    }
+
+    pub fn close_nav_menus(&mut self) {
+        self.nav_menu = None;
+        self.nav_overflow_open = false;
     }
 }
 
@@ -421,7 +441,7 @@ pub fn world_map_frame_screen(ctx: &SharedContext) -> Element {
                     top: y,
                     {background(&layout)}
                     {canvas(state, &layout)}
-                    {nav_bar(&state.breadcrumbs, &layout, state.maximized, state.nav_overflow_open)}
+                    {nav_bar(state, &layout)}
                     {panel}
                     {border(&layout, state.maximized)}
                     {title(&layout, state.maximized)}

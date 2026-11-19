@@ -13,6 +13,8 @@ use game_engine_core::ui_layout_data::{LayoutSettings, LayoutSkin, SYSTEM_PRESET
 
 #[path = "options_menu_header.rs"]
 mod header;
+#[path = "options_menu_row.rs"]
+pub(crate) mod rows;
 #[path = "options_menu_scroll.rs"]
 mod scroll;
 pub use crate::minimal_scroll_bar::{back_stepper_name, forward_stepper_name};
@@ -47,7 +49,8 @@ const OPTIONS_TAB_W: f32 = 199.0;
 const OPTIONS_CONTENT_W: f32 = 665.0;
 const OPTIONS_CONTENT_H: f32 = 601.0;
 const OPTIONS_CONTENT_INSET_X: f32 = 15.0;
-const OPTIONS_CONTENT_INSET_TOP: f32 = 54.0;
+// SettingsList header 50, scroll box gap 2 and list top padding 10.
+const OPTIONS_CONTENT_INSET_TOP: f32 = 62.0;
 const OPTIONS_CONTENT_INSET_BOTTOM: f32 = 18.0;
 const OPTIONS_FOOTER_RIGHT_INSET: f32 = 16.0;
 pub(super) const TAB_ROW_W: f32 = 175.0;
@@ -701,21 +704,31 @@ fn filtered_category_body(
         return category_body(model, open);
     }
     // SettingsPanel.lua:575-709: aggregate matching initializers grouped by category.
-    let items = visible_options_categories(model).into_iter().flat_map(|category| {
-        let mut page_model = model.clone();
-        page_model.category = category;
-        let page = category_body(&page_model, open);
-        let mut items = rsx! { fontstring { name:DynName(format!("OptionsSearchCategory{}",category.key())),
-            text:category.title(),width:635.0,height:20.0,font_size:14.0,justify_h:"LEFT" } };
-        let matches = if category.title().to_lowercase().contains(&query.to_lowercase()) {
-            page
-        } else {
-            page.filter(query)
-        };
-        items.extend(matches.items);
-        items
-    }).collect();
-    OptionsPage { items, gap: 14.0 }
+    let items = visible_options_categories(model)
+        .into_iter()
+        .flat_map(|category| {
+            let mut page_model = model.clone();
+            page_model.category = category;
+            let page = category_body(&page_model, open);
+            let header = format!("OptionsSearchCategory{}", category.key());
+            let mut items = rows::section_heading(header, category.title());
+            let matches = if category
+                .title()
+                .to_lowercase()
+                .contains(&query.to_lowercase())
+            {
+                page
+            } else {
+                page.filter(query)
+            };
+            items.extend(matches.items);
+            items
+        })
+        .collect();
+    OptionsPage {
+        items,
+        gap: rows::GAP,
+    }
 }
 
 fn content_body(

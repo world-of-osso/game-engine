@@ -6,15 +6,10 @@ const CELL_GAP: f32 = 16.0;
 const CELL_W: f32 = (OPTIONS_ROW_W - CELL_GAP) / 2.0;
 const CELL_H: f32 = 36.0;
 const CELL_LABEL_W: f32 = 124.0;
-const SIZE_TRACK_W: f32 = 160.0;
+const SIZE_SLIDER_W: f32 = 136.0;
 const SWATCH: f32 = 18.0;
-const CHANNEL_TRACK_W: f32 = 56.0;
+const CHANNEL_TRACK_W: f32 = 46.0;
 const CHANNEL_GAP: f32 = 6.0;
-const CHANNEL_FILLS: [&str; 3] = [
-    "0.72,0.16,0.12,0.92",
-    "0.20,0.58,0.16,0.92",
-    "0.18,0.34,0.76,0.92",
-];
 
 pub(super) fn nameplates_body(hud: &HudOptionsView) -> OptionsPage {
     let style = &hud.nameplate_style;
@@ -83,14 +78,15 @@ fn cell_label(key: &str, text: &str) -> Element {
     rsx! {
         fontstring {
             name: {DynName(format!("NameplateLabel{key}"))},
-            width: {CELL_LABEL_W},
-            height: 20.0,
+            width: {CELL_LABEL_W - 20.0},
+            height: 16.0,
             text: {text},
-            font_size: 14.0,
-            color: "0.95,0.90,0.74,1.0",
+            font_object: "GameFontNormal",
+            word_wrap: false,
+            max_lines: 1,
             justify_h: "LEFT",
             pos_type: "absolute",
-            left: 0.0,
+            left: 12.0,
             top: "50%",
             translate_y: "-50%",
         }
@@ -114,35 +110,15 @@ pub(super) fn slider_cell(
     (value, (min, max)): (f32, (f32, f32)),
     value_text: &str,
 ) -> Element {
-    let track = compact_slider(
+    let slider = minimal_slider::OptionsSlider {
         key,
         value,
-        min,
-        max,
-        SIZE_TRACK_W,
-        CELL_LABEL_W,
-        OPTIONS_TRACK_FILL,
-    );
-    let value_text = rsx! {
-        fontstring {
-            name: {DynName(format!("SliderValue{key}"))},
-            width: 44.0,
-            height: 20.0,
-            text: {value_text},
-            font_size: 14.0,
-            color: "0.95,0.90,0.74,1.0",
-            justify_h: "RIGHT",
-            pos_type: "absolute",
-            right: 4.0,
-            top: "50%",
-            translate_y: "-50%",
-        }
+        bounds: (min, max),
+        left: CELL_LABEL_W,
+        width: SIZE_SLIDER_W,
+        value_text: Some(value_text),
     };
-    cell(
-        key,
-        label,
-        [track, value_text].into_iter().flatten().collect(),
-    )
+    cell(key, label, slider.element())
 }
 
 fn color_cell(color: StyleColor, style: &NameplateStyle) -> Element {
@@ -165,15 +141,15 @@ fn color_cell(color: StyleColor, style: &NameplateStyle) -> Element {
         let slider = StyleSlider::Channel(color, channel);
         let x =
             CELL_LABEL_W + SWATCH + CHANNEL_GAP + channel as f32 * (CHANNEL_TRACK_W + CHANNEL_GAP);
-        compact_slider(
-            &slider.key(),
-            rgb[channel],
-            0.0,
-            1.0,
-            CHANNEL_TRACK_W,
-            x,
-            CHANNEL_FILLS[channel],
-        )
+        minimal_slider::OptionsSlider {
+            key: &slider.key(),
+            value: rgb[channel],
+            bounds: (0.0, 1.0),
+            left: x,
+            width: CHANNEL_TRACK_W,
+            value_text: None,
+        }
+        .element()
     });
     cell(
         &key,
@@ -183,35 +159,5 @@ fn color_cell(color: StyleColor, style: &NameplateStyle) -> Element {
 }
 
 fn toggle_cell(key: &str, label: &str, enabled: bool) -> Element {
-    cell(key, label, segmented_toggle(key, enabled))
-}
-
-fn compact_slider(
-    key: &str,
-    value: f32,
-    min: f32,
-    max: f32,
-    width: f32,
-    x: f32,
-    fill: &str,
-) -> Element {
-    let action = slider_action(key);
-    let name = format!("Slider{key}");
-    let x = x.to_string();
-    slider_widget(SliderWidget {
-        name: &name,
-        action: &action,
-        value,
-        min,
-        max,
-        width,
-        interactive_height: 28.0,
-        track_height: OPTIONS_TRACK_H,
-        thumb_width: 14.0,
-        thumb_height: 18.0,
-        thumb_texture: None,
-        track_color: OPTIONS_TRACK_BG,
-        fill_color: fill,
-        x: &x,
-    })
+    cell(key, label, checkbox_at(key, enabled, CELL_LABEL_W))
 }

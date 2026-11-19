@@ -18,7 +18,7 @@ use std::sync::Arc;
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
 
 const PANELS: &str = "AdventureGuide, TradingPost, CharacterCurrency, \
-    CollectionsPetSpellSelect, EntranceDifficulty, HousingStorageBasic, HousingStorageCollapsed, WorldMap, DazarAlorWorldMap, HousingFinderMap, GuildBank, GuildTabard, AchievementStatistics, Transmog";
+    CollectionsPetSpellSelect, EntranceDifficulty, HousingStorageBasic, HousingStorageCollapsed, WorldMap, WorldMapBreadcrumb, DazarAlorWorldMap, HousingFinderMap, GuildBank, GuildTabard, AchievementStatistics, Transmog";
 /// Active UiMap row for Dazar'alor; the fixture loads its tiles from the DB2 catalog.
 const DAZAR_ALOR_UI_MAP: u32 = 1165;
 /// HousingCatalog neighborhood row for Founder's Point.
@@ -454,6 +454,30 @@ fn load_world_map(
     .with_quest_panel(log, false))
 }
 
+fn load_breadcrumb_preview(
+    viewport: [f32; 2],
+) -> Result<game_engine_ui_model::world_map_frame_component::WorldMapFrameState, String> {
+    use game_engine_ui_model::world_map_view_data::{
+        WorldMapData, WorldMapRequest, world_map_frame_state,
+    };
+    let data = WorldMapData::load(&game_engine_ui_model::paths::resolve_data_path(
+        "db2/active",
+    ))?;
+    Ok(world_map_frame_state(
+        &data,
+        WorldMapRequest {
+            visible: true,
+            viewport,
+            map_id: 37,
+            hovered: None,
+            player: None,
+            quests: &[],
+            quest_areas: &[],
+            vignettes: &[],
+        },
+    ))
+}
+
 /// Dazar'alor and Housing Finder maps through the production map tile renderers.
 fn load_map_art(
     viewport: [f32; 2],
@@ -547,6 +571,7 @@ impl RegistryUi {
                     self.show_housing(view)
                 }
                 "WorldMap" => self.show_world_map(load_world_map(viewport)?),
+                "WorldMapBreadcrumb" => self.show_world_map(load_breadcrumb_preview(viewport)?),
                 "DazarAlorWorldMap" => {
                     self.show_world_map(load_map_art(viewport, DAZAR_ALOR_UI_MAP, "Dazar'alor")?)
                 }

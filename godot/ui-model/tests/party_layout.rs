@@ -49,7 +49,13 @@ fn party4_both_skin_panels_emit_checkbox_slider_and_dropdown_actions() {
         ] {
             shared.insert(options_preview::options_view(layout.clone()));
             screen.sync(&shared, &mut registry);
-            let id = registry.get_by_name(key).expect(key);
+            let name = format!("ToggleSwitch{key}");
+            let id = registry.get_by_name(&name).expect(&name);
+            let frame = registry.get(id).unwrap();
+            assert!(
+                frame.visible && frame.mouse_enabled,
+                "{name} must accept clicks"
+            );
             let action = registry.click_frame(id).expect("checkbox is clickable");
             assert_eq!(action, format!("options_toggle:{key}"));
             apply_layout_action(parse_layout_action(&action).unwrap(), &mut layout);

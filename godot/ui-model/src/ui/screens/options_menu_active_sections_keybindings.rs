@@ -56,12 +56,13 @@ fn keybinding_rows(bindings: &KeybindingsView) -> Element {
 }
 
 fn keybinding_row(row: &KeybindingRowView) -> Element {
+    let caption = Caption::new(&row.label);
     rsx! {
         r#frame {
             name: {DynName(format!("KeybindingRow{}", row.action.key()))},
             width: {OPTIONS_ROW_W},
-            height: 34.0,
-            {row_label(&format!("KeybindingLabel{}", row.action.key()), &row.label)}
+            height: {caption.row_height()},
+            {caption.element(&format!("KeybindingLabel{}", row.action.key()), false)}
             {keybinding_button(row)}
         }
     }
@@ -88,7 +89,7 @@ fn keybinding_button(row: &KeybindingRowView) -> Element {
             width: BINDING_BUTTON_W,
             height: BINDING_BUTTON_H,
             pos_type: "absolute",
-            left: {OPTIONS_ROW_W / 2.0 - 80.0},
+            left: CONTROL_LEFT,
             top: "50%",
             translate_y: "-50%",
             button {

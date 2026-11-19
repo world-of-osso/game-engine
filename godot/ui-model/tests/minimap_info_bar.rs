@@ -121,7 +121,7 @@ fn data_sources_show_the_lowest_equipped_durability_and_all_bag_free_slots() {
     assert_eq!(
         display_text(&parse_text_markup(&state.text)),
         format!(
-            "{} 70% | {} 22 | {fps} 23 {}",
+            "{} 70% | {} 22 | {fps} | RTT 23 {}",
             labels.equipment, labels.bags, labels.milliseconds
         )
     );
@@ -133,7 +133,7 @@ fn labels_come_from_the_active_global_strings_table() {
     let labels = labels();
     assert_eq!(
         labels.equipment,
-        global_strings::text("HUD_EDIT_MODE_DURABILITY_FRAME_LABEL").unwrap()
+        global_strings::text("DURABILITY").unwrap()
     );
     assert_eq!(
         labels.bags,
@@ -208,6 +208,39 @@ fn pixel(value: Val) -> f32 {
     match value {
         Val::Px(value) => value,
         other => panic!("expected pixel value, got {other:?}"),
+    }
+}
+
+#[test]
+fn same_performance_sample_survives_minimap_state_changes_without_hover() {
+    use ui_toolkit::widgets::font_string::FontStringData;
+    let _ = registry(ActiveSkin::Forever);
+    let expected = sample(70, 100, 10, 61.0, 100);
+    let mut context = SharedContext::new();
+    context.insert(ActiveSkin::Forever);
+    context.insert(expected.clone());
+    let mut reg = FrameRegistry::new(1920.0, 1080.0);
+    let mut screen = Screen::new(minimap_cluster_screen);
+    for (clock_text, zoom_buttons) in [
+        ("12:00", false),
+        ("12:01", false),
+        ("12:01", true),
+        ("12:02", false),
+    ] {
+        context.insert(MinimapClusterState {
+            clock_text: clock_text.into(),
+            zoom_buttons,
+            ..Default::default()
+        });
+        screen.sync(&context, &mut reg);
+        let frame = reg
+            .get(reg.get_by_name(MINIMAP_INFO_BAR_TEXT).unwrap())
+            .unwrap();
+        assert!(frame.visible);
+        let Some(WidgetData::FontString(FontStringData { text, .. })) = &frame.widget_data else {
+            panic!("footer is not text")
+        };
+        assert_eq!(text, &expected.text);
     }
 }
 

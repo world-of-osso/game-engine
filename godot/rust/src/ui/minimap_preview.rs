@@ -170,6 +170,32 @@ impl RegistryUi {
         GString::from(result.err().unwrap_or_default().as_str())
     }
 
+    /// Offline paired repaint of a stable sample across ordinary minimap changes.
+    #[func]
+    fn show_forever_performance_preview(&mut self) -> GString {
+        use game_engine_ui_model::minimap_info_bar::{MinimapInfoBarLabels, MinimapInfoBarState};
+        let result = self.initialize_minimap_preview().and_then(|()| {
+            let sample = MinimapInfoBarState::from_sources(
+                &Default::default(),
+                60.0,
+                Some(std::time::Duration::from_millis(100)),
+                &MinimapInfoBarLabels::localized(),
+            );
+            self.set_minimap_info_bar(&sample)?;
+            let mut state = self
+                .model
+                .as_ref()
+                .expect("minimap preview mounted")
+                .shared
+                .get::<MinimapClusterState>()
+                .expect("minimap preview state")
+                .clone();
+            state.clock_text = "12:01".into();
+            self.set_state(state)
+        });
+        result.err().unwrap_or_default().as_str().into()
+    }
+
     /// Offline Forever minimap chrome, badge and tracker for capture_ui_screen.gd.
     #[func]
     pub fn show_forever_minimap_preview(&mut self) -> GString {

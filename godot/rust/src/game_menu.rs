@@ -458,7 +458,49 @@ impl GameClient {
         Ok(())
     }
 
+    fn current_option_slider_value(&self, field: SliderField) -> Result<f32, String> {
+        use ui_toolkit::frame::WidgetData;
+        let name = format!("Slider{}", policy::slider_key(field));
+        let ui = self
+            .game_menu_ui
+            .as_ref()
+            .ok_or("Options is closed")?
+            .bind();
+        let value = ui.registry().and_then(|registry| {
+            let frame = registry.get(registry.get_by_name(&name)?)?;
+            match frame.widget_data.as_ref()? {
+                WidgetData::Slider(data) => Some(data.value as f32),
+                _ => None,
+            }
+        });
+        value.ok_or_else(|| format!("Options slider {name} is not mounted"))
+    }
+
+    fn apply_option_slider(&mut self, field: SliderField, value: f32) -> Result<(), String> {
+        let value = policy::snap_slider_value(field, value);
+        let model = self
+            .game_menu_options
+            .as_mut()
+            .expect("menu has options model");
+        let layout_before = model.layout.settings;
+        policy::apply_slider_value(field, value, model);
+        if matches!(field, SliderField::Layout(_)) {
+            self.save_game_menu_layout_settings(layout_before)?;
+        } else {
+            self.commit_game_menu_options()?;
+        }
+        self.refresh_game_menu()
+    }
+
     fn dispatch_options_action(&mut self, action: &str) -> Result<bool, String> {
+        if let Some((field, direction)) = policy::parse_slider_step_action(action) {
+            let value = self.current_option_slider_value(field)?;
+            self.apply_option_slider(
+                field,
+                value + f32::from(direction) * policy::slider_increment(field),
+            )?;
+            return Ok(true);
+        }
         if action == ACTION_OPTIONS_APPLY {
             self.commit_game_menu_options()?;
             self.refresh_game_menu()?;
@@ -587,18 +629,7 @@ impl GameClient {
         }
         for slider in sliders {
             if let Some(field) = policy::parse_slider_action(&slider.action) {
-                let model = self
-                    .game_menu_options
-                    .as_mut()
-                    .expect("menu has options model");
-                let layout_before = model.layout.settings;
-                policy::apply_slider_value(field, slider.value, model);
-                if matches!(field, SliderField::Layout(_)) {
-                    self.save_game_menu_layout_settings(layout_before)?;
-                } else {
-                    self.commit_game_menu_options()?;
-                }
-                self.refresh_game_menu()?;
+                self.apply_option_slider(field, slider.value)?;
             }
         }
         loop {

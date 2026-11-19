@@ -540,6 +540,18 @@ impl GameClient {
         let mut state = self.world_map_view().ok_or("World map data not loaded")?;
         state.maximized = self.world_map.display.maximized;
         state.nav_overflow_open = self.world_map.display.nav_overflow_open;
+        if let Some(id) = self.world_map.display.nav_menu {
+            let catalog = &self
+                .world_map
+                .data()
+                .ok_or("World map data not loaded")?
+                .catalog;
+            let items = catalog.nav_dropdown_maps(id).iter().filter_map(|id| {
+                let map = catalog.map(*id)?;
+                Some((map.id, map.name.clone()))
+            });
+            state.nav_menu = Some((id, items.collect()));
+        }
         state.quest_panel = (!state.maximized).then(|| QuestMapPanel {
             log: self.quest_map_log(),
             details: self.world_map.display.quest_details,
@@ -650,6 +662,7 @@ impl GameClient {
         self.world_map.drag = None;
         self.world_map.drawn_areas = None;
         self.world_map.display.quest_details = false;
+        self.world_map.display.close_nav_menus();
     }
 
     fn world_map_binding_pressed(&self, action: InputAction) -> bool {
@@ -793,7 +806,55 @@ impl GameClient {
         let Ok(button) = event.clone().try_cast::<InputEventMouseButton>() else {
             return false;
         };
+        if self.world_map_nav_popup_click(&button, scale) {
+            return false; // Let RegistryUi deliver the click instead of zooming the canvas.
+        }
         self.world_map_button(&button, &layout, scale)
+    }
+
+    fn world_map_nav_popup_click(
+        &mut self,
+        button: &Gd<InputEventMouseButton>,
+        scale: f32,
+    ) -> bool {
+        if !button.is_pressed() || button.get_button_index() != MouseButton::LEFT {
+            return false;
+        }
+        let display = self.world_map.display;
+        if !display.nav_overflow_open && display.nav_menu.is_none() {
+            return false;
+        }
+        let at = button.get_position() / scale;
+        if self.world_map_nav_regions_contain(at) {
+            return true;
+        }
+        self.world_map.display.close_nav_menus();
+        false
+    }
+
+    fn world_map_nav_regions_contain(&self, at: Vector2) -> bool {
+        let Some(ui) = &self.world_map.ui else {
+            return false;
+        };
+        let host = ui.bind();
+        let Some(registry) = host.registry() else {
+            return false;
+        };
+        registry.frames_iter().any(|frame| {
+            let Some(name) = frame.name.as_deref() else {
+                return false;
+            };
+            let nav_region = name == "WorldMapNavBar"
+                || (name.starts_with("WorldMapNav") && name.ends_with("Menu"));
+            nav_region
+                && frame.layout_rect.as_ref().is_some_and(|rect| {
+                    Rect2::new(
+                        Vector2::new(rect.x, rect.y),
+                        Vector2::new(rect.width, rect.height),
+                    )
+                    .contains_point(at)
+                })
+        })
     }
 
     fn world_map_motion(
@@ -935,6 +996,7 @@ impl GameClient {
         };
         if let Some(target) = target {
             self.world_map.map_id = target;
+            self.world_map.display.close_nav_menus();
             self.world_map.hovered = Some(uv);
         }
     }

@@ -38,8 +38,8 @@ impl MinimapInfoBarLabels {
             .unwrap_or_else(|| panic!("SETTINGS_FMT_FPS has no %d placeholder"));
 
         Self {
-            equipment: crate::global_strings::require("HUD_EDIT_MODE_DURABILITY_FRAME_LABEL")
-                .into(),
+            // The HUD edit-mode name leaves no space for the explicit RTT label.
+            equipment: crate::global_strings::require("DURABILITY").into(),
             bags: crate::global_strings::require("HUD_EDIT_MODE_BAGS_LABEL").into(),
             fps_prefix: fps_prefix.into(),
             fps_suffix: fps_suffix.into(),
@@ -150,7 +150,8 @@ fn format_info_bar(
         colored(&labels.milliseconds, LABEL_COLOR),
     );
 
-    format!("{equipment}{SEPARATOR}{bags}{SEPARATOR}{fps} {latency}")
+    let rtt = colored("RTT", LABEL_COLOR);
+    format!("{equipment}{SEPARATOR}{bags}{SEPARATOR}{fps}{SEPARATOR}{rtt} {latency}")
 }
 
 fn durability_color(percent: u8) -> [u8; 3] {

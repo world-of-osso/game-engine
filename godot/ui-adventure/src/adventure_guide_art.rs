@@ -475,6 +475,7 @@ pub fn navigation(view: &View) -> Element {
         text: game_engine_ui_model::auction_mail::text("HOME"),
         action: "journal:back",
         text_width: navigation_text_width(game_engine_ui_model::auction_mail::text("HOME")),
+        menu: None,
     }];
     if let Some(instance) = instance {
         buttons.push(NavButton {
@@ -482,6 +483,7 @@ pub fn navigation(view: &View) -> Element {
             text: &instance.name,
             action: instance_action.as_deref().unwrap(),
             text_width: navigation_text_width(&instance.name),
+            menu: None,
         });
     }
     if let Some(encounter) = encounter {
@@ -490,6 +492,7 @@ pub fn navigation(view: &View) -> Element {
             text: &encounter.name,
             action: encounter_action.as_deref().unwrap(),
             text_width: navigation_text_width(&encounter.name),
+            menu: None,
         });
     }
     if let Some(journey) = journey {
@@ -498,6 +501,7 @@ pub fn navigation(view: &View) -> Element {
             text: &journey.name,
             action: journey_action.as_deref().unwrap(),
             text_width: navigation_text_width(&journey.name),
+            menu: None,
         });
     }
     nav_bar(NavBar {

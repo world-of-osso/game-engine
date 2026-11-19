@@ -1,3 +1,9 @@
+## Forever navigation, Settings and minimap — 2026-11-18
+
+- [Shared NavBar](systems/menu-primitives.md#api-and-rendering): source seams, standalone map dropdown arrows and known-eligible siblings.
+- [Settings](../specs/game-menu-settings.md): MinimalSlider art and shared row geometry; all 14 categories captured at 1920×1080.
+- [Minimap footer](systems/minimap.md#equipment-and-network-info-footer): persistent samples after redraw and the limits of the reported RTT.
+
 ## Survival furniture — 2026-11-18
 
 [Survival furniture interaction](systems/survival-furniture-client.md) binds server search targets to existing map doodads and reuses the world picker, player cast and loot UI.
