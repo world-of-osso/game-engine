@@ -4,34 +4,40 @@ extends SceneTree
 ## locomotion its replicated `PlayerMotion` (Retail `MovementFlags`) selects. Run the
 ## same script twice:
 ## - REMOTE_MOTION_ROLE=mover: enters the world, waits for the observer, then runs,
-##   backpedals, strafes left and right, walks (Z), jumps in place and jumps running with
-##   real key events, stopping between each, and announces every phase in a file.
-## - REMOTE_MOTION_ROLE=observer: enters the world, turns to face the mover's character and
+##   backpedals, strafes (both sides and two diagonals), walks (Z), and jumps using
+##   real key events. It checks its own strafe clip, bones and model-only yaw.
+## - REMOTE_MOTION_ROLE=observer: enters the world, frames the mover's character and
 ##   records its model's animation ID each frame per announced phase. It passes when every
-##   moving phase played its clip with changing bones, the jumps played JumpStart 37,
-##   Jump 38 and a landing, and every stop returned to Stand 0.
+##   moving phase played its clip with changing bones, every strafe reached its
+##   yaw without turning the unit root, and every stop returned to neutral Stand 0.
 ## Environment: GODOT_TEST_SERVER (127.0.0.1:<port>), REMOTE_MOTION_ACCOUNT,
 ## REMOTE_MOTION_PASSWORD, REMOTE_MOTION_CHARACTER (card 0), REMOTE_MOTION_OTHER (the other
-## client's character) and REMOTE_MOTION_SYNC (a directory both clients share). Place both
-## characters a few yards apart with `game-server-admin teleport` while they are offline.
+## client's character), REMOTE_MOTION_SYNC (shared empty directory), and
+## REMOTE_MOTION_SHOTS (output directory). Place both characters a few yards apart
+## with `game-server-admin teleport` while offline and save the Forever HUD preset
+## for each owned character.
 
 const Probe := preload("res://tests/player_locomotion_probe.gd")
-const SHOT_DIR := "/tmp/claude"
 const READY_FILE := "observer_ready"
 const PHASE_FILE := "mover_phase"
-const YAW_TOLERANCE := 0.12
+const MODEL_YAW_TOLERANCE := 0.025
+const ROOT_YAW_TOLERANCE := 0.002
 
 ## Mover schedule: phase, keys held (pressed at the start, released at the end), ms.
 const SCHEDULE := [
-	["stand", [], 1500],
+	["stand", [], 4000],
 	["run", [KEY_W], 1200],
 	["stop_run", [], 1500],
 	["backpedal", [KEY_S], 1500],
 	["stop_backpedal", [], 1500],
-	["strafe_left", [KEY_A], 1200],
+	["strafe_left", [KEY_A], 1700],
 	["stop_strafe_left", [], 1500],
-	["strafe_right", [KEY_D], 1200],
+	["strafe_right", [KEY_D], 1700],
 	["stop_strafe_right", [], 1500],
+	["forward_left", [KEY_W, KEY_A], 1700],
+	["stop_forward_left", [], 1500],
+	["backward_right", [KEY_S, KEY_D], 1700],
+	["stop_backward_right", [], 1500],
 	["walk", [KEY_W], 1500],
 	["stop_walk", [], 1500],
 	["jump", [], 2000],
@@ -40,12 +46,19 @@ const SCHEDULE := [
 	["stop_run_jump", [], 1500],
 ]
 ## Moving phases: the clip other clients must play, with changing bones.
-const MOVING := {"run": 5, "backpedal": 13, "strafe_left": 11, "strafe_right": 12, "walk": 4}
+const MOVING := {
+	"run": 5, "backpedal": 13, "strafe_left": 5, "strafe_right": 5,
+	"forward_left": 5, "backward_right": 13, "walk": 4,
+}
+const STRAFE_YAW := {
+	"strafe_left": PI / 2.0, "strafe_right": -PI / 2.0,
+	"forward_left": PI / 4.0, "backward_right": PI / 4.0,
+}
 
+var shots := OS.get_environment("REMOTE_MOTION_SHOTS")
 var NAME := OS.get_environment("REMOTE_MOTION_CHARACTER")
 var OTHER := OS.get_environment("REMOTE_MOTION_OTHER")
 var SYNC := OS.get_environment("REMOTE_MOTION_SYNC")
-var turn_sign := 0.0
 var shot := 0
 
 func _initialize() -> void:
@@ -53,7 +66,9 @@ func _initialize() -> void:
 	call_deferred("run_test")
 
 func run_test() -> void:
+	root.content_scale_size = Vector2i.ZERO
 	root.size = Vector2i(1280, 720)
+	root.notification(Node.NOTIFICATION_WM_MOUSE_ENTER)
 	var server := OS.get_environment("GODOT_TEST_SERVER")
 	if not server.begins_with("127.0.0.1:") or server.ends_with(":0"):
 		fail("GODOT_TEST_SERVER must select a loopback server port")
@@ -61,20 +76,27 @@ func run_test() -> void:
 	var role := OS.get_environment("REMOTE_MOTION_ROLE")
 	var account := OS.get_environment("REMOTE_MOTION_ACCOUNT")
 	var password := OS.get_environment("REMOTE_MOTION_PASSWORD")
-	if account == "" or password == "" or NAME == "" or OTHER == "" or SYNC == "":
-		fail("REMOTE_MOTION_ACCOUNT, _PASSWORD, _CHARACTER, _OTHER and _SYNC are required")
+	if account == "" or password == "" or NAME == "" or OTHER == "" or SYNC == "" or shots == "":
+		fail("REMOTE_MOTION_ACCOUNT, _PASSWORD, _CHARACTER, _OTHER, _SYNC and _SHOTS are required")
 		return
 	if role != "mover" and role != "observer":
 		fail("REMOTE_MOTION_ROLE must be mover or observer")
 		return
 	var client = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
-	var error = client.connect_account(server, account, password, false)
+	if not await wait_until(client, func(state): return not state.assets_starting, 180000, "asset startup"):
+		return
+	var error: String = client.connect_account(server, account, password, false)
 	if error != "":
 		fail("connect: " + error)
 		return
 	if not await enter_world(client):
 		return
+	if client.account_state().ui_skin != "Forever":
+		fail("Saved Forever HUD preset is not active for " + NAME)
+		return
+	client.set_world_minutes(1440.0)
+	print("TRACE skin=", client.account_state().ui_skin)
 	if role == "mover":
 		await move(client)
 	else:
@@ -90,7 +112,15 @@ func move(client: Node) -> void:
 			return
 		await process_frame
 	var player := client.get_node("WorldUnits/" + NAME) as Node3D
+	var probe := Probe.new()
+	var bound := probe.bind(player)
+	if bound != "":
+		fail(NAME + ": " + bound)
+		return
+	var root_yaw := player.rotation.y
 	var start := player.global_position
+	await frame_character(client, root_yaw + PI / 2.0, 8.0)
+	await snapshot("neutral-before", player)
 	for entry in SCHEDULE:
 		var phase: String = entry[0]
 		var keys: Array = entry[1]
@@ -102,7 +132,14 @@ func move(client: Node) -> void:
 			push_key(key, true)
 		if phase == "jump":
 			await tap(KEY_SPACE)
-		if phase == "run_jump":
+		if STRAFE_YAW.has(phase):
+			var started := Time.get_ticks_msec()
+			await wait_ms(500)
+			if not await prove_bones_move(probe, player, phase, MOVING[phase], root_yaw):
+				fail("Local strafe clip, bones or model yaw: " + phase)
+				return
+			await wait_ms(int(entry[2]) - (Time.get_ticks_msec() - started))
+		elif phase == "run_jump":
 			await wait_ms(400)
 			await tap(KEY_SPACE)
 			await wait_ms(int(entry[2]) - 400)
@@ -110,10 +147,15 @@ func move(client: Node) -> void:
 			await wait_ms(int(entry[2]))
 		for key in keys:
 			push_key(key, false)
+		if is_strafe_stop(phase):
+			if probe.animation.current_animation_id() != 0 or not yaw_matches(probe, player, root_yaw, 0.0):
+				fail("Local strafe did not return to neutral: " + phase)
+				return
+			await snapshot(phase, player)
 		print("TRACE mover %s ends at %s (%.1f yd from start)" % [phase, player.global_position, player.global_position.distance_to(start)])
 	announce("done")
 	await wait_ms(2000)
-	print("PASS: mover ran its schedule")
+	print("PASS: local strafe clips, bones, model yaw and neutral return")
 	quit(0)
 
 func announce(phase: String) -> void:
@@ -146,18 +188,15 @@ func observe(client: Node) -> void:
 	if bound != "":
 		fail(OTHER + ": " + bound)
 		return
-	var deadline := Time.get_ticks_msec() + 20000
-	while not await face(player, other):
-		if Time.get_ticks_msec() > deadline:
-			fail("Could not turn to face " + OTHER)
-			return
-	release_turn()
-	for _frame in 30:
-		await process_frame
+	# Put the camera on the side of the observer opposite the mover. The orbit
+	# looks back at the observer and continues toward the mover beyond them.
+	var away := player.global_position - other.global_position
+	await frame_character(client, atan2(away.x, away.z), 9.0)
 	await snapshot("ready", other)
 	var ready := FileAccess.open(SYNC.path_join(READY_FILE), FileAccess.WRITE)
 	ready.close()
 	print("TRACE observer ready; %s plays %d" % [OTHER, probe.animation.current_animation_id()])
+	var root_yaw := other.rotation.y
 	var timeline := {}
 	var phase := ""
 	var proven := {}
@@ -177,8 +216,13 @@ func observe(client: Node) -> void:
 		if ids.is_empty() or ids[-1] != id:
 			ids.append(id)
 			print("TRACE %s: %s plays %d" % [phase, OTHER, id])
-		if MOVING.has(phase) and id == MOVING[phase] and not proven.has(phase):
-			proven[phase] = await prove_bones_move(probe, other, phase, id)
+		var wanted_yaw: float = STRAFE_YAW.get(phase, 0.0)
+		var aligned := yaw_matches(probe, other, root_yaw, wanted_yaw)
+		if MOVING.has(phase) and id == MOVING[phase] and aligned and not proven.has(phase):
+			proven[phase] = await prove_bones_move(probe, other, phase, id, root_yaw)
+		if is_strafe_stop(phase) and id == 0 and aligned and not proven.has(phase):
+			proven[phase] = true
+			await snapshot(phase, other)
 		if phase in ["jump", "run_jump"] and id == 38 and not proven.has(phase):
 			proven[phase] = true
 			await snapshot(phase + "-airborne", other)
@@ -200,7 +244,7 @@ func judge(timeline: Dictionary, proven: Dictionary) -> Array[String]:
 		if not ids.has(MOVING[phase]):
 			failures.append("%s: never played %d (%s)" % [phase, MOVING[phase], ids])
 		elif not proven.get(phase, false):
-			failures.append("%s: bones did not change while playing %d" % [phase, MOVING[phase]])
+			failures.append("%s: did not observe both yaw and moving bones for clip %d" % [phase, MOVING[phase]])
 	for phase in ["jump", "run_jump"]:
 		# The landing can outlast the phase; it then shows at the start of the stop.
 		var ids: Array = timeline.get(phase, []) + timeline.get("stop_" + phase, [])
@@ -216,7 +260,12 @@ func judge(timeline: Dictionary, proven: Dictionary) -> Array[String]:
 		var ids: Array = timeline.get(phase, [])
 		if ids.is_empty() or ids[-1] != 0:
 			failures.append("%s: did not return to Stand 0 (%s)" % [phase, ids])
+		if is_strafe_stop(phase) and not proven.get(phase, false):
+			failures.append("%s: did not return to neutral yaw" % phase)
 	return failures
+
+func is_strafe_stop(phase: String) -> bool:
+	return phase.begins_with("stop_") and STRAFE_YAW.has(phase.trim_prefix("stop_"))
 
 func read_phase() -> String:
 	var path := SYNC.path_join(PHASE_FILE)
@@ -235,60 +284,58 @@ func find_other(client: Node) -> Node3D:
 	fail("%s never appeared with a PlayerModel" % OTHER)
 	return null
 
-func prove_bones_move(probe: Probe, other: Node3D, phase: String, id: int) -> bool:
+func prove_bones_move(probe: Probe, player: Node3D, phase: String, id: int, root_yaw: float) -> bool:
+	var wanted_yaw: float = STRAFE_YAW.get(phase, 0.0)
+	var started := probe.animation.current_animation_id() == id and yaw_matches(probe, player, root_yaw, wanted_yaw)
 	var before := probe.capture_pose()
-	await snapshot(phase + "-a", other)
-	for _frame in 12:
-		await process_frame
-	await snapshot(phase + "-b", other)
+	await snapshot(phase + "-a", player)
+	await wait_ms(130)
 	var changed := probe.changed_from(before)
-	print("TRACE %s: %s bones %s while playing %d" % [phase, OTHER, "changed" if changed else "DID NOT change", id])
-	return changed
+	var finished := probe.animation.current_animation_id() == id and yaw_matches(probe, player, root_yaw, wanted_yaw)
+	print("TRACE %s: %s id=%d, model yaw=%.4f, unit yaw=%.4f, bones changed=%s" % [phase, player.name, id, probe.model.rotation.y, player.rotation.y, changed])
+	await snapshot(phase + "-b", player)
+	return started and finished and changed
 
-## Turn the character toward `target` with the arrow keys; whether it already faces it.
-func face(player: Node3D, target: Node3D) -> bool:
-	await process_frame
-	var d := target.global_position - player.global_position
-	var error := angle_difference(player.rotation.y + PI / 2.0, atan2(d.x, d.z))
-	if turn_sign == 0.0:
-		var before := player.rotation.y
-		push_key(KEY_RIGHT, true)
-		for _frame in 10:
-			await process_frame
-		push_key(KEY_RIGHT, false)
+func yaw_matches(probe: Probe, player: Node3D, root_yaw: float, wanted: float) -> bool:
+	return abs(angle_difference(root_yaw, player.rotation.y)) < ROOT_YAW_TOLERANCE \
+		and abs(angle_difference(wanted, probe.model.rotation.y)) < MODEL_YAW_TOLERANCE
+
+## Offset the orbit so the observer's avatar does not cover the mover.
+func frame_character(client: Node, yaw: float, distance: float) -> void:
+	client.set_camera_orbit(yaw + 0.35, -0.23, distance)
+	for _frame in 30:
 		await process_frame
-		turn_sign = 1.0 if angle_difference(before, player.rotation.y) >= 0.0 else -1.0
-		return false
-	push_key(KEY_RIGHT, abs(error) > YAW_TOLERANCE and sign(error) == turn_sign)
-	push_key(KEY_LEFT, abs(error) > YAW_TOLERANCE and sign(error) == -turn_sign)
-	return abs(error) <= YAW_TOLERANCE
-
-func release_turn() -> void:
-	push_key(KEY_RIGHT, false)
-	push_key(KEY_LEFT, false)
 
 func snapshot(label: String, target: Node3D) -> void:
 	await RenderingServer.frame_post_draw
-	DirAccess.make_dir_recursive_absolute(SHOT_DIR)
-	var path := "%s/remote-motion-%02d-%s.png" % [SHOT_DIR, shot, label]
+	DirAccess.make_dir_recursive_absolute(shots)
+	var role := OS.get_environment("REMOTE_MOTION_ROLE")
+	var path := "%s/%s-%02d-%s.png" % [shots, role, shot, label]
 	shot += 1
-	root.get_texture().get_image().save_png(path)
+	var image := root.get_texture().get_image()
+	if image.save_png(path) != OK:
+		fail("Could not write " + path)
 	var camera := root.get_camera_3d()
-	print("TRACE screenshot %s, %s at pixel %s" % [path, OTHER, camera.unproject_position(target.global_position)])
+	var feet := camera.unproject_position(target.global_position)
+	var head := camera.unproject_position(target.global_position + Vector3.UP * 2.0)
+	print("TRACE screenshot %s, %s feet=%s head=%s" % [path, target.name, feet, head])
 
 # --- Shared ------------------------------------------------------------------------
 
 func enter_world(client: Node) -> bool:
 	if not await wait_until(client, func(state): return state.screen == "CharacterSelect" and state.reply_received, 20000, "CharacterSelect"):
 		return false
-	var ui = client.get_node("CharacterSelectUI")
-	await click_control(ui.find_child("CharCard_0", true, false))
-	await process_frame
-	var selected = ui.find_child("CharSelectCharacterName", true, false)
-	if selected.text != NAME:
-		fail("Card 0 is %s, not %s" % [selected.text, NAME])
+	if not await wait_until(client, func(_state): return visible_control(client, "EnterWorld") != null, 90000, "revealed character roster"):
 		return false
-	await click_control(ui.find_child("EnterWorld", true, false))
+	var selected := visible_control(client, "CharSelectCharacterName") as Label
+	if selected == null or selected.text != NAME:
+		fail("Roster did not select " + NAME)
+		return false
+	var enter := visible_control(client, "EnterWorld")
+	print("TRACE click EnterWorld for %s at %s" % [NAME, enter.get_global_rect().get_center()])
+	await click_control(enter)
+	if not await wait_until(client, func(state): return state.screen in ["Loading", "InWorld"], 20000, "EnterWorld transition"):
+		return false
 	var ready := func(state):
 		return state.screen == "InWorld" and state.selected_character_name == NAME \
 			and state.local_player_position != null and state.terrain.pending_count == 0 \
@@ -316,11 +363,26 @@ func push_key(keycode: Key, pressed: bool) -> void:
 	key.pressed = pressed
 	root.push_input(key, true)
 
+func visible_control(client: Node, node_name: String) -> Control:
+	var ui := client.get_node_or_null("CharacterSelectUI")
+	if ui == null:
+		return null
+	var node := ui.find_child(node_name, true, false) as Control
+	if node != null and node.is_visible_in_tree():
+		return node
+	return null
+
 func click_control(control: Control) -> void:
 	var point := control.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input(motion, true)
+	await process_frame
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = point
+		event.global_position = point
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = pressed
 		root.push_input(event, true)

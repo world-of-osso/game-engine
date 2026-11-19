@@ -4,9 +4,10 @@ const POSE_DELTA := 0.03
 
 var animation: WowAnimationPlayer
 var skeleton: Skeleton3D
+var model: Node3D
 
 func bind(player: Node3D) -> String:
-	var model := player.find_child("PlayerModel", true, false) as Node3D
+	model = player.find_child("PlayerModel", true, false) as Node3D
 	if model == null:
 		return "Native player lacks PlayerModel"
 	animation = model.get_node_or_null("M2Animation") as WowAnimationPlayer

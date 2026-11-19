@@ -47,6 +47,12 @@ The Godot client predicts the local player's movement and reports each moved pos
 - [x] Every release in the native input fixture (walk, run, backpedal, strafe, swim, jump landing, menu return) sends exactly one stop.
 - [x] Live: after a backpedal release the server replicates the unmodified speed (only a stop input makes it recompute; 2.833 stayed before) and its position matches the client's.
 
+### Player strafe presentation
+- [x] An ordinary player strafing on land plays the forward Walk (4) or Run (5) clip, not Shuffle (11/12). Backward input, with or without strafe, plays WalkBackwards (13) at the client's ordinary backpedal gait.
+- [x] A side-only strafe aims the visual 90° to its side; a forward diagonal aims it 45° to its side; a backward diagonal aims it 45° to the opposite side, so the backward clip steps along the diagonal. Swimming instead keeps the logical facing and plays SwimLeft/Right for lateral or forward-plus-lateral input and SwimBackwards if backward is active.
+- [x] The model turns gradually from its current pose. An unchanged clip continues playing as the direction changes; clip transitions retain the 150 ms minimum and outgoing-pose continuity.
+- [x] Prediction, reported position and yaw, camera, and server speed classes are unchanged. Both axes of a diagonal reach the server via the existing `PlayerInput.direction`; the other client applies the same visual rule to the replicated movement bits.
+
 ### Remote airborne locomotion
 - [x] Replicated FALLING without JUMP_STARTED selects Fall 40, then returns directly to movement on touchdown.
 - [x] FALLING with JUMP_STARTED retains JumpStart 37 → Jump 38 → JumpEnd 39 / JumpLandRun 187 → movement.
@@ -58,11 +64,14 @@ The Godot client predicts the local player's movement and reports each moved pos
 ## How it works
 
 - [networking](../wiki/systems/networking.md#local-player-speed-and-stop-input)
+- [Retail strafe animation and model yaw](../wiki/systems/animation.md#retail-strafe-animation-and-model-yaw)
 - game-server `docs/wiki/systems/networking.md` "Client → Server Inputs": the movement bank
 
 ## Implementation inventory
 
 - `godot/core/src/player_physics_data.rs` — grounded step-down admission and vertical integration.
+- `godot/core/src/movement_animation_data.rs` — shared player clip, model yaw target, and angular chase; `movement_input_data.rs` retains both axes.
+- `godot/rust/src/world.rs` — replicated motion adapter and player-visual yaw; the unit root remains the logical facing.
 - `godot/rust/src/gameplay.rs` — `PlayerMovement` jump and fall prediction, speed, aura multiplier, `network_input` / `stop_input`; `GameClient::send_player_input`
 - `godot/rust/src/gameplay.rs` — the local player's replicated `MovementSpeed` from the host `Replica`
 - `godot/rust/src/lib.rs` — `account_state` `local_server_speed`, `local_player_swimming`
@@ -70,6 +79,7 @@ The Godot client predicts the local player's movement and reports each moved pos
 ## Tests asserting this spec
 
 - `godot/rust/src/ground.rs`: gravity trajectories off 2 yd and 1.35 yd ledges, 0.45 yd stair descent, and a jump on the exact frame that leaves the upper support. `godot/core/tests/player_physics_data.rs`: step-down boundary and airborne contact.
+- `godot/core/tests/movement_animation_data.rs` checks the land/swim flag matrix and the turn's per-frame trajectory. `godot/tests/remote_player_motion.gd` checks both the local and observer model over private UDP, including diagonals, no root-yaw change, and return to neutral.
 - `godot/rust/src/animation/remote_player_tests.rs`: replicated ledge walk-off, mid-crossfade touchdown, unchanged jump sequence and directional/swim selection; `godot/network/src/wire_tests.rs`: `native_bridge_receives_remote_player_motion_changes` transports jump origin, unjumped fall and stop over UDP.
 
 - `godot/rust/src/gameplay.rs` tests: `replicated_snare_scales_run_walk_backward_strafe_and_swim_speeds`, `swimming_predicts_at_swim_speed`, `replicated_speed_is_read_against_the_newest_reported_input`, `replicated_root_stops_prediction`, `snared_run_predicts_the_server_distance`, `release_sends_exactly_one_stop_input_with_final_position_and_epoch`, `stationary_input_reports_again_after_teleport_epoch_changes`, `stop_input_reports_a_modal_stop_once`

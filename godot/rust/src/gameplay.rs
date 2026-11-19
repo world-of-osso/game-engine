@@ -4,10 +4,10 @@ use std::sync::OnceLock;
 
 use game_engine_core::{
     input_bindings_data::{BindingMouseButton, InputAction, InputBindingsData, InputState},
-    movement_animation_data::direction_to_anim_id,
+    movement_animation_data::{ANIM_STAND, movement_animation},
     movement_input_data::{
-        MoveDirection, compute_movement_input, has_manual_movement_override,
-        movement_speed_multiplier, movement_to_direction, sync_movement_toggles,
+        MoveDirection, MovementIntent, compute_movement_input, has_manual_movement_override,
+        movement_speed_multiplier, sync_movement_toggles,
     },
     player_physics_data::{
         GroundState, VerticalState, apply_gravity_and_ground_snap, build_proposed_ground_movement,
@@ -26,6 +26,7 @@ use shared::{
 };
 
 use crate::swim::{at_swim_surface, swim_height};
+use crate::world::Locomotion;
 
 /// Only units this close to the camera pay for foot IK queries.
 const FOOT_IK_RANGE: f32 = 45.0;
@@ -102,7 +103,7 @@ pub(crate) struct PlayerMovement {
     takeoff_unsent: bool,
     /// The facing and, while mouse-steered, the camera pitch of the newest `resolve`.
     steering: Steering,
-    direction: MoveDirection,
+    intent: MovementIntent,
     /// Whether the swimmer floats at the water surface.
     at_surface: bool,
     /// Whether the last `predict` changed a swimmer's or flyer's height, for a vertical-only
@@ -173,7 +174,7 @@ impl Default for PlayerMovement {
             takeoff: None,
             takeoff_unsent: false,
             steering: Steering::default(),
-            direction: MoveDirection::None,
+            intent: MovementIntent::default(),
             at_surface: false,
             rose: false,
             wading: false,
@@ -267,14 +268,18 @@ impl PlayerMovement {
             return direction;
         };
         if vehicle.flags & VEHICLE_FIXED_POSITION != 0 {
-            self.direction = MoveDirection::None;
+            self.intent = MovementIntent::default();
             return Vec3::ZERO;
         }
         if vehicle.flags & VEHICLE_NO_STRAFE == 0 {
             return direction;
         }
-        if matches!(self.direction, MoveDirection::Left | MoveDirection::Right) {
-            self.direction = MoveDirection::None;
+        self.intent.strafe = None;
+        if matches!(
+            self.intent.primary,
+            MoveDirection::Left | MoveDirection::Right
+        ) {
+            self.intent.primary = MoveDirection::None;
         }
         let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
         forward * direction.dot(forward)
@@ -290,20 +295,25 @@ impl PlayerMovement {
         current + turn.clamp(-limit, limit)
     }
 
-    fn animation_id(&mut self, facing: f32) -> u16 {
+    fn locomotion(&mut self, facing: f32) -> Locomotion {
         let previous = self.previous_facing.replace(facing);
-        let locomotion = direction_to_anim_id(self.direction, self.running, self.swimming);
+        let selected = movement_animation(self.intent, self.running, self.swimming, self.flying);
         let falling = !self.grounded && !self.jumping && !self.swimming && !self.flying;
-        if falling {
-            return crate::animation::ANIM_FALL;
-        }
-        if self.direction != MoveDirection::None || self.jumping || self.swimming || self.flying {
-            return locomotion;
-        }
-        let Some(previous) = previous else {
-            return locomotion;
+        let animation_id = if falling {
+            crate::animation::ANIM_FALL
+        } else if !self.jumping && !self.flying && selected.animation_id == ANIM_STAND {
+            previous
+                .and_then(|prior| facing_turn_animation_id(prior, facing))
+                .unwrap_or(selected.animation_id)
+        } else {
+            selected.animation_id
         };
-        facing_turn_animation_id(previous, facing).unwrap_or(locomotion)
+        Locomotion {
+            animation_id,
+            model_yaw: selected.model_yaw,
+            jumping: self.jumping,
+            running_forward: self.running && self.intent.primary == MoveDirection::Forward,
+        }
     }
 
     /// `pitch` is the camera pitch, steering a swimmer or flyer moved with the right mouse
@@ -319,16 +329,16 @@ impl PlayerMovement {
     ) -> MovementFrame {
         (self.autorun, self.running) =
             sync_movement_toggles(bindings, input, self.autorun, self.running);
-        let (direction, animation) =
+        let (direction, intent) =
             compute_movement_input(bindings, input, self.autorun, scripted_forward, yaw);
-        self.direction = animation;
+        self.intent = intent;
         let mut direction = Vec3::from_array(direction);
         if self.forced_forward {
             // Source forced movement fixes the forward axis at one; strafe stays independent.
             let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
             let lateral = direction - forward * direction.dot(forward);
             direction = lateral + forward;
-            self.direction = MoveDirection::Forward;
+            self.intent.primary = MoveDirection::Forward;
         }
         let steered = input.mouse_pressed(BindingMouseButton::Right);
         if (self.swimming || self.flying) && steered {
@@ -410,7 +420,7 @@ impl PlayerMovement {
         } else {
             WALK_SPEED
         };
-        base * movement_speed_multiplier(self.direction)
+        base * movement_speed_multiplier(self.intent.primary)
     }
 
     /// Adopt the local player's replicated `MovementSpeed` (base × auras × direction of the
@@ -697,7 +707,7 @@ impl PlayerMovement {
         position: glam::Vec3,
         epoch: u32,
     ) -> Option<PlayerInput> {
-        let direction = movement_to_direction(self.direction, yaw);
+        let direction = self.intent.wire_direction(yaw);
         let falling = !self.grounded && self.vertical_velocity < 0.0;
         let swimming_or_flying = (self.swimming || self.flying) && self.rose;
         // Report the arc even after horizontal input stops. The server derives FALLING
@@ -776,7 +786,7 @@ impl PlayerMovement {
 
     pub fn stop(&mut self) {
         self.autorun = false;
-        self.direction = MoveDirection::None;
+        self.intent = MovementIntent::default();
         self.jumping = false;
     }
 }
@@ -818,7 +828,7 @@ impl crate::GameClient {
         request
     }
 
-    pub(super) fn update_player_animation(&mut self) -> Result<(), String> {
+    pub(super) fn update_player_animation(&mut self, delta: f32) -> Result<(), String> {
         // World entry now loads unit visuals asynchronously. Local gameplay animation
         // starts at the same Loading → InWorld barrier as input and footsteps.
         if self.account.session.screen != SessionScreen::InWorld {
@@ -827,17 +837,15 @@ impl crate::GameClient {
         let Some(facing) = self.world.local_player_facing() else {
             return Ok(());
         };
-        if self.world.update_local_death(self.death_flow.is_dead())? {
+        if self
+            .world
+            .update_local_death(self.death_flow.is_dead(), delta)?
+        {
             return Ok(());
         }
-        let animation_id = self.player_movement.animation_id(facing);
-        let movement = &self.player_movement;
-        self.world.update_local_locomotion(
-            animation_id,
-            movement.jumping,
-            movement.running && movement.direction == MoveDirection::Forward,
-            movement.flying,
-        )
+        let locomotion = self.player_movement.locomotion(facing);
+        self.world
+            .update_local_locomotion(locomotion, self.player_movement.flying, delta)
     }
 
     /// Plant the visible feet of nearby character models on the visible render surface.
@@ -926,7 +934,7 @@ impl crate::GameClient {
         if self.game_menu_ui.is_some() || self.wild_pet_battle.view.state.is_some() {
             // Match original modal movement: stop direction/autorun, retain airborne state.
             self.player_movement.autorun = false;
-            self.player_movement.direction = MoveDirection::None;
+            self.player_movement.intent = MovementIntent::default();
             self.scripted_movement.stop();
             return Ok(());
         }
@@ -1379,7 +1387,7 @@ mod tests {
     use game_engine_core::input_bindings_data::{
         BindingKey, BindingMouseButton, InputBindingsData,
     };
-    use game_engine_core::movement_input_data::MoveDirection;
+    use game_engine_core::movement_input_data::{MoveDirection, MovementIntent};
     use glam::Vec3;
     use shared::movement::{FLIGHT_SPEED, SWIM_SPEED, swim_top};
 
@@ -1408,12 +1416,12 @@ mod tests {
         movement.vertical_velocity = -40.0;
         movement.jumping = true;
         movement.autorun = true;
-        movement.direction = MoveDirection::Forward;
+        movement.intent.primary = MoveDirection::Forward;
         movement.reset_after_teleport();
         assert_eq!(movement.vertical_velocity, 0.0);
         assert!(!movement.jumping);
         assert!(!movement.autorun);
-        assert_eq!(movement.direction, MoveDirection::None);
+        assert_eq!(movement.intent.primary, MoveDirection::None);
     }
 
     /// A scripted step runs forward along the facing with no key held and reports it
@@ -1455,10 +1463,14 @@ mod tests {
         input.set_key(BindingKey::KeyD, true);
         let frame = movement.resolve(&bindings, &input, 0.0, 0.0, false);
         assert_eq!(frame.direction, [-1.0, 0.0, 1.0]);
-        assert_eq!(movement.direction, MoveDirection::Forward);
+        assert_eq!(movement.intent.primary, MoveDirection::Forward);
         assert_eq!(
             movement.network_input(0.0, FEET, 2).unwrap().direction,
-            [0.0, 0.0, 1.0]
+            [
+                -std::f32::consts::FRAC_1_SQRT_2,
+                0.0,
+                std::f32::consts::FRAC_1_SQRT_2
+            ]
         );
         input.set_mouse(BindingMouseButton::Left, true);
         input.set_mouse(BindingMouseButton::Right, true);
@@ -1480,11 +1492,11 @@ mod tests {
         input.set_key(BindingKey::KeyS, true);
         let frame = movement.resolve(&bindings, &input, 0.0, 0.0, false);
         assert_eq!(frame.direction, [0.0, 0.0, -1.0]);
-        assert_eq!(movement.direction, MoveDirection::Backward);
+        assert_eq!(movement.intent.primary, MoveDirection::Backward);
     }
 
     #[test]
-    fn diagonal_prediction_keeps_original_forward_wire_priority() {
+    fn diagonal_prediction_preserves_speed_and_reports_both_axes() {
         let mut movement = PlayerMovement::default();
         let mut input = PhysicalInput::default();
         input.set_key(BindingKey::KeyW, true);
@@ -1495,7 +1507,14 @@ mod tests {
         assert_eq!(frame.direction, [-1.0, 0.0, 2.0]);
         assert_eq!(frame.speed, 7.0);
         let packet = movement.network_input(0.0, FEET, 3).unwrap();
-        assert_eq!(packet.direction, [0.0, 0.0, 1.0]);
+        let diagonal = std::f32::consts::FRAC_1_SQRT_2;
+        assert_eq!(packet.direction, [-diagonal, 0.0, diagonal]);
+        assert_eq!(packet.facing_yaw, 0.0);
+        assert_eq!(packet.position, FEET.to_array());
+        assert_eq!(
+            movement.locomotion(packet.facing_yaw).model_yaw,
+            -std::f32::consts::FRAC_PI_4
+        );
         assert!(packet.running);
         assert!(!packet.jumping);
         assert!(!packet.swimming);
@@ -1739,9 +1758,8 @@ mod tests {
         assert!((ran - 3.5).abs() < 0.01, "{ran}");
     }
 
-    /// W+D facing east for one second from the Stockade entrance: the input reports where
-    /// `predict` ran the player, 7 yd along forward + right, while its wire direction is
-    /// forward; the server adopts that position.
+    /// W+D facing east for one second from the Stockade entrance predicts 7 yd along
+    /// forward + right. The packet reports that position and both direction axes.
     #[test]
     fn strafe_run_reports_the_predicted_diagonal_position() {
         let data_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
@@ -1770,7 +1788,7 @@ mod tests {
         assert!((ran.length() - 7.0).abs() < 0.01, "{ran}");
         assert!((ran.normalize() - diagonal).length() < 0.001, "{ran}");
         let wire = Vec3::from_array(packet.direction);
-        assert!((wire - Vec3::X).length() < 1e-6, "{wire}");
+        assert!((wire - diagonal).length() < 1e-6, "{wire}");
     }
 
     #[test]
@@ -1785,67 +1803,67 @@ mod tests {
     fn locomotion_unjumped_airborne_player_falls_and_lands_into_movement() {
         let mut movement = PlayerMovement::default();
         movement.grounded = false;
-        assert_eq!(movement.animation_id(0.0), 40);
-        movement.direction = MoveDirection::Forward;
-        assert_eq!(movement.animation_id(0.0), 40);
+        assert_eq!(movement.locomotion(0.0).animation_id, 40);
+        movement.intent.primary = MoveDirection::Forward;
+        assert_eq!(movement.locomotion(0.0).animation_id, 40);
         movement.grounded = true;
-        assert_eq!(movement.animation_id(0.0), 5);
+        assert_eq!(movement.locomotion(0.0).animation_id, 5);
         movement.grounded = false;
         movement.swimming = true;
-        assert_eq!(movement.animation_id(0.0), 42);
+        assert_eq!(movement.locomotion(0.0).animation_id, 42);
         movement.swimming = false;
-        assert_eq!(movement.animation_id(0.0), 40);
+        assert_eq!(movement.locomotion(0.0).animation_id, 40);
     }
 
     #[test]
     fn idle_turn_samples_consecutive_facing_without_hysteresis() {
         let mut movement = PlayerMovement::default();
-        assert_eq!(movement.animation_id(0.0), 0);
-        assert_eq!(movement.animation_id(0.019), 0);
-        assert_eq!(movement.animation_id(0.040), 11);
-        assert_eq!(movement.animation_id(-0.080), 12);
-        assert_eq!(movement.animation_id(-0.080), 0);
-        assert_eq!(movement.animation_id(-0.101), 12);
+        assert_eq!(movement.locomotion(0.0).animation_id, 0);
+        assert_eq!(movement.locomotion(0.019).animation_id, 0);
+        assert_eq!(movement.locomotion(0.040).animation_id, 11);
+        assert_eq!(movement.locomotion(-0.080).animation_id, 12);
+        assert_eq!(movement.locomotion(-0.080).animation_id, 0);
+        assert_eq!(movement.locomotion(-0.101).animation_id, 12);
     }
 
     #[test]
     fn idle_turn_normalizes_wraparound_and_ignores_subthreshold_motion() {
         let mut movement = PlayerMovement::default();
         let pi = std::f32::consts::PI;
-        assert_eq!(movement.animation_id(pi - 0.01), 0);
-        assert_eq!(movement.animation_id(-pi + 0.02), 11);
-        assert_eq!(movement.animation_id(pi - 0.01), 12);
-        assert_eq!(movement.animation_id(pi - 0.005), 0);
+        assert_eq!(movement.locomotion(pi - 0.01).animation_id, 0);
+        assert_eq!(movement.locomotion(-pi + 0.02).animation_id, 11);
+        assert_eq!(movement.locomotion(pi - 0.01).animation_id, 12);
+        assert_eq!(movement.locomotion(pi - 0.005).animation_id, 0);
     }
 
     #[test]
     fn ineligible_frames_advance_facing_without_selecting_turn() {
         let mut movement = PlayerMovement::default();
-        assert_eq!(movement.animation_id(0.0), 0);
-        movement.direction = MoveDirection::Forward;
-        assert_eq!(movement.animation_id(0.5), 5);
-        movement.direction = MoveDirection::None;
-        assert_eq!(movement.animation_id(0.5), 0);
+        assert_eq!(movement.locomotion(0.0).animation_id, 0);
+        movement.intent.primary = MoveDirection::Forward;
+        assert_eq!(movement.locomotion(0.5).animation_id, 5);
+        movement.intent.primary = MoveDirection::None;
+        assert_eq!(movement.locomotion(0.5).animation_id, 0);
         movement.jumping = true;
-        assert_eq!(movement.animation_id(1.0), 0);
+        assert_eq!(movement.locomotion(1.0).animation_id, 0);
         movement.jumping = false;
-        assert_eq!(movement.animation_id(1.0), 0);
+        assert_eq!(movement.locomotion(1.0).animation_id, 0);
         movement.swimming = true;
-        assert_eq!(movement.animation_id(1.5), 41);
+        assert_eq!(movement.locomotion(1.5).animation_id, 41);
         movement.swimming = false;
-        assert_eq!(movement.animation_id(1.5), 0);
+        assert_eq!(movement.locomotion(1.5).animation_id, 0);
     }
 
     #[test]
     fn an_unjumped_fall_keeps_reporting_height_after_direction_is_released() {
         let mut movement = PlayerMovement {
-            direction: MoveDirection::Forward,
+            intent: MovementIntent::from_axes(true, false, false, false),
             vertical_velocity: -1.0,
             grounded: false,
             ..Default::default()
         };
         assert!(movement.network_input(0.0, FEET, 3).is_some());
-        movement.direction = MoveDirection::None;
+        movement.intent.primary = MoveDirection::None;
         for drop in [0.1, 0.2] {
             let feet = FEET - Vec3::Y * drop;
             let report = movement.network_input(0.0, feet, 3).expect("fall report");

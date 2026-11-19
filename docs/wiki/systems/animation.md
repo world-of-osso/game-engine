@@ -52,14 +52,14 @@ Replay bounds are parsed and retained, but nonzero replay scheduling is not impl
 | JumpEnd → Stand/Walk | 150ms |
 
 Running landings (`JumpLandRun`, ID187) remain in the jump state machine until their clip completes, then crossfade into Run. Commit `3f331032` makes the jump-entry guard *exclude* ID187: treating an unfinished running landing as an active jump restarted JumpStart on the next frame. A production-system regression advances Start → Jump → unfinished/completed JumpLandRun → Run, checking that landing never restarts and the movement crossfade remains at least150ms; its final focused run passed 20 tests. Native player-motion verification remains pending.
-| Walk ↔ Shuffle | 150ms |
+| Walk ↔ Shuffle (turn in place) | 150ms |
 | Walk ↔ WalkBackwards | 200ms |
 
 ## WoW Animation IDs
 
 `ANIM_*` constants are defined in `src/rendering/model/animation.rs`. Key IDs:
 - `0` — Stand (idle)
-- Movement IDs cover Walk, Run, ShuffleLeft, ShuffleRight, WalkBackwards
+- Walk 4, Run 5, WalkBackwards 13; ShuffleLeft 11 and ShuffleRight 12 are used for idle turns, not ordinary ground strafing.
 - Jump IDs: JumpStart, Jump (loop), JumpEnd
 
 Combat and spell IDs come from `AnimationData` (WMVx `animation-names.csv`):
@@ -106,7 +106,7 @@ Proof:
 
 ## Native Godot locomotion boundary
 
-`d3593762` shares the original direction selector through `godot/core`; its two tests are RED for the missing export (`/tmp/claude/movement-animation-red-4e896a2.out`) then GREEN 2/2 (`/tmp/claude/movement-animation-green-4e896a2.out`). Land maps None/Forward/Backward/Left/Right to Stand (0), Walk (4) or Run (5) only for running Forward, WalkBackwards (13), ShuffleLeft (11), and ShuffleRight (12). Swimming ignores `running` and maps the same directions to SwimIdle (41), Swim (42), SwimBackwards (45), SwimLeft (43), and SwimRight (44). `5b0bec54` corrects the root library import and constant visibility; its root selector is not yet checked.
+`d3593762` shared the former direction-only selector. Its ground strafe IDs 11/12 are superseded by the [Retail-backed selector](#retail-strafe-animation-and-model-yaw).
 
 `2df84899` adds native authored-ID selection: it selects variation 0, preserves time, active variation, and pose for an unchanged family request, preserves the blended outgoing pose on a loop-mode change or interruption, and leaves playback unchanged for a missing ID. The missing-API RED is `/tmp/claude/native-animation-authored-id-red.log`; four targeted tests are GREEN (`/tmp/claude/native-animation-authored-id-green.log`). It exposes read-only `current_animation_id`, returning `-1` while no model is bound. Existing Death semantics remain separate: first authored Death, non-looping, final-pose hold, once per NPC life; resurrection and replacement do not rearm it.
 
@@ -114,9 +114,36 @@ Proof:
 
 Full-fluid behavior, performance, and full conversion remain open.
 
+## Retail strafe animation and model yaw
+
+The table is for an ordinary player body, not a vehicle, a special strafe mode, or a speed/sprint override. Positive yaw turns left in Godot. Yaw is relative to logical unit facing, never to the camera.
+
+| Horizontal flags | Ground yaw | Walking clip | Running clip | Swimmer final clip (yaw 0) |
+|---|---:|---|---|---|
+| None | 0° | Stand 0 | Stand 0 | SwimIdle 41 |
+| Forward | 0° | Walk 4 | Run 5 | Swim 42 |
+| Backward | 0° | WalkBackwards 13 | WalkBackwards 13 | SwimBackwards 45 |
+| Strafe left | +90° | Walk 4 | Run 5 | SwimLeft 43 |
+| Strafe right | −90° | Walk 4 | Run 5 | SwimRight 44 |
+| Forward + strafe left | +45° | Walk 4 | Run 5 | SwimLeft 43 |
+| Forward + strafe right | −45° | Walk 4 | Run 5 | SwimRight 44 |
+| Backward + strafe left | −45° | WalkBackwards 13 | WalkBackwards 13 | SwimBackwards 45 |
+| Backward + strafe right | +45° | WalkBackwards 13 | WalkBackwards 13 | SwimBackwards 45 |
+
+**VERIFIED — Retail 12.1.5.70688 original image.** Symbol names in parentheses are inferred from the older `wowdecomp15890` counterparts, not Retail symbols.
+
+- `0x142121490` (render-facing helper called at `PreAnimate` `0x142120d20:0x14212101d`): `0x1421216dd–0x142121700` gates out swimming/flight (`0x400001100000`). `0x14212174f–0x14212176b` tests strafe (`flags & 0xc`) and takes π/4 if `flags & 3`, else π/2. The two float loads read `0x1443778a0 = 0x3f490fdb` and `0x144377ba8 = 0x3fc90fdb`, respectively. `0x142121779–0x1421217bb` gives positive yaw iff `strafe_left XOR backward` on the ordinary branch. `0x142121808–0x142121839` chases the normalized target `unitFacing + offset`. The alternate branch at `0x14212178a` checks additional animation-state bits and does not establish ordinary player behavior.
+- `0x142121340` (`SmoothFacingAngle`): `0x14212139d–0x1421213d5` bounds the starting yaw relative to logical facing to `1.570482254` rad. `0x142121426–0x142121442` passes `20.0` s⁻¹ and frame seconds to `0x1439c6390`: `k = 20 × dt`, damping `1 / (1 + k + 0.48k² + 0.235k³)`, derivative carried frame to frame. `0x1439c6445–0x1439c6475` clamps overshoot and clears the derivative on arrival (epsilon `1e−5`); this is not a fixed degrees-per-second turn. `0x142121447–0x14212147a` blends the result toward target. The non-strafe movement branch at `0x14212185c–0x1421218a6` lowers the blend weight by `2.5 × dt`; idle admission is separate at `0x14212183e–0x14212185a` and `0x1421218bc–0x1421218e5`.
+- `SmallFn_1421274a0` (`UpdateMovementAnimKit`): `0x142127a8c–0x142127b71` selects backward before strafe on the ordinary path, otherwise left/right before the forward column. `0x142127bbc–0x142127bc9`, `0x142127c38–0x142127d57`, and `0x142127efb–0x142127f3b` select one of three speed rows (twice walk speed and 11 yd/s initially; available model sequence speeds can adjust the thresholds). The last range calls `SmallFn_14212fee0` (`0x14212fee0–0x14212ff18`), which reads a 16-bit ID. Direction columns 0–3 are forward, backward, left, right. Registered entry fragments: `work/decomp/12.1.5/src/internal/SmallFns1215-098.cpp:9073–9140,16170–16220`. Secondary source: `wowdecomp15890/WoW/Source/Object/ObjectClient/UnitAnim_C.cpp:45–49,2001–2075`.
+- `0x1421282b0` (`SelectAnimationSet`): `0x142128430–0x14212848d` selects table column 2 when swimming (`0x100000`, ordinary unmounted row). The first four IDs of each walk/run/sprint row at **`0x14487d158`** (ground) are `(4,13,4,4) / (5,1146,5,5) / (143,1146,143,143)`. At **`0x14487d1c8`** (swim, idle 532) they are `(544,546,536,538) / (540,546,536,538) / (542,546,536,538)`. Thus 11/12 are ground *idle-turn* entries, not its strafe columns (`0x14212815a–0x14212818c`).
+
+**INFERRED — effective clip on the ordinary humanoid and engine scope.** The ordinary backpedal uses the low-speed row, 13; Retail can request 1146 at higher backward speeds. `AnimationData.csv` (12.1.5.70448) gives swim fallback chains `532→41`, `544/542→540→42`, `536→43`, `538→44`, `546→534→45`. The cached HumanMale HD 1011653 skeleton has 41–45 but not those higher swim IDs. `movement_animation_data.rs` selects the table above for the engine's existing walk/run and swim gaits, not Retail's dynamic speed rows or model-specific tables. It applies the byte-backed chase and return blend to the model's relative yaw, including a return to neutral when input stops; it does not port Retail's separate idle twist/upper-body solver. No stance, camera, collision, jump landing, or clip-crossfade policy is replaced. `~/Repos/wow_client` was not present in this environment; the older matching decomp is corroboration only.
+
+**VERIFIED — Native Forever ground strafe, November 18, 2026.** At fixture revision `a24bceeb6`, two Vulkan clients on private UDP 5899 observed both lateral strafes, forward-left and backward-right. Both saw the expected clips, changing bones, an unchanged unit-root yaw, and a return to Stand 0 at neutral model yaw. Captures, crop coordinates, and traces: `/syncthing/AgentShared/2026-11-18/strafe-turn/`. The observer fixture as a whole exited 1: its separate idle jump observed 37 → 39 without observing 38. Running jump observed 37 → 38 → 187. The ground capture does not verify in-water pixels or speed-tier parity.
+
 ## Native Godot replicated NPC locomotion
 
-`90caca32` ports Bevy `sync_npc_motion_animation`. The native bridge's `UnitSnapshot` carries the replicated `CreatureMotion`, the server's `MOVEMENTFLAG_FORWARD`/`MOVEMENTFLAG_WALKING` state for creatures. `WorldUnits` maps it through the shared direction selector: Still → Stand 0, Walk → Walk 4 and Run → Run 5. It selects the clip on the NPC's `NpcModel/M2Animation` only when the ID changes. Snapshots repeating the same motion every 50 ms therefore restart neither the clip nor its crossfade (`max(blend_time, 150 ms)`, starting from the outgoing pose). Death keeps its pose. A replaced visual applies the motion again.
+`90caca32` ports Bevy `sync_npc_motion_animation`. The native bridge's `UnitSnapshot` carries the replicated `CreatureMotion`, the server's `MOVEMENTFLAG_FORWARD`/`MOVEMENTFLAG_WALKING` state for creatures. `WorldUnits` maps it directly: Still → Stand 0, Walk → Walk 4 and Run → Run 5. It selects the clip on the NPC's `NpcModel/M2Animation` only when the ID changes. Snapshots repeating the same motion every 50 ms therefore restart neither the clip nor its crossfade (`max(blend_time, 150 ms)`, starting from the outgoing pose). Death keeps its pose. A replaced visual applies the motion again.
 
 Proof:
 - A UDP wire test covers a stop that changes only the motion.
@@ -127,16 +154,16 @@ Interpolated feet trail the server. After a stop, one 250 ms sample can still co
 
 ## Native Godot remote player locomotion
 
-The server replicates each player's `PlayerMotion`, Retail `MovementFlags` bit values (TrinityCore `MovementInfo.h`: FORWARD, BACKWARD, STRAFE_LEFT/RIGHT, WALKING, FALLING, SWIMMING), set from its newest applied `PlayerInput` and authoritative gravity, and written only on change (game-server spec `docs/specs/player-motion.md`). Retail clients animate remote units from the same flags (wow_client `unit.c` `update_animation`). `UnitSnapshot.player_motion` carries it. `world.rs` `player_motion_locomotion` turns it into the local player's `update_locomotion` arguments: the direction in the local `compute_movement_input` priority (forward, backward, left, right) through the shared `direction_to_anim_id` (run unless WALKING, swim clips 41-45 while SWIMMING), `jumping` = FALLING with the project-only JUMP_STARTED marker, Fall 40 for FALLING without jump origin, running-forward for the landing choice. `WorldUnits::update_remote_locomotion` runs as its own frame step after the local player's animation and drives every other player's `M2Animation` each frame, so JumpStart 37 → Jump 38 → JumpEnd 39 / JumpLandRun 187 play out; unchanged flags neither restart a clip nor its crossfade (≥150 ms). The local player is skipped (`remote_player_locomotion`): it keeps its predicted movement. A model missing a clip is a `FrameError::Client`. The flags carry no turn state. Native remote idle turns now supplement flags with consecutive rendered-facing samples from the already replicated Rotation, using the same normalized ±0.02-radian selector as the local player. The first sample does not turn; moving, jumping, swimming and flying outrank an idle turn. Only previous facing is stored locally; no wire fields or flags are added.
+The server replicates each player's `PlayerMotion` bits from the applied `PlayerInput` and authoritative gravity (game-server spec `docs/specs/player-motion.md`). `WorldUnits::update_remote_locomotion` uses both axes in those bits; the local player uses both axes of its predicted intent. Both select the [same clip and model yaw](#retail-strafe-animation-and-model-yaw). The existing direction vector carries both axes for a diagonal, without changing the position or yaw report. The server's facing-dot thresholds (`±0.5`) give that same forward/backward speed class because the diagonal's facing dot is `±cos(π/4)`. No protocol fields or flags are added. The rendered yaw stays on the visual child; interpolation, camera and input use the unit root. The flags carry no idle turn state: consecutive samples of replicated Rotation drive the unchanged ±0.02-radian idle-turn selector. The first sample does not turn; moving, jumping, swimming and flying outrank idle turns.
 
 Proof:
 - `godot/network` wire test: a strafing jump then its stop reach the host over UDP.
-- `animation/remote_player_tests.rs` on HumanMale HD 1011653: flags → IDs for every direction, walk, swim and jump; only remote players follow flags; Walk 4 → Run 5 → 11 → 12 → 13 → Stand 0 with continuous ≥150 ms crossfades and no restart on repeated flags per frame; a running jump 5 → 37 → 38 → 187 → 5 → 0.
-- Live, two headless clients on a private server (`godot/tests/remote_player_motion.gd`, roles mover/observer): the mover (Fbfps) runs, backpedals, strafes, walks and jumps with real keys; the observer (Fbworldmap) records Fbfps's model: `run [0, 5]`, `backpedal [0, 13]`, `strafe_left [0, 11]`, `strafe_right [0, 12]`, `walk [0, 4]` with changed bones over 12 frames each, `jump [0, 37, 38, 39]`, `run_jump [0, 5, 37, 38, 187]`, and Stand 0 after every stop (`/tmp/claude/remote-motion-observer.log`, frames `/tmp/claude/remote-motion-*.png`).
+- `animation/remote_player_tests.rs` on HumanMale HD 1011653: replicated clips/yaw, ≥150 ms crossfades, no restart when input changes but the clip stays Run, and running jump 5 → 37 → 38 → 187 → 5 → 0.
+- `godot/tests/remote_player_motion.gd` (mover/observer, private UDP, Forever) checks yaw on the model and logical root, advancing bones, diagonals and return to neutral. The historical Shuffle 11/12 strafe trace in `/tmp/claude/remote-motion-observer.log` describes the old implementation.
 
 ## Native locomotion interruption and real-time blending
 
-The native controller in `godot/rust/src/animation/mod.rs` retains the original Bevy jump sequence and running-landing choice (`src/rendering/model/animation/runtime.rs` before retirement): 37 → 38 → 39/187 → movement. Directional swim selection is also the original shared policy. Native water entry now preempts every jump/landing phase; unjumped local airborne movement selects Fall 40 and returns directly to ground movement. Local idle turning uses consecutive normalized facing deltas, selecting ShuffleLeft 11 / ShuffleRight 12 at ±0.02 radians; this is the existing native policy, not newly verified Retail turn behavior.
+The native controller in `godot/rust/src/animation/mod.rs` retains the original Bevy jump sequence and running-landing choice (`src/rendering/model/animation/runtime.rs` before retirement): 37 → 38 → 39/187 → movement. The shared [player selector](#retail-strafe-animation-and-model-yaw) chooses the directional swim clips. Native water entry now preempts every jump/landing phase; unjumped local airborne movement selects Fall 40 and returns directly to ground movement. Local idle turning uses consecutive normalized facing deltas, selecting ShuffleLeft 11 / ShuffleRight 12 at ±0.02 radians; this is the existing native policy, not newly verified Retail turn behavior.
 
 Every destination uses its M2 `blend_time` with a 150 ms floor, including jump clips. Interrupted blends snapshot the currently evaluated base pose, preserving the outgoing mixture rather than restarting from an unblended clip. Clip playback follows movement speed; blend elapsed time remains wall time. Outgoing sequence clocks retain their own authored movement-speed pacing.
 

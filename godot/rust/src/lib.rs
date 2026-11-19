@@ -3162,10 +3162,10 @@ impl GameClient {
                 c.update_transport_motion(0.0)?;
                 Ok(())
             }),
-            ("Player animation", |c, _| Ok(c.update_player_animation()?)),
+            ("Player animation", |c, d| Ok(c.update_player_animation(d)?)),
             ("Footsteps", |c, _| Ok(c.update_footsteps()?)),
-            ("Remote player animation", |c, _| {
-                Ok(c.world.update_remote_locomotion()?)
+            ("Remote player animation", |c, d| {
+                Ok(c.world.update_remote_locomotion(d)?)
             }),
             ("Foot IK", |c, d| Ok(c.update_foot_ik(d)?)),
             ("Preview characters", |c, d| {

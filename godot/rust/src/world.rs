@@ -25,8 +25,10 @@ use crate::{
 use crate::replicated::UnitFields;
 use crate::terrain::scenery::SceneryDistance;
 use crate::wmo::portals::HalfSpace;
-use game_engine_core::movement_animation_data::{ANIM_RUN, ANIM_STAND, direction_to_anim_id};
-use game_engine_core::movement_input_data::MoveDirection;
+use game_engine_core::movement_animation_data::{
+    ANIM_RUN, ANIM_STAND, ANIM_WALK, StrafeFacing, movement_animation,
+};
+use game_engine_core::movement_input_data::{MoveDirection, MovementIntent};
 use game_engine_core::npc_visibility_data::{npc_should_be_visible, npc_visibility_policy};
 use game_engine_core::unit_motion_data::{
     MotionPose, MotionTarget, follow_server_motion, interpolate_remote_motion,
@@ -106,6 +108,8 @@ struct UnitNode {
     life_state: Option<DeathState>,
     /// Last facing sampled for remote idle-turn animation; local-only state, not wire data.
     animation_facing: Option<f32>,
+    /// Model yaw relative to the unit root; never feeds interpolation or input.
+    strafe_facing: StrafeFacing,
     /// The replicated pose `pose_anim` was resolved from.
     pose: Option<UnitPose>,
     /// The looping animation `pose` holds while the creature stands still.
@@ -195,6 +199,29 @@ impl LodTarget {
 }
 
 impl UnitNode {
+    fn update_strafe_facing(&mut self, target: f32, delta: f32) {
+        if self.passenger.is_some() {
+            self.strafe_facing = StrafeFacing::default();
+            return;
+        }
+        let previous = self.strafe_facing.yaw;
+        self.strafe_facing.advance(target, delta);
+        let yaw = self.strafe_facing.yaw;
+        if previous == 0.0 && yaw == 0.0 {
+            return;
+        }
+        let visual = match &mut self.mount {
+            Some(mount) => mount.node.as_mut(),
+            None => self.visual.as_mut(),
+        };
+        if let Some(visual) = visual {
+            let rotation = visual.get_rotation();
+            if rotation.y != yaw {
+                visual.set_rotation(Vector3::new(rotation.x, yaw, rotation.z));
+            }
+        }
+    }
+
     /// Give the displayed skeleton back to animation when the unit takes a seat.
     fn release_grounded_feet(&mut self) {
         let foot_ik = std::mem::take(&mut self.foot_ik);
@@ -428,6 +455,7 @@ fn spawn_unit(
         player_motion: None,
         life_state: None,
         animation_facing: None,
+        strafe_facing: StrafeFacing::default(),
         pose: None,
         pose_anim: None,
         chop: None,
@@ -840,12 +868,11 @@ fn sync_unit_death(unit: &mut UnitNode, snapshot: Unit) -> bool {
 /// Original locomotion animation of a replicated creature's motion (Bevy
 /// `motion_movement_state`): Still stands, Walk and Run move forward.
 pub(crate) fn creature_motion_animation_id(motion: CreatureMotion) -> u16 {
-    let (direction, running) = match motion {
-        CreatureMotion::Still => (MoveDirection::None, false),
-        CreatureMotion::Walk => (MoveDirection::Forward, false),
-        CreatureMotion::Run => (MoveDirection::Forward, true),
-    };
-    direction_to_anim_id(direction, running, false)
+    match motion {
+        CreatureMotion::Still => ANIM_STAND,
+        CreatureMotion::Walk => ANIM_WALK,
+        CreatureMotion::Run => ANIM_RUN,
+    }
 }
 
 /// The clip a replicated creature plays (Bevy `switch_animation` precedence): while it
@@ -874,43 +901,39 @@ pub(crate) fn creature_animation_change(
     (applied != Some(id)).then_some(id)
 }
 
-/// `WowAnimationPlayer::update_locomotion`'s arguments for a player model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A player's rendered orientation and the animation state machine's inputs.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Locomotion {
     pub animation_id: u16,
+    pub model_yaw: f32,
     pub jumping: bool,
     pub running_forward: bool,
 }
 
-/// The locomotion another player's replicated Retail `MovementFlags` select, as the local
-/// player's own movement selects it (`update_player_animation`): the direction in the
-/// local `compute_movement_input` priority (forward, backward, left, right) through the
-/// shared direction selector, run unless WALKING, swim clips while SWIMMING, and the jump
-/// sequence while FALLING with JUMP_STARTED. FALLING without jump origin selects Fall,
-/// not JumpStart; swimming still preempts airborne clips.
+/// Replicated flags feed the same visual selector as local key input. Jump origin still
+/// distinguishes a jump from walking off a ledge; swimming preempts both.
 pub(crate) fn player_motion_locomotion(motion: PlayerMotion) -> Locomotion {
-    let direction = [
-        (PlayerMotion::FORWARD, MoveDirection::Forward),
-        (PlayerMotion::BACKWARD, MoveDirection::Backward),
-        (PlayerMotion::STRAFE_LEFT, MoveDirection::Left),
-        (PlayerMotion::STRAFE_RIGHT, MoveDirection::Right),
-    ]
-    .into_iter()
-    .find_map(|(flag, direction)| motion.contains(flag).then_some(direction))
-    .unwrap_or(MoveDirection::None);
+    let intent = MovementIntent::from_axes(
+        motion.contains(PlayerMotion::FORWARD),
+        motion.contains(PlayerMotion::BACKWARD),
+        motion.contains(PlayerMotion::STRAFE_LEFT),
+        motion.contains(PlayerMotion::STRAFE_RIGHT),
+    );
     let running = !motion.contains(PlayerMotion::WALKING);
     let swimming = motion.contains(PlayerMotion::SWIMMING);
+    let flying = motion.contains(PlayerMotion::FLYING);
+    let selected = movement_animation(intent, running, swimming, flying);
     let jumping = motion.contains(PlayerMotion::FALLING | PlayerMotion::JUMP_STARTED);
     let unjumped_fall = motion.contains(PlayerMotion::FALLING) && !jumping && !swimming;
-    let animation_id = if unjumped_fall {
-        crate::animation::ANIM_FALL
-    } else {
-        direction_to_anim_id(direction, running, swimming)
-    };
     Locomotion {
-        animation_id,
+        animation_id: if unjumped_fall {
+            crate::animation::ANIM_FALL
+        } else {
+            selected.animation_id
+        },
+        model_yaw: selected.model_yaw,
         jumping,
-        running_forward: running && direction == MoveDirection::Forward,
+        running_forward: running && intent.primary == MoveDirection::Forward,
     }
 }
 
@@ -972,11 +995,15 @@ fn sync_player_death_animation(unit: &UnitNode, dead: bool) -> Result<bool, Stri
     Ok(dead)
 }
 
-fn sync_remote_player_death(unit: &UnitNode, is_local: bool) -> Result<(), String> {
+fn sync_remote_player_death(unit: &mut UnitNode, is_local: bool, delta: f32) -> Result<(), String> {
     if !unit.is_player || is_local {
         return Ok(());
     }
-    sync_player_death_animation(unit, unit.life_state == Some(DeathState::Dead))?;
+    let dead = unit.life_state == Some(DeathState::Dead);
+    if dead {
+        unit.update_strafe_facing(0.0, delta);
+    }
+    sync_player_death_animation(unit, dead)?;
     Ok(())
 }
 
@@ -1034,6 +1061,7 @@ fn update_player_animation(
         animation_id,
         jumping,
         running_forward,
+        ..
     } = locomotion;
     let movement = player_movement_clip(unit, animation, animation_id, jumping, fallbacks);
     let period_ms = unit
@@ -2041,12 +2069,12 @@ impl WorldUnits {
         }
     }
 
-    pub fn update_remote_locomotion(&mut self) -> Result<(), String> {
+    pub fn update_remote_locomotion(&mut self, delta: f32) -> Result<(), String> {
         let local = self.local_player_id;
         let mut errors = Vec::new();
         let fallbacks = combat::load_fallbacks(&mut self.anim_fallbacks, &self.data_root);
         for (id, unit) in &mut self.units {
-            if let Err(error) = sync_remote_player_death(unit, local == Some(*id)) {
+            if let Err(error) = sync_remote_player_death(unit, local == Some(*id), delta) {
                 errors.push(format!("Player {} death animation: {error}", unit.name));
             }
             let Some(locomotion) = remote_player_locomotion(
@@ -2063,6 +2091,7 @@ impl WorldUnits {
             let facing = unit.node.get_rotation().y;
             let previous = unit.animation_facing.replace(facing);
             let locomotion = remote_player_facing_locomotion(locomotion, previous, facing, flying);
+            unit.update_strafe_facing(locomotion.model_yaw, delta);
             if let Some(result) = mount::animate_mounted(unit, locomotion, flying, fallbacks) {
                 if let Err(error) = result {
                     errors.push(error);
@@ -2399,29 +2428,27 @@ impl WorldUnits {
     }
 
     /// Owner snapshots decide local death; remote players use replicated life state.
-    pub fn update_local_death(&mut self, dead: bool) -> Result<bool, String> {
-        let Some(unit) = self.local_player_id.and_then(|id| self.units.get(&id)) else {
+    pub fn update_local_death(&mut self, dead: bool, delta: f32) -> Result<bool, String> {
+        let Some(unit) = self.local_player_id.and_then(|id| self.units.get_mut(&id)) else {
             return Ok(false);
         };
+        if dead {
+            unit.update_strafe_facing(0.0, delta);
+        }
         sync_player_death_animation(unit, dead)
     }
 
     pub fn update_local_locomotion(
         &mut self,
-        animation_id: u16,
-        jumping: bool,
-        running_forward: bool,
+        locomotion: Locomotion,
         flying: bool,
+        delta: f32,
     ) -> Result<(), String> {
         let Some(unit) = self.local_player_id.and_then(|id| self.units.get_mut(&id)) else {
             return Ok(());
         };
         let fallbacks = combat::load_fallbacks(&mut self.anim_fallbacks, &self.data_root);
-        let locomotion = Locomotion {
-            animation_id,
-            jumping,
-            running_forward,
-        };
+        unit.update_strafe_facing(locomotion.model_yaw, delta);
         if let Some(result) = mount::animate_mounted(unit, locomotion, flying, fallbacks) {
             return result;
         }

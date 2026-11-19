@@ -198,9 +198,9 @@ func run_test() -> void:
 	await process_frame
 	if not await check_locomotion_direction(client, locomotion, KEY_S, 13, "BACKWARD"):
 		return
-	if not await check_locomotion_direction(client, locomotion, KEY_A, 11, "LEFT"):
+	if not await check_locomotion_direction(client, locomotion, KEY_A, 5, "LEFT"):
 		return
-	if not await check_locomotion_direction(client, locomotion, KEY_D, 12, "RIGHT"):
+	if not await check_locomotion_direction(client, locomotion, KEY_D, 5, "RIGHT"):
 		return
 	if locomotion.animation.current_animation_id() != 0:
 		fail("Directional sequence did not finish at authored Stand 0")

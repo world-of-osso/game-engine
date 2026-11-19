@@ -13,7 +13,58 @@ pub enum MoveDirection {
     Right,
 }
 
-/// Return the unnormalized world-space direction and animation direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StrafeDirection {
+    Left,
+    Right,
+}
+
+/// The primary direction determines movement speed. The lateral intent also steers the
+/// rendered body on diagonals.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MovementIntent {
+    pub primary: MoveDirection,
+    pub strafe: Option<StrafeDirection>,
+}
+
+impl MovementIntent {
+    pub fn from_axes(forward: bool, backward: bool, left: bool, right: bool) -> Self {
+        let primary = match (forward, backward, left, right) {
+            (true, _, _, _) => MoveDirection::Forward,
+            (_, true, _, _) => MoveDirection::Backward,
+            (_, _, true, _) => MoveDirection::Left,
+            (_, _, _, true) => MoveDirection::Right,
+            _ => MoveDirection::None,
+        };
+        let strafe = match (left, right) {
+            (true, false) => Some(StrafeDirection::Left),
+            (false, true) => Some(StrafeDirection::Right),
+            _ => None,
+        };
+        Self { primary, strafe }
+    }
+
+    /// Report both axes of a diagonal. Server movement speed still uses its primary
+    /// speed class: a diagonal's facing dot is ±cos(π/4), beyond the ±0.5 threshold.
+    pub fn wire_direction(self, yaw: f32) -> [f32; 3] {
+        let primary = movement_to_direction(self.primary, yaw);
+        if !matches!(
+            self.primary,
+            MoveDirection::Forward | MoveDirection::Backward
+        ) {
+            return primary;
+        }
+        let lateral = match self.strafe {
+            Some(StrafeDirection::Left) => MoveDirection::Left,
+            Some(StrafeDirection::Right) => MoveDirection::Right,
+            None => return primary,
+        };
+        let strafe = movement_to_direction(lateral, yaw);
+        std::array::from_fn(|i| (primary[i] + strafe[i]) * std::f32::consts::FRAC_1_SQRT_2)
+    }
+}
+
+/// Return the unnormalized world-space direction and both axes of movement intent.
 /// Forward binding and both mouse buttons deliberately contribute separately.
 pub fn compute_movement_input(
     bindings: &InputBindingsData,
@@ -21,7 +72,7 @@ pub fn compute_movement_input(
     autorun: bool,
     scripted_forward: bool,
     facing_yaw: f32,
-) -> ([f32; 3], MoveDirection) {
+) -> ([f32; 3], MovementIntent) {
     let forward = Vec3::new(facing_yaw.sin(), 0.0, facing_yaw.cos());
     let right = Vec3::new(-forward.z, 0.0, forward.x);
     let both_mouse = state.mouse_pressed(BindingMouseButton::Left)
@@ -48,18 +99,13 @@ pub fn compute_movement_input(
         direction += forward;
     }
 
-    let anim_dir = if forward_pressed || autorun || scripted_forward || both_mouse {
-        MoveDirection::Forward
-    } else if backward_pressed {
-        MoveDirection::Backward
-    } else if left_pressed {
-        MoveDirection::Left
-    } else if right_pressed {
-        MoveDirection::Right
-    } else {
-        MoveDirection::None
-    };
-    (direction.to_array(), anim_dir)
+    let intent = MovementIntent::from_axes(
+        forward_pressed || autorun || scripted_forward || both_mouse,
+        backward_pressed,
+        left_pressed,
+        right_pressed,
+    );
+    (direction.to_array(), intent)
 }
 
 /// Apply the original autorun/run-toggle ordering without changing jump state.
@@ -92,7 +138,7 @@ pub fn has_manual_movement_override(bindings: &InputBindingsData, state: &impl I
             && state.mouse_pressed(BindingMouseButton::Right))
 }
 
-/// Encode the animation direction, rather than the diagonal prediction vector, for the wire.
+/// Convert a facing-relative direction to its horizontal world-space axis.
 pub fn movement_to_direction(direction: MoveDirection, facing_yaw: f32) -> [f32; 3] {
     let forward = [facing_yaw.sin(), 0.0, facing_yaw.cos()];
     let right = [-forward[2], 0.0, forward[0]];
