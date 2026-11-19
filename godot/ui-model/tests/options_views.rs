@@ -250,7 +250,9 @@ fn forever_minimal_slider_places_source_art_and_real_steppers() {
         next.onclick.as_deref(),
         Some("options_slider_step:master_volume:1")
     );
-    assert_eq!(frame("SliderValuemaster_volume").position.left, Px(256.0));
+    let value = frame("SliderValuemaster_volume");
+    assert_eq!(value.position.left, Px(256.0));
+    assert!(value.width.value() >= 40.0, "numeric value has a text box");
 }
 
 #[test]

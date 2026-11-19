@@ -8,6 +8,8 @@ const HEIGHT: f32 = 40.0;
 const STEPPER_GUTTER: f32 = 19.0;
 const STEPPER_GAP: f32 = 4.0;
 const VALUE_GAP: f32 = 25.0;
+// Projected absolute FontStrings need an explicit extent. This also fits the compact cells.
+const VALUE_WIDTH: f32 = 42.0;
 const VALUE_HEIGHT: f32 = 18.0;
 const TRACK_HEIGHT: f32 = 19.0;
 const CAP_WIDTH: f32 = 11.0;
@@ -82,7 +84,7 @@ impl OptionsSlider<'_> {
 
     fn caption(&self, text: &str, left: f32) -> Element {
         rsx! { fontstring {
-            name:{DynName(format!("SliderValue{}",self.key))},text,font_object:"GameFontNormal",width:"auto",height:VALUE_HEIGHT,
+            name:{DynName(format!("SliderValue{}",self.key))},text,font_object:"GameFontNormal",width:VALUE_WIDTH,height:VALUE_HEIGHT,
             justify_h:"LEFT",justify_v:"MIDDLE",left,top:{(HEIGHT-VALUE_HEIGHT)/2.0},pos_type:"absolute",word_wrap:false,max_lines:1
         } }
     }
