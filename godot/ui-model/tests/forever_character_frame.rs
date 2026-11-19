@@ -478,8 +478,11 @@ fn character_frame_skin_art_and_layout_preserve_modern_bytes() {
 
 #[test]
 fn survival_ranged_slot_is_a_forever_only_equipment_button() {
-    use game_engine_ui_model::character_frame::parse_equipment_slot_action;
+    use game_engine_ui_model::character_frame::{
+        paperdoll_button_by_name, parse_equipment_slot_action,
+    };
     use shared::protocol::EquipmentSlot;
+    use ui_toolkit::tooltip::{TooltipAnchor, tooltip_owner};
     game_engine_ui_model::paths::set_data_root(
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
@@ -492,6 +495,13 @@ fn survival_ranged_slot_is_a_forever_only_equipment_button() {
     survivor.survival_ranged_slot = Some(PaperDollSlotView::default());
     let empty = build(survivor.clone());
     assert_eq!(icon_fdid(&empty, "CharacterRangedSlotIconTexture"), 136_520);
+    let icon = empty.get_by_name("CharacterRangedSlotIconTexture").unwrap();
+    let (owner, binding) = tooltip_owner(&empty, icon).expect("Ranged tooltip owner");
+    assert_eq!(binding.provider.as_deref(), Some("paperdoll"));
+    assert_eq!(binding.anchor, TooltipAnchor::Right);
+    let button = paperdoll_button_by_name(owner.name.as_deref().unwrap()).unwrap();
+    assert_eq!(button.slot, EquipmentSlot::Ranged);
+    assert_eq!(button.label, "Ranged");
 
     // Snubnose Blunderbuss: ItemAppearance 1464, DefaultIconFileDataID.
     survivor.survival_ranged_slot.as_mut().unwrap().icon_fdid = 135_610;

@@ -191,7 +191,7 @@ pub struct PaperDollButton {
     /// `Interface\PaperDoll\UI-PaperDoll-Slot-*` (`GetInventorySlotInfo`).
     pub empty_texture: u32,
     pub column: Column,
-    /// Row in its column (0 top), or 0/1 for the weapon pair.
+    /// Row in its column (0 top), or index in the bottom weapon row.
     pub row: u8,
 }
 
@@ -304,11 +304,18 @@ pub const SURVIVAL_RANGED_BUTTON: PaperDollButton = button(
     (Column::Bottom, 2),
 );
 
+/// Look up a slot in the Retail paper doll, without Survival's extra button.
 pub fn paperdoll_button(slot: EquipmentSlot) -> Option<&'static PaperDollButton> {
+    PAPERDOLL_BUTTONS.iter().find(|button| button.slot == slot)
+}
+
+/// Resolve a rendered tooltip owner by button name (`PDF.lua:1497-1505,1542-1545`).
+/// The paper doll only renders `CharacterRangedSlot` for a Forever survivor.
+pub fn paperdoll_button_by_name(name: &str) -> Option<&'static PaperDollButton> {
     PAPERDOLL_BUTTONS
         .iter()
         .chain([&SURVIVAL_RANGED_BUTTON])
-        .find(|button| button.slot == slot)
+        .find(|button| button.name == name)
 }
 
 impl PaperDollButton {
