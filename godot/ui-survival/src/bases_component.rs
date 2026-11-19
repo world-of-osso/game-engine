@@ -67,10 +67,10 @@ const KEY_FONT_SIZE: f32 = 16.0;
 const KEY_HEIGHT: f32 = 40.0;
 const KEY_ATLAS: &str = "housing-hotkey-icon-key-9slice";
 const KEY_ROWS: &[&str] = &["RotateLeft", "RotateRight", "Cancel"];
-// Retail 1× member: a 32px keycap with its corners entirely in the outer 10px.
-// Preserve those proportions at the XML's 40px height; only the middle grows.
+// Retail 1× member: a 32px keycap with its corners in the outer 10px.
+// At 40px keep those proportions on whole pixels to avoid seams between parts.
 const KEY_ART_EDGE: f32 = 10.0;
-const KEY_DRAW_EDGE: f32 = KEY_ART_EDGE * KEY_HEIGHT / 32.0;
+const KEY_DRAW_EDGE: f32 = 12.0;
 /// Tile rows the drawer shows; more scroll (Retail `HouseEditorStorageFrame` scrolls its
 /// catalog grid in a fixed frame). Chosen: three rows keep the drawer clear of the chat
 /// frame at the bottom left, which Retail hides in the house editor and build mode keeps.
