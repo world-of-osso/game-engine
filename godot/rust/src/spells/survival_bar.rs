@@ -3,12 +3,15 @@
 //! instead of the standard bar's actions, with their cooldown, the ammunition count of the
 //! shots and the toggled Sprint.
 
+use game_engine_ui_model::character_frame::ability_icon;
 use game_engine_ui_model::main_action_bar_component::ActionButtonView;
 use game_engine_ui_model::survival_combat::SurvivorReadiness;
+use godot::builtin::Vector2;
 use shared::protocol::{SurvivalAbilityId, SurvivalAbilityInfo};
 
 use super::action_bar::cooldown_text;
 use crate::GameClient;
+use crate::bag_cursor::{DragAction, SpellDrag};
 use crate::frame_error::FrameError;
 
 /// Cooldown numbers appear only on timers longer than the GCD.
@@ -73,12 +76,30 @@ impl GameClient {
     /// `UseAction` of a survival slot: the ability at the current target.
     pub(super) fn use_survival_slot(&mut self, slot: usize) -> Option<Result<(), FrameError>> {
         let ability = self.survival_slot(slot)?;
+        Some(self.use_survival_ability(ability))
+    }
+
+    pub(crate) fn use_survival_ability(
+        &mut self,
+        ability: SurvivalAbilityId,
+    ) -> Result<(), FrameError> {
         let target = self.targeting_target();
-        Some(
-            self.account
-                .send_survival_ability(ability, target)
-                .map_err(FrameError::from),
-        )
+        Ok(self.account.send_survival_ability(ability, target)?)
+    }
+
+    pub(crate) fn begin_survival_ability_drag(
+        &mut self,
+        owner: i64,
+        origin: Vector2,
+        ability: SurvivalAbilityId,
+    ) {
+        let icon_fdid = self.drawable_fdid(ability_icon(ability));
+        self.bags.cursor.spell_drag = Some(SpellDrag {
+            owner,
+            origin,
+            action: DragAction::Survival(ability),
+            icon_fdid,
+        });
     }
 
     /// The tooltip of the survival ability on `slot`.
@@ -87,10 +108,15 @@ impl GameClient {
         slot: usize,
     ) -> Option<game_engine_ui_model::game_tooltip::GameTooltip> {
         let ability = self.survival_slot(slot)?;
-        Some(
-            self.account
-                .survival_combat
-                .ability_tooltip(ability, self.survival_ability_info(ability)),
-        )
+        Some(self.survival_ability_tooltip(ability))
+    }
+
+    pub(crate) fn survival_ability_tooltip(
+        &self,
+        ability: SurvivalAbilityId,
+    ) -> game_engine_ui_model::game_tooltip::GameTooltip {
+        self.account
+            .survival_combat
+            .ability_tooltip(ability, self.survival_ability_info(ability))
     }
 }

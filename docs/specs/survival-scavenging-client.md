@@ -4,7 +4,7 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 
 ## What it must do
 
-- [ ] Containers are game objects (`GAMEOBJECT_TYPE_CHEST`, entry `SURVIVAL_CONTAINER_ENTRY`) with their own models; the interact cursor and a right-click send `UseGameObject` as for any chest.
+- [ ] Authored containers retain their chest GameObject and right-click behavior. In Stormwind Countryside, the actual storage furniture in ADT and WMO scenery also takes the interact cursor and a right-click, or left-click with `Interact On Left Click` enabled. The same `UseGameObject` request uses the invisible survival proxy; the client does not draw another model. Empty furniture still accepts a search. Standard characters get no furniture interactions.
 - [ ] A search or a craft runs on the player cast bar (`PlayerCastingBarFrame`): `SurvivalActionProgress::Started` starts a cast of its duration named `Searching...` (GlobalStrings `SEARCHING`) or the recipe's name, with the icon of Retail `Opening` (spell 3365, the chest-opening cast) for a search and the output item's icon for a craft; Forever draws its blue fill over the grey track as for any player cast; `Completed` finishes it (`UNIT_SPELLCAST_STOP`, the finish fade) and `Interrupted` interrupts it (`Interrupted`, the hold fade). A completed craft followed by the next craft of `Create All` finishes the first bar before the next starts.
 - [ ] A completed search opens the container's contents in the Retail LootFrame (`SurvivalContainerContents`), anchored like corpse loot. Clicking a slot asks to take it (`SurvivalContainerTake`); closing the frame releases it (`SurvivalContainerRelease`). Auto loot (option, Shift toggle) takes every slot. A slot another survivor took disappears (`SurvivalContainerSlotRemoved`); only the survivor's own takes print `You receive loot:`. `SurvivalContainerClosed` closes the frame. A refusal shows its text in the UIErrorsFrame (`You are carrying too much.`, `It's empty.`, `You are too far away.`).
 - [ ] The ProfessionsFrame opens on survival recipes with the Toggle Professions key (survivors have no profession book) and by right-clicking a survival crafting station: a workbench, campfire, forge, anvil, stove, tanning rack, loom, alchemy table or smokehouse (`SURVIVAL_WORKBENCH_ENTRY`, `SURVIVAL_CAMPFIRE_ENTRY`, `SURVIVAL_STATION_ENTRY`, interact cursor). Its title is `Survival Crafting` with the `INV_Misc_Wrench_01` portrait; only the Recipes tab shows (`ProfessionsFrameMixin:UpdateTabs` hides tabs a profession lacks) and the recipe list has no Recrafting entry. Recipes group by station (`By Hand`, then the protocol's `SurvivalCraftStation::STATIONS` order: `Campfire`, `Workbench`, `Forge`, `Anvil`, `Stove`, `Tanning Rack`, `Loom`, `Alchemy Table`, `Smokehouse`; WP16), known recipes as learned and the others in the unlearned groups. No favorites, cooldowns, quality slots or concentration.
@@ -17,6 +17,7 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 
 ## How it works
 
+- [Survival furniture interaction](../wiki/systems/survival-furniture-client.md) — placement keys, streaming and the shared click path.
 - `game_engine_ui_model::survival_scavenging::SurvivalScavengingState` (`Account::survival_scavenging`) keeps the recipes, the stations in reach, the running action as a `CastState`, ended actions and refused crafts; it builds the ProfessionsFrame book (`ProfessionBook` with survival recipe IDs), the requirements and their text, craft requests and error lines.
 - `GameClient::update_cast_bars` feeds the survival action to the player's `PlateCasts` bar when no replicated cast runs, and calls `spell_go`/`spell_failure` for ended actions first.
 - `LootMessage::Container*` reach `GameClient::receive_loot_message`; `Loot::container` marks the open window as a container's so frame actions send survival takes and releases.
@@ -31,7 +32,8 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 - `godot/ui-model/src/ui/screens/casting_bar_frame_component.rs` — Forever's player track is the holder's colour, so a cast after the idle bar keeps its fill on top.
 - `godot/rust/src/spells/casting.rs` — the action on the player cast bar with its art (`survival_cast_art`); `stop_survival_action` for Escape (`godot/rust/src/lib.rs`).
 - `godot/rust/src/professions.rs`, `professions_favorites.rs` — survival crafting in the ProfessionsFrame.
-- `godot/rust/src/game_objects.rs`, `merchant.rs` — station cursor and use.
+- `godot/rust/src/game_objects.rs`, `merchant.rs` — station cursor and use; pointer input and interact cursor for furniture.
+- `godot/rust/src/survival_furniture.rs`, `terrain/objects.rs` — bind each replicated furniture target to its existing streamed ADT or WMO model, so the normal picker tests the visible triangles.
 - `godot/network/src/lib.rs` — bridge subscriptions.
 
 ## Tests asserting this spec
@@ -44,7 +46,7 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 ## Known gaps (current cycle)
 
 - [ ] Skill levels and learned recipe books come from the skills package (WP4); until it is merged the server reports only level-0 recipes as known and the frame shows no skill bar.
-- [ ] The protocol revision is shared-protocol `survival/wp9`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] Before the furniture protocol change lands, build against the matching isolated `shared-protocol` checkout via `SIBLING_SHARED_PROTOCOL`.
 
 ## Out of scope
 

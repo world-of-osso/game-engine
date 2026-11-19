@@ -4,6 +4,9 @@
 - [Settings](../specs/game-menu-settings.md): MinimalSlider art and shared row geometry; all 14 categories captured at 1920×1080.
 - [Minimap footer](systems/minimap.md#equipment-and-network-info-footer): persistent samples after redraw and the limits of the reported RTT.
 
+## Survival furniture — 2026-11-18
+
+[Survival furniture interaction](systems/survival-furniture-client.md) binds server search targets to existing map doodads and reuses the world picker, player cast and loot UI.
 ## Native customization camera — 2026-11-18
 
 - [Character creation](systems/character-creation.md#native-customization-camera-2026-11-18): category zoom and offset, model framing, and the fixed dropdown-driven focus that clipped hair; Retail Lua evidence and native-math limits.
@@ -28,6 +31,9 @@ VERIFIED: A real Forever waterskin sip grew the rendered thirst arc through two 
 ## Seated food and drink — 2026-11-18
 
 [Retail rows and rig trace](systems/spell-visuals.md#seated-food-and-drink) identify the right-palm bread grip and unit scale and the seated-aura interrupt rule. The seated player now releases ground-foot IK.
+## Character frame model hidden on reopen — 2026-11-18
+
+VERIFIED: The deployed Forever frame can reopen blank while the offscreen player viewport is valid. Restoring the authored model and item frame levels fixes the covered model on reopen in Survival and standard gameplay. See [[character-frame-model-reopen]] for the screen-pixel checks and the separate meter and weapon findings.
 
 ## Opaque-scene water reflections — 2026-11-18
 

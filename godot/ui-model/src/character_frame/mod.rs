@@ -113,6 +113,10 @@ pub const ACTION_MODEL: &str = "character_model";
 pub const ACTION_FRAME: &str = "character_frame";
 /// Frame the host draws the model preview into.
 pub const MODEL_SCENE: &str = "CharacterModelScene";
+/// Mainline and Camelot PDF.xml: `CharacterModelScene` is above the pane art;
+/// `PaperDollItemsFrame` is above it. The native tree flattens that items frame.
+const MODEL_SCENE_FRAME_LEVEL: f32 = 50.0;
+const ITEMS_FRAME_LEVEL: f32 = 100.0;
 
 /// `Inset` TOPLEFT 4,-60 and, for the PaperDollFrame (CF.lua:132), BOTTOMRIGHT at
 /// BOTTOMLEFT `PANEL_DEFAULT_WIDTH + PANEL_INSET_RIGHT_OFFSET`, `PANEL_INSET_BOTTOM_OFFSET`.
@@ -341,6 +345,19 @@ pub fn level_line(level: u8, spec: Option<&str>, class: &str, rgb: [f32; 3]) -> 
     }
 }
 
+/// Survivors use their server-supplied background instead of a class or specialization.
+pub fn survival_level_line(
+    level: u8,
+    background: Option<shared::protocol::SurvivalBackground>,
+) -> LevelLine {
+    level_line(
+        level,
+        None,
+        background.map_or("", |background| background.name()),
+        [1.0; 3],
+    )
+}
+
 /// The CharacterFrame subframe its tabs select (`CHARACTERFRAME_SUBFRAMES`,
 /// Mainline/CharacterFrame.lua:1; `CharacterFrameTabButtonMixin:OnClick`, :394-406).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -405,6 +422,13 @@ pub struct StatLine {
     pub value: String,
 }
 
+/// Standard Stamina is a class stat; Survival Stamina is the survivor's maximum resource.
+#[derive(Clone, Copy)]
+pub enum StaminaSource {
+    ClassStat,
+    Survival(Option<f32>),
+}
+
 /// `PAPERDOLL_STATCATEGORIES` Attributes from the replicated sheet stats (PDF.lua:246-257):
 /// Strength, Agility and Intellect, of which a specialization shows only its primary stat
 /// (`stat.primary ~= primaryStat`, PDF.lua:1940-1945; all three without one), Stamina
@@ -413,23 +437,36 @@ pub struct StatLine {
 pub fn attribute_lines(
     stats: Option<(&UnitStats, &CombatRatings)>,
     spec_primary: Option<PrimaryStat>,
+    stamina: StaminaSource,
 ) -> Vec<StatLine> {
-    let Some((stats, ratings)) = stats else {
-        return Vec::new();
+    let unit = stats.map(|(unit, _)| unit);
+    let stat = |primary, value: fn(&UnitStats) -> f32| {
+        unit.filter(|_| spec_primary.is_none_or(|spec| spec == primary))
+            .map(value)
     };
-    let shown = |stat| spec_primary.is_none_or(|primary| primary == stat);
+    let stamina = match stamina {
+        StaminaSource::ClassStat => unit.map(|unit| unit.stamina),
+        StaminaSource::Survival(max) => max.map(f32::round),
+    };
     [
-        ("Strength:", stats.strength, shown(PrimaryStat::Strength)),
-        ("Agility:", stats.agility, shown(PrimaryStat::Agility)),
-        ("Intellect:", stats.intellect, shown(PrimaryStat::Intellect)),
-        ("Stamina:", stats.stamina, true),
-        ("Armor:", ratings.armor, true),
+        (
+            "Strength:",
+            stat(PrimaryStat::Strength, |unit| unit.strength),
+        ),
+        ("Agility:", stat(PrimaryStat::Agility, |unit| unit.agility)),
+        (
+            "Intellect:",
+            stat(PrimaryStat::Intellect, |unit| unit.intellect),
+        ),
+        ("Stamina:", stamina),
+        ("Armor:", stats.map(|(_, ratings)| ratings.armor)),
     ]
     .into_iter()
-    .filter(|&(_, _, shown)| shown)
-    .map(|(label, value, _)| StatLine {
-        label,
-        value: break_up_large_numbers(value.trunc() as i64),
+    .filter_map(|(label, value)| {
+        Some(StatLine {
+            label,
+            value: break_up_large_numbers(value?.trunc() as i64),
+        })
     })
     .collect()
 }
@@ -758,6 +795,7 @@ fn model_scene_frame() -> Element {
             name: {DynName(MODEL_SCENE.into())},
             width,
             height,
+            frame_level: MODEL_SCENE_FRAME_LEVEL,
             mouse_enabled: true,
             onclick: ACTION_MODEL,
             pos_type: "absolute",
@@ -1052,6 +1090,7 @@ fn slot_button(button: &PaperDollButton, view: &PaperDollSlotView) -> Element {
             name: {DynName(button.name.into())},
             width: SLOT,
             height: SLOT,
+            frame_level: ITEMS_FRAME_LEVEL,
             mouse_enabled: true,
             tooltip_provider: "paperdoll",
             onclick: {action.as_str()},

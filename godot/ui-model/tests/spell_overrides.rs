@@ -121,10 +121,10 @@ fn animation_override_and_item_action_do_not_replace_spells() {
 
 #[test]
 fn spellbook_replacement_preserves_base_binding_and_presents_its_cooldown() {
-    use game_engine_ui_model::player_spells_data::SpellbookItemView;
+    use game_engine_ui_model::player_spells_data::{SpellbookItemId, SpellbookItemView};
     use game_engine_ui_model::spell_overrides::update_spellbook_item;
     let base = SpellbookItemView {
-        spell_id: 85288,
+        id: SpellbookItemId::Spell(85288),
         name: "Raging Blow".into(),
         subtext: String::new(),
         icon_fdid: 132352,
@@ -140,7 +140,7 @@ fn spellbook_replacement_preserves_base_binding_and_presents_its_cooldown() {
     };
     let mut active = base.clone();
     update_spellbook_item(&mut active, Some(&replacement), 0.75);
-    assert_eq!(active.spell_id, 85288);
+    assert_eq!(active.id, SpellbookItemId::Spell(85288));
     assert_eq!(active.name, "Crushing Blow");
     assert_eq!(active.icon_fdid, 236317);
     assert_eq!(active.cooldown_fraction, 0.75);

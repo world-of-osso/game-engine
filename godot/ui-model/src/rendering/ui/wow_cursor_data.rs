@@ -24,6 +24,21 @@ pub enum ActiveWowCursor {
 }
 
 impl ActiveWowCursor {
+    /// Cursors over world entities that advertise use, loot or an NPC service.
+    pub fn advertises_world_interaction(self) -> bool {
+        matches!(
+            self,
+            Self::Interact
+                | Self::Quest
+                | Self::Loot
+                | Self::Mail
+                | Self::Speak
+                | Self::Taxi
+                | Self::Buy
+                | Self::Trainer
+        )
+    }
+
     /// FileDataID of the cursor art (`interface/cursor/point.blp`, `crosshair/*.blp`).
     pub fn texture_fdid(self) -> u32 {
         match self {

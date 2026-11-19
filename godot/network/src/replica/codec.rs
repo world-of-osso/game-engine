@@ -115,6 +115,7 @@ fn shared_codecs() -> Vec<Codec> {
         Codec::of::<shared::AreaTriggerVisual>(),
         Codec::of::<shared::protocol::SurvivalLight>(),
         Codec::of::<shared::protocol::SurvivalTree>(),
+        Codec::of::<shared::protocol::SurvivalFurniture>(),
         Codec::of::<shared::protocol::SurvivalChop>(),
         Codec::of::<shared::protocol::SurvivorBackground>(),
         Codec::of::<shared::protocol::SurvivalVehicleInfo>(),

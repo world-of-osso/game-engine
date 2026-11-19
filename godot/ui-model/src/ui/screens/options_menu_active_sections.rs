@@ -708,7 +708,7 @@ fn camera_distance_sliders(camera: &CameraOptionsView) -> Element {
     .collect()
 }
 
-fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
+pub(super) fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
     let caption = Caption::new(label);
     rsx! {
         r#frame {

@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use game_engine_core::{
     creature_health_scaling_data::CreatureHealthByLevel,
-    input_bindings_data::{BindingMouseButton, InputAction, InputState},
+    input_bindings_data::InputAction,
     target_selection_data::{next_target, opaque_to_alpha_mask, previous_target},
 };
 use game_engine_network::replica::{Replica, Unit};
@@ -210,6 +210,13 @@ impl Targeting {
 /// triangles decide the hit (`unit_pick`). Areas are ignored by the default body-only
 /// rays (camera, ground), so units never block them.
 pub(crate) fn attach_pick_area(visual: &Gd<Node3D>, server_id: u64) -> Result<(), String> {
+    attach_model_pick_area(visual, server_id).map(|_| ())
+}
+
+pub(crate) fn attach_model_pick_area(
+    visual: &Gd<Node3D>,
+    server_id: u64,
+) -> Result<Gd<Area3D>, String> {
     let mut model = std::iter::once(visual.clone())
         .chain(
             visual
@@ -237,7 +244,7 @@ pub(crate) fn attach_pick_area(visual: &Gd<Node3D>, server_id: u64) -> Result<()
     node.set_position(bounds.center());
     area.add_child(&node);
     model.add_child(&area);
-    Ok(())
+    Ok(area)
 }
 
 /// The ship's own faces, not a giant bounding box that occludes its cargo and fittings.
@@ -790,14 +797,6 @@ impl GameClient {
             }
         } else if bindings.is_just_pressed(InputAction::TargetSelf, &input) {
             self.targeting.target = self.world.local_player_id();
-        } else if self
-            .physical_input
-            .mouse_just_pressed(BindingMouseButton::Left)
-            && let Some(unit) = self.unit_under_pointer()
-        {
-            // A world click keeps the target: Retail "Sticky Targeting", the negated
-            // `deselectOnClick` CVar (Blizzard_SettingsDefinitions_Frame/Controls.lua:43-47).
-            self.targeting.target = Some(unit);
         }
     }
 
@@ -807,19 +806,6 @@ impl GameClient {
             .unit(target)
             .is_some_and(is_unit)
             .then_some(target)
-    }
-
-    fn unit_under_pointer(&self) -> Option<u64> {
-        let viewport = self.base().get_viewport()?;
-        if viewport.gui_get_hovered_control().is_some() {
-            return None;
-        }
-        let camera = viewport.get_camera_3d()?;
-        let pointer = Vector2::from_array(self.physical_input.pointer());
-        self.nameplate_at(&camera, pointer)
-            .or_else(|| self.healer_ring_under_pointer(&camera, pointer))
-            .or_else(|| pick_unit(&camera, pointer))
-            .filter(|id| self.replica.unit(*id).is_some_and(is_unit))
     }
 
     /// `TargetNearestEnemy` candidates (Bindings_Standard.xml:990-1000): the shown units

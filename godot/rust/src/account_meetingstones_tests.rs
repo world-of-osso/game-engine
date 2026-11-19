@@ -1,6 +1,6 @@
 //! Real UDP → Account → native StaticPopup registry → wire response proof.
 use super::*;
-use crate::meeting_stones::spell_or_quest_object_request;
+use crate::game_objects::game_object_use_request;
 use game_engine_network::meetingstones_fixture::{MeetingStoneRequest, MeetingStoneServerFixture};
 use game_engine_ui_model::static_popup_component::{
     StaticPopupState, parse_popup_action, static_popup_screen,
@@ -127,7 +127,7 @@ fn quest_objects_and_meetingstones_udp_use_and_combat_answers_both_skins() {
                 name: "Meeting Stone".into(),
                 scale: 1.0,
             };
-            let request = spell_or_quest_object_request(517, &info).unwrap();
+            let request = game_object_use_request(517, &info).unwrap();
             account.send_use_game_object(request.object).unwrap();
             assert_eq!(
                 await_request(&mut server),

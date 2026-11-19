@@ -137,6 +137,7 @@ mod startup;
 mod survival_bases;
 mod survival_environment;
 mod survival_fishing;
+mod survival_furniture;
 mod survival_health_hud;
 mod survival_hud;
 mod survival_npcs;
@@ -389,6 +390,7 @@ pub struct GameClient {
     survival_npcs: survival_npcs::SurvivalNpcs,
     /// The fellable trees of the survival world: their doodads, stumps and falls.
     survival_wood: survival_wood::SurvivalWood,
+    furniture_picks: survival_furniture::FurniturePicks,
     /// World crop doodads until their fields are harvested.
     survival_world_fields: survival_world_fields::SurvivalWorldFields,
     /// Anchors of tree strike and landing effects, freed when they played out.
@@ -431,7 +433,7 @@ pub struct GameClient {
     server_hostname: String,
     startup_panel: Option<startup::StartupPanel>,
     targeting: targeting::Targeting,
-    world_hover_pick: Option<u64>,
+    world_hover_pick: Option<unit_pick::WorldPointerHit>,
     nameplates: nameplates::Nameplates,
     /// The local player's and the target's cast bars, on their own clocks: neither
     /// needs a nameplate.
@@ -601,6 +603,7 @@ impl INode3D for GameClient {
             survival: Default::default(),
             survival_npcs: Default::default(),
             survival_wood: Default::default(),
+            furniture_picks: Default::default(),
             survival_world_fields: Default::default(),
             survival_wood_anchors: Vec::new(),
             world_map_id: None,
@@ -3187,6 +3190,7 @@ impl GameClient {
             ),
             ("World objects", |c, _| {
                 c.attach_world_objects();
+                c.furniture_picks.sync(&c.world_objects);
                 Ok(())
             }),
             ("Survival wood", |c, d| {
@@ -3231,11 +3235,8 @@ impl GameClient {
             ("UI scale after updates", |c, _| {
                 Ok(c.sync_registry_ui_scale()?)
             }),
-            // Both consumers use the pick after camera, unit motion and culling.
-            ("World hover", |c, _| {
-                c.update_world_hover();
-                Ok(())
-            }),
+            // Cursor, click and tooltip share the post-camera, post-culling pick.
+            ("World hover", |c, _| c.update_world_hover()),
             // Tooltip ownership must use the final projected owner bounds.
             ("Tooltips", |c, _| c.update_tooltips()),
             ("Pet battle HUD isolation", |c, _| {
@@ -3635,6 +3636,8 @@ impl GameClient {
                 {
                     self.auras.aura_set_changed(server_id, true);
                 }
+            } else if let Some(placement) = unit.get::<shared::protocol::SurvivalFurniture>() {
+                self.furniture_picks.observe(server_id, *placement);
             } else if replicated::is_player_corpse(unit) {
                 self.world.upsert(&mut parent, unit);
             } else if let Some(tree) = unit.get::<shared::protocol::SurvivalTree>() {
@@ -3659,6 +3662,7 @@ impl GameClient {
 
     fn forget_replicated(&mut self, server_id: u64) {
         self.survival_wood.forget_object(server_id);
+        self.furniture_picks.forget(server_id);
         self.mailbox.close_for(server_id);
         self.loot.lootable.remove(&server_id);
         self.world.remove(server_id);
@@ -4117,6 +4121,7 @@ impl GameClient {
         self.world_lighting.reset();
         self.survival.reset();
         self.survival_wood.reset();
+        self.furniture_picks.reset();
         self.survival_world_fields.reset(&mut self.world_objects);
         self.expire_survival_wood_anchors(f32::INFINITY);
         self.world_map_id = None;

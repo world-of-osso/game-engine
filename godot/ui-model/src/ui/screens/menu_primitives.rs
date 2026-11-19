@@ -19,7 +19,8 @@ const SPACER_HEIGHT: f32 = 10.0;
 const NORMAL: &str = "1.0,1.0,1.0,1.0";
 const GOLD: &str = "1.0,0.82,0.0,1.0";
 const DISABLED: &str = "0.5,0.5,0.5,1.0";
-const MENU_HIGHLIGHT: u32 = 136810;
+/// MenuVariants.CreateHighlight in Retail and Forever: the full 128×16 file, not an atlas member.
+pub(crate) const MENU_HIGHLIGHT: u32 = 136_810;
 const MENU_DIVIDER: u32 = 918860;
 const SUBMENU_ARROW: u32 = 130940;
 
@@ -389,9 +390,10 @@ fn menu_button(
 ) -> Element {
     let mut contents = menu_element_contents(item, kind, enabled, text_width);
     contents.extend(extra_children);
+    // MenuTemplates.ButtonInitializer: gate on pointer hover, but draw below the row art.
     contents.extend(rsx! { texture {
-        name: {DynName(format!("{}Highlight", item.name))}, width, height,
-        texture_fdid: MENU_HIGHLIGHT, draw_layer: "HIGHLIGHT", blend_mode: "ADD",
+        name: {DynName(format!("{}Highlight", item.name))}, width, height, hidden: true,
+        texture_fdid: MENU_HIGHLIGHT, draw_layer: "BACKGROUND", blend_mode: "ADD",
         pos_type: "absolute", left: 0.0, top: 0.0,
     } });
     let name = DynName(item.name.into());
