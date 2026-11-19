@@ -8,22 +8,26 @@
 //! shared rules of `survival_wp10b_messages`).
 
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 #[path = "survival_room_light.rs"]
 mod room_light;
 pub use room_light::RoomInteriorFaces;
 
+use crate::game_tooltip::GameTooltip;
+use crate::item_tooltip::RED_FONT_COLOR;
+use crate::tooltip_presentation::{
+    TOOLTIP_DESCRIPTION_COLOR, TOOLTIP_WHITE, TooltipLineState, TooltipPresentation,
+};
 use shared::casting::CastState;
 use shared::protocol::{
     ItemLocation, SurvivalAbilityId, SurvivalActionState, SurvivalBuildError, SurvivalBuildList,
     SurvivalBuildOption, SurvivalBuildProgress, SurvivalBuildResult, SurvivalBuildWork,
-    SurvivalClaimCircle, SurvivalClaimInfo, SurvivalClaims, SurvivalPlaceStructure,
-    SurvivalPlacementCheck, SurvivalPlacementCheckResult, SurvivalPlacementSite,
-    SurvivalStorageContents, SurvivalStorageDeposit, SurvivalStorageWithdraw,
-    SurvivalStructureFootprint, SurvivalStructureInfo, SurvivalStructureKind,
-    SurvivalStructureOpened, SurvivalStructureRefused, SurvivalStructures, is_room_cell_piece,
-    is_room_wall, survival_placement_error, survival_roof_ladder, survival_room_cell,
-    survival_room_wall_level,
+    SurvivalClaimInfo, SurvivalClaims, SurvivalPlaceStructure, SurvivalPlacementCheck,
+    SurvivalPlacementCheckResult, SurvivalStorageContents, SurvivalStorageDeposit,
+    SurvivalStorageWithdraw, SurvivalStructureInfo, SurvivalStructureKind, SurvivalStructureOpened,
+    SurvivalStructureRefused, SurvivalStructures, is_room_cell_piece, is_room_wall,
+    survival_roof_ladder, survival_room_cell, survival_room_wall_level,
 };
 use shared::protocol::{
     SurvivalCover, SurvivalFenceSegment, SurvivalFenceSnap, SurvivalLookout, SurvivalPose,
@@ -43,8 +47,6 @@ pub const ROTATE_STEP: f32 = std::f32::consts::PI / 12.0;
 /// `NORMAL_FONT_COLOR`, `HIGHLIGHT_FONT_COLOR`, `RED_FONT_COLOR` and `GREEN_FONT_COLOR`
 /// as FontString colour codes.
 const NORMAL_CODE: &str = "|cffffd100";
-const HIGHLIGHT_CODE: &str = "|cffffffff";
-const RED_CODE: &str = "|cffff2020";
 const GREEN_CODE: &str = "|cff20ff20";
 
 /// Whether the segment from `from` to `to` passes through the box `(min, max)` (slab
@@ -86,8 +88,7 @@ fn kind_index(kind: SurvivalStructureKind) -> u32 {
         .expect("every kind is in ALL") as u32
 }
 
-/// The structure the survivor is about to place where the pointer meets the ground (WoW
-/// coordinates), and why it may not stand there.
+/// The drawn pose at the pointer (WoW coordinates), distinct from the requested pose.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Preview {
     pub kind: SurvivalStructureKind,
@@ -96,7 +97,6 @@ pub struct Preview {
     pub z: f32,
     pub facing: f32,
     pub scale_factor: f32,
-    pub error: Option<SurvivalBuildError>,
     /// Send the unsnapped perimeter request so the server fits the same endpoints itself.
     request: SurvivalPlaceStructure,
 }
@@ -107,7 +107,6 @@ impl Preview {
         pose: SurvivalPose,
         request: SurvivalPose,
         scale_factor: f32,
-        error: Option<SurvivalBuildError>,
     ) -> Self {
         Self {
             kind,
@@ -116,7 +115,6 @@ impl Preview {
             z: pose.z,
             facing: pose.facing,
             scale_factor,
-            error,
             request: SurvivalPlaceStructure {
                 kind,
                 x: request.x,
@@ -126,6 +124,18 @@ impl Preview {
             },
         }
     }
+}
+
+/// Recheck a held pose for server changes not replicated through the build mode
+/// (for example, a moving game-object hull).
+const PLACEMENT_RECHECK_INTERVAL: Duration = Duration::from_millis(500);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PlacementProbe {
+    request: SurvivalPlacementCheck,
+    builder: (f32, f32),
+    sent_at: Instant,
+    verdict: Option<Result<(), SurvivalBuildError>>,
 }
 
 /// Build mode (Retail `HouseEditorBasicDecorModeMixin`): open with the build drawer, a
@@ -157,9 +167,7 @@ pub struct SurvivalBasesState {
     /// Refusals the UIErrorsFrame has not shown yet.
     refusals: Vec<SurvivalBuildError>,
     next_placement_check_id: u32,
-    placement_check: Option<SurvivalPlacementCheck>,
-    placement_check_builder: Option<(f32, f32)>,
-    placement_result: Option<SurvivalPlacementCheckResult>,
+    placement_probe: Option<PlacementProbe>,
     /// The shapes roofs rest on and shelter by.
     pub shapes: Option<SurvivalStructureShapes>,
     room_lighting_dirty: bool,
@@ -358,6 +366,7 @@ impl SurvivalBasesState {
 
     /// A build runs as `Building <name>`, a repair as `Repairing <name>` (chosen).
     pub fn receive_progress(&mut self, progress: SurvivalBuildProgress) {
+        self.clear_placement_check();
         let id = Self::cast_id(progress.work);
         match progress.state {
             SurvivalActionState::Started { duration_ms } => {
@@ -481,28 +490,24 @@ impl SurvivalBasesState {
         self.mode.placing.take().is_some()
     }
 
-    fn clear_placement_check(&mut self) {
-        self.placement_check = None;
-        self.placement_check_builder = None;
-        self.placement_result = None;
+    /// A known input changed, so the old verdict cannot authorize placement.
+    pub fn clear_placement_check(&mut self) {
+        self.placement_probe = None;
     }
 
-    /// Ask the server for a verdict when the preview or builder position changes.
+    /// Ask promptly for a new pose or known input change; refresh a held pose periodically.
     pub fn request_placement_check(
         &mut self,
         builder: (f32, f32),
+        now: Instant,
     ) -> Option<SurvivalPlacementCheck> {
-        let Some(preview) = self.mode.preview else {
-            self.clear_placement_check();
-            return None;
-        };
-        let place = preview.request;
-        if self
-            .placement_check
-            .is_some_and(|request| request.place == place)
-            && self.placement_check_builder == Some(builder)
-        {
-            self.apply_placement_result();
+        let place = self.mode.preview?.request;
+        let previous = self
+            .placement_probe
+            .filter(|probe| probe.request.place == place && probe.builder == builder);
+        if previous.is_some_and(|probe| {
+            now.saturating_duration_since(probe.sent_at) < PLACEMENT_RECHECK_INTERVAL
+        }) {
             return None;
         }
         self.next_placement_check_id = self.next_placement_check_id.wrapping_add(1);
@@ -510,34 +515,32 @@ impl SurvivalBasesState {
             request_id: self.next_placement_check_id,
             place,
         };
-        self.placement_check = Some(request);
-        self.placement_check_builder = Some(builder);
-        self.placement_result = None;
+        self.placement_probe = Some(PlacementProbe {
+            request,
+            builder,
+            sent_at: now,
+            verdict: previous.and_then(|probe| probe.verdict),
+        });
         Some(request)
     }
 
-    /// Apply only the verdict for the current preview; delayed replies are stale.
+    /// Only the newest check for this pose can set its verdict.
     pub fn receive_placement_check(&mut self, result: SurvivalPlacementCheckResult) {
-        if self
-            .placement_check
-            .is_some_and(|request| request.request_id == result.request_id)
-        {
-            self.placement_result = Some(result);
-            self.apply_placement_result();
+        let Some(probe) = &mut self.placement_probe else {
+            return;
+        };
+        if probe.request.request_id == result.request_id {
+            probe.verdict = Some(result.error.map_or(Ok(()), Err));
         }
     }
 
-    fn apply_placement_result(&mut self) {
-        let (Some(request), Some(result), Some(preview)) = (
-            self.placement_check,
-            self.placement_result,
-            self.mode.preview.as_mut(),
-        ) else {
-            return;
-        };
-        if request.request_id == result.request_id && request.place == preview.request {
-            preview.error = result.error;
+    /// `None` while unconfirmed: neither green, placeable, nor a local refusal.
+    pub fn placement_verdict(&self) -> Option<Result<(), SurvivalBuildError>> {
+        let probe = self.placement_probe?;
+        if self.mode.preview?.request != probe.request.place {
+            return None;
         }
+        probe.verdict
     }
 
     /// Turn the structure being placed by one frame's rotate inputs: a step per wheel
@@ -573,57 +576,6 @@ impl SurvivalBasesState {
         }
         self.panel = Some(object);
         true
-    }
-
-    /// Why `kind` may not stand at `at` with the builder at `builder` (WoW coordinates on
-    /// the ground plane), or its ground height there: the server's own check over the
-    /// claims and structures the client knows.
-    pub fn placement(
-        &self,
-        kind: SurvivalStructureKind,
-        at: (f32, f32),
-        builder: (f32, f32),
-        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
-    ) -> Result<f32, SurvivalBuildError> {
-        self.placement_excluding_structures(kind, at, builder, 1.0, &[], ground)
-    }
-
-    fn placement_excluding_structures(
-        &self,
-        kind: SurvivalStructureKind,
-        at: (f32, f32),
-        builder: (f32, f32),
-        scale_factor: f32,
-        excluded_structures: &[u64],
-        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
-    ) -> Result<f32, SurvivalBuildError> {
-        let list = self
-            .build_list
-            .as_ref()
-            .ok_or(SurvivalBuildError::OutsideWorld)?;
-        let option = self.option(kind).ok_or(SurvivalBuildError::InvalidTarget)?;
-        let claims = self.claim_circles();
-        // The server checks actual fitted hulls. A circular wall footprint would refuse
-        // any cell or ladder attached to a wall.
-        let fitted = is_room_cell_piece(kind) || kind == SurvivalStructureKind::RoofLadder;
-        let structures = if fitted {
-            Vec::new()
-        } else {
-            self.footprints(excluded_structures)
-        };
-        let site = SurvivalPlacementSite {
-            rules: &list.rules,
-            kind,
-            footprint: if is_room_cell_piece(kind) {
-                0.0
-            } else {
-                option.footprint * scale_factor
-            },
-            builder,
-            claims: &claims,
-            structures: &structures,
-        };
-        survival_placement_error(&site, at, ground)
     }
 
     fn perimeter_snap(
@@ -720,77 +672,34 @@ impl SurvivalBasesState {
         &self,
         kind: SurvivalStructureKind,
         requested: SurvivalPose,
-        builder: (f32, f32),
         mut ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
     ) -> Preview {
-        let room_kit = is_room_wall(kind) || is_room_cell_piece(kind);
-        let ladder = kind == SurvivalStructureKind::RoofLadder;
         let perimeter = is_survival_perimeter_segment(kind);
-        let (mut pose, scale, joined_structures) = if perimeter {
+        let (pose, scale, joined) = if perimeter {
             match self.perimeter_snap(kind, requested) {
                 Ok((snap, joined)) => (snap.pose, snap.scale_factor, joined),
-                Err(error) => return Preview::new(kind, requested, requested, 1.0, Some(error)),
+                Err(_) => return Preview::new(kind, requested, requested, 1.0),
             }
         } else {
             (requested, 1.0, Vec::new())
         };
-        if room_kit || ladder {
-            match self.room_kit_pose(kind, pose, &joined_structures, &mut ground) {
-                Ok(placed) => pose = placed,
-                Err(error) => return Preview::new(kind, pose, requested, scale, Some(error)),
-            }
-        }
-        let error = match self.placement_excluding_structures(
-            kind,
-            (pose.x, pose.y),
-            builder,
-            scale,
-            &joined_structures,
-            ground,
-        ) {
-            Ok(height) => {
-                if !room_kit {
-                    pose.z = height;
-                }
-                None
-            }
-            Err(error) => Some(error),
+        let room_attachment = is_room_wall(kind)
+            || is_room_cell_piece(kind)
+            || kind == SurvivalStructureKind::RoofLadder;
+        let pose = if room_attachment {
+            self.room_kit_pose(kind, pose, &joined, ground)
+                .unwrap_or(pose)
+        } else if let Some((z, _)) = ground(pose.x, pose.y) {
+            SurvivalPose { z, ..pose }
+        } else {
+            pose
         };
         let request = if perimeter { requested } else { pose };
-        Preview::new(kind, pose, request, scale, error)
+        Preview::new(kind, pose, request, scale)
     }
 
-    /// The known claims as the placement check sees them.
-    fn claim_circles(&self) -> Vec<SurvivalClaimCircle> {
-        let circle = |claim: &SurvivalClaimInfo| SurvivalClaimCircle {
-            x: claim.x,
-            y: claim.y,
-            radius: claim.radius,
-            member: claim.member,
-        };
-        self.claims.iter().map(circle).collect()
-    }
-
-    /// The known structures' footprints as the placement check sees them; roofs and the
-    /// lean-to take no ground.
-    fn footprints(&self, excluded_structures: &[u64]) -> Vec<SurvivalStructureFootprint> {
-        let footprint = |structure: &SurvivalStructureInfo| SurvivalStructureFootprint {
-            x: structure.x,
-            y: structure.y,
-            radius: structure.footprint,
-        };
-        self.structures
-            .iter()
-            .filter_map(|(object, structure)| {
-                (!excluded_structures.contains(object) && !structure.kind.takes_no_ground())
-                    .then(|| footprint(structure))
-            })
-            .collect()
-    }
-
-    /// Show the structure being placed at `at` (pointer on the ground, WoW coordinates)
-    /// with the outcome of [`Self::placement`]; `None` hides it (no ground under the
-    /// pointer).
+    /// Draw the structure at the pointer's ground hit, snapping for display only.
+    /// Without a ground hit there is no pose to check or draw.
     pub fn set_preview(
         &mut self,
         at: Option<(f32, f32, f32)>,
@@ -802,30 +711,21 @@ impl SurvivalBasesState {
             self.clear_placement_check();
             return;
         };
-        if kind.is_roof() {
-            // A roof snaps onto the wall top nearest the pointer, turned as the wall.
-            let (pose, error) = match self.roof_placement(kind, (x, y), builder) {
-                Ok(pose) => (pose, None),
-                Err(error) => (
-                    SurvivalPose {
-                        x,
-                        y,
-                        z,
-                        facing: self.mode.facing,
-                    },
-                    Some(error),
-                ),
-            };
-            self.mode.preview = Some(Preview::new(kind, pose, pose, 1.0, error));
-            return;
-        }
         let requested = SurvivalPose {
             x,
             y,
             z,
             facing: self.mode.facing,
         };
-        self.mode.preview = Some(self.ground_preview(kind, requested, builder, ground));
+        let preview = if kind.is_roof() {
+            let pose = self
+                .roof_placement(kind, (x, y), builder)
+                .unwrap_or(requested);
+            Preview::new(kind, pose, pose, 1.0)
+        } else {
+            self.ground_preview(kind, requested, ground)
+        };
+        self.mode.preview = Some(preview);
     }
 
     /// A moving base has no land circle or terrain height. Use the clicked deck surface,
@@ -842,13 +742,7 @@ impl SurvivalBasesState {
             z,
             facing: self.mode.facing,
         };
-        self.mode.preview = Some(Preview::new(
-            kind,
-            pose,
-            pose,
-            1.0,
-            Some(SurvivalBuildError::NotInClaim),
-        ));
+        self.mode.preview = Some(Preview::new(kind, pose, pose, 1.0));
     }
 
     /// Retail `PlaceInstruction`: the build request for a valid preview; placing ends
@@ -856,7 +750,7 @@ impl SurvivalBasesState {
     /// goes to the UIErrorsFrame.
     pub fn place(&mut self) -> Option<SurvivalPlaceStructure> {
         let preview = self.mode.preview?;
-        if let Some(error) = preview.error {
+        if let Err(error) = self.placement_verdict()? {
             self.refusals.push(error);
             return None;
         }
@@ -915,7 +809,6 @@ pub struct BuildTile {
     pub kind: SurvivalStructureKind,
     pub name: String,
     pub icon_fdid: u32,
-    pub tooltip: String,
     /// The survivor's skills allow it; others are disabled.
     pub learned: bool,
     /// Its materials and tools are in the bags.
@@ -936,6 +829,8 @@ pub struct SurvivalBuildView {
     /// The rotate controls' key texts.
     pub rotate_left: String,
     pub rotate_right: String,
+    /// The assigned Retail Housing editor binding, if any.
+    pub toggle_key: Option<String>,
     /// Why the preview may not stand where it is.
     pub invalid: Option<&'static str>,
 }
@@ -987,7 +882,6 @@ impl SurvivalBasesState {
         &self,
         viewport: [f32; 2],
         owned: &BTreeMap<u32, u32>,
-        item_name: impl Fn(u32) -> String,
         (rotate_left, rotate_right): (String, String),
         aboard_ship: bool,
     ) -> SurvivalBuildView {
@@ -999,7 +893,6 @@ impl SurvivalBasesState {
                 kind: option.kind,
                 name: option.kind.name().into(),
                 icon_fdid: option.icon_file_data_id,
-                tooltip: build_tooltip(option, owned, &item_name),
                 learned: option.learned,
                 affordable: self.affordable(option.kind, owned),
                 placing: self.mode.placing == Some(option.kind),
@@ -1020,10 +913,10 @@ impl SurvivalBasesState {
             status,
             rotate_left,
             rotate_right,
+            toggle_key: None,
             invalid: self
-                .mode
-                .preview
-                .and_then(|preview| preview.error)
+                .placement_verdict()
+                .and_then(Result::err)
                 .map(SurvivalBuildError::message),
         }
     }
@@ -1115,39 +1008,57 @@ fn storage_view(
     }
 }
 
-/// A build drawer tile's tooltip text under its name: the materials with the bags' counts
-/// (`have/need`, short ones in `RED_FONT_COLOR`), tools, skills, build time and health.
+/// The drawer tile and its active world preview share the same GameTooltip content.
 pub fn build_tooltip(
     option: &SurvivalBuildOption,
     owned: &BTreeMap<u32, u32>,
     item_name: impl Fn(u32) -> String,
-) -> String {
-    let count = |item: u32| owned.get(&item).copied().unwrap_or(0);
-    let colour = |met: bool| if met { HIGHLIGHT_CODE } else { RED_CODE };
+) -> GameTooltip {
+    let count = |item: u32| owned.get(&item).copied().unwrap_or_default();
     let materials = option.materials.iter().map(|material| {
         let (have, need) = (count(material.item_id), u32::from(material.count));
         let name = item_name(material.item_id);
-        format!("{}{name} {have}/{need}|r", colour(have >= need))
+        requirement_line(format!("{name} {have}/{need}"), have >= need)
     });
-    let tools = option.tools.iter().map(|&tool| {
-        let code = colour(count(tool) > 0);
-        format!("{code}Requires {}|r", item_name(tool))
-    });
+    let tools = option
+        .tools
+        .iter()
+        .map(|&tool| requirement_line(format!("Requires {}", item_name(tool)), count(tool) > 0));
     let seconds = option.build_ms as f32 / 1000.0;
-    let build_time = format!("{NORMAL_CODE}Build time:|r {seconds:.0} sec");
-    let health =
-        (option.max_health > 0).then(|| format!("{NORMAL_CODE}Health:|r {}", option.max_health));
-    let lines: Vec<String> = materials
+    let time = TooltipLineState::colored(
+        format!("Build time: {seconds:.0} sec"),
+        TOOLTIP_DESCRIPTION_COLOR,
+    );
+    let health = (option.max_health > 0).then(|| {
+        TooltipLineState::colored(
+            format!("Health: {}", option.max_health),
+            TOOLTIP_DESCRIPTION_COLOR,
+        )
+    });
+    let lines = materials
         .chain(tools)
         .chain(skills_line(option))
-        .chain(std::iter::once(build_time))
+        .chain([time])
         .chain(health)
         .collect();
-    lines.join("\n")
+    GameTooltip::new(
+        TooltipPresentation {
+            title: option.kind.name().into(),
+            title_color: TOOLTIP_WHITE,
+            lines,
+            ..TooltipPresentation::default()
+        },
+        None,
+    )
+}
+
+fn requirement_line(text: String, met: bool) -> TooltipLineState {
+    let color = if met { TOOLTIP_WHITE } else { RED_FONT_COLOR };
+    TooltipLineState::colored(text, color)
 }
 
 /// `Requires Carpentry 4, Mechanics 2`, red while the survivor's skills fall short.
-fn skills_line(option: &SurvivalBuildOption) -> Option<String> {
+fn skills_line(option: &SurvivalBuildOption) -> Option<TooltipLineState> {
     let skills: Vec<String> = [
         ("Carpentry", option.carpentry),
         ("Mechanics", option.mechanics),
@@ -1159,12 +1070,10 @@ fn skills_line(option: &SurvivalBuildOption) -> Option<String> {
     if skills.is_empty() {
         return None;
     }
-    let code = if option.learned {
-        NORMAL_CODE
-    } else {
-        RED_CODE
-    };
-    Some(format!("{code}Requires {}|r", skills.join(", ")))
+    Some(requirement_line(
+        format!("Requires {}", skills.join(", ")),
+        option.learned,
+    ))
 }
 
 /// The base panel's lines for `structure`: health with Quick Brace's share, owner, and

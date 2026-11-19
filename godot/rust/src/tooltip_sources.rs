@@ -235,6 +235,7 @@ impl GameClient {
             "target_aura" => self.target_aura_tooltip(hit),
             "xp_bar" => self.xp_bar_tooltip(hit),
             "survival_load" => self.survival_load_tooltip(),
+            "survival_build_tile" => self.survival_build_tile_tooltip(hit),
             "hud_frame" => self.hud_frame_tooltip(hit),
             unknown => {
                 crate::frame_error::report_once(&format!(

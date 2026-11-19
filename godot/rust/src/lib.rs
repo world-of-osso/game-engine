@@ -2364,6 +2364,7 @@ impl GameClient {
             &mut self.mirror_timer_ui,
             &mut self.survival_hud.ui,
             &mut self.survival_health.ui,
+            &mut self.survival_bases.build_ui,
             &mut self.talking_head.ui,
             &mut self.chat.ui,
             &mut self.game_menu_ui,

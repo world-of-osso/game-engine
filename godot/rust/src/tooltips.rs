@@ -172,7 +172,10 @@ impl GameClient {
         };
         let hovered = match self.hovered_ui_frame()? {
             Some(hit) => self.frame_tooltip(&hit),
-            None => match self.minimap_button_tooltip() {
+            None => match self
+                .minimap_button_tooltip()
+                .or_else(|| self.survival_build_preview_tooltip())
+            {
                 Some(tooltip) => Some(tooltip),
                 None => self.world_tooltip()?,
             },

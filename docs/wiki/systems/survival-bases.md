@@ -12,7 +12,13 @@ How a survivor's bases reach the screen: the server's build list, claims and str
 
 The preview reuses the game-object model pipeline: `GameObjects::preview_visual(display_id)` asks the same `AssetLoader` placed objects use and returns a detached model (collision body freed, no pick area or emitters) once the model and its textures are published. The host hangs it under the client node at the WoW position converted `(x, z, -y)` and the same facing convention as placed objects (`facing + π/2`).
 
-Validity runs `survival_placement_error` — the function the server runs — over the client's claims and structures and a ground sampler built on `TerrainGround` without game-object floors (the server's `GroundMap` has none either). Water comes from `TerrainGround::water_surface`. The overlay tint is one of two shared materials and is swapped only when validity changes, so moving the pointer costs a raycast and a node move, never a material.
+The client snaps the model for display but does not predict a verdict. The existing `SurvivalPlacementCheck` and the build start call the same server check, which includes bag supplies and server collision. A matching reply alone controls the instructions, tint and click. A changed pose or replicated input invalidates the reply, and a held pose is refreshed for changes such as a moving hull. The red and green overlay materials are shared and rebound only when the shown verdict changes.
+
+The instruction cards follow `Blizzard_HouseEditorTemplates.xml` and `HouseEditorInstructionMixin:UpdateControl`: Number16Font, measured width plus 26, and the 40-unit `housing-hotkey-icon-key-9slice` background. The engine nine-slices the Retail card art (atlas 3667, FDID 7508739) instead of stretching its corners across long mouse-wheel text. The right edge stays 30 units from the viewport and the key labels are unwrapped and centered.
+
+The toggle reuses `BaseHousingControlButtonTemplate`'s additive hover with the current icon at 0.5 alpha; enabled tiles use `Blizzard_HousingCatalogEntry.xml`'s additive default tile at 0.75. The toggle tooltip names the current action and appends the assigned `HOUSING_TOGGLEEDITOR` key. No default key is assigned.
+
+The build drawer and the world preview share `build_tooltip`, through the native `GameTooltip`. Like Retail recipe reagent lines, short counts and unmet requirements use `RED_FONT_COLOR`; met ones use the highlight color. Unlike the Retail crafting total, Survival counts only bag stacks, not banks or equipped items.
 
 ### Roofs and heights (WP10b)
 

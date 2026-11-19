@@ -17,17 +17,21 @@ use game_engine_ui_model::quest_art::{
 };
 use game_engine_ui_model::survival_bases::{BuildTile, SurvivalBuildView, SurvivalPanelView};
 use game_engine_ui_model::ui::strata::FrameStrata;
+use ui_toolkit::frame::NineSlice;
+use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
 use ui_toolkit::text_measure::measure_text;
 use ui_toolkit::widget_def::Element;
 use ui_toolkit::widgets::font_string::GameFont;
 use ui_toolkit::widgets::scroll_list::ScrollGeometry;
+use ui_toolkit::widgets::texture::TextureSource;
 
 pub const SURVIVAL_BUILD_FRAME: &str = "SurvivalBuildFrame";
 pub const SURVIVAL_BASE_PANEL: &str = "SurvivalBasePanel";
 pub const BUILD_TOGGLE_ACTION: &str = "survival:build:toggle";
 pub const BUILD_PICK_PREFIX: &str = "survival:build:pick:";
+pub const BUILD_TILE_PREFIX: &str = "SurvivalBuildTile";
 pub const PANEL_CLOSE_ACTION: &str = "survival:panel:close";
 pub const PANEL_REPAIR_ACTION: &str = "survival:panel:repair";
 pub const PANEL_TAKE_DOWN_ACTION: &str = "survival:panel:takedown";
@@ -59,6 +63,14 @@ const DRAWER_PAD: f32 = 20.0;
 const DRAWER_TOP: f32 = 150.0;
 const ROW: f32 = 45.0;
 const GAP: f32 = 10.0;
+const KEY_FONT_SIZE: f32 = 16.0;
+const KEY_HEIGHT: f32 = 40.0;
+const KEY_ATLAS: &str = "housing-hotkey-icon-key-9slice";
+const KEY_ROWS: &[&str] = &["RotateLeft", "RotateRight", "Cancel"];
+// Retail 1× member: a 32px keycap with its corners in the outer 10px.
+// At 40px keep those proportions on whole pixels to avoid seams between parts.
+const KEY_ART_EDGE: f32 = 10.0;
+const KEY_DRAW_EDGE: f32 = 12.0;
 /// Tile rows the drawer shows; more scroll (Retail `HouseEditorStorageFrame` scrolls its
 /// catalog grid in a fixed frame). Chosen: three rows keep the drawer clear of the chat
 /// frame at the bottom left, which Retail hides in the house editor and build mode keeps.
@@ -93,24 +105,28 @@ fn controls(view: &SurvivalBuildView) -> Element {
         "controls-frame",
         (-80.0, 5.5, 310.0, 39.0),
     );
-    let icon = if view.open {
+    let icon_atlas = if view.open {
         "decor-controls-decoratemode-active"
     } else {
         "decor-controls-decoratemode-inactive"
     };
     let icon = named_atlas_texture(
         "SurvivalBuildButtonIcon".into(),
-        icon,
+        icon_atlas,
         (0.0, 0.0, 68.0, 68.0),
     );
-    let tooltip = if view.open {
+    let title = if view.open {
         "Exit Build Mode"
     } else {
         "Enter Build Mode"
     };
+    let tooltip = view
+        .toggle_key
+        .as_ref()
+        .map_or_else(|| title.to_owned(), |key| format!("{title} ({key})"));
     rsx! {r#frame {name:"SurvivalBuildControls",width:150.0,height:50.0,left,top:30.0,pos_type:"absolute",strata:FrameStrata::Dialog,
         {background}
-        button {name:"SurvivalBuildButton",width:68.0,height:68.0,left:41.0,top:3.0,pos_type:"absolute",onclick:BUILD_TOGGLE_ACTION,button_default_skin:false,tooltip_title:tooltip,
+        button {name:"SurvivalBuildButton",width:68.0,height:68.0,left:41.0,top:3.0,pos_type:"absolute",onclick:BUILD_TOGGLE_ACTION,button_default_skin:false,tooltip_title:{tooltip.as_str()},tooltip_anchor:"ANCHOR_RIGHT",button_atlas_highlight:icon_atlas,button_highlight_blend_mode:"ADD",button_highlight_alpha:0.5,
             {icon}
         }
     }}
@@ -196,7 +212,7 @@ fn tile_grid(
 /// under it (chosen: Retail tiles name decor only in their tooltip), the active art while
 /// it is placed. Unlearned structures are disabled; unaffordable ones are desaturated.
 fn build_tile(tile: &BuildTile, left: f32, top: f32) -> Element {
-    let prefix = format!("SurvivalBuildTile{:?}", tile.kind);
+    let prefix = format!("{BUILD_TILE_PREFIX}{:?}", tile.kind);
     let atlas = if tile.placing {
         ACTIVE_TILE
     } else {
@@ -214,7 +230,7 @@ fn build_tile(tile: &BuildTile, left: f32, top: f32) -> Element {
     };
     let action = format!("{BUILD_PICK_PREFIX}{:?}", tile.kind);
     rsx! {button {name:{DynName(prefix.clone())},width:TILE,height:TILE,left,top,pos_type:"absolute",onclick:action,disabled,button_default_skin:false,
-        tooltip_title:{tile.name.as_str()},tooltip_text:{tile.tooltip.as_str()},
+        tooltip_provider:"survival_build_tile",tooltip_anchor:"ANCHOR_RIGHT",button_atlas_highlight:DEFAULT_TILE,button_highlight_blend_mode:"ADD",button_highlight_alpha:0.75,
         {background}
         texture {name:{DynName(format!("{prefix}Icon"))},texture_fdid:{tile.icon_fdid},width:56.0,height:56.0,left:20.5,top:10.0,pos_type:"absolute",alpha,desaturated:dim,mouse_enabled:false}
         fontstring {name:{DynName(format!("{prefix}Name"))},text:{tile.name.as_str()},width:89.0,height:24.0,left:4.0,top:68.0,pos_type:"absolute",font_size:11.0,font_color:color,justify_h:"CENTER",shadow_color:"0.0,0.0,0.0,1.0",shadow_offset:"1,-1",mouse_enabled:false}
@@ -228,10 +244,31 @@ fn text_width(text: &str) -> f32 {
 }
 
 fn key_width(text: &str) -> f32 {
-    measure_text(text, GameFont::ArialNarrow, 16.0)
+    let number16_width = measure_text(text, GameFont::ArialNarrow, KEY_FONT_SIZE)
         .expect("Build instruction keys require initialized fonts")
-        .0
-        + 26.0
+        .0;
+    // HouseEditorInstructionMixin:UpdateControl uses Number16Font width + 26.
+    number16_width.ceil() + 26.0
+}
+
+/// Apply the keycap atlas as a nine-slice rather than stretching its corners.
+pub fn apply_build_keycaps(registry: &mut FrameRegistry) {
+    for row in KEY_ROWS {
+        let name = format!("SurvivalBuild{row}InstructionControlBackground");
+        if let Some(frame) = registry
+            .get_by_name(&name)
+            .and_then(|id| registry.get_mut(id))
+        {
+            frame.nine_slice = Some(NineSlice {
+                texture: Some(TextureSource::Atlas(KEY_ATLAS.into())),
+                edge_size: KEY_DRAW_EDGE,
+                uv_edge_size: Some(KEY_ART_EDGE),
+                bg_color: [1.0; 4],
+                border_color: [1.0; 4],
+                ..Default::default()
+            });
+        }
+    }
 }
 
 /// `HouseEditorBasicDecorModeTemplate.Instructions`: Select while nothing is placed;
@@ -268,7 +305,7 @@ fn instructions(view: &SurvivalBuildView) -> Element {
     let mut children: Element = rows
         .into_iter()
         .enumerate()
-        .flat_map(|(index, row)| instruction_row(row, label_width, index as f32 * ROW))
+        .flat_map(|(index, row)| instruction_row(row, label_width, width, index as f32 * ROW))
         .collect();
     if let Some(reason) = view.invalid {
         let reason_width = text_width(reason).max(width);
@@ -281,21 +318,17 @@ fn instructions(view: &SurvivalBuildView) -> Element {
 fn instruction_row(
     (name, label, key): (&str, &str, Option<&str>),
     label_width: f32,
+    width: f32,
     top: f32,
 ) -> Element {
     let prefix = format!("SurvivalBuild{name}Instruction");
     let control_width = key.map(key_width).unwrap_or(ROW);
-    let width = label_width + GAP + control_width;
-    let left = label_width + GAP;
+    let left = width - control_width;
     let art = if let Some(key) = key {
-        let background = named_atlas_texture(
-            format!("{prefix}ControlBackground"),
-            "housing-hotkey-icon-key-9slice",
-            (0.0, 2.5, control_width, 40.0),
-        );
-        rsx! {r#frame {name:{DynName(format!("{prefix}Control"))},width:control_width,height:45.0,left,top:0.0,pos_type:"absolute",
-            {background}
-            fontstring {name:{DynName(format!("{prefix}ControlText"))},text:key,width:control_width,height:45.0,font_size:16.0,font:GameFont::ArialNarrow,justify_h:"CENTER",mouse_enabled:false}
+        let key_top = (ROW - KEY_HEIGHT) / 2.0;
+        rsx! {r#frame {name:{DynName(format!("{prefix}Control"))},width:control_width,height:ROW,left,top:0.0,pos_type:"absolute",
+            r#frame {name:{DynName(format!("{prefix}ControlBackground"))},width:control_width,height:KEY_HEIGHT,left:0.0,top:key_top,pos_type:"absolute",mouse_enabled:false}
+            fontstring {name:{DynName(format!("{prefix}ControlText"))},text:key,width:control_width,height:KEY_HEIGHT,left:0.0,top:key_top,pos_type:"absolute",font_size:KEY_FONT_SIZE,font:GameFont::ArialNarrow,justify_h:"CENTER",word_wrap:false,mouse_enabled:false}
         }}
     } else {
         let icon = named_atlas_texture(

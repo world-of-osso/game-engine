@@ -10,7 +10,8 @@ use game_engine_ui_model::ui_errors_frame_component::ui_errors_frame_screen;
 use game_engine_ui_survival::bases_component::{
     BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, GRANT_NAME_BOX, PANEL_BARRICADE_ACTION,
     PANEL_BRACE_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, STORAGE_TAKE_PREFIX,
-    SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, survival_base_panel_screen, survival_build_screen,
+    SURVIVAL_BASE_PANEL, SURVIVAL_BUILD_FRAME, apply_build_keycaps, survival_base_panel_screen,
+    survival_build_screen,
 };
 use shared::protocol::{SurvivalFieldError, SurvivalStructureKind};
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
@@ -31,7 +32,6 @@ fn tile(kind: SurvivalStructureKind, learned: bool, placing: bool) -> BuildTile 
         kind,
         name: kind.name().into(),
         icon_fdid: 132_362,
-        tooltip: "|cffffffffSimple Wood 6/4|r".into(),
         learned,
         affordable: learned,
         placing,
@@ -51,6 +51,7 @@ fn build_view(open: bool, placing: bool) -> SurvivalBuildView {
         status: "No base: place a Claim Stake to claim one.".into(),
         rotate_left: "Mouse Wheel Up".into(),
         rotate_right: "Mouse Wheel Down".into(),
+        toggle_key: None,
         invalid: placing.then_some("Too close to another base."),
     }
 }
@@ -172,6 +173,9 @@ fn build_controls_open_the_drawer_and_the_instructions_follow_placing() {
         );
         assert_eq!(text(&open, "SurvivalBuildTileMetalWallName"), "Metal Wall");
         let metal = open.get_by_name("SurvivalBuildTileMetalWall").unwrap();
+        let (_, tooltip) = ui_toolkit::tooltip::tooltip_owner(&open, metal)
+            .expect("unlearned structures still show their requirements");
+        assert_eq!(tooltip.provider.as_deref(), Some("survival_build_tile"));
         assert!(
             matches!(open.get(metal).and_then(|f| f.widget_data.as_ref()), Some(WidgetData::Button(button)) if button.state == ui_toolkit::widgets::button::ButtonState::Disabled),
             "{skin:?}: an unlearned structure is disabled"
@@ -199,6 +203,93 @@ fn build_controls_open_the_drawer_and_the_instructions_follow_placing() {
             "Too close to another base."
         );
     }
+}
+
+#[test]
+fn forever_build_keycaps_fit_complete_wheel_text_and_align_right() {
+    use ui_toolkit::layout_values::Val;
+    use ui_toolkit::text_measure::measure_text;
+    let mut registry = {
+        data_root();
+        set_thread_skin(ActiveSkin::Forever);
+        sync(build_view(true, true), survival_build_screen)
+    };
+    apply_build_keycaps(&mut registry);
+    let get = |name: &str| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let instructions = get("SurvivalBuildInstructions");
+    let width = instructions.width.value();
+    assert_eq!(instructions.position.left, Val::Px(1366.0 - 30.0 - width));
+    for (row, key) in [
+        ("RotateLeft", "Mouse Wheel Up"),
+        ("RotateRight", "Mouse Wheel Down"),
+        ("Cancel", "Escape"),
+    ] {
+        let prefix = format!("SurvivalBuild{row}InstructionControl");
+        let control = get(&prefix);
+        assert_eq!(
+            control.position.left,
+            Val::Px(width - control.width.value())
+        );
+        let background = get(&format!("{prefix}Background"));
+        assert_eq!(background.height.value(), 40.0);
+        assert_eq!(background.width, control.width);
+        assert!(background.nine_slice.is_some());
+        let label = get(&format!("{prefix}Text"));
+        let Some(WidgetData::FontString(font)) = &label.widget_data else {
+            panic!("missing key label")
+        };
+        assert_eq!(font.text, key);
+        assert!(!font.word_wrap);
+        let measured = measure_text(
+            key,
+            ui_toolkit::widgets::font_string::GameFont::ArialNarrow,
+            16.0,
+        )
+        .unwrap()
+        .0;
+        assert!(label.width.value() >= measured + 26.0);
+    }
+}
+
+#[test]
+fn forever_build_toggle_and_tile_expose_retail_mouseover() {
+    use ui_toolkit::tooltip::tooltip_owner;
+    use ui_toolkit::widgets::texture::{BlendMode, TextureSource};
+    data_root();
+    set_thread_skin(ActiveSkin::Forever);
+    let mut view = build_view(true, false);
+    view.toggle_key = Some("F9".into());
+    let registry = sync(view, survival_build_screen);
+    let check_hover = |name, atlas, alpha| {
+        let id = registry.get_by_name(name).unwrap();
+        let frame = registry.get(id).unwrap();
+        let Some(WidgetData::Button(button)) = &frame.widget_data else {
+            panic!("missing {name} button")
+        };
+        let highlight = button.highlight_texture.as_ref().expect("hover artwork");
+        assert_eq!(highlight.source, TextureSource::Atlas(String::from(atlas)));
+        assert_eq!(highlight.alpha, alpha);
+        assert_eq!(highlight.blend_mode, BlendMode::Additive);
+        tooltip_owner(&registry, id).unwrap().1
+    };
+    let button = check_hover(
+        "SurvivalBuildButton",
+        "decor-controls-decoratemode-active",
+        0.5,
+    );
+    assert_eq!(button.title.as_deref(), Some("Exit Build Mode (F9)"));
+    let tile = check_hover(
+        "SurvivalBuildTileClaimStake",
+        "house-chest-list-item-default",
+        0.75,
+    );
+    assert_eq!(tile.provider.as_deref(), Some("survival_build_tile"));
+    let unbound = sync(build_view(false, false), survival_build_screen);
+    let button = unbound.get_by_name("SurvivalBuildButton").unwrap();
+    assert_eq!(
+        tooltip_owner(&unbound, button).unwrap().1.title.as_deref(),
+        Some("Enter Build Mode")
+    );
 }
 
 fn panel_view() -> SurvivalPanelView {

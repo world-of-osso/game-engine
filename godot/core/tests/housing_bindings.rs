@@ -6,6 +6,7 @@ use game_engine_core::input_bindings_data::{
 fn housing_actions_are_unbound_assignable_and_persist_retail_names() {
     let mut bindings = InputBindingsData::default();
     for (name, label) in [
+        ("HOUSING_TOGGLEEDITOR", "Build"),
         ("HOUSING_TOGGLEBASICDECORMODE", "Decorate Mode"),
         ("HOUSING_TOGGLEEXPERTDECORMODE", "Advanced Mode"),
         ("HOUSING_TOGGLECLEANUPMODE", "Cleanup Mode"),

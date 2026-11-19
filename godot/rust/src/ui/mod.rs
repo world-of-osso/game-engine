@@ -236,6 +236,7 @@ enum ScreenPostsetup {
     PetActionBar,
     PortraitParty,
     FollowerDungeons,
+    SurvivalBuild,
 }
 
 fn forever_glue_click_kit(screen: ScreenPostsetup, frame_name: Option<&str>, action: &str) -> u32 {
@@ -613,6 +614,9 @@ impl RegistryModel {
                 }
             }
             ScreenPostsetup::Login => apply_login_focus_visual(&mut self.registry),
+            ScreenPostsetup::SurvivalBuild => {
+                game_engine_ui_survival::bases_component::apply_build_keycaps(&mut self.registry)
+            }
             ScreenPostsetup::CharacterSelect => {
                 apply_char_select_postsetup(&self.shared, &mut self.registry)
             }
