@@ -43,7 +43,6 @@ fn toyfx2_feather_fall_caps_prediction_and_removal_restores_gravity() {
 }
 const SNAP: f32 = 0.3;
 const MAX_SLOPE_ANGLE: f32 = std::f32::consts::FRAC_PI_4;
-const STEP_UP_HEIGHT: f32 = 1.6;
 
 fn terrain(height: f32) -> Option<GroundSample> {
     Some(GroundSample {
@@ -66,15 +65,7 @@ fn slope_move(
     target: Option<GroundSample>,
     snap: bool,
 ) -> Vec3 {
-    validate_movement_slope(
-        current,
-        proposed,
-        origin,
-        target,
-        snap,
-        MAX_SLOPE_ANGLE,
-        STEP_UP_HEIGHT,
-    )
+    validate_movement_slope(current, proposed, origin, target, snap, MAX_SLOPE_ANGLE)
 }
 
 #[test]
@@ -128,22 +119,22 @@ fn slope_angle_limit_is_inclusive_and_uses_absolute_height_difference() {
 
 #[test]
 fn snapping_requires_target_within_step_below_current_height() {
-    let current = Vec3::new(0.0, 4.0, 0.0);
-    let proposed = Vec3::new(1.0, 8.0, 0.0);
+    let current = Vec3::new(0.0, 0.0, 0.0);
+    let proposed = Vec3::new(1.0, 0.0, 0.0);
     assert_eq!(
-        slope_move(current, proposed, None, terrain(2.4), true),
-        proposed.with_y(2.4)
+        slope_move(current, proposed, None, terrain(-0.6), true),
+        proposed.with_y(-0.6)
     );
     assert_eq!(
-        slope_move(current, proposed, None, terrain(2.39), true),
+        slope_move(current, proposed, None, terrain(-0.61), true),
         proposed
     );
     assert_eq!(
-        slope_move(current, proposed, None, terrain(5.0), true),
-        proposed.with_y(5.0)
+        slope_move(current, proposed, None, terrain(1.0), true),
+        proposed.with_y(1.0)
     );
     assert_eq!(
-        slope_move(current, proposed, None, terrain(2.4), false),
+        slope_move(current, proposed, None, terrain(-0.6), false),
         proposed
     );
 }

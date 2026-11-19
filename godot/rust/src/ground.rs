@@ -555,7 +555,6 @@ impl TerrainGround<'_> {
             target.map(ground_sample),
             snap,
             MAX_SLOPE_ANGLE,
-            STEP_UP_HEIGHT,
         )
     }
 
@@ -1420,18 +1419,16 @@ mod tests {
         );
     }
 
-    #[test]
-    fn player_walks_off_real_ledge_after_leaving_footprint_support() {
+    fn ledge_terrain(upper_y: f32) -> StreamedTerrain {
         use crate::terrain::NativeTerrainTile;
-        use shared::los::LosTile;
         let mut terrain = StreamedTerrain::new(PathBuf::new());
         let upper = LosTile::build(
             32,
             32,
             vec![
-                Vec3::new(-20.0, 12.0, -10.0),
-                Vec3::new(-20.0, 12.0, 10.0),
-                Vec3::new(-10.0, 12.0, 0.0),
+                Vec3::new(-20.0, upper_y, -10.0),
+                Vec3::new(-20.0, upper_y, 10.0),
+                Vec3::new(-10.0, upper_y, 0.0),
             ],
             vec![[0, 1, 2]],
         );
@@ -1439,9 +1436,9 @@ mod tests {
             32,
             32,
             vec![
-                Vec3::new(-20.0, 0.0, -10.0),
-                Vec3::new(0.0, 0.0, -10.0),
-                Vec3::new(-10.0, 0.0, 10.0),
+                Vec3::new(-22.0, 0.0, -20.0),
+                Vec3::new(20.0, 0.0, -20.0),
+                Vec3::new(-1.0, 0.0, 20.0),
             ],
             vec![[0, 1, 2]],
         );
@@ -1476,26 +1473,86 @@ mod tests {
                 liquid_materials: Default::default(),
             },
         );
+        terrain
+    }
+
+    const LEDGE_FRAME_SECONDS: f32 = 1.0 / 60.0;
+
+    /// Start with the trailing edge of the footprint on the upper triangle. The first
+    /// running frame clears it and lands over the lower triangle's column.
+    fn ledge_frames(upper_y: f32, jump: bool, count: usize) -> Vec<Vec3> {
+        use crate::gameplay::{MovementFrame, PlayerMovement};
+        let terrain = ledge_terrain(upper_y);
         let ground = TerrainGround {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
             game_object_floor: &|_| None,
         };
-        let mut movement = crate::gameplay::PlayerMovement::default();
-        let mut feet = Vec3::new(-10.5, 12.0, 0.0);
-        for _ in 0..30 {
-            let frame = crate::gameplay::MovementFrame {
-                direction: [1.0, 0.0, 0.0],
-                speed: 7.0,
-                vertical: 0.0,
-            };
-            feet = movement.predict(feet, frame, false, &ground, &mut |_, to, _| to, 1.0 / 60.0);
+        let mut movement = PlayerMovement::default();
+        let mut feet = Vec3::new(-9.65, upper_y, 0.0);
+        assert_eq!(ground.probe(feet), GroundState::Supported(upper_y));
+        (0..count)
+            .map(|index| {
+                let frame = MovementFrame {
+                    direction: [1.0, 0.0, 0.0],
+                    speed: shared::movement::RUN_SPEED,
+                    vertical: 0.0,
+                };
+                feet = movement.predict(
+                    feet,
+                    frame,
+                    jump && index == 0,
+                    &ground,
+                    &mut |_, to, _| to,
+                    LEDGE_FRAME_SECONDS,
+                );
+                feet
+            })
+            .collect()
+    }
+
+    #[test]
+    fn walking_off_a_ledge_follows_gravity_to_the_lower_floor() {
+        use shared::movement::GRAVITY;
+        // 2 yd acceptance, and a fence-sized drop inside the old 1.6 yd snap reach.
+        for drop in [2.0, 1.35] {
+            let frames = ledge_frames(drop, false, 36);
+            let mut previous_y = drop;
+            let mut airborne_frames = 0;
+            for (index, feet) in frames.iter().enumerate() {
+                assert!(feet.x > -9.6, "movement stopped at the ledge: {feet}");
+                assert!(feet.y <= previous_y, "rise in walk-off: {feet}");
+                let time = (index + 1) as f32 * LEDGE_FRAME_SECONDS;
+                let displacement = 0.5 * GRAVITY * time * (time + LEDGE_FRAME_SECONDS);
+                let expected = (drop - displacement).max(0.0);
+                assert!((feet.y - expected).abs() < 0.001, "frame {index}: {feet}");
+                airborne_frames += usize::from(feet.y > 0.0);
+                previous_y = feet.y;
+            }
+            assert!(airborne_frames > 20);
+            assert_eq!(frames.last().unwrap().y, 0.0);
         }
-        assert!(
-            feet.x > -9.0 && feet.y < 11.0 && feet.y > 0.0,
-            "real ledge must start a fall, not snap: {feet}"
-        );
+    }
+
+    #[test]
+    fn a_small_stair_still_steps_down_without_falling() {
+        let frames = ledge_frames(0.45, false, 4);
+        assert!(frames[0].x > -9.6);
+        assert!(frames.iter().all(|feet| feet.y == 0.0), "{frames:?}");
+    }
+
+    #[test]
+    fn jumping_on_the_edge_frame_launches_from_the_upper_floor() {
+        use shared::movement::{GRAVITY, JUMP_IMPULSE};
+        let upper_y = 0.45;
+        let frames = ledge_frames(upper_y, true, 54);
+        let time = LEDGE_FRAME_SECONDS;
+        let first_y = upper_y + (JUMP_IMPULSE - GRAVITY * time) * time;
+        assert!((frames[0].y - first_y).abs() < 0.001, "{frames:?}");
+        assert!(frames[24].y > upper_y + 1.4);
+        assert!(frames[49].y > 0.0, "snap before floor contact");
+        assert_eq!(frames.last().unwrap().y, 0.0);
     }
 
     fn load_floor_map(map: &str, tile: (u32, u32)) -> StreamedTerrain {
