@@ -113,6 +113,10 @@ pub const ACTION_MODEL: &str = "character_model";
 pub const ACTION_FRAME: &str = "character_frame";
 /// Frame the host draws the model preview into.
 pub const MODEL_SCENE: &str = "CharacterModelScene";
+/// Mainline and Camelot PDF.xml: `CharacterModelScene` is above the pane art;
+/// `PaperDollItemsFrame` is above it. The native tree flattens that items frame.
+const MODEL_SCENE_FRAME_LEVEL: f32 = 50.0;
+const ITEMS_FRAME_LEVEL: f32 = 100.0;
 
 /// `Inset` TOPLEFT 4,-60 and, for the PaperDollFrame (CF.lua:132), BOTTOMRIGHT at
 /// BOTTOMLEFT `PANEL_DEFAULT_WIDTH + PANEL_INSET_RIGHT_OFFSET`, `PANEL_INSET_BOTTOM_OFFSET`.
@@ -791,6 +795,7 @@ fn model_scene_frame() -> Element {
             name: {DynName(MODEL_SCENE.into())},
             width,
             height,
+            frame_level: MODEL_SCENE_FRAME_LEVEL,
             mouse_enabled: true,
             onclick: ACTION_MODEL,
             pos_type: "absolute",
@@ -1085,6 +1090,7 @@ fn slot_button(button: &PaperDollButton, view: &PaperDollSlotView) -> Element {
             name: {DynName(button.name.into())},
             width: SLOT,
             height: SLOT,
+            frame_level: ITEMS_FRAME_LEVEL,
             mouse_enabled: true,
             tooltip_provider: "paperdoll",
             onclick: {action.as_str()},
