@@ -1758,9 +1758,8 @@ mod tests {
         assert!((ran - 3.5).abs() < 0.01, "{ran}");
     }
 
-    /// W+D facing east for one second from the Stockade entrance: the input reports where
-    /// `predict` ran the player, 7 yd along forward + right, while its wire direction is
-    /// forward; the server adopts that position.
+    /// W+D facing east for one second from the Stockade entrance predicts 7 yd along
+    /// forward + right. The packet reports that position and both direction axes.
     #[test]
     fn strafe_run_reports_the_predicted_diagonal_position() {
         let data_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
@@ -1789,7 +1788,7 @@ mod tests {
         assert!((ran.length() - 7.0).abs() < 0.01, "{ran}");
         assert!((ran.normalize() - diagonal).length() < 0.001, "{ran}");
         let wire = Vec3::from_array(packet.direction);
-        assert!((wire - Vec3::X).length() < 1e-6, "{wire}");
+        assert!((wire - diagonal).length() < 1e-6, "{wire}");
     }
 
     #[test]
