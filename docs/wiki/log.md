@@ -13,6 +13,9 @@
 ## Retail footstep volume — 2026-11-19
 
 [[retail-footstep-volume]] records the exact Retail 70688 listener branch, 70448 terrain and kit rows, the matched local mixer comparison, and the isolated Survival horde alert on `c103f462c`.
+## Survival consumption channel — 2026-11-19
+
+[Player cast feedback](systems/player-cast-feedback.md#survival-consumption-channels--2026-11-19) records the item art and field-action cancel path.
 
 ## Player strafe animation — 2026-11-18
 
