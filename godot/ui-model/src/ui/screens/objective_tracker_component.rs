@@ -456,6 +456,12 @@ fn world_quests_module(state: &ObjectiveTrackerState, height: &mut f32, scale: f
 
 const SUPPRESS_STAGE_TEXT: u32 = 0x2;
 const DUNGEON_DISPLAY: u32 = 3;
+// Retail ScenarioObjectiveTracker StageBlock and UpdateStageBlock (evergreen).
+const STAGE_TEXT_INSET: f32 = 15.0;
+const STAGE_LABEL_WIDTH: f32 = 210.0;
+const STAGE_LABEL_HEIGHT: f32 = 18.0;
+const STAGE_NAME_WIDTH: f32 = 172.0;
+const STAGE_NAME_FONT: f32 = 12.0;
 /// Retail `ObjectiveTrackerBlockMixin:SetStringText` without `useFullHeight`.
 const SCENARIO_CRITERION_MAX_LINES: usize = 2;
 
@@ -543,7 +549,7 @@ fn scenario_stage_labels(scenario: &ScenarioStage, top: f32, scale: f32) -> Elem
             "ScenarioObjectiveTrackerCompleteLabel",
             text,
             top + 30.0,
-            18.0,
+            36.0,
             scale,
         );
     }
@@ -552,39 +558,58 @@ fn scenario_stage_labels(scenario: &ScenarioStage, top: f32, scale: f32) -> Elem
             "ScenarioObjectiveTrackerStage",
             &scenario.title,
             top + 18.0,
-            18.0,
+            36.0,
             scale,
         );
     }
+    numbered_stage_labels(scenario, top, scale)
+}
+
+fn numbered_stage_labels(scenario: &ScenarioStage, banner_top: f32, scale: f32) -> Element {
     let text = if scenario.stage == scenario.num_stages {
         "Final Stage".into()
     } else {
         format!("Stage {}", scenario.stage)
     };
+    // UpdateStageBlock tests the name at its own width, not the wider Stage label.
+    // Match the integral font size used when the native Label shapes this text.
+    let glyph_size = (STAGE_NAME_FONT * scale).trunc();
+    let name_wraps = wrapped_line_count(&scenario.title, STAGE_NAME_WIDTH * scale, glyph_size) > 1;
+    let stage_offset = if name_wraps { 10.0 } else { 18.0 };
+    let stage_top = banner_top + stage_offset;
     let mut elements = stage_label(
         "ScenarioObjectiveTrackerStage",
         &text,
-        top + 18.0,
-        18.0,
+        stage_top,
+        STAGE_LABEL_HEIGHT,
         scale,
     );
-    elements.extend(stage_label(
-        "ScenarioObjectiveTrackerStageName",
-        &scenario.title,
-        top + 40.0,
-        14.0,
-        scale,
-    ));
+    // Retail Name.TOPLEFT relative to Stage.BOTTOMLEFT, four units down.
+    let name_top = stage_top + STAGE_LABEL_HEIGHT + 4.0;
+    elements.extend(stage_name(&scenario.title, name_top, scale));
     elements
 }
 
-fn stage_label(name: &str, text: &str, top: f32, font_size: f32, scale: f32) -> Element {
+fn stage_label(name: &str, text: &str, top: f32, height: f32, scale: f32) -> Element {
     rsx! {
         fontstring {
-            name: {DynName(name.into())}, width: {210.0 * scale}, height: {36.0 * scale}, text,
-            font: GameFont::FrizQuadrata, font_size: {font_size * scale}, font_color: "1.0,0.914,0.682,1.0",
-            shadow_color: SHADOW, shadow_offset: "1,-1", justify_h: "LEFT", pos_type: "absolute",
-            left: {15.0 * scale}, top: {top * scale},
+            name: {DynName(name.into())}, width: {STAGE_LABEL_WIDTH * scale}, height: {height * scale}, text,
+            font: GameFont::FrizQuadrata, font_size: {18.0 * scale}, font_color: "1.0,0.914,0.682,1.0",
+            shadow_color: SHADOW, shadow_offset: "1,-1", justify_h: "LEFT", justify_v: "MIDDLE",
+            pos_type: "absolute", left: {STAGE_TEXT_INSET * scale}, top: {top * scale},
+        }
+    }
+}
+
+fn stage_name(text: &str, top: f32, scale: f32) -> Element {
+    let spacing = (2.0 * scale).round() as i32;
+    rsx! {
+        fontstring {
+            name: "ScenarioObjectiveTrackerStageName", width: {STAGE_NAME_WIDTH * scale}, height: {28.0 * scale}, text,
+            font: GameFont::FrizQuadrata, font_size: {STAGE_NAME_FONT * scale}, font_color: "1.0,0.831,0.380,1.0",
+            shadow_color: SHADOW, shadow_offset: "1,-1", justify_h: "LEFT", justify_v: "TOP",
+            word_wrap: true, max_lines: 2, line_spacing: spacing,
+            pos_type: "absolute", left: {STAGE_TEXT_INSET * scale}, top: {top * scale},
         }
     }
 }
