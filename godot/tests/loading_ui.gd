@@ -1,7 +1,7 @@
 extends SceneTree
 
-# Standalone loading screen: authored-aspect art/shell at 1280x720, 1920x1080 and 2560x1080,
-# shared default zone/tip text, and bar easing toward readiness instead of jumping.
+# Run with -- --screen loading. Tests the native loader at 1280x720, 1920x1080 and
+# 2560x1080, default zone/tip text, and bar easing toward readiness instead of jumping.
 
 const ELEMENTS := [
     "LoadingLogo",
@@ -17,69 +17,65 @@ func _initialize():
 
 func run():
     root.size = Vector2i(1280, 720)
-    var ui = ClassDB.instantiate("RegistryUi")
-    root.add_child(ui)
-    if not ui.has_method("show_loading"):
-        fail("Authored loading screen not projectable", ui)
+    # The game scene installs the atlas catalogs before showing LoadingUI.
+    var client := load("res://scenes/client.tscn").instantiate() as Node
+    root.add_child(client)
+    var ui := await wait_for_loading_screen(client)
+    if ui == null:
+        fail("Full-resolution glue artwork did not load")
         return
-    var error = ui.show_loading()
-    if error != "":
-        fail(error, ui)
-        return
-    if not await wait_for_artwork(ui):
-        fail("Full-resolution glue artwork did not load", ui)
-        return
+    client.set_process(false)
     var shell = ui.find_child("LoadingBarBackground", true, false)
     if shell == null:
-        fail("Authored three-slice shell missing", ui)
+        fail("Authored three-slice shell missing")
         return
     if shell.size != Vector2(610, 32):
-        fail("Loading shell bounds differ from authored 610x32", ui)
+        fail("Loading shell bounds differ from authored 610x32")
         return
     var expected_positions = [Vector2(0, 0), Vector2(25, 0), Vector2(585, 0)]
     var expected_sizes = [Vector2(25, 32), Vector2(560, 32), Vector2(25, 32)]
     for index in range(3):
         var part = shell.get_node_or_null("Parts/Part%d" % index)
         if part == null or not part is TextureRect or part.texture == null:
-            fail("Loading shell part %d lacks native authored texture" % index, ui)
+            fail("Loading shell part %d lacks native authored texture" % index)
             return
         if part.position != expected_positions[index] or part.size != expected_sizes[index]:
-            fail("Loading shell part %d has incorrect geometry" % index, ui)
+            fail("Loading shell part %d has incorrect geometry" % index)
             return
         if part.self_modulate != Color.WHITE or part.mouse_filter != Control.MOUSE_FILTER_IGNORE:
-            fail("Loading shell part %d changes tint or intercepts input" % index, ui)
+            fail("Loading shell part %d changes tint or intercepts input" % index)
             return
     if ui.frame_text("LoadingProgressText") != "0%":
-        fail("Loading cannot complete before world readiness", ui)
+        fail("Loading cannot complete before world readiness")
         return
     if ui.frame_text("LoadingZoneText") != "Entering Elwynn Forest":
-        fail("Zone text must default to the shared zone line: '%s'" % ui.frame_text("LoadingZoneText"), ui)
+        fail("Zone text must default to the shared zone line: '%s'" % ui.frame_text("LoadingZoneText"))
         return
     if not ui.frame_text("LoadingTipText").begins_with("Tip: "):
-        fail("Tip text must default to the shared tip line", ui)
+        fail("Tip text must default to the shared tip line")
         return
 
     var problem = await fit_problem(ui, Vector2(1280, 720))
     if problem != "":
-        fail(problem, ui)
+        fail(problem)
         return
     await capture("GODOT_LOADING_CAPTURE_720")
     problem = await fit_problem(ui, Vector2(1920, 1080))
     if problem != "":
-        fail(problem, ui)
+        fail(problem)
         return
     await capture("GODOT_LOADING_CAPTURE_1080")
     problem = await fit_problem(ui, Vector2(2560, 1080))
     if problem != "":
-        fail(problem, ui)
+        fail(problem)
         return
 
     problem = eased_progress_problem(ui)
     if problem != "":
-        fail(problem, ui)
+        fail(problem)
         return
     print("PASS: loading art/shell, uniform fit at three viewport sizes, default zone/tip, eased progress")
-    ui.free()
+    client.free()
     quit(0)
 
 func fit_problem(ui, size: Vector2) -> String:
@@ -122,14 +118,16 @@ func artwork_part(ui) -> TextureRect:
     var artwork := ui.find_child("LoadingArtwork", true, false) as Control
     return artwork.get_node_or_null("Parts/Part0") as TextureRect if artwork else null
 
-func wait_for_artwork(ui) -> bool:
-    var deadline := Time.get_ticks_msec() + 10000
+func wait_for_loading_screen(client: Node) -> Node:
+    var deadline := Time.get_ticks_msec() + 120000
     while Time.get_ticks_msec() < deadline:
         await process_frame
-        var part := artwork_part(ui)
-        if part != null and part.texture != null:
-            return true
-    return false
+        var ui := client.get_node_or_null("LoadingUI")
+        if ui != null:
+            var part := artwork_part(ui)
+            if part != null and part.texture != null:
+                return ui
+    return null
 
 # Displayed progress eases at the shared 6%/s rate toward readiness without overshoot.
 func eased_progress_problem(ui) -> String:
@@ -158,7 +156,6 @@ func capture(variable: String) -> void:
     if image == null or image.is_empty() or image.save_png(output) != OK:
         push_error("Loading capture failed for " + output)
 
-func fail(message, ui):
+func fail(message: String):
     printerr(message)
-    ui.free()
     quit(1)
