@@ -1,12 +1,19 @@
 ## Survival dual-weapon presentation — 2026-11-19
 
 - Added [Survival dual-weapon presentation](systems/survival-dual-weapon-client.md): a Forever Ranged slot alongside Main Hand, drawn weapons driven by the server's pose and resolved attack, and native ranged release sounds.
+## Goldshire doodad collision — 2026-11-19
+
+[Goldshire doodad collision](investigations/goldshire-doodad-collision.md) records the graveyard's actual placement IDs and gives authored terrain M2 triangles to player wall and step queries.
 ## Recipe learning feedback — 2026-11-19
 
 [Recipe learning](systems/recipe-learning.md) records the shared owner event, authored alert layout, GlobalStrings, and two Retail DB2 SoundKits.
 ## Player Face bone sets — 2026-11-19
 
 [Character creation](systems/character-creation.md#retail-face-bone-sets-2026-11-19) records the DB2 model/choice join and the Skyborne source gap. [M2 format](formats/m2-format.md#face-bone-set-companions) records the Retail BFID selection and affine order.
+## Disabled LFG role tooltip — 2026-11-19
+
+[Disabled role hover](systems/follower-dungeons.md#disabled-role-tooltip) records the frame attribute and the offline Forever capture of a pending Tank's title, description and red reason.
+
 ## Scenario stage block — 2026-11-19
 
 - [Numbered stage banner](systems/scenarios.md#numbered-stage-banner): Retail's wrap-dependent Stage and Name anchors and the shared evergreen plaque used by Forever.

@@ -57,6 +57,7 @@ struct RoleButtonSpec {
 #[derive(Clone, Copy)]
 struct RoleButtonState {
     disabled: bool,
+    disabled_reason: Option<&'static str>,
     checked: bool,
     atlas: &'static str,
 }
@@ -427,21 +428,37 @@ fn role_style_button(view: &View, spec: RoleButtonSpec) -> Element {
     let art = role_button_art(&name, spec, state);
     let title = crate::auction_mail::text(spec.tooltip_title);
     let description = crate::auction_mail::text(spec.tooltip_text);
-    rsx! { button { name: {DynName(name)}, width: 48.0, height: 48.0, left: {spec.left},
+    // LFGRoleButtonTemplate leaves hover active; LFDRoleButton_OnEnter appends a red reason.
+    let mut button = rsx! { button { name: {DynName(name)}, width: 48.0, height: 48.0, left: {spec.left},
     top: 46.0, pos_type: "absolute", button_default_skin: false,
     button_atlas_highlight: "checkbox-minimal", button_highlight_blend_mode: "ADD",
     button_highlight_size: ROLE_CHECKBOX_HIGHLIGHT_SIZE,
     button_highlight_offset: ROLE_CHECKBOX_HIGHLIGHT_OFFSET,
     tooltip_title: {title}, tooltip_text: {description}, tooltip_wrap: true,
-    tooltip_anchor: "ANCHOR_RIGHT", disabled_tooltip: {title},
-    disabled_tooltip_color: "1,1,1,1", disabled_tooltip_anchor: "ANCHOR_RIGHT",
-    onclick: {spec.action}, disabled: {state.disabled}, {art} } }
+    tooltip_anchor: "ANCHOR_RIGHT", motion_scripts_while_disabled: true,
+    disabled_tooltip_color: "1,0,0,1",
+    onclick: {spec.action}, disabled: {state.disabled}, {art} } };
+    if let Some(reason) = state.disabled_reason {
+        let [WidgetChild::Widget(owner)] = button.as_mut_slice() else {
+            unreachable!("a role button renders one widget");
+        };
+        owner
+            .attrs
+            .push(Attr::new_static("disabled_tooltip", reason.into()));
+    }
+    button
 }
 fn role_button_state(view: &View, spec: RoleButtonSpec) -> RoleButtonState {
-    let disabled = match spec.role {
-        Some(_) => view.pending || view.matched(),
-        None => !view.leader_available || view.pending || view.matched(),
+    // Retail does not supply a queue-lock string here. Report the client's actual lock state.
+    let disabled_reason = if view.pending {
+        Some("You cannot change roles while your queue request is pending.")
+    } else if view.matched() {
+        Some("You cannot change roles in an active follower dungeon.")
+    } else {
+        None
     };
+    let guide_unavailable = spec.role.is_none() && !view.leader_available;
+    let disabled = disabled_reason.is_some() || guide_unavailable;
     let checked = match spec.role {
         Some(role) => view.role == role,
         None => view.volunteer_leader,
@@ -453,6 +470,7 @@ fn role_button_state(view: &View, spec: RoleButtonSpec) -> RoleButtonState {
     };
     RoleButtonState {
         disabled,
+        disabled_reason,
         checked,
         atlas,
     }
