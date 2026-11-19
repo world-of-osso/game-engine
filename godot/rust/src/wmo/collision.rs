@@ -224,17 +224,18 @@ impl WmoCollisionBodies {
         node.set_name(&format!("Group{}", pending.index));
         node.set_shape(&shape);
         let placement = &self.placements[pending.placement];
+        let key = placement.key;
         let mut body = match &placement.body {
             Some(body) => body.clone(),
             None => {
-                let body = self.spawn_body(parent, placement.key, placement.world_from_local);
+                let body = self.spawn_body(parent, key, placement.world_from_local);
                 self.placements[pending.placement].body = Some(body.clone());
                 body
             }
         };
         body.add_child(&node);
         use shared::ground::stormwind_gate::{GROUP, PLACEMENT};
-        if placement.key == PlacementKey::Modf(PLACEMENT) && pending.index == GROUP as usize {
+        if key == PlacementKey::Modf(PLACEMENT) && pending.index == GROUP as usize {
             self.stormwind_gate = Some(GateShape {
                 node,
                 open: shape,
