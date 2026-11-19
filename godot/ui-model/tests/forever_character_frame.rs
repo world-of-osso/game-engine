@@ -489,11 +489,12 @@ fn survival_ranged_slot_is_a_forever_only_equipment_button() {
     let empty = build(survivor.clone());
     assert_eq!(icon_fdid(&empty, "CharacterRangedSlotIconTexture"), 136_520);
 
-    survivor.survival_ranged_slot.as_mut().unwrap().icon_fdid = 135_619;
+    // Snubnose Blunderbuss: ItemAppearance 1464, DefaultIconFileDataID.
+    survivor.survival_ranged_slot.as_mut().unwrap().icon_fdid = 135_610;
     let equipped = build(survivor.clone());
     assert_eq!(
         icon_fdid(&equipped, "CharacterRangedSlotIconTexture"),
-        135_619
+        135_610
     );
     let off_hand = rect(&equipped, "CharacterSecondaryHandSlot");
     let ranged = rect(&equipped, "CharacterRangedSlot");
