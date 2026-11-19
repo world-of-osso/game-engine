@@ -46,10 +46,10 @@ fn retail_meal_and_drink_kits_hold_the_eating_clip_and_authored_props() {
     let caster = CasterContext::default();
     // Retail 70448 ItemEffect 3 (Tough Jerky), 433 (Tough Hunk of Bread), and
     // 5 (Refreshing Spring Water). The water also shows its authored Cast kit.
-    for (spell, kit, prop) in [
-        (433, 104405, 960850),
-        (1291822, 104405, 960850),
-        (1291950, 247, 167090),
+    for (spell, kit, prop, hand) in [
+        (433, 104405, 960850, 1),
+        (1291822, 104405, 960850, 1),
+        (1291950, 247, 167090, 22),
     ] {
         let visual = catalog.visual_for_spell(spell, &caster).unwrap();
         let kits = catalog.kits(visual, VisualEvent::AuraStart);
@@ -62,7 +62,16 @@ fn retail_meal_and_drink_kits_hold_the_eating_clip_and_authored_props() {
                 looping: true
             })
         );
-        assert!(shown.models.iter().any(|model| model.model_fdid == prop));
+        let held = shown
+            .models
+            .iter()
+            .find(|model| model.model_fdid == prop)
+            .unwrap();
+        assert_eq!(held.attachment, Some(hand));
+        assert_eq!(
+            held.scale, 1.0,
+            "authored attach scale times effect-name scale"
+        );
     }
     let visual = catalog.visual_for_spell(1291950, &caster).unwrap();
     let cast = catalog.kits(visual, VisualEvent::Cast);

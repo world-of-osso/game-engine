@@ -60,6 +60,14 @@ Gotcha (2026-09-29): half the CASC index buckets were only in Syncthing `.idx.tm
 
 The catalog is cached as bincode at `data/cache/spell_visuals-12.1.0.69933-v{CACHE_FORMAT}.bin` (`db2_cache`). The format is in the name because checkouts share `data/`: with one file name, a branch at another format rebuilt over it on every run. `SpellEffects` loads the catalog on a worker thread when the client starts. The first cast waits only if the worker has not finished. A rebuild parses 1.3M `SoundKitEntry` rows. When that ran on the main thread at the first cast, it froze the client through the cast (see Proof, cast timing).
 
+## Seated food and drink
+
+**VERIFIED source (Retail 12.1.5.70448):** `SpellEffect` 164 for Food `433` has `Effect=6` (Apply Aura), `EffectAura=84` (Mod Regen), and self target `1`. `SpellInterrupts` 42 stores `AuraInterruptFlags_0=0x00040000`; [TrinityCore `_ApplyAura` at `a352b1fa`](https://github.com/TrinityCore/TrinityCore/blob/a352b1fa9017138cc2f1dcfc0a51afaa17391ecf/src/server/game/Entities/Unit/Unit.cpp#L3266-L3268) sits a standing unit when this flag is set, at aura application, not as a side effect of regeneration. Survival uses the same stand-state rule with a presentation-only aura.
+
+**VERIFIED source and private render trace:** Food `433` → aura kit `104405` → attach row `377244` → effect name `8240` → bread FDID `960850`. Row `377244` has `AttachmentID=1`, `PositionerID=0`, `Offset_1=-0.10`, `Roll=2.26892805`, and scale `1`; effect name `8240` also has scale `1`. The model spans `0.411 × 0.259 × 0.432` yd in engine model axes. On HumanMaleHD the node is a child of right-palm attachment `1` (bone `206`), with a measured world scale of `0.997×` and an animated position about `0.10` yd from that grip. The old close shot was shortened by the camera obstruction at the Eastvale sawmill; it did not prove an inflated transform or a root attachment. The tankard row `277683` uses right spell hand `22` and scale `1`.
+
+**VERIFIED defect in the pose pipeline:** Ground-foot IK continued writing the seated skeleton (including its root offset) after the server sat the player. A seated player now relinquishes that solve on the replicated state change and skips ground-foot solves until the state clears. The held cast clip and the authored model attachment remain independent of the camera and the ground solve.
+
 ## Owner readiness
 
 Type2 kit models wait for pending owner visual loads while retaining their original kit clock. An absent settled owner is an asset-chain failure, not evidence of a wrong attachment ID. See [attachment investigation and proof](../investigations/spell-kit-attach.md).
