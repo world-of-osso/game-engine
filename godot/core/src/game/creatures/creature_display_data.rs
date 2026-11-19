@@ -2,9 +2,11 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-/// Per-display creature data: M2 model FDID, four texture variations, scale, and DB2 geometry top.
-/// The first three bind M2 types 11/12/13; the fourth binds type 5.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use crate::m2::{ABOVE_CHARACTER_ATTACHMENT, Model};
+
+/// Per-display creature data: M2 model FDID, four texture variations, scale, and DB2 box height.
+/// The first three textures bind M2 types 11/12/13; the fourth binds type 5.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CreatureDisplay {
     pub source_product: crate::asset_product::AssetProduct,
     pub model_fdid: u32,
@@ -15,19 +17,40 @@ pub struct CreatureDisplay {
     pub skin_fdids: [u32; 4],
     /// CreatureDisplayInfo.CreatureModelScale × CreatureModelData.ModelScale.
     pub scale_milli: u32,
-    /// INFERRED: CreatureModelData.GeoBox_5 is model-top Z, in thousandths of a model unit.
-    pub model_top_z_milli: i32,
+    /// CreatureModelData.GeoBox max Z minus min Z, in model units; None for an unusable box.
+    pub model_box_height: Option<f32>,
     /// Additional CreatureDisplayInfo.PetInstanceScale, applied only to battle instances.
     pub pet_instance_scale_milli: u32,
 }
 
+/// The ordinary NPC nameplate point, or a vertical offset before the indicated scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum NpcNameplateAnchor {
+    /// The current world position of M2 attachment 18, not its bind-pose height.
+    PlayerName,
+    /// Apply the visible model's full scale (display, model and instance).
+    ModelHeight(f32),
+    /// Apply the object/instance scale, not the display or model scale.
+    ObjectHeight(f32),
+}
+
+/// Retail 70688 adds 5% to the fallback height, not to the attachment point.
+const NAMEPLATE_HEIGHT_FACTOR: f32 = 1.05;
+
 impl CreatureDisplay {
-    /// Nameplate height in unscaled model units, before the visual's transform.
-    pub fn nameplate_anchor_model_z(&self, model: &crate::m2::Model) -> f32 {
-        let geometry_top_z = self.model_top_z_milli as f32 / 1000.0;
-        match crate::m2::above_character_position(model) {
-            Some([_, _, above_character_z]) => geometry_top_z.max(above_character_z),
-            None => geometry_top_z,
+    /// Select the ordinary-NPC source. Retail tests the lookup before reading any box.
+    pub fn nameplate_anchor(&self, model: &Model) -> NpcNameplateAnchor {
+        let has_player_name = model
+            .attachment_lookup
+            .get(ABOVE_CHARACTER_ATTACHMENT as usize)
+            .and_then(|&index| usize::try_from(index).ok())
+            .is_some_and(|index| index < model.attachments.len());
+        if has_player_name {
+            return NpcNameplateAnchor::PlayerName;
+        }
+        match self.model_box_height {
+            Some(height) => NpcNameplateAnchor::ModelHeight(height * NAMEPLATE_HEIGHT_FACTOR),
+            None => NpcNameplateAnchor::ObjectHeight(NAMEPLATE_HEIGHT_FACTOR),
         }
     }
 }
@@ -38,7 +61,7 @@ pub fn query_display(
     display_id: u32,
 ) -> rusqlite::Result<Option<CreatureDisplay>> {
     let mut stmt = conn.prepare(
-        "SELECT model_fdid, skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3, scale_milli, source_product, pet_instance_scale_milli, uses_display_geosets, model_alpha, model_top_z_milli
+        "SELECT model_fdid, skin_fdid_0, skin_fdid_1, skin_fdid_2, skin_fdid_3, scale_milli, source_product, pet_instance_scale_milli, uses_display_geosets, model_alpha, model_box_height
          FROM creature_displays WHERE display_id = ?1",
     )?;
     stmt.query_row([display_id], |row| {
@@ -50,7 +73,7 @@ pub fn query_display(
             scale_milli: row.get(5)?,
             source_product: row.get(6)?,
             pet_instance_scale_milli: row.get(7)?,
-            model_top_z_milli: row.get(10)?,
+            model_box_height: row.get(10)?,
         })
     })
     .optional()

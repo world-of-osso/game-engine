@@ -1,6 +1,6 @@
 ## NPC nameplate height — 2026-11-18
 
-- [Wretched Ghoul anchor](investigations/npc-nameplate-height.md): DB2 geometry versus authored model attachment, with the Retail projection boundary.
+- [Wretched Ghoul anchor](investigations/npc-nameplate-height.md): resolved Retail's NPC dispatch to the posed `PlayerName` point, with box extent and object-scale branches only when the attachment is absent.
 
 ## Forever navigation, Settings and minimap — 2026-11-18
 

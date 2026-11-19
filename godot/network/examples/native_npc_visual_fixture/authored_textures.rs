@@ -45,7 +45,7 @@ pub(super) fn stage(project: &FixtureProject) -> Result<(), String> {
     )?;
     execute_fixture_sql(
         &data.join("cache/creature_display.sqlite"),
-        "INSERT OR REPLACE INTO creature_displays (display_id,model_fdid,skin_fdid_0,skin_fdid_1,skin_fdid_2,skin_fdid_3,scale_milli,model_top_z_milli) VALUES (910010,910010,910001,0,0,0,1500,2000);",
+        "INSERT OR REPLACE INTO creature_displays (display_id,model_fdid,skin_fdid_0,skin_fdid_1,skin_fdid_2,skin_fdid_3,scale_milli,model_box_height) VALUES (910010,910010,910001,0,0,0,1500,2.0);",
     )?;
     let retail = game_engine_core::player_model_data::RETAIL_DB2_DIR;
     fs::create_dir_all(data.join(retail)).map_err(|error| error.to_string())?;

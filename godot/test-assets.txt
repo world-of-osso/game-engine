@@ -7,6 +7,11 @@ models/1888310.skin
 models/1598184.m2
 models/1598200.skin
 models/1139472.skin
+# Nameplate controls: no attachment 18 with a valid and with an inverted DB2 box.
+models/126014.m2
+models/479893.skin
+models/123265.m2
+models/473726.skin
 # Survival roof support and rendered canopy regression (display 90529).
 models/5169960.m2
 models/5344885.skin

@@ -19,9 +19,9 @@ fn query_display_reads_model_all_skins_and_scale() {
             pet_instance_scale_milli INTEGER NOT NULL,
             uses_display_geosets INTEGER NOT NULL,
             model_alpha INTEGER NOT NULL,
-            model_top_z_milli INTEGER NOT NULL
+            model_box_height REAL
         );
-        INSERT INTO creature_displays VALUES (42, 1234, 567, 890, 123, 456, 1750, 'wow', 700, 0, 175, 3627);",
+        INSERT INTO creature_displays VALUES (42, 1234, 567, 890, 123, 456, 1750, 'wow', 700, 0, 175, 3.625);",
     )
     .unwrap();
 
@@ -34,7 +34,7 @@ fn query_display_reads_model_all_skins_and_scale() {
             uses_display_geosets: false,
             skin_fdids: [567, 890, 123, 456],
             scale_milli: 1750,
-            model_top_z_milli: 3627,
+            model_box_height: Some(3.625),
             pet_instance_scale_milli: 700,
         })
     );
@@ -114,7 +114,8 @@ fn form_textures_override_only_zero_cdi_variations_and_never_use_preferred_skins
             source_product TEXT NOT NULL,
             pet_instance_scale_milli INTEGER NOT NULL,
             uses_display_geosets INTEGER NOT NULL,
-            model_alpha INTEGER NOT NULL
+            model_alpha INTEGER NOT NULL,
+            model_box_height REAL
          );
          CREATE TABLE preferred_skins (
             model_fdid INTEGER PRIMARY KEY,
@@ -134,9 +135,9 @@ fn form_textures_override_only_zero_cdi_variations_and_never_use_preferred_skins
             PRIMARY KEY (display_id, race_id, class_id)
          );
          INSERT INTO creature_displays VALUES
-            (1, 101, 0, 0, 0, 0, 1000, 'wow', 1000, 0, 255),
-            (2, 102, 21, 0, 0, 0, 1000, 'wow', 1000, 0, 255),
-            (3, 101, 0, 0, 0, 0, 1000, 'wow', 1000, 0, 255);
+            (1, 101, 0, 0, 0, 0, 1000, 'wow', 1000, 0, 255, NULL),
+            (2, 102, 21, 0, 0, 0, 1000, 'wow', 1000, 0, 255, NULL),
+            (3, 101, 0, 0, 0, 0, 1000, 'wow', 1000, 0, 255, NULL);
          INSERT INTO preferred_skins VALUES (101, 91, 92, 93, 94);
          INSERT INTO form_skin_variants VALUES (1, 86, 11, 11, 12, 13, 14),
             (2, 86, 11, 31, 32, 33, 34);",

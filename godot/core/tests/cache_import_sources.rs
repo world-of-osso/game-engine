@@ -49,7 +49,7 @@ fn creature_import_follows_active_export_after_patch() {
         std::fs::write(source.join("CreatureDisplayInfo.csv"), format!("ID,ModelID,CreatureModelScale,PetInstanceScale,CreatureModelAlpha,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3\n{display},7,1,1,255,0,0,0,0\n")).unwrap();
         std::fs::write(
             source.join("CreatureModelData.csv"),
-            format!("ID,FileDataID,ModelScale,CreatureGeosetDataID\n7,{fdid},1,0\n"),
+            format!("ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n7,{fdid},1,0,-1,-1,-0.5,1,1,2\n"),
         )
         .unwrap();
     }
@@ -105,8 +105,8 @@ fn creature_import_uses_pinned_rows_and_invalidates_root_source_receipts() {
     );
     fixture.write(
         "CreatureModelData.csv",
-        "ID,FileDataID,ModelScale,CreatureGeosetDataID\n7,9001,1,0\n",
-        "ID,FileDataID,ModelScale,CreatureGeosetDataID\n7,9002,1.25,0\n",
+        "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n7,9001,1,0,-1,-1,-0.5,1,1,2\n",
+        "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n7,9002,1.25,0,-1,-1,-0.5,1,1,2\n",
     );
     let path = creature_display_cache::import_creature_display_cache(&fixture.0).unwrap();
     let conn = Connection::open(&path).unwrap();

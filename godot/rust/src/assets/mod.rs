@@ -539,7 +539,7 @@ pub(crate) const M2_COLLISION_BOUNDS_META: &str = "m2_collision_bounds";
 /// Root metadata: the bind-pose above-character attachment (`m2::above_character_position`)
 /// in the model root's axes, on models that have one.
 pub(crate) const M2_ABOVE_CHARACTER_META: &str = "m2_above_character";
-/// Model-root metadata: the authored point used to place a unit's nameplate.
+/// Model-root metadata: a player bind point or an NPC's non-attachment nameplate offset.
 pub(crate) const NAMEPLATE_ANCHOR_META: &str = "nameplate_anchor";
 /// Exact model-loader input identifier for semantic scene exports.
 pub(crate) const M2_SOURCE_META: &str = "m2_source_path";
