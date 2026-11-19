@@ -1,3 +1,9 @@
+## Forever navigation, Settings and minimap — 2026-11-18
+
+- [Shared NavBar](systems/menu-primitives.md#api-and-rendering): source seams, standalone map dropdown arrows and known-eligible siblings.
+- [Settings](../specs/game-menu-settings.md): MinimalSlider art and shared row geometry; all 14 categories captured at 1920×1080.
+- [Minimap footer](systems/minimap.md#equipment-and-network-info-footer): persistent samples after redraw and the limits of the reported RTT.
+
 ## Native customization camera — 2026-11-18
 
 - [Character creation](systems/character-creation.md#native-customization-camera-2026-11-18): category zoom and offset, model framing, and the fixed dropdown-driven focus that clipped hair; Retail Lua evidence and native-math limits.
