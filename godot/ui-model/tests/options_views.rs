@@ -281,6 +281,33 @@ fn forever_options_rows_reserve_the_retail_label_and_control_columns() {
 }
 
 #[test]
+fn long_hud_label_fits_without_invading_the_control_column() {
+    let mut view = model();
+    view.options.category = OptionsCategory::Hud;
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut shared = SharedContext::new();
+    shared.insert(ui_toolkit::atlas::ActiveSkin::Forever);
+    shared.insert(view);
+    Screen::new(game_menu_screen).sync(&shared, &mut registry);
+    let frame = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let caption = frame("ToggleLabelcooldown_assisted_highlight");
+    let row = frame("ToggleRowcooldown_assisted_highlight");
+    let control = frame("ToggleSwitchcooldown_assisted_highlight");
+    let Some(WidgetData::FontString(text)) = &caption.widget_data else {
+        panic!("missing HUD setting caption");
+    };
+    assert_eq!(text.text, "Highlight Cooldown Icons (World of Osso)");
+    assert!(text.word_wrap && text.max_lines.is_some_and(|lines| lines > 1));
+    assert!(row.height.value() >= caption.height.value());
+    use ui_toolkit::layout_values::Val;
+    let (Val::Px(left), Val::Px(control_left)) = (caption.position.left, control.position.left)
+    else {
+        panic!("settings row needs fixed label and control columns");
+    };
+    assert!(left + caption.width.value() < control_left);
+}
+
+#[test]
 fn sound_values_update_without_replacing_the_screen() {
     let mut registry = FrameRegistry::new(1280.0, 720.0);
     let mut shared = SharedContext::new();

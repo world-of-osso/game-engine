@@ -180,17 +180,9 @@ fn action_bar_2_bindings_scroll_their_last_buttons_into_view_by_wheel() {
     let down = wheel_to_end(&mut model, false);
     assert!(down > 0);
     assert!(shown(&model, &last), "{last} after {down} notches");
-    // SettingsPanel.xml increased the viewport to529px. The first row retains a
-    // clipped1px strip at the bottom offset; its actual22px binding button is outside.
-    // Test visibility of the controls, not whether virtualization retained a row.
+    // Shorter source-sized rows can leave the first binding in view even at the end.
+    // Require the last binding's entire hit rectangle to be inside the scroll box.
     let area = rect(&model, OPTIONS_CONTENT_SCROLL).unwrap();
-    let first_button = first.replacen("KeybindingRow", "KeybindingButton", 1);
-    if let Some(button) = rect(&model, &first_button) {
-        assert!(
-            button.y + button.height <= area.y,
-            "{first_button} must be clipped above the list"
-        );
-    }
     let last_button = last.replacen("KeybindingRow", "KeybindingButton", 1);
     let button = rect(&model, &last_button).expect("last binding button mounted");
     assert!(
@@ -220,6 +212,7 @@ fn graphics_wheel_projects_registry_offset_and_clipped_rows_in_both_skins() {
         assert!(maximum > 0, "Graphics has real overflow in {skin:?}");
         assert_eq!(list.first_row, 0);
         let area = rect(&model, OPTIONS_CONTENT_SCROLL).unwrap();
+        let first_y = row_top(&model, "ToggleRowvsync_enabled");
         if let Some(particle_before) = rect(&model, "SliderRowparticle_density") {
             assert!(
                 particle_before.y + particle_before.height > area.y + area.height,
@@ -237,10 +230,9 @@ fn graphics_wheel_projects_registry_offset_and_clipped_rows_in_both_skins() {
             maximum
         );
         assert_rows_inside_area(&model, "Graphics bottom");
-        let inner = rect(&model, "OptionsContentInner").unwrap();
         assert!(
-            (area.y - inner.y - maximum as f32).abs() < 0.01,
-            "projection uses registry offset in {skin:?}"
+            (first_y - row_top(&model, "ToggleRowvsync_enabled") - maximum as f32).abs() < 0.01,
+            "retained rows use the registry offset even when earlier rows are virtualized in {skin:?}"
         );
         let particle_after = rect(&model, "SliderRowparticle_density").unwrap();
         assert!(
@@ -570,9 +562,16 @@ fn assert_disabled_arrow(model: &RegistryModel, name: &str) {
 #[test]
 fn the_steppers_step_the_list_and_stop_at_its_ends() {
     let view = view(OptionsCategory::Keybindings, BindingSection::ActionBar2);
-    let step = options_pan_extent(&view.options) as f32;
+    let step = options_pan_extent(&view.options);
     let (first, last) = (binding_row(&view, 0), binding_row(&view, usize::MAX));
     let mut model = menu(view);
+    let geometry = &model
+        .registry
+        .scroll_lists
+        .get(OPTIONS_CONTENT_SCROLL)
+        .unwrap()
+        .geometry;
+    let first_step = step.min(geometry.row_count - geometry.visible_rows) as f32;
     let back = back_stepper_name(OPTIONS_CONTENT_SCROLL);
     let forward = forward_stepper_name(OPTIONS_CONTENT_SCROLL);
     assert!(shown(&model, &back) && shown(&model, &forward));
@@ -583,7 +582,7 @@ fn the_steppers_step_the_list_and_stop_at_its_ends() {
     assert_eq!(row_top(&model, &first), top, "Back is disabled at the top");
 
     assert!(press(&mut model, &forward));
-    assert!((top - row_top(&model, &first) - step).abs() < 0.01);
+    assert!((top - row_top(&model, &first) - first_step).abs() < 0.01);
     assert!(press(&mut model, &back));
     assert!((row_top(&model, &first) - top).abs() < 0.01);
 
