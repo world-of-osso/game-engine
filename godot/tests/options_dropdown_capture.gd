@@ -31,7 +31,7 @@ func run() -> void:
         if ui.find_child("OptionsChoicePopupstatus_text_display",true,false) or not ui.find_child("OptionsChoicePopupencounter_view",true,false):
             fail("Only one Options menu may be open")
             return
-        if not await verify_hover(ui, "encounter_view", 2, output):
+        if not await verify_hover(ui, "encounter_view", 1, output):
             return
         await click(ui,"Choicestatus_text_display")
         if not await verify_hover(ui, "status_text_display", 1, ""):
@@ -75,13 +75,19 @@ func verify_hover(ui: Node, key: String, value: int, output: String) -> bool:
     if not row or not glow or not label or not radio or glow.is_visible_in_tree():
         fail("Menu hover must start hidden: " + prefix)
         return false
-    await motion(ui, row.get_global_rect().get_center())
-    if not glow.is_visible_in_tree() or glow.get_global_rect() != row.get_global_rect() or glow.z_index >= mini(label.z_index, radio.z_index):
+    var bounds := row.get_global_rect()
+    var sample := Vector2i(bounds.position + bounds.size * Vector2(0.7, 0.5))
+    await RenderingServer.frame_post_draw
+    var unhovered := root.get_texture().get_image().get_pixelv(sample)
+    await motion(ui, bounds.get_center())
+    if not glow.is_visible_in_tree() or glow.get_global_rect() != bounds or glow.z_index >= mini(label.z_index, radio.z_index):
         fail("Menu hover must fill its row, behind the text and radio: " + prefix)
         return false
+    var image := await capture_drawn_glow(sample, unhovered)
+    if not image:
+        fail("Gold hover art did not reach the viewport: " + prefix)
+        return false
     if not output.is_empty():
-        await RenderingServer.frame_post_draw
-        var image := root.get_texture().get_image()
         var popup := ui.find_child("OptionsChoicePopup" + key, true, false) as Control
         var trigger := ui.find_child("Choice" + key, true, false) as Control
         var rect := popup.get_global_rect().merge(trigger.get_global_rect()).grow(12)
@@ -104,6 +110,17 @@ func verify_hover(ui: Node, key: String, value: int, output: String) -> bool:
     await process_frame
     ui.call("sync_input")
     return true
+
+# The registry can show the region before the asynchronous art reaches a rendered frame.
+func capture_drawn_glow(sample: Vector2i, unhovered: Color) -> Image:
+    for frame in range(60):
+        await process_frame
+        await RenderingServer.frame_post_draw
+        var image := root.get_texture().get_image()
+        var pixel := image.get_pixelv(sample)
+        if pixel.r - unhovered.r > 0.1 and pixel.g - unhovered.g > 0.1:
+            return image
+    return null
 
 func motion(ui: Node, point: Vector2) -> void:
     var event := InputEventMouseMotion.new()
