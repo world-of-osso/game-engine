@@ -16,6 +16,8 @@ The client snaps the model for display but does not predict a verdict. The exist
 
 The instruction cards follow `Blizzard_HouseEditorTemplates.xml` and `HouseEditorInstructionMixin:UpdateControl`: Number16Font, measured width plus 26, and the 40-unit `housing-hotkey-icon-key-9slice` background. The engine nine-slices the Retail card art (atlas 3667, FDID 7508739) instead of stretching its corners across long mouse-wheel text. The right edge stays 30 units from the viewport and the key labels are unwrapped and centered.
 
+The toggle reuses `BaseHousingControlButtonTemplate`'s additive hover with the current icon at 0.5 alpha; enabled tiles use `Blizzard_HousingCatalogEntry.xml`'s additive default tile at 0.75. The toggle tooltip names the current action and appends the assigned `HOUSING_TOGGLEEDITOR` key. No default key is assigned.
+
 The build drawer and the world preview share `build_tooltip`, through the native `GameTooltip`. Like Retail recipe reagent lines, short counts and unmet requirements use `RED_FONT_COLOR`; met ones use the highlight color. Unlike the Retail crafting total, Survival counts only bag stacks, not banks or equipped items.
 
 ### Roofs and heights (WP10b)

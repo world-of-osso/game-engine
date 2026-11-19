@@ -104,24 +104,28 @@ fn controls(view: &SurvivalBuildView) -> Element {
         "controls-frame",
         (-80.0, 5.5, 310.0, 39.0),
     );
-    let icon = if view.open {
+    let icon_atlas = if view.open {
         "decor-controls-decoratemode-active"
     } else {
         "decor-controls-decoratemode-inactive"
     };
     let icon = named_atlas_texture(
         "SurvivalBuildButtonIcon".into(),
-        icon,
+        icon_atlas,
         (0.0, 0.0, 68.0, 68.0),
     );
-    let tooltip = if view.open {
+    let title = if view.open {
         "Exit Build Mode"
     } else {
         "Enter Build Mode"
     };
+    let tooltip = view
+        .toggle_key
+        .as_ref()
+        .map_or_else(|| title.to_owned(), |key| format!("{title} ({key})"));
     rsx! {r#frame {name:"SurvivalBuildControls",width:150.0,height:50.0,left,top:30.0,pos_type:"absolute",strata:FrameStrata::Dialog,
         {background}
-        button {name:"SurvivalBuildButton",width:68.0,height:68.0,left:41.0,top:3.0,pos_type:"absolute",onclick:BUILD_TOGGLE_ACTION,button_default_skin:false,tooltip_title:tooltip,
+        button {name:"SurvivalBuildButton",width:68.0,height:68.0,left:41.0,top:3.0,pos_type:"absolute",onclick:BUILD_TOGGLE_ACTION,button_default_skin:false,tooltip_title:{tooltip.as_str()},tooltip_anchor:"ANCHOR_RIGHT",button_atlas_highlight:icon_atlas,button_highlight_blend_mode:"ADD",button_highlight_alpha:0.5,
             {icon}
         }
     }}
@@ -225,7 +229,7 @@ fn build_tile(tile: &BuildTile, left: f32, top: f32) -> Element {
     };
     let action = format!("{BUILD_PICK_PREFIX}{:?}", tile.kind);
     rsx! {button {name:{DynName(prefix.clone())},width:TILE,height:TILE,left,top,pos_type:"absolute",onclick:action,disabled,button_default_skin:false,
-        tooltip_provider:"survival_build_tile",tooltip_anchor:"ANCHOR_RIGHT",
+        tooltip_provider:"survival_build_tile",tooltip_anchor:"ANCHOR_RIGHT",button_atlas_highlight:DEFAULT_TILE,button_highlight_blend_mode:"ADD",button_highlight_alpha:0.75,
         {background}
         texture {name:{DynName(format!("{prefix}Icon"))},texture_fdid:{tile.icon_fdid},width:56.0,height:56.0,left:20.5,top:10.0,pos_type:"absolute",alpha,desaturated:dim,mouse_enabled:false}
         fontstring {name:{DynName(format!("{prefix}Name"))},text:{tile.name.as_str()},width:89.0,height:24.0,left:4.0,top:68.0,pos_type:"absolute",font_size:11.0,font_color:color,justify_h:"CENTER",shadow_color:"0.0,0.0,0.0,1.0",shadow_offset:"1,-1",mouse_enabled:false}

@@ -880,6 +880,8 @@ pub struct SurvivalBuildView {
     /// The rotate controls' key texts.
     pub rotate_left: String,
     pub rotate_right: String,
+    /// The assigned Retail Housing editor binding, if any.
+    pub toggle_key: Option<String>,
     /// Why the preview may not stand where it is.
     pub invalid: Option<&'static str>,
 }
@@ -962,6 +964,7 @@ impl SurvivalBasesState {
             status,
             rotate_left,
             rotate_right,
+            toggle_key: None,
             invalid: self
                 .placement_verdict()
                 .and_then(Result::err)

@@ -158,7 +158,7 @@ fn complete_token_grammar_round_trips_and_rejects_unsupported() {
 #[test]
 fn inventory_defaults_and_sections_are_exact() {
     let bindings = InputBindingsData::default();
-    assert_eq!(InputAction::ALL.len(), 157);
+    assert_eq!(InputAction::ALL.len(), 158);
     assert_eq!(
         BindingSection::ALL.map(|s| actions_for_section(s).len()),
         [8, 6, 14, 22, 12, 12, 12, 12, 1, 31, 7, 20]
@@ -391,6 +391,7 @@ fn housing_actions_remain_in_source_order_and_unbound() {
             .map(|action| action.key())
             .collect::<Vec<_>>(),
         [
+            "HOUSING_TOGGLEEDITOR",
             "HOUSING_TOGGLEBASICDECORMODE",
             "HOUSING_TOGGLEEXPERTDECORMODE",
             "HOUSING_TOGGLECLEANUPMODE",

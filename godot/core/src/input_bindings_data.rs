@@ -329,6 +329,7 @@ pub enum InputAction {
     ToggleBag2,
     ToggleBag3,
     ToggleBag4,
+    HousingToggleEditor,
     HousingBasicMode,
     HousingExpertMode,
     HousingCleanupMode,
@@ -446,7 +447,8 @@ impl InputAction {
 
     /// Retail Bindings_Standard.xml, HousingEditor/BasicAndExpert/Basic contexts.
     /// Default key data is unavailable locally; these remain unbound, assignable.
-    pub const HOUSING_ACTIONS: [Self; 20] = [
+    pub const HOUSING_ACTIONS: [Self; 21] = [
+        Self::HousingToggleEditor,
         Self::HousingBasicMode,
         Self::HousingExpertMode,
         Self::HousingCleanupMode,
@@ -469,7 +471,7 @@ impl InputAction {
         Self::HousingExpertNextAxis,
     ];
 
-    pub const ALL: [Self; 157] = [
+    pub const ALL: [Self; 158] = [
         Self::MoveForward,
         Self::MoveBackward,
         Self::StrafeLeft,
@@ -607,6 +609,7 @@ impl InputAction {
         Self::ToggleBag2,
         Self::ToggleBag3,
         Self::ToggleBag4,
+        Self::HousingToggleEditor,
         Self::HousingBasicMode,
         Self::HousingExpertMode,
         Self::HousingCleanupMode,
@@ -728,6 +731,7 @@ impl InputAction {
 
     fn housing_meta(self) -> Option<InputActionMeta> {
         let (key, label) = match self {
+            Self::HousingToggleEditor => ("HOUSING_TOGGLEEDITOR", "Build"),
             Self::HousingBasicMode => ("HOUSING_TOGGLEBASICDECORMODE", "Decorate Mode"),
             Self::HousingExpertMode => ("HOUSING_TOGGLEEXPERTDECORMODE", "Advanced Mode"),
             Self::HousingCleanupMode => ("HOUSING_TOGGLECLEANUPMODE", "Cleanup Mode"),
@@ -1050,7 +1054,8 @@ impl InputAction {
             | Self::ToggleFramerate
             | Self::MinimapZoomIn
             | Self::MinimapZoomOut => unreachable!("panel toggles handled by interface_meta"),
-            Self::HousingBasicMode
+            Self::HousingToggleEditor
+            | Self::HousingBasicMode
             | Self::HousingExpertMode
             | Self::HousingCleanupMode
             | Self::HousingRotateLeft

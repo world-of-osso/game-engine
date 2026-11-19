@@ -51,6 +51,7 @@ fn build_view(open: bool, placing: bool) -> SurvivalBuildView {
         status: "No base: place a Claim Stake to claim one.".into(),
         rotate_left: "Mouse Wheel Up".into(),
         rotate_right: "Mouse Wheel Down".into(),
+        toggle_key: None,
         invalid: placing.then_some("Too close to another base."),
     }
 }
@@ -248,6 +249,48 @@ fn forever_build_keycaps_fit_complete_wheel_text_and_align_right() {
         .0;
         assert!(label.width.value() >= measured + 26.0);
     }
+}
+
+#[test]
+fn forever_build_toggle_and_tile_expose_retail_mouseover() {
+    use ui_toolkit::frame::TextureSource;
+    use ui_toolkit::tooltip::tooltip_owner;
+    use ui_toolkit::widgets::texture::BlendMode;
+    data_root();
+    set_thread_skin(ActiveSkin::Forever);
+    let mut view = build_view(true, false);
+    view.toggle_key = Some("F9".into());
+    let registry = sync(view, survival_build_screen);
+    let check_hover = |name, atlas, alpha| {
+        let id = registry.get_by_name(name).unwrap();
+        let frame = registry.get(id).unwrap();
+        let Some(WidgetData::Button(button)) = &frame.widget_data else {
+            panic!("missing {name} button")
+        };
+        let highlight = button.highlight_texture.as_ref().expect("hover artwork");
+        assert_eq!(highlight.source, TextureSource::Atlas(String::from(atlas)));
+        assert_eq!(highlight.alpha, alpha);
+        assert_eq!(highlight.blend_mode, BlendMode::Add);
+        tooltip_owner(&registry, id).unwrap().1
+    };
+    let button = check_hover(
+        "SurvivalBuildButton",
+        "decor-controls-decoratemode-active",
+        0.5,
+    );
+    assert_eq!(button.title.as_deref(), Some("Exit Build Mode (F9)"));
+    let tile = check_hover(
+        "SurvivalBuildTileClaimStake",
+        "house-chest-list-item-default",
+        0.75,
+    );
+    assert_eq!(tile.provider.as_deref(), Some("survival_build_tile"));
+    let unbound = sync(build_view(false, false), survival_build_screen);
+    let button = unbound.get_by_name("SurvivalBuildButton").unwrap();
+    assert_eq!(
+        tooltip_owner(&unbound, button).unwrap().1.title.as_deref(),
+        Some("Enter Build Mode")
+    );
 }
 
 fn panel_view() -> SurvivalPanelView {

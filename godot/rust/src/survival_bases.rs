@@ -239,12 +239,25 @@ impl crate::GameClient {
     /// Before the camera reads the wheel: while placing, the wheel and the housing rotate
     /// bindings turn the preview instead of zooming.
     pub(crate) fn update_survival_build_input(&mut self) {
-        if !self.placing_structure() || self.game_menu_ui.is_some() {
+        if self.account.session.screen != SessionScreen::InWorld
+            || !self.account.survival_bases.active()
+            || self.game_menu_ui.is_some()
+        {
+            return;
+        }
+        let keyboard_free = self.keyboard_free();
+        let input = self.physical_input.gameplay_state(keyboard_free);
+        let bindings = &self.client_options.bindings;
+        if keyboard_free
+            && self.account.session.gameplay_input_allowed()
+            && bindings.is_just_pressed(InputAction::HousingToggleEditor, &input)
+        {
+            self.account.survival_bases.toggle_mode();
+        }
+        if !self.placing_structure() {
             return;
         }
         let scroll = self.physical_input.take_scroll();
-        let input = self.physical_input.gameplay_state(self.keyboard_free());
-        let bindings = &self.client_options.bindings;
         let keys = f32::from(u8::from(
             bindings.is_just_pressed(InputAction::HousingRotateLeft, &input),
         )) - f32::from(u8::from(
@@ -466,12 +479,17 @@ impl crate::GameClient {
 
     fn sync_build_ui(&mut self) -> Result<(), String> {
         let owned = self.survival_build_bag_counts();
-        let view = self.account.survival_bases.build_view(
+        let mut view = self.account.survival_bases.build_view(
             self.ui_viewport(),
             &owned,
             self.rotate_key_texts(),
             self.aboard_survival_ship(),
         );
+        view.toggle_key = self
+            .client_options
+            .bindings
+            .binding(InputAction::HousingToggleEditor)
+            .map(|key| key.binding_key_name());
         if self.survival_bases.shown_build.as_ref() == Some(&view) {
             return Ok(());
         }
