@@ -257,12 +257,12 @@ impl crate::GameClient {
         if !self.placing_structure() {
             return;
         }
-        let scroll = self.physical_input.take_scroll();
         let keys = f32::from(u8::from(
             bindings.is_just_pressed(InputAction::HousingRotateLeft, &input),
         )) - f32::from(u8::from(
             bindings.is_just_pressed(InputAction::HousingRotateRight, &input),
         ));
+        let scroll = self.physical_input.take_scroll();
         // The wheel over the drawer scrolls its tiles instead.
         let pointer = Vector2::from_array(self.physical_input.pointer());
         let wheel = if self.survival_build_frames_contain(pointer) {
