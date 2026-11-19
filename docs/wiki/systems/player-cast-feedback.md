@@ -37,6 +37,8 @@ A second timestamp regression reproduced channel failure retaining “Arcane Mis
 
 The existing Boil Waterskin field-action message family also carries `Consume { item }` and the server's start, complete and interrupt events. `survival_fields` constructs a channel cast instead of a normal cast; the HUD takes the item name and icon from the item catalog, not from the Retail Food/Drink spell used on the character. Escape uses the field-work cancel request. [Survival needs HUD](../../specs/survival-needs-hud.md) follows the usual `SurvivalStatus` snapshots, separate from the display clock in the cast bar.
 
+The first live run showed the same structure icon for jerky and a waterskin. Both field work and building used the synthetic base `0x5357_0000`; the build-icon lookup misclassified the field action as a structure. Field actions now use `0x5359_0000`, separate from builds and repairs. This also preserves the waterskin icon for Boil Waterskin.
+
 ## Art and evidence
 
 Retail atlas files: FDIDs `4505182`, `4505194`, `4549775`, `4550035`, `4550359`, `4550462`. Extract only from local CASC into canonical `data/textures/`; assigned slots may link those immutable files. No synchronous extraction in the per-frame HUD path.

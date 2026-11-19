@@ -19,9 +19,9 @@ use crate::fishing_tension_component::{FishingTensionState, Moved, TugOfWar};
 /// Retail Fishing (spell 131476, the channel of a cast with its bobber,
 /// `ui_profession_fishing`): the fishing channel's bar.
 pub const FISHING_SPELL: u32 = 131_476;
-/// Cast bar IDs of field work without a Retail spell: server-defined, above every Retail
-/// spell ID.
-const FIELD_CAST_BASE: u32 = 0x5357_0000;
+/// Client-only cast bar IDs for field actions without a Retail spell. Keep this range
+/// separate from `survival_bases` (build 0x5357_0000, repair 0x5358_0000).
+const FIELD_CAST_BASE: u32 = 0x5359_0000;
 /// Game minutes per hour and day (spec 10: a game day lasts 1440 game minutes).
 const MINUTES_PER_HOUR: u32 = 60;
 const MINUTES_PER_DAY: u32 = 1440;

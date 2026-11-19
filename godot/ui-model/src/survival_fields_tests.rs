@@ -107,7 +107,12 @@ fn camp_crafting_boiling_uses_the_waterskin_icon_and_its_own_cast() {
     };
     state.receive_progress(progress.clone());
     assert_eq!(state.cast().unwrap().0.spell_name, "Boiling Water");
-    assert_eq!(state.cast_item(field_cast_id(&progress)), Some(7770));
+    let id = field_cast_id(&progress);
+    assert_eq!(
+        crate::survival_bases::SurvivalBasesState::cast_kind(id),
+        None
+    );
+    assert_eq!(state.cast_item(id), Some(7770));
     state.receive_failed(SurvivalFieldWorkFailed {
         work,
         error: SurvivalFieldError::NeedsLitCampfire,
@@ -135,6 +140,10 @@ fn consumption_field_progress_is_an_interruptible_channel_with_the_consumed_item
         story: None,
     };
     let cast_id = field_cast_id(&progress);
+    assert_eq!(
+        crate::survival_bases::SurvivalBasesState::cast_kind(cast_id),
+        None
+    );
     state.receive_progress(progress.clone());
     assert!(state.working(), "Escape takes the field-action path");
     state.advance(3.0);
