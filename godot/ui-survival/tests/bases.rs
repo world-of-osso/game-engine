@@ -215,7 +215,7 @@ fn forever_build_keycaps_fit_complete_wheel_text_and_align_right() {
         sync(build_view(true, true), survival_build_screen)
     };
     apply_build_keycaps(&mut registry);
-    let get = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let get = |name: &str| registry.get(registry.get_by_name(name).unwrap()).unwrap();
     let instructions = get("SurvivalBuildInstructions");
     let width = instructions.width.value();
     assert_eq!(instructions.position.left, Val::Px(1366.0 - 30.0 - width));
