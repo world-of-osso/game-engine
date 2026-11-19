@@ -1,3 +1,4 @@
+- [Goldshire doodad collision](investigations/goldshire-doodad-collision.md) — Retail placement IDs, authored shed walls, and native player wall queries.
 - [Player strafe animation](systems/animation.md#retail-strafe-animation-and-model-yaw) — Retail 70688 ground/swim gait rows and model-only damped yaw, shared by local prediction and remote presentation.
 - [Opaque-scene water reflections](investigations/ocean-reflection.md) — Retail Liquid Detail and DB2 evidence; opt-in screen-space Water, matched Windows 1080p FPS, and three crop pairs.
 - [Sunsong Ranch crop transitions](investigations/sunsong-crop-transitions.md) — DB2 and TrinityCore display joins, historical ripening puff, and the Survival blend when the M2 has no spawn clip.

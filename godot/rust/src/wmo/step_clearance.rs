@@ -105,7 +105,7 @@ fn wall_neighbour_query(from: Vec3, to: Vec3) -> Gd<PhysicsShapeQueryParameters3
         Basis::IDENTITY,
         Vector3::from_array(center.to_array()),
     ));
-    query.set_collision_mask(super::collision::WMO_LAYER | crate::game_objects::GAME_OBJECT_LAYER);
+    query.set_collision_mask(super::collision::PLAYER_WALL_MASK);
     query
 }
 
@@ -131,7 +131,7 @@ fn visit_shape_triangles(
         .get_shape()
         .expect("Live collision shape")
         .try_cast::<ConcavePolygonShape3D>()
-        .expect("WMO/GO authored triangle collision");
+        .expect("Authored triangle collision");
     let transform = collision.get_global_transform();
     let faces = shape.get_faces();
     for (index, face) in faces.as_slice().chunks_exact(3).enumerate() {

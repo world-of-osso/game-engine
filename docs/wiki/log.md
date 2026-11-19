@@ -1,3 +1,7 @@
+## Goldshire doodad collision — 2026-11-19
+
+[Goldshire doodad collision](investigations/goldshire-doodad-collision.md) records the graveyard's actual placement IDs and gives authored terrain M2 triangles to player wall and step queries.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.
