@@ -7,6 +7,9 @@
 ## Loading art stretch — 2026-11-19
 
 - [Loading art stretch](investigations/loading-art-stretch.md): the saved-token glue used a camp-card atlas member, and the world loader used a fixed 2:1 quad instead of destination DB2 art.
+## Stormwind indoor culling reprofile — 2026-11-19
+
+[Stormwind FPS](investigations/godot-stormwind-fps.md#native-indoor-profile-and-doodad-admission-2026-11-19) records exact admission reuse, portal mask parity and the asset-schema change that invalidated the first FPS comparison.
 
 ## Player strafe animation — 2026-11-18
 

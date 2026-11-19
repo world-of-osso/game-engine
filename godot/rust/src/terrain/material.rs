@@ -24,9 +24,11 @@ use super::{
     },
 };
 use crate::{lighting::TerrainLight, wmo::portals::HalfSpace};
-use glam::Vec3;
+use glam::{Affine3A, Vec3};
 
 type Tile = (u32, u32);
+type ChunkBounds = (usize, Vec3, Vec3);
+type ChunkMask = [u8; CHUNKS_PER_SIDE * CHUNKS_PER_SIDE];
 
 /// Main-thread time per frame for building terrain chunk resources; at least one chunk
 /// is built each frame.
@@ -35,9 +37,80 @@ const TERRAIN_BUDGET: Duration = Duration::from_millis(8);
 /// A built tile's camera-rejection mask (`terrain.gdshader` `chunk_hidden`).
 struct TileVisibility {
     texture: Gd<ImageTexture>,
-    hidden: [u8; CHUNKS_PER_SIDE * CHUNKS_PER_SIDE],
+    hidden: ChunkMask,
     /// Mask texel and tile-space bounds of each drawn chunk.
-    chunks: Vec<(usize, Vec3, Vec3)>,
+    chunks: Vec<ChunkBounds>,
+}
+
+impl TileVisibility {
+    fn apply_mask(&mut self, hidden: ChunkMask) -> Result<(), String> {
+        if hidden == self.hidden {
+            return Ok(());
+        }
+        let image = hidden_mask(&hidden)?;
+        crate::rebuild_guard::count(crate::rebuild_guard::Rebuild::MaterialRebind, 1);
+        self.texture.update(&image);
+        self.hidden = hidden;
+        Ok(())
+    }
+}
+
+/// Inputs to the admitted terrain masks. Outdoors all chunks are admitted regardless
+/// of the terrain transform; `Some(empty windows)` is an enclosed interior, not outdoors.
+enum TerrainMaskView {
+    Outdoors,
+    Portals {
+        world: Affine3A,
+        windows: Vec<Vec<HalfSpace>>,
+        interiors: Vec<(Vec3, Vec3)>,
+    },
+}
+
+impl TerrainMaskView {
+    fn changed_from(
+        previous: Option<&Self>,
+        world: Affine3A,
+        windows: Option<&[Vec<HalfSpace>]>,
+        interiors: &[(Vec3, Vec3)],
+    ) -> Option<Self> {
+        let Some(windows) = windows else {
+            return (!matches!(previous, Some(Self::Outdoors))).then_some(Self::Outdoors);
+        };
+        if let Some(Self::Portals {
+            world: last_world,
+            windows: last_windows,
+            interiors: last_interiors,
+        }) = previous
+            && *last_world == world
+            && last_windows.as_slice() == windows
+            && last_interiors.as_slice() == interiors
+        {
+            return None;
+        }
+        Some(Self::Portals {
+            world,
+            windows: windows.to_vec(),
+            interiors: interiors.to_vec(),
+        })
+    }
+
+    fn hidden_chunks(&self, chunks: &[ChunkBounds]) -> ChunkMask {
+        let mut hidden = [0; CHUNKS_PER_SIDE * CHUNKS_PER_SIDE];
+        if let Self::Portals {
+            world,
+            windows,
+            interiors,
+        } = self
+        {
+            for &(texel, min, max) in chunks {
+                let (min, max) = world_box(*world, min, max);
+                let admitted =
+                    super::scenery::outdoor_box_admitted(min, max, Some(windows), interiors);
+                hidden[texel] = if admitted { 0 } else { 255 };
+            }
+        }
+        hidden
+    }
 }
 
 /// A tile whose chunks are being gathered over several frames.
@@ -47,7 +120,7 @@ struct TileBuild {
     /// Chunk collision bodies, allocated with their chunk so a tile's 256 bodies spread
     /// over the gathering frames instead of one finishing frame (~15 ms per tile).
     collisions: Vec<Gd<StaticBody3D>>,
-    bounds: Vec<(usize, Vec3, Vec3)>,
+    bounds: Vec<ChunkBounds>,
     /// Next root chunk to build.
     next: usize,
     /// The tile's liquid node once built; `Some(None)` when it has no liquid.
@@ -80,6 +153,8 @@ pub(crate) struct TerrainMaterials {
     /// One per built tile.
     materials: Vec<Gd<ShaderMaterial>>,
     tiles: Vec<TileVisibility>,
+    /// The input snapshot applied to every tile mask; invalidated when a tile attaches.
+    mask_view: Option<TerrainMaskView>,
     light: Option<TerrainLight>,
     water: super::water::WaterMaterials,
 }
@@ -108,25 +183,19 @@ impl TerrainMaterials {
             return;
         };
         let world = super::objects::affine(root.get_global_transform());
+        let Some(view) =
+            TerrainMaskView::changed_from(self.mask_view.as_ref(), world, windows, interiors)
+        else {
+            return;
+        };
+        let mut applied = true;
         for tile in &mut self.tiles {
-            let mut hidden = tile.hidden;
-            for &(texel, min, max) in &tile.chunks {
-                let (min, max) = world_box(world, min, max);
-                let admitted = super::scenery::outdoor_box_admitted(min, max, windows, interiors);
-                hidden[texel] = if admitted { 0 } else { 255 };
-            }
-            if hidden == tile.hidden {
-                continue;
-            }
-            match hidden_mask(&hidden) {
-                Ok(image) => {
-                    crate::rebuild_guard::count(crate::rebuild_guard::Rebuild::MaterialRebind, 1);
-                    tile.texture.update(&image);
-                    tile.hidden = hidden;
-                }
-                Err(error) => crate::frame_error::report_once(&error),
+            if let Err(error) = tile.apply_mask(view.hidden_chunks(&tile.chunks)) {
+                crate::frame_error::report_once(&error);
+                applied = false;
             }
         }
+        self.mask_view = applied.then_some(view);
     }
 
     /// Build GPU resources with the loading budget while priority tiles are set,
@@ -222,6 +291,7 @@ impl TerrainMaterials {
         self.layers = LayerArrays::default();
         self.materials.clear();
         self.tiles.clear();
+        self.mask_view = None;
         self.light = None;
         self.water = super::water::WaterMaterials::default();
     }
@@ -361,6 +431,7 @@ impl TerrainMaterials {
                 hidden,
                 chunks: std::mem::take(&mut build.bounds),
             });
+            self.mask_view = None;
         }
         for body in build.collisions.drain(..) {
             root.add_child(&body);
@@ -454,7 +525,7 @@ impl<'a> ChunkMaterialInputs<'a> {
     }
 }
 
-fn world_box(transform: glam::Affine3A, min: Vec3, max: Vec3) -> (Vec3, Vec3) {
+fn world_box(transform: Affine3A, min: Vec3, max: Vec3) -> (Vec3, Vec3) {
     let mut world_min = Vec3::splat(f32::INFINITY);
     let mut world_max = Vec3::splat(f32::NEG_INFINITY);
     for bits in 0..8 {
@@ -523,6 +594,51 @@ mod tests {
         let (min, max) = world_box(transform, Vec3::ZERO, Vec3::new(2.0, 1.0, 3.0));
         assert_eq!(min, Vec3::new(10.0, 3.0, -2.0));
         assert_eq!(max, Vec3::new(12.0, 4.0, 1.0));
+    }
+
+    #[test]
+    fn terrain_portal_masks_follow_windows_interiors_and_world_transform() {
+        let chunks = [
+            (0, Vec3::new(-4.0, 0.0, 0.0), Vec3::new(-2.0, 1.0, 1.0)),
+            (1, Vec3::new(2.0, 0.0, 0.0), Vec3::new(4.0, 1.0, 1.0)),
+        ];
+        let closed = [];
+        let east = [vec![HalfSpace {
+            normal: Vec3::X,
+            d: 0.0,
+        }]];
+        let west = [vec![HalfSpace {
+            normal: Vec3::NEG_X,
+            d: 0.0,
+        }]];
+        let west_room = [(Vec3::new(-5.0, 0.0, 0.0), Vec3::new(-1.0, 2.0, 2.0))];
+        let translated = Affine3A::from_translation(Vec3::new(5.0, 0.0, 0.0));
+        let mut applied = None;
+        let mut mask = [0; CHUNKS_PER_SIDE * CHUNKS_PER_SIDE];
+        for (world, windows, interiors, expected) in [
+            (Affine3A::IDENTITY, Some(&closed[..]), &[][..], [255, 255]),
+            (Affine3A::IDENTITY, Some(&east[..]), &[][..], [255, 0]),
+            (Affine3A::IDENTITY, Some(&east[..]), &[][..], [255, 0]),
+            (Affine3A::IDENTITY, Some(&east[..]), &west_room[..], [0, 0]),
+            (
+                Affine3A::IDENTITY,
+                Some(&west[..]),
+                &west_room[..],
+                [0, 255],
+            ),
+            (translated, Some(&west[..]), &west_room[..], [255, 255]),
+            (translated, None, &[][..], [0, 0]),
+            (Affine3A::IDENTITY, None, &[][..], [0, 0]),
+        ] {
+            if let Some(next) =
+                TerrainMaskView::changed_from(applied.as_ref(), world, windows, interiors)
+            {
+                mask = next.hidden_chunks(&chunks);
+                applied = Some(next);
+            }
+            assert_eq!(mask[..2], expected);
+            assert!(mask[2..].iter().all(|&value| value == 0));
+        }
     }
 
     /// Every authored tile a campsite streams, as the character-select background requests it.
