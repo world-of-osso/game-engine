@@ -127,10 +127,8 @@ impl GameClient {
             // Retail SpinnerTemplate turns once every two seconds. This only animates
             // the existing Control; it does not change the dialog's lifetime.
             spinner.set_pivot_offset(Vector2::splat(15.0));
-            spinner.set_rotation(
-                (spinner.get_rotation() + delta * std::f32::consts::PI)
-                    .rem_euclid(std::f32::consts::TAU),
-            );
+            let rotation = spinner.get_rotation() + delta * std::f32::consts::PI;
+            spinner.set_rotation(rotation.rem_euclid(std::f32::consts::TAU));
         }
         Ok(())
     }
