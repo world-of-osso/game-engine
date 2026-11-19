@@ -127,6 +127,8 @@ class PlayerBundleTest(unittest.TestCase):
                 (data / name).mkdir(parents=True)
             write_empty_ui_db2(data)
             (data / 'cache/model-asset-index.json').write_text('{"version":1,"assets":[]}')
+            for fdid in bundle.NAV_BAR_FILE_FDIDS:
+                (data / f'textures/{fdid}.blp').write_bytes(b'BLP2 fixture')
             asset = data / 'textures/12.blp'
             asset.write_bytes(b'asset')
             artifacts = root / 'windows'
