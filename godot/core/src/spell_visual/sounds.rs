@@ -1,7 +1,17 @@
 use super::*;
 use std::io::{BufRead, BufReader};
 
+// Active SoundKitEntry: BowRelease02, GunFire01–03, spell_hu_crossbowshoot_01–06.
+pub const BOW_RELEASE_KIT: u32 = 15_926;
+pub const GUN_RELEASE_KIT: u32 = 39_329;
+pub const CROSSBOW_RELEASE_KIT: u32 = 40_010;
+const RANGED_KITS: &[u32] = &[BOW_RELEASE_KIT, GUN_RELEASE_KIT, CROSSBOW_RELEASE_KIT];
+
 impl SpellVisualCatalog {
+    pub fn sound_kit(&self, id: u32) -> Option<&KitSound> {
+        self.sound_kits.get(&id)
+    }
+
     /// The `SoundKit`s kits, missiles, unit voices and melee reference, with their
     /// `SoundKitEntry` files.
     pub(super) fn read_sound_kits(&mut self, dir: &Path) -> Result<(), String> {
@@ -12,6 +22,7 @@ impl SpellVisualCatalog {
             .chain(self.missiles.values().flatten().map(|row| row.sound_kit))
             .chain(self.voices.sound_kits())
             .chain(self.melee.sound_kits())
+            .chain(RANGED_KITS.iter().copied())
             .filter(|&id| id != 0)
             .collect();
         self.read_referenced_sounds(dir, &referenced)?;

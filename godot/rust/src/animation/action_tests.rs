@@ -291,6 +291,28 @@ fn attack_clip_reports_its_swoosh_then_its_hit() {
     assert!((6..=7).contains(&(hit_frame - swoosh_frame)), "{fired:?}");
 }
 
+#[test]
+fn survival_shooting_clips_report_one_ranged_release() {
+    use shared::protocol::RangedWeapon;
+    for weapon in [RangedWeapon::Bow, RangedWeapon::Gun, RangedWeapon::Crossbow] {
+        let mut player = human_male_hd();
+        player.update_locomotion(STAND, false, false).unwrap();
+        let clip = crate::world::ranged_attack_clip(weapon);
+        assert!(
+            player
+                .play_action(clip, false, ActionPriority::Combat)
+                .unwrap()
+        );
+        advance(&mut player, 120);
+        let releases = player
+            .take_fired_events()
+            .into_iter()
+            .filter(|event| event == b"$BWR")
+            .count();
+        assert_eq!(releases, 1, "{weapon:?} attack clip {clip}");
+    }
+}
+
 /// A hit reaction arriving mid-swing does not cut the swing short: its `$CSS` and
 /// `$CAH` still fire; a swing replaces a playing reaction.
 #[test]

@@ -720,6 +720,7 @@ fn check_combat_log(run: &mut Run) -> Result<(), String> {
             amount: 12.4,
             spell_id: 0,
             event_type: CombatEventType::MeleeDamage,
+            ranged_weapon: None,
         },
     );
     let line = format!(

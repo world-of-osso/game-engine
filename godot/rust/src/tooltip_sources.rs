@@ -11,7 +11,7 @@
 use game_engine_core::spell_catalog::{CasterPower, SpellTextContext};
 use game_engine_ui_model::bag_data::{InventorySlot, InventoryState};
 use game_engine_ui_model::buff_frame_component::parse_button_name;
-use game_engine_ui_model::character_frame::{paperdoll_button, parse_equipment_slot_action};
+use game_engine_ui_model::character_frame::paperdoll_button_by_name;
 use game_engine_ui_model::chat_frame_component::chat_spell_id;
 use game_engine_ui_model::game_tooltip::hud::{
     backpack_tooltip, calendar_tooltip, clock_tooltip, empty_bag_slot_tooltip,
@@ -1132,18 +1132,18 @@ impl GameClient {
     /// an empty slot shows its slot name. None while the cursor holds an item.
     fn paperdoll_tooltip(&mut self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
         let ui = hit.ui.bind();
-        let slot = read_owner(ui.registry()?, hit.frame, |frame| {
-            parse_equipment_slot_action(frame.onclick.as_deref()?)
+        let button = read_owner(ui.registry()?, hit.frame, |frame| {
+            paperdoll_button_by_name(name_of(frame)?)
         })?;
         drop(ui);
         if !self.bags.cursor.item.is_empty() {
             return None;
         }
-        let location = ItemLocation::Equipment(slot);
+        let location = ItemLocation::Equipment(button.slot);
         if let Some(item) = self.merchant.session.inventory.item_at(location) {
             return Some(self.item_tooltip(item.clone()));
         }
-        let tooltip = empty_paperdoll_slot_tooltip(paperdoll_button(slot)?.label);
+        let tooltip = empty_paperdoll_slot_tooltip(button.label);
         Some(HoveredTooltip::text(tooltip))
     }
 

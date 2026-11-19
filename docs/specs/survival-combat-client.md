@@ -5,6 +5,8 @@ A survivor (game-server `docs/specs/survival-mode.md` section 8 "Combat, ammunit
 ## What it must do
 
 - [x] Right-clicking an attackable zombie while alive starts auto-attack; a survivor with no weapon swings with the native AttackUnarmed clip (16). Death discards the local auto-attack victim and does not queue new attacks, so a fresh click on the same zombie after release can attack again.
+- [x] In Forever only, a survivor's Character frame has a Ranged item button to the right of Off Hand, with the same tooltip, item cursor and inventory operations as Main Hand. The Standard Character frame has no Ranged button. The Classic reference is [Gethe's Vanilla PaperDollFrame `CharacterRangedSlot`](https://github.com/Gethe/wow-ui-source/blob/classic_era/Interface/AddOns/Blizzard_CharacterFrame/Vanilla/PaperDollFrame.xml#L621-L634).
+- [x] A survivor draws the server-selected weapon and stows the other with no manual action. In the world, the ranged grip, Ready pose and attack clip match the weapon (bow or rifle grip), and its release plays the matching bow, gun or crossbow sound, even on a miss. A melee attack uses its melee clip and melee sounds. The M2 action blends into and out of the current pose and keeps the right item in hand until the clip ends.
 - [x] The account connection subscribes to `SurvivalActionBar`, `SurvivalAmmo`, `SurvivalNoise` and `SurvivalCombatError`; without the subscription the bridge drops them before dispatch.
 - [x] The main action bar shows the survivor's abilities from `SurvivalActionBar` (a new survivor's known abilities in order, saved by the server) with their action bar icons; pressing a slot's key or clicking it sends `SurvivalAbility` with the selected target. A survival slot and a standard action never share a slot: placing one clears the other.
 - [x] Dragging an ability row from the Skills tab onto an action button places it there (`SetSurvivalAction`) and shows it at once; the server answers a refused placement with the unchanged bar.
@@ -16,6 +18,8 @@ A survivor (game-server `docs/specs/survival-mode.md` section 8 "Combat, ammunit
 - [x] Entering the world drops the previous character's bar, ammunition, noise and running cast; the entering survivor's follow.
 
 ## How it works
+
+- [Dual-weapon presentation](../wiki/systems/survival-dual-weapon-client.md) — ranged paper doll, authoritative sheath and shot outcomes, and native release cues.
 
 - `game_engine_ui_model::survival_combat::SurvivalCombatState` (`Account::survival_combat`) keeps the bar, ammunition, last noise, cooldowns and the running ability cast (`survival_ability_cast::AbilityCast`, cast IDs from `0x5341_0000`); it builds each slot's `SurvivalButton` (icon, count, usability, checked, cooldown) and its tooltip.
 - `Account::dispatch_survival_combat_message` routes the WP5 messages; `dispatch_survival_skill_message` feeds ability results to the cast state before the host shows refusals.
@@ -34,6 +38,9 @@ A survivor (game-server `docs/specs/survival-mode.md` section 8 "Combat, ammunit
 
 ## Tests asserting this spec
 
+- `godot/ui-model/tests/forever_character_frame.rs::survival_ranged_slot_is_a_forever_only_equipment_button` — mode/skin gate, exact sibling placement, icon and item cursor route.
+- `godot/rust/src/world_models.rs::survival_weapon_visual_swaps_the_gun_and_club_without_reequipping` and `animation/action_tests.rs::survival_shooting_clips_report_one_ranged_release` — real item placements and M2 firing events.
+
 - `godot/ui-model/src/survival_combat_tests.rs` — `the_bar_holds_the_servers_slots_and_local_changes`, `shots_show_the_ammunition_count_and_grey_out_without_it`, `stamina_load_and_toggles_set_the_buttons_state`, `cooldowns_run_from_the_snapshot`, `ability_tooltips_name_cost_cooldown_effect_and_ammunition`, `refusals_read_as_the_ui_errors`.
 - `godot/ui-model/src/survival_ability_cast_tests.rs` — an aim is a named cast until done; cancelled and end-refused aims interrupt; other presses and instant abilities leave it.
 - `godot/ui-model/tests/forever_action_bars.rs` `action_buttons_show_their_count_checked_state_and_usability` — the action button widgets in the Forever tree.
@@ -42,7 +49,7 @@ A survivor (game-server `docs/specs/survival-mode.md` section 8 "Combat, ammunit
 
 ## Known gaps (current cycle)
 
-- [ ] The protocol revision is shared-protocol `survival/wp5`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.
+- [ ] The ranged attack field changes `CombatEvent` on the wire. Until `survival-dual-weapon` lands in shared-protocol, build the client with `SIBLING_SHARED_PROTOCOL` pointing at that checkout and run against a server built against the same revision.
 - [ ] `SurvivalNoise` is kept but not shown; the spec gives no noise display.
 - [ ] Dragging from the Skills tab has no automated test and was not exercised in the live proof (2026-11-15).
 

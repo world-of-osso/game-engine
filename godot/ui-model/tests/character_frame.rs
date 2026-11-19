@@ -180,13 +180,23 @@ fn uifixes_right_click_unequips_chest_and_mainhand_or_reports_full_bags() {
 
 #[test]
 fn every_retail_paperdoll_button_clicks_with_its_own_equipment_slot() {
-    let registry = build(view(&InventoryState::default(), None));
+    use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
+
     assert_eq!(PAPERDOLL_BUTTONS.len(), 18);
-    for button in &PAPERDOLL_BUTTONS {
-        let action = onclick(&registry, button.name).expect(button.name);
-        assert_eq!(parse_equipment_slot_action(&action), Some(button.slot));
-    }
     assert!(paperdoll_button(EquipmentSlot::Ranged).is_none());
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        let registry = build(view(&InventoryState::default(), None));
+        for button in &PAPERDOLL_BUTTONS {
+            let action = onclick(&registry, button.name).expect(button.name);
+            assert_eq!(parse_equipment_slot_action(&action), Some(button.slot));
+        }
+        assert!(
+            registry.get_by_name("CharacterRangedSlot").is_none(),
+            "{skin:?}"
+        );
+    }
+    set_thread_skin(ActiveSkin::Modern);
 }
 
 #[test]

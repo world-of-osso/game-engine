@@ -14,8 +14,8 @@ use std::path::Path;
 
 use game_engine_core::spell_visual::read_animation_fallbacks;
 use godot::prelude::*;
-use shared::components::{EquipmentAppearance, EquipmentVisualSlot};
-use shared::protocol::{CombatEvent, CombatEventType};
+use shared::components::{EquipmentAppearance, EquipmentVisualSlot, SheathState};
+use shared::protocol::{CombatEvent, CombatEventType, RangedWeapon};
 
 use super::{UnitNode, WorldUnits};
 use crate::animation::{ActionPriority, WowAnimationPlayer};
@@ -34,6 +34,21 @@ const COMBAT_WOUND: u16 = 9;
 const COMBAT_CRITICAL: u16 = 10;
 const SHIELD_BLOCK: u16 = 24;
 const DODGE: u16 = 30;
+
+/// AnimationData: a bow draws with the left hand; gun and crossbow use the rifle grip.
+pub(crate) fn ranged_attack_anim(weapon: RangedWeapon) -> u16 {
+    match weapon {
+        RangedWeapon::Bow => 46,                          // AttackBow
+        RangedWeapon::Gun | RangedWeapon::Crossbow => 49, // AttackRifle
+    }
+}
+
+fn ranged_ready_anim(weapon: RangedWeapon) -> u16 {
+    match weapon {
+        RangedWeapon::Bow => 29,                          // ReadyBow
+        RangedWeapon::Gun | RangedWeapon::Crossbow => 48, // ReadyRifle
+    }
+}
 
 /// The main-hand weapon class that selects melee, parry and ready clips.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -176,21 +191,51 @@ impl UnitNode {
 
 /// The main-hand weapon class and subclass of `unit`'s equipment or virtual items;
 /// `None` while the gear rows load.
-pub(super) fn unit_weapon_class(
+pub(super) fn sync_weapon_classes(unit: &mut UnitNode, models: &WorldModels) {
+    let (melee, subclass, ranged) = classify_unit_weapons(unit, models);
+    unit.weapon = melee;
+    unit.main_hand_subclass = subclass;
+    unit.ranged_weapon = ranged;
+}
+
+fn classify_unit_weapons(
     unit: &UnitNode,
     models: &WorldModels,
-) -> Option<(MeleeWeapon, Option<u8>)> {
+) -> (MeleeWeapon, Option<u8>, Option<RangedWeapon>) {
     let Some(equipment) = unit.equipment() else {
-        return Some((MeleeWeapon::Unarmed, None));
+        return Default::default();
     };
-    match models.loaded_gear() {
-        Ok(Some(gear)) => Some(main_hand_weapon(equipment, |item| {
-            gear.weapon_subclass(item)
-        })),
-        Ok(None) => None,
+    let gear = match models.loaded_gear() {
+        Ok(Some(gear)) => gear,
+        Ok(None) => return (unit.weapon, unit.main_hand_subclass, unit.ranged_weapon),
         Err(error) => {
             godot_error!("{} weapon class: {error}", unit.name);
-            Some(main_hand_weapon(equipment, |_| None))
+            let (weapon, subclass) = main_hand_weapon(equipment, |_| None);
+            return (weapon, subclass, None);
+        }
+    };
+    let subclass_of = |item| gear.weapon_subclass(item);
+    let (melee, subclass) = main_hand_weapon(equipment, subclass_of);
+    let ranged = if unit.is_player {
+        equipment
+            .entries
+            .iter()
+            .find(|entry| entry.slot == EquipmentVisualSlot::Ranged && !entry.hidden)
+            .and_then(|entry| entry.item_id)
+            .and_then(subclass_of)
+            .and_then(RangedWeapon::from_weapon_subclass)
+    } else {
+        None
+    };
+    (melee, subclass, ranged)
+}
+
+impl UnitNode {
+    pub(super) fn drawn_ranged_weapon(&self) -> Option<RangedWeapon> {
+        if self.sheath == Some(SheathState::Ranged) {
+            self.ranged_weapon
+        } else {
+            None
         }
     }
 }
@@ -203,9 +248,17 @@ pub(super) fn stance_clip(
     movement_id: u16,
     in_combat: bool,
     weapon: MeleeWeapon,
+    drawn_ranged: Option<RangedWeapon>,
     fallbacks: &HashMap<u16, u16>,
 ) -> u16 {
-    let stance = combat_stance(movement_id, in_combat, weapon);
+    let stance = if in_combat
+        && movement_id == 0
+        && let Some(ranged) = drawn_ranged
+    {
+        ranged_ready_anim(ranged)
+    } else {
+        combat_stance(movement_id, in_combat, weapon)
+    };
     if stance == movement_id {
         return movement_id;
     }
@@ -263,14 +316,11 @@ impl WorldUnits {
 
     /// The attacker's swing and the victim's reaction to one melee outcome.
     pub fn apply_combat_event(&mut self, event: &CombatEvent) -> Result<(), String> {
-        if !is_melee_swing(&event.event_type) {
+        if event.ranged_weapon.is_none() && !is_melee_swing(&event.event_type) {
             return Ok(());
         }
         let mut errors = Vec::new();
-        let swing = self.unit_weapon(event.attacker).attack_anim();
-        if let Err(error) =
-            self.play_unit_action(event.attacker, swing, false, ActionPriority::Combat)
-        {
+        if let Err(error) = self.play_weapon_attack(event) {
             errors.push(error);
         }
         let victim_weapon = self.unit_weapon(event.target);
@@ -285,6 +335,38 @@ impl WorldUnits {
         } else {
             Err(errors.join("; "))
         }
+    }
+
+    fn play_weapon_attack(&mut self, event: &CombatEvent) -> Result<(), String> {
+        let clip = event.ranged_weapon.map_or_else(
+            || self.unit_weapon(event.attacker).attack_anim(),
+            ranged_attack_anim,
+        );
+        let playing = self.play_unit_action(event.attacker, clip, false, ActionPriority::Combat)?;
+        let (Some(clip), Some(unit)) = (playing, self.units.get_mut(&event.attacker)) else {
+            return Ok(());
+        };
+        // The outcome can arrive before the corresponding UnitPose. Keep the weapon
+        // that made the swing in hand for its authored clip, not a network time estimate.
+        if event.ranged_weapon.is_some() || unit.ranged_weapon.is_some() {
+            let sheath = if event.ranged_weapon.is_some() {
+                SheathState::Ranged
+            } else {
+                SheathState::Melee
+            };
+            unit.attack_sheath = Some((sheath, clip));
+            super::place_unit_weapons(unit, sheath, &mut self.models);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn playing_ranged_attack(&self, id: u64) -> bool {
+        self.units
+            .get(&id)
+            .and_then(|unit| unit.attack_sheath)
+            .is_some_and(|(sheath, clip)| {
+                sheath == SheathState::Ranged && self.unit_action_id(id) == Some(clip)
+            })
     }
 
     /// The main-hand weapon class of unit `id`.

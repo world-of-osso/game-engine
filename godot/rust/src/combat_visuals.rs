@@ -19,7 +19,9 @@ impl GameClient {
     ) -> Result<(), FrameError> {
         match message {
             CombatMessage::Event(event) => {
-                let voiced = self.spell_effects.observe_melee(&event, &self.world);
+                let voiced = self
+                    .spell_effects
+                    .observe_weapon_attack(&event, &self.world);
                 self.world.apply_combat_event(&event)?;
                 Ok(voiced?)
             }

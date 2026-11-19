@@ -79,6 +79,16 @@ pub fn virtual_item_attachment(
     sheathe_type: u8,
     sheath: SheathState,
 ) -> Option<u32> {
+    weapon_attachment(slot, inventory_type, sheathe_type, sheath, true)
+}
+
+fn weapon_attachment(
+    slot: EquipmentVisualSlot,
+    inventory_type: u8,
+    sheathe_type: u8,
+    sheath: SheathState,
+    keep_unsheathable_hand_item: bool,
+) -> Option<u32> {
     let drawn = match slot {
         EquipmentVisualSlot::MainHand | EquipmentVisualSlot::OffHand => {
             sheath == SheathState::Melee
@@ -99,10 +109,11 @@ pub fn virtual_item_attachment(
         (4, _) => Some(ATTACH_MIDDLE_BACK_SHEATH),
         _ => None,
     };
-    if !drawn && slot == EquipmentVisualSlot::Ranged {
-        return sheathed;
-    }
-    if !drawn && sheathed.is_some() {
+    if !drawn
+        && (slot == EquipmentVisualSlot::Ranged
+            || !keep_unsheathable_hand_item
+            || sheathed.is_some())
+    {
         return sheathed;
     }
     Some(match (slot, inventory_type) {
@@ -302,6 +313,26 @@ impl NpcGearData {
             .and_then(|item| self.sheathe_type(item))
             .unwrap_or(0);
         virtual_item_attachment(entry.slot, entry.inventory_type, sheathe_type, sheath)
+    }
+
+    /// When a player draws a ranged weapon, clear both hands of melee equipment.
+    /// An inactive hand item with no authored stow point must not stay in the grip.
+    pub fn player_weapon_placement(
+        &self,
+        entry: &EquippedAppearanceEntry,
+        sheath: SheathState,
+    ) -> Option<u32> {
+        let sheathe_type = entry
+            .item_id
+            .and_then(|item| self.sheathe_type(item))
+            .unwrap_or(0);
+        weapon_attachment(
+            entry.slot,
+            entry.inventory_type,
+            sheathe_type,
+            sheath,
+            sheath != SheathState::Ranged,
+        )
     }
 
     /// Each shown virtual item with its attachment under `sheath`.

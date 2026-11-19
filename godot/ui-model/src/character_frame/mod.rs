@@ -191,7 +191,7 @@ pub struct PaperDollButton {
     /// `Interface\PaperDoll\UI-PaperDoll-Slot-*` (`GetInventorySlotInfo`).
     pub empty_texture: u32,
     pub column: Column,
-    /// Row in its column (0 top), or 0/1 for the weapon pair.
+    /// Row in its column (0 top), or index in the bottom weapon row.
     pub row: u8,
 }
 
@@ -294,8 +294,28 @@ pub const PAPERDOLL_BUTTONS: [PaperDollButton; 18] = {
     ]
 };
 
+// Blizzard_CharacterFrame/Vanilla/PaperDollFrame.xml: CharacterRangedSlot is the
+// same item button, one step to the right of CharacterSecondaryHandSlot.
+pub const SURVIVAL_RANGED_BUTTON: PaperDollButton = button(
+    EquipmentSlot::Ranged,
+    "CharacterRangedSlot",
+    "Ranged",
+    136_520,
+    (Column::Bottom, 2),
+);
+
+/// Look up a slot in the Retail paper doll, without Survival's extra button.
 pub fn paperdoll_button(slot: EquipmentSlot) -> Option<&'static PaperDollButton> {
     PAPERDOLL_BUTTONS.iter().find(|button| button.slot == slot)
+}
+
+/// Resolve a rendered tooltip owner by button name (`PDF.lua:1497-1505,1542-1545`).
+/// The paper doll only renders `CharacterRangedSlot` for a Forever survivor.
+pub fn paperdoll_button_by_name(name: &str) -> Option<&'static PaperDollButton> {
+    PAPERDOLL_BUTTONS
+        .iter()
+        .chain([&SURVIVAL_RANGED_BUTTON])
+        .find(|button| button.name == name)
 }
 
 impl PaperDollButton {
@@ -308,7 +328,10 @@ impl PaperDollButton {
             Column::Left => (left, top + row * step),
             Column::Right => (right, top + row * step),
             Column::Bottom if self.row == 0 => layout.main_hand,
-            Column::Bottom => (layout.off_hand_x, layout.main_hand.1),
+            Column::Bottom => {
+                let step = layout.off_hand_x - layout.main_hand.0;
+                (layout.main_hand.0 + row * step, layout.main_hand.1)
+            }
         }
     }
 }
@@ -405,6 +428,8 @@ pub struct CharacterFrameView {
     pub level: LevelLine,
     /// One per [`PAPERDOLL_BUTTONS`] entry, in that order.
     pub slots: Vec<PaperDollSlotView>,
+    /// Present for a survivor, even when slot 18 is empty. Only Forever draws it.
+    pub survival_ranged_slot: Option<PaperDollSlotView>,
     /// `STAT_AVERAGE_ITEM_LEVEL` value; `None` below [`MIN_LEVEL_FOR_ITEM_LEVEL`].
     pub item_level: Option<String>,
     /// `AttributesCategory` lines; empty hides the category.
@@ -525,18 +550,25 @@ pub fn paperdoll_slots(
 ) -> Vec<PaperDollSlotView> {
     PAPERDOLL_BUTTONS
         .iter()
-        .map(|button| {
-            let Some(item) = inventory.item_at(ItemLocation::Equipment(button.slot)) else {
-                return PaperDollSlotView::default();
-            };
-            PaperDollSlotView {
-                icon_fdid: item.icon_fdid,
-                quality_border: item.quality.border_color(),
-                count: item.count,
-                locked: cursor_source == Some(ItemLocation::Equipment(button.slot)),
-            }
-        })
+        .map(|button| paperdoll_slot(inventory, button.slot, cursor_source))
         .collect()
+}
+
+pub fn paperdoll_slot(
+    inventory: &InventoryState,
+    slot: EquipmentSlot,
+    cursor_source: Option<ItemLocation>,
+) -> PaperDollSlotView {
+    let location = ItemLocation::Equipment(slot);
+    let Some(item) = inventory.item_at(location) else {
+        return PaperDollSlotView::default();
+    };
+    PaperDollSlotView {
+        icon_fdid: item.icon_fdid,
+        quality_border: item.quality.border_color(),
+        count: item.count,
+        locked: cursor_source == Some(location),
+    }
 }
 
 /// The 16 slots `GetAverageItemLevel` counts: every slot but shirt and tabard.
@@ -683,6 +715,11 @@ fn paperdoll_frame(view: &CharacterFrameView) -> Element {
         &view.enhancements,
     ));
     children.extend(slots(&view.slots));
+    if thread_skin() == ActiveSkin::Forever
+        && let Some(ranged) = &view.survival_ranged_slot
+    {
+        children.extend(slot_button(&SURVIVAL_RANGED_BUTTON, ranged));
+    }
     children.extend(art::inset_right_border());
     children
 }

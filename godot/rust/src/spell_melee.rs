@@ -12,8 +12,11 @@
 //! - `$SCD` plays the unit's `SpellCastDirectedSoundID`.
 //! - An NPC whose death clip starts plays its `SoundDeathID`.
 
-use game_engine_core::spell_visual::{KitSound, MeleeHand, SwingResult, UnitSound};
-use shared::protocol::{CombatEvent, CombatEventType};
+use game_engine_core::spell_visual::{
+    BOW_RELEASE_KIT, CROSSBOW_RELEASE_KIT, GUN_RELEASE_KIT, KitSound, MeleeHand, SwingResult,
+    UnitSound,
+};
+use shared::protocol::{CombatEvent, CombatEventType, RangedWeapon};
 
 use super::{SoundCue, SpellEffects, join_errors};
 use crate::spell_sounds::SoundSource;
@@ -50,12 +53,21 @@ fn swing_result(kind: &CombatEventType) -> Option<SwingResult> {
 }
 
 impl SpellEffects {
-    /// Hold a melee swing until its attacker's attack clip lands it, and voice the
-    /// attacker's exertion.
-    pub fn observe_melee(&mut self, event: &CombatEvent, world: &WorldUnits) -> Result<(), String> {
+    /// Queue the selected weapon's audio for its next animation events.
+    pub fn observe_weapon_attack(
+        &mut self,
+        event: &CombatEvent,
+        world: &WorldUnits,
+    ) -> Result<(), String> {
+        if let Some(weapon) = event.ranged_weapon {
+            self.swings.remove(&event.attacker);
+            self.ranged_shots.insert(event.attacker, weapon);
+            return Ok(());
+        }
         let Some(result) = swing_result(&event.event_type) else {
             return Ok(());
         };
+        self.ranged_shots.remove(&event.attacker);
         let swing = PendingSwing {
             target: event.target,
             result,
@@ -101,8 +113,9 @@ impl SpellEffects {
         for (unit, event) in world.take_animation_events() {
             let played = match &event {
                 b"$SCD" => self.play_voice(unit, UnitSound::SpellCastDirected, world),
-                b"$CSS" => self.play_swoosh(unit, world),
+                b"$CSS" if !world.playing_ranged_attack(unit) => self.play_swoosh(unit, world),
                 b"$CAH" => self.land_swing(unit, world),
+                b"$BWR" => self.release_shot(unit, world),
                 _ => Ok(()),
             };
             errors.extend(played.err());
@@ -111,6 +124,22 @@ impl SpellEffects {
             errors.extend(self.play_voice(unit, UnitSound::Death, world).err());
         }
         join_errors(errors)
+    }
+
+    fn release_shot(&mut self, unit: u64, world: &WorldUnits) -> Result<(), String> {
+        let Some(weapon) = self.ranged_shots.remove(&unit) else {
+            return Ok(());
+        };
+        let Some(catalog) = self.catalog()? else {
+            return Ok(());
+        };
+        let kit = match weapon {
+            RangedWeapon::Bow => BOW_RELEASE_KIT,
+            RangedWeapon::Gun => GUN_RELEASE_KIT,
+            RangedWeapon::Crossbow => CROSSBOW_RELEASE_KIT,
+        };
+        let sound = catalog.sound_kit(kit).cloned();
+        self.play_melee(sound, unit, SoundSource::Swing, world)
     }
 
     fn play_voice(

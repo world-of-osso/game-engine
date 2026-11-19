@@ -1115,6 +1115,7 @@ fn native_bridge_delivers_all_original_combat_events_once_over_udp() {
             amount: index as f32,
             spell_id: if index == 63 { 0 } else { 133 },
             event_type: kinds[index % kinds.len()].clone(),
+            ranged_weapon: None,
         })
         .collect();
     for event in &expected {
