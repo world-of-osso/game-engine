@@ -23,13 +23,26 @@ VERIFIED: image selection in Retail 70688 `LoadingScreen.cpp` is native, not a L
 
 Native projection now uses a single scale for the decoded crop: `max(window / texture)` for the glue crop, `min(window / texture)` for centered world art, with a black backing layer. These use linear sampling of the uploaded top level, not a downscaled pack or another mip. The position and size of login fields, notices and progress overlays do not depend on the art rectangle. World art does not affect loading readiness. Modern loading-screen skin layers, separate logo compositions and taxi-specific loading sequences are outside this fix. The active Retail `LoadingScreens` export has no rows for some Forever-exclusive map references; those unresolved references are reported, not replaced with another map's art.
 
+### Native measurements — November 19, 2026
+
+VERIFIED through the launcher token environment, owned UDP 5975 and the NVIDIA/Vulkan renderer on a private Xvfb display. Both runs reached the real roster, clicked Enter World, and entered map 0. The before executable is the Linux release extension from the same Windows-bearing pack index; the after executable is a native Linux debug build. These are not Windows-rendered captures or load-time comparisons.
+
+| Viewport | Fixed glue art bounds | Fixed world art bounds |
+| --- | --- | --- |
+| 1920×1080 | 1920×1280; 100 px cropped at top and bottom | 1920×960; 60 px black above and below |
+| 2560×1080 | 2560×1706.67; 313.33 px cropped at top and bottom | 2160×1080; 200 px black on each side |
+
+The resize/progress fixture rejects the old 1440×720 quad at 1280×720 and passes the same assertions at 1280×720, 1920×1080 and 2560×1080 after the fix.
+
 ## Bundle
 
-`target/deploy/player.generated` is a sparse staging directory, not the full assembled shared player. The pack index identifies both the Windows DLL and runtime, even when those native sources are not in that directory. The existing index contains 6375814, staged 6375817, the login KTX2 and the cathedral PNG; it does not contain the two new example destination IDs. The updated assembler stages the full original BLP bytes from local CASC and maps the same data paths for both platforms. The proof ledger distinguishes the existing Windows-bearing index from non-published regenerated texture packs.
+`target/deploy/player.generated` is a sparse staging directory, not the full assembled shared player. The pack index identifies both the Windows DLL and runtime, even when those native sources are not in that directory. The existing index contains 6375814, staged 6375817, the login KTX2 and the cathedral PNG; it does not contain the two new example destination IDs. The updated assembler stages the full original BLP bytes from local CASC and maps the same data paths for both platforms. The Windows-bearing v3 index `a0dc881250e1b…` and the download manifest match the complete SHA-256s of all four source textures above. All 18 indexed chunk digests matched byte slices of those source files. The old bucket pack blobs were not in the local cache; this was not a Windows reinstall or a request to the bucket.
+
+The updated assembler staged 322 original BLPs (628,475,920 bytes) in private `target/deploy/player.generated`. The texture-only v3 index `e8533bc545a3…` packed those 322 files plus the login KTX2. All 323 files reconstructed from their indexed offsets and matched the original bytes, including mip 0 at 2048×1024 for 1498773 and 2992×1684 for 8195041. This tests the shared player data path, not a new Windows executable or deployment.
 
 ## Sources
 
-- `Blizzard_GlueXML/Mainline/{AccountLogin.xml,AccountLogin.lua,CharacterSelect.lua}` and `Blizzard_GlueParent/Mainline/GlueParent.lua`, Gethe/wow-ui-source; local extracted Glue and `/home/osso/Projects/wow-retail-decompile/Wow70688.decrypted.exe`.
+- Gethe/wow-ui-source `Blizzard_GlueXML/Mainline/{AccountLogin.xml,AccountLogin.lua,CharacterSelect.lua}` and `Blizzard_GlueParent/Mainline/GlueParent.lua`; local extracted Glue mirror `90803b8afb90`; `/home/osso/Projects/wow-retail-decompile/Wow70688.decrypted.exe`, SHA-256 `24e5d36d3059574fbde5606f7d061bbab7e61082e310b10861aa955d17a9c18e`.
 - Pinned `data/db2/active/{Map,MapLoadingScreen,LoadingScreens,UiTextureAtlas,UiTextureAtlasMember,UiTextureKit}.csv`, `data/WarbandScene.csv`, and local CASC.
 - Before/after frames, native fit measurements and asset receipts: `/syncthing/AgentShared/2026-11-19/loading-stretch/`. The prior `connecting-3x.png` from November 18 crops only the dialog; it is not a background-size measurement.
 

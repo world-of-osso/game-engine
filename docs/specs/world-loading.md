@@ -11,7 +11,7 @@ World entry and map transfers hide loading once the player's local entry bubble 
 - [x] Register a WMO's active MODD doodads before marking its root complete. Nearby children remain gate prerequisites even when discovered after the initial ADT queue.
 - [x] Prioritize nearby queued/ready placements and their asset loads, including newly discovered WMO doodads. Build local terrain tiles center-first. Far placements are retained, not omitted or marked complete to release loading.
 
-- [ ] On world entry and map transfers, draw the destination's DB2 loading art, including authored region overrides and display-aspect variants. Fit its actual decoded dimensions uniformly in the window, with centered black letterbox or pillarbox margins. Do not display unrelated artwork if an authored record or file is missing.
+- [x] On world entry and map transfers, draw the destination's DB2 loading art, including authored region overrides and display-aspect variants. Fit its actual decoded dimensions uniformly in the window, with centered black letterbox or pillarbox margins. Do not display unrelated artwork if an authored record or file is missing.
 
 ## Map asset identity
 
