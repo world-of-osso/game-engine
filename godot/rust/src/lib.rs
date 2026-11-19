@@ -3635,6 +3635,8 @@ impl GameClient {
                 {
                     self.auras.aura_set_changed(server_id, true);
                 }
+            } else if replicated::is_player_corpse(unit) {
+                self.world.upsert(&mut parent, unit);
             } else if let Some(tree) = unit.get::<shared::protocol::SurvivalTree>() {
                 // A fellable tree draws the map's doodad it stands for, not a model.
                 self.survival_wood.observe_object(server_id, *tree);

@@ -80,7 +80,7 @@ struct LegState {
 }
 
 impl FootIkState {
-    /// Remove the ground solve before the skeleton's parent changes to a seat.
+    /// Remove the ground solve before a seated pose takes over.
     pub(crate) fn restore_authored_pose(
         self,
         animation: &mut crate::animation::WowAnimationPlayer,
