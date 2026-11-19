@@ -11,7 +11,7 @@ Survival adds a physical Ranged equipment slot alongside Main Hand. The server c
 ## Sources
 
 - [Vanilla PaperDollFrame in Gethe's Blizzard UI mirror](https://github.com/Gethe/wow-ui-source/blob/classic_era/Interface/AddOns/Blizzard_CharacterFrame/Vanilla/PaperDollFrame.xml#L621-L634) — `CharacterRangedSlot` after `CharacterSecondaryHandSlot`.
-- [Blizzard 5.0.4 patch notes](https://worldofwarcraft.blizzard.com/en-gb/news/10026010/world-of-warcraft-504-patch-notes) — Standard retains the removal of the Ranged slot.
+- [Blizzard 5.0.4 survival guide](https://worldofwarcraft.blizzard.com/en-us/news/7045643/504-and-mists-of-pandaria-survival-guide) — Standard retains the removal of the Ranged slot.
 - Local `AnimationData.csv`, `Item.csv`, `SoundKitEntry.csv`, HumanMale HD M2 action events and `community-listfile.csv` — clips, attachments and weapon release assets.
 
 ## See Also
