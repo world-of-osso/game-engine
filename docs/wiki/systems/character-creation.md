@@ -64,6 +64,12 @@ Sources: [ChrCustomizationCategory DBD](https://github.com/wowdev/WoWDBDefs/blob
 
 **VERIFIED, yellow Face notice:** The normal creation screen shows `CustomizationSupportNotice` if the selected tab offers any partially rendered choice; the release code does not gate it on a debug option. It is not a claim about the currently selected face. In `db2/12.1.5.70448`, Human male Face option 10 uses `ChrCustomizationBoneSet` rows 582–593 and Tauren male Face option 378 uses rows 260–269. For example, `ChrCustomizationElement` 16952 points Human choice 20 to row 582 (bone FDID 1054937), and 16617 points Tauren choice 1074 to row 260 (bone FDID 1067023). The engine's customization import flags the bone-set references as unsupported but retains the Face materials. The missing part is the choice-specific facial bones, not the hair. The character creation changes do not suppress this player-visible warning.
 
+## Native creation Back navigation (2026-11-18)
+
+**VERIFIED, Retail source:** In `90803b8:retail/AddOns/Blizzard_CharacterCreate`, `Blizzard_CharacterCreate.xml:518,638` wires the focused edit-box and creation-frame key handlers. `Blizzard_CharacterCreate.lua:356–359,2052–2054` sends Escape from both handlers to `NavBack` without a test for text in the edit box. `:583–610` returns from Customize to race/class and exits race/class to character select for standard creation. `Blizzard_GlueParent/Shared/GlueParentUtil.lua:29–43` separately handles Escape for an active glue modal.
+
+**VERIFIED, native input:** The offline fixture injects pressed, released and repeat `InputEventKey` events. With a populated focused name, Escape returns to race/class and preserves the draft on re-entry. A repeat does not skip a step. Without edit focus, Escape returns to race/class, then a second press opens the roster.
+
 ## Skyborne branch — bounded native creation acceptance (2026-10-05)
 
 The historical Bevy patch `36062772` is no longer the support boundary. Since `d5fdcae21`, the `skyborn` branch has a local Forever importer, native core model/customization overlay (`e4abfa89`), creation roster (`9dd52bc8`) and scoped collection lookup (`2d82554a`). The supplied branch history establishes implementation on this branch, not a merge into master.
