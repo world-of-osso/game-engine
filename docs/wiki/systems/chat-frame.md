@@ -39,6 +39,14 @@ This page covers the in-world chat frame `ChatFrame1`. It has the Chattynator Da
 - **RegistryUi additions:** `show_chat_frame`, `set_editbox_text`, `set_frame_alpha` (flash pulse without a rebuild), `frame_viewport_rect` and `release_focus_named`.
 - Not ported: `/who` prints `Who is unavailable.` and group commands print `Group commands are unavailable.`, because Godot has no who or group networking yet.
 
+## Forever `/loc`
+
+The checked Retail `Blizzard_ChatFrameBase/Shared/SlashCommands.lua` and `Mainline/SlashCommandsOverrides.lua` do not register `/loc`. The OOM addon documents `/loc` as a location echo; TrinityCore's different `.gps` command reports the map, zone, area, world position and facing. Retail exposes `C_Map.GetBestMapForUnit` and `C_Map.GetPlayerMapPosition` to addons; no Blizzard output wording is implied here.
+
+The native host handles `ChatCommand::Location` locally and gates it on `LayoutSkin::Forever`. It reads the local player's replicated `Position`, not its predicted node transform. Map identity comes from `Map.db2`; the MCNK under that position supplies the `AreaTable` row (a flagged subzone uses its immediate parent as the zone, matching game-server). The percentages use the same `UiMapAssignment` projection as the World Map's best-map selection. They do not depend on whether the player has the map open or zoomed. `ChatFrame1` renders the result as an ordinary local system line; no chat or admin request is sent.
+
+References: [Retail shared slash commands](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ChatFrameBase/Shared/SlashCommands.lua), [Retail overrides](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ChatFrameBase/Mainline/SlashCommandsOverrides.lua), [OOM](https://www.curseforge.com/wow/addons/oom), [TrinityCore `HandleGPSCommand`](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/scripts/Commands/cs_misc.cpp), and [World Map](world-map.md).
+
 ## Proof
 
 - **Live fixture.** `godot/tests/world_chat_flow.gd` runs against a private game-server on UDP 5089 with `fb_chat`/`Fbchat`. It checks:

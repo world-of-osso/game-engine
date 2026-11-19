@@ -183,6 +183,14 @@ fn zone_text_names_the_subzone_and_colours_by_controlling_faction() {
         3487,SilvermoonCity,\"Silvermoon City\",0,4,2048\n";
     let areas = AreaCatalog::parse(Cursor::new(csv), Path::new("AreaTable.csv")).unwrap();
     assert_eq!(areas.name(24), Some("Northshire Abbey"));
+    assert_eq!(
+        areas.terrain_names(24),
+        (Some("Northshire"), Some("Northshire Abbey"))
+    );
+    assert_eq!(
+        areas.terrain_names(6170),
+        (Some("Northshire"), Some("Northshire"))
+    );
     assert_eq!(areas.pvp(24, FACTION_GROUP_ALLIANCE), ZonePvp::Friendly);
     assert_eq!(areas.pvp(24, FACTION_GROUP_HORDE), ZonePvp::Hostile);
     assert_eq!(areas.pvp(14, FACTION_GROUP_ALLIANCE), ZonePvp::Hostile);

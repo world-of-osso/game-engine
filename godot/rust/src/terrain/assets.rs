@@ -125,6 +125,7 @@ type TileFiles = (CachedFile, Option<CachedFile>, Option<CachedFile>);
 pub(crate) struct NativeMapWdt {
     pub source_product: game_engine_core::asset_product::AssetProduct,
     pub map_id: u32,
+    pub name: String,
     pub path: PathBuf,
     pub flags: wdt::MphdFlags,
     pub tiles: wdt::WdtTiles,
@@ -227,6 +228,7 @@ impl NativeTerrainAssets {
         Ok(NativeMapWdt {
             source_product: identity.source_product,
             map_id: identity.id,
+            name: identity.name.clone(),
             m2_floors,
             m2_solids,
             path,
