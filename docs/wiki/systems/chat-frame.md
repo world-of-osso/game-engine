@@ -41,7 +41,7 @@ This page covers the in-world chat frame `ChatFrame1`. It has the Chattynator Da
 
 ## Forever `/loc`
 
-The checked Retail `Blizzard_ChatFrameBase/Shared/SlashCommands.lua` and `Mainline/SlashCommandsOverrides.lua` do not register `/loc`. The OOM addon documents `/loc` as a location echo; TrinityCore's different `.gps` command reports the map, zone, area, world position and facing. Retail exposes `C_Map.GetBestMapForUnit` and `C_Map.GetPlayerMapPosition` to addons; no Blizzard output wording is implied here.
+The checked Retail 12.1.5.70783 export (`wow-ui-sim-blizzard-ui` `90803b8a`) has no `/loc` registration in the Blizzard UI scripts. The relevant entry points are `Blizzard_ChatFrameBase/Shared/SlashCommands.lua` and `Mainline/SlashCommandsOverrides.lua`. The OOM addon documents `/loc` as a location echo; TrinityCore's different `.gps` command reports the map, zone, area, world position and facing. Retail exposes `C_Map.GetBestMapForUnit` and `C_Map.GetPlayerMapPosition` to addons; no Blizzard output wording is implied here.
 
 The native host handles `ChatCommand::Location` locally and gates it on `LayoutSkin::Forever`. It reads the local player's replicated `Position`, not its predicted node transform. Map identity comes from `Map.db2`; the MCNK under that position supplies the `AreaTable` row (a flagged subzone uses its immediate parent as the zone, matching game-server). The percentages use the same `UiMapAssignment` projection as the World Map's best-map selection. They do not depend on whether the player has the map open or zoomed. `ChatFrame1` renders the result as an ordinary local system line; no chat or admin request is sent.
 
