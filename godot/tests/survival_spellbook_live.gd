@@ -90,7 +90,8 @@ func check_survival_book() -> bool:
 	if not await until(func(): return shown_control(BAR_UI, "ActionButton4CheckedTexture") == null, "Sprint turned off"):
 		return false
 
-	var slot := shown_control(BAR_UI, "ActionButton12")
+	# Forever's default main bar has nine buttons. Slot 9 is empty on a new survivor.
+	var slot := shown_control(BAR_UI, "ActionButton9")
 	if slot == null or slot.get_global_rect().intersects(sprint.get_global_rect()):
 		fail("Destination action button missing or overlapped")
 		return false
@@ -98,10 +99,10 @@ func check_survival_book() -> bool:
 	await tap(KEY_P)
 	# The book fills most of the viewport; if slot 12 was covered, the test must fail.
 	await hover_point(slot.get_global_rect().get_center())
-	if not await until(func(): return sprint_tooltip_has("Run 35% faster"), "Sprint assigned to slot 12"):
+	if not await until(func(): return sprint_tooltip_has("Run 35% faster"), "Sprint assigned to slot 9"):
 		return false
 	await click_control(slot, MOUSE_BUTTON_LEFT)
-	return await until(func(): return shown_control(BAR_UI, "ActionButton12CheckedTexture") != null, "server-confirmed Sprint toggle from the assigned button")
+	return await until(func(): return shown_control(BAR_UI, "ActionButton9CheckedTexture") != null, "server-confirmed Sprint toggle from the assigned button")
 
 func rendered_icon(ability: String) -> bool:
 	var icon := shown_control(BOOK_UI, "SpellBookSurvivalItem%sIcon" % ability)
