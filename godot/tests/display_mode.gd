@@ -36,8 +36,11 @@ func run_test() -> void:
 	if not seed_forever_art():
 		return
 	root.add_child(client)
-	if not await wait_for_startup_menu(client) or inspect_standalone_menu(client) != "":
-		fail("The production Game Menu did not open offline")
+	if not await wait_for_startup_menu(client):
+		return
+	var error := inspect_offline_state(client)
+	if not error.is_empty():
+		fail(error)
 		return
 	if not await click_named(client, "MenuBtnOptions") or not await click_named(client, "OptionsTabgraphics"):
 		return
