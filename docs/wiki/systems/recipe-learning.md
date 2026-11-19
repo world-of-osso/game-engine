@@ -13,6 +13,10 @@ Before this change, Survival books and skill thresholds refreshed `SurvivalRecip
 
 The player bundle includes the atlas through DB2 and explicitly includes the XML/Lua direct files 235399, 1342533, 1342537 and 1342538. The two Oggs use the existing raw sound cache. No canonical assets are changed by this feature.
 
+## Live proof
+
+- VERIFIED (private Linux run, November 19, 2026): the Forever client connected to `127.0.0.1:5985` with a fresh redb and a newly created Survival character. Using the actual bag slot for item 728 consumed one copy and showed “New Recipe Learned!”, “Westfall Stew” and the Retail System chat line. The native playback history recorded 1455 followed by 73919. This proves Ogg load and playback start, not physical audio output: the private Godot instance used its Dummy audio driver. The 1280 × 720 frame and two pixel-preserving 3× crops are under `/syncthing/AgentShared/2026-11-19/recipe-learned/`.
+
 ## See also
 
 - [Professions Frame](../../specs/professions-frame.md#data)

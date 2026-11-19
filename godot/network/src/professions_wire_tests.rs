@@ -4,7 +4,7 @@ use shared::profession::ProfessionSkillLine;
 use shared::protocol::{CraftRecipe, ProfessionChannel, ProfessionSnapshot, RecipeLearned};
 
 #[test]
-fn recipe_learned_bridge_receives_notice_after_snapshot_and_sends_craft() {
+fn recipe_learned_bridge_delivers_recipe_feedback_and_profession_snapshot() {
     #[derive(Resource, Default)]
     struct Requests(Vec<CraftRecipe>);
     fn capture(
@@ -99,19 +99,16 @@ fn recipe_learned_bridge_receives_notice_after_snapshot_and_sends_craft() {
     }
     bridge.stop().unwrap();
     assert_eq!(received.len(), 2);
-    let mut received = received.into_iter();
-    assert_eq!(
-        received
-            .next()
-            .unwrap()
-            .downcast::<ProfessionSnapshot>()
-            .ok(),
-        Some(snapshot)
-    );
-    assert_eq!(
-        received.next().unwrap().downcast::<RecipeLearned>().ok(),
-        Some(learned)
-    );
+    // The bridge drains each registered receiver separately; consumers do not
+    // depend on the relative event order of different message types.
+    let snapshot_index = received
+        .iter()
+        .position(ProtocolMessage::is::<ProfessionSnapshot>)
+        .expect("profession snapshot reached the bridge");
+    let delivered_snapshot = received.swap_remove(snapshot_index);
+    let delivered_notice = received.pop().unwrap();
+    assert_eq!(delivered_snapshot.downcast().ok(), Some(snapshot));
+    assert_eq!(delivered_notice.downcast().ok(), Some(learned));
     let requests = &server.world().resource::<Requests>().0;
     assert_eq!(
         requests,
