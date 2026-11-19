@@ -371,7 +371,8 @@ impl GameClient {
         else {
             return Ok(false);
         };
-        match info.go_type {
+        let go_type = info.go_type;
+        match go_type {
             GAMEOBJECT_TYPE_GUILD_BANK => self.use_guild_vault(id),
             GAMEOBJECT_TYPE_MAILBOX => self.use_mailbox(id),
             GAMEOBJECT_TYPE_CHAIR => self.use_chair(id),

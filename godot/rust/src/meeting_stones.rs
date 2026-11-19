@@ -1,9 +1,5 @@
 //! Stone/ritual use retains the current player target; summon offers use StaticPopup.
-use crate::{
-    GameClient,
-    frame_error::{FrameError, SessionError},
-    replicated::UnitFields,
-};
+use crate::{GameClient, frame_error::SessionError, replicated::UnitFields};
 use game_engine_ui_model::popup::PopupResult;
 use shared::protocol::SummonRequest;
 use std::time::Duration;
