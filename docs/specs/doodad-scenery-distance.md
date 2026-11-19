@@ -15,6 +15,7 @@ Placed ADT doodads are drawn only near the camera and fade out before their far 
 - [ ] Shared materials preserve each placement's lighting, animation and independent fade; restoring full opacity restores its authored shadow state.
 - [ ] A fading doodad keeps its depth writes and casts no shadow (retail admits scenery shadows only within the fade-start radius, solarityclient `SceneryDistance::admits_shadow`).
 - [ ] Moving through a fade band changes a doodad's drawn opacity continuously, with no pop between drawn and undrawn.
+- [ ] An unchanged camera keeps a visible doodad animating at its existing rate and holds a culled doodad's pose. Camera turns, streaming, visibility changes and scenery-shadow radius changes apply on the next cull.
 
 ## How it works
 
@@ -25,13 +26,14 @@ Placed ADT doodads are drawn only near the camera and fade out before their far 
 - `godot/rust/src/terrain/scenery.rs`: size class, far radius, fade band, and `opacity`.
 - `godot/rust/src/assets/material.rs`: the fade shader variant of opaque M2 batches and `SceneryFade`.
 - `godot/shaders/m2.gdshader`: `scenery_opacity`.
-- `godot/rust/src/terrain/objects.rs`: the in-world doodad cull applies opacity each frame.
+- `godot/rust/src/terrain/objects.rs`: the in-world doodad cull applies opacity, portal admission and animation LOD.
 
 ## Tests asserting this spec
 
 - `godot/rust/src/terrain/scenery.rs`: class limits and radii, per-class band edges and snaps, placement scale and rotation, and the box-center origin.
 - `godot/tests/m2_scenery_fade_pixels.gd`: opaque authored variant, opaque fade at 0.5 and 0.25, and alpha-blend fade over a known background.
 - `godot/tests/scenery_material_sharing.gd`: equivalent and unequal materials, animation isolation, fade copy-on-write, shader defaults, and shadow restoration.
+- `godot/tests/wmo_doodads_flow.gd`: the real Stockade portal stops animating when culled and continues to animate after the camera settles.
 
 ## Known gaps
 

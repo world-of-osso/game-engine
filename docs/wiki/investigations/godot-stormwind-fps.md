@@ -495,6 +495,10 @@ culling on with 128 rays per thread and Low BVH build quality.
 Evidence: `data/diagnostics/fps-120-close-2026-11-06/profile/occ-*`, `occimpl-*`,
 `occr-*`; captures in `/syncthing/AgentShared/2026-11-08/fps-120-close/walls-regression/`.
 
+## Exact doodad admission reuse (2026-11-19)
+
+The current-master native profile identified `TerrainObjects::cull_doodads` as the largest named extension leaf. The scenery grid already skipped short-range static placements at an unchanged camera, but animated and long-range doodads still recomputed admission every frame. The camera position, frustum and shadow radius now key the exact admission result, invalidated by placement, WMO group or suppression changes. The animation pass still advances every animated placement's deferred clock and uses the same stride and owner ID; only the geometry decision is reused.
+
 ## Sources
 
 - `src/rendering/camera/culling.rs`: the original doodad, WMO and portal culling. Its 200/2,000/400 yd distances cite no source (commit `f475000f`), so they were not used.
