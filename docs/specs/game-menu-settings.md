@@ -13,6 +13,8 @@ Native menus implement Retail `Blizzard_GameMenu/Shared/GameMenuFrame.lua:139-21
 - [x] Defaults retains the existing category-reset action at SettingsList Header TOPRIGHT(-36,-16),96x22, hidden during search; it is not a footer control.
 - [ ] Existing immediate setting updates and menu-close behavior remain unchanged; this follow-up does not introduce deferred settings or Retail's discard-confirmation workflow.
 
+- [ ] The standalone Game Menu opens Options without an authenticated account. This does not authorize writes to character layouts.
+
 ### Display Mode
 
 - [ ] Options → Graphics offers **Display Mode** in the Forever skin, with **Fullscreen (Windowed)** first and **Windowed** second. There is no exclusive-fullscreen entry.

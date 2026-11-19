@@ -73,9 +73,14 @@ impl GameClient {
         &self,
         system: LayoutSystem,
     ) -> Result<LayoutOptionsView, String> {
+        let names = match self.account.signed_in_hud_layout_path()? {
+            Some(path) => ui_layout_data::layout_names(&path)?,
+            // The standalone menu can show global options without an account's layout file.
+            None => Vec::new(),
+        };
         Ok(LayoutOptionsView {
             active: self.ui_layout.name.clone(),
-            names: ui_layout_data::layout_names(&self.account.hud_layout_path()?)?,
+            names,
             skin: self.ui_layout.skin,
             settings: self.ui_layout.settings,
             system,
