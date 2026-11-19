@@ -3,7 +3,6 @@ use std::fmt;
 
 use ui_toolkit::rsx;
 use ui_toolkit::widget_def::Element;
-use ui_toolkit::widgets::slider::{SliderWidget, slider_widget};
 
 use super::options_menu_component::{
     CameraOptionsView, GraphicsOptionsView, HudOptionsView, KeybindingRowView, KeybindingsView,
@@ -29,22 +28,15 @@ pub const LAYOUT_FONT_KEY: &str = "layout_font";
 mod keybindings_section;
 #[path = "options_menu_active_sections_layout.rs"]
 mod layout_section;
+#[path = "options_minimal_slider.rs"]
+mod minimal_slider;
 #[path = "options_menu_active_sections_nameplates.rs"]
 mod nameplates_section;
 
 const OPTIONS_CONTENT_W: f32 = 665.0;
 const OPTIONS_ROW_W: f32 = OPTIONS_CONTENT_W - 30.0;
 const OPTIONS_LABEL_W: f32 = 252.0;
-const OPTIONS_LABEL_GAP: f32 = 16.0;
-const OPTIONS_VALUE_W: f32 = 76.0;
-const OPTIONS_VALUE_PAD: f32 = 8.0;
-const OPTIONS_SLIDER_X: f32 = OPTIONS_LABEL_W + OPTIONS_LABEL_GAP;
-const OPTIONS_TRACK_W: f32 = OPTIONS_ROW_W - OPTIONS_SLIDER_X - OPTIONS_VALUE_W - OPTIONS_VALUE_PAD;
-const OPTIONS_TRACK_H: f32 = 15.0;
-const OPTIONS_TRACK_BG: &str = "0.10,0.09,0.08,1.0";
-const OPTIONS_TRACK_FILL: &str = "0.43,0.31,0.10,0.92";
-const OPTIONS_THUMB_W: f32 = 18.0;
-const OPTIONS_THUMB_H: f32 = 22.0;
+const OPTIONS_SLIDER_X: f32 = OPTIONS_ROW_W / 2.0 - 80.0;
 const UI_SCALE_MIN: f32 = 0.75;
 const UI_SCALE_MAX: f32 = 1.5;
 const FRAME_RATE_LIMIT_MIN: f32 = 30.0;
@@ -737,37 +729,19 @@ fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
 }
 
 fn slider_row(key: &str, label: &str, value: f32, min: f32, max: f32) -> Element {
-    let pct = normalize(value, min, max).clamp(0.0, 1.0);
-    let action = slider_action(key);
-    let slider_name = format!("Slider{key}");
-    let slider_x = OPTIONS_SLIDER_X.to_string();
-    rsx! {
-        r#frame {
-            name: {DynName(format!("SliderRow{key}"))},
-            width: {OPTIONS_ROW_W},
-            height: 44.0,
-            {row_label(&format!("SliderLabel{key}"), label)}
-            {
-                slider_widget(SliderWidget {
-                    name: &slider_name,
-                    action: &action,
-                    value,
-                    min,
-                    max,
-                    width: OPTIONS_TRACK_W,
-                    interactive_height: 28.0,
-                    track_height: OPTIONS_TRACK_H,
-                    thumb_width: OPTIONS_THUMB_W,
-                    thumb_height: OPTIONS_THUMB_H,
-                    thumb_texture: None,
-                    track_color: OPTIONS_TRACK_BG,
-                    fill_color: OPTIONS_TRACK_FILL,
-                    x: &slider_x,
-                })
-            }
-            {slider_value_text(key, &slider_display(min, max, pct))}
-        }
-    }
+    let caption = slider_display(value, max);
+    let slider = minimal_slider::OptionsSlider {
+        key,
+        value,
+        bounds: (min, max),
+        left: OPTIONS_SLIDER_X,
+        width: minimal_slider::WIDTH,
+        value_text: Some(&caption),
+    };
+    rsx! { r#frame {
+        name:{DynName(format!("SliderRow{key}"))},width:OPTIONS_ROW_W,height:44.0,
+        {row_label(&format!("SliderLabel{key}"), label)} {slider.element()}
+    } }
 }
 
 fn row_label(name: &str, text: &str) -> Element {
@@ -819,24 +793,6 @@ fn segmented_toggle(key: &str, enabled: bool) -> Element {
     } }
 }
 
-fn slider_value_text(key: &str, text: &str) -> Element {
-    rsx! {
-        fontstring {
-            name: {DynName(format!("SliderValue{key}"))},
-            width: 76.0,
-            height: 20.0,
-            text: {text},
-            font_size: 15.0,
-            color: "0.95,0.90,0.74,1.0",
-            justify_h: "RIGHT",
-            pos_type: "absolute",
-            right: 8.0,
-            top: "50%",
-            translate_y: "-50%",
-        }
-    }
-}
-
 fn spacer(name: &str, height: f32) -> Element {
     rsx! {
         r#frame {
@@ -855,17 +811,10 @@ fn slider_action(key: &str) -> String {
     format!("options_slider:{key}")
 }
 
-fn normalize(value: f32, min: f32, max: f32) -> f32 {
-    if (max - min).abs() < f32::EPSILON {
-        0.0
-    } else {
-        (value - min) / (max - min)
-    }
-}
-
-fn slider_display(min: f32, max: f32, pct: f32) -> String {
-    let value = min + (max - min) * pct;
-    if max <= 1.0 {
+fn slider_display(value: f32, max: f32) -> String {
+    if max <= 0.1 {
+        format!("{value:.4}")
+    } else if max <= 1.0 {
         format!("{value:.2}")
     } else {
         format!("{value:.1}")

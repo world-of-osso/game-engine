@@ -214,6 +214,46 @@ fn native_game_menu_model_projects_authored_options_and_reactive_slider_values()
 }
 
 #[test]
+fn forever_minimal_slider_places_source_art_and_real_steppers() {
+    use ui_toolkit::{
+        atlas::{self, ActiveSkin},
+        layout_values::Val::Px,
+        widgets::texture::TextureSource,
+    };
+    atlas::set_thread_skin(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1280.0, 720.0);
+    let mut shared = SharedContext::new();
+    shared.insert(model());
+    Screen::new(game_menu_screen).sync(&shared, &mut registry);
+    let frame = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let track = frame("Slidermaster_volume");
+    assert_eq!(track.position.left, Px(19.0));
+    assert_eq!(track.width.value(), 212.0);
+    let thumb = frame("Slidermaster_volumeThumb");
+    assert_eq!((thumb.width.value(), thumb.height.value()), (20.0, 19.0));
+    let Some(WidgetData::Texture(art)) = &thumb.widget_data else {
+        panic!("slider thumb")
+    };
+    assert_eq!(
+        art.source,
+        TextureSource::Atlas("Minimal_SliderBar_Button".into())
+    );
+    let back = frame("Slidermaster_volumeBack");
+    let next = frame("Slidermaster_volumeForward");
+    assert_eq!(back.position.left, Px(4.0));
+    assert_eq!(next.position.left, Px(235.0));
+    assert_eq!(
+        back.onclick.as_deref(),
+        Some("options_slider_step:master_volume:-1")
+    );
+    assert_eq!(
+        next.onclick.as_deref(),
+        Some("options_slider_step:master_volume:1")
+    );
+    assert_eq!(frame("SliderValuemaster_volume").position.left, Px(256.0));
+}
+
+#[test]
 fn sound_values_update_without_replacing_the_screen() {
     let mut registry = FrameRegistry::new(1280.0, 720.0);
     let mut shared = SharedContext::new();

@@ -704,6 +704,43 @@ pub fn slider_bounds(field: SliderField) -> (f32, f32) {
     }
 }
 
+/// Controls use the same step for dragging, arrow clicks and disabled endpoint art.
+pub fn slider_increment(field: SliderField) -> f32 {
+    match field {
+        SliderField::MouseSensitivity => 0.0005,
+        SliderField::LookSensitivity => 0.001,
+        SliderField::MasterVolume
+        | SliderField::MusicVolume
+        | SliderField::AmbientVolume
+        | SliderField::EffectsVolume => 0.01,
+        SliderField::RenderScale | SliderField::UiScale | SliderField::BloomIntensity => 0.05,
+        SliderField::ZoomSpeed | SliderField::FollowSpeed | SliderField::MinDistance => 0.5,
+        SliderField::ParticleDensity | SliderField::NameplateDistance => 5.0,
+        SliderField::FrameRateLimit => 10.0,
+        SliderField::Layout(slider) => f32::from(slider.range().step),
+        SliderField::Nameplate(StyleSlider::Channel(_, _)) => 0.01,
+        _ => 1.0,
+    }
+}
+
+pub fn snap_slider_value(field: SliderField, value: f32) -> f32 {
+    let (min, max) = slider_bounds(field);
+    let step = slider_increment(field);
+    (min + ((value - min) / step).round() * step).clamp(min, max)
+}
+
+pub fn parse_slider_step_action(action: &str) -> Option<(SliderField, i8)> {
+    let (key, delta) = action
+        .strip_prefix("options_slider_step:")?
+        .split_once(':')?;
+    let delta = match delta {
+        "-1" => -1,
+        "1" => 1,
+        _ => return None,
+    };
+    Some((slider_field_from_key(key)?, delta))
+}
+
 fn mouse_sensitivity_range() -> (f32, f32) {
     (
         client_options_data::MIN_MOUSE_SENSITIVITY,
