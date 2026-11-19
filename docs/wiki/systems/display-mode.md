@@ -16,6 +16,13 @@ Options → Graphics uses Retail's two-entry Display Mode control in the Forever
 
 On Wayland, [Godot requests the mode from the compositor](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/platform/linuxbsd/wayland/display_server_wayland.cpp#L1189-L1199). On X11, it [sends an EWMH fullscreen request and asks the compositor not to bypass composition](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/platform/linuxbsd/x11/display_server_x11.cpp#L2844-L2878). X11 without an EWMH window manager, embedded windows, and headless Godot are not stand-ins for native fullscreen testing.
 
+## Native proof — 2026-11-18
+
+`godot/tests/display_mode.gd` opens the production Game Menu offline, selects the Graphics radio entries through native input, checks the saved file, then checks the first native window of a fresh process. It uses a fixture hook only to set Forever art without selecting an authenticated character. Graphics Defaults restores Windowed. Captures and per-platform receipts are in `/syncthing/AgentShared/2026-11-18/display-mode/`.
+
+- **VERIFIED — Windows Vulkan:** The packaged default started maximized and decorated. The same live HWND changed to `WS_POPUP` with no caption or sizing frame. Godot reported a `3440×1440` client size matching the monitor; Win32 outer bounds were `(0,0)–(3440,1442)`, consistent with Godot's two-pixel offset. Choosing Windowed restored the caption and sizing frame. A fresh process opened with the same borderless geometry; Defaults restored a decorated window. The tests ran in a disposable local profile outside the installed client. The minimal player stage lacked some unrelated sound and UI assets; it was not a full-bundle acceptance run.
+- **VERIFIED — Linux Wayland and X11:** The same production controls switched to native fullscreen at `1280×720` in labwc and `1600×900` in Openbox and returned to Windowed. A fresh process on each backend reopened in the saved fullscreen mode. Wayland traced `xdg_toplevel.set_fullscreen` and `unset_fullscreen`. X11 readback showed `_NET_WM_STATE_FULLSCREEN`, monitor bounds and compositor-bypass hint `2`, then removal of that state when windowed. Both Linux runs used software Vulkan on private displays. The fixture processes did not exit within the teardown allowance after the assertions and were terminated; clean Linux exit is not proved.
+
 ## See Also
 
 - [Game Menu and Settings spec](../../specs/game-menu-settings.md)

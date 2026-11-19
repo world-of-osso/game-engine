@@ -13,13 +13,13 @@ Native menus implement Retail `Blizzard_GameMenu/Shared/GameMenuFrame.lua:139-21
 - [x] Defaults retains the existing category-reset action at SettingsList Header TOPRIGHT(-36,-16),96x22, hidden during search; it is not a footer control.
 - [ ] Existing immediate setting updates and menu-close behavior remain unchanged; this follow-up does not introduce deferred settings or Retail's discard-confirmation workflow.
 
-- [ ] The standalone Game Menu opens Options without an authenticated account. This does not authorize writes to character layouts.
+- [x] The standalone Game Menu opens Options without an authenticated account. This does not authorize writes to character layouts.
 
 ### Display Mode
 
-- [ ] Options → Graphics offers **Display Mode** in the Forever skin, with **Fullscreen (Windowed)** first and **Windowed** second. There is no exclusive-fullscreen entry.
-- [ ] A selection takes effect immediately without the Apply button and persists across a fresh launch. Graphics Defaults returns to Windowed. Profiles without a mode retain their previous startup size and decorations, including the packaged player's maximized start.
-- [ ] On Windows, Linux Wayland, and Linux X11, Fullscreen (Windowed) covers the monitor without decorations or a display video-mode change. Windowed restores a decorated window.
+- [x] Options → Graphics offers **Display Mode** in the Forever skin, with **Fullscreen (Windowed)** first and **Windowed** second. There is no exclusive-fullscreen entry.
+- [x] A selection takes effect immediately without the Apply button and persists across a fresh launch. Graphics Defaults returns to Windowed. Profiles without a mode retain their previous startup size and decorations, including the packaged player's maximized start.
+- [x] On Windows, Linux Wayland, and Linux X11, Fullscreen (Windowed) covers the monitor without decorations or a display video-mode change. Windowed restores a decorated window.
 
 ## How it works
 
@@ -41,6 +41,7 @@ Native menus implement Retail `Blizzard_GameMenu/Shared/GameMenuFrame.lua:139-21
 - `godot/ui-model/tests/game_menu.rs`
 - `godot/ui-model/tests/options_views.rs`
 - `godot/ui-model/tests/options_policy.rs`
+- `godot/core/src/client_options_data_tests.rs`: settings without a mode keep it unset; explicit modes survive RON round-trip.
 - `godot/tests/display_mode.gd`: authored controls, immediate live transition, persistence, and fresh-process mode.
 - `godot/tests/ui_menus_followup.gd`: both-skin native1920x1080 sizes, source-relative anchors and physical clicks.
 - `godot/rust/src/ui/scroll_lists_tests.rs`: actual wheel/end-clamp/partial-row geometry, including first/last binding-button visibility.
