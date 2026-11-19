@@ -37,6 +37,7 @@ World text floats over affected units. Retail `Blizzard_CombatText` separately d
 - `godot/rust/src/combat_text/parity_tests.rs` — outcome text, color, ownership, switches, overflow, both clocks, depth and slots.
 - `godot/core/src/combat_text_options.rs` — deserialization defaults and persistence.
 - `godot/tests/combat_text_capture.gd` — native labels, font, slot isolation, self-frame capacity and the 50-label update-cost probe. Preview events exercise the renderer but are not live gameplay proof.
+- [Forever live check](../wiki/investigations/floating-combat-text-parity.md#engine-live-check--november-19-2026) — selected server events paired with 3× crops; not a Retail raster comparison.
 
 ## Known gaps (current cycle)
 

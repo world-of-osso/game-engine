@@ -23,6 +23,12 @@ This compares the native world strings in Retail 12.1.5.70688 and its Lua self-f
 
 `0x142252c10` has grouped and ungrouped integer format branches, controlled by a runtime global. The exact world grouping default and any separate suffix behavior are not inferred from the function name. Outgoing heal absorb, directional vector admission, native edge/overlap parity, and the CVar for every auto swing remain open. Logs can prove outcome and ownership, not Retail pixel position or style.
 
+## Engine live check — November 19, 2026
+
+**VERIFIED (Forever):** Private-server combat-log events matched 3× crops for received melee and Frostbolt, healing, full and partial absorb, Miss, player damage from physical and Arcane spells, and the pet's orange swing and yellow Bite. `Absorb` also appeared when Frostbolt arrived as `Damage` with `amount=0` and `absorbed=510`. A final Steady Shot displayed `486` with `amount=486`, `overflow=265`, and `crit=true` in the event. The projected em sampled 37.1 → 55.2 → 29.9 px at a fixed label center. A Flash Heal label traveled along the self fountain and faded; a regular Arcane Shot label traveled and faded on the shorter world clock.
+
+The motion samples are label geometry and alpha, not pixel-derived glyph metrics. The capture uses Forever only; it does not verify Modern rendering or Retail raster parity. Rust tests cover the world Resist word and partial self-resist formatting. No live Resist event was captured: the stun-resistance aura applied, but the sampled Snap Kicks did not produce Resist. See `/syncthing/AgentShared/2026-11-19/combat-text-parity/README.md` and its paired events and frame samples.
+
 ## Sources
 
 - [Gethe Retail UI mirror](https://github.com/Gethe/wow-ui-source/tree/live/Interface/AddOns/Blizzard_CombatText) — `Shared/CombatText.lua`, `CombatTextUtil.lua`, `CombatTextConstants.lua`, and Mainline overrides; audited using the local Retail cache.
