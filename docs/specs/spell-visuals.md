@@ -26,7 +26,7 @@ Behavioral fixture: `godot/core/tests/spell_visual.rs::toyfx6_spitzy_inverted_au
 
 - [x] Retail 12.1.5.70448: Tough Jerky (`117`, ItemEffect `3`) uses Food `433` → visual `51`; Tough Hunk of Bread (`4540`, ItemEffect `433`) uses Food `1291822` → visual `81099`. Both use AuraStart → AuraEnd kit `104405` (bread FDID `960850`, attach `1`). Refreshing Spring Water (`159`, ItemEffect `5`) uses Drink `1291950` → visual `281`; cast kit `438` has `SpellVisualAnim 233`, loop ID `61`, and aura kit `247` holds tankard FDID `167090` at attachment `22`.
 - [x] **INFERRED** from `Emotes 418` (`STATE_EAT`, animation `61`) and the Drink kit's explicit animation: held hit-unit kits with consumption sounds `3373`/`3374` use the same loop where no unit animation is authored. Explicit spell-kit animations take precedence. `godot/core/tests/spell_visual.rs::retail_meal_and_drink_kits_hold_the_eating_clip_and_authored_props` checks both food spells and the water spell's held and one-shot kits.
-- [ ] Eating and drinking keep the seated pose without ground-foot correction. The bread follows the moving right palm at its authored offset and scale; the tankard follows the right spell hand. See [source and capture notes](../wiki/systems/spell-visuals.md#seated-food-and-drink).
+- [x] Eating and drinking keep the seated pose without ground-foot correction. The bread follows the moving right palm at its authored offset and scale; the tankard follows the right spell hand. See [source and capture notes](../wiki/systems/spell-visuals.md#seated-food-and-drink).
 
 ## Detection aura visibility (2026-10-31)
 
