@@ -9,6 +9,9 @@ use godot::{
     prelude::*,
 };
 
+/// Period of the shared `liquid_animation_time_ms` shader uniform.
+pub(crate) const MATERIAL_CLOCK_PERIOD_MS: f64 = 3_600_000.0;
+
 #[derive(GodotClass)]
 #[class(base = Node)]
 pub struct WowMaterialClock {
@@ -40,7 +43,7 @@ impl WowMaterialClock {
 
     #[func]
     fn liquid_time_ms(&self) -> f32 {
-        (self.elapsed_ms % 3_600_000.0) as f32
+        (self.elapsed_ms % MATERIAL_CLOCK_PERIOD_MS) as f32
     }
 
     #[func]

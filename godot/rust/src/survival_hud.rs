@@ -17,7 +17,11 @@ use shared::protocol::{
     ItemLocation, SurvivalInteriorState, SurvivalPartyNeeds, SurvivalStatus, UseItem,
 };
 
+use crate::assets::uv_animation::WowMaterialClock;
 use crate::rebuild_guard::{self, Rebuild};
+
+pub(crate) mod ring_motion;
+use ring_motion::NeedsMotion;
 
 /// Thirst blur and temperature tint (survival spec sections 5 and 19).
 const SCREEN_EFFECTS_SHADER: &str = r#"shader_type canvas_item;
@@ -80,6 +84,8 @@ pub(crate) struct SurvivalHud {
     pub(crate) party: SurvivalPartyRings,
     /// The HUD changed since the canvas last showed it, or its overlays are incomplete.
     dirty: bool,
+    needs_motion: NeedsMotion,
+    material_clock: Option<Gd<WowMaterialClock>>,
     screen_effects: Option<Gd<ColorRect>>,
     shown_effects: Option<SurvivalScreenEffects>,
     /// Party frame name → ring fills last shown on it.
@@ -98,6 +104,27 @@ impl SurvivalHud {
             self.dirty = true;
         }
         self.in_world = in_world;
+    }
+
+    fn sync_canvas(&mut self, ui: &mut crate::ui::RegistryUi) -> Result<(), String> {
+        if !self.dirty && !self.needs_motion.active() {
+            return Ok(());
+        }
+        let now_ms = self
+            .material_clock
+            .as_ref()
+            .ok_or("Survival needs HUD requires /root/M2MaterialClock")?
+            .bind()
+            .elapsed_time_ms();
+        let retired = self.needs_motion.retire(now_ms);
+        if self.dirty {
+            ui.update_survival_needs(self.hud.clone())?;
+            self.needs_motion.retarget(self.hud.status.as_ref(), now_ms);
+        }
+        if self.dirty || retired {
+            self.dirty = !ui.sync_survival_overlays(&self.needs_motion)?;
+        }
+        Ok(())
     }
 }
 
@@ -165,6 +192,10 @@ impl crate::GameClient {
         if self.survival_hud.ui.is_some() {
             return Ok(());
         }
+        let clock = self
+            .base()
+            .try_get_node_as::<WowMaterialClock>("/root/M2MaterialClock")
+            .ok_or("Survival needs HUD requires /root/M2MaterialClock")?;
         let mut ui = crate::ui::RegistryUi::new_alloc();
         ui.set_name("SurvivalNeeds");
         self.base_mut().add_child(&ui);
@@ -174,6 +205,7 @@ impl crate::GameClient {
             return Err(error);
         }
         self.survival_hud.ui = Some(ui);
+        self.survival_hud.material_clock = Some(clock);
         Ok(())
     }
 
@@ -224,19 +256,15 @@ impl crate::GameClient {
     pub(crate) fn update_survival_hud(&mut self) -> Result<(), String> {
         let in_world = self.account.session.screen == SessionScreen::InWorld;
         self.survival_hud.follow_screen(in_world);
-        let Some(ui) = self.survival_hud.ui.as_mut() else {
+        let Some(mut ui) = self.survival_hud.ui.clone() else {
             return Ok(());
         };
         if ui.is_visible() != in_world {
             ui.set_visible(in_world);
         }
-        if self.survival_hud.dirty {
-            let hud = self.survival_hud.hud.clone();
-            ui.bind_mut().update_survival_needs(hud)?;
-            self.survival_hud.dirty = !ui.bind_mut().sync_survival_overlays()?;
-        }
         let (drinks_or_fills, boils) = {
             let mut ui = ui.bind_mut();
+            self.survival_hud.sync_canvas(&mut ui)?;
             let primary = ui.pop_action().to_string() == WATERSKIN_ACTION;
             let secondary = ui
                 .pop_alt_click()

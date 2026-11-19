@@ -17,7 +17,7 @@ only by `take`.
 |---|---|
 | `sky_cubemap` | `lighting::create_cubemap`, `update_cubemap` |
 | `environment` | each world light `WorldLighting::sync` applies |
-| `material_rebind` | each material `TerrainLight::bind*`/`clear_model` writes (call site of the caller) |
+| `material_rebind` | each material `TerrainLight::bind*`/`clear_model` writes (call site of the caller), and each changed Survival HUD material parameter |
 | `shader_broadcast` | `set_global_shader_parameter` (every client global uniform write) |
 | `mesh_build` | `new_array_mesh`, ribbon surface rebuilds (dynamic region uploads are not rebuilds) |
 | `shader_material` | `new_shader_material`, particle material duplicates |
@@ -75,6 +75,10 @@ The first master run also failed on `theme`: `ExperienceBarText` was re-themed t
 text update (style_label's base font, then update_label's resolved font), about 1.2
 sets/s; fixed in bdc023989. Windows that saw an NPC enter view counted the unit's
 materials and meshes (`attach_unit_visual`) and were measured again.
+
+## Survival needs during a sip — 2026-11-18
+
+The HUD writes changed uniforms on server updates and span retirement. The liquid clock animates the arc between those updates without touching the UI tree or the ring material. See the [private Forever sip proof](../../specs/survival-needs-hud.md#private-forever-sip-proof--2026-11-18) for counters, pixels and the capture-time limit.
 
 ## Minimap clock-tick flake — 2026-11-09
 
