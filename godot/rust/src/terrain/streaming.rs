@@ -106,6 +106,8 @@ pub(crate) struct StreamedTerrain {
     pending_map: bool,
     pub(crate) map_wdt: Option<NativeMapWdt>,
     pub(crate) parsed_tiles: BTreeMap<(u32, u32), NativeTerrainTile>,
+    stormwind_gate: Option<shared::ground::WmoCollision>,
+    stormwind_gate_closed: bool,
     pending_tiles: BTreeSet<(u32, u32)>,
     requested_tiles: BTreeSet<(u32, u32)>,
     /// One warning per map when a requested tile is not authored; a dedicated flag keeps the
@@ -153,12 +155,40 @@ impl StreamedTerrain {
             pending_map: false,
             map_wdt: None,
             parsed_tiles: BTreeMap::new(),
+            stormwind_gate: None,
+            stormwind_gate_closed: false,
             pending_tiles: BTreeSet::new(),
             requested_tiles: BTreeSet::new(),
             rejected_reported: false,
             failures: BTreeMap::new(),
             map_error: None,
         }
+    }
+
+    /// Cache a separate pose; assets can be shared by several tiles.
+    pub(crate) fn set_stormwind_gate(&mut self, closed: bool) -> Result<(), String> {
+        use shared::ground::stormwind_gate::PLACEMENT;
+        if closed
+            && self.stormwind_gate.is_none()
+            && let Some((_, open)) = self
+                .parsed_tiles
+                .values()
+                .flat_map(|tile| &tile.wmo_floors)
+                .find(|(id, _)| *id == PLACEMENT)
+        {
+            self.stormwind_gate = Some(open.with_closed_stormwind_gate()?);
+        }
+        if self.stormwind_gate_closed != closed {
+            self.stormwind_gate_closed = closed;
+            self.data_epoch = self.data_epoch.wrapping_add(1);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn closed_gate_wmo(&self, placement: u32) -> Option<&shared::ground::WmoCollision> {
+        (self.stormwind_gate_closed && placement == shared::ground::stormwind_gate::PLACEMENT)
+            .then_some(self.stormwind_gate.as_ref())
+            .flatten()
     }
 
     pub fn primary_tile(&self) -> Option<(u32, u32)> {
@@ -425,6 +455,8 @@ impl StreamedTerrain {
         self.pending_map = false;
         self.map_wdt = None;
         self.parsed_tiles.clear();
+        self.stormwind_gate = None;
+        self.stormwind_gate_closed = false;
         self.pending_tiles.clear();
         self.requested_tiles.clear();
         self.rejected_reported = false;

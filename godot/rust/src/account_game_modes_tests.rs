@@ -34,6 +34,40 @@ fn dispatch(account: &mut Account, message: ProtocolMessage) -> Vec<AccountEvent
     dispatch_named(account, message, "protocol message")
 }
 
+#[test]
+fn stormwind_gate_follows_only_the_selected_survivors_campaign() {
+    use shared::protocol::{SurvivalSession, SurvivalStormwindGate};
+    let mut account = Account::new(PathBuf::from("/unused-stormwind-gate-data"));
+    let session = &mut account.session;
+    session.selected_character_id = Some(22);
+    session.game_modes.current = GAME_MODE_SURVIVAL;
+    session.game_modes.session = Some(SurvivalSession {
+        world_id: 1,
+        world_name: "Stormwind Countryside".into(),
+        map_id: 0,
+        background: SurvivalBackground::Medic,
+    });
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    let phase = SurvivalStormwindGate {
+        character_id: 22,
+        world_id: 1,
+        closed: false,
+    };
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalStormwindGate {
+            character_id: 19,
+            ..phase
+        }),
+    );
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    dispatch(&mut account, ProtocolMessage::for_tests(phase));
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+    assert_eq!(account.stormwind_gate_pose(Some(34)), None);
+    account.session.game_modes.current = GAME_MODE_STANDARD;
+    assert_eq!(account.stormwind_gate_pose(Some(0)), None);
+}
+
 fn dispatch_named(
     account: &mut Account,
     message: ProtocolMessage,

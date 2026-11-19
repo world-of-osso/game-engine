@@ -209,6 +209,7 @@ pub struct Account {
     pub survival_bases: game_engine_ui_model::survival_bases::SurvivalBasesState,
     /// The world-shared story's contribution collector and the survivor's prestige reset.
     pub survival_story: game_engine_ui_model::survival_story::SurvivalStoryState,
+    stormwind_gate: Option<shared::protocol::SurvivalStormwindGate>,
     /// The survivor's field work, nearby farm plots and fishing (`SurvivalChannel`).
     pub survival_fields: game_engine_ui_model::survival_fields::SurvivalFieldsState,
     /// Party/raid roster, live member states, the ready check and the pending invite.
@@ -542,6 +543,7 @@ impl Account {
             survival_scavenging: Default::default(),
             survival_bases: Default::default(),
             survival_story: Default::default(),
+            stormwind_gate: None,
             survival_fields: Default::default(),
             group: GroupState::default(),
             pet_bar: None,
@@ -720,6 +722,7 @@ impl Account {
         };
         self.session.begin_enter_world();
         self.survival_story = Default::default();
+        self.stormwind_gate = None;
         self.bridge()?
             .send::<_, AuthChannel>(request)
             .map_err(SessionError)
@@ -4231,6 +4234,7 @@ fn is_survival_story_message(message: &ProtocolMessage) -> bool {
         || message.is::<p::SurvivalPrestigeResult>()
         || message.is::<p::SurvivalStoryChapterEnded>()
         || message.is::<p::SurvivalStoryPois>()
+        || message.is::<p::SurvivalStormwindGate>()
         || message.is::<p::SurvivalLegacyJournal>()
 }
 
@@ -4253,6 +4257,33 @@ fn is_survival_bases_message(message: &ProtocolMessage) -> bool {
 }
 
 impl Account {
+    /// Only the selected survivor in the Stormwind campaign sees this phase.
+    pub(crate) fn stormwind_gate_pose(&self, map_id: Option<u32>) -> Option<bool> {
+        use shared::{ground::stormwind_gate, protocol::GAME_MODE_SURVIVAL};
+        let session = &self.session;
+        if map_id != Some(stormwind_gate::MAP_ID)
+            || session.game_modes.current != GAME_MODE_SURVIVAL
+        {
+            return None;
+        }
+        let character = session.selected_character_id?;
+        let phase = self
+            .stormwind_gate
+            .filter(|phase| phase.character_id == character);
+        let modes = &session.game_modes;
+        let world = modes
+            .session
+            .as_ref()
+            .map(|state| state.world_id)
+            .or_else(|| phase.map(|phase| phase.world_id))
+            .or_else(|| modes.survivor(character).map(|info| info.world_id));
+        if world != Some(stormwind_gate::WORLD_ID) {
+            return None;
+        }
+        // Do not show the city open while waiting for its first phase snapshot.
+        Some(phase.is_none_or(|phase| phase.world_id != stormwind_gate::WORLD_ID || phase.closed))
+    }
+
     /// Record the replicated plot and signal a ripe edge for an already observed crop.
     fn receive_farm_plot(
         &mut self,
@@ -4300,6 +4331,11 @@ impl Account {
         } else if message.is::<p::SurvivalStoryChapterEnded>() {
             let chapter: p::SurvivalStoryChapterEnded = decode(message)?;
             self.survival_story.receive_chapter_end(chapter);
+        } else if message.is::<p::SurvivalStormwindGate>() {
+            let phase: p::SurvivalStormwindGate = decode(message)?;
+            if self.session.selected_character_id == Some(phase.character_id) {
+                self.stormwind_gate = Some(phase);
+            }
         } else if message.is::<p::SurvivalStoryPois>() {
             self.survival_story.receive_pois(decode(message)?);
         } else if message.is::<p::SurvivalLegacyJournal>() {

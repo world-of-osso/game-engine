@@ -18,6 +18,10 @@ Using a granary or the signal-tower worksite starts the existing field-work cast
 
 The toast queue plays `UI_SCENARIO_STAGE_END` (Retail `SoundKitConstants.lua`, kit 31757 and entry 61667, FDID 648557) on opening an alert. The Retail toast frame uses atlas member 5009 (`legioninvasion-toast-frame`, FDID 1243535). The XP-only alert uses `interface/icons/xp_icon.blp` (FDID 894556), the same asset used by `DungeonCompletionAlertFrameReward_SetRewardXP` in Retail `AlertFrameSystems.lua`. The alert does not wait for item catalog initialization unless its payload contains items.
 
+## Valley of Heroes gate
+
+`SurvivalStormwindGate` gives the selected survivor the campaign's current phase on entry and after Act V. The client uses the same group-32 leaf rotation as the server on ADT placement 5457395 only. `WmoBuild` keeps the original and posed render batches, and `WmoCollisionBodies` switches group 32 to the matching collision shape. Neither the Retail bytes nor the shared WMO cache changes. The other groups, placements and standard map 0 keep their authored state.
+
 ## Logout lifecycle
 
 VERIFIED, SOURCE: a successful prestige result goes through `GameClient::finish_logout`, which ends the account transport, resets the host world and shows the account screen. Calling only `Account::logout_to_character_select` left the host world attached.

@@ -793,6 +793,8 @@ pub(crate) struct TerrainObjects {
     doodad_surfaces: Vec<Option<Option<Arc<game_engine_core::render_surface::RenderSurface>>>>,
     /// Per WMO placement (same index as `wmos`), its batches' render surfaces.
     wmo_surface_batches: Vec<WmoSurfaceBatches>,
+    stormwind_gate: Option<(usize, crate::wmo::scene::StormwindGateMeshes)>,
+    stormwind_gate_pose: Option<bool>,
     /// Counts column queries, so a batch shared by several groups is tested once per query.
     surface_query: u64,
     /// Drawn WMO `(placement, group)` pairs by the `(x, z)` cells their world bounds cover,
@@ -862,6 +864,8 @@ impl TerrainObjects {
             surface_cells_len: 0,
             doodad_surfaces: Vec::new(),
             wmo_surface_batches: Vec::new(),
+            stormwind_gate: None,
+            stormwind_gate_pose: None,
             surface_query: 0,
             surface_wmo_cells: HashMap::new(),
             surface_wmo_len: 0,
@@ -1637,7 +1641,18 @@ impl TerrainObjects {
                     .map_err(|error| format!("WMO {root_fdid}: {error}"))?
                     .clone();
                 let doodad_sets = objects.wmo_active_doodad_sets(wmo);
-                let build = WmoBuild::new(&asset, &doodad_sets)?;
+                let mut build = WmoBuild::new(&asset, &doodad_sets)?;
+                use shared::ground::stormwind_gate::{MAP_ID, PLACEMENT, ROOT_FDID};
+                if self.stormwind_gate_pose.is_some()
+                    && wmo.unique_id == PLACEMENT
+                    && root_fdid == ROOT_FDID
+                    && terrain
+                        .map_wdt
+                        .as_ref()
+                        .is_some_and(|map| map.map_id == MAP_ID)
+                {
+                    build.enable_stormwind_gate();
+                }
                 let resolver = wmo_resolver(&self.data_root, product, root_fdid)?;
                 self.spawned_wmos.insert(wmo.unique_id);
                 self.building = Some(WmoSpawn {
@@ -1725,6 +1740,10 @@ impl TerrainObjects {
         ));
         model.set_scale(Vector3::ONE * placement.scale);
         let culled = CulledWmo::new(&spawn.asset, world_from_local, model);
+        if let Some(mut gate) = wmo_node.stormwind_gate.take() {
+            gate.set_closed(self.stormwind_gate_pose == Some(true));
+            self.stormwind_gate = Some((self.wmos.len(), gate));
+        }
         // Batches that cannot be drawn are failures; the rest of the WMO stays.
         for error in wmo_node.batch_errors {
             self.failures += 1;
@@ -2212,7 +2231,24 @@ impl TerrainObjects {
         self.light = Some(light.clone());
     }
 
+    pub(crate) fn set_stormwind_gate(&mut self, pose: Option<bool>) {
+        self.stormwind_gate_pose = pose;
+        let Some((index, gate)) = &mut self.stormwind_gate else {
+            return;
+        };
+        if gate.set_closed(pose == Some(true)) {
+            if let Some(batches) = self.wmo_surface_batches.get_mut(*index) {
+                batches.surfaces.fill(None);
+            }
+            self.render_surface.clear();
+            self.surface_columns.clear();
+            self.surface_epoch = self.surface_epoch.wrapping_add(1);
+        }
+    }
+
     pub fn reset(&mut self) {
+        self.stormwind_gate = None;
+        self.stormwind_gate_pose = None;
         let span = crate::profile::span(|| "objects.reset.free_root".to_owned());
         if let Some(root) = self.root.take() {
             root.free();
