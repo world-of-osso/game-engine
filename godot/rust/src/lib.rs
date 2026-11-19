@@ -112,6 +112,7 @@ mod raid_info;
 mod raid_targets;
 mod rainfire;
 mod rebuild_guard;
+mod recipe_alert;
 mod render_surface;
 mod replicated;
 mod reputation_status_bar;
@@ -471,6 +472,7 @@ pub struct GameClient {
     guild_charters: guild_charters::GuildCharters,
     guild_tabards: guild_tabards::GuildTabards,
     achievements: achievements::Achievements,
+    recipe_alerts: recipe_alert::RecipeAlertHost,
     raid_info: raid_info::RaidInfo,
     game_objects: game_objects::GameObjects,
     loot: loot::Loot,
@@ -668,6 +670,7 @@ impl INode3D for GameClient {
             guild_charters: guild_charters::GuildCharters::default(),
             guild_tabards: guild_tabards::GuildTabards::default(),
             achievements: achievements::Achievements::default(),
+            recipe_alerts: recipe_alert::RecipeAlertHost::default(),
             raid_info: raid_info::RaidInfo::new(&data_root),
             game_objects,
             loot: loot::Loot::default(),
@@ -2448,6 +2451,7 @@ impl GameClient {
         self.trainer.visit_uis(&mut visit)?;
         self.transmog.visit_uis(&mut visit)?;
         self.achievements.visit_uis(&mut visit)?;
+        self.recipe_alerts.visit_uis(&mut visit)?;
         self.raid_info.visit_uis(&mut visit)?;
         self.loot.visit_uis(&mut visit)?;
         if let Some(ui) = &mut self.auction.ui {
@@ -3133,6 +3137,7 @@ impl GameClient {
             ("Guild charters", |c, _| c.update_guild_charters()),
             ("Guild tabards", |c, delta| c.update_guild_tabards(delta)),
             ("Achievements", |c, d| c.update_achievements(d)),
+            ("Recipe alerts", |c, d| c.update_recipe_alerts(d)),
             ("RaidInfo", |c, d| c.update_raid_info(d)),
             ("Loot", |c, _| c.update_loot()),
             ("Auction", |c, _| c.update_auction()),
@@ -3425,6 +3430,7 @@ impl GameClient {
             AccountEvent::Resurrection(offer) => self.death_flow.receive_offer(offer),
             AccountEvent::Summon(request) => self.receive_summon(request),
             AccountEvent::Professions(snapshot) => self.receive_professions(snapshot),
+            AccountEvent::RecipeLearned(notice) => self.receive_recipe_learned(notice)?,
             AccountEvent::ProfessionConcentration(update) => {
                 self.receive_profession_concentration(update);
             }
@@ -4102,6 +4108,7 @@ impl GameClient {
         self.logout.clear();
         self.loot.reset();
         self.achievements.reset();
+        self.recipe_alerts.reset();
         self.raid_info.reset();
         self.friends_frame.reset();
         self.game_objects.reset();

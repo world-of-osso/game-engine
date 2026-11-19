@@ -33,6 +33,8 @@ WORLD_UI_MAP_TYPES = {2, 3}
 ATLAS_DB2_VERSIONS = ('active', '1.60.1.70938')
 # NavigationBar.xml direct file regions are not in either skin's atlas tables.
 NAV_BAR_FILE_FDIDS = frozenset({130757, 423808, 423811, 516763, 516764, 796423, 796424})
+# NewRecipeLearnedAlertFrameTemplate's direct glow and rank textures, not DB2 atlas rows.
+RECIPE_ALERT_FILE_FDIDS = frozenset({235399, 1342533, 1342537, 1342538})
 # These DB2 atlas rows point to files absent from the installed CASC build; see the player-bundle spec.
 KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS = frozenset({
     3307666, 6227333,
@@ -283,8 +285,12 @@ def ui_texture_fdids(root):
             if int(row['ID']) in atlas_ids and int(row['FileDataID']) > 0
             and (version == 'active' or int(row['UiTextureAtlasSetID']) == 1)
         )
-    return ((fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS) | NAV_BAR_FILE_FDIDS
-            | loading_screen_texture_fdids(root))
+    return (
+        (fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS)
+        | NAV_BAR_FILE_FDIDS
+        | RECIPE_ALERT_FILE_FDIDS
+        | loading_screen_texture_fdids(root)
+    )
 
 
 def extract_ui_texture_ids(root, texture_dir, missing):

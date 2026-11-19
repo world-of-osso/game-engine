@@ -2322,6 +2322,17 @@ impl RegistryUi {
         )
     }
 
+    pub fn show_recipe_alerts(
+        &mut self,
+        state: game_engine_ui_professions::recipe_alert::RecipeAlertView,
+    ) -> Result<(), String> {
+        self.show_viewport_screen(
+            state,
+            game_engine_ui_professions::recipe_alert::recipe_alert_screen,
+            ScreenPostsetup::None,
+        )
+    }
+
     pub fn show_achievement_toast(
         &mut self,
         state: shared::protocol::AchievementToastSnapshot,

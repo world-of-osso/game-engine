@@ -8,6 +8,7 @@ use game_engine_ui_professions::professions_catalog::{ProfessionBookSummary, Rec
 use game_engine_ui_professions::professions_frame::{
     ItemDisplay, ProfessionPage, ProfessionView, QUANTITY, SEARCH, professions_screen,
 };
+use game_engine_ui_professions::recipe_alert::{RecipeTarget, SURVIVAL_CRAFTING_ICON};
 use godot::prelude::*;
 use shared::casting::CastState;
 use shared::protocol::ProfessionSnapshot;
@@ -268,6 +269,25 @@ impl GameClient {
         }
         Ok(false)
     }
+    pub(super) fn open_learned_recipe(&mut self, target: RecipeTarget) -> Result<(), FrameError> {
+        let id = match target {
+            RecipeTarget::Survival(id) => {
+                self.open_survival_crafting();
+                id
+            }
+            RecipeTarget::Profession(id) => {
+                self.close_professions_window()?;
+                self.professions.recipes_current = false;
+                self.refresh_profession_recipes();
+                self.professions.book.visible = true;
+                id
+            }
+        };
+        self.professions.book.selected = Some(id);
+        self.professions.book.quantity = 1;
+        Ok(())
+    }
+
     pub(super) fn profession_spell_ids(&self) -> Vec<u32> {
         self.professions
             .catalog
@@ -893,9 +913,6 @@ impl GameClient {
         true
     }
 }
-
-/// `Interface/Icons/INV_Misc_Wrench_01`: the survival crafting window's portrait.
-const SURVIVAL_CRAFTING_ICON: u32 = 134_520;
 
 pub(crate) fn survival_item_name(item_id: u32) -> String {
     item_catalog()

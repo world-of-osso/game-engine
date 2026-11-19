@@ -1,3 +1,4 @@
+- [Recipe learning](systems/recipe-learning.md) — common recipe notification, Forever alert, System chat, and Retail sound identities.
 - [Loading art stretch](investigations/loading-art-stretch.md) — two independent stretch bugs, Retail Glue and native DB2 references, and shared Windows/Linux texture receipts.
 - [Player strafe animation](systems/animation.md#retail-strafe-animation-and-model-yaw) — Retail 70688 ground/swim gait rows and model-only damped yaw, shared by local prediction and remote presentation.
 - [Retail footstep volume](investigations/retail-footstep-volume.md) — Retail listener branch and Elwynn SoundKit join, local steps at two camera distances, and the separate Survival horde cue.

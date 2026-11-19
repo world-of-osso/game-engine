@@ -406,9 +406,14 @@ class PlayerBundleTest(unittest.TestCase):
                 2168041, 2168254,
             }
             expected_atlas_fdids = {6875169, 8040088, 6855432}
-            expected_file_fdids = {130757, 423808, 423811, 516763, 516764, 796423, 796424}
-            expected_fdids = (expected_map_fdids | expected_atlas_fdids | expected_file_fdids
-                              | expected_loading_fdids)
+            expected_file_fdids = {
+                130757, 423808, 423811, 516763, 516764, 796423, 796424,
+                235399, 1342533, 1342537, 1342538,
+            }
+            expected_fdids = (
+                expected_map_fdids | expected_atlas_fdids | expected_file_fdids
+                | expected_loading_fdids
+            )
             self.assertEqual(bundle.ui_map_texture_fdids(root), expected_map_fdids)
             self.assertEqual(bundle.ui_texture_fdids(root), expected_fdids)
             self.assertNotIn(2034162, expected_fdids)
