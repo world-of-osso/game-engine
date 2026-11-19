@@ -21,6 +21,7 @@ var started: int
 var connecting_seen := false
 var retrieving_seen := false
 var roster_seen := false
+var login_seen := false
 var back_clicked := false
 var finished := false
 
@@ -46,7 +47,7 @@ func _initialize() -> void:
 		fail("could not open frame ledger")
 		return
 	trace.store_line("frame\tms\tlogin_visible\tstatus\tcamp_art_visible\troster_visible\tskin\tdialog_rect")
-	root.size = Vector2i(1920, 1080)
+	root.size = Vector2i(1280, 720)
 	client = load("res://scenes/client.tscn").instantiate()
 	started = Time.get_ticks_msec()
 	RenderingServer.frame_post_draw.connect(record_frame)
@@ -97,11 +98,16 @@ func record_frame() -> void:
 			fail("retrieval preceded the Connecting frame")
 			return
 		retrieving_seen = true
-	if card != null and not roster_seen:
-		if status != null:
-			fail("roster revealed beneath the startup dialog")
-			return
+	if card == null:
+		return
+	if status != null:
+		fail("roster revealed beneath the startup dialog")
+		return
+	if not roster_seen:
 		verify_roster()
+		return
+	if mode == "roster" and save_frame("roster.png"):
+		finish("roster")
 
 func verify_login() -> void:
 	var state: Dictionary = client.account_state()
@@ -125,10 +131,9 @@ func verify_roster() -> void:
 		fail("revealed roster is not usable or does not show the server character")
 		return
 	roster_seen = true
-	if not save_frame("roster.png"):
-		return
 	if mode == "roster":
-		finish("roster")
+		# The separate rendering thread can present the previous UI state on the
+		# first draw callback following a scene-tree transition.
 		return
 	var back := visible_control("CharacterSelectUI", "BackToLogin") as Control
 	if back == null:
@@ -158,6 +163,9 @@ func finish_login(result: String) -> void:
 		return
 	if FileAccess.file_exists(endpoint_token):
 		fail("token persisted after rejection or account logout")
+		return
+	if not login_seen:
+		login_seen = true
 		return
 	if save_frame("login.png"):
 		finish(result)
