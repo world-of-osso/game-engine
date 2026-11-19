@@ -17,7 +17,7 @@ only by `take`.
 |---|---|
 | `sky_cubemap` | `lighting::create_cubemap`, `update_cubemap` |
 | `environment` | each world light `WorldLighting::sync` applies |
-| `material_rebind` | each material `TerrainLight::bind*`/`clear_model` writes (call site of the caller) |
+| `material_rebind` | each material `TerrainLight::bind*`/`clear_model` writes (call site of the caller), and each changed Survival HUD material parameter |
 | `shader_broadcast` | `set_global_shader_parameter` (every client global uniform write) |
 | `mesh_build` | `new_array_mesh`, ribbon surface rebuilds (dynamic region uploads are not rebuilds) |
 | `shader_material` | `new_shader_material`, particle material duplicates |
