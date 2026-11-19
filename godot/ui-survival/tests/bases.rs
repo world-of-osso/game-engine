@@ -381,18 +381,20 @@ fn the_base_panel_shows_state_actions_grants_and_storage() {
     }
 }
 
-/// The 26 buildable structures, including WP16 stations and perimeter fences, fill six
-/// rows. The drawer shows three rows and scrolls to every remaining tile.
+/// The drawer shows three rows and scrolls to every buildable structure in the protocol.
 #[test]
 fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
-    use game_engine_ui_survival::bases_component::TILE_LIST;
+    use game_engine_ui_survival::bases_component::{BUILD_TILE_PREFIX, TILE_LIST};
+    use ui_toolkit::frame::Dimension;
+
+    const TILES_PER_ROW: usize = 5;
+    const VISIBLE_ROWS: usize = 3;
     data_root();
     set_thread_skin(ActiveSkin::Forever);
     let kinds: Vec<SurvivalStructureKind> = SurvivalStructureKind::ALL
         .into_iter()
         .filter(|kind| *kind != SurvivalStructureKind::Debris)
         .collect();
-    assert_eq!(kinds.len(), 26);
     let view = SurvivalBuildView {
         tiles: kinds.iter().map(|&kind| tile(kind, true, false)).collect(),
         ..build_view(true, false)
@@ -408,58 +410,37 @@ fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
         (frame.width.clone(), frame.height.clone())
     };
     // Three rows of 97 px tiles 107 apart under the 101 px header, 20 px padding: 432.
-    use ui_toolkit::frame::Dimension;
     assert_eq!(
         rect(&registry, "SurvivalBuildDrawer"),
         (Dimension::Fixed(545.0), Dimension::Fixed(432.0))
     );
-    assert!(!has(&registry, "SurvivalBuildTileLeanTo"));
-    assert!(!has(&registry, "SurvivalBuildTileWatchtower"));
-    assert!(
-        has(&registry, "SurvivalBuildTileSlopedRoof"),
-        "the 15th tile ends row three"
-    );
     assert!(has(&registry, &format!("{TILE_LIST}ScrollThumb")));
-    assert!(registry.scroll_lists.scroll_to(TILE_LIST, 1));
-    screen.sync(&shared, &mut registry);
+
+    let last_first_row = kinds.len().div_ceil(TILES_PER_ROW) - VISIBLE_ROWS;
+    for first_row in 0..=last_first_row {
+        if first_row > 0 {
+            assert!(registry.scroll_lists.scroll_to(TILE_LIST, first_row));
+            screen.sync(&shared, &mut registry);
+        }
+        let first_tile = first_row * TILES_PER_ROW;
+        let last_tile = (first_tile + VISIBLE_ROWS * TILES_PER_ROW).min(kinds.len());
+        let visible = &kinds[first_tile..last_tile];
+        for kind in &kinds {
+            let name = format!("{BUILD_TILE_PREFIX}{kind:?}");
+            if visible.contains(kind) {
+                let action = format!("{BUILD_PICK_PREFIX}{kind:?}");
+                assert_eq!(onclick(&registry, &name), Some(action), "row {first_row}");
+            } else {
+                assert!(
+                    !has(&registry, &name),
+                    "{kind:?} is outside row {first_row}'s window"
+                );
+            }
+        }
+    }
     assert!(
-        !has(&registry, "SurvivalBuildTileClaimStake"),
-        "row one scrolled away"
+        !registry
+            .scroll_lists
+            .scroll_to(TILE_LIST, last_first_row + 1)
     );
-    assert_eq!(
-        onclick(&registry, "SurvivalBuildTileWatchtower").as_deref(),
-        Some(format!("{BUILD_PICK_PREFIX}Watchtower").as_str())
-    );
-    assert!(has(&registry, "SurvivalBuildTileLeanTo"));
-    assert!(registry.scroll_lists.scroll_to(TILE_LIST, 2));
-    screen.sync(&shared, &mut registry);
-    for kind in [
-        SurvivalStructureKind::Forge,
-        SurvivalStructureKind::Anvil,
-        SurvivalStructureKind::Stove,
-        SurvivalStructureKind::TanningRack,
-        SurvivalStructureKind::Loom,
-        SurvivalStructureKind::AlchemyTable,
-        SurvivalStructureKind::Smokehouse,
-    ] {
-        assert_eq!(
-            onclick(&registry, &format!("SurvivalBuildTile{kind:?}")).as_deref(),
-            Some(format!("{BUILD_PICK_PREFIX}{kind:?}").as_str()),
-            "{kind:?} is reachable in the last three rows"
-        );
-    }
-    assert!(registry.scroll_lists.scroll_to(TILE_LIST, 3));
-    screen.sync(&shared, &mut registry);
-    for kind in [
-        SurvivalStructureKind::LowFence,
-        SurvivalStructureKind::Palisade,
-    ] {
-        assert!(has(&registry, &format!("SurvivalBuildTile{kind:?}")));
-        assert_eq!(
-            onclick(&registry, &format!("SurvivalBuildTile{kind:?}")).as_deref(),
-            Some(format!("{BUILD_PICK_PREFIX}{kind:?}").as_str())
-        );
-    }
-    // It stops beyond the last row.
-    assert!(!registry.scroll_lists.scroll_to(TILE_LIST, 5));
 }
