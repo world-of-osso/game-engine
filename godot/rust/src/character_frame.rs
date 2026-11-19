@@ -10,8 +10,8 @@ use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_data::InventoryRequest;
 use game_engine_ui_model::character_frame::{
     ACTION_CLOSE, ACTION_MODEL, CharacterFrameView, CharacterTab, MIN_LEVEL_FOR_ITEM_LEVEL,
-    PAPERDOLL_BUTTONS, PORTRAIT, attribute_lines, average_equipped_item_level, class_background,
-    enhancement_lines, level_line, paperdoll_slots, paperdoll_unequip_request,
+    PAPERDOLL_BUTTONS, PORTRAIT, StaminaSource, attribute_lines, average_equipped_item_level,
+    class_background, enhancement_lines, level_line, paperdoll_slots, paperdoll_unequip_request,
     parse_equipment_slot_action, race_background, reputation_art_fdids, reputation_rows,
     survival_level_line,
 };
@@ -429,7 +429,8 @@ impl GameClient {
             let spec = data.tabs.specs.get(&self.account.spells.spec()?)?;
             Some(spec.primary_stat())
         });
-        let attributes = attribute_lines(sheet, spec_primary);
+        let stamina = self.character_stamina_source();
+        let attributes = attribute_lines(sheet, spec_primary, stamina);
         let enhancements = enhancement_lines(unit.and_then(|unit| unit.get::<DerivedStats>()));
         let (race_id, class_id, title) = player.as_ref().map_or((0, 0, String::new()), |player| {
             (player.race, player.class, player.name.clone())
@@ -496,6 +497,19 @@ impl GameClient {
             race_id,
             class_id,
         })
+    }
+
+    fn character_stamina_source(&self) -> StaminaSource {
+        if !self.account.is_survivor() {
+            return StaminaSource::ClassStat;
+        }
+        let max = self
+            .survival_hud
+            .hud
+            .status
+            .as_ref()
+            .map(|status| status.max_stamina);
+        StaminaSource::Survival(max)
     }
 
     /// `PaperDollFrame_SetLevel`: the spec and class names from the spell catalog.

@@ -418,6 +418,13 @@ pub struct StatLine {
     pub value: String,
 }
 
+/// Standard Stamina is a class stat; Survival Stamina is the survivor's maximum resource.
+#[derive(Clone, Copy)]
+pub enum StaminaSource {
+    ClassStat,
+    Survival(Option<f32>),
+}
+
 /// `PAPERDOLL_STATCATEGORIES` Attributes from the replicated sheet stats (PDF.lua:246-257):
 /// Strength, Agility and Intellect, of which a specialization shows only its primary stat
 /// (`stat.primary ~= primaryStat`, PDF.lua:1940-1945; all three without one), Stamina
@@ -426,23 +433,36 @@ pub struct StatLine {
 pub fn attribute_lines(
     stats: Option<(&UnitStats, &CombatRatings)>,
     spec_primary: Option<PrimaryStat>,
+    stamina: StaminaSource,
 ) -> Vec<StatLine> {
-    let Some((stats, ratings)) = stats else {
-        return Vec::new();
+    let unit = stats.map(|(unit, _)| unit);
+    let stat = |primary, value: fn(&UnitStats) -> f32| {
+        unit.filter(|_| spec_primary.is_none_or(|spec| spec == primary))
+            .map(value)
     };
-    let shown = |stat| spec_primary.is_none_or(|primary| primary == stat);
+    let stamina = match stamina {
+        StaminaSource::ClassStat => unit.map(|unit| unit.stamina),
+        StaminaSource::Survival(max) => max.map(f32::round),
+    };
     [
-        ("Strength:", stats.strength, shown(PrimaryStat::Strength)),
-        ("Agility:", stats.agility, shown(PrimaryStat::Agility)),
-        ("Intellect:", stats.intellect, shown(PrimaryStat::Intellect)),
-        ("Stamina:", stats.stamina, true),
-        ("Armor:", ratings.armor, true),
+        (
+            "Strength:",
+            stat(PrimaryStat::Strength, |unit| unit.strength),
+        ),
+        ("Agility:", stat(PrimaryStat::Agility, |unit| unit.agility)),
+        (
+            "Intellect:",
+            stat(PrimaryStat::Intellect, |unit| unit.intellect),
+        ),
+        ("Stamina:", stamina),
+        ("Armor:", stats.map(|(_, ratings)| ratings.armor)),
     ]
     .into_iter()
-    .filter(|&(_, _, shown)| shown)
-    .map(|(label, value, _)| StatLine {
-        label,
-        value: break_up_large_numbers(value.trunc() as i64),
+    .filter_map(|(label, value)| {
+        Some(StatLine {
+            label,
+            value: break_up_large_numbers(value?.trunc() as i64),
+        })
     })
     .collect()
 }

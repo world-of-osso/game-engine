@@ -20,6 +20,7 @@ References:
 - [x] Level line `PLAYER_LEVEL` with spec and class in the class colour for standard characters; average item level from level 10.
 - [ ] The survivor's level line shows their background from `SurvivalSession` instead of their carrier class or specialization (for example, `Level 1 Militia`).
 - [x] `AttributesCategory`: Strength, Agility, Intellect, Stamina and Armor as `BreakUpLargeNumbers` integers, under the item level, or at the pane top with 5 more between lines below level 10; hidden until the stats arrive.
+- [ ] A survivor's Stamina line shows the same rounded maximum as their player resource bar (`SurvivalStatus.max_stamina`). It does not fall back to the carrier class's Stamina stat while awaiting the status.
 - [x] The server replicates `UnitStats` / `CombatRatings` / `DerivedStats` only to the owning connection; equipping updates them.
 - [x] With a known spec only its primary stat shows (`ChrSpecialization.PrimaryStatPriority` mapped as TrinityCore `Player::GetPrimaryStat`); without one all three show.
 - [x] `EnhancementsCategory` under the last attribute (11 lower below level 10): Critical Strike, Haste, Mastery, Versatility, Leech, Avoidance and Speed from the server's `DerivedStats` percentages, `format("%d%%", value + 0.5)`, each hidden at exactly 0. No content item carries a tertiary stat, so Leech, Avoidance and Speed stay hidden in play.

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use game_engine_core::spell_catalog::PrimaryStat;
 use game_engine_ui_model::bag_data::InventoryState;
 use game_engine_ui_model::character_frame::{
-    ACTION_FRAME, CharacterFrameView, MIN_LEVEL_FOR_ITEM_LEVEL, PAPERDOLL_BUTTONS,
+    ACTION_FRAME, CharacterFrameView, MIN_LEVEL_FOR_ITEM_LEVEL, PAPERDOLL_BUTTONS, StaminaSource,
     apply_character_frame_postsetup, attribute_lines, average_equipped_item_level,
     break_up_large_numbers, character_frame_screen, enhancement_lines, level_line,
     paperdoll_button, paperdoll_slots, parse_equipment_slot_action,
@@ -457,7 +457,7 @@ fn warrior_sheet() -> (UnitStats, CombatRatings) {
 #[test]
 fn attributes_list_primaries_stamina_and_armor_as_retail_integers() {
     let (stats, ratings) = warrior_sheet();
-    let lines = attribute_lines(Some((&stats, &ratings)), None);
+    let lines = attribute_lines(Some((&stats, &ratings)), None, StaminaSource::ClassStat);
     let shown: Vec<_> = lines
         .iter()
         .map(|line| (line.label, line.value.as_str()))
@@ -472,17 +472,36 @@ fn attributes_list_primaries_stamina_and_armor_as_retail_integers() {
             ("Armor:", "1,234"),
         ]
     );
-    assert!(attribute_lines(None, None).is_empty());
+    assert!(attribute_lines(None, None, StaminaSource::ClassStat).is_empty());
     assert_eq!(break_up_large_numbers(1_234_567), "1,234,567");
     assert_eq!(break_up_large_numbers(999), "999");
     assert_eq!(break_up_large_numbers(-1_000), "-1,000");
 }
 
 #[test]
+fn survivor_stamina_uses_the_resource_maximum_not_the_class_stat() {
+    let (stats, ratings) = warrior_sheet();
+    let class_sheet = Some((&stats, &ratings));
+    let waiting = attribute_lines(class_sheet, None, StaminaSource::Survival(None));
+    assert!(!waiting.iter().any(|line| line.label == "Stamina:"));
+
+    let status = StaminaSource::Survival(Some(102.7));
+    let mut sheet = view(&InventoryState::default(), None);
+    sheet.attributes = attribute_lines(class_sheet, None, status);
+    let registry = build(sheet);
+    assert_eq!(text(&registry, "CharacterStatsPaneStat4Label"), "Stamina:");
+    assert_eq!(text(&registry, "CharacterStatsPaneStat4Value"), "103");
+
+    let no_class_stats = attribute_lines(None, None, status);
+    assert_eq!(no_class_stats.len(), 1);
+    assert_eq!(no_class_stats[0].value, "103");
+}
+
+#[test]
 fn attributes_category_sits_under_the_item_level_and_hides_without_stats() {
     let (stats, ratings) = warrior_sheet();
     let mut sheet = view(&InventoryState::default(), None);
-    sheet.attributes = attribute_lines(Some((&stats, &ratings)), None);
+    sheet.attributes = attribute_lines(Some((&stats, &ratings)), None, StaminaSource::ClassStat);
     let registry = build(sheet.clone());
     assert_eq!(
         text(&registry, "CharacterStatsPaneAttributesCategoryTitle"),
@@ -535,10 +554,14 @@ fn attributes_category_sits_under_the_item_level_and_hides_without_stats() {
 fn a_specialization_shows_only_its_primary_stat() {
     let (stats, ratings) = warrior_sheet();
     let labels = |primary| {
-        attribute_lines(Some((&stats, &ratings)), Some(primary))
-            .iter()
-            .map(|line| line.label)
-            .collect::<Vec<_>>()
+        attribute_lines(
+            Some((&stats, &ratings)),
+            Some(primary),
+            StaminaSource::ClassStat,
+        )
+        .iter()
+        .map(|line| line.label)
+        .collect::<Vec<_>>()
     };
     assert_eq!(
         labels(PrimaryStat::Strength),
@@ -628,7 +651,11 @@ fn enhancements_show_nonzero_tertiary_stats_after_versatility() {
 fn enhancements_category_follows_the_last_attribute_and_numbers_on() {
     let (stats, ratings) = warrior_sheet();
     let mut sheet = view(&InventoryState::default(), None);
-    sheet.attributes = attribute_lines(Some((&stats, &ratings)), Some(PrimaryStat::Intellect));
+    sheet.attributes = attribute_lines(
+        Some((&stats, &ratings)),
+        Some(PrimaryStat::Intellect),
+        StaminaSource::ClassStat,
+    );
     sheet.enhancements = enhancement_lines(Some(&arcane_mage_derived()));
     let registry = build(sheet.clone());
     assert_eq!(
