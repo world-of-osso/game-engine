@@ -1,6 +1,8 @@
 extends SceneTree
 
 # Offline real-engine settings and portrait proof; no server or GameClient login.
+const COMPACT_CHECKBOX := "ToggleSwitchparty_compact"
+
 var fixture: Node
 var out := OS.get_environment("GODOT_PARTY4_OUTPUT")
 var skin := OS.get_environment("GODOT_CAPTURE_SCREEN")
@@ -20,29 +22,7 @@ func run_test() -> void:
 	check(compact.size.x > 0 and compact.size.y > 0, "compact default drawn")
 	check(fixture.ready_heads() == 0, "compact creates no portrait renders")
 	print("PASS party4_engine_compact_default")
-	check_error(fixture.settings_action("options_toggle:party_compact", 0))
-	await wait_heads(4)
-	check_error(fixture.show_settings(true))
-	await settle()
-	for name in ["party_compact", "party_background", "party_horizontal", "party_border", "party_pets", "Sliderparty_width", "Sliderparty_height", "Sliderparty_size", "Sliderparty_opacity", "Sliderparty_debuff", "Sliderparty_buff", "Sliderparty_defensive", "PartyDropdownButtonparty_sort", "PartyDropdownButtonparty_aura"]:
-		check((fixture.settings_rect(name) as Rect2).size.x > 0, "mounted settings control: " + name)
-	var inactive_preset := "Choiceui_layout0Hit" if skin.begins_with("forever") else "Choiceui_layout1Hit"
-	check((fixture.settings_rect(inactive_preset) as Rect2).size.x > 0, "settings selector matches rendered skin")
-	await scroll_to("party_compact")
-	await capture("settings-top")
-	await scroll_to("Sliderparty_defensive")
-	await capture("settings-bottom")
-	print("PASS party4_engine_settings_panel_controls")
-	check_error(fixture.settings_action("options_toggle:party_sort_open", 0))
-	await settle()
-	check((fixture.settings_rect("PartyChoiceparty_sort0") as Rect2).size.x > 0, "sort dropdown expands")
-	check_error(fixture.settings_action("options_toggle:party_sort:2", 0))
-	await wait_heads(4)
-	check((fixture.portrait_state("Jaina") as Dictionary).frame == "PartyMemberFrame1Portrait", "alphabetical sort moves head with name")
-	check_error(fixture.settings_action("options_toggle:party_sort:1", 0))
-	await wait_heads(4)
-	print("PASS party4_engine_sort_rebinds_heads")
-	check_error(fixture.show_settings(false))
+	await exercise_settings_panel()
 	await capture("portrait")
 	var before: Rect2 = fixture.member_rect("PartyMemberFrame1")
 	check_error(fixture.settings_action("options_slider:party_width", 120))
@@ -78,6 +58,61 @@ func run_test() -> void:
 	check(root.find_children("*", "SubViewport", true, false).is_empty(), "fixture cleanup leaves no portrait viewports")
 	quit(0)
 
+func exercise_settings_panel() -> void:
+	check_error(fixture.show_settings(true))
+	await settle()
+	var panel := fixture.find_child("OptionsRoot", true, false)
+	check(panel != null, "Options panel mounted")
+	var ui := panel.find_parent("RegistryCanvas").get_parent()
+	var preset := ui.find_child("Choiceui_layoutText", true, false) as Label
+	var expected_preset := "Forever" if skin.begins_with("forever") else "Modern"
+	check(preset != null and preset.text == expected_preset, "settings selector matches rendered skin")
+	for name in [
+		COMPACT_CHECKBOX, "ToggleSwitchparty_background", "ToggleSwitchparty_horizontal",
+		"ToggleSwitchparty_border", "ToggleSwitchparty_pets", "Sliderparty_width",
+		"Sliderparty_height", "Sliderparty_size", "Sliderparty_opacity", "Sliderparty_debuff",
+		"Sliderparty_buff", "Sliderparty_defensive", "Choiceparty_sort", "Choiceparty_aura",
+	]:
+		check((fixture.settings_rect(name) as Rect2).has_area(), "mounted settings control: " + name)
+
+	await scroll_to(COMPACT_CHECKBOX)
+	var compact_action := await click_setting(ui, COMPACT_CHECKBOX)
+	check(compact_action == "options_toggle:party_compact", "native compact checkbox action")
+	check_error(fixture.settings_action(compact_action, 0))
+	await wait_heads(4)
+	await capture("settings-top")
+	await scroll_to("Sliderparty_defensive")
+	await capture("settings-bottom")
+	print("PASS party4_engine_settings_panel_controls")
+
+	await scroll_to("Choiceparty_sort")
+	await click_setting(ui, "Choiceparty_sort")
+	check(ui.find_child("OptionsChoicePopupparty_sort", true, false) != null, "sort dropdown expands")
+	var sort_action := await click_setting(ui, "Choiceparty_sort2Hit")
+	check(sort_action == "options_toggle:party_sort:2", "native alphabetical sort choice action")
+	check(ui.find_child("OptionsChoicePopupparty_sort", true, false) == null, "sort dropdown closes")
+	check_error(fixture.settings_action(sort_action, 0))
+	await wait_heads(4)
+	check((fixture.portrait_state("Jaina") as Dictionary).frame == "PartyMemberFrame1Portrait", "alphabetical sort moves head with name")
+	check_error(fixture.settings_action("options_toggle:party_sort:1", 0))
+	await wait_heads(4)
+	print("PASS party4_engine_sort_rebinds_heads")
+	check_error(fixture.show_settings(false))
+
+func click_setting(ui: Node, name: String) -> String:
+	var control := ui.find_child(name, true, false) as Control
+	check(control != null, "native click target: " + name)
+	var point := control.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		root.push_input(event, true)
+		await process_frame
+	return ui.call("pop_action")
+
 func check_border_pixels(before: Image, after: Image, rect: Rect2) -> void:
 	var changed := 0
 	for y in range(maxi(0, floori(rect.position.y) - 1), mini(after.get_height(), ceili(rect.position.y) + 2)):
@@ -95,14 +130,18 @@ func scroll_to(name: String) -> void:
 	var content: Rect2 = fixture.settings_rect("OptionsContentScroll")
 	for attempt in range(80):
 		var target: Rect2 = fixture.settings_rect(name)
-		if target.position.y >= content.position.y + 10 and target.end.y <= content.end.y - 10:
+		check(target.has_area(), "mounted scroll target: " + name)
+		if content.encloses(target):
 			return
 		var wheel := InputEventMouseButton.new()
 		wheel.position = content.get_center()
 		wheel.global_position = wheel.position
 		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN if target.end.y > content.end.y else MOUSE_BUTTON_WHEEL_UP
 		wheel.pressed = true
-		Input.parse_input_event(wheel)
+		root.push_input(wheel, true)
+		# Release pointer capture before the next click inside the scroll box.
+		wheel.pressed = false
+		root.push_input(wheel, true)
 		await settle()
 	check(false, "settings scroll reaches " + name)
 
