@@ -119,6 +119,14 @@ pub enum ReconnectPhase {
     AwaitingWorld,
 }
 
+/// The character-select surface already owns the screen during saved-token startup.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SavedTokenStartup {
+    Connecting,
+    RetrievingCharacterList,
+    Failed,
+}
+
 /// Retail's disconnect notice for a lost server connection.
 const CONNECTION_LOST: &str = "You have been disconnected from the server.";
 const SAVED_SESSION_EXPIRED: &str = "Saved session expired. Please log in again.";
@@ -137,6 +145,7 @@ pub struct Session {
     pub reconnect_phase: ReconnectPhase,
     pub terrain_refresh_seen: bool,
     pub game_modes: GameModes,
+    saved_token_startup: Option<SavedTokenStartup>,
     reconnect_auto_enter_world: bool,
     reconnect_preselected_name: Option<String>,
     /// The non-standard game mode whose character list the reconnecting character is in.
@@ -149,6 +158,41 @@ impl Session {
     /// Use a launcher-authenticated account for this startup, replacing any cached account.
     pub fn set_launcher_token(&mut self, token: &str) {
         self.token = normalize_auth_token(token);
+    }
+
+    /// Show character select before waiting for a token-authentication reply.
+    pub fn begin_saved_token_startup(&mut self) -> bool {
+        if self.token.is_none() {
+            return false;
+        }
+        self.screen = SessionScreen::CharacterSelect;
+        self.saved_token_startup = Some(SavedTokenStartup::Connecting);
+        true
+    }
+
+    pub fn saved_token_startup(&self) -> Option<SavedTokenStartup> {
+        self.saved_token_startup
+    }
+
+    pub fn finish_saved_token_startup(&mut self) {
+        self.saved_token_startup = None;
+    }
+
+    /// A transport or scene failure is not an authentication rejection.
+    pub fn fail_saved_token_startup(&mut self, error: String) {
+        self.saved_token_startup = Some(SavedTokenStartup::Failed);
+        self.feedback = Some(error);
+        self.feedback_is_informational = false;
+    }
+
+    /// Leave the account, not just the current character's world.
+    pub fn logout_account(&mut self) -> Vec<SessionEffect> {
+        *self = Self::default();
+        vec![
+            SessionEffect::ResetNetworkWorld,
+            SessionEffect::RemoveSavedToken,
+            SessionEffect::Transition(SessionScreen::Login),
+        ]
     }
 
     pub fn gameplay_input_allowed(&self) -> bool {
@@ -255,6 +299,11 @@ impl Session {
             return self.receive_login_failure(response.error.unwrap_or_default());
         }
 
+        if self.saved_token_startup == Some(SavedTokenStartup::Connecting) {
+            // LoginResponse also carries the roster. Keep the retrieval dialog up while
+            // the host prepares the roster and its selected character scene.
+            self.saved_token_startup = Some(SavedTokenStartup::RetrievingCharacterList);
+        }
         self.token = Some(response.token.clone());
         self.feedback = None;
         self.characters = response.characters;
@@ -299,20 +348,29 @@ impl Session {
                 .unwrap_or(SessionScreen::CharacterSelect);
             self.clear_reconnect();
         }
+        // The glue dialog is for a roster startup, not the destination of an explicit shortcut.
+        if self.screen != SessionScreen::CharacterSelect {
+            self.finish_saved_token_startup();
+        }
         effects.push(SessionEffect::Transition(self.screen));
         effects
     }
 
     fn receive_login_failure(&mut self, error: String) -> Vec<SessionEffect> {
         self.clear_reconnect();
-        let expired_saved_session = error == SAVED_SESSION_EXPIRED;
-        if expired_saved_session {
+        let rejected_startup_token = self.saved_token_startup.take().is_some();
+        let rejected_saved_session = rejected_startup_token || error == SAVED_SESSION_EXPIRED;
+        if rejected_saved_session {
             self.token = None;
         }
-        self.feedback = Some(user_facing_login_error(&error).to_owned());
+        self.feedback = Some(if rejected_startup_token {
+            error
+        } else {
+            user_facing_login_error(&error).to_owned()
+        });
         self.screen = SessionScreen::Login;
         let mut effects = Vec::new();
-        if expired_saved_session {
+        if rejected_saved_session {
             effects.push(SessionEffect::RemoveSavedToken);
         }
         effects.extend([
@@ -463,6 +521,17 @@ impl Session {
         }
         self.reset_world_port();
         self.feedback_is_informational = false;
+        if self.saved_token_startup.is_some() {
+            let error = self
+                .pending_forced_disconnect
+                .take()
+                .map_or_else(|| lost.to_owned(), |notice| notice.message);
+            self.fail_saved_token_startup(error);
+            return vec![
+                SessionEffect::ResetNetworkWorld,
+                SessionEffect::ShowFeedback,
+            ];
+        }
         if let Some(notice) = self.pending_forced_disconnect.take() {
             self.clear_reconnect();
             self.feedback = Some(notice.message);

@@ -25,10 +25,19 @@ impl GameClient {
         }
     }
 
-    /// In the world the selected character's saved layout applies; glue screens draw Modern.
+    /// The saved-token glue flow uses Forever; the world uses the character's saved layout.
     pub(super) fn apply_screen_ui_layout(&mut self, screen: SessionScreen) -> Result<(), String> {
         let layout = match screen {
             SessionScreen::InWorld => self.load_character_ui_layout()?,
+            SessionScreen::CharacterSelect
+                if self.account.session.saved_token_startup().is_some() =>
+            {
+                ActiveLayout {
+                    name: "Forever".into(),
+                    skin: LayoutSkin::Forever,
+                    ..Default::default()
+                }
+            }
             SessionScreen::Login
             | SessionScreen::CharacterSelect
             | SessionScreen::CharacterCreate => ActiveLayout {

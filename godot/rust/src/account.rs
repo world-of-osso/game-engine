@@ -599,7 +599,7 @@ impl Account {
             return Ok(None);
         };
         self.pending_layout_username = Some(username.clone());
-        self.start_transport("", "", false).map_err(SessionError)?;
+        self.start_startup_transport("", "")?;
         Ok(Some(username))
     }
 
@@ -613,16 +613,32 @@ impl Account {
     pub fn connect_startup(
         &mut self,
         hostname: &str,
+        credentials: Option<&game_engine_core::client_options_data::LoginCredentials>,
+    ) -> Result<bool, SessionError> {
+        self.prepare_connection(hostname).map_err(SessionError)?;
+        if self.session.token.is_some() {
+            self.start_startup_transport("", "")?;
+        } else if let Some(credentials) = credentials {
+            self.start_startup_transport(&credentials.username, &credentials.password)?;
+        } else {
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    fn start_startup_transport(
+        &mut self,
         username: &str,
         password: &str,
     ) -> Result<(), SessionError> {
-        self.prepare_connection(hostname).map_err(SessionError)?;
-        if self.session.token.is_some() {
-            self.start_transport("", "", false)
-        } else {
-            self.start_transport(username, password, false)
+        self.session.begin_saved_token_startup();
+        if let Err(error) = self.start_transport(username, password, false) {
+            if self.session.saved_token_startup().is_none() {
+                return Err(SessionError(error));
+            }
+            self.session.fail_saved_token_startup(error);
         }
-        .map_err(SessionError)
+        Ok(())
     }
 
     fn prepare_connection(&mut self, hostname: &str) -> Result<(), String> {
@@ -3326,6 +3342,17 @@ impl Account {
         self.session.selected_character_name = None;
         self.session.screen = SessionScreen::Loading;
         self.start_transport("", "", false).map_err(SessionError)
+    }
+
+    pub fn logout_account(&mut self) -> Result<Vec<AccountEvent>, SessionError> {
+        self.startup_options = StartupLoginOptions::default();
+        self.layout_username = None;
+        self.pending_layout_username = None;
+        let effects = self.session.logout_account();
+        let mut events = Vec::new();
+        self.apply_effects(effects, &mut events)
+            .map_err(SessionError)?;
+        Ok(events)
     }
 
     pub fn stop(&mut self) -> Result<(), SessionError> {

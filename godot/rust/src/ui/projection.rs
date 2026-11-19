@@ -864,6 +864,10 @@ impl UiProjection {
         loaded.map_or(Art::Absent, Art::Ready)
     }
 
+    pub(super) fn waiting_for_art(&self) -> bool {
+        !self.waiting.is_empty()
+    }
+
     /// Lay out and draw again the frames waiting for art once more files have arrived.
     pub fn draw_arrived_textures(&mut self, registry: &mut FrameRegistry) -> Result<(), String> {
         let arrived = assets::arrived_file_textures();

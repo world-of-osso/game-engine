@@ -1436,6 +1436,12 @@ impl RegistryUi {
         self.initialize_model(model, size.x, size.y)
     }
 
+    pub(crate) fn waiting_for_art(&self) -> bool {
+        self.projection
+            .as_ref()
+            .is_some_and(UiProjection::waiting_for_art)
+    }
+
     /// Initialize a dedicated RegistryUi instance for a full-viewport standalone screen.
     pub(crate) fn show_standalone_screen<T: 'static>(
         &mut self,

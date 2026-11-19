@@ -23,6 +23,7 @@ mod challenge;
 mod char_create;
 mod character_frame;
 mod character_select;
+mod character_select_startup;
 mod chat;
 mod combat_text;
 mod combat_visuals;
@@ -301,6 +302,8 @@ pub struct GameClient {
     base: Base<Node3D>,
     model_scene: Option<Gd<Node3D>>,
     login_ui: Option<Gd<ui::RegistryUi>>,
+    launcher_login_name: Option<String>,
+    character_select_startup_ui: Option<character_select_startup::CharacterSelectStartupUi>,
     character_ui: Option<Gd<ui::RegistryUi>>,
     create_ui: Option<Gd<ui::RegistryUi>>,
     character_preview: character_select::CharacterPreview,
@@ -523,6 +526,8 @@ impl INode3D for GameClient {
             base,
             model_scene: None,
             login_ui: None,
+            launcher_login_name: None,
+            character_select_startup_ui: None,
             character_ui: None,
             create_ui: None,
             delete_confirmation: DeleteConfirmation::default(),
@@ -821,6 +826,16 @@ impl INode3D for GameClient {
         if key.is_echo() && key.get_keycode() == godot::global::Key::ESCAPE {
             return;
         }
+        if self.account.session.saved_token_startup().is_some() {
+            if key.get_keycode() == godot::global::Key::ESCAPE
+                && self.can_cancel_character_select_startup()
+                && let Err(error) = self.logout_account()
+            {
+                self.handle_frame_error("Account logout", error);
+            }
+            self.mark_viewport_input_handled();
+            return;
+        }
         if key.get_keycode() == godot::global::Key::ESCAPE && self.cancel_ground_target() {
             self.mark_viewport_input_handled();
             return;
@@ -997,6 +1012,14 @@ impl INode3D for GameClient {
 
 #[godot_api]
 impl GameClient {
+    #[func]
+    fn resume_startup_after_eula(&mut self, resume_saved_token: bool) {
+        if let Err(error) = self.open_post_eula_screen(resume_saved_token) {
+            godot_error!("Cannot resume startup after EULA: {error}");
+            self.base().get_tree().quit_ex().exit_code(1).done();
+        }
+    }
+
     /// Charges the last frame interval when the render compiled pipelines during it, and
     /// logs it once at retail's slow-create threshold.
     fn observe_pipeline_compilations(&mut self, delta: f64) {
@@ -2321,7 +2344,13 @@ impl GameClient {
         self.account.session.feedback_is_informational = false;
         self.account.session.feedback = Some(error.clone());
         godot_error!("Account session failed in {step}: {error}");
-        if let Err(ui_error) = self.update_login_status(&error, false, false) {
+        let feedback = if self.account.session.saved_token_startup().is_some() {
+            self.account.session.fail_saved_token_startup(error);
+            self.sync_character_select_startup(0.0)
+        } else {
+            self.update_login_status(&error, false, false)
+        };
+        if let Err(ui_error) = feedback {
             godot_error!("Login feedback failed: {ui_error}");
         }
         if let Err(stop_error) = self.account.stop() {
@@ -2355,6 +2384,9 @@ impl GameClient {
         &mut self,
         mut visit: impl FnMut(&mut Gd<ui::RegistryUi>) -> Result<(), String>,
     ) -> Result<(), String> {
+        if let Some(startup) = &mut self.character_select_startup_ui {
+            visit(&mut startup.ui)?;
+        }
         for ui in [
             &mut self.login_ui,
             &mut self.character_ui,
@@ -2471,6 +2503,9 @@ impl GameClient {
     }
 
     fn poll_ui_actions(&mut self) -> Result<(), FrameError> {
+        if self.account.session.saved_token_startup().is_some() {
+            return self.poll_character_select_startup_actions();
+        }
         if self.game_menu_ui.is_some() {
             return Ok(self.poll_game_menu_actions()?);
         }
@@ -2512,10 +2547,7 @@ impl GameClient {
                 self.delete_confirmation.clear();
                 Ok(self.sync_delete_confirmation()?)
             }
-            CharSelectAction::Back => {
-                self.account.session.screen = SessionScreen::Login;
-                Ok(self.show_account_screen(SessionScreen::Login)?)
-            }
+            CharSelectAction::Back => self.logout_account(),
             CharSelectAction::Menu => Ok(self.open_game_menu()?),
             CharSelectAction::CampsiteToggle => {
                 self.campsite.panel_visible = !self.campsite.panel_visible;
@@ -2947,8 +2979,14 @@ impl GameClient {
 
     pub(crate) fn automation_game_state(&self) -> game_engine_network::game_state_enum::GameState {
         use game_engine_network::game_state_enum::GameState;
-        if self.account.login_reply_pending() {
+        if self.account.login_reply_pending()
+            || self.account.session.saved_token_startup()
+                == Some(game_engine_session::SavedTokenStartup::Connecting)
+        {
             return GameState::Connecting;
+        }
+        if self.account.session.saved_token_startup().is_some() {
+            return GameState::Loading;
         }
         match self.account.session.screen {
             SessionScreen::Login => GameState::Login,
@@ -2995,6 +3033,10 @@ impl GameClient {
                 self.handle_frame_error("Shader compilation", error.into());
             }
             self.receive_account_during_startup();
+            self.physical_input.finish_frame();
+            return;
+        }
+        if self.presenting_initial_glue() {
             self.physical_input.finish_frame();
             return;
         }
@@ -4099,6 +4141,10 @@ impl GameClient {
             self.character_preview.reset();
             return Ok(());
         }
+        let startup = self.account.session.saved_token_startup();
+        if startup == Some(game_engine_session::SavedTokenStartup::Failed) {
+            return self.sync_character_select_startup(delta);
+        }
         let selected = self
             .account
             .session
@@ -4111,8 +4157,13 @@ impl GameClient {
             .character_preview
             .sync(&mut parent, selected.as_ref(), self.world_minutes, drag)
         {
+            Ok(()) if startup.is_some() => self.sync_character_select_startup(delta),
             Ok(()) => self.sync_character_select_reveal(delta),
             Err(error) => {
+                if startup.is_some() {
+                    self.account.session.fail_saved_token_startup(error.clone());
+                    self.sync_character_select_startup(0.0)?;
+                }
                 if let Some(ui) = self.loading_ui.as_mut() {
                     ui.bind_mut().advance_loading(0, &error, delta)?;
                 }
@@ -4194,6 +4245,7 @@ impl GameClient {
             self.sync_logout_overlay()?;
         }
         if screen != SessionScreen::CharacterSelect {
+            self.close_character_select_startup();
             let _span = profile::span(|| "screen.preview_reset".to_owned());
             self.character_preview.reset();
         }
@@ -4211,6 +4263,7 @@ impl GameClient {
             SessionScreen::InWorld => self.attach_errors_ui()?,
             SessionScreen::GameMenu => {}
             SessionScreen::Login => {
+                self.attach_login_ui()?;
                 if let Some(ui) = self.character_ui.take() {
                     ui.free();
                 }
@@ -4226,7 +4279,9 @@ impl GameClient {
         let _span = profile::span(|| "screen.startup_panel".to_owned());
         self.apply_startup_panel(screen)?;
         self.set_account_ui_visibility(screen);
-        self.sync_character_select_reveal(0.0)?;
+        if self.account.session.saved_token_startup().is_none() {
+            self.sync_character_select_reveal(0.0)?;
+        }
         let name = GString::from(format!("{screen:?}").as_str());
         self.base_mut()
             .emit_signal("screen_requested", &[name.to_variant()]);
@@ -4237,6 +4292,7 @@ impl GameClient {
         if let Some(ui) = self.errors_ui.as_mut() {
             ui.set_visible(screen == SessionScreen::InWorld);
         }
+        let startup_pending = self.account.session.saved_token_startup().is_some();
         for (ui, target) in [
             (&mut self.login_ui, SessionScreen::Login),
             (&mut self.character_ui, SessionScreen::CharacterSelect),
@@ -4244,7 +4300,7 @@ impl GameClient {
             (&mut self.loading_ui, SessionScreen::Loading),
         ] {
             if let Some(ui) = ui {
-                ui.set_visible(screen == target);
+                ui.set_visible(screen == target && !startup_pending);
             }
         }
     }
@@ -4366,12 +4422,17 @@ impl GameClient {
     }
 
     fn attach_login_ui(&mut self) -> Result<(), String> {
+        if self.login_ui.is_some() {
+            return Ok(());
+        }
         let viewport = self.base().get_viewport().ok_or("Client has no viewport")?;
         let size = viewport.get_visible_rect().size;
         let mut login = ui::create_login_ui(size.x, size.y)?;
         login.set_name("LoginUI");
         self.base_mut().add_child(&login);
-        if self.is_development_realm() {
+        if let Some(name) = self.launcher_login_name.take() {
+            login.bind_mut().prefill_login(&name, "")?;
+        } else if self.is_development_realm() {
             let credentials = game_engine_core::client_options_data::load_login_credentials()
                 .unwrap_or(game_engine_core::client_options_data::LoginCredentials {
                     username: "admin".into(),
