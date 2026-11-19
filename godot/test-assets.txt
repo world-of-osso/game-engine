@@ -20,6 +20,16 @@ products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1630402.m2
 products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1630584.skin
 products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1834492.skel
 products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1830371.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1011653.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1012983.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2138400.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1054937.bone
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1054931.bone
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/968705.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/968755.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1839011.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1067023.bone
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1067017.bone
 # Dornogal cross-build M2 texture ownership regression.
 cache/model-asset-index.json
 cache/model-asset-index-noinstall-model-recovery-69933.json
@@ -429,7 +439,7 @@ ZoneLight.csv
 ZoneLightPoint.csv
 db2/active/LightParams.csv
 cache/customization-v4.sqlite
-cache/customization-v5.sqlite
+cache/customization-v6.sqlite
 cache/char_texture-v2.sqlite
 db2/active/ChrRaceXChrModel.csv
 db2/active/ChrRaces.csv
@@ -804,6 +814,7 @@ db2/active/ChrModel.csv
 # customization_cache / char_texture_cache importers: their DB2 CSV sources
 db2/active/ChrCustomizationOption.csv
 db2/active/ChrCustomizationChoice.csv
+db2/active/ChrCustomizationBoneSet.csv
 db2/active/ChrCustomizationElement.csv
 db2/active/ChrCustomizationMaterial.csv
 db2/active/ChrCustomizationGeoset.csv

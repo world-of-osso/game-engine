@@ -1138,7 +1138,7 @@ mod retail_form_texture_tests {
             &private_active,
         )
         .unwrap();
-        for cache_name in ["customization-v5.sqlite", "char_texture-v2.sqlite"] {
+        for cache_name in ["customization-v6.sqlite", "char_texture-v2.sqlite"] {
             let source_cache = source.join("cache").join(cache_name);
             if source_cache.is_file() {
                 std::fs::copy(&source_cache, private.join("cache").join(cache_name)).unwrap();

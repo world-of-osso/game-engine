@@ -1,3 +1,7 @@
+## Player Face bone sets — 2026-11-19
+
+[Character creation](systems/character-creation.md#retail-face-bone-sets-2026-11-19) records the DB2 model/choice join and the Skyborne source gap. [M2 format](formats/m2-format.md#face-bone-set-companions) records the Retail BFID selection and affine order.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.

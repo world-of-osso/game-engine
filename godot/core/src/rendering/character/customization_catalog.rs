@@ -274,6 +274,15 @@ impl ChoiceSkinnedModel {
     }
 }
 
+/// A model-specific `.bone` override authored on a customization element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChoiceBoneSet {
+    pub id: u32,
+    pub related_choice_id: u32,
+    pub model_fdid: u32,
+    pub bone_fdid: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct CustomizationChoice {
     pub id: u32,
@@ -293,6 +302,7 @@ pub struct CustomizationChoice {
     pub related_geosets: Vec<ChoiceGeoset>,
     /// Collection models bound to the character skeleton.
     pub skinned_models: Vec<ChoiceSkinnedModel>,
+    pub bone_sets: Vec<ChoiceBoneSet>,
     pub shows_scalp: bool,
     pub(super) sample_swatch: bool,
     /// Representative RGB color sampled from the primary texture (center pixel).
@@ -311,6 +321,27 @@ impl CustomizationChoice {
             .swatch_color_cache
             .get_or_init(|| loader(&self.materials))
     }
+}
+
+/// A character can install one override per M2. Related choices gate element rows
+/// before the model identity is matched (e.g. an Undead face for two skin types).
+pub fn selected_bone_set(
+    choices: &[&CustomizationChoice],
+    model_fdid: u32,
+) -> Option<ChoiceBoneSet> {
+    choices
+        .iter()
+        .flat_map(|choice| &choice.bone_sets)
+        .rfind(|set| {
+            if set.model_fdid != model_fdid {
+                return false;
+            }
+            set.related_choice_id == 0
+                || choices
+                    .iter()
+                    .any(|choice| choice.id == set.related_choice_id)
+        })
+        .copied()
 }
 
 #[derive(Debug, Clone)]
@@ -960,19 +991,24 @@ fn resolve_option_choices(
                 resolve_choice_elements(ch.id, indexed, raw);
             let shows_scalp =
                 choice_shows_scalp(opt_type, model_id, &geosets, &related_geosets, raw);
+            let elements = indexed
+                .elements_by_choice
+                .get(&ch.id)
+                .map_or(&[][..], Vec::as_slice);
+            let bone_sets: Vec<_> = elements
+                .iter()
+                .filter_map(|element| resolve_bone_set(element, raw))
+                .collect();
             CustomizationChoice {
                 id: ch.id,
                 display_name: ch.name.clone(),
                 requirement_id: ch.requirement_id,
                 visibility_requirement_id: ch.visibility_requirement_id,
                 swatch_colors: ch.swatch_colors,
-                has_unsupported_effects: indexed.elements_by_choice.get(&ch.id).is_some_and(
-                    |elements| {
-                        elements
-                            .iter()
-                            .any(|element| element.has_unsupported_effects)
-                    },
-                ),
+                has_unsupported_effects: elements
+                    .iter()
+                    .any(|element| element.has_unsupported_effects),
+                bone_sets,
                 materials,
                 related_materials,
                 geosets,
@@ -1124,6 +1160,20 @@ fn resolve_choice_geosets(
     (geosets, related_geosets)
 }
 
+fn resolve_bone_set(element: &RawElement, raw: &RawData) -> Option<ChoiceBoneSet> {
+    let id = element.bone_set_id;
+    let row = raw.bone_sets.get(&id)?;
+    if id == 0 || row.model_fdid == 0 || row.bone_fdid == 0 {
+        return None;
+    }
+    Some(ChoiceBoneSet {
+        id,
+        related_choice_id: element.related_choice_id,
+        model_fdid: row.model_fdid,
+        bone_fdid: row.bone_fdid,
+    })
+}
+
 fn resolve_choice_skinned_models(
     choice_id: u32,
     indexed: &IndexedData<'_>,
@@ -1160,6 +1210,7 @@ pub(crate) struct RawData {
     pub(crate) geosets: HashMap<u32, RawGeoset>,
     /// `ChrCustomizationSkinnedModel` rows by ID.
     pub(crate) skinned_models: HashMap<u32, RawSkinnedModel>,
+    pub(crate) bone_sets: HashMap<u32, RawBoneSet>,
     pub(crate) hair_geosets: HashMap<(u32, u16, i32), bool>,
     pub(crate) texture_fdids: HashMap<u32, u32>,
     pub(crate) race_models: RaceModels,
@@ -1203,7 +1254,12 @@ pub(crate) struct RawElement {
     pub(crate) geoset_id: u32,
     pub(crate) material_id: u32,
     pub(crate) skinned_model_id: u32,
+    pub(crate) bone_set_id: u32,
     pub(crate) has_unsupported_effects: bool,
+}
+pub(crate) struct RawBoneSet {
+    pub(crate) model_fdid: u32,
+    pub(crate) bone_fdid: u32,
 }
 pub(crate) struct RawSkinnedModel {
     pub(crate) collection_fdid: u32,

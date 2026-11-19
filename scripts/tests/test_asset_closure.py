@@ -251,7 +251,7 @@ class ClosureTests(unittest.TestCase):
             "db2/fixture/ChrCustomizationReq.csv",
             b"ID,ReqType,ClassMask,RaceMasks_0,RaceMasks_1\n141,3,-1,-1,-1\n12,2,0,-1,-1\n",
         )
-        dbpath = self.data / "cache/customization-v5.sqlite"
+        dbpath = self.data / "cache/customization-v6.sqlite"
         dbpath.parent.mkdir()
         db = sqlite3.connect(dbpath)
         db.executescript("""
@@ -274,7 +274,7 @@ class ClosureTests(unittest.TestCase):
         legacy.write_bytes(dbpath.read_bytes())
         with sqlite3.connect(legacy) as stale:
             stale.execute("UPDATE texture_fdids SET file_data_id=99")
-        graph.seeds = {"customization_cache": "cache/customization-v5.sqlite"}
+        graph.seeds = {"customization_cache": "cache/customization-v6.sqlite"}
         choices = closure_seeds.seed_customizations(graph, 1, "default")
         self.assertEqual(choices, [20])
         self.assertEqual([a["fdid"] for a in graph.run()["assets"]], [8])

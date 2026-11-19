@@ -19,7 +19,7 @@ fn forever_npc_displays_resolve_real_ailee_and_ventaari_without_retail_changes()
     )
     .unwrap();
     std::fs::create_dir_all(root.join("cache")).unwrap();
-    for name in ["customization-v5.sqlite", "char_texture-v2.sqlite"] {
+    for name in ["customization-v6.sqlite", "char_texture-v2.sqlite"] {
         let cache = source.join("cache").join(name);
         if cache.is_file() {
             std::fs::copy(cache, root.join("cache").join(name)).unwrap();

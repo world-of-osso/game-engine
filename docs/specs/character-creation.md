@@ -78,7 +78,8 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 - [x] Preserve additional selections through preview, serialized creation, persistence and roster reload, including upgrades of existing stored characters.
 - [x] Race, class, body-type and category changes keep supported selections and preview output coherent; skin/face compatibility is retained.
 - [x] Support the dropdown and two-choice checkbox control types present in local data. Unsupported control types are explained rather than represented by inert controls.
-- [x] Keep supported material/geoset effects selectable when a choice also contains unimplemented effects; show a partial-support notice. Disable unsupported-only choices explicitly.
+- [x] Keep supported appearance effects selectable when a choice also contains unimplemented effects; show a partial-support notice. Disable unsupported-only choices explicitly.
+- [ ] Apply the selected `ChrCustomizationBoneSet` on the displayed player model when its model FDID and related-choice condition match and its `.bone` FDID belongs to the rig. Changing Face replaces the old shape without moving the preview camera or dropping the selected materials. Ordinary animation must preserve the selected shape. Do not show partial support for a fully supported Face category.
 - [x] Offer only choices whose `ChrCustomizationReq` allows a new character of the selected race and class: ReqType bit 0 set, ClassMask and RaceMask matching, and no achievement, quest or item-appearance unlock. NPC (ReqType 2) and transmog (ReqType 4) choices are never offered. Hide options that have no offered choices.
 - [x] Every selection, stepper, randomize and normalize result satisfies `ChrCustomizationReqChoice`. The picked choice is kept and the options it depends on, or that depend on it, are repaired.
 - [x] The rendered body matches the selected skin swatch. BlendMode 4/6/7 layers tint and BlendMode 9 blends by source alpha; only TextureType 1 layers compose the body atlas.
@@ -103,13 +104,16 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 
 - `godot/ui-model/src/ui/screens/char_create_component/` — reference views, actions, layout and view models.
 - `src/scenes/char_create/` — input, catalog/view bridge, authored name catalog and draft, preview and masked-icon integration.
-- `src/rendering/character/{customization_data,customization_cache,appearance_options,character_customization}.rs` — catalog/cache, disjoint selections and material/geoset application.
+- `src/rendering/character/{customization_data,customization_cache,appearance_options,character_customization}.rs` — legacy catalog/cache, disjoint selections and material/geoset application.
+- `godot/core/src/rendering/character/{customization_cache,customization_catalog}.rs` — product-local bone-set DB2 rows and related-choice restrictions. `godot/core/src/asset/m2_bone_set.rs` — authored bone-set transforms. `godot/rust/src/assets/player_bone_set.rs` and `godot/rust/src/animation/billboard.rs` — resolve the selected asset and apply it to this rig.
 - `src/ui/character_creation_icons.rs` — cached authored-alpha-mask composition.
 - `../shared-protocol/src/components.rs`, `../game-server/crates/server/src/character_data.rs` — appearance payload and stored-data upgrades.
 - `../ui-toolkit/core/src/atlas.rs` (DB2 atlas tables, project art), `../ui-toolkit/core/src/attrs.rs` — atlas identities/crops and authored hit insets.
 
 ## Tests asserting this spec
 
+- `godot/core/tests/unit/customization_bone_set_tests.rs` — real Retail DB2, M2, SKEL and `.bone` selection and deformation, including a conditional Orc pose and the Human and Tauren faces.
+- `godot/tests/character_create_face_bones.gd` — offline Forever creation checks both face overrides, switches back and advances the animation; optional matched full-frame output.
 - `godot/tests/character_create_escape.gd` — native Escape key events exercise both creation steps, including the focused name edit box, draft preservation and repeat suppression.
 - `godot/tests/character_create_status.gd` — actual offline creation validation checks the native name message, font size, color, shadow and icon anchor in the Forever skin.
 - `godot/rust/src/scenes/char_create/camera_orbit.rs` and `godot/tests/character_create_camera.gd` — selected-category camera endpoints, eased aim/distance, and offline two-race capture.
@@ -143,6 +147,8 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 Reported control/background corrections have native-layer, decoded-asset, interaction and inspected runtime evidence. Final one-column and four-column captures show filled swatches, selected outlines, readable labels and background coverage. Independent checks pass for authored slicing, repeated screen sync and fractional-scale navigation. Evidence: `data/diagnostics/charcreate-button-style-20260922/completion-report.md` and `independent-dropdown-slice-report.md`. Runtime logs retain unrelated local-CASC character-texture misses; this is not full 3D-preview acceptance.
 
 ## Known gaps (current cycle)
+
+- [ ] The installed Forever `1.60.1.70205` export has no `ChrCustomizationBoneSet` table. The Skyborne Face effects remain explicitly unsupported until that product's own data is available; do not join them to Retail rows.
 Closed-value centering and authored circular hover sizes passed independent native pointer/pixel/geometry/input checks and inspected owned-window captures on 2026-09-23. Evidence: `data/diagnostics/charcreate-hover-select-20260922/completion-report.md`; popup styling and hit areas are unchanged.
 
 - [ ] Inspect a new GUI capture after the authored-creation lighting revision. Existing scoped RED/GREEN evidence in `data/diagnostics/charcreate-authored-scenes-20260923/` covers the removed 8,000-lux fill, unbound/removed procedural map, ambient conversion, diffuse backdrop materials, presentation scale/distance, and neutral loader-only GPU capture; it is not final three-backdrop visual acceptance.

@@ -42,6 +42,10 @@ impl CatalogFixture {
             ),
             ("ChrCustomizationGeoset", "ID,GeosetType,GeosetID\n1,32,2\n"),
             (
+                "ChrCustomizationBoneSet",
+                "ID,BoneFileDataID,ModelFileDataID\n",
+            ),
+            (
                 "ChrCustomizationSkinnedModel",
                 "ID,CollectionsFileDataID,GeosetType,GeosetID,Modifier,Flags\n7,7760205,25,1,-1,0\n",
             ),
@@ -640,7 +644,6 @@ fn catalog_cache_rejects_invalid_authored_swatch_instead_of_inventing_color() {
 #[test]
 fn catalog_cache_marks_each_unimplemented_element_kind() {
     for column in [
-        "ChrCustomizationBoneSetID",
         "ChrCustomizationCondModelID",
         "ChrCustomizationDisplayInfoID",
         "ChrCustItemGeoModifyID",

@@ -3,16 +3,16 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 
 use crate::customization_data::{
-    RaceModels, RawCategory, RawChoice, RawChrModel, RawData, RawElement, RawGeoset, RawMaterial,
-    RawOption, RawSkinnedModel,
+    RaceModels, RawBoneSet, RawCategory, RawChoice, RawChrModel, RawData, RawElement, RawGeoset,
+    RawMaterial, RawOption, RawSkinnedModel,
 };
 
 type HairGeosetKey = (u32, u16, i32);
 
 /// Cache schema; the version is in the file name because checkouts and the two
 /// clients share `data/cache`, and one name made each rebuild over the other's.
-// v5 retains signed GeosetID values; v4 silently stored authored -1 as 0.
-pub(crate) const CACHE_SCHEMA_VERSION: u32 = 5;
+// v6 retains bone-set references separately from unsupported effects.
+pub(crate) const CACHE_SCHEMA_VERSION: u32 = 6;
 
 pub fn customization_cache_file() -> String {
     format!("customization-v{CACHE_SCHEMA_VERSION}.sqlite")
@@ -72,6 +72,7 @@ fn query_customization_rows(
         categories: load_categories(conn)?,
         choices: load_choices(conn)?,
         elements: load_elements(conn)?,
+        bone_sets: load_bone_sets(conn)?,
         materials: load_materials(conn)?,
         geosets: load_geosets(conn, &geoset_sql)?,
         skinned_models: load_skinned_models(conn, &skinned_model_sql)?,
@@ -184,7 +185,7 @@ fn load_choices(conn: &Connection) -> Result<Vec<RawChoice>, String> {
 
 fn load_elements(conn: &Connection) -> Result<Vec<RawElement>, String> {
     let mut elements_stmt = conn
-        .prepare("SELECT choice_id, related_choice_id, geoset_id, material_id, skinned_model_id, has_unsupported_effects FROM elements")
+        .prepare("SELECT choice_id, related_choice_id, geoset_id, material_id, skinned_model_id, bone_set_id, has_unsupported_effects FROM elements ORDER BY rowid")
         .map_err(|err| format!("prepare elements lookup: {err}"))?;
     elements_stmt
         .query_map([], |row| {
@@ -194,7 +195,8 @@ fn load_elements(conn: &Connection) -> Result<Vec<RawElement>, String> {
                 geoset_id: row.get(2)?,
                 material_id: row.get(3)?,
                 skinned_model_id: row.get(4)?,
-                has_unsupported_effects: row.get(5)?,
+                bone_set_id: row.get(5)?,
+                has_unsupported_effects: row.get(6)?,
             })
         })
         .map_err(|err| format!("query elements: {err}"))?
@@ -250,6 +252,24 @@ fn load_geosets(conn: &Connection, sql: &str) -> Result<HashMap<u32, RawGeoset>,
         .map_err(|err| format!("query geosets: {err}"))?
         .collect::<Result<HashMap<_, _>, _>>()
         .map_err(|err| format!("read geosets row: {err}"))
+}
+
+fn load_bone_sets(conn: &Connection) -> Result<HashMap<u32, RawBoneSet>, String> {
+    let mut stmt = conn
+        .prepare("SELECT id, model_fdid, bone_fdid FROM bone_sets")
+        .map_err(|err| format!("prepare bone_sets lookup: {err}"))?;
+    stmt.query_map([], |row| {
+        Ok((
+            row.get(0)?,
+            RawBoneSet {
+                model_fdid: row.get(1)?,
+                bone_fdid: row.get(2)?,
+            },
+        ))
+    })
+    .map_err(|err| format!("query bone_sets: {err}"))?
+    .collect::<Result<_, _>>()
+    .map_err(|err| format!("read bone_sets row: {err}"))
 }
 
 fn load_skinned_models(
