@@ -4,7 +4,7 @@ The November 15, 2026 Survival WP5 capture (`03-wretched-ghoul-under-fire.png`) 
 
 ## Root cause and correction
 
-VERIFIED: `content_creature_template_model` maps the Survival Runner template 1502 to display 829. The display resolves to CMD 45 and M2 FDID 1574421 (`Ghoul2`). The old placement used the cached `GeoBox_5` (1.877 model units after milliyard rounding), projected on the unit's vertical axis. With CDI scale 0.9, CMD scale 1, and Survival instance scale 1, this put the bar centre at 1.689 yd above the actor's origin. The model's above-character point, M2 attachment 18, is at Z 2.19459, or 1.975 yd after scaling. It sits on the Name bone, a root bone with no animation tracks on this model. The render-header maximum (4.01736) includes animation extents and would put the bar much higher; the collision height (2.03128) is also used by the Zombie, Stitched Horror, and Kobold source models and does not describe their heads.
+VERIFIED: `content_creature_template_model` maps the Survival Runner template 1502 to display 829. The display resolves to CMD 45 and M2 FDID 1574421 (`Ghoul2`). The old placement used the cached `GeoBox_5` (1.877 model units after milliyard rounding), projected on the unit's vertical axis. With CDI scale 0.9, CMD scale 1, and Survival instance scale 1, this put the bar centre at 1.689 yd above the actor's origin. The model's above-character point, M2 attachment 18, is at Z 2.19459, or 1.975 yd after scaling. It sits on the Name bone, a root bone with no animation tracks on this model. The whole-model render-header maximum (4.01736) would put the bar at 3.616 yd, well above the authored point. The collision height (2.03128) is also used by the Zombie, Stitched Horror, and Kobold source models and does not describe their heads.
 
 The creature visual stores the higher of `GeoBox_5` and the authored above-character Z, on the same vertical axis as before. When a point is absent or lower, the geometry top still defines placement. This keeps the existing geometry bound for models like the Kobold, whose attachment does not sit above the bound. `plate_anchor` projects the point through the visual root: cached CDI × CMD scale and replicated `UnitScale` apply once each. This is a one-time calculation at model construction, including before template instantiation; pick geometry and player plates are unchanged.
 
@@ -18,6 +18,12 @@ The creature visual stores the higher of `GeoBox_5` and the authored above-chara
 ## Retail comparison
 
 VERIFIED: Retail FrameXML calls `C_NamePlate.SetNamePlateSize(namePlateWidth, namePlateHeight)` with frame dimensions only. Retail 12.1.5.70688's `ObjectDisplay_Nameplate.cpp` path supplies an independent per-object point: `0x142182cc6–0x142182cd8` obtains a vector from virtual slot `+0xc0`, copies it into the projection input at `0x142182d72–0x142182da8`, and calls the projection path at `0x142182f40`. UNVERIFIED: the native virtual implementation's rules for dimensions and attachments. The above-character slot is authored model evidence, not proof that Retail uses exactly this policy.
+
+## Verification
+
+- VERIFIED: `scripts/agent/agent-run ghoul-nameplate python3 scripts/engine-build.py --root /home/osso/.worktrees/game-engine-s2 --build-host native --test -p game-engine-core --test npc_nameplate_height` passed one test with all four real display/model pairs. The normal NPC's anchor stayed at 1.400 yd. The native debug extension built with no compiler warnings.
+- VERIFIED: the Forever client on private UDP 5888 showed the same Survival display 829 and measured 1.975132 yd above the unit origin (visual scale 0.9, instance scale 1). The saved frame shows the bar above the ghoul's head. This verifies the captured pose, not every animation frame or a second skin. The client exited 0, and the private server stopped. The archived WP5 image is the before evidence; no matched before/after pose is claimed.
+- Crop: `/syncthing/AgentShared/2026-11-18/ghoul-nameplate/wretched-ghoul-forever-3x.png` (254×116 source pixels, enlarged to 762×348). Logs and the full frame: `/home/osso/.worktrees/logs/ghoul-nameplate-5888/`.
 
 ## Sources
 
