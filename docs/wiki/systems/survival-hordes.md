@@ -35,6 +35,7 @@ Private server UDP 5848, clock held at 20:00: report on entering (late wording),
 
 ## See Also
 
+- [Retail footstep volume](../investigations/retail-footstep-volume.md#other-units-and-the-survival-horde-cue) — isolated horde cue and footstep mixer capture on the unchanged baseline.
 - [[survival-environment]] — the other survival client systems (clock, weather, lights).
 - [[survival-story]] — world-story radio lines share this TalkingHead host.
 - [[rebuild-guard]] — change-driven UI updates.

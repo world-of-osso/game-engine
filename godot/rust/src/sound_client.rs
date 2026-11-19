@@ -11,15 +11,15 @@ use crate::{
     GameClient,
     background_load::BackgroundLoad,
     sound::{NativeSound, ZoneTracks, read_zone_tracks},
-    sound_footsteps::{FootstepFiles, read_footstep_files},
+    sound_footsteps::FootstepAssets,
 };
 
 /// Sound tables read from local data on a thread from client start: zone parents, zone
-/// music and ambience, and footsteps (whose files the 143 MB community listfile names).
+/// music and ambience, and the DB2 footstep catalog.
 pub(crate) struct SoundData {
     area_parents: Result<HashMap<u32, u32>, String>,
     zone_tracks: Result<ZoneTracks, String>,
-    footsteps: Result<FootstepFiles, String>,
+    footsteps: Result<FootstepAssets, String>,
 }
 
 pub(crate) fn start_sound_data(data_root: &Path) -> BackgroundLoad<SoundData> {
@@ -27,7 +27,7 @@ pub(crate) fn start_sound_data(data_root: &Path) -> BackgroundLoad<SoundData> {
     BackgroundLoad::start("sound-data", move || SoundData {
         area_parents: read_area_parents(&data_root),
         zone_tracks: read_zone_tracks(&data_root),
-        footsteps: read_footstep_files(&data_root),
+        footsteps: FootstepAssets::read(&data_root),
     })
 }
 
@@ -62,11 +62,11 @@ impl GameClient {
             .expect("polled above");
         let mut sound = self.sound.clone().expect("created at startup");
         let mut sound = sound.bind_mut();
-        if let Err(error) = data
-            .footsteps
-            .and_then(|files| sound.apply_footsteps(files))
-        {
-            godot_error!("Native footsteps unavailable: {error}");
+        match data.footsteps {
+            Ok(assets) => sound.install_footsteps(assets),
+            Err(error) => {
+                godot_error!("Native footsteps unavailable: {error}");
+            }
         }
         sound.apply_zone_tracks(data.zone_tracks?);
         self.area_parents = Some(data.area_parents?);
@@ -180,34 +180,23 @@ impl GameClient {
             return Ok(());
         };
         let sample = if self.account.session.screen == SessionScreen::InWorld {
-            self.world.local_footstep_phase()
+            self.world.local_footstep()
         } else {
             None
         };
-        let Some((id, position, phase)) = sample else {
+        let Some(sample) = sample else {
             sound.bind_mut().stop_footsteps();
             return Ok(());
         };
-        let Some(race) = self
-            .replica
-            .unit(id)
-            .and_then(|unit| unit.get::<shared::components::Player>())
-            .map(|player| player.race)
-        else {
-            sound.bind_mut().stop_footsteps();
-            return Ok(());
-        };
-        let surface = self
+        let position = sample.position;
+        let surface = self.terrain.surface_at_position(position.to_array());
+        let splash = self
             .terrain
-            .surface_at_position([position.x, position.y, position.z]);
-        sound.bind_mut().observe_footstep(
-            id,
-            race,
-            phase,
-            position,
-            surface,
-            &self.client_options.sound,
-        );
+            .water_surface_at(position.x, position.z)
+            .is_some_and(|water| water > position.y);
+        sound
+            .bind_mut()
+            .observe_footstep(sample, surface, splash, &self.client_options.sound);
         Ok(())
     }
 

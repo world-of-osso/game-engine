@@ -74,6 +74,8 @@ pub struct Model {
     pub texture_animations: Vec<m2_anim::TextureAnimTracks>,
     pub skin_fdids: Vec<u32>,
     pub skeleton_fdid: Option<u32>,
+    /// Permitted `.bone` overrides for this rig, from its BFID chunk.
+    pub bone_file_ids: Vec<u32>,
     pub attachments: Vec<m2_attach::M2Attachment>,
     pub attachment_lookup: Vec<i16>,
     pub bounding_box_min: [f32; 3],
@@ -499,6 +501,7 @@ pub fn parse_model_with_skeleton(
         texture_animations: m2_anim::parse_texture_animations(chunks.md20)?,
         skin_fdids: chunks.sfid,
         skeleton_fdid: chunks.skid,
+        bone_file_ids: crate::asset::m2_bone_set::bone_file_ids(model, skeleton)?,
         attachments,
         attachment_lookup,
         bounding_box_min,

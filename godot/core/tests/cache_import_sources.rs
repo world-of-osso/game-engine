@@ -205,6 +205,7 @@ fn importers_reject_root_only_csvs_without_creating_caches() {
         "ChrModel",
         "ChrCustomizationOption",
         "ChrCustomizationChoice",
+        "ChrCustomizationBoneSet",
         "ChrCustomizationElement",
         "ChrCustomizationMaterial",
         "ChrCustomizationGeoset",

@@ -22,14 +22,13 @@ use game_engine_core::{
     adt,
     asset_product::{AssetProduct, AssetTexture},
     blp,
-    footstep_data::FootstepSurface,
-    ground_effect_data,
     liquid_data::{
         FIRST_LIQUID_OBJECT, LiquidFamily, LiquidMaterial, MAGMA_NOISE_FDID, MAGMA_NOISE_SIZE,
         MapLiquidCatalog, TEXTURE_SLOTS,
     },
-    terrain_surface_data, wdt,
-    wmo_surface_data::{WmoSurfaceBounds, select_wmo_material_surface},
+    spell_visual::footstep_kits::{DEFAULT_TERRAIN_TYPE, read_ground_effect_terrain_types},
+    wdt,
+    wmo_surface_data::WmoSurfaceBounds,
 };
 use osso_asset_resolver::{AssetResolverConfig, CascListfileResolver};
 use shared::ground::{WmoCollision, WmoGroupCollision};
@@ -103,7 +102,7 @@ pub(crate) struct NativeTerrainAssets {
     data_root: PathBuf,
     textures: RefCell<TerrainTextureCache>,
     lighting: RefCell<Option<Arc<LightingCatalog>>>,
-    surface_catalog: OnceLock<Result<SurfaceCatalog, String>>,
+    surface_catalog: OnceLock<Result<HashMap<u32, u8>, String>>,
     liquids: OnceLock<Result<MapLiquidCatalog, String>>,
     maps: OnceLock<Result<game_engine_core::map_catalog::MapCatalog, String>>,
     /// Parsed group floors and root-wide material surface, keyed by product and root FDID.
@@ -112,7 +111,7 @@ pub(crate) struct NativeTerrainAssets {
             (AssetProduct, u32),
             (
                 Vec<Arc<WmoGroupCollision>>,
-                Option<FootstepSurface>,
+                Option<u8>,
                 Vec<Vec<game_engine_core::wmo_liquid::LiquidTriangle>>,
             ),
         >,
@@ -125,6 +124,8 @@ type TileFiles = (CachedFile, Option<CachedFile>, Option<CachedFile>);
 pub(crate) struct NativeMapWdt {
     pub source_product: game_engine_core::asset_product::AssetProduct,
     pub map_id: u32,
+    pub name: String,
+    pub area_table_id: u32,
     pub path: PathBuf,
     pub flags: wdt::MphdFlags,
     pub tiles: wdt::WdtTiles,
@@ -142,7 +143,8 @@ pub(crate) struct NativeTerrainTile {
     pub tex: Option<adt::AdtTexData>,
     pub obj: Option<adt::AdtObjData>,
     pub textures: BTreeMap<u32, TerrainLayerTextures>,
-    pub chunk_surfaces: BTreeMap<(u32, u32), FootstepSurface>,
+    /// Per MCNK's four MCLY entries: GroundEffectTexture.Sound (TerrainType IDs).
+    pub chunk_surfaces: BTreeMap<(u32, u32), [u8; 4]>,
     /// Collision of the tile's `_obj0` MODF WMOs by MODF unique id, placed as they render.
     /// Their floors are the player's ground and their faces physics walls from the moment the
     /// tile is parsed, before any WMO node spawns. A WMO spanning tiles is in each tile's list.
@@ -153,7 +155,7 @@ pub(crate) struct NativeTerrainTile {
     /// The stream keeps each file in the first parsed tile that loaded it.
     pub m2_floors: Vec<(PathBuf, Arc<shared::los::LosTile>)>,
     pub m2_solids: Vec<(PathBuf, Arc<shared::los::LosTile>)>,
-    pub wmo_surfaces: Vec<(WmoSurfaceBounds, FootstepSurface)>,
+    pub wmo_surfaces: Vec<(WmoSurfaceBounds, u8)>,
     /// Liquid material of each MH2O `(liquid_type, liquid_object)` on the tile.
     pub liquid_materials: BTreeMap<(u16, u16), Result<Arc<NativeLiquidMaterial>, String>>,
 }
@@ -211,7 +213,7 @@ impl NativeTerrainAssets {
                     identity.source_product,
                 )?;
                 placement.fdid = Some(asset.root_fdid);
-                let surface = classify_wmo_surface(&asset.root, &self.resolver);
+                let surface = wmo_ground_type(&asset.root);
                 Ok::<_, String>(PlacedWmo::new(placement, asset, surface))
             })
             .transpose()?;
@@ -227,6 +229,8 @@ impl NativeTerrainAssets {
         Ok(NativeMapWdt {
             source_product: identity.source_product,
             map_id: identity.id,
+            name: identity.name.clone(),
+            area_table_id: identity.area_table_id,
             m2_floors,
             m2_solids,
             path,
@@ -418,47 +422,34 @@ impl NativeTerrainAssets {
         &self,
         root: &adt::Root,
         tex: Option<&adt::AdtTexData>,
-    ) -> BTreeMap<(u32, u32), FootstepSurface> {
+    ) -> BTreeMap<(u32, u32), [u8; 4]> {
         let Some(tex) = tex else {
             return BTreeMap::new();
         };
-        let catalog = self.read_surface_catalog().ok();
-        let paths: Vec<_> = tex
-            .texture_fdids
+        let Ok(catalog) = self.read_surface_catalog() else {
+            return BTreeMap::new();
+        };
+        root.chunks
             .iter()
-            .map(|&fdid| self.resolver.resolve_path(fdid))
-            .collect();
-        root.height_grids
-            .iter()
-            .map(|grid| {
-                let index = (grid.index_y * 16 + grid.index_x) as usize;
-                let surface = tex
-                    .chunk_layers
-                    .get(index)
-                    .map_or(FootstepSurface::Dirt, |layers| {
-                        terrain_surface_data::dominant_surface_for_chunk_with_resolver(
-                            tex,
-                            layers,
-                            |effect_id| {
-                                catalog.and_then(|catalog| catalog.effect_surface(effect_id))
-                            },
-                            |fdid| {
-                                tex.texture_fdids
-                                    .iter()
-                                    .position(|&id| id == fdid)
-                                    .and_then(|index| paths[index].as_deref())
-                            },
-                        )
-                    });
-                ((grid.index_x, grid.index_y), surface)
+            .filter_map(|chunk| {
+                let index = (chunk.index_y * 16 + chunk.index_x) as usize;
+                let layers = tex.chunk_layers.get(index)?;
+                let terrain = std::array::from_fn(|layer| {
+                    layers
+                        .layers
+                        .get(layer)
+                        .and_then(|entry| catalog.get(&entry.effect_id).copied())
+                        .unwrap_or(DEFAULT_TERRAIN_TYPE)
+                });
+                Some(((chunk.index_x, chunk.index_y), terrain))
             })
             .collect()
     }
 
-    fn read_surface_catalog(&self) -> Result<&SurfaceCatalog, String> {
+    fn read_surface_catalog(&self) -> Result<&HashMap<u32, u8>, String> {
         self.surface_catalog
             .get_or_init(|| {
-                let result = self.load_surface_catalog();
+                let result = read_ground_effect_terrain_types(&self.data_root.join("db2/active"));
                 if let Err(error) = &result {
                     eprintln!("Native terrain footstep metadata unavailable: {error}");
                 }
@@ -466,21 +457,6 @@ impl NativeTerrainAssets {
             })
             .as_ref()
             .map_err(Clone::clone)
-    }
-
-    fn load_surface_catalog(&self) -> Result<SurfaceCatalog, String> {
-        let ground = self.read_local_db2(1_308_499)?;
-        let sounds = self.read_local_db2(1_284_822)?;
-        SurfaceCatalog::parse(&ground, &sounds)
-    }
-
-    fn read_local_db2(&self, fdid: u32) -> Result<Vec<u8>, String> {
-        let cache = self
-            .data_root
-            .join("dbfilesclient")
-            .join(format!("{fdid}.db2"));
-        let path = self.resolver.ensure_cached_checked(fdid, &cache)?;
-        read_bytes(&path).map_err(|error| format!("DB2 FDID {fdid}: {error}"))
     }
 
     /// Unreadable WMO roots have neither floors nor surface metadata.
@@ -491,7 +467,7 @@ impl NativeTerrainAssets {
         product: AssetProduct,
     ) -> (
         Vec<(u32, WmoCollision)>,
-        Vec<(WmoSurfaceBounds, FootstepSurface)>,
+        Vec<(WmoSurfaceBounds, u8)>,
         Vec<crate::wmo::placement::PlacedLiquid>,
     ) {
         let mut floors = Vec::new();
@@ -527,7 +503,7 @@ impl NativeTerrainAssets {
     ) -> Result<
         (
             Vec<Arc<WmoGroupCollision>>,
-            Option<FootstepSurface>,
+            Option<u8>,
             Vec<Vec<game_engine_core::wmo_liquid::LiquidTriangle>>,
         ),
         String,
@@ -551,7 +527,7 @@ impl NativeTerrainAssets {
             .collect();
         let result = (
             groups,
-            classify_wmo_surface(&asset.root, &self.resolver),
+            wmo_ground_type(&asset.root),
             crate::wmo::placement::asset_liquids(&asset),
         );
         self.wmo_groups
@@ -661,32 +637,6 @@ impl NativeTerrainAssets {
         let path = self.resolver.ensure_cached_checked(fdid, &cache_path)?;
         let bytes = read_bytes(&path)?;
         Ok((path, bytes))
-    }
-}
-
-struct SurfaceCatalog {
-    effects: HashMap<u32, ground_effect_data::GroundEffectEntry>,
-    sounds: HashMap<u8, FootstepSurface>,
-}
-
-impl SurfaceCatalog {
-    fn parse(ground: &[u8], sounds: &[u8]) -> Result<Self, String> {
-        let effects = ground_effect_data::parse_ground_effect_entries(ground)
-            .map_err(|error| format!("GroundEffectTexture DB2 FDID 1308499: {error}"))?;
-        let sounds = ground_effect_data::parse_terrain_type_sounds(sounds)
-            .map_err(|error| format!("TerrainTypeSounds DB2 FDID 1284822: {error}"))?
-            .into_iter()
-            .filter_map(|(id, name)| {
-                ground_effect_data::classify_surface_from_terrain_sound_name(&name)
-                    .map(|surface| (id, surface))
-            })
-            .collect();
-        Ok(Self { effects, sounds })
-    }
-
-    fn effect_surface(&self, effect_id: u32) -> Option<FootstepSurface> {
-        let sound_id = self.effects.get(&effect_id)?.terrain_sound_id;
-        self.sounds.get(&sound_id).copied()
     }
 }
 
@@ -862,23 +812,20 @@ pub(crate) fn test_data_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
 }
 
-fn classify_wmo_surface(
-    root: &game_engine_core::wmo::WmoRootData,
-    resolver: &CascListfileResolver,
-) -> Option<FootstepSurface> {
-    let paths: Vec<_> = root
-        .materials
+/// Keep the root-wide material precedence; use the selected MOMT's actual TerrainType.
+fn wmo_ground_type(root: &game_engine_core::wmo::WmoRootData) -> Option<u8> {
+    root.materials
         .iter()
-        .map(|mat| resolver.resolve_path(mat.texture_fdid))
-        .collect();
-    select_wmo_material_surface(root.materials.iter().zip(&paths).map(|(mat, path)| {
-        (
-            mat.ground_type != 0,
-            mat.diff_color[3] > 0.0,
-            mat.texture_fdid,
-            path.as_deref(),
-        )
-    }))
+        .max_by_key(|mat| {
+            (
+                mat.ground_type != 0,
+                mat.diff_color[3] > 0.0,
+                mat.texture_fdid,
+            )
+        })?
+        .ground_type
+        .try_into()
+        .ok()
 }
 
 pub(crate) fn wmo_surface_bounds(placement: &adt::WmoPlacement, global: bool) -> WmoSurfaceBounds {
@@ -1105,24 +1052,28 @@ mod tests {
     }
 
     #[test]
-    fn local_ground_effect_rows_resolve_authored_surfaces() {
-        use game_engine_core::footstep_data::FootstepSurface;
-
+    fn footstep_grass_layers_resolve_on_the_extracted_elwynn_route() {
         let assets = cached_assets();
-        let catalog = assets.read_surface_catalog().expect("local DB2 catalog");
-        assert_eq!(
-            catalog.effect_surface(141_671),
-            Some(FootstepSurface::Metal)
-        );
-        assert_eq!(
-            catalog.effect_surface(163_441),
-            Some(FootstepSurface::Grass)
-        );
-        assert_eq!(catalog.effect_surface(999_999_999), None);
+        let terrain = test_data_root().join("terrain");
+        let root_path = terrain.join("777832.adt");
+        let tex_path = terrain.join("777835.adt");
+        let tex_file = Some((tex_path.clone(), fs::read(tex_path).unwrap()));
+        let root = parse_tile_root(
+            &root_path,
+            &fs::read(&root_path).unwrap(),
+            (31, 49),
+            &tex_file,
+        )
+        .expect("Elwynn ADT root");
+        let tex = parse_tile_textures(&tex_file, wdt::MphdFlags::default(), &root)
+            .expect("Elwynn texture companion");
+        let surfaces = assets.classify_tile_surfaces(&root, tex.as_ref());
+        assert_eq!(surfaces[&(12, 4)][0], 5); // MCLY effect 505
+        assert_eq!(surfaces[&(13, 4)][0], 5);
     }
 
     #[test]
-    fn chunk_classification_prefers_effect_then_texture_and_retains_dirt() {
+    fn footstep_layers_retain_each_ground_type_for_contact_lookup() {
         use game_engine_core::asset::adt_format::adt_tex::{
             ChunkTexLayers, MclyFlags, TextureLayer,
         };
@@ -1144,35 +1095,18 @@ mod tests {
             height_texture_fdids: vec![],
             texture_flags: vec![],
             texture_params: vec![],
-            chunk_layers: (0..33)
-                .map(|index| ChunkTexLayers {
-                    layers: vec![layer(match index {
-                        0 => 141_671,
-                        32 => 999_999_999,
-                        _ => 0,
-                    })],
-                })
-                .collect(),
+            chunk_layers: vec![ChunkTexLayers {
+                layers: vec![layer(757), layer(995), layer(999_999_999)],
+            }],
         };
         let surfaces = assets.classify_tile_surfaces(&root, Some(&tex));
-        assert_eq!(surfaces.get(&(0, 0)), Some(&FootstepSurface::Metal));
-        assert_eq!(surfaces.get(&(0, 1)), Some(&FootstepSurface::Grass));
-        assert_eq!(surfaces.get(&(0, 2)), Some(&FootstepSurface::Grass));
-        assert_eq!(surfaces.get(&(0, 3)), Some(&FootstepSurface::Dirt));
+        assert_eq!(surfaces.get(&(0, 0)), Some(&[5, 2, 0, 0]));
+        assert!(!surfaces.contains_key(&(0, 1)));
         assert!(assets.classify_tile_surfaces(&root, None).is_empty());
-
-        let mut missing = tex;
-        missing.texture_fdids = vec![999_999_999];
-        assert_eq!(
-            assets
-                .classify_tile_surfaces(&root, Some(&missing))
-                .get(&(0, 1)),
-            Some(&FootstepSurface::Dirt)
-        );
     }
 
     #[test]
-    fn failed_optional_catalog_keeps_texture_classification() {
+    fn footstep_metadata_failure_does_not_guess_from_texture_names() {
         use game_engine_core::asset::adt_format::adt_tex::{
             ChunkTexLayers, MclyFlags, TextureLayer,
         };
@@ -1206,7 +1140,7 @@ mod tests {
             assets
                 .classify_tile_surfaces(&root, Some(&tex))
                 .get(&(0, 0)),
-            Some(&FootstepSurface::Grass)
+            None
         );
         assert_eq!(
             assets.read_surface_catalog().err().as_deref(),
@@ -1215,12 +1149,13 @@ mod tests {
     }
 
     #[test]
-    fn invalid_local_db2_reports_fdid_and_parse_error() {
-        let error = SurfaceCatalog::parse(b"invalid", b"invalid")
-            .err()
-            .expect("invalid DB2 must fail");
-        assert!(error.contains("1308499"), "{error}");
-        assert!(error.contains("WDC5"), "{error}");
+    fn footstep_metadata_error_names_the_missing_table() {
+        let assets = NativeTerrainAssets::new(test_data_root().join("missing-footstep-db2"));
+        let error = assets.read_surface_catalog().unwrap_err();
+        assert!(
+            error.contains("db2/active/GroundEffectTexture.csv"),
+            "{error}"
+        );
     }
 
     #[test]

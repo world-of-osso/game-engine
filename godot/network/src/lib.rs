@@ -411,6 +411,7 @@ impl NetworkBridge {
             .receive::<protocol::ResurrectionOffer>()
             .receive::<protocol::SummonRequest>()
             .receive::<protocol::ProfessionSnapshot>()
+            .receive::<protocol::RecipeLearned>()
             .receive::<protocol::CraftingOperationStateUpdate>()
             .receive::<protocol::ProfessionConcentrationUpdate>()
             .receive::<protocol::ProfessionSpecializationStateUpdate>()

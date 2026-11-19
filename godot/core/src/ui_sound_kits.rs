@@ -66,6 +66,12 @@ pub struct UiSoundKit {
     pub files: &'static [u32],
 }
 
+/// Retail AlertFrameSystems.lua `NewRecipeLearnedAlertFrame_SetUp`.
+pub const UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST: u32 = 73_919;
+/// Retail `Learning` (spell 483) cast visual 222 → kit 368; also the
+/// trainer impact visual 107 → kit 362. Both reference SoundKit 1455.
+pub const RECIPE_LEARN: u32 = 1_455;
+
 const KITS: &[UiSoundKit] = &[
     UiSoundKit {
         id: HOUSING_EXPERTMODE_SUB_MENU_BUTTON_TOGGLE,
@@ -181,6 +187,16 @@ const KITS: &[UiSoundKit] = &[
         volume: 0.9,
         files: &[648_557],
     },
+    UiSoundKit {
+        id: UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST,
+        volume: 0.316_227_76,
+        files: &[1_133_997],
+    },
+    UiSoundKit {
+        id: RECIPE_LEARN,
+        volume: 0.707_945_76,
+        files: &[568_274],
+    },
 ];
 
 // The active wowf 1.60.1.70938 root resolves these table FIDs, while their WDC5
@@ -293,6 +309,14 @@ mod tests {
     fn timeline_native_sound_uses_cached_retail_raid_boss_warning_rows() {
         let warning = ui_sound_kit(12197).expect("Retail RaidBossEmote warning kit");
         assert_eq!((warning.volume, warning.file(0)), (0.398_107_17, 567_394));
+    }
+
+    #[test]
+    fn recipe_learned_sounds_resolve_the_two_retail_clips_and_gains() {
+        let learn = ui_sound_kit(RECIPE_LEARN).unwrap();
+        assert_eq!((learn.volume, learn.file(0)), (0.707_945_76, 568_274));
+        let toast = ui_sound_kit(UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST).unwrap();
+        assert_eq!((toast.volume, toast.file(0)), (0.316_227_76, 1_133_997));
     }
 
     #[test]

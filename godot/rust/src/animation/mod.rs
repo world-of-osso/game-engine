@@ -21,7 +21,9 @@ use godot::builtin::Transform3D;
 mod action;
 mod attachment;
 mod billboard;
+mod footfall;
 pub(crate) use attachment::{refresh_unit_shadows, set_unit_admission, take_gate_time_ms};
+pub(crate) use footfall::FootfallClock;
 mod momentum;
 mod mount_special;
 mod parent;
@@ -243,6 +245,7 @@ pub struct AnimationState {
     release_ms: Vec<Option<u32>>,
     /// Per sequence: its reported events (ms, identifier), in time order.
     action_events: Vec<Vec<(u32, [u8; 4])>>,
+    footfall_tracks: Vec<std::sync::Arc<[u32]>>,
     /// Reported events action clips passed, not yet taken.
     fired_events: Vec<[u8; 4]>,
     /// Locomotion is standing still, so an action also drives the legs.
@@ -349,6 +352,7 @@ impl AnimationState {
             upper_body: action::upper_body_bones(model),
             release_ms,
             action_events,
+            footfall_tracks: footfall::tracks(model),
             fired_events: Vec::new(),
             legs_free: true,
             locomotion_speed: None,
@@ -1191,7 +1195,24 @@ fn bone_is_descendant(parents: &[i16], mut bone: usize, ancestor: usize) -> bool
     }
 }
 
+pub(crate) fn apply_rest_bone_set(
+    model: &m2::Model,
+    set: game_engine_core::asset::m2_bone_set::BoneSet,
+    skeleton: &mut Gd<Skeleton3D>,
+) {
+    billboard::Billboards::from_model(model, Some(set)).apply_rest(skeleton);
+}
+
 impl WowAnimationPlayer {
+    pub(crate) fn install_bone_set(
+        &mut self,
+        model: &m2::Model,
+        set: game_engine_core::asset::m2_bone_set::BoneSet,
+    ) {
+        self.billboards = Some(billboard::Billboards::from_model(model, Some(set)));
+        self.write_poses();
+    }
+
     pub fn from_model(model: &m2::Model, skeleton: Gd<Skeleton3D>) -> Result<Gd<Self>, String> {
         let animation = AnimationState::new(model)?;
         let billboards = billboard::Billboards::new(model);
@@ -1241,8 +1262,7 @@ impl WowAnimationPlayer {
         self.write_poses();
     }
 
-    /// Applies the billboard and non-inheriting bones' global overrides of the last written
-    /// pose again, after the skeleton's bones were removed and added back.
+    /// Reapply the last pose's exact affine overrides after a skeleton rebuild.
     pub(crate) fn reapply_bone_overrides(&mut self) {
         if let (Some(billboards), Some(skeleton)) = (&self.billboards, &mut self.skeleton) {
             billboards.apply(&self.written, skeleton);
@@ -1546,6 +1566,12 @@ impl WowAnimationPlayer {
     /// Selected clip phase for the native local-player footstep observer.
     pub fn footstep_phase(&self) -> Option<(usize, u16, f32, f32)> {
         self.animation.as_ref().map(AnimationState::footstep_phase)
+    }
+
+    pub(crate) fn footfall_clock(&self, model: godot::obj::InstanceId) -> Option<FootfallClock> {
+        self.animation
+            .as_ref()
+            .map(|animation| FootfallClock::sample(animation, model))
     }
 
     pub(crate) fn play_death(&mut self) -> Result<(), String> {

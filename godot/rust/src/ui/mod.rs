@@ -149,7 +149,10 @@ use game_engine_ui_model::world_map_frame_component::{
 use game_engine_ui_model::{
     CharacterCreateModel, CharacterSelectModel, GameMenuModel, LoadingModel, LoginModel,
     UiErrorsModel, apply_character_create_postsetup,
-    loading_component::{LoadingScreenState, LoadingViewportHeight, advance_displayed_progress},
+    loading_component::{
+        LOADING_ARTWORK, LoadingArtwork, LoadingScreenState, LoadingViewportAspect,
+        advance_displayed_progress,
+    },
     login,
     ui_errors_data::UiErrorsData,
 };
@@ -187,6 +190,7 @@ pub struct RegistryUi {
     raise_request: Option<u64>,
     slider_events: VecDeque<SliderInput>,
     login_fade: Option<f32>,
+    fitted_artwork: Option<projection::FittedArtwork>,
     loading_displayed_percent: f32,
     /// HUDs use UIParent scaling until an explicit options scale is set.
     ui_parent: bool,
@@ -691,7 +695,8 @@ impl RegistryModel {
                 self.sync();
             }
             ScreenPostsetup::Loading => {
-                self.shared.insert(LoadingViewportHeight(height));
+                self.shared
+                    .insert(LoadingViewportAspect(width / height.max(1.0)));
                 self.sync();
             }
             _ => self.apply_postsetup(),
@@ -1225,6 +1230,7 @@ impl ICanvasLayer for RegistryUi {
             raise_request: None,
             slider_events: VecDeque::new(),
             login_fade: None,
+            fitted_artwork: None,
             loading_displayed_percent: 0.0,
             ui_parent: false,
             ui_scale: None,
@@ -1319,7 +1325,24 @@ impl RegistryUi {
         // Original login fades in from 0.1s of LOGIN_FADE_SECS.
         self.login_fade = Some(0.1);
         set_login_alpha(&mut model.registry, 0.0);
+        self.fit_login_backdrop();
         self.initialize_model(model, width, height)
+    }
+
+    fn fit_login_backdrop(&mut self) {
+        self.fitted_artwork = Some(projection::FittedArtwork {
+            frame: login::LOGIN_BACKGROUND.0,
+            fit: projection::ArtworkFit::Cover,
+        });
+    }
+
+    pub(crate) fn show_login_glue<T: 'static>(
+        &mut self,
+        state: T,
+        build: fn(&SharedContext) -> ui_toolkit::widget_def::Element,
+    ) -> Result<(), String> {
+        self.fit_login_backdrop();
+        self.show_standalone_screen(state, build)
     }
 
     /// Project the full authored game-menu view on the in-world HUD canvas.
@@ -2299,6 +2322,17 @@ impl RegistryUi {
         )
     }
 
+    pub fn show_recipe_alerts(
+        &mut self,
+        state: game_engine_ui_professions::recipe_alert::RecipeAlertView,
+    ) -> Result<(), String> {
+        self.show_viewport_screen(
+            state,
+            game_engine_ui_professions::recipe_alert::recipe_alert_screen,
+            ScreenPostsetup::None,
+        )
+    }
+
     pub fn show_achievement_toast(
         &mut self,
         state: shared::protocol::AchievementToastSnapshot,
@@ -3102,6 +3136,7 @@ impl RegistryUi {
             1.0
         });
         let mut projection = UiProjection::new();
+        projection.fitted_artwork = self.fitted_artwork;
         projection.root.set_scale(Vector2::splat(scale));
         projection
             .root
@@ -3366,36 +3401,46 @@ impl RegistryUi {
     }
 }
 
-#[godot_api]
 impl RegistryUi {
-    #[func]
-    pub fn show_loading(&mut self) -> GString {
+    pub(crate) fn initialize_loading(&mut self, artwork: LoadingArtwork) -> Result<(), String> {
         if self.model.is_some() {
-            return "RegistryUi already has a screen".into();
+            return Err("RegistryUi already has a screen".into());
         }
-        let Some(viewport) = self.base().get_viewport() else {
-            return "RegistryUi has no viewport".into();
-        };
+        let viewport = self
+            .base()
+            .get_viewport()
+            .ok_or("RegistryUi has no viewport")?;
         let size = viewport.get_visible_rect().size;
         let LoadingModel {
             screen,
-            shared,
+            mut shared,
             registry,
         } = LoadingModel::new(size.x, size.y);
-        let mut model = RegistryModel {
+        shared.insert(artwork);
+        self.fitted_artwork = Some(projection::FittedArtwork {
+            frame: LOADING_ARTWORK.0,
+            fit: projection::ArtworkFit::Contain,
+        });
+        let model = RegistryModel {
             screen,
             shared,
             registry,
             icon_masks: Default::default(),
             postsetup: ScreenPostsetup::Loading,
         };
-        model.sync();
-        GString::from(
-            self.initialize_model(model, size.x, size.y)
-                .err()
-                .unwrap_or_default()
-                .as_str(),
-        )
+        self.initialize_model(model, size.x, size.y)
+    }
+}
+
+#[godot_api]
+impl RegistryUi {
+    #[func]
+    pub fn show_loading(&mut self) -> GString {
+        self.initialize_loading(LoadingArtwork::Glue)
+            .err()
+            .unwrap_or_default()
+            .as_str()
+            .into()
     }
 
     #[func]

@@ -1,8 +1,7 @@
 //! One WDT global WMO payload and its matching placed collision geometry.
 
 use game_engine_core::{
-    adt::WmoPlacement, campsite_object_data::placement_position, footstep_data::FootstepSurface,
-    wmo_liquid::LiquidTriangle,
+    adt::WmoPlacement, campsite_object_data::placement_position, wmo_liquid::LiquidTriangle,
 };
 use std::sync::Arc;
 
@@ -19,15 +18,11 @@ pub(crate) struct PlacedWmo {
     pub world_from_local: Affine3A,
     pub collision: WmoCollision,
     pub liquids: Option<PlacedLiquid>,
-    pub surface: Option<FootstepSurface>,
+    pub surface: Option<u8>,
 }
 
 impl PlacedWmo {
-    pub fn new(
-        placement: WmoPlacement,
-        asset: NativeWmoAsset,
-        surface: Option<FootstepSurface>,
-    ) -> Self {
+    pub fn new(placement: WmoPlacement, asset: NativeWmoAsset, surface: Option<u8>) -> Self {
         let world_from_local = Affine3A::from_scale_rotation_translation(
             Vec3::splat(placement.scale),
             placement_rotation(placement.rotation),

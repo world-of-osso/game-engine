@@ -341,6 +341,7 @@ pub enum AccountEvent {
     Resurrection(shared::protocol::ResurrectionOffer),
     Summon(shared::protocol::SummonRequest),
     Professions(shared::protocol::ProfessionSnapshot),
+    RecipeLearned(shared::protocol::RecipeLearned),
     ProfessionSpecializations(shared::protocol::ProfessionSpecializationStateUpdate),
     CraftingOperation(shared::protocol::CraftingOperationStateUpdate),
     ProfessionConcentration(shared::protocol::ProfessionConcentrationUpdate),
@@ -2298,6 +2299,10 @@ impl Account {
         }
         if message.is::<shared::protocol::CraftingOrderStateUpdate>() {
             output.push(AccountEvent::CraftingOrders(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::RecipeLearned>() {
+            output.push(AccountEvent::RecipeLearned(decode(message)?));
             return Ok(());
         }
         if message.is::<shared::protocol::ProfessionSnapshot>() {

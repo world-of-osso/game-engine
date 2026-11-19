@@ -79,6 +79,61 @@ fn professions_account_dispatches_loading_snapshot_and_skill_refresh() {
 }
 
 #[test]
+fn recipe_learned_notifications_dispatch_without_replaying_recipe_snapshots() {
+    use shared::protocol::{RecipeLearned, SurvivalRecipeList};
+    let mut account = Account::new(PathBuf::new());
+    account.session.screen = SessionScreen::InWorld;
+    let notices = [
+        RecipeLearned::Survival {
+            recipe_id: 23,
+            name: "Westfall Stew".into(),
+            output_item: 733,
+        },
+        RecipeLearned::Profession {
+            spell_id: 2393,
+            name: "White Linen Shirt".into(),
+            skill_icon_fdid: 4_620_681,
+            rank: None,
+        },
+    ];
+    let mut events = Vec::new();
+    let snapshot = ProfessionSnapshot {
+        spells: vec![2393],
+        ..Default::default()
+    };
+    account
+        .dispatch_message(ProtocolMessage::for_tests(snapshot), &mut events)
+        .unwrap();
+    account
+        .dispatch_message(
+            ProtocolMessage::for_tests(SurvivalRecipeList {
+                recipes: Vec::new(),
+            }),
+            &mut events,
+        )
+        .unwrap();
+    assert!(
+        events
+            .iter()
+            .all(|event| !matches!(event, AccountEvent::RecipeLearned(_)))
+    );
+    events.clear();
+    for notice in &notices {
+        account
+            .dispatch_message(ProtocolMessage::for_tests(notice.clone()), &mut events)
+            .unwrap();
+    }
+    let [
+        AccountEvent::RecipeLearned(survival),
+        AccountEvent::RecipeLearned(profession),
+    ] = events.as_slice()
+    else {
+        panic!("both modes must reach the same recipe feedback action");
+    };
+    assert_eq!([survival, profession], notices.each_ref());
+}
+
+#[test]
 fn professions_workflow_account_dispatches_authoritative_catalog_and_refusals() {
     use shared::protocol::*;
     let mut account = Account::new(PathBuf::new());

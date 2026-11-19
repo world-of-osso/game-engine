@@ -17,15 +17,16 @@ use crate::{
     outfit_data::OutfitData,
 };
 use game_engine_core::{
-    asset::m2_texture,
+    asset::{m2_bone_set::BoneSet, m2_texture},
     asset_product::{AssetProduct, AssetTexture},
     char_texture_data::CharTextureData,
-    customization_data::{ChoiceSkinnedModel, CustomizationChoice, CustomizationDb},
+    customization_data::{
+        ChoiceBoneSet, ChoiceSkinnedModel, CustomizationChoice, CustomizationDb, selected_bone_set,
+    },
     npc_appearance_assets::{load_compositor, load_customization_db},
     player_model_data::player_model_fdids,
 };
 use godot::{classes::Node3D, prelude::*};
-use osso_asset_resolver::CascListfileResolver;
 use shared::components::{CharacterAppearance, CharacterVisual, EquipmentAppearance, Player};
 
 use super::{
@@ -36,6 +37,7 @@ use super::{
         decode_new_textures, insert_decoded_textures, load_model_files, model_asset_root,
     },
     equipment::{attach_equipment, attach_skinned_models, prepare_equipment_model},
+    player_bone_set::{install_bone_set, load_player_bone_set},
 };
 
 #[cfg(test)]
@@ -43,7 +45,8 @@ use super::appearance::load_appearance_texture;
 
 type TexturePixels = (Vec<u8>, u32, u32);
 
-struct PlayerChoices {
+struct PlayerChoices<'a> {
+    choices: Vec<&'a CustomizationChoice>,
     #[cfg(test)]
     choice_ids: HashSet<u32>,
     materials: Vec<(u16, u32)>,
@@ -51,13 +54,13 @@ struct PlayerChoices {
     skinned_models: Vec<ChoiceSkinnedModel>,
 }
 
-fn select_player_choices(
-    db: &CustomizationDb,
+fn select_player_choices<'a>(
+    db: &'a CustomizationDb,
     race: u8,
     sex: u8,
     class: u8,
     appearance: &CharacterAppearance,
-) -> Result<PlayerChoices, String> {
+) -> Result<PlayerChoices<'a>, String> {
     db.options_for(race, sex)
         .ok_or_else(|| format!("missing player customization for race {race} sex {sex}"))?;
     let choices = crate::appearance_options::selected_choices(db, race, sex, class, appearance);
@@ -66,6 +69,7 @@ fn select_player_choices(
     let geosets = project_player_geosets(&choices, &choice_ids);
     let skinned_models = project_player_skinned_models(&choices, &choice_ids);
     Ok(PlayerChoices {
+        choices,
         #[cfg(test)]
         choice_ids,
         materials,
@@ -248,6 +252,7 @@ pub(crate) struct PlayerParts {
     appearance: PlayerAppearanceParts,
     equipment: ResolvedEquipmentAppearance,
     textures: DecodedTextures,
+    bone_set: Option<BoneSet>,
 }
 
 impl PlayerParts {
@@ -291,7 +296,12 @@ pub(crate) fn prepare_player_parts(
     equipment: &EquipmentAppearance,
     tabard: Option<shared::guild_creation::GuildTabardDesign>,
 ) -> Result<PlayerParts, String> {
-    let (resolver, model) = load_player_body(data_root, player)?;
+    let sex = player.appearance.sex;
+    let fdid = player_model_fdid(data_root, player.race, sex)?
+        .ok_or_else(|| format!("no player model for race {} sex {sex}", player.race))?;
+    let product = game_engine_core::player_model_data::player_asset_product(player.race);
+    let resolver = authored_model_resolver(data_root, product, fdid)?;
+    let model = load_model_files(&resolver, data_root, fdid)?;
     let outfit = share_player_outfit_catalog(data_root);
     let equipment = if let Some(design) = tabard.filter(|_| {
         equipment
@@ -311,13 +321,13 @@ pub(crate) fn prepare_player_parts(
     } else {
         resolve_equipment_appearance(equipment, &outfit, player.race, player.appearance.sex)?
     };
-    let appearance = prepare_player_appearance(data_root, player, &equipment)?;
+    let appearance = prepare_player_appearance(data_root, player, &equipment, fdid)?;
+    let bone_set = load_player_bone_set(data_root, product, &model.model, appearance.bone_set)?;
     let fdids = cache_model_textures(&resolver, data_root, &[0; 3], &model.model)?;
     let mut textures = decode_new_textures(model_asset_root(&model)?, &fdids)?;
     for item in &equipment.runtime_models {
         textures.extend(prepare_equipment_model(data_root, item)?);
     }
-    let product = game_engine_core::player_model_data::player_asset_product(player.race);
     for fdid in appearance
         .skinned_models
         .iter()
@@ -339,6 +349,7 @@ pub(crate) fn prepare_player_parts(
         appearance,
         equipment,
         textures,
+        bone_set,
     })
 }
 
@@ -363,22 +374,28 @@ pub(crate) fn build_player_model(
     if !missing.is_empty() {
         godot_warn!("Character missing authored texture FDIDs: {missing:?}");
     }
-    let attached = attach_equipment(
-        &mut model,
-        parsed,
-        data_root,
-        &parts.equipment.runtime_models,
-    )
-    .and_then(|()| {
-        attach_skinned_models(
-            &mut model,
-            parsed,
-            data_root,
-            &prepared.skinned_appearance,
-            &prepared.skinned_models,
-            product,
-        )
-    });
+    let installed = parts
+        .bone_set
+        .map_or(Ok(()), |set| install_bone_set(&model, parsed, set));
+    let attached = installed
+        .and_then(|()| {
+            attach_equipment(
+                &mut model,
+                parsed,
+                data_root,
+                &parts.equipment.runtime_models,
+            )
+        })
+        .and_then(|()| {
+            attach_skinned_models(
+                &mut model,
+                parsed,
+                data_root,
+                &prepared.skinned_appearance,
+                &prepared.skinned_models,
+                product,
+            )
+        });
     if let Err(error) = attached {
         model.free();
         return Err(error);
@@ -393,20 +410,6 @@ pub(crate) fn load_player_model(
 ) -> Result<Gd<Node3D>, String> {
     let parts = prepare_player_parts(data_root, &CharacterVisual::from(player), equipment, None)?;
     build_player_model(data_root, parts)
-}
-
-fn load_player_body(
-    data_root: &Path,
-    player: &CharacterVisual,
-) -> Result<(Arc<CascListfileResolver>, Arc<CachedModel>), String> {
-    let race = player.race;
-    let sex = player.appearance.sex;
-    let fdid = player_model_fdid(data_root, race, sex)?
-        .ok_or_else(|| format!("no player model for race {race} sex {sex}"))?;
-    let product = game_engine_core::player_model_data::player_asset_product(race);
-    let resolver = authored_model_resolver(data_root, product, fdid)?;
-    let model = load_model_files(&resolver, data_root, fdid)?;
-    Ok((resolver, model))
 }
 
 /// The race/sex body model FDID (`player_model_data`); the table is read once.
@@ -429,6 +432,7 @@ struct PreparedPlayer {
 /// A `PreparedPlayer` with its textures still pixels, so a worker can prepare it.
 struct PlayerAppearanceParts {
     product: AssetProduct,
+    bone_set: Option<ChoiceBoneSet>,
     body: AppearanceParts,
     /// The skinned models' geosets: each model's (type, ID).
     skinned_geosets: Vec<(u16, u16)>,
@@ -464,6 +468,7 @@ fn prepare_player_appearance(
     data_root: &Path,
     player: &CharacterVisual,
     equipment: &ResolvedEquipmentAppearance,
+    model_fdid: u32,
 ) -> Result<PlayerAppearanceParts, String> {
     let race = player.race;
     let sex = player.appearance.sex;
@@ -508,6 +513,7 @@ fn prepare_player_appearance(
     )?;
     Ok(PlayerAppearanceParts {
         product,
+        bone_set: selected_bone_set(&selected.choices, model_fdid),
         body: AppearanceParts {
             source: "player",
             textures: super::appearance::mip_chains(pixels),
@@ -799,8 +805,9 @@ mod tests {
         )
     }
 
-    fn empty_choices() -> PlayerChoices {
+    fn empty_choices() -> PlayerChoices<'static> {
         PlayerChoices {
+            choices: Vec::new(),
             choice_ids: HashSet::new(),
             materials: Vec::new(),
             geosets: Vec::new(),
