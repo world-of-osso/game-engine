@@ -849,8 +849,7 @@ impl GameClient {
         if let Some(mut ui) = self.minimap.ui.clone() {
             ui.bind_mut().set_minimap(state, composite)?;
             if info_bar_changed {
-                ui.bind_mut()
-                    .set_minimap_info_bar(&self.minimap.info_bar.text)?;
+                ui.bind_mut().set_minimap_info_bar(&self.minimap.info_bar)?;
             }
             if tracking_open {
                 self.raise_above_layer(&ui)?;
@@ -864,10 +863,7 @@ impl GameClient {
         let shown = ui.bind_mut().show_minimap(state.clone());
         let shown = shown
             .and_then(|()| ui.bind_mut().set_minimap(state, composite))
-            .and_then(|()| {
-                ui.bind_mut()
-                    .set_minimap_info_bar(&self.minimap.info_bar.text)
-            });
+            .and_then(|()| ui.bind_mut().set_minimap_info_bar(&self.minimap.info_bar));
         if let Err(error) = shown {
             ui.free();
             return Err(error);

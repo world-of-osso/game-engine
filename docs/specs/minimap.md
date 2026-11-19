@@ -22,7 +22,7 @@ Retail sources are in `~/.cache/wow-ui-sim/blizzard-ui`: `Blizzard_Minimap/Mainl
 
 - [x] Show one localized row below the map: lowest equipped-item durability percentage, free bag slots, current engine FPS and measured network RTT. Use active GlobalStrings for Durability, Bags, FPS and milliseconds; labels are grey.
 - [x] Read durability from equipped inventory slots and display the lowest percentage with valid maximum durability; read free slots from `InventoryState::total_free_slots`, FPS from Godot's engine counter and RTT from measured Lightyear `Link.stats.rtt`. Missing FPS/RTT show `--`; do not invent a value.
-- [x] Sample at most once per second and update the text frame only when the rendered row changes. The footer is a child of `MinimapCluster`; HUD Edit Mode moves it with the minimap.
+- [ ] The FPS and `RTT` readout remains visible whenever the minimap is shown, regardless of pointer location. Keep the last sample across clock, marker, movement and zoom-hover redraws, and sample at most once per second. The footer remains a child of `MinimapCluster`; HUD Edit Mode moves it with the minimap. `RTT` names one Lightyear game-link estimate, not separate Retail Home and World latencies.
 - [x] Use these footer thresholds: durability 80–100% blue, 30–79% yellow, 0–29% red; bags pink when nonzero and red at zero; FPS green at 60+, yellow at 30–59 and red below 30; RTT green through 100 ms, yellow 101–200 ms and red above 200 ms. These are footer choices, not a claim of Retail color parity.
 - [x] Keep the Forever objective tracker below the footer, with its width and horizontal alignment unchanged. The footer, actual map display and tracker header/body do not overlap at 1366×768 or 1920×1080; this tracker shift was authorized on 2026-11-13.
 

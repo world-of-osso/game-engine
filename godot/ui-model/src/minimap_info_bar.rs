@@ -150,7 +150,8 @@ fn format_info_bar(
         colored(&labels.milliseconds, LABEL_COLOR),
     );
 
-    format!("{equipment}{SEPARATOR}{bags}{SEPARATOR}{fps} {latency}")
+    let rtt = colored("RTT", LABEL_COLOR);
+    format!("{equipment}{SEPARATOR}{bags}{SEPARATOR}{fps}{SEPARATOR}{rtt} {latency}")
 }
 
 fn durability_color(percent: u8) -> [u8; 3] {

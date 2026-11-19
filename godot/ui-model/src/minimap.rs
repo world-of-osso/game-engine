@@ -443,7 +443,9 @@ pub fn minimap_cluster_screen(ctx: &SharedContext) -> Element {
     });
     children.extend(launcher_button(style.cluster_size, skin));
     children.extend(tracking::menu(&state.tracking));
-    children.extend(minimap_info_bar(skin, &style));
+    let info = ctx.get::<crate::minimap_info_bar::MinimapInfoBarState>();
+    let info_text = info.as_ref().map_or("", |state| state.text.as_str());
+    children.extend(minimap_info_bar(skin, &style, info_text));
     let size = style.cluster_size;
     let [_, _, _, info_bar_bottom] = minimap_info_bar_rect(skin, &style);
     let cluster_height = size.max(info_bar_bottom);
@@ -466,7 +468,7 @@ pub fn minimap_cluster_screen(ctx: &SharedContext) -> Element {
     }
 }
 
-fn minimap_info_bar(skin: ActiveSkin, style: &ClusterStyle) -> Element {
+fn minimap_info_bar(skin: ActiveSkin, style: &ClusterStyle, text: &str) -> Element {
     let [left, top, width, _] = minimap_info_bar_rect(skin, style);
     let inner_width = width - 2.0 * INFO_BAR_BORDER_WIDTH;
     let inner_height = MINIMAP_INFO_BAR_HEIGHT - 2.0 * INFO_BAR_BORDER_WIDTH;
@@ -493,7 +495,9 @@ fn minimap_info_bar(skin: ActiveSkin, style: &ClusterStyle) -> Element {
                     name: {DynName(MINIMAP_INFO_BAR_TEXT.into())},
                     width: text_width,
                     height: inner_height,
-                    text: "",
+                    text,
+                    word_wrap: false,
+                    max_lines: 1,
                     font: GameFont::FrizQuadrata,
                     font_size: 9.0,
                     font_color: INFO_BAR_LABEL_COLOR,
