@@ -43,8 +43,9 @@ func connect_fixture() -> bool:
 func enter_mode(survival: bool) -> bool:
 	var roster := "CharacterSelectUI"
 	if survival:
-		await click_control(shown_control(roster, "CharSelectModeTab"), MOUSE_BUTTON_LEFT)
-		if not await until(func(): return shown_control(roster, SURVIVAL_MODE_BUTTON) != null, "Survival mode button"):
+		if shown_control(roster, SURVIVAL_MODE_BUTTON) == null:
+			await click_control(shown_control(roster, "CharSelectModeTab"), MOUSE_BUTTON_LEFT)
+		if not await until(func(): return shown_control(roster, SURVIVAL_MODE_BUTTON) != null, "Survival mode button", WORLD_WAIT_MS):
 			return false
 		await click_control(shown_control(roster, SURVIVAL_MODE_BUTTON), MOUSE_BUTTON_LEFT)
 		if not await until(func():
@@ -71,15 +72,23 @@ func check_survival_book() -> bool:
 		return false
 	for entry in client.spells_state().spellbook:
 		var ability: String = entry.get("ability", "")
-		var icon := shown_control(BOOK_UI, "SpellBookSurvivalItem%sIcon" % ability) as TextureRect
-		if entry.name != MILITIA_ABILITIES.get(ability, "") or icon == null or icon.texture == null:
-			fail("Wrong survival spellbook row or absent icon: " + str(entry))
+		if entry.name != MILITIA_ABILITIES.get(ability, ""):
+			fail("Wrong survival spellbook row: " + str(entry))
+			return false
+		if not await until(func(): return rendered_icon(ability), "icon for " + ability):
 			return false
 	var sprint := shown_control(BOOK_UI, "SpellBookSurvivalItemSprintButton")
 	await hover_point(sprint.get_global_rect().get_center())
 	if not await until(func(): return sprint_tooltip_has("Run 35% faster"), "Sprint spellbook tooltip"):
 		return false
-	await save_crop(shown_control(BOOK_UI, "SpellBookRoot").get_global_rect(), "survival-spellbook-3x.png")
+	if not await save_crop(shown_control(BOOK_UI, "SpellBookRoot").get_global_rect(), "survival-spellbook-3x.png"):
+		return false
+	await click_control(sprint, MOUSE_BUTTON_LEFT)
+	if not await until(func(): return shown_control(BAR_UI, "ActionButton4CheckedTexture") != null, "server-confirmed Sprint toggle from the book"):
+		return false
+	await click_control(sprint, MOUSE_BUTTON_LEFT)
+	if not await until(func(): return shown_control(BAR_UI, "ActionButton4CheckedTexture") == null, "Sprint turned off"):
+		return false
 
 	var slot := shown_control(BAR_UI, "ActionButton12")
 	if slot == null or slot.get_global_rect().intersects(sprint.get_global_rect()):
@@ -93,6 +102,11 @@ func check_survival_book() -> bool:
 		return false
 	await click_control(slot, MOUSE_BUTTON_LEFT)
 	return await until(func(): return shown_control(BAR_UI, "ActionButton12CheckedTexture") != null, "server-confirmed Sprint toggle from the assigned button")
+
+func rendered_icon(ability: String) -> bool:
+	var icon := shown_control(BOOK_UI, "SpellBookSurvivalItem%sIcon" % ability)
+	var part := icon.find_child("Part0", true, false) as TextureRect if icon else null
+	return part != null and part.texture != null
 
 func sprint_tooltip_has(description: String) -> bool:
 	var tooltip: Dictionary = client.tooltip_state()
@@ -136,13 +150,15 @@ func until(predicate: Callable, what: String, timeout_ms: int = REPLY_WAIT_MS) -
 	fail("Timed out waiting for " + what + ": " + str(client.account_state().status))
 	return false
 
-func save_crop(rect: Rect2, filename: String) -> void:
+func save_crop(rect: Rect2, filename: String) -> bool:
 	var output := OS.get_environment("PANEL_SHOTS")
 	if output.is_empty():
-		return
+		return true
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
 	var crop := image.get_region(Rect2i(rect).intersection(Rect2i(Vector2i.ZERO, image.get_size())))
 	crop.resize(crop.get_width() * 3, crop.get_height() * 3, Image.INTERPOLATE_NEAREST)
 	if crop.save_png(output.path_join(filename)) != OK:
 		fail("Cannot save " + filename)
+		return false
+	return true
