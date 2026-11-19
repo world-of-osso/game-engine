@@ -1,3 +1,7 @@
+## Forge shore activation — 2026-11-19
+
+[Forge shore activation](investigations/northshire-pale-water.md#forge-shore-activation--2026-11-19) records the restored view-depth path's inactive default, the ProcFel depth-bind gate, and the real row's fade width.
+
 ## Survival dual-weapon presentation — 2026-11-19
 
 - Added [Survival dual-weapon presentation](systems/survival-dual-weapon-client.md): a Forever Ranged slot alongside Main Hand, drawn weapons driven by the server's pose and resolved attack, and native ranged release sounds.

@@ -48,7 +48,17 @@ func run() -> void:
 	if high_mean.r <= low_mean.r:
 		fail("procmagma weights must mix the other layers in: " + str(high_mean))
 		return
-	print("PASS: MAGMA_LAYERS magma is one layer at detail 0, procmagma adds noise-weighted layers")
+	# G14: the Magma class has no scene-depth bind, even at ProcFel's shore tier.
+	material.set_shader_parameter("liquid_detail", 3)
+	var deep := await capture()
+	for child in viewport.get_children():
+		if child is MeshInstance3D and child != quad:
+			child.position = CENTRE - Vector3(0.0, 0.1, 0.0)
+	var shallow := await capture()
+	if changed_pixels(deep, shallow, 0.004) != 0:
+		fail("Changing the opaque depth must not change Magma pixels")
+		return
+	print("PASS: MAGMA_LAYERS detail 0 single layer, ProcMagma noise layers, unchanged at shallow/deep gaps")
 	client.free()
 	quit(0)
 
