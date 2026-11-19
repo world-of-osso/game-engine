@@ -9,6 +9,9 @@
 ## Character creation Back navigation — 2026-11-18
 
 - [Character creation](systems/character-creation.md#native-creation-back-navigation-2026-11-18): Retail frame and name-box Escape handlers, with native input-event proof of both Back steps.
+## Display Mode — 2026-11-18
+
+[Retail dropdown and Godot mapping](systems/display-mode.md): `gxMaximize` offers only Fullscreen (Windowed) and Windowed; the client saves and restores the corresponding native window mode. Windows Vulkan present notes remain separate from the window-mode choice.
 
 ## Opaque-scene water reflections — 2026-11-18
 

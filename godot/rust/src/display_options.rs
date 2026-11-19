@@ -3,30 +3,83 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use game_engine_core::client_options_data::{
-    AntiAliasMode, GraphicsOptionsFile, MAX_FRAME_RATE_LIMIT, MIN_FRAME_RATE_LIMIT,
-    anisotropic_filtering_level,
+    AntiAliasMode, DisplayMode, GraphicsOptionsFile, MAX_FRAME_RATE_LIMIT, MIN_FRAME_RATE_LIMIT,
+    anisotropic_filtering_level, load_options_file_with_legacy,
 };
 use godot::classes::{
     CanvasLayer, ColorRect, DisplayServer, Engine, Node, PackedScene, ProjectSettings,
     RenderingServer, ResourceLoader, Shader, Viewport,
     control::{LayoutPreset, MouseFilter},
-    display_server::VSyncMode,
+    display_server::{VSyncMode, WindowFlags, WindowMode},
     viewport::{AnisotropicFiltering, Msaa},
 };
 use godot::prelude::*;
 
+const WINDOW_MODE_SETTING: &str = "display/window/size/mode";
 const DEPTH_PREPASS_SETTING: &str = "rendering/driver/depth_prepass/enable";
 const DIRECTIONAL_SHADOW_SIZE: &str = "rendering/lights_and_shadows/directional_shadow/size";
 const DIRECTIONAL_SHADOW_16_BITS: &str = "rendering/lights_and_shadows/directional_shadow/16_bits";
+
+/// Core extensions load before `Main` reads the mode for its first native window.
+pub(crate) fn initialize_window_mode() {
+    if Engine::singleton().is_editor_hint() || has_window_mode_override() {
+        return;
+    }
+    let mut settings = ProjectSettings::singleton();
+    let options = load_options_file_with_legacy(&legacy_options_path(&settings));
+    if let Some(mode) = options.graphics.display_mode {
+        settings.set_setting(WINDOW_MODE_SETTING, &native_window_mode(mode).to_variant());
+    }
+}
+
+fn has_window_mode_override() -> bool {
+    // Godot consumes native flags before exposing OS.get_cmdline_args().
+    std::env::args_os()
+        .skip(1)
+        .take_while(|arg| arg != "--" && arg != "++")
+        .any(|arg| {
+            matches!(
+                arg.to_str(),
+                Some("-f" | "--fullscreen" | "-m" | "--maximized" | "-w" | "--windowed" | "--wid")
+            )
+        })
+}
+
+fn legacy_options_path(settings: &ProjectSettings) -> std::path::PathBuf {
+    std::path::PathBuf::from(
+        settings
+            .globalize_path("res://../data/ui/options_settings.ron")
+            .to_string(),
+    )
+}
+
+fn native_window_mode(mode: DisplayMode) -> WindowMode {
+    match mode {
+        DisplayMode::Windowed => WindowMode::WINDOWED,
+        DisplayMode::WindowedFullscreen => WindowMode::FULLSCREEN,
+    }
+}
+
+pub(crate) fn apply_window_mode(mode: DisplayMode) {
+    let mut display = DisplayServer::singleton();
+    if display.get_name() == "headless" {
+        return;
+    }
+    let native = native_window_mode(mode);
+    if display.window_get_mode() != native {
+        display.window_set_mode(native);
+    }
+    // Fullscreen has native borderless semantics; clear any residual flag on return.
+    if mode == DisplayMode::Windowed && display.window_get_flag(WindowFlags::BORDERLESS) {
+        display.window_set_flag(WindowFlags::BORDERLESS, false);
+    }
+}
 
 /// Godot Main::setup2 invokes Servers extensions before constructing RenderingServer.
 /// Never call this from Options: opaque depth pipelines cache this startup choice.
 pub(crate) fn initialize_ssao_prepass() {
     let mut settings = ProjectSettings::singleton();
-    let data_root = std::path::PathBuf::from(settings.globalize_path("res://../data").to_string());
-    let options = game_engine_core::client_options_data::load_options_file_with_legacy(
-        &data_root.join("ui/options_settings.ron"),
-    );
+    let options = load_options_file_with_legacy(&legacy_options_path(&settings));
     settings.set_setting(
         DEPTH_PREPASS_SETTING,
         &options.graphics.ssao_enabled.to_variant(),
