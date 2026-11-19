@@ -9,21 +9,19 @@ func run_test() -> void:
 	root.content_scale_size = Vector2i.ZERO
 	root.size = Vector2i(1920, 1080)
 	var forever := OS.get_environment("GODOT_OPTIONS_INFO_SKIN") != "modern"
-	# Standalone Game Menu has no character layout. Select its skin via the existing preview hook.
-	var preview := ClassDB.instantiate("RegistryUi") as CanvasLayer
-	root.add_child(preview)
-	var error: String = preview.call("show_buttonfit_settings_preview", "", false, forever)
-	preview.free()
-	if not error.is_empty():
-		fail(error)
-		return
+	var skin := "Forever" if forever else "Modern"
 	var client: Node = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
 	if not await wait_for_startup_menu(client):
 		return
-	error = inspect_offline_state(client)
+	var error := inspect_offline_state(client)
 	if not error.is_empty():
 		fail(error)
+		return
+	# Standalone Game Menu has no character layout. Select the skin on the real client.
+	error = client.preview_world_skin(forever)
+	if not error.is_empty() or client.account_state().ui_skin != skin:
+		fail("Cannot select %s Options skin: %s" % [skin, error])
 		return
 	var menu := client.get_node("GameMenuUI")
 	if not await click_menu_control(menu, "MenuBtnOptions") or not await click_menu_control(menu, "OptionsTabgraphics"):
@@ -50,7 +48,7 @@ func run_test() -> void:
 	if client.tooltip_state().visible:
 		fail("Leaving the Settings row must hide the tooltip")
 		return
-	print("PASS Options descriptions: ", "Forever" if forever else "Modern", " info, disabled and enabled button hover, Addon API wrap, no inline text, hide on leave")
+	print("PASS Options descriptions: ", skin, " info, disabled and enabled button hover, Addon API wrap, no inline text, hide on leave")
 	quit(0)
 
 func click_menu_control(menu: Node, name: String) -> bool:
