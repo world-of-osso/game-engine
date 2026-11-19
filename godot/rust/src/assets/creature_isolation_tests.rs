@@ -190,7 +190,7 @@ fn model_asset_runtime_receipts_select_pinned_namespaces_without_casc() {
             skin_fdids: [0; 4],
             scale_milli: 1000,
             model_alpha: 255,
-            model_top_z_milli: 2000,
+            model_box_height: Some(2.0),
             pet_instance_scale_milli: 1000,
         };
         let parsed = load_display_model_files(&root, &display).unwrap();

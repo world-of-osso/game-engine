@@ -1238,15 +1238,18 @@ pub(crate) fn plate_anchor(node: &Gd<Node3D>) -> Result<Vector3, String> {
         let display_id = u32::try_from(raw_display_id)
             .map_err(|_| format!("NPC visual has invalid display id {raw_display_id}"))?;
         if !visual.has_meta(NAMEPLATE_ANCHOR_META) {
-            return Err(format!(
-                "Creature display {display_id} is missing its DB2 model-top anchor"
-            ));
+            let attachment_id = game_engine_core::m2::ABOVE_CHARACTER_ATTACHMENT;
+            return crate::assets::attachments::visual_attachment_point(&visual, attachment_id)
+                .map(|point| point.get_global_position())
+                .ok_or_else(|| {
+                    format!("Creature display {display_id} is missing its PlayerName attachment")
+                });
         }
         let local_anchor = visual
             .get_meta(NAMEPLATE_ANCHOR_META)
             .try_to::<Vector3>()
             .map_err(|_| {
-                format!("Creature display {display_id} has an invalid DB2 model-top anchor")
+                format!("Creature display {display_id} has an invalid authored nameplate anchor")
             })?;
         return Ok(visual.get_global_transform() * local_anchor);
     }

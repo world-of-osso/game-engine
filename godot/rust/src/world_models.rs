@@ -9,7 +9,9 @@ use std::{
 
 use game_engine_core::{
     asset_loader::{AssetLoader, Priority},
-    creature_display_data::{CreatureDisplay, query_display, query_display_for_form},
+    creature_display_data::{
+        CreatureDisplay, NpcNameplateAnchor, query_display, query_display_for_form,
+    },
 };
 use godot::{
     classes::{MeshInstance3D, Node3D, ShaderMaterial},
@@ -1048,9 +1050,17 @@ fn creature_visual(
     let mut visual = Node3D::new_alloc();
     visual.set_name("NpcVisualRoot");
     visual.set_meta("creature_display_id", &Variant::from(display_id));
-    let model_top = crate::assets::wow_vec3([0.0, 0.0, display.model_top_z_milli as f32 / 1000.0]);
-    visual.set_meta(NAMEPLATE_ANCHOR_META, &model_top.to_variant());
-    visual.set_scale(Vector3::ONE * scale.max(0.01));
+    let visual_scale = scale.max(0.01);
+    let fallback_height = match display.nameplate_anchor(&parsed.model) {
+        NpcNameplateAnchor::PlayerName => None,
+        NpcNameplateAnchor::ModelHeight(height) => Some(height),
+        // This offset is in the actor's space; cancel the visual root's extra scale.
+        NpcNameplateAnchor::ObjectHeight(height) => Some(height / visual_scale),
+    };
+    if let Some(height) = fallback_height {
+        visual.set_meta(NAMEPLATE_ANCHOR_META, &(Vector3::UP * height).to_variant());
+    }
+    visual.set_scale(Vector3::ONE * visual_scale);
     visual.set_meta(
         "pet_instance_scale",
         &Variant::from(display.pet_instance_scale_milli as f32 / 1000.0),

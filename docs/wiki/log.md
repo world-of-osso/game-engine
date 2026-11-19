@@ -1,6 +1,9 @@
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.
+## NPC nameplate height — 2026-11-18
+
+- [Wretched Ghoul anchor](investigations/npc-nameplate-height.md): resolved Retail's NPC dispatch to the posed `PlayerName` point, with box extent and object-scale branches only when the attachment is absent.
 
 ## Forever navigation, Settings and minimap — 2026-11-18
 

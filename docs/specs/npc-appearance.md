@@ -53,6 +53,7 @@ Replicated NPCs render the appearance selected by their creature display data. R
 
 - [Authored NPC appearance](../wiki/systems/character-rendering.md#authored-npc-appearance)
 - [Appearance importer](npc-appearance-importer.md)
+- [Nameplate placement](nameplate-style.md#retail-visibility-and-occlusion-godot-client) uses the posed attachment or the verified alternate height without changing the NPC model or its collision.
 
 ## Implementation inventory
 

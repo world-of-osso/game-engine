@@ -855,7 +855,7 @@ mod tests {
             uses_display_geosets: false,
             skin_fdids: [126280, 0, 0, 0],
             scale_milli: 1000,
-            model_top_z_milli: 2000,
+            model_box_height: Some(2.0),
             pet_instance_scale_milli: 1000,
         };
         let path = cache_model_files(&resolver, &data_root, display.model_fdid).unwrap();
@@ -907,7 +907,7 @@ mod tests {
             uses_display_geosets: false,
             skin_fdids: [0; 4],
             scale_milli: 1000,
-            model_top_z_milli: 2000,
+            model_box_height: Some(2.0),
             pet_instance_scale_milli: 1000,
         };
         let path = cache_model_files(&resolver, &data_root, display.model_fdid).unwrap();

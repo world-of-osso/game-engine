@@ -7,6 +7,7 @@ import argparse
 import csv
 import math
 import sqlite3
+import struct
 from pathlib import Path
 
 # VERIFIED: These are the only spawned IDs absent from Retail 12.1.5.70448 and Forever
@@ -64,6 +65,20 @@ def positive_scale_milli(value: str, label: str) -> int:
     return round_milli(scale if scale > 0.0 else 1.0)
 
 
+def float32(value: float) -> float:
+    return struct.unpack("<f", struct.pack("<f", value))[0]
+
+
+def expected_box_height(model: dict[str, str]) -> float | None:
+    bounds = [float32(float(model[f"GeoBox_{index}"])) for index in range(6)]
+    if not all(math.isfinite(bound) for bound in bounds):
+        raise AssertionError(f"model {model['ID']} has a non-finite GeoBox value")
+    if any(bounds[i] > bounds[i + 3] for i in range(3)):
+        return None
+    height = float32(bounds[5] - bounds[2])
+    return height if height >= 2**-22 else None
+
+
 def verify(args: argparse.Namespace) -> None:
     retail_dir = args.data_dir / "db2/active"
     forever_dir = args.data_dir / "db2/1.60.1.70205"
@@ -83,20 +98,20 @@ def verify(args: argparse.Namespace) -> None:
         )
 
     cache_uri = args.cache.resolve().as_uri() + "?mode=ro"
-    cache_displays: dict[int, tuple[int, int, int, str]] = {}
+    cache_displays: dict[int, tuple[int, int, float | None, str]] = {}
     with sqlite3.connect(cache_uri, uri=True) as cache:
         rows = cache.execute(
-            "SELECT display_id, model_fdid, scale_milli, model_top_z_milli, source_product "
+            "SELECT display_id, model_fdid, scale_milli, model_box_height, source_product "
             "FROM creature_displays"
         )
         cache_displays = {
             int(display_id): (
                 int(model_fdid),
                 int(scale_milli),
-                int(top_z_milli),
+                height,
                 str(source_product),
             )
-            for display_id, model_fdid, scale_milli, top_z_milli, source_product in rows
+            for display_id, model_fdid, scale_milli, height, source_product in rows
         }
 
     unresolved = display_ids - set(cache_displays)
@@ -123,9 +138,7 @@ def verify(args: argparse.Namespace) -> None:
         file_data_id = int(model["FileDataID"])
         if file_data_id == 0:
             raise AssertionError(f"display {display_id} model {model_id} has no FileDataID")
-        raw_top = float(model["GeoBox_5"])
-        if not math.isfinite(raw_top):
-            raise AssertionError(f"display {display_id} model {model_id} has invalid GeoBox_5")
+        height = expected_box_height(model)
         model_scale = positive_scale_milli(model["ModelScale"], f"model {model_id} ModelScale")
         display_scale = positive_scale_milli(
             display["CreatureModelScale"], f"display {display_id} CreatureModelScale"
@@ -133,23 +146,14 @@ def verify(args: argparse.Namespace) -> None:
         expected_scale = (display_scale * model_scale + 500) // 1000
         expected_product = "wow" if display_id in retail_displays else "wow_classic_beta"
         cached = cache_displays[display_id]
-        expected_top_milli = round_milli(raw_top)
-        expected = (file_data_id, expected_scale, expected_top_milli, expected_product)
+        expected = (file_data_id, expected_scale, height, expected_product)
         if cached != expected:
             raise AssertionError(
                 f"display {display_id} cache has {cached}; DB2 requires {expected}"
             )
-        if abs(raw_top) >= 100.0:
-            extremes.append(
-                (
-                    display_id,
-                    model_id,
-                    file_data_id,
-                    raw_top,
-                    expected_scale / 1000.0,
-                    raw_top * expected_scale / 1000.0,
-                )
-            )
+        if height is not None and height >= 100.0:
+            scale = expected_scale / 1000.0
+            extremes.append((display_id, model_id, file_data_id, height, scale, height * scale))
 
     gaps = sorted(
         triple for triple in spawn_triples if triple[0] in WRATH_ONLY_DISPLAY_IDS
@@ -163,7 +167,7 @@ def verify(args: argparse.Namespace) -> None:
 
     print(
         f"COVERAGE PASS: {len(display_ids) - len(WRATH_ONLY_DISPLAY_IDS)} spawned displays "
-        f"have matching model FDID, combined scale, and GeoBox_5 in the imported cache."
+        f"have matching model FDID, combined scale, and GeoBox height in the imported cache."
     )
     print(
         f"DOCUMENTED GAP: {len(WRATH_ONLY_DISPLAY_IDS)} Wrath-only display IDs; "
@@ -171,12 +175,12 @@ def verify(args: argparse.Namespace) -> None:
     )
     if args.gap_report:
         print(f"GAP REPORT: {args.gap_report}")
-    print("Extreme GeoBox_5 audit rows (|Z| >= 100 model units; no clamp applied):")
-    for row in sorted(extremes, key=lambda item: abs(item[3]), reverse=True):
-        display_id, model_id, file_data_id, raw_top, scale, scaled_top = row
+    print("Extreme GeoBox audit rows (height >= 100 model units; no clamp applied):")
+    for row in sorted(extremes, key=lambda item: item[3], reverse=True):
+        display_id, model_id, file_data_id, height, scale, scaled_height = row
         print(
-            f"{display_id}\t{model_id}\t{file_data_id}\t{raw_top:.9g}\t"
-            f"{scale:.6g}\t{scaled_top:.9g}"
+            f"{display_id}\t{model_id}\t{file_data_id}\t{height:.9g}\t"
+            f"{scale:.6g}\t{scaled_height:.9g}"
         )
     if not extremes:
         print("none")
