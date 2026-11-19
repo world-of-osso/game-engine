@@ -209,6 +209,7 @@ fn span_uniform(span: FillSpan) -> Vector3 {
 fn set_parameter(material: &mut Gd<ShaderMaterial>, name: &str, value: Variant) {
     if material.get_shader_parameter(name) != value {
         material.set_shader_parameter(name, &value);
+        rebuild_guard::count_detail(Rebuild::MaterialRebind, 1, || Some(name.into()));
         rebuild_guard::count(Rebuild::MaterialRebind, 1);
     }
 }

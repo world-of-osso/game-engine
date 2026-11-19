@@ -28,7 +28,7 @@ pub(crate) enum Rebuild {
     SkyCubemap,
     /// A new world light applied to the scene: environment, sky dome and sun.
     Environment,
-    /// Materials whose light or fog parameters were rebound.
+    /// Parameter changes on existing materials, including lighting and HUD overlays.
     MaterialRebind,
     /// Global shader parameters set (each rewrites the global uniform buffer).
     ShaderBroadcast,
