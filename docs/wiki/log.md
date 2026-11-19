@@ -1,6 +1,24 @@
 ## Recipe learning feedback — 2026-11-19
 
 [Recipe learning](systems/recipe-learning.md) records the shared owner event, authored alert layout, GlobalStrings, and two Retail DB2 SoundKits.
+## Player Face bone sets — 2026-11-19
+
+[Character creation](systems/character-creation.md#retail-face-bone-sets-2026-11-19) records the DB2 model/choice join and the Skyborne source gap. [M2 format](formats/m2-format.md#face-bone-set-companions) records the Retail BFID selection and affine order.
+## Scenario stage block — 2026-11-19
+
+- [Numbered stage banner](systems/scenarios.md#numbered-stage-banner): Retail's wrap-dependent Stage and Name anchors and the shared evergreen plaque used by Forever.
+## Loading art stretch — 2026-11-19
+
+- [Loading art stretch](investigations/loading-art-stretch.md): the saved-token glue used a camp-card atlas member, and the world loader used a fixed 2:1 quad instead of destination DB2 art.
+## Stormwind indoor culling reprofile — 2026-11-19
+
+[Stormwind FPS](investigations/godot-stormwind-fps.md#native-indoor-profile-and-doodad-admission-2026-11-19) records exact admission reuse, portal mask parity and the asset-schema change that invalidated the first FPS comparison.
+## Retail footstep volume — 2026-11-19
+
+[[retail-footstep-volume]] records the exact Retail 70688 listener branch, 70448 terrain and kit rows, the matched local mixer comparison, and the isolated Survival horde alert on `c103f462c`.
+## Survival consumption channel — 2026-11-19
+
+[Player cast feedback](systems/player-cast-feedback.md#survival-consumption-channels--2026-11-19) records the item art and field-action cancel path.
 
 ## Player strafe animation — 2026-11-18
 
@@ -8,6 +26,9 @@
 ## NPC nameplate height — 2026-11-18
 
 - [Wretched Ghoul anchor](investigations/npc-nameplate-height.md): resolved Retail's NPC dispatch to the posed `PlayerName` point, with box extent and object-scale branches only when the attachment is absent.
+## Floating combat text — 2026-11-19
+
+[Combat-text parity audit](investigations/floating-combat-text-parity.md): Retail 70688 world strings use their own height/depth, priority and fade paths, not the name-sprite 1/d formula. The self frame handles fully mitigated damage and the Lua reduction fallback independently of outgoing switches. The audit links the Forever private-run crops and lists remaining native placement and wire gaps.
 
 ## Forever navigation, Settings and minimap — 2026-11-18
 

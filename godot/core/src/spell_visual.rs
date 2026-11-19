@@ -18,6 +18,8 @@ use crate::csv_util::{parse_csv_line, parse_csv_records};
 use crate::db2_cache::{CacheKey, load_or_build};
 
 mod conditions;
+#[path = "sound/footstep_kits.rs"]
+pub mod footstep_kits;
 mod kits;
 #[path = "spell_visual_melee.rs"]
 mod melee;

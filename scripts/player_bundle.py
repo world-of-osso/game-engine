@@ -250,6 +250,28 @@ def ui_map_texture_fdids(root):
     return fdids
 
 
+def loading_screen_texture_fdids(root):
+    """FileDataIDs the world loader can request from the shipped destination tables."""
+    retail = read_db2_rows(root, 'Map')
+    map_ids = {row['ID'] for row in retail}
+    directories = {row['Directory'].lower() for row in retail}
+    forever = [row for row in read_db2_rows(root, 'Map', '1.60.1.70205')
+               if row['ID'] not in map_ids and row['Directory'].lower() not in directories]
+    regions = read_db2_rows(root, 'MapLoadingScreen')
+    screen_ids = {row['LoadingScreenID'] for row in [*retail, *forever, *regions]}
+    legacy = ('NarrowScreenFileDataID', 'WideScreenFileDataID', 'WideScreen169FileDataID')
+    fdids = set()
+    for row in read_db2_rows(root, 'LoadingScreens'):
+        if row['ID'] not in screen_ids:
+            continue
+        main = int(row['MainImageFileDataID'])
+        if main:
+            fdids.add(main)
+        else:
+            fdids.update(int(row[column]) for column in legacy if int(row[column]) > 0)
+    return fdids
+
+
 def ui_texture_fdids(root):
     fdids = ui_map_texture_fdids(root)
     for version in ATLAS_DB2_VERSIONS:
@@ -263,7 +285,12 @@ def ui_texture_fdids(root):
             if int(row['ID']) in atlas_ids and int(row['FileDataID']) > 0
             and (version == 'active' or int(row['UiTextureAtlasSetID']) == 1)
         )
-    return (fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS) | NAV_BAR_FILE_FDIDS | RECIPE_ALERT_FILE_FDIDS
+    return (
+        (fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS)
+        | NAV_BAR_FILE_FDIDS
+        | RECIPE_ALERT_FILE_FDIDS
+        | loading_screen_texture_fdids(root)
+    )
 
 
 def extract_ui_texture_ids(root, texture_dir, missing):

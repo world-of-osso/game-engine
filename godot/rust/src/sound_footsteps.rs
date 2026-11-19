@@ -1,32 +1,75 @@
-//! Local authored footsteps on owned Godot 3D emitters.
-use std::{
-    collections::HashMap,
-    fs::File,
-    io::{BufRead, BufReader},
-    path::{Path, PathBuf},
-};
+//! Local M2 footfalls, played through the user's SFX and Master controls.
+use std::{collections::HashMap, path::Path};
 
 use game_engine_core::{
+    asset_loader::{AssetLoader, Priority},
     client_options_data::SoundOptionsFile,
-    footstep_data::{
-        FootstepCatalog, FootstepCatalogEntry, FootstepCreature, FootstepMovement,
-        FootstepPhaseTracker, FootstepRequest, FootstepSurface, classify_player_creature,
+    spell_visual::{
+        VoiceSource,
+        footstep_kits::{FootstepKit, FootstepKits},
     },
 };
 use godot::{
-    classes::{AudioStream, AudioStreamOggVorbis, AudioStreamPlayer3D, Node3D},
+    classes::{AudioStream, AudioStreamOggVorbis, AudioStreamPlayer, AudioStreamPlayer3D, Node3D},
     prelude::*,
 };
 
-const MAX_FILES_PER_BUCKET: usize = 6;
+use crate::{animation::FootfallClock, assets::creature::local_resolver, spell_sounds::pick_file};
 
 pub(super) struct Footsteps {
     pub root: Gd<Node3D>,
-    catalog: FootstepCatalog,
+    assets: Option<FootstepAssets>,
     streams: HashMap<u32, Gd<AudioStream>>,
-    active: Vec<Gd<AudioStreamPlayer3D>>,
-    tracker: FootstepPhaseTracker,
-    player_id: Option<u64>,
+    active: Vec<StepPlayer>,
+    clock: Option<FootfallClock>,
+    warmed_kit: Option<u32>,
+}
+
+pub(crate) struct FootstepAssets {
+    catalog: FootstepKits,
+    loader: AssetLoader<u32, Vec<u8>>,
+}
+
+impl FootstepAssets {
+    pub fn read(data: &Path) -> Result<Self, String> {
+        let catalog = FootstepKits::read(&data.join("db2/active"))?;
+        let resolver = local_resolver(data);
+        let directory = data.join("sounds");
+        let loader = AssetLoader::new("footsteps", 1, move |fdid| {
+            let path = directory.join(format!("{fdid}.ogg"));
+            let path = resolver.ensure_cached_checked(*fdid, &path)?;
+            read_ogg(&path)
+        });
+        Ok(Self { catalog, loader })
+    }
+}
+
+/// An instance from an authored event, fixed at the event's contact position when spatial.
+enum StepPlayer {
+    Local(Gd<AudioStreamPlayer>),
+    Spatial(Gd<AudioStreamPlayer3D>),
+}
+
+impl StepPlayer {
+    fn is_playing(&self) -> bool {
+        match self {
+            Self::Local(player) => player.is_playing(),
+            Self::Spatial(player) => player.is_playing(),
+        }
+    }
+
+    fn free(self) {
+        match self {
+            Self::Local(player) => player.free(),
+            Self::Spatial(player) => player.free(),
+        }
+    }
+}
+
+pub(crate) struct FootstepSample {
+    pub clock: FootfallClock,
+    pub position: Vector3,
+    pub source: VoiceSource,
 }
 
 impl Footsteps {
@@ -35,227 +78,146 @@ impl Footsteps {
         root.set_name("Footsteps");
         Self {
             root,
-            catalog: FootstepCatalog::default(),
+            assets: None,
             streams: HashMap::new(),
             active: Vec::new(),
-            tracker: FootstepPhaseTracker::default(),
-            player_id: None,
+            clock: None,
+            warmed_kit: None,
         }
     }
 
-    pub fn load(&mut self, data_root: &Path) -> Result<(), String> {
-        self.apply(read_footstep_files(data_root)?)
-    }
-
-    /// Replace the catalog with `files`' footsteps.
-    pub fn apply(&mut self, files: FootstepFiles) -> Result<(), String> {
+    pub fn install(&mut self, assets: FootstepAssets) {
         self.stop();
-        self.catalog.entries.clear();
         self.streams.clear();
-        for error in files.errors {
-            godot_error!("{error}");
-        }
-        for (entry, bytes) in files.files {
-            match ogg_stream(&bytes, entry.fdid) {
-                Some(stream) => {
-                    self.streams.insert(entry.fdid, stream);
-                    self.catalog.entries.push(entry);
-                }
-                None => {
-                    godot_error!("Footstep {}: Godot rejected Ogg stream", entry.fdid);
-                }
-            }
-        }
-        if self.catalog.entries.is_empty() {
-            return Err(format!(
-                "{}: no supported local Ogg footstep files loaded",
-                files.listfile.display()
-            ));
-        }
-        Ok(())
+        self.assets = Some(assets);
     }
 
     pub fn observe(
         &mut self,
-        player_id: u64,
-        race: u8,
-        phase: (usize, u16, f32, f32),
-        position: Vector3,
-        surface: FootstepSurface,
+        sample: FootstepSample,
+        surface: u8,
+        splash: bool,
         settings: &SoundOptionsFile,
     ) {
-        if self.player_id != Some(player_id) {
-            self.stop();
-            self.player_id = Some(player_id);
-        }
-        self.remove_finished();
-        for player in &mut self.active {
-            player.set_global_position(position);
-        }
-        // Legacy muted tracking does not advance: unmuting observes the current half once.
-        if settings.muted {
-            return;
-        }
-        let Some((fdid, movement)) = self.select_step(race, phase, surface) else {
+        self.collect_finished();
+        let Some(assets) = &mut self.assets else {
             return;
         };
-        self.play_step(fdid, movement, position, settings);
+        let count = sample.clock.steps_since(self.clock.as_ref());
+        self.clock = Some(sample.clock);
+        let Some(kit) = assets.catalog.select(sample.source, surface, splash) else {
+            return;
+        };
+        if self.warmed_kit != Some(kit.id) {
+            self.warmed_kit = Some(kit.id);
+            for file in &kit.files {
+                if file.frequency != 0 && assets.loader.state(&file.fdid).is_none() {
+                    assets.loader.request(file.fdid, Priority::Now);
+                }
+            }
+        }
+        if settings.muted || settings.master_volume == 0.0 || settings.effects_volume == 0.0 {
+            return;
+        }
+        for _ in 0..count {
+            if let Some(player) = play_step(
+                &mut self.root,
+                &self.streams,
+                kit,
+                sample.position,
+                settings,
+            ) {
+                self.active.push(player);
+            }
+        }
     }
 
-    fn select_step(
-        &mut self,
-        race: u8,
-        phase: (usize, u16, f32, f32),
-        surface: FootstepSurface,
-    ) -> Option<(u32, FootstepMovement)> {
-        let (seq_idx, anim_id, duration, time_ms) = phase;
-        let (movement, seed) = self.tracker.observe(seq_idx, anim_id, duration, time_ms)?;
-        let request = FootstepRequest {
-            creature: classify_player_creature(race),
-            surface,
-            movement,
-            seed,
-        };
-        self.catalog
-            .select(request)
-            .map(|entry| (entry.fdid, movement))
-    }
-
-    fn play_step(
-        &mut self,
-        fdid: u32,
-        movement: FootstepMovement,
-        position: Vector3,
-        settings: &SoundOptionsFile,
-    ) {
-        let Some(stream) = self.streams.get(&fdid) else {
-            return;
-        };
-        let gain = settings.master_volume * settings.effects_volume * movement_gain(movement);
-        let mut player = AudioStreamPlayer3D::new_alloc();
-        player.set_stream(stream);
-        player.set_volume_linear(gain);
-        self.root.add_child(&player);
-        player.set_global_position(position);
-        player.play();
-        self.active.push(player);
+    pub fn collect_finished(&mut self) {
+        let mut index = 0;
+        while index < self.active.len() {
+            if self.active[index].is_playing() {
+                index += 1;
+            } else {
+                self.active.swap_remove(index).free();
+            }
+        }
+        if let Some(assets) = &mut self.assets {
+            for (fdid, bytes) in assets.loader.poll() {
+                match bytes.and_then(|bytes| ogg_stream(&bytes, fdid)) {
+                    Ok(stream) => {
+                        self.streams.insert(fdid, stream);
+                    }
+                    Err(error) => {
+                        godot_error!("Footstep {fdid}: {error}");
+                    }
+                }
+            }
+        }
     }
 
     pub fn stop(&mut self) {
-        for player in self.active.drain(..) {
-            player.free();
-        }
-        self.tracker = FootstepPhaseTracker::default();
-        self.player_id = None;
-    }
-
-    fn remove_finished(&mut self) {
-        self.active.retain(|player| {
-            if player.is_playing() {
-                true
-            } else {
-                player.clone().free();
-                false
-            }
-        });
+        self.active.drain(..).for_each(StepPlayer::free);
+        self.clock = None;
+        self.warmed_kit = None;
     }
 }
 
-/// Local footstep Ogg files the community listfile names, at most
-/// `MAX_FILES_PER_BUCKET` per creature and surface, with the files that could not be
-/// read. Reading touches no Godot object, so it runs on any thread.
-pub(crate) struct FootstepFiles {
-    listfile: PathBuf,
-    files: Vec<(FootstepCatalogEntry, Vec<u8>)>,
-    errors: Vec<String>,
-}
-
-pub(crate) fn read_footstep_files(data_root: &Path) -> Result<FootstepFiles, String> {
-    let listfile = data_root.join("community-listfile.csv");
-    let file =
-        File::open(&listfile).map_err(|error| format!("open {}: {error}", listfile.display()))?;
-    let mut files = FootstepFiles {
-        listfile,
-        files: Vec::new(),
-        errors: Vec::new(),
-    };
-    let mut counts = HashMap::new();
-    for line in BufReader::new(file).lines() {
-        let line = line.map_err(|error| format!("read {}: {error}", files.listfile.display()))?;
-        files.read_row(&line, data_root, &mut counts);
-    }
-    Ok(files)
-}
-
-impl FootstepFiles {
-    fn read_row(
-        &mut self,
-        line: &str,
-        data_root: &Path,
-        counts: &mut HashMap<(FootstepCreature, FootstepSurface), usize>,
-    ) {
-        let Some((fdid, source)) = parse_supported_row(line) else {
-            return;
-        };
-        let local = data_root
-            .join("sounds/footsteps")
-            .join(format!("{fdid}.ogg"));
-        if !local.exists() {
-            return;
-        }
-        let Some(entry) = FootstepCatalogEntry::from_path(fdid, source) else {
-            return;
-        };
-        let count = counts.entry((entry.creature, entry.surface)).or_insert(0);
-        if *count >= MAX_FILES_PER_BUCKET {
-            return;
-        }
-        match read_ogg(&local) {
-            Ok(bytes) => {
-                self.files.push((entry, bytes));
-                *count += 1;
-            }
-            Err(error) => self.errors.push(format!("Footstep {fdid}: {error}")),
-        }
+fn play_step(
+    root: &mut Gd<Node3D>,
+    streams: &HashMap<u32, Gd<AudioStream>>,
+    kit: &FootstepKit,
+    position: Vector3,
+    settings: &SoundOptionsFile,
+) -> Option<StepPlayer> {
+    let file = pick_file(&kit.files, godot::global::randi() as u32)?;
+    // A late asset does not replay the footfall once the foot has left the ground.
+    let stream = streams.get(&file.fdid)?;
+    let gain = kit.gain(file, settings);
+    let pitch = kit.pitch(godot::global::randf() as f32);
+    let name = format!("FootstepKit{}", kit.id);
+    if settings.listener_at_character {
+        let mut player = AudioStreamPlayer::new_alloc();
+        player.set_name(&name);
+        player.set_stream(stream);
+        player.set_volume_linear(gain);
+        player.set_pitch_scale(pitch);
+        root.add_child(&player);
+        player.play();
+        Some(StepPlayer::Local(player))
+    } else {
+        let mut player = AudioStreamPlayer3D::new_alloc();
+        player.set_name(&name);
+        player.set_stream(stream);
+        player.set_volume_linear(gain);
+        player.set_pitch_scale(pitch);
+        player.set_unit_size(kit.min_distance.max(f32::EPSILON));
+        player.set_max_distance(kit.cutoff);
+        let full_volume_db = player.get_volume_db();
+        player.set_max_db(full_volume_db);
+        root.add_child(&player);
+        player.set_global_position(position);
+        player.play();
+        Some(StepPlayer::Spatial(player))
     }
 }
 
-fn parse_supported_row(line: &str) -> Option<(u32, &str)> {
-    let (fdid, path) = line.split_once(';')?;
-    let lower = path.to_ascii_lowercase();
-    let supported = lower.ends_with(".ogg")
-        && (lower.starts_with("sound/character/footsteps/")
-            || (lower.starts_with("sound/creature/") && lower.contains("footstep")));
-    if !supported {
-        return None;
-    }
-    Some((fdid.parse().ok()?, path))
-}
-
-pub(super) fn load_ogg(path: &PathBuf, fdid: u32) -> Result<Gd<AudioStream>, String> {
-    let bytes = read_ogg(path)?;
-    ogg_stream(&bytes, fdid).ok_or_else(|| format!("{}: Godot rejected Ogg stream", path.display()))
+pub(super) fn load_ogg(path: &Path, fdid: u32) -> Result<Gd<AudioStream>, String> {
+    ogg_stream(&read_ogg(path)?, fdid)
 }
 
 fn read_ogg(path: &Path) -> Result<Vec<u8>, String> {
-    let bytes = std::fs::read(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
     if !bytes.starts_with(b"OggS") {
         return Err(format!("{}: not Ogg data", path.display()));
     }
     Ok(bytes)
 }
 
-fn ogg_stream(bytes: &[u8], fdid: u32) -> Option<Gd<AudioStream>> {
+fn ogg_stream(bytes: &[u8], fdid: u32) -> Result<Gd<AudioStream>, String> {
     let mut stream: Gd<AudioStream> =
-        AudioStreamOggVorbis::load_from_buffer(&PackedByteArray::from(bytes))?.upcast();
+        AudioStreamOggVorbis::load_from_buffer(&PackedByteArray::from(bytes))
+            .ok_or_else(|| format!("Godot rejected Ogg stream {fdid}"))?
+            .upcast();
     stream.set_name(&fdid.to_string());
-    Some(stream)
-}
-
-fn movement_gain(movement: FootstepMovement) -> f32 {
-    match movement {
-        FootstepMovement::Walk => 0.85,
-        FootstepMovement::Run => 1.0,
-        FootstepMovement::Strafe | FootstepMovement::Backpedal => 0.8,
-    }
+    Ok(stream)
 }

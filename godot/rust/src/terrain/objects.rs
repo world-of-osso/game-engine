@@ -202,7 +202,10 @@ use godot::{
 use osso_asset_resolver::CascListfileResolver;
 
 use crate::{
-    animation::{WowAnimationPlayer, lod::DeferredClock},
+    animation::{
+        WowAnimationPlayer,
+        lod::{AnimationLod, DeferredClock},
+    },
     assets::{
         build_model,
         creature::{
@@ -399,6 +402,7 @@ struct CulledDoodad {
     unique_id: u32,
     bones: Option<Gd<WowAnimationPlayer>>,
     materials: Option<Gd<WowMaterialAnimation>>,
+    lod: AnimationLod,
     clock: DeferredClock,
     driven: bool,
     /// A WMO doodad's portal-culled WMO and the groups whose MODR references it.
@@ -413,6 +417,21 @@ struct CulledDoodad {
     emitter_frustum_visible: Option<bool>,
     /// Hidden whatever its distance: a survival tree felled in its place.
     suppressed: bool,
+}
+
+/// Exact inputs to admission and animation LOD, not to the animation clock.
+struct DoodadView {
+    camera: Vec3,
+    frustum: Vec<HalfSpace>,
+    shadow_radius: f32,
+}
+
+impl DoodadView {
+    fn matches(&self, camera: Vec3, frustum: &[HalfSpace], shadow_radius: f32) -> bool {
+        self.camera == camera
+            && self.frustum.as_slice() == frustum
+            && self.shadow_radius == shadow_radius
+    }
 }
 
 #[derive(Default)]
@@ -466,6 +485,7 @@ impl CulledDoodad {
             opacity: 1.0,
             farm_opacity: 1.0,
             unique_id,
+            lod: AnimationLod::Frozen,
             clock: DeferredClock::default(),
             driven: false,
             wmo_groups,
@@ -531,25 +551,23 @@ impl CulledDoodad {
         }
     }
 
-    fn animate(
-        &mut self,
-        camera: Vec3,
-        frustum: &[HalfSpace],
-        delta_ms: f64,
-        frame: u64,
-        group_drawn: bool,
-    ) {
-        if self.bones.is_none() && self.materials.is_none() {
-            return;
-        }
+    fn animated(&self) -> bool {
+        self.bones.is_some() || self.materials.is_some()
+    }
+
+    fn update_animation_lod(&mut self, camera: Vec3, frustum: &[HalfSpace], group_drawn: bool) {
+        self.lod = if self.animated() && group_drawn {
+            self.scenery.animation_lod(camera, frustum)
+        } else {
+            AnimationLod::Frozen
+        };
+    }
+
+    fn animate(&mut self, delta_ms: f64, frame: u64) {
         if !self.driven {
             self.take_over_processing();
         }
-        let sampled = group_drawn
-            && self
-                .scenery
-                .animation_lod(camera, frustum)
-                .samples_frame(frame, u64::from(self.unique_id));
+        let sampled = self.lod.samples_frame(frame, u64::from(self.unique_id));
         let Some(owed) = self.clock.tick(delta_ms, sampled) else {
             return;
         };
@@ -751,15 +769,15 @@ pub(crate) struct TerrainObjects {
     doodad_index: HashMap<u32, usize>,
     /// Index of an interior doodad by MODF unique ID and MODD index.
     wmo_doodad_index: HashMap<(u32, u16), usize>,
-    /// A doodad was shown again: the next cull evaluates every placement.
+    /// A placement or its WMO group changed; refresh admission even at a still view.
     scenery_dirty: bool,
+    doodad_view: Option<DoodadView>,
+    /// Indices of placements with changing bone or material tracks, in `doodads` order.
+    animated_doodads: Vec<usize>,
     /// Indices of the doodads with particle emitters or ribbons, in `doodads` order.
     emitting_doodads: Vec<usize>,
     particle_frustum_cache: ParticleFrustumCache,
     scenery_index: SceneryIndex,
-    /// Whether the last portal cull drew a different set of WMO groups than the one
-    /// before it.
-    wmo_drawn_changed: bool,
     /// The camera and frustum of the last portal cull, until a WMO is added.
     wmo_cull_view: Option<(Vec3, Vec<HalfSpace>)>,
     wmos: Vec<CulledWmo>,
@@ -837,10 +855,11 @@ impl TerrainObjects {
             doodad_index: HashMap::new(),
             wmo_doodad_index: HashMap::new(),
             scenery_dirty: false,
+            doodad_view: None,
+            animated_doodads: Vec::new(),
             emitting_doodads: Vec::new(),
             particle_frustum_cache: ParticleFrustumCache::default(),
             scenery_index: SceneryIndex::default(),
-            wmo_drawn_changed: true,
             wmo_cull_view: None,
             wmos: Vec::new(),
             outdoor_windows: None,
@@ -1831,11 +1850,16 @@ impl TerrainObjects {
                 }
             }
         }
-        let animated = doodad.bones.is_some() || doodad.materials.is_some();
+        let index = self.doodads.len();
+        let animated = doodad.animated();
         self.scenery_index.push(doodad.scenery, animated);
-        if doodad.particles.is_some() || doodad.ribbons.is_some() {
-            self.emitting_doodads.push(self.doodads.len());
+        if animated {
+            self.animated_doodads.push(index);
         }
+        if doodad.particles.is_some() || doodad.ribbons.is_some() {
+            self.emitting_doodads.push(index);
+        }
+        self.scenery_dirty = true;
         self.doodads.push(doodad);
         self.surface_epoch = self.surface_epoch.wrapping_add(1);
     }
@@ -2027,13 +2051,11 @@ impl TerrainObjects {
             .as_ref()
             .is_some_and(|(seen, planes)| *seen == camera && planes.as_slice() == frustum)
         {
-            self.wmo_drawn_changed = false;
             return;
         }
         self.wmo_cull_view = Some((camera, frustum.to_vec()));
         self.outdoor_windows = None;
         self.interior_bounds.clear();
-        self.wmo_drawn_changed = false;
         for wmo in &mut self.wmos {
             let visibility = wmo
                 .portals
@@ -2048,7 +2070,7 @@ impl TerrainObjects {
             let drawn = visibility.groups;
             // Only groups whose state changed touch their batch nodes.
             let previous = wmo.drawn.take();
-            self.wmo_drawn_changed |= previous.as_ref() != Some(&drawn);
+            self.scenery_dirty |= previous.as_ref() != Some(&drawn);
             let shown_in =
                 |drawn: &[bool], group: u16| drawn.get(group as usize).copied().unwrap_or(false);
             for (&group, batches) in &mut wmo.own {
@@ -2090,17 +2112,57 @@ impl TerrainObjects {
         shadow_radius: f32,
     ) {
         let camera = Vec3::new(camera.x, camera.y, camera.z);
+        self.refresh_doodad_admission(camera, frustum, shadow_radius);
+        for &index in &self.animated_doodads {
+            self.doodads[index].animate(delta_ms, frame);
+        }
+    }
+
+    fn refresh_doodad_admission(
+        &mut self,
+        camera: Vec3,
+        frustum: &[HalfSpace],
+        shadow_radius: f32,
+    ) {
+        let unchanged_view = self
+            .doodad_view
+            .as_ref()
+            .is_some_and(|view| view.matches(camera, frustum, shadow_radius));
+        let scene_changed = std::mem::take(&mut self.scenery_dirty);
+        if unchanged_view && !scene_changed {
+            return;
+        }
+        let shadow_range_changed = self
+            .doodad_view
+            .as_ref()
+            .is_none_or(|view| view.shadow_radius != shadow_radius);
+        if !unchanged_view {
+            self.doodad_view = Some(DoodadView {
+                camera,
+                frustum: frustum.to_vec(),
+                shadow_radius,
+            });
+        }
         self.scenery_index
             .update_admission(self.outdoor_windows.as_deref(), &self.interior_bounds);
-        let rescan = self.wmo_drawn_changed || std::mem::take(&mut self.scenery_dirty);
+        let rescan = scene_changed || shadow_range_changed;
+        self.apply_doodad_admission(camera, frustum, shadow_radius, rescan);
+    }
+
+    fn apply_doodad_admission(
+        &mut self,
+        camera: Vec3,
+        frustum: &[HalfSpace],
+        shadow_radius: f32,
+        rescan: bool,
+    ) {
         let (work, admission) = self.scenery_index.update_with_admission(camera, rescan);
         for &index in work {
             let doodad = &mut self.doodads[index];
             let group_drawn = doodad.group_drawn(&self.wmos);
             let camera_admitted = doodad.wmo_groups.is_some()
                 || !doodad.portal_cull_safe
-                || doodad.bones.is_some()
-                || doodad.materials.is_some()
+                || doodad.animated()
                 || admission[index].unwrap_or_else(|| {
                     self.outdoor_windows.as_ref().is_none_or(|windows| {
                         self.interior_bounds
@@ -2113,7 +2175,7 @@ impl TerrainObjects {
                 });
             doodad.fade(camera, group_drawn, shadow_radius);
             doodad.fade.set_camera_admitted(camera_admitted);
-            doodad.animate(camera, frustum, delta_ms, frame, group_drawn);
+            doodad.update_animation_lod(camera, frustum, group_drawn);
         }
     }
 
@@ -2235,6 +2297,9 @@ impl TerrainObjects {
         self.doodads.clear();
         self.doodad_index.clear();
         self.wmo_doodad_index.clear();
+        self.scenery_dirty = false;
+        self.doodad_view = None;
+        self.animated_doodads.clear();
         self.emitting_doodads.clear();
         self.particle_frustum_cache = ParticleFrustumCache::default();
         self.scenery_index = SceneryIndex::default();

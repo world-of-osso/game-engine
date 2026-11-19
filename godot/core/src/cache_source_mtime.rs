@@ -48,8 +48,8 @@ mod tests {
     #[test]
     fn external_cache_sources_have_stable_relative_keys() {
         let data_root = Path::new("/private/data");
-        let relative_cache_path = Path::new("1.60.1.70205/customization-v5.sqlite");
-        let expected = "cache/1.60.1.70205/customization-v5.sqlite";
+        let relative_cache_path = Path::new("1.60.1.70205/customization-v6.sqlite");
+        let expected = "cache/1.60.1.70205/customization-v6.sqlite";
         let target_cache_root = Path::new("/slot/target/cache");
         let data_cache_root = data_root.join("cache");
 

@@ -25,7 +25,7 @@ mod tests {
         let cache_root = Path::new("/private/cache");
         let retail_root = Path::new("/private/data");
         let forever_root = retail_root.join("db2/1.60.1.70205");
-        let cache_name = Path::new("customization-v5.sqlite");
+        let cache_name = Path::new("customization-v6.sqlite");
 
         let retail_cache = cache_file_in(cache_root, retail_root, cache_name);
         let forever_cache = cache_file_in(cache_root, &forever_root, cache_name);
@@ -33,13 +33,13 @@ mod tests {
         assert_ne!(retail_cache, forever_cache);
         assert_eq!(
             retail_cache,
-            cache_root.join("data").join("customization-v5.sqlite")
+            cache_root.join("data").join("customization-v6.sqlite")
         );
         assert_eq!(
             forever_cache,
             cache_root
                 .join("1.60.1.70205")
-                .join("customization-v5.sqlite")
+                .join("customization-v6.sqlite")
         );
     }
 }

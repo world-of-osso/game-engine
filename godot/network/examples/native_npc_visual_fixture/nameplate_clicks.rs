@@ -21,7 +21,7 @@ fn stage_authored_inputs(project: &FixtureProject) -> Result<(), String> {
             .map_err(|error| format!("Stage authored click-fixture CSV {name}: {error}"))?;
     }
     for name in [
-        "customization-v5.sqlite",
+        "customization-v6.sqlite",
         "char_texture-v2.sqlite",
         "creature_display.sqlite",
         "npc_appearance.sqlite",

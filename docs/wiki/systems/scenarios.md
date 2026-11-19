@@ -10,6 +10,12 @@ The achievement event boundaries notify scenario state for ordinary NPC death, s
 
 InstanceChannel carries ScenarioProgress. Account dispatch clears on NewWorld/disconnect and applies copy-scoped replacements. ObjectiveTrackerState renders the scenario before quests and suppresses duplicate generic dungeon objectives. Authored Flags0x2 controls numbered-stage suppression. Retail atlas `evergreen-scenario-trackerheader` is resolved through the active skin.
 
+## Numbered stage banner
+
+`Blizzard_ScenarioObjectiveTracker.xml` anchors `Name` below `Stage`. `Stage` uses `Game18Font` (18-unit Friz Quadrata) with default middle justification; `Name` uses `GameFontNormal` (12-unit Friz Quadrata with an offset shadow), top justification and two units of line spacing. `UpdateStageBlock` widens `Stage` to 210 units for evergreen and moves that row up eight units when `Name` wraps. The client previously used middle justification and 36-unit rectangles for both, so the name sank in its box and the label never moved up for a wrapped name. The client now measures the name against the authored width and derives its top from the stage row's bottom.
+
+The 83-unit StageBlock reserves the same space below the module header. The evergreen art is a 253×80 region (atlas member 27920, FDID 5735970); Forever 1.60.1.70938 has no set-1 member for that region and renders the same plaque. No art or tracker scale changes.
+
 ## Criterion text rendering
 
 `Blizzard_ScenarioObjectiveTracker.lua` uses the nub or check atlas beside the caption; ordinary criteria have no bar. `ObjectiveTrackerLineFont` in `Blizzard_ObjectiveTrackerFonts.xml` has a black offset shadow `(1, −1)` and no outline. Native A/B captures of the same labels isolated Godot's inherited `shadow_outline_size = 1`: its expanded shadows joined across small glyphs. The shared ObjectiveTracker canvas sets that one theme constant to zero and keeps the offset, colour and row art. `godot/tests/objective_tracker_shadow.gd` checks native caption pixels against the authored shadow and verifies that an offset shadow still draws.
@@ -22,7 +28,7 @@ Gnomeregan649 has one main stage1176 (normal map90), KillCreature7800. Its four 
 
 - [Scenario implementation](../../../../game-server/crates/server/src/scenario.rs), [achievement evaluator](../../../../game-server/crates/server/src/achievement_catalog.rs)
 - [Client reducer](../../../godot/ui-model/src/scenario_progress.rs), [tracker](../../../godot/ui-model/src/ui/screens/objective_tracker_component.rs)
-- Local Retail `Blizzard_ScenarioObjectiveTracker.lua/.xml` and GlobalStrings.csv; source behavior recorded in the client contract.
+- Gethe `wow-ui-source`, Retail `Blizzard_ObjectiveTracker/Blizzard_ScenarioObjectiveTracker.lua/.xml` and `Blizzard_Fonts_Shared/Shared/{GameFonts,FontStyles,Fonts}.xml`; cross-checked against the local Retail and Forever UI exports (`90803b8a`) and their `UiTextureAtlas*` tables.
 
 ## See Also
 

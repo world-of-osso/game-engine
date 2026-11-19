@@ -2,6 +2,7 @@
 
 use crate::rebuild_guard::{Rebuild, ThemeOverrides};
 use crate::{GameClient, combat_text, replicated::UnitFields};
+use game_engine_core::combat_text_options::CombatTextOptions;
 use godot::classes::{
     Camera3D, CanvasLayer, FontFile, Label, Label3D, base_material_3d::BillboardMode,
 };
@@ -10,12 +11,9 @@ use shared::protocol::{CombatLogEvent, CombatLogKind};
 use ui_toolkit::widgets::font_string::GameFont;
 
 use combat_text::{
-    Attacker, Style,
+    Attacker, FloatText, Slot,
     incoming::{Message, Motion},
 };
-
-/// Height above the unit origin where combat text starts.
-const FLOAT_TEXT_HEIGHT: f32 = 3.6;
 
 fn sample_incoming_stagger(message: &Message) -> f32 {
     if message.stagger {
@@ -77,82 +75,85 @@ fn set_label_alpha(label: &mut Gd<Label>, alpha: f32) {
     label.set_modulate(color);
 }
 
-struct WorldTextMetrics {
-    em_base: f32,
-    pixel_size: f32,
-    shadow_offset: Vector3,
+#[derive(Clone, Copy)]
+struct WorldTextView {
+    camera: Transform3D,
+    viewport_height: f32,
+    vertical_span_per_yard: f32,
+}
+
+impl WorldTextView {
+    fn depth(self, point: Vector3) -> f32 {
+        (self.camera.origin - point).dot(self.camera.basis.col_c())
+    }
+
+    fn span_at(self, point: Vector3) -> f32 {
+        self.depth(point).max(0.0) * self.vertical_span_per_yard
+    }
 }
 
 pub(super) struct FloatingText {
     pub(super) node: Gd<Label3D>,
-    /// The black shadow one screen step down-right of the text. Retail draws world text with
-    /// a black shadow (`GxuFontAddShadow`, WorldText.cpp:75); a shadow copy is used instead of
-    /// Label3D outlines, which do not render for this font.
     shadow: Gd<Label3D>,
-    /// The unit this text floats over, for the per-unit slot limit.
     unit: u64,
+    slot_index: usize,
+    slot: Slot,
     age: f32,
     origin: Vector3,
-    style: Style,
-    /// A spell crit may replace this unit's previous spell crit.
-    spell_crit: bool,
-    /// Down-right screen direction the shadow is offset along.
-    shadow_offset: Vector3,
-    /// World height of a style-scale-1 em, from the screen fraction and the camera.
-    em_base: f32,
+    travel: Vector3,
 }
 
 impl FloatingText {
-    fn advance(&mut self, delta: f32) -> bool {
+    fn advance(&mut self, delta: f32, view: WorldTextView, options: &CombatTextOptions) -> bool {
         self.age += delta;
-        if !self.node.is_instance_valid() {
+        let depth = view.depth(self.origin);
+        let Some(frame) = combat_text::world_frame(
+            self.slot.style,
+            self.age,
+            depth,
+            view.viewport_height,
+            options,
+        ) else {
+            self.free_labels();
             return false;
-        }
-        if self.age >= self.style.duration {
-            self.node.clone().queue_free();
-            if self.shadow.is_instance_valid() {
-                self.shadow.clone().queue_free();
-            }
-            return false;
-        }
-        let t = self.age / self.style.duration;
-        let position = self.origin + Vector3::new(0.0, self.style.ascend * t, 0.0);
-        self.node.set_position(position);
-        // A constant world em makes the screen height follow Retail's 1/d law with no
-        // per-frame distance term: the em is the same at every distance and projection
-        // divides it by the distance. Close text therefore grows; far text shrinks with no
-        // floor (WorldTextMinSize is the minimum *character name* size, not combat text).
-        let current_height_scale = combat_text::height_scale(self.age, self.style);
-        let pixel = self.em_base * current_height_scale / combat_text::TEXT_FONT_SIZE as f32;
-        self.node.set_pixel_size(pixel);
-        let alpha = combat_text::fade_alpha(self.age, self.style);
-        let mut color = self.node.get_modulate();
-        color.a = alpha;
-        self.node.set_modulate(color);
-        if self.shadow.is_instance_valid() {
-            // Keep the shadow with the live text height (`SystemFont_World`, `Fonts.xml:1060-1073`).
-            let shadow_scale = current_height_scale / combat_text::height_scale(0.0, self.style);
-            self.shadow
-                .set_position(position + self.shadow_offset * shadow_scale);
-            self.shadow.set_pixel_size(pixel);
-            let mut shadow = self.shadow.get_modulate();
-            shadow.a = alpha;
-            self.shadow.set_modulate(shadow);
-        }
+        };
+        self.update_labels(view, frame);
         true
+    }
+
+    fn update_labels(&mut self, view: WorldTextView, frame: combat_text::WorldFrame) {
+        let travel = self.travel * frame.travel_progress - Vector3::UP * frame.drop;
+        let position = self.origin + travel;
+        let world_span = view.span_at(position);
+        let em_world = world_span * frame.em_fraction;
+        let pixel_size = em_world / combat_text::TEXT_FONT_SIZE as f32;
+        let basis = view.camera.basis;
+        let shadow_offset =
+            (basis.col_a() - basis.col_b()) * (world_span * combat_text::SHADOW_OFFSET_DDC);
+        update_world_label(&mut self.node, position, pixel_size, frame.alpha);
+        update_world_label(
+            &mut self.shadow,
+            position + shadow_offset,
+            pixel_size,
+            frame.alpha,
+        );
+    }
+
+    fn free_labels(&mut self) {
+        self.node.queue_free();
+        self.shadow.queue_free();
     }
 }
 
-/// Settled font size: 64 at the style's own scale (0.6 for the avoidance words, the Retail CVar
-/// pair for a crit) and × 0.75 for a glancing blow (`CombatFeedback_OnCombatEvent`,
-/// CombatFeedback.lua:39-42). A crit then pops over its lifetime through
-/// [`combat_text::height_scale`].
-pub(super) fn combat_text_size(event: &CombatLogEvent, style: Style) -> i32 {
-    let mut size = combat_text::TEXT_FONT_SIZE as f32 * style.scale;
-    if event.glancing {
-        size *= 0.75;
+fn update_world_label(label: &mut Gd<Label3D>, position: Vector3, pixel_size: f32, alpha: f32) {
+    label.set_position(position);
+    label.set_visible(pixel_size > 0.0);
+    if pixel_size > 0.0 {
+        label.set_pixel_size(pixel_size);
     }
-    size.round() as i32
+    let mut color = label.get_modulate();
+    color.a = alpha;
+    label.set_modulate(color);
 }
 
 fn preview_incoming_event(index: u32) -> CombatLogEvent {
@@ -272,24 +273,10 @@ fn world_font() -> Option<Gd<FontFile>> {
     crate::ui::assets::load_font(GameFont::FrizQuadrata).ok()
 }
 
-fn spawn_combat_label(event: &CombatLogEvent, text: &combat_text::FloatText) -> Gd<Label3D> {
-    spawn_label(
-        event,
-        text,
-        "CombatText",
-        Color::from_rgb(text.color[0], text.color[1], text.color[2]),
-    )
-}
-
-fn spawn_label(
-    event: &CombatLogEvent,
-    text: &combat_text::FloatText,
-    name: &str,
-    color: Color,
-) -> Gd<Label3D> {
+fn new_world_label(text: &str, name: &str, color: Color) -> Gd<Label3D> {
     let mut label = Label3D::new_alloc();
     label.set_name(name);
-    label.set_text(&text.text);
+    label.set_text(text);
     label.set_billboard_mode(BillboardMode::ENABLED);
     label.set_draw_flag(
         godot::classes::label_3d::DrawFlags::DISABLE_DEPTH_TEST,
@@ -298,34 +285,15 @@ fn spawn_label(
     if let Some(font) = world_font() {
         label.set_font(&font);
     }
-    label.set_font_size(combat_text_size(event, text.style));
+    label.set_font_size(combat_text::TEXT_FONT_SIZE);
     label.set_modulate(color);
     label
 }
 
-fn world_text_metrics(
-    camera: &Gd<Camera3D>,
-    style: Style,
-    options: &game_engine_core::combat_text_options::CombatTextOptions,
-) -> WorldTextMetrics {
-    let em_base = combat_text::em_yards_with_options(camera.get_fov(), options);
-    let em = em_base * style.scale * combat_text::height_scale(0.0, style);
-    let camera_basis = camera.get_global_transform().basis;
-    let shadow_direction = (camera_basis.col_a() - camera_basis.col_b()).normalized();
-    WorldTextMetrics {
-        em_base,
-        pixel_size: em_base * combat_text::height_scale(0.0, style)
-            / combat_text::TEXT_FONT_SIZE as f32,
-        shadow_offset: em * combat_text::SHADOW_OFFSET_EM * shadow_direction,
-    }
-}
-
-fn create_world_text_nodes(
-    event: &CombatLogEvent,
-    text: &combat_text::FloatText,
-) -> (Gd<Label3D>, Gd<Label3D>) {
-    let label = spawn_combat_label(event, text);
-    let mut shadow = spawn_label(event, text, "CombatTextShadow", Color::BLACK);
+fn new_world_text_nodes(text: &FloatText) -> (Gd<Label3D>, Gd<Label3D>) {
+    let [red, green, blue] = text.color;
+    let label = new_world_label(&text.text, "CombatText", Color::from_rgb(red, green, blue));
+    let mut shadow = new_world_label(&text.text, "CombatTextShadow", Color::BLACK);
     shadow.set_render_priority(-1);
     shadow.set_meta("combat_text_shadow", &true.to_variant());
     (label, shadow)
@@ -339,34 +307,55 @@ enum CombatTextEvent {
 impl GameClient {
     /// Advance screen-anchored self messages and world-anchored outgoing messages.
     pub(super) fn float_combat_text(&mut self, delta: f32) {
-        for event in self.take_combat_text_events() {
+        let events = self.take_combat_text_events();
+        if events.is_empty()
+            && self.spells.floating.is_empty()
+            && self.spells.self_floating.is_empty()
+        {
+            return;
+        }
+        let view = self.world_text_view();
+        if !self.spells.combat_text_hold {
+            self.advance_active_text(delta, view);
+        }
+        for event in events {
             match event {
                 CombatTextEvent::Incoming(event, healer) => {
                     self.spawn_incoming_combat_text(&event, healer.as_deref(), false);
                 }
                 CombatTextEvent::Outgoing(event, attacker) => {
-                    let camera = self.combat_text_camera();
-                    self.spawn_combat_text(&event, attacker, camera);
+                    if let Some(view) = view {
+                        self.spawn_combat_text(&event, attacker, view);
+                    }
                 }
             }
         }
-        if !self.spells.combat_text_hold {
-            self.spells.floating.retain_mut(|text| text.advance(delta));
-            let viewport = self
-                .base()
-                .get_viewport()
-                .map(|viewport| viewport.get_visible_rect().size)
-                .unwrap_or(Vector2::ZERO);
+    }
+
+    fn advance_active_text(&mut self, seconds: f32, view: Option<WorldTextView>) {
+        if let Some(view) = view {
+            let options = self.client_options.hud.combat_text;
+            self.spells
+                .floating
+                .retain_mut(|text| text.advance(seconds, view, &options));
+        }
+        if let Some(viewport) = self.incoming_viewport_size() {
             self.spells
                 .self_floating
-                .retain_mut(|text| text.advance(delta, viewport));
+                .retain_mut(|text| text.advance(seconds, viewport));
         }
     }
 
-    fn combat_text_camera(&self) -> Option<Gd<Camera3D>> {
-        self.base()
-            .get_viewport()
-            .and_then(|viewport| viewport.get_camera_3d())
+    fn world_text_view(&self) -> Option<WorldTextView> {
+        let viewport = self.base().get_viewport()?;
+        let size = viewport.get_visible_rect().size;
+        let camera: Gd<Camera3D> = viewport.get_camera_3d()?;
+        let half_fov = (camera.get_fov().to_radians() * 0.5).tan();
+        Some(WorldTextView {
+            camera: camera.get_global_transform(),
+            viewport_height: size.y,
+            vertical_span_per_yard: 2.0 * half_fov,
+        })
     }
 
     fn spawn_incoming_combat_text(
@@ -582,7 +571,10 @@ impl GameClient {
             .filter(|event| {
                 matches!(
                     event.kind,
-                    CombatLogKind::Damage | CombatLogKind::Heal | CombatLogKind::Miss(_)
+                    CombatLogKind::Damage
+                        | CombatLogKind::Heal
+                        | CombatLogKind::Miss(_)
+                        | CombatLogKind::Environmental(_)
                 )
             })
             .filter_map(|event| self.classify_combat_text_event(event, player))
@@ -595,127 +587,95 @@ impl GameClient {
         player: u64,
     ) -> Option<CombatTextEvent> {
         if event.target == Some(player) {
-            let healer = event
-                .source
-                .filter(|source| *source != player)
-                .and_then(|source| self.replica.unit(source))
-                .and_then(UnitFields::name)
-                .map(str::to_owned);
+            let healer = (event.kind == CombatLogKind::Heal)
+                .then(|| self.other_healer_name(event.source, player))
+                .flatten();
             return Some(CombatTextEvent::Incoming(event.clone(), healer));
         }
-        let attacker = self.combat_text_attacker(event, player)?;
+        let attacker =
+            Attacker::from_event(event, player, |unit| self.replica.unit(unit)?.summoned_by())?;
         Some(CombatTextEvent::Outgoing(event.clone(), attacker))
     }
 
-    /// Who caused `event` from the local player's view: the player, or a pet/guardian it owns
-    /// (`IsOwnedByActivePlayer`, `Unit_C.cpp:17681-17702`). A pet's melee swing carries no
-    /// spell, its abilities do (`Unit_C.cpp:17753-17757`).
-    fn combat_text_attacker(&self, event: &CombatLogEvent, player: u64) -> Option<Attacker> {
-        let source = event.source?;
-        if source == player {
-            return Some(Attacker::Player);
-        }
-        let unit = self.replica.unit(source)?;
-        let owner = unit.summoned_by()?;
-        let owner_of_owner = self.replica.unit(owner)?.summoned_by();
-        if owner != player && owner_of_owner != Some(player) {
-            return None;
-        }
-        Some(if event.spell_id.is_none() {
-            Attacker::PetMelee
-        } else {
-            Attacker::PetSpell
-        })
+    fn other_healer_name(&self, source: Option<u64>, player: u64) -> Option<String> {
+        let source = source.filter(|source| *source != player)?;
+        self.replica.unit(source)?.name().map(str::to_owned)
     }
 
     fn spawn_combat_text(
         &mut self,
         event: &CombatLogEvent,
         attacker: Attacker,
-        camera: Option<Gd<Camera3D>>,
+        view: WorldTextView,
     ) {
-        let (Some(unit_id), Some(unit), Some(camera)) = (
-            event.target,
-            event.target.and_then(|id| self.world.unit_node(id)),
-            camera,
-        ) else {
+        let Some(unit_id) = event.target else { return };
+        let Some(unit) = self.world.unit_node(unit_id) else {
             return;
         };
-        // 15890 draws no world text on the active player; its damage taken is the screen
-        // combat text frame instead (`Unit_C.cpp:17744-17746`).
-        if Some(unit_id) == self.world.local_player_id() {
-            return;
-        }
-        let anchor = unit.get_global_position() + Vector3::new(0.0, FLOAT_TEXT_HEIGHT, 0.0);
-        self.spawn_combat_text_at(unit_id, anchor, event, attacker, camera);
+        let anchor = match crate::nameplates::plate_anchor(&unit) {
+            Ok(anchor) => anchor,
+            Err(error) => {
+                godot_warn!("Cannot anchor combat text to unit {unit_id}: {error}");
+                return;
+            }
+        };
+        self.spawn_combat_text_at(unit_id, anchor, event, attacker, view);
     }
 
-    /// Spawn one world text for `unit_id` at `anchor` (over its head), respecting that unit's
-    /// slots. Returns the live text count.
     fn spawn_combat_text_at(
         &mut self,
-        unit_id: u64,
+        unit: u64,
         anchor: Vector3,
         event: &CombatLogEvent,
         attacker: Attacker,
-        camera: Gd<Camera3D>,
-    ) -> i64 {
-        let Some(text) = combat_text::text_for_with_options(
-            event,
-            attacker,
-            &self.client_options.hud.combat_text,
-        ) else {
-            return self.spells.floating.len() as i64;
+        view: WorldTextView,
+    ) {
+        let options = self.client_options.hud.combat_text;
+        let Some(text) = combat_text::text_for_with_options(event, attacker, &options) else {
+            return;
         };
-        self.take_combat_text_slot(unit_id, text.spell_crit);
-        let (label, shadow) = create_world_text_nodes(event, &text);
-        let origin = self.place_combat_text(
-            &camera,
-            anchor,
-            unit_id,
-            combat_text_size(event, text.style) as f32,
-        );
-        let metrics = world_text_metrics(&camera, text.style, &self.client_options.hud.combat_text);
-        self.attach_world_text(unit_id, origin, &text, label, shadow, metrics);
-        self.spells.floating.len() as i64
+        let slot = Slot {
+            style: text.style,
+            amount: text.slot_amount,
+        };
+        let Some(slot_index) = self.take_combat_text_slot(unit, slot) else {
+            return;
+        };
+        let (node, shadow) = new_world_text_nodes(&text);
+        let (origin, travel) = sample_world_motion(anchor, view, slot.style, &options);
+        let floating = FloatingText {
+            node,
+            shadow,
+            unit,
+            slot_index,
+            slot,
+            age: 0.0,
+            origin,
+            travel,
+        };
+        self.attach_world_text(floating, view, &options);
     }
 
     fn attach_world_text(
         &mut self,
-        unit: u64,
-        origin: Vector3,
-        text: &combat_text::FloatText,
-        mut label: Gd<Label3D>,
-        mut shadow: Gd<Label3D>,
-        metrics: WorldTextMetrics,
+        mut text: FloatingText,
+        view: WorldTextView,
+        options: &CombatTextOptions,
     ) {
-        label.set_position(origin);
-        label.set_pixel_size(metrics.pixel_size);
-        shadow.set_position(origin);
-        shadow.set_pixel_size(metrics.pixel_size);
-        self.base_mut().add_child(&shadow);
-        self.base_mut().add_child(&label);
-        self.spells.floating.push(FloatingText {
-            node: label,
-            shadow,
-            shadow_offset: metrics.shadow_offset,
-            em_base: metrics.em_base,
-            unit,
-            age: 0.0,
-            origin,
-            style: text.style,
-            spell_crit: text.spell_crit,
-        });
+        self.base_mut().add_child(&text.shadow);
+        self.base_mut().add_child(&text.node);
+        text.advance(0.0, view, options);
+        self.spells.floating.push(text);
     }
 
     /// Offline fixture: one scripted world text over `at`, for pseudo-unit `unit`; `index`
     /// selects the event. Returns the live text count.
     pub(crate) fn preview_float_text(&mut self, index: u32, unit: u64, at: Vector3) -> i64 {
-        let Some(camera) = self.combat_text_camera() else {
-            return self.spells.floating.len() as i64;
-        };
-        let (event, attacker) = preview_combat_event(index);
-        self.spawn_combat_text_at(unit, at, &event, attacker, camera)
+        if let Some(view) = self.world_text_view() {
+            let (event, attacker) = preview_combat_event(index);
+            self.spawn_combat_text_at(unit, at, &event, attacker, view);
+        }
+        self.spells.floating.len() as i64
     }
 
     /// Offline fixture: hold every live world text at its current age, so an offline capture
@@ -727,17 +687,8 @@ impl GameClient {
     /// Offline fixture: advance every live world text by `seconds`, as a frame would, and
     /// return the live count. Lets a capture decide the texts' age.
     pub(crate) fn preview_float_text_advance(&mut self, seconds: f32) -> i64 {
-        self.spells
-            .floating
-            .retain_mut(|text| text.advance(seconds));
-        let viewport = self
-            .base()
-            .get_viewport()
-            .map(|viewport| viewport.get_visible_rect().size)
-            .unwrap_or(Vector2::ZERO);
-        self.spells
-            .self_floating
-            .retain_mut(|text| text.advance(seconds, viewport));
+        let view = self.world_text_view();
+        self.advance_active_text(seconds, view);
         (self.spells.floating.len() + self.spells.self_floating.len()) as i64
     }
 
@@ -745,85 +696,57 @@ impl GameClient {
     pub(crate) fn preview_float_text_cost(&mut self, iterations: u32) -> f64 {
         let iterations = iterations.clamp(1, 100_000);
         let started = std::time::Instant::now();
-        let viewport = self
-            .base()
-            .get_viewport()
-            .map(|viewport| viewport.get_visible_rect().size)
-            .unwrap_or(Vector2::ZERO);
+        let view = self.world_text_view();
         for _ in 0..iterations {
-            self.spells.floating.retain_mut(|text| text.advance(0.0));
-            self.spells
-                .self_floating
-                .retain_mut(|text| text.advance(0.0, viewport));
+            self.advance_active_text(0.0, view);
         }
         started.elapsed().as_secs_f64() * 1_000_000.0 / f64::from(iterations)
     }
 
-    /// Reserve one of the unit's four world-text slots (Retail 12.1.5): a spell crit replaces
-    /// the unit's existing spell crit; otherwise the first free slot is used, and when all
-    /// four are taken the last one is evicted.
-    fn take_combat_text_slot(&mut self, unit: u64, spell_crit: bool) {
-        let slots: Vec<usize> = self
+    fn take_combat_text_slot(&mut self, unit: u64, incoming: Slot) -> Option<usize> {
+        let mut slots = [None; combat_text::SLOTS_PER_UNIT];
+        let mut indices = [None; combat_text::SLOTS_PER_UNIT];
+        for (index, text) in self
             .spells
             .floating
             .iter()
             .enumerate()
             .filter(|(_, text)| text.unit == unit)
-            .map(|(index, _)| index)
-            .collect();
-        let spell_crit_slot =
-            if spell_crit {
-                slots.iter().enumerate().rev().find_map(|(slot, index)| {
-                    self.spells.floating[*index].spell_crit.then_some(slot)
-                })
-            } else {
-                None
-            };
-        if let Some(slot) = combat_text::slot_eviction(slots.len(), spell_crit_slot) {
-            let Some(index) = slots.get(slot).copied() else {
-                return;
-            };
-            let text = self.spells.floating.remove(index);
-            text.node.clone().queue_free();
-            if text.shadow.is_instance_valid() {
-                text.shadow.clone().queue_free();
-            }
+        {
+            slots[text.slot_index] = Some(text.slot);
+            indices[text.slot_index] = Some(index);
         }
+        let selected = combat_text::select_slot(&slots, incoming)?;
+        if let Some(index) = indices[selected] {
+            self.spells.floating.swap_remove(index).free_labels();
+        }
+        Some(selected)
     }
+}
 
-    /// The number's start point: sideways jitter from the R2 sequence, lifted by one text
-    /// height per live text already on that unit, so a unit's four slots stack instead of
-    /// covering each other (Retail's per-slot placement, WorldText.cpp:441).
-    fn place_combat_text(
-        &mut self,
-        camera: &Gd<Camera3D>,
-        anchor: Vector3,
-        unit_id: u64,
-        font_px: f32,
-    ) -> Vector3 {
-        let camera_transform = camera.get_global_transform();
-        // Text is a constant world size, so its height is the same at every distance and the
-        // spread is a constant world offset too.
-        let height = combat_text::em_yards_with_options(
-            camera.get_fov(),
-            &self.client_options.hud.combat_text,
-        ) * font_px
-            / combat_text::TEXT_FONT_SIZE as f32;
-        let origin = anchor
-            + combat_text::side_offset(
-                self.spells.floats_spawned,
-                camera_transform.basis.col_a(),
-                combat_text::SPREAD_HEIGHTS * height,
-            );
-        self.spells.floats_spawned = self.spells.floats_spawned.wrapping_add(1);
-        let live: Vec<(f32, f32)> = self
-            .spells
-            .floating
-            .iter()
-            .filter(|live| live.unit == unit_id)
-            .map(|live| (live.style.ascend, live.em_base * live.style.scale))
-            .collect();
-        let offset = combat_text::stack_offset(&live, height);
-        origin + camera_transform.basis.col_b() * offset
-    }
+fn sample_world_motion(
+    anchor: Vector3,
+    view: WorldTextView,
+    style: combat_text::Style,
+    options: &CombatTextOptions,
+) -> (Vector3, Vector3) {
+    use godot::global::randf_range;
+    // WorldText_Add scales two signed uniform samples by one quarter of the CVar.
+    let spread = f64::from(options.start_randomness) * 0.25;
+    let spread_x = randf_range(-spread, spread) as f32;
+    let spread_z = randf_range(-spread, spread) as f32;
+    let screen_y = style.screen_offset(options) * view.span_at(anchor);
+    let origin =
+        anchor + Vector3::new(spread_x, 0.0, spread_z) + view.camera.basis.col_b() * screen_y;
+    let xy = f64::from(options.random_xy);
+    let up = randf_range(
+        f64::from(options.random_z_min),
+        f64::from(options.random_z_max),
+    );
+    let travel = Vector3::new(
+        randf_range(-xy, xy) as f32,
+        up as f32,
+        randf_range(-xy, xy) as f32,
+    );
+    (origin, travel)
 }

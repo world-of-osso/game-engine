@@ -12,6 +12,7 @@ pub(crate) mod material;
 #[path = "model_parser_isolation_tests.rs"]
 mod parser_isolation_tests;
 pub(crate) mod player;
+mod player_bone_set;
 mod player_request;
 pub(crate) mod uv_animation;
 use std::{cell::RefCell, collections::HashMap, fs, path::Path};

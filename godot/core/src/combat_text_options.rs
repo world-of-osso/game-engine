@@ -34,6 +34,16 @@ pub struct CombatTextOptions {
     pub screen_y: f32,
     #[serde(rename = "WorldTextCritScreenY_v2")]
     pub crit_screen_y: f32,
+    #[serde(rename = "WorldTextStartPosRandomness_v2")]
+    pub start_randomness: f32,
+    #[serde(rename = "WorldTextRandomXY_v2")]
+    pub random_xy: f32,
+    #[serde(rename = "WorldTextRandomZMin_v2")]
+    pub random_z_min: f32,
+    #[serde(rename = "WorldTextRandomZMax_v2")]
+    pub random_z_max: f32,
+    #[serde(rename = "WorldTextGravity_v2")]
+    pub gravity: f32,
 }
 
 impl Default for CombatTextOptions {
@@ -54,6 +64,11 @@ impl Default for CombatTextOptions {
             world_scale: 1.0,
             screen_y: 0.015,
             crit_screen_y: 0.0275,
+            start_randomness: 1.0,
+            random_xy: 0.0,
+            random_z_min: 0.8,
+            random_z_max: 1.5,
+            gravity: 0.5,
         }
     }
 }

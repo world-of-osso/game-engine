@@ -50,7 +50,7 @@ class PlayerSourceTests(unittest.TestCase):
             for name, text in tables.items():
                 self.files.put(f"db2/{directory}/{name}.csv", text.encode())
         self.cache(
-            "cache/customization-v5.sqlite",
+            "cache/customization-v6.sqlite",
             CUSTOMIZATION_SCHEMA
             + """
 INSERT INTO options VALUES(1,1,0,0),(8,218,0,0);
@@ -62,7 +62,7 @@ INSERT INTO skinned_models VALUES(31,31);
 """,
         )
         self.cache(
-            "db2/1.60.1.70205/cache/customization-v5.sqlite",
+            "db2/1.60.1.70205/cache/customization-v6.sqlite",
             CUSTOMIZATION_SCHEMA
             + """
 INSERT INTO options VALUES(8,218,0,0),(9,219,0,0),(99,999,0,0);
@@ -141,14 +141,14 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         )
 
     def test_missing_forever_customization_cache_never_reads_retail_cache(self):
-        (self.data / "db2/1.60.1.70205/cache/customization-v5.sqlite").unlink()
+        (self.data / "db2/1.60.1.70205/cache/customization-v6.sqlite").unlink()
         result = self.run_graph([{"race": 95, "sex": 0, "choices": "all"}])
         actual = {(row["requested_product"], row["fdid"]) for row in result["assets"]}
         self.assertEqual(actual, {("wow_classic_beta", 20)})
         self.assertTrue(
             any(
                 issue["code"] == "missing_metadata_file"
-                and "1.60.1.70205/cache/customization-v5.sqlite" in issue["reason"]
+                and "1.60.1.70205/cache/customization-v6.sqlite" in issue["reason"]
                 for issue in result["unresolved"]
             )
         )

@@ -19,6 +19,8 @@ Cached source root: `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/Blizzard_UIPa
 
 This cached Retail source has no `holdTime` member: its hold is `HoldFadeOutAnim`. The classic-style immediate interruption fill (`Shared/CastingBarFrame.lua:564-571`) is not a Forever skin requirement. FlareUI standalone cast bars override dimensions/colours (`data/reference/flareui/Core.lua:281`, `Modules/UnitFrames.lua:75-79,651-661,2225-2234`); their event updater hides a missing cast instead of defining an alternate feedback animation (`630-636`). The requested Retail feedback therefore uses the same clock under both skins.
 
+For the standalone **player** bar, FlareUI `Modules/UnitFrames.lua:78–79,646,653–661` uses remaining time and lighter sky blue for channels (`PLAYER_CAST_CHANNEL`, RGB 0.50/0.75/0.88) and elapsed time and steel blue for casts (`PLAYER_CAST_COLOR`, RGB 0.36/0.56/0.78). The native component uses these flat fills in `FOREVER_STYLE`; Modern's `cast_fill` selects Retail's `ui-castingbar-filling-channel` atlas for a channel in progress. The November 19 live Survival food and sip both rendered the Forever channel fill at RGB 127/191/224, within 1 LSB of the authored colour.
+
 ## Implementation
 
 - `godot/rust/src/nameplate_casts.rs`: exposes player-only `CastFeedback` from the existing fade clock; interrupt fills after the red spark.
@@ -32,6 +34,12 @@ Previously the player had progress/colours and reducer fades, but no completion 
 Native interrupted capture reproduced a lost vertical shake: changing `margin_top` cannot move a bottom-anchored bar. Sampling the XML translation into `translate_x`/`translate_y` moves both axes independently of HUD anchors. The existing capture fixture asserts the actual track origin at timestamp 100.175 and isolates interrupt glow pixels.
 
 A second timestamp regression reproduced channel failure retaining “Arcane Missiles” when no interrupter name accompanied `SpellFailure`. Retail forces interrupted channel stops through `HandleInterruptOrSpellFailed(true, ...)` (`Shared/CastingBarFrame.lua:450-456`); the reducer now honours the failure before or after replicated removal, without requiring a name.
+
+## Survival consumption channels — 2026-11-19
+
+The existing Boil Waterskin field-action message family also carries `Consume { item }` and the server's start, complete and interrupt events. `survival_fields` constructs a channel cast instead of a normal cast; the HUD takes the item name and icon from the item catalog, not from the Retail Food/Drink spell used on the character. Escape uses the field-work cancel request. [Survival needs HUD](../../specs/survival-needs-hud.md) follows the usual `SurvivalStatus` snapshots, separate from the display clock in the cast bar.
+
+The first live run showed the same structure icon for jerky and a waterskin. Both field work and building used the synthetic base `0x5357_0000`; the build-icon lookup misclassified the field action as a structure. Field actions now use `0x5359_0000`, separate from builds and repairs. This also preserves the waterskin icon for Boil Waterskin.
 
 ## Art and evidence
 
