@@ -104,9 +104,9 @@ func fit_problem(ui, size: Vector2) -> String:
     if pixels != Vector2(1536, 1024):
         return "Full-res glue artwork is not 1536x1024: %s" % pixels
     var expected := pixels * minf(size.x / pixels.x, size.y / pixels.y)
-    var rect := art.get_global_rect()
-    if not rect.size.is_equal_approx(expected) or not rect.get_center().is_equal_approx(viewport.get_center()):
-        return "Artwork %s is not centered at uniform scale in %s" % [rect, viewport]
+    var art_rect := art.get_global_rect()
+    if not art_rect.size.is_equal_approx(expected) or not art_rect.get_center().is_equal_approx(viewport.get_center()):
+        return "Artwork %s is not centered at uniform scale in %s" % [art_rect, viewport]
     var order = ["LoadingLogo", "LoadingZoneText", "LoadingBarBackground", "LoadingTipText"]
     for index in range(order.size() - 1):
         if rects[order[index]].end.y > rects[order[index + 1]].position.y:
