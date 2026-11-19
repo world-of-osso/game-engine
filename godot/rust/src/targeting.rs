@@ -210,6 +210,13 @@ impl Targeting {
 /// triangles decide the hit (`unit_pick`). Areas are ignored by the default body-only
 /// rays (camera, ground), so units never block them.
 pub(crate) fn attach_pick_area(visual: &Gd<Node3D>, server_id: u64) -> Result<(), String> {
+    attach_model_pick_area(visual, server_id).map(|_| ())
+}
+
+pub(crate) fn attach_model_pick_area(
+    visual: &Gd<Node3D>,
+    server_id: u64,
+) -> Result<Gd<Area3D>, String> {
     let mut model = std::iter::once(visual.clone())
         .chain(
             visual
@@ -237,7 +244,7 @@ pub(crate) fn attach_pick_area(visual: &Gd<Node3D>, server_id: u64) -> Result<()
     node.set_position(bounds.center());
     area.add_child(&node);
     model.add_child(&area);
-    Ok(())
+    Ok(area)
 }
 
 /// The ship's own faces, not a giant bounding box that occludes its cargo and fittings.

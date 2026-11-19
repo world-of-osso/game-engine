@@ -749,6 +749,8 @@ pub(crate) struct TerrainObjects {
     doodads: Vec<CulledDoodad>,
     /// Index in `doodads` of each ADT doodad by its MDDF uniqueId (WMO doodads have none).
     doodad_index: HashMap<u32, usize>,
+    /// Index of an interior doodad by MODF unique ID and MODD index.
+    wmo_doodad_index: HashMap<(u32, u16), usize>,
     /// A doodad was shown again: the next cull evaluates every placement.
     scenery_dirty: bool,
     /// Indices of the doodads with particle emitters or ribbons, in `doodads` order.
@@ -833,6 +835,7 @@ impl TerrainObjects {
             wmo_doodads: HashMap::new(),
             doodads: Vec::new(),
             doodad_index: HashMap::new(),
+            wmo_doodad_index: HashMap::new(),
             scenery_dirty: false,
             emitting_doodads: Vec::new(),
             particle_frustum_cache: ParticleFrustumCache::default(),
@@ -897,6 +900,11 @@ impl TerrainObjects {
         let doodad = &mut self.doodads[index];
         doodad.farm_opacity = opacity;
         doodad.apply_opacity();
+    }
+
+    pub(crate) fn wmo_doodad_node(&self, placement: u32, doodad: u16) -> Option<Gd<Node3D>> {
+        let index = *self.wmo_doodad_index.get(&(placement, doodad))?;
+        Some(self.doodads[index].node.clone())
     }
 
     /// Hide the ADT doodad `unique_id` and its collision whatever its distance (a felled
@@ -1992,6 +2000,8 @@ impl TerrainObjects {
         // WMO doodads have no ADT unique ID; this only staggers half-rate animation.
         let stagger = wmo.wrapping_mul(8191).wrapping_add(u32::from(doodad.index));
         let scenery = SceneryDistance::new(render_box.0, render_box.1, world_from_model);
+        self.wmo_doodad_index
+            .insert((wmo, doodad.index), self.doodads.len());
         self.push_doodad(built, scenery, stagger, wmo_groups);
         Ok(())
     }
@@ -2224,6 +2234,7 @@ impl TerrainObjects {
         self.wmo_doodads.clear();
         self.doodads.clear();
         self.doodad_index.clear();
+        self.wmo_doodad_index.clear();
         self.emitting_doodads.clear();
         self.particle_frustum_cache = ParticleFrustumCache::default();
         self.scenery_index = SceneryIndex::default();

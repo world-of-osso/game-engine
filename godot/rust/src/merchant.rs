@@ -6,6 +6,7 @@
 //! Escape, the close button or the server's `InteractionClosed` close it.
 
 use game_engine_core::input_bindings_data::{BindingMouseButton, InputState};
+use game_engine_network::replica::Unit;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::cursor_item::CursorTarget;
 use game_engine_ui_model::merchant::{
@@ -24,7 +25,7 @@ use godot::prelude::*;
 use shared::components::{Health, Npc};
 use shared::protocol::{
     GAMEOBJECT_TYPE_CHAIR, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_MAILBOX, GameObjectInfo,
-    GatherableResource, InteractionKind, NpcFlags, NpcRole,
+    GatherableResource, InteractionKind, NpcFlags, NpcRole, SurvivalFurniture,
 };
 use ui_toolkit::lifecycle::VisibilityEdge;
 
@@ -41,6 +42,10 @@ use crate::world_map::WindowDrag;
 /// Bevy `INTERACT_RANGE`: non-banker right-click interaction limit, in yards.
 const INTERACT_RANGE: f32 = 5.0;
 const MERCHANT_UI: &str = "MerchantUI";
+
+fn is_usable_scenery(unit: Unit<'_>) -> bool {
+    unit.has::<GatherableResource>() || unit.has::<SurvivalFurniture>()
+}
 
 #[derive(Default)]
 pub(crate) struct Merchant {
@@ -349,13 +354,8 @@ impl GameClient {
     }
 
     fn use_game_object(&mut self, id: u64) -> Result<bool, FrameError> {
-        // Harvesting a tree uses the same request but has its own replicated data.
-        if self.survival_wood.is_tree(id)
-            || self
-                .replica
-                .unit(id)
-                .is_some_and(|unit| unit.has::<GatherableResource>())
-        {
+        // Scenery and trees use the same request but have their own replicated data.
+        if self.survival_wood.is_tree(id) || self.replica.unit(id).is_some_and(is_usable_scenery) {
             self.account.send_use_game_object(id)?;
             return Ok(true);
         }
@@ -462,7 +462,7 @@ impl GameClient {
     /// The cursor a unit shows under the pointer; the pointer for one that is no NPC.
     pub(crate) fn unit_cursor(&mut self, id: u64) -> Option<ActiveWowCursor> {
         let unit = self.replica.unit(id)?;
-        if unit.has::<GatherableResource>() {
+        if is_usable_scenery(unit) {
             return Some(ActiveWowCursor::Interact);
         }
         if !unit.has::<Npc>() {
