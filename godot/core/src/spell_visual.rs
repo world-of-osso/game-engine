@@ -25,6 +25,7 @@ mod sounds;
 #[path = "spell_visual_voice.rs"]
 mod voice;
 pub use melee::{MeleeHand, SwingResult};
+pub use sounds::{BOW_RELEASE_KIT, CROSSBOW_RELEASE_KIT, GUN_RELEASE_KIT};
 pub use voice::{UnitSound, VoiceSource, player_displays};
 
 /// Bump when the cached catalog layout or its build rules change.

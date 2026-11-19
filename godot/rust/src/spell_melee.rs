@@ -12,8 +12,11 @@
 //! - `$SCD` plays the unit's `SpellCastDirectedSoundID`.
 //! - An NPC whose death clip starts plays its `SoundDeathID`.
 
-use game_engine_core::spell_visual::{KitSound, MeleeHand, SwingResult, UnitSound};
-use shared::protocol::{CombatEvent, CombatEventType};
+use game_engine_core::spell_visual::{
+    BOW_RELEASE_KIT, CROSSBOW_RELEASE_KIT, GUN_RELEASE_KIT, KitSound, MeleeHand, SwingResult,
+    UnitSound,
+};
+use shared::protocol::{CombatEvent, CombatEventType, RangedWeapon};
 
 use super::{SoundCue, SpellEffects, join_errors};
 use crate::spell_sounds::SoundSource;
@@ -130,7 +133,12 @@ impl SpellEffects {
         let Some(catalog) = self.catalog()? else {
             return Ok(());
         };
-        let sound = catalog.ranged_release_sound(weapon).cloned();
+        let kit = match weapon {
+            RangedWeapon::Bow => BOW_RELEASE_KIT,
+            RangedWeapon::Gun => GUN_RELEASE_KIT,
+            RangedWeapon::Crossbow => CROSSBOW_RELEASE_KIT,
+        };
+        let sound = catalog.sound_kit(kit).cloned();
         self.play_melee(sound, unit, SoundSource::Swing, world)
     }
 
