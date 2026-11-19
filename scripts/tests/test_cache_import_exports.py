@@ -17,6 +17,8 @@ CASES = [
      {"ID": "890", "Name_lang": "", "ChrModelID": "1", "OrderIndex": "10", "ChrCustomizationCategoryID": "3", "OptionType": "0", "Requirement": "12"}),
     ("ChrCustomizationChoice", 0x9559C358, [0, 90001, 890, 19, 23, 2, 0, 0, 0, 0, 0xFF000001 | (0xFF000002 << 32)],
      {"ID": "90001", "Name_lang": "", "ChrCustomizationOptionID": "890", "ChrCustomizationReqID": "19", "ChrCustomizationVisReqID": "23", "OrderIndex": "2", "SwatchColor_0": "-16777215", "SwatchColor_1": "-16777214"}),
+    ("ChrCustomizationBoneSet", 0xCC2CFF6E, [1054937, 1011653],
+     {"ID": "1", "BoneFileDataID": "1054937", "ModelFileDataID": "1011653"}),
     ("ChrCustomizationGeoset", 0xBF55F2FB, [17, 0xFFFFFFFF, 0],
      {"ID": "1", "GeosetType": "17", "GeosetID": "-1"}),
     ("CharHairGeosets", 0x5B2ACAEF, [1, 0, 0, 0xFF, 1, 0, 2, 0, 0, 0, 0],

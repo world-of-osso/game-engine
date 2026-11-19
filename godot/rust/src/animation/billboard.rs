@@ -55,9 +55,8 @@ impl Billboards {
         self.apply_locals(locals, skeleton);
     }
 
-    /// Exact affine overrides avoid decomposing parent compensation into local TRS:
-    /// that decomposition loses shear under a nonuniformly scaled parent. Only flagged
-    /// bones are overridden; unflagged descendants still inherit normally in Godot.
+    /// A full affine override preserves shear from bone sets and parent compensation.
+    /// Unchanged descendants inherit the resulting pose normally in Godot.
     pub fn apply(&self, poses: &[BonePose], skeleton: &mut Gd<Skeleton3D>) {
         let locals = poses.iter().map(|pose| affine(*pose)).collect();
         self.apply_locals(locals, skeleton);

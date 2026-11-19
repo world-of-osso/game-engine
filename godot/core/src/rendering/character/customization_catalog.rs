@@ -324,7 +324,7 @@ impl CustomizationChoice {
 }
 
 /// A character can install one override per M2. Related choices gate element rows
-/// before the model identity is matched (e.g. an Undead face for two skin types).
+/// before the model identity is matched (e.g. an Orc face for two postures).
 pub fn selected_bone_set(
     choices: &[&CustomizationChoice],
     model_fdid: u32,

@@ -89,11 +89,21 @@ fn verify_faces(db: &CustomizationDb, fixture: FaceFixture) {
     )
     .unwrap();
     let joint = usize::from(fixture.joint);
+    let weight_of_joint = |vertex: &m2::Vertex| {
+        vertex
+            .bone_indices
+            .iter()
+            .zip(vertex.bone_weights)
+            .find_map(|(&bone, weight)| (bone == fixture.joint).then_some(weight))
+            .unwrap_or(0)
+    };
     let vertex = model
         .vertices
         .iter()
-        .find(|vertex| vertex.bone_indices[0] == fixture.joint && vertex.bone_weights[0] == u8::MAX)
-        .expect("existing fully weighted face vertex");
+        .max_by_key(|vertex| weight_of_joint(vertex))
+        .expect("real M2 contains vertices");
+    let weight = f32::from(weight_of_joint(vertex)) / f32::from(u8::MAX);
+    assert!(weight > 0.0, "no vertices weighted to face bone {joint}");
     let point = engine_axes(vertex.position);
     let pivot = engine_axes(model.bones[joint].pivot);
     let lower = Affine3A::from_translation(-pivot);
@@ -113,11 +123,13 @@ fn verify_faces(db: &CustomizationDb, fixture: FaceFixture) {
         );
         let bind = lower.transform_point3(point);
         let moved = set.compose_local(joint, upper).transform_point3(bind);
+        // Isolate this influence of the real vertex; the others stay in the bind pose.
+        let skinned = point.lerp(moved, weight);
         assert!(
-            (moved - point).abs_diff_eq(delta, 1e-6),
+            (skinned - point).abs_diff_eq(delta * weight, 1e-6),
             "bone {joint}, FDID {fdid}"
         );
-        moved
+        skinned
     });
     assert!(!positions[0].abs_diff_eq(positions[1], 1e-3));
 }
@@ -155,13 +167,23 @@ fn bone_set_affine_offset_does_not_rotate_the_pivot_or_animation_translation() {
     let source = retail_source().join(RETAIL_MODELS).join("1067017.bone");
     let bytes = std::fs::read(source).unwrap();
     let set = BoneSet::parse(&bytes, 256).unwrap();
-    let bone = 60;
+    // Joint 72 in Tauren Face 1 turns in the X/Z plane and has a nonuniform basis.
+    let source = retail_source().join(RETAIL_MODELS).join("1067023.bone");
+    let scale_and_rotation = std::fs::read(source).unwrap();
+    let rotated_set = BoneSet::parse(&scale_and_rotation, 256).unwrap();
+    let bone = 72;
     let sample =
         Affine3A::from_mat3_translation(Mat3::from_rotation_z(1.1), Vec3::new(1.0, 2.0, 3.0));
-    let offset = set.compose_local(bone, Affine3A::IDENTITY);
-    let moved = set.compose_local(bone, sample);
+    let offset = rotated_set.compose_local(bone, Affine3A::IDENTITY);
+    let moved = rotated_set.compose_local(bone, sample);
     assert!((moved.translation - sample.translation).abs_diff_eq(offset.translation, 1e-6));
     assert_eq!(moved.matrix3, offset.matrix3 * sample.matrix3);
+    assert!(
+        (moved.matrix3 - sample.matrix3 * offset.matrix3)
+            .x_axis
+            .length()
+            > 0.001
+    );
     assert_eq!(set.compose_local(0, sample), sample);
     assert!(BoneSet::parse(&bytes, 60).is_err());
     assert!(BoneSet::parse(&bytes[..bytes.len() - 1], 256).is_err());

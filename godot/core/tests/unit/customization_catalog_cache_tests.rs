@@ -135,17 +135,33 @@ fn pinned_customization_tracks_race_model_inputs_and_ignores_root_csvs() {
 #[test]
 fn skyborne_imported_forever_catalog_and_retail_share_the_player_path() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    import_customization_cache(&root).unwrap();
     let db = crate::npc_appearance_assets::load_customization_db(&root).unwrap();
     let compositor = crate::npc_appearance_assets::load_compositor(&root).unwrap();
     assert_eq!(db.chr_model_id(1, 0), Some(1));
     assert_eq!(db.layout_id(1, 0), Some(103));
     for race in [95, 96] {
         let class = if race == 95 { 8 } else { 7 };
-        for (sex, model, layout, count, skin) in [(0, 218, 201, 18, 9021), (1, 219, 202, 19, 9034)]
+        for (sex, model, layout, count, skin, face) in
+            [(0, 218, 201, 18, 9021, 9020), (1, 219, 202, 19, 9034, 9033)]
         {
             assert_eq!(db.chr_model_id(race, sex), Some(model));
             assert_eq!(db.layout_id(race, sex), Some(layout));
             assert_eq!(db.options_for(race, sex).unwrap().len(), count);
+            if !root
+                .join(crate::player_model_data::FOREVER_DB2_DIR)
+                .join(BONE_SET_CSV)
+                .is_file()
+            {
+                let face_options = db.option_by_id(race, sex, face).unwrap();
+                assert_eq!(face_options.choices.len(), 20);
+                assert!(
+                    face_options.choices.iter().all(|choice| {
+                        choice.bone_sets.is_empty() && choice.has_unsupported_effects
+                    }),
+                    "the missing Forever table cannot borrow Retail bone rows"
+                );
+            }
             let choices = db.offered_choices(race, sex, class, skin);
             assert!(!choices.is_empty(), "race {race} sex {sex} skin choices");
             assert!(choices.iter().any(|choice| !choice.materials.is_empty()));
