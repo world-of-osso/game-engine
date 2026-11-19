@@ -27,10 +27,9 @@ pub(crate) fn initialize_window_mode() {
     }
     let mut settings = ProjectSettings::singleton();
     let options = load_options_file_with_legacy(&legacy_options_path(&settings));
-    settings.set_setting(
-        WINDOW_MODE_SETTING,
-        &native_window_mode(options.graphics.display_mode).to_variant(),
-    );
+    if let Some(mode) = options.graphics.display_mode {
+        settings.set_setting(WINDOW_MODE_SETTING, &native_window_mode(mode).to_variant());
+    }
 }
 
 fn has_window_mode_override() -> bool {

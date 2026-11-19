@@ -18,7 +18,7 @@ Native menus implement Retail `Blizzard_GameMenu/Shared/GameMenuFrame.lua:139-21
 ### Display Mode
 
 - [ ] Options → Graphics offers **Display Mode** in the Forever skin, with **Fullscreen (Windowed)** first and **Windowed** second. There is no exclusive-fullscreen entry.
-- [ ] A selection takes effect immediately without the Apply button and persists across a fresh launch. Graphics Defaults returns to Windowed. Older settings without a mode retain Windowed.
+- [ ] A selection takes effect immediately without the Apply button and persists across a fresh launch. Graphics Defaults returns to Windowed. Profiles without a mode retain their previous startup size and decorations, including the packaged player's maximized start.
 - [ ] On Windows, Linux Wayland, and Linux X11, Fullscreen (Windowed) covers the monitor without decorations or a display video-mode change. Windowed restores a decorated window.
 
 ## How it works

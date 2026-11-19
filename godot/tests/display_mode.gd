@@ -18,13 +18,17 @@ func run_test() -> void:
 		fail("Set DISPLAY_MODE_CONFIG_HOME to this process's owned OS config home")
 		return
 	var reload := pass_name == "reload"
-	if reload and saved_option_value(options, "displayMode") != "WindowedFullscreen":
+	if reload and saved_option_value(options, "displayMode") != "Some(WindowedFullscreen)":
 		fail("Fresh process did not receive the saved fullscreen preference")
 		return
 	if not reload and FileAccess.file_exists(options):
 		fail("Select pass requires a fresh config with no options file")
 		return
-	var starting_mode := DisplayServer.WINDOW_MODE_FULLSCREEN if reload else DisplayServer.WINDOW_MODE_WINDOWED
+	var starting_mode := DisplayServer.WINDOW_MODE_WINDOWED
+	if reload:
+		starting_mode = DisplayServer.WINDOW_MODE_FULLSCREEN
+	elif OS.get_environment("DISPLAY_MODE_START_MAXIMIZED") == "1":
+		starting_mode = DisplayServer.WINDOW_MODE_MAXIMIZED
 	# Observe the engine's first window before the production GameClient scene is constructed.
 	if not await observe_mode(starting_mode, pass_name + "-startup"):
 		return
@@ -98,7 +102,7 @@ func choose(client: Node, options: String, fullscreen: bool, stage: String) -> b
 	return expect_saved(options, "WindowedFullscreen" if fullscreen else "Windowed")
 
 func expect_saved(options: String, value: String) -> bool:
-	if saved_option_value(options, "displayMode") == value:
+	if saved_option_value(options, "displayMode") == "Some(%s)" % value:
 		return true
 	fail("Options did not save displayMode: " + value)
 	return false

@@ -236,7 +236,7 @@ pub struct SoundDraft {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphicsDraft {
-    pub display_mode: DisplayMode,
+    pub display_mode: Option<DisplayMode>,
     pub particle_density: f32,
     pub render_scale: f32,
     pub ui_scale: f32,
@@ -418,7 +418,7 @@ pub fn hud_draft_from_file(hud: &HudOptionsFile) -> HudDraft {
 
 fn graphics_to_view(g: &GraphicsDraft) -> GraphicsOptionsView {
     GraphicsOptionsView {
-        display_mode: g.display_mode,
+        display_mode: g.display_mode.unwrap_or_default(),
         particle_density: g.particle_density,
         render_scale: g.render_scale,
         ui_scale: g.ui_scale,
@@ -1158,7 +1158,8 @@ fn status_text_display_choice(key: &str) -> Option<StatusTextDisplay> {
 pub fn reset_category_defaults(model: &mut OptionsModel) {
     match model.category {
         OptionsCategory::Graphics => {
-            model.draft_graphics = graphics_draft_from_file(&GraphicsOptionsFile::default())
+            model.draft_graphics = graphics_draft_from_file(&GraphicsOptionsFile::default());
+            model.draft_graphics.display_mode = Some(DisplayMode::Windowed);
         }
         OptionsCategory::Sound => {
             model.draft_sound = sound_draft_from_file(&SoundOptionsFile::default())

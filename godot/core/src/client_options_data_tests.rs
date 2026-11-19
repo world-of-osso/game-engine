@@ -56,14 +56,16 @@ fn display_mode_round_trips_and_legacy_settings_stay_windowed() {
 
     let mut options: ClientOptionsFile =
         ron::de::from_str("(graphics:(renderScale:0.75))").unwrap();
-    assert_eq!(options.graphics.display_mode, DisplayMode::Windowed);
-    options.graphics.display_mode = DisplayMode::WindowedFullscreen;
+    assert_eq!(options.graphics.display_mode, None);
+    assert!(
+        !ron::ser::to_string(&options)
+            .unwrap()
+            .contains("displayMode")
+    );
+    options.graphics.display_mode = Some(DisplayMode::WindowedFullscreen);
     let data = ron::ser::to_string(&options).unwrap();
     let loaded: ClientOptionsFile = ron::de::from_str(&data).unwrap();
-    assert_eq!(
-        loaded.graphics.display_mode,
-        DisplayMode::WindowedFullscreen
-    );
+    assert_eq!(loaded.graphics.display_mode, options.graphics.display_mode);
     assert_eq!(loaded.graphics.render_scale, 0.75);
 }
 

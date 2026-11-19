@@ -485,7 +485,7 @@ impl GameClient {
                 .as_mut()
                 .expect("menu has options model")
                 .draft_graphics
-                .display_mode = mode;
+                .display_mode = Some(mode);
             self.commit_game_menu_options()?;
             crate::display_options::apply_window_mode(mode);
             self.refresh_game_menu()?;
@@ -548,7 +548,9 @@ impl GameClient {
             self.commit_game_menu_options()?;
         }
         if reset_display {
-            crate::display_options::apply_window_mode(self.client_options.graphics.display_mode);
+            crate::display_options::apply_window_mode(
+                game_engine_core::client_options_data::DisplayMode::Windowed,
+            );
         }
         if changed {
             self.refresh_game_menu()?;
