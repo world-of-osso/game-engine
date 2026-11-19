@@ -41,6 +41,7 @@ pub const NEXT_BUTTON: FrameName = FrameName("CharCreateNext");
 pub const RANDOMIZE_BUTTON: FrameName = FrameName("CharCreateRandomize");
 pub const RANDOM_NAME_BUTTON: FrameName = FrameName("CharCreateRandomName");
 pub const ERROR_TEXT: FrameName = FrameName("CharCreateError");
+const CREATION_STATUS_FONT: &str = "GameFontNormalMed2";
 
 pub(super) const COLOR_GOLD: FontColor = FontColor::new(1.0, 0.82, 0.0, 1.0);
 pub(super) const COLOR_WHITE: FontColor = FontColor::new(1.0, 1.0, 1.0, 1.0);
@@ -179,7 +180,7 @@ fn support_notice(state: &CharCreateUiState) -> Element {
     rsx! {
         fontstring { name: "CustomizationSupportNotice", width: 560.0, height: 40.0,
             pos_type: "absolute", left: "50%", translate_x: "-50%", bottom: 28.0,
-            text, font: GameFont::FrizQuadrata, font_size: 12.0, font_color: COLOR_GOLD, hidden,
+            text, font_object: CREATION_STATUS_FONT, font_color: COLOR_GOLD, hidden,
         }
     }
 }

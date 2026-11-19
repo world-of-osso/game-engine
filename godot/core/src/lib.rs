@@ -43,6 +43,8 @@ mod component_file_data;
 pub mod cooldown_assist;
 pub mod cooldown_conditions;
 mod cooldown_modifiers;
+#[path = "scenes/char_create/camera_data.rs"]
+pub mod creation_camera_data;
 #[path = "scenes/char_create/background_data.rs"]
 pub mod creation_scene_data;
 #[path = "game/creatures/creature_display_cache.rs"]

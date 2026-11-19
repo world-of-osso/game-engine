@@ -2294,7 +2294,7 @@ impl GameClient {
             self.mark_viewport_input_handled();
             return true;
         }
-        if self.capture_game_menu_binding(event) {
+        if self.capture_game_menu_binding(event) || self.queue_creation_escape(event) {
             self.mark_viewport_input_handled();
             return true;
         }
@@ -2665,6 +2665,28 @@ impl GameClient {
         }
     }
 
+    /// Retail's CharacterCreate frame and focused name edit box both call NavBack.
+    /// Route before GUI input so the native LineEdit cannot consume Escape first.
+    fn queue_creation_escape(&mut self, event: &Gd<godot::classes::InputEvent>) -> bool {
+        if self.account.session.screen != SessionScreen::CharacterCreate {
+            return false;
+        }
+        let Ok(key) = event.clone().try_cast::<godot::classes::InputEventKey>() else {
+            return false;
+        };
+        if key.get_keycode() != godot::global::Key::ESCAPE {
+            return false;
+        }
+        if key.is_pressed()
+            && !key.is_echo()
+            && let Some(ui) = self.create_ui.as_mut()
+        {
+            ui.bind_mut()
+                .queue_button_action(game_engine_ui_model::char_create_component::BACK_BUTTON.0);
+        }
+        true
+    }
+
     fn poll_create_actions(&mut self) -> Result<(), FrameError> {
         let Some(ui) = self.create_ui.as_mut() else {
             return Ok(());
@@ -2772,7 +2794,7 @@ impl GameClient {
 
     fn sync_creation_ui(&mut self) -> Result<(), String> {
         let (Some(state), Some(db), Some(ui)) = (
-            self.creation.as_ref(),
+            self.creation.as_mut(),
             self.creation_catalog.as_ref(),
             self.create_ui.as_mut(),
         ) else {
@@ -2793,6 +2815,10 @@ impl GameClient {
             .size;
         let ui_state =
             char_create::ui_state(state, db, names, focused, (size.x as u32, size.y as u32));
+        if state.mode == CharCreateMode::Customize {
+            // The preview follows the tab the UI actually selects, including its first valid tab.
+            state.selected_category = ui_state.selected_category;
+        }
         ui.bind_mut().set_state(ui_state)
     }
 
