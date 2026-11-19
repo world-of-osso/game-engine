@@ -80,6 +80,7 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 - [ ] Render name-entry text at the Retail `NumberFont_Shadow_Large` Roman size: Arial Narrow, 20 logical pixels. Keep allowed 12-letter names within the unchanged field and preserve input/caret behavior.
 
 - [x] Preserve typed names through category/popup updates and Back/Next navigation; retain focus and error presentation where applicable.
+- [x] Show inline name validation errors in the Retail name-status type: Roman `GameFontNormalMed2` (Friz Quadrata, 14 logical pixels and black shadow), red, bottom-left to the status icon's top-right. Keep the error visible without hover. The customization support notice uses the same type at its existing anchor.
 - [x] Place a distinct Randomize Name dice control immediately left of the name editbox. Load the build-pinned authored NameGen catalog once; preserve Retail rows and add only Forever 1.60.1.70205 race 95/96 first-name rows (`NameType=0`) for each authored body type. Never offer surnames (`NameType=1`) or borrow names from another Skyborne race/body type. The maintained export must retain NameType and source/layout/schema provenance; both Retail and Forever CSVs are required. Select only names for the selected race and body type, mapping existing Pandaren faction IDs 25/26 to neutral ID 24. Exclude names rejected by the existing 2–12 ASCII-letter creation validation, never truncate or synthesize. Repeated clicks change the name where another candidate exists, updating both draft and editbox without altering appearance, category, popup, navigation or submitting a character. Missing/invalid catalog or empty race/body-type group disables the control; forced selection reports an error.
 - [x] Transmit the complete supported appearance through the existing creation path and preserve it after server storage/reopen and roster loading.
 
@@ -100,6 +101,7 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 
 ## Tests asserting this spec
 
+- `godot/tests/character_create_status.gd` — actual offline creation validation checks the native name message, font size, color, shadow and icon anchor in the Forever skin.
 - `godot/rust/src/scenes/char_create/camera_orbit.rs` and `godot/tests/character_create_camera.gd` — selected-category camera endpoints, eased aim/distance, and offline two-race capture.
 - `godot/rust/src/scenes/char_create/name_catalog_fixture_tests.rs` — all four Forever race/body-type groups, first-name-only selection, unchanged Retail/Pandaren candidates, existing validation, no fabricated results and explicit missing/malformed overlay errors.
 - `scripts/tests/test_export_forever_names.py` — pinned local WDC5 NameGen decoding, complete five-column export, source/DBD/CSV provenance, Retail preservation and corrupt-source rejection. [Provisioning](../test-assets.md#authored-character-names).
