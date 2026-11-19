@@ -72,13 +72,9 @@ impl GameClient {
                 .and_then(|model| model.cleanup_hover_tooltip(&self.housing.authority))
                 .map(HoveredTooltip::text));
         }
-        let Some(camera) = viewport.get_camera_3d() else {
-            return Ok(None);
-        };
-        let pointer = Vector2::from_array(self.physical_input.pointer());
         let Some(id) = self
-            .nameplate_at(&camera, pointer)
-            .or(self.world_hover_pick)
+            .world_hover_pick
+            .and_then(crate::unit_pick::WorldPointerHit::tooltip_unit)
         else {
             return Ok(None);
         };

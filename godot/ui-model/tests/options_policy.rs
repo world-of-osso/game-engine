@@ -423,6 +423,49 @@ fn category_actions_resolve_every_category_and_reject_unknown() {
 }
 
 #[test]
+fn controls_checkbox_commits_interact_on_left_click() {
+    use game_engine_ui_model::GameMenuModel;
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    let mut state = model();
+    state.category = OptionsCategory::Controls;
+    let mut menu = GameMenuModel::from_view(1920.0, 1080.0, build_view_model(&state));
+    menu.sync();
+    let checkbox = menu
+        .registry
+        .get_by_name("ToggleSwitchinteract_on_left_click")
+        .unwrap();
+    let checked = menu
+        .registry
+        .get_by_name("ToggleSwitchinteract_on_left_clickChecked")
+        .unwrap();
+    assert!(!menu.registry.get(checked).unwrap().hidden);
+    let action = menu.registry.click_frame(checkbox).unwrap();
+    let action = parse_toggle_action(&action).unwrap();
+    assert!(apply_toggle(action, &mut state));
+    assert!(state.committed_hud.interact_on_left_click);
+    menu.shared.insert(build_view_model(&state));
+    menu.sync();
+    let checked = menu
+        .registry
+        .get_by_name("ToggleSwitchinteract_on_left_clickChecked")
+        .unwrap();
+    assert!(menu.registry.get(checked).unwrap().hidden);
+    let mut hud = HudOptionsFile::default();
+    apply_hud_file_snapshot(&mut hud, &apply_snapshot(&mut state).hud);
+    assert!(!hud.interact_on_left_click);
+
+    state.category = OptionsCategory::Hud;
+    reset_category_defaults(&mut state);
+    assert!(!build_view_model(&state).options.hud.interact_on_left_click);
+    state.category = OptionsCategory::Controls;
+    reset_category_defaults(&mut state);
+    assert!(build_view_model(&state).options.hud.interact_on_left_click);
+}
+
+#[test]
 fn interact_key_icons_choice_projects_and_commits_the_icon_cvars() {
     use game_engine_core::soft_target_data::InteractKeyIcons;
     let mut m = model();

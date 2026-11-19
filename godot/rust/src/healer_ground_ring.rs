@@ -520,6 +520,9 @@ impl GameClient {
         camera: &Gd<Camera3D>,
         pointer: Vector2,
     ) -> Option<u64> {
+        if self.healer_rings.pick.is_empty() {
+            return None;
+        }
         let rings: Vec<([f32; 3], f32, f32, f32)> = self
             .healer_rings
             .pick

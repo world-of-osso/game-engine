@@ -1,3 +1,6 @@
+## Survival furniture — 2026-11-18
+
+[Survival furniture interaction](systems/survival-furniture-client.md) binds server search targets to existing map doodads and reuses the world picker, player cast and loot UI.
 ## Native customization camera — 2026-11-18
 
 - [Character creation](systems/character-creation.md#native-customization-camera-2026-11-18): category zoom and offset, model framing, and the fixed dropdown-driven focus that clipped hair; Retail Lua evidence and native-math limits.

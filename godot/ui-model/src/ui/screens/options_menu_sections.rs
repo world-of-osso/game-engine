@@ -3,7 +3,8 @@ use std::fmt;
 use ui_toolkit::rsx;
 use ui_toolkit::widget_def::Element;
 
-use super::options_menu_component::OptionsPage;
+use super::options_menu_active_sections::toggle_row;
+use super::options_menu_component::{HudOptionsView, OptionsPage};
 
 const OPTIONS_CONTENT_W: f32 = 665.0;
 // Native FrizQuadrata 13px glyphs occupy 19px per line, not the CPU measure's 16px.
@@ -21,9 +22,14 @@ impl fmt::Display for DynName {
     }
 }
 
-pub fn controls_body() -> OptionsPage {
+pub fn controls_body(hud: &HudOptionsView) -> OptionsPage {
     section_stack(
         [
+            toggle_row(
+                "interact_on_left_click",
+                "Interact On Left Click",
+                hud.interact_on_left_click,
+            ),
             info_row(
                 "controls_turn",
                 "Mouse Turn Style",

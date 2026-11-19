@@ -44,22 +44,58 @@ struct Ray {
     direction: Vector3,
 }
 
+/// The topmost world hit. Nameplates and healer rings are selection surfaces,
+/// not interactions with the model underneath them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WorldPointerHit {
+    Nameplate(u64),
+    HealerRing(u64),
+    Model(u64),
+}
+
+impl WorldPointerHit {
+    pub(crate) fn id(self) -> u64 {
+        match self {
+            Self::Nameplate(id) | Self::HealerRing(id) | Self::Model(id) => id,
+        }
+    }
+
+    pub(crate) fn tooltip_unit(self) -> Option<u64> {
+        match self {
+            Self::Nameplate(id) | Self::Model(id) => Some(id),
+            Self::HealerRing(_) => None,
+        }
+    }
+}
+
 impl crate::GameClient {
-    /// Pick once after motion, camera and culling for the cursor and world tooltip.
-    pub(crate) fn update_world_hover(&mut self) {
-        self.world_hover_pick =
-            if self.account.session.screen == game_engine_session::SessionScreen::InWorld {
-                self.base().get_viewport().and_then(|viewport| {
-                    if viewport.gui_get_hovered_control().is_some() {
-                        return None;
-                    }
-                    let camera = viewport.get_camera_3d()?;
-                    pick_unit(&camera, Vector2::from_array(self.physical_input.pointer()))
-                })
-            } else {
-                None
-            };
-        self.update_hover_cursor();
+    /// Pick once after motion, camera and culling for the cursor, click and tooltip.
+    pub(crate) fn update_world_hover(&mut self) -> Result<(), crate::frame_error::FrameError> {
+        self.world_hover_pick = self.pick_world_pointer();
+        let cursor = self.update_hover_cursor();
+        if let Some(hit) = self.world_hover_pick {
+            self.apply_world_pointer_click(hit, cursor)?;
+        }
+        Ok(())
+    }
+
+    fn pick_world_pointer(&self) -> Option<WorldPointerHit> {
+        if self.account.session.screen != game_engine_session::SessionScreen::InWorld {
+            return None;
+        }
+        let viewport = self.base().get_viewport()?;
+        if viewport.gui_get_hovered_control().is_some() {
+            return None;
+        }
+        let camera = viewport.get_camera_3d()?;
+        let point = Vector2::from_array(self.physical_input.pointer());
+        if let Some(id) = self.nameplate_at(&camera, point) {
+            return Some(WorldPointerHit::Nameplate(id));
+        }
+        if let Some(id) = self.healer_ring_under_pointer(&camera, point) {
+            return Some(WorldPointerHit::HealerRing(id));
+        }
+        pick_unit(&camera, point).map(WorldPointerHit::Model)
     }
 }
 
