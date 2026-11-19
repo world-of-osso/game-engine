@@ -67,7 +67,7 @@ pub struct SharedRealmText(pub String);
 #[derive(Clone, Default)]
 pub struct SharedRealmSelectable(pub bool);
 
-const TEX_LOGIN_BACKGROUND: &str = "data/glues/common/world-of-osso-background.ktx2";
+pub(crate) const TEX_LOGIN_BACKGROUND: &str = "data/glues/common/world-of-osso-background.ktx2";
 const TEX_GAME_LOGO: &str = "data/glues/common/world-of-osso-logo.ktx2";
 const TEX_BLIZZARD_LOGO: &str = "data/glues/mainmenu/Glues-BlizzardLogo.blp";
 const COLOR_GOLD: FontColor = FontColor::new(1.0, 0.82, 0.0, 1.0);
@@ -88,7 +88,10 @@ pub const MENU_BUTTON: FrameName = FrameName("MenuButton");
 pub const LOGIN_STATUS: FrameName = FrameName("LoginStatus");
 const BLIZZARD_THANKS: FrameName = FrameName("BlizzardThanks");
 
-fn login_background() -> Element {
+pub const LOGIN_BACKGROUND: FrameName = FrameName("LoginBackground");
+
+/// Shared by manual login and saved-account glue; these are the same backing layers.
+pub(super) fn login_background() -> Element {
     rsx! {
         r#frame {
             name: "BlackLoginBackground",
@@ -99,7 +102,7 @@ fn login_background() -> Element {
             strata: FrameStrata::Background,
         }
         texture {
-            name: "LoginBackground",
+            name: LOGIN_BACKGROUND,
             pos_type: "absolute",
             left: 0.0, right: 0.0, top: 0.0, bottom: 0.0,
             width: "auto", height: "auto",

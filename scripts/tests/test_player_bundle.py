@@ -86,6 +86,10 @@ def write_empty_ui_db2(data):
         'WorldMapOverlayTile': 'WorldMapOverlayID,LayerIndex,FileDataID\n',
         'UiTextureAtlasMember': 'ID,UiTextureAtlasID\n',
         'UiTextureAtlas': 'ID,FileDataID\n',
+        'Map': 'ID,Directory,LoadingScreenID\n',
+        'MapLoadingScreen': 'MapID,LoadingScreenID\n',
+        'LoadingScreens': 'ID,MainImageFileDataID,NarrowScreenFileDataID,'
+                          'WideScreenFileDataID,WideScreen169FileDataID\n',
     }
     directory = data / 'db2/active'
     directory.mkdir(parents=True, exist_ok=True)
@@ -97,6 +101,9 @@ def write_empty_ui_db2(data):
     (forever_atlas / 'UiTextureAtlas.csv').write_text(
         'ID,FileDataID,UiTextureAtlasSetID\n'
     )
+    forever_map = data / 'db2/1.60.1.70205'
+    forever_map.mkdir(parents=True, exist_ok=True)
+    (forever_map / 'Map.csv').write_text(tables['Map'])
     write_housing_catalog(data)
 
 
@@ -376,13 +383,30 @@ class PlayerBundleTest(unittest.TestCase):
             for name, content in rows.items():
                 (tables / f'{name}.csv').write_text(content)
 
+            (tables / 'Map.csv').write_text('ID,Directory,LoadingScreenID\n0,Azeroth,4\n')
+            (data / 'db2/1.60.1.70205/Map.csv').write_text(
+                'ID,Directory,LoadingScreenID\n0,Azeroth,7\n2,NewMap,9\n'
+            )
+            (tables / 'MapLoadingScreen.csv').write_text('MapID,LoadingScreenID\n0,8\n')
+            (tables / 'LoadingScreens.csv').write_text(
+                'ID,MainImageFileDataID,NarrowScreenFileDataID,'
+                'WideScreenFileDataID,WideScreen169FileDataID\n'
+                '4,0,1498772,1498773,432100\n'
+                '7,666001,0,0,0\n'
+                '8,8195041,666002,0,0\n'
+                '9,5899485,0,0,0\n'
+                '10,666003,0,0,0\n'
+            )
+            expected_loading_fdids = {1498772, 1498773, 432100, 8195041, 5899485}
+            self.assertEqual(bundle.loading_screen_texture_fdids(root), expected_loading_fdids)
             expected_map_fdids = {
                 1599407, 1603193, 7438338, 7438339, 7438340, 7438341,
                 2168041, 2168254,
             }
             expected_atlas_fdids = {6875169, 8040088, 6855432}
             expected_file_fdids = {130757, 423808, 423811, 516763, 516764, 796423, 796424}
-            expected_fdids = expected_map_fdids | expected_atlas_fdids | expected_file_fdids
+            expected_fdids = (expected_map_fdids | expected_atlas_fdids | expected_file_fdids
+                              | expected_loading_fdids)
             self.assertEqual(bundle.ui_map_texture_fdids(root), expected_map_fdids)
             self.assertEqual(bundle.ui_texture_fdids(root), expected_fdids)
             self.assertNotIn(2034162, expected_fdids)

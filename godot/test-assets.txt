@@ -895,8 +895,10 @@ db2/active/RandPropPoints.csv
 db2/active/Faction.csv
 db2/active/JournalInstanceEntrance.csv
 db2/active/JournalInstance.csv
+db2/active/LoadingScreens.csv
 db2/active/Map.csv
 db2/active/MapDifficulty.csv
+db2/active/MapLoadingScreen.csv
 db2/active/DungeonEncounter.csv
 db2/active/Difficulty.csv
 models/1139464.m2

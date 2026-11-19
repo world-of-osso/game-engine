@@ -1,3 +1,7 @@
+## Loading art stretch — 2026-11-19
+
+- [Loading art stretch](investigations/loading-art-stretch.md): the saved-token glue used a camp-card atlas member, and the world loader used a fixed 2:1 quad instead of destination DB2 art.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.

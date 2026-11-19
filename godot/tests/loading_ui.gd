@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Authored loading screen: art/shell/progress projection, full fit at 1280x720 and 1920x1080,
+# Standalone loading screen: authored-aspect art/shell at 1280x720, 1920x1080 and 2560x1080,
 # shared default zone/tip text, and bar easing toward readiness instead of jumping.
 
 const ELEMENTS := [
@@ -26,11 +26,8 @@ func run():
     if error != "":
         fail(error, ui)
         return
-    await process_frame
-    var artwork = ui.find_child("LoadingArtwork", true, false)
-    var artwork_image = artwork.get_node_or_null("Parts/Part0") if artwork else null
-    if artwork_image == null or artwork_image.texture == null:
-        fail("Authored PNG artwork missing", ui)
+    if not await wait_for_artwork(ui):
+        fail("Full-resolution glue artwork did not load", ui)
         return
     var shell = ui.find_child("LoadingBarBackground", true, false)
     if shell == null:
@@ -72,12 +69,16 @@ func run():
         fail(problem, ui)
         return
     await capture("GODOT_LOADING_CAPTURE_1080")
+    problem = await fit_problem(ui, Vector2(2560, 1080))
+    if problem != "":
+        fail(problem, ui)
+        return
 
     problem = eased_progress_problem(ui)
     if problem != "":
         fail(problem, ui)
         return
-    print("PASS: loading art/shell, fit at 1280x720 and 1920x1080, default zone/tip, eased progress")
+    print("PASS: loading art/shell, uniform fit at three viewport sizes, default zone/tip, eased progress")
     ui.free()
     quit(0)
 
@@ -98,9 +99,14 @@ func fit_problem(ui, size: Vector2) -> String:
         if not viewport.encloses(rect):
             return "%s %s escapes viewport %s" % [name, rect, size]
         rects[name] = rect
-    var art: Rect2 = ui.find_child("LoadingArtwork", true, false).get_global_rect()
-    if art.position.y != 0.0 or art.size.y != size.y:
-        return "Artwork %s must fill viewport height %s" % [art, size.y]
+    var art := artwork_part(ui)
+    var pixels := art.texture.get_size()
+    if pixels != Vector2(1536, 1024):
+        return "Full-res glue artwork is not 1536x1024: %s" % pixels
+    var expected := pixels * minf(size.x / pixels.x, size.y / pixels.y)
+    var rect := art.get_global_rect()
+    if not rect.size.is_equal_approx(expected) or not rect.get_center().is_equal_approx(viewport.get_center()):
+        return "Artwork %s is not centered at uniform scale in %s" % [rect, viewport]
     var order = ["LoadingLogo", "LoadingZoneText", "LoadingBarBackground", "LoadingTipText"]
     for index in range(order.size() - 1):
         if rects[order[index]].end.y > rects[order[index + 1]].position.y:
@@ -111,6 +117,19 @@ func fit_problem(ui, size: Vector2) -> String:
         if rect.position.y < bar.position.y or rect.end.y > bar.end.y + 1.0:
             return "%s %s must sit inside the bar %s" % [inside, rect, bar]
     return ""
+
+func artwork_part(ui) -> TextureRect:
+    var artwork := ui.find_child("LoadingArtwork", true, false) as Control
+    return artwork.get_node_or_null("Parts/Part0") as TextureRect if artwork else null
+
+func wait_for_artwork(ui) -> bool:
+    var deadline := Time.get_ticks_msec() + 10000
+    while Time.get_ticks_msec() < deadline:
+        await process_frame
+        var part := artwork_part(ui)
+        if part != null and part.texture != null:
+            return true
+    return false
 
 # Displayed progress eases at the shared 6%/s rate toward readiness without overshoot.
 func eased_progress_problem(ui) -> String:
