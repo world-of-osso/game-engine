@@ -173,8 +173,12 @@ fn bone_set_affine_offset_does_not_rotate_the_pivot_or_animation_translation() {
     let rotated_set = BoneSet::parse(&scale_and_rotation, 256).unwrap();
     let bone = 72;
     let sample =
-        Affine3A::from_mat3_translation(Mat3::from_rotation_z(1.1), Vec3::new(1.0, 2.0, 3.0));
+        Affine3A::from_mat3_translation(Mat3::from_rotation_x(1.1), Vec3::new(1.0, 2.0, 3.0));
     let offset = rotated_set.compose_local(bone, Affine3A::IDENTITY);
+    assert!(
+        Vec3::from(offset.matrix3.x_axis)
+            .abs_diff_eq(Vec3::new(0.99877715, 0.04942029, 0.00002973), 1e-7)
+    );
     let moved = rotated_set.compose_local(bone, sample);
     assert!((moved.translation - sample.translation).abs_diff_eq(offset.translation, 1e-6));
     assert_eq!(moved.matrix3, offset.matrix3 * sample.matrix3);

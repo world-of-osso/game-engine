@@ -3,9 +3,14 @@ extends SceneTree
 # Offline: --screen charcreate. Set GODOT_FACE_BONE_PROOF to save full frames.
 const RACES := [
 	{"name": "human", "id": 1, "category": 2, "option": 10, "bone": 52,
-		"choices": [20, 21, 20], "offsets": [Vector3(0, 0, -0.00606950), Vector3(0, 0, 0.00309192)]},
+		"choices": [20, 21, 20], "offsets": [Vector3(0, 0, -0.00606950), Vector3(0, 0, 0.00309192)],
+		"appearance": {3: {890: 9917, 463: 4126, 6338: 45086}, 23: {8789: 56651},
+			2: {9: 4, 11: 4989, 12: 64, 888: 9906, 13: 76, 889: 9913, 525: 5057}}},
 	{"name": "tauren", "id": 6, "category": 18, "option": 378, "bone": 65,
-		"choices": [1074, 1075, 1074], "offsets": [Vector3(0, 0, -0.01124536), Vector3(-0.00653052, -0.00826144, 0.01087242)]},
+		"choices": [1074, 1075, 1074], "offsets": [Vector3(0, 0, -0.01124536), Vector3(-0.00653052, -0.00826144, 0.01087242)],
+		"appearance": {5: {663: 7349, 669: 7383},
+			19: {646: 7274, 667: 7373, 657: 7328, 661: 7343, 653: 7316, 803: 9017, 6348: 45126},
+			18: {68: 1045, 71: 1089, 72: 1100, 672: 7426, 671: 7409, 73: 1107}}},
 ]
 var client: Node
 var ui: Node
@@ -48,9 +53,11 @@ func pause_new_preview(node: Node) -> void:
 
 
 func verify_race(race: Dictionary) -> bool:
-	if not await press("Race_%d" % race.id):
+	if not await press("Race_%d" % race.id) or not await press("Class_1"):
 		return false
-	if not await press("CharCreateNext") or not await press("Category_%d" % race.category):
+	if not await press("CharCreateNext") or not await set_fixed_appearance(race):
+		return false
+	if not await press("Category_%d" % race.category):
 		return false
 	await create_timer(1.25).timeout
 	var close := camera.transform
@@ -60,11 +67,32 @@ func verify_race(race: Dictionary) -> bool:
 	return await press("CharCreateBack")
 
 
+func set_fixed_appearance(race: Dictionary) -> bool:
+	# Clicking a race randomizes its draft. Pin the other visible options in both runs.
+	for category: int in race.appearance:
+		if not await press("Category_%d" % category):
+			return false
+		if category == 19:
+			var flower := ui.find_child("OptionCheck_801_Mark", true, false) as Control
+			if flower != null and flower.is_visible_in_tree():
+				if not await press("OptionCheck_801"):
+					return false
+		var options: Dictionary = race.appearance[category]
+		for option: int in options:
+			if not await choose(option, options[option]):
+				return false
+	return true
+
+
+func choose(option: int, choice: int) -> bool:
+	if not await press("OptionToggle_%d" % option):
+		return false
+	return await press("OptionChoice_%d_%d" % [option, choice])
+
+
 func verify_choice(race: Dictionary, index: int, close: Transform3D) -> bool:
 	var choice: int = race.choices[index]
-	if not await press("OptionToggle_%d" % race.option):
-		return false
-	if not await press("OptionChoice_%d_%d" % [race.option, choice]):
+	if not await choose(race.option, choice):
 		return false
 	if not camera.transform.is_equal_approx(close):
 		return fail("Face choice moved the selected category camera")
