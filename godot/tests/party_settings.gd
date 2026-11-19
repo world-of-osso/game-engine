@@ -139,6 +139,9 @@ func scroll_to(name: String) -> void:
 		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN if target.end.y > content.end.y else MOUSE_BUTTON_WHEEL_UP
 		wheel.pressed = true
 		root.push_input(wheel, true)
+		# Release pointer capture before the next click inside the scroll box.
+		wheel.pressed = false
+		root.push_input(wheel, true)
 		await settle()
 	check(false, "settings scroll reaches " + name)
 
