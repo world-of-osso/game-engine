@@ -26,18 +26,18 @@ const ROOT_YAW_TOLERANCE := 0.002
 
 ## Mover schedule: phase, keys held (pressed at the start, released at the end), ms.
 const SCHEDULE := [
-	["stand", [], 1500],
+	["stand", [], 4000],
 	["run", [KEY_W], 1200],
 	["stop_run", [], 1500],
 	["backpedal", [KEY_S], 1500],
 	["stop_backpedal", [], 1500],
-	["strafe_left", [KEY_A], 1200],
+	["strafe_left", [KEY_A], 1700],
 	["stop_strafe_left", [], 1500],
-	["strafe_right", [KEY_D], 1200],
+	["strafe_right", [KEY_D], 1700],
 	["stop_strafe_right", [], 1500],
-	["forward_left", [KEY_W, KEY_A], 1200],
+	["forward_left", [KEY_W, KEY_A], 1700],
 	["stop_forward_left", [], 1500],
-	["backward_right", [KEY_S, KEY_D], 1200],
+	["backward_right", [KEY_S, KEY_D], 1700],
 	["stop_backward_right", [], 1500],
 	["walk", [KEY_W], 1500],
 	["stop_walk", [], 1500],
@@ -97,7 +97,7 @@ func run_test() -> void:
 	if client.account_state().ui_skin != "Forever":
 		fail("Saved Forever HUD preset is not active for " + NAME)
 		return
-	client.set_world_minutes(720.0)
+	client.set_world_minutes(1440.0)
 	print("TRACE skin=", client.account_state().ui_skin)
 	if role == "mover":
 		await move(client)
@@ -121,6 +121,7 @@ func move(client: Node) -> void:
 		return
 	var root_yaw := player.rotation.y
 	var start := player.global_position
+	await frame_character(client, 8.0)
 	await snapshot("neutral-before", player)
 	for entry in SCHEDULE:
 		var phase: String = entry[0]
@@ -195,8 +196,7 @@ func observe(client: Node) -> void:
 			fail("Could not turn to face " + OTHER)
 			return
 	release_turn()
-	for _frame in 30:
-		await process_frame
+	await frame_character(client, 9.0)
 	await snapshot("ready", other)
 	var ready := FileAccess.open(SYNC.path_join(READY_FILE), FileAccess.WRITE)
 	ready.close()
@@ -326,6 +326,12 @@ func face(player: Node3D, target: Node3D) -> bool:
 func release_turn() -> void:
 	push_key(KEY_RIGHT, false)
 	push_key(KEY_LEFT, false)
+
+## Offset the orbit so the observer's avatar does not cover the mover.
+func frame_character(client: Node, distance: float) -> void:
+	client.set_camera_orbit(float(client.account_state().camera_yaw) + 0.35, -0.23, distance)
+	for _frame in 30:
+		await process_frame
 
 func snapshot(label: String, target: Node3D) -> void:
 	await RenderingServer.frame_post_draw
