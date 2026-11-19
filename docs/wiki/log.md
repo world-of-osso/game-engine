@@ -1,3 +1,7 @@
+## Scenario stage block — 2026-11-19
+
+- [Numbered stage banner](systems/scenarios.md#numbered-stage-banner): Retail's wrap-dependent Stage and Name anchors and the shared evergreen plaque used by Forever.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.
