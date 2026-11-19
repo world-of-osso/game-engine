@@ -21,7 +21,9 @@ use godot::builtin::Transform3D;
 mod action;
 mod attachment;
 mod billboard;
+mod footfall;
 pub(crate) use attachment::{refresh_unit_shadows, set_unit_admission, take_gate_time_ms};
+pub(crate) use footfall::FootfallClock;
 mod momentum;
 mod mount_special;
 mod parent;
@@ -243,6 +245,7 @@ pub struct AnimationState {
     release_ms: Vec<Option<u32>>,
     /// Per sequence: its reported events (ms, identifier), in time order.
     action_events: Vec<Vec<(u32, [u8; 4])>>,
+    footfall_tracks: Vec<std::sync::Arc<[u32]>>,
     /// Reported events action clips passed, not yet taken.
     fired_events: Vec<[u8; 4]>,
     /// Locomotion is standing still, so an action also drives the legs.
@@ -349,6 +352,7 @@ impl AnimationState {
             upper_body: action::upper_body_bones(model),
             release_ms,
             action_events,
+            footfall_tracks: footfall::tracks(model),
             fired_events: Vec::new(),
             legs_free: true,
             locomotion_speed: None,
@@ -1562,6 +1566,12 @@ impl WowAnimationPlayer {
     /// Selected clip phase for the native local-player footstep observer.
     pub fn footstep_phase(&self) -> Option<(usize, u16, f32, f32)> {
         self.animation.as_ref().map(AnimationState::footstep_phase)
+    }
+
+    pub(crate) fn footfall_clock(&self, model: godot::obj::InstanceId) -> Option<FootfallClock> {
+        self.animation
+            .as_ref()
+            .map(|animation| FootfallClock::sample(animation, model))
     }
 
     pub(crate) fn play_death(&mut self) -> Result<(), String> {

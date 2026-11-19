@@ -249,26 +249,28 @@ impl StreamedTerrain {
             .filter(|&area_id| area_id != 0)
     }
 
-    pub fn surface_at(
-        &self,
-        x: f32,
-        z: f32,
-    ) -> Option<game_engine_core::footstep_data::FootstepSurface> {
-        let (tile, chunk) = game_engine_core::terrain_height_data::bevy_to_chunk_coords(x, z);
-        self.parsed_tiles
-            .get(&tile)?
-            .chunk_surfaces
-            .get(&chunk)
-            .copied()
+    fn surface_at(&self, x: f32, z: f32) -> Option<u8> {
+        use game_engine_core::terrain_height_data::{bevy_to_chunk_coords, located_quad};
+        if !x.is_finite() || !z.is_finite() {
+            return None;
+        }
+        let (tile, index) = bevy_to_chunk_coords(x, z);
+        let layers = self.parsed_tiles.get(&tile)?.chunk_surfaces.get(&index)?;
+        let (grid, chunk) = self.chunk_heights(tile, index)?;
+        let chunk = chunk?;
+        let (row, col) = located_quad(grid, x, z);
+        // Retail 70688 0x141c04c60: two authored bits per cell select the MCLY entry.
+        let layer = (chunk.texture_selection[row] >> (col * 2)) & 3;
+        Some(layers[usize::from(layer)])
     }
 
-    /// Root-wide WMO override at actual world XYZ; Dirt is the legacy missing-terrain policy.
-    pub fn surface_at_position(
-        &self,
-        position: [f32; 3],
-    ) -> game_engine_core::footstep_data::FootstepSurface {
+    /// TerrainType.ID at the contact, including the existing WMO placement override.
+    pub fn surface_at_position(&self, position: [f32; 3]) -> u8 {
         use super::assets::wmo_surface_bounds;
-        use game_engine_core::wmo_surface_data::select_footstep_surface;
+        use game_engine_core::{
+            spell_visual::footstep_kits::DEFAULT_TERRAIN_TYPE,
+            wmo_surface_data::select_ground_at_position,
+        };
 
         let global = self
             .map_wdt
@@ -282,11 +284,9 @@ impl StreamedTerrain {
             .parsed_tiles
             .values()
             .flat_map(|tile| tile.wmo_surfaces.iter().copied());
-        select_footstep_surface(
-            position,
-            self.surface_at(position[0], position[2]),
-            global.chain(streamed),
-        )
+        select_ground_at_position(position, global.chain(streamed))
+            .or_else(|| self.surface_at(position[0], position[2]))
+            .unwrap_or(DEFAULT_TERRAIN_TYPE)
     }
 
     pub fn water_surface_at(&self, x: f32, z: f32) -> Option<f32> {
@@ -808,7 +808,6 @@ mod tests {
     #[test]
     fn surface_query_matches_adjacent_authored_chunks_and_reset() {
         use game_engine_core::asset::adt_format::adt::CHUNK_SIZE;
-        use game_engine_core::footstep_data::FootstepSurface;
 
         let mut stream = StreamedTerrain::with_reader(cached_assets());
         let mut tile = area_fixture();
@@ -819,33 +818,31 @@ mod tests {
             .find(|grid| (grid.index_x, grid.index_y) == (0, 0))
             .unwrap();
         let (x, z) = (first.origin_x, first.origin_z);
-        tile.chunk_surfaces.insert((0, 0), FootstepSurface::Grass);
-        tile.chunk_surfaces.insert((0, 1), FootstepSurface::Stone);
+        tile.chunk_surfaces.insert((0, 0), [5, 2, 5, 5]);
+        tile.chunk_surfaces.insert((0, 1), [2; 4]);
+        let chunk = tile
+            .root
+            .chunks
+            .iter_mut()
+            .find(|chunk| (chunk.index_x, chunk.index_y) == (0, 0))
+            .unwrap();
+        // Cell at col 1 uses MCLY 1; col 0 uses the base layer.
+        chunk.texture_selection[0] = 1 << 2;
         assert_eq!(stream.surface_at(x - 1.0, z + 1.0), None);
         stream.parsed_tiles.insert((32, 48), tile);
-        assert_eq!(
-            stream.surface_at(x - 1.0, z + 1.0),
-            Some(FootstepSurface::Grass)
-        );
+        assert_eq!(stream.surface_at(x - 1.0, z + 1.0), Some(5));
+        assert_eq!(stream.surface_at(x - 1.0, z + 5.0), Some(2));
         let adjacent = tile_chunk_origin_x(&stream.parsed_tiles[&(32, 48)], 0, 1) - 1.0;
-        assert_eq!(
-            stream.surface_at(adjacent, z + 1.0),
-            Some(FootstepSurface::Stone)
-        );
+        assert_eq!(stream.surface_at(adjacent, z + 1.0), Some(2));
         assert_eq!(stream.surface_at(x - 2.0 * CHUNK_SIZE - 1.0, z + 1.0), None);
         assert_eq!(stream.surface_at(x + 1.0, z + 1.0), None);
         assert_eq!(stream.surface_at(f32::NAN, z), None);
         stream.reset().unwrap();
         assert_eq!(stream.surface_at(x - 1.0, z + 1.0), None);
         let mut reloaded = area_fixture();
-        reloaded
-            .chunk_surfaces
-            .insert((0, 0), FootstepSurface::Wood);
+        reloaded.chunk_surfaces.insert((0, 0), [4; 4]);
         stream.parsed_tiles.insert((32, 48), reloaded);
-        assert_eq!(
-            stream.surface_at(x - 1.0, z + 1.0),
-            Some(FootstepSurface::Wood)
-        );
+        assert_eq!(stream.surface_at(x - 1.0, z + 1.0), Some(4));
     }
 
     fn tile_chunk_origin_x(tile: &NativeTerrainTile, index_x: u32, index_y: u32) -> f32 {
@@ -869,30 +866,28 @@ mod tests {
 
     #[test]
     fn positioned_surface_uses_wmo_before_terrain_even_without_physics_nodes() {
-        use game_engine_core::{
-            footstep_data::FootstepSurface, wmo_surface_data::WmoSurfaceBounds,
-        };
+        use game_engine_core::wmo_surface_data::WmoSurfaceBounds;
         let mut stream = StreamedTerrain::with_reader(cached_assets());
         let mut tile = area_fixture();
         let grid = &tile.root.height_grids[0];
         let position = [grid.origin_x - 1.0, 5.0, grid.origin_z + 1.0];
         tile.chunk_surfaces
-            .insert((grid.index_x, grid.index_y), FootstepSurface::Grass);
+            .insert((grid.index_x, grid.index_y), [5; 4]);
         tile.wmo_surfaces.push((
             WmoSurfaceBounds {
                 world_min: [position[0] - 5.0, 0.0, position[2] - 5.0],
                 world_max: [position[0] + 5.0, 10.0, position[2] + 5.0],
             },
-            FootstepSurface::Wood,
+            4,
         ));
         stream.parsed_tiles.insert((32, 48), tile);
-        assert_eq!(stream.surface_at_position(position), FootstepSurface::Wood);
+        assert_eq!(stream.surface_at_position(position), 4);
         assert_eq!(
             stream.surface_at_position([position[0], 11.0, position[2]]),
-            FootstepSurface::Grass
+            5
         );
         stream.reset().unwrap();
-        assert_eq!(stream.surface_at_position(position), FootstepSurface::Dirt);
+        assert_eq!(stream.surface_at_position(position), 0);
     }
 
     #[test]

@@ -19,7 +19,7 @@ func run_test() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(empty_root.path_join("community-listfile.csv")))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(empty_root))
 	if empty_loaded:
-		push_error("A listfile with no local Oggs reported a loaded catalog")
+		push_error("An unrelated listfile without footstep DB2 tables reported a loaded catalog")
 		quit(1)
 		return
 	if not sound.configure(ProjectSettings.globalize_path("res://../data")):
@@ -27,7 +27,7 @@ func run_test() -> void:
 		quit(1)
 		return
 	if not sound.configure_footsteps(ProjectSettings.globalize_path("res://../data")):
-		push_error("Real local footstep listfile or Ogg catalog failed to load")
+		push_error("Real local footstep DB2 catalog failed to load")
 		quit(1)
 		return
 	var footsteps := sound.get_node_or_null("Footsteps")
@@ -41,5 +41,5 @@ func run_test() -> void:
 		push_error("Footstep node survived sound teardown")
 		quit(1)
 		return
-	print("PASS: real local native footstep catalog and owned spatial channel lifecycle")
+	print("PASS: real local footstep DB2 catalog and owned channel lifecycle")
 	quit(0)

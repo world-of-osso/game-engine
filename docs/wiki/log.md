@@ -10,6 +10,9 @@
 ## Stormwind indoor culling reprofile — 2026-11-19
 
 [Stormwind FPS](investigations/godot-stormwind-fps.md#native-indoor-profile-and-doodad-admission-2026-11-19) records exact admission reuse, portal mask parity and the asset-schema change that invalidated the first FPS comparison.
+## Retail footstep volume — 2026-11-19
+
+[[retail-footstep-volume]] records the exact Retail 70688 listener branch, 70448 terrain and kit rows, the matched local mixer comparison, and the isolated Survival horde alert on `c103f462c`.
 
 ## Player strafe animation — 2026-11-18
 

@@ -819,6 +819,9 @@ db2/active/AnimationData.csv
 db2/active/SoundKit.csv
 db2/active/SoundKitEntry.csv
 db2/active/CreatureSoundData.csv
+# Authored footstep kit and material joins.
+db2/active/FootstepTerrainLookup.csv
+db2/active/TerrainType.csv
 db2/active/CreatureDisplayInfo.csv
 db2/active/CreatureModelData.csv
 db2/active/ChrModel.csv

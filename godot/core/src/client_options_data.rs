@@ -175,6 +175,9 @@ pub struct SoundOptionsFile {
     pub master_volume: f32,
     pub ambient_volume: f32,
     pub effects_volume: f32,
+    /// Retail `Sound_ListenerAtCharacter`: local footsteps are non-positional by default.
+    #[serde(default = "default_listener_at_character")]
+    pub listener_at_character: bool,
     pub music_volume: f32,
     pub music_enabled: bool,
     pub muted: bool,
@@ -186,11 +189,16 @@ impl Default for SoundOptionsFile {
             master_volume: 1.0,
             ambient_volume: 0.3,
             effects_volume: 0.8,
+            listener_at_character: default_listener_at_character(),
             music_volume: 0.45,
             music_enabled: true,
             muted: false,
         }
     }
+}
+
+fn default_listener_at_character() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
