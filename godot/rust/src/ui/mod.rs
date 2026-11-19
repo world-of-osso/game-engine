@@ -3750,6 +3750,15 @@ impl RegistryUi {
             .find(|node| node.is_visible_in_tree())
     }
 
+    pub(crate) fn queue_button_action(&mut self, name: &str) {
+        let Some(model) = self.model.as_mut() else {
+            return;
+        };
+        if let Some(id) = model.registry.get_by_name(name) {
+            model.queue_click_action(&mut self.actions, id);
+        }
+    }
+
     #[func]
     pub fn pop_action(&mut self) -> GString {
         let error = self.sync_input();

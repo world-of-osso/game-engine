@@ -1,12 +1,13 @@
 //! Survival character creation: a starting background replaces the class
-//! (game-server docs/specs/survival-mode.md "Backgrounds and skills"). No Blizzard
-//! screen exists; the cards reuse character select's glue card art.
+//! (game-server docs/specs/survival-mode.md "Backgrounds, skills and abilities").
 use ui_toolkit::rsx;
-use ui_toolkit::widget_def::Element;
+use ui_toolkit::widget_def::{Attr, Element, WidgetChild};
 
-use crate::ui::widgets::font_string::{FontColor, GameFont, JustifyH};
+use crate::ui::widgets::font_string::{GameFont, JustifyH};
 
-use super::{COLOR_GOLD, CharCreateAction, DynName};
+use super::char_create_widgets::{ClassStyleChoice, class_style_button};
+use super::reference_layout::{CLASS_PICKER_BOTTOM, class_layout};
+use super::{COLOR_GOLD, CharCreateAction};
 
 pub use shared::protocol::SurvivalBackground;
 
@@ -62,87 +63,75 @@ pub struct SurvivalCreateUi {
 }
 
 pub const BACKGROUND_TITLE: &str = "Choose a Background";
-const CARD_SIZE: [f32; 2] = [347.0, 95.0];
-const CARD_GAP: f32 = 8.0;
-const COLUMNS: usize = 3;
-const TITLE_HEIGHT: f32 = 32.0;
-/// Bottom edge of the class grid the picker replaces.
-const GRID_BOTTOM: f32 = 62.0;
-const COLOR_DESCRIPTION: FontColor = FontColor::new(0.92, 0.88, 0.74, 1.0);
+const TITLE_HEIGHT: f32 = 26.0;
+/// Leave room below the title for the class ring, which overhangs its button by 25 px.
+const TITLE_TO_BUTTON: f32 = 56.0;
 
-pub fn background_card_name(background: SurvivalBackground) -> String {
+pub fn background_button_name(background: SurvivalBackground) -> String {
     format!("SurvivalBackground_{}", background.name())
 }
 
-fn card(background: SurvivalBackground, selected: bool, position: [f32; 2]) -> Element {
-    let name = background_card_name(background);
-    let hide_selected = !selected;
-    rsx! {
-        r#frame {
-            name: DynName(name.clone()), width: {CARD_SIZE[0]}, height: {CARD_SIZE[1]},
-            onclick: CharCreateAction::SelectBackground(background_index(background)),
-            pos_type: "absolute", left: {position[0]}, top: {position[1]},
-            texture {
-                name: DynName(format!("{name}Backdrop")), width: 310.0, height: 89.0,
-                texture_atlas: "glues-characterselect-card-singles",
-                pos_type: "absolute", left: "50%", top: "50%",
-                translate_x: "-50%", translate_y: "-50%",
-            }
-            texture {
-                name: DynName(format!("{name}Selected")), width: 342.0, height: 122.0,
-                texture_atlas: "glues-characterselect-card-selected",
-                vertex_color: "0.82,0.74,0.46,0.9", hidden: hide_selected,
-                pos_type: "absolute", left: 7.0, top: -14.0,
-            }
-            fontstring {
-                name: DynName(format!("{name}Name")), width: 270.0, height: 24.0,
-                text: background.name(), font: GameFont::FrizQuadrata, font_size: 20.0,
-                font_color: COLOR_GOLD, justify_h: JustifyH::Left,
-                pos_type: "absolute", left: 40.0, top: 12.0,
-            }
-            fontstring {
-                name: DynName(format!("{name}Description")), width: 280.0, height: 44.0,
-                text: background_description(background), font: GameFont::FrizQuadrata, font_size: 12.0,
-                font_color: COLOR_DESCRIPTION, justify_h: JustifyH::Left,
-                pos_type: "absolute", left: 40.0, top: 40.0,
-            }
-        }
+/// Installed Retail Interface/Icons paths (community listfile; all cached as BLPs).
+fn background_icon(background: SurvivalBackground) -> u32 {
+    match background {
+        SurvivalBackground::Medic => 133673,    // inv_misc_bandage_03
+        SurvivalBackground::Mechanic => 134520, // inv_misc_wrench_01
+        SurvivalBackground::Hunter => 135495,   // inv_weapon_bow_07
+        SurvivalBackground::Builder => 1060564, // inv_misc_1h_lumbermallet_a_01
+        SurvivalBackground::Farmer => 134058,   // inv_misc_food_wheat_01
+        SurvivalBackground::Militia => 1373908, // ability_rogue_pistolshot
     }
 }
 
-/// The six backgrounds in a 3x2 grid above the bottom buttons, where the class grid
-/// would be.
-pub(super) fn background_picker(survival: &SurvivalCreateUi) -> Element {
-    let rows = SurvivalBackground::ALL.len().div_ceil(COLUMNS);
-    let width = COLUMNS as f32 * CARD_SIZE[0] + (COLUMNS - 1) as f32 * CARD_GAP;
-    let height = TITLE_HEIGHT + rows as f32 * (CARD_SIZE[1] + CARD_GAP) - CARD_GAP;
-    let cards: Element = SurvivalBackground::ALL
-        .iter()
+fn background_button(background: SurvivalBackground, selected: bool, bounds: [f32; 3]) -> Element {
+    let label = background.name();
+    let choice = ClassStyleChoice {
+        frame_name: background_button_name(background),
+        label,
+        icon_fdid: background_icon(background),
+        action: CharCreateAction::SelectBackground(background_index(background)),
+    };
+    // All six backgrounds are available to every survivor race. The shared widget still
+    // owns the disabled rendering and action policy.
+    let mut element = class_style_button(choice, selected, true, bounds);
+    let [WidgetChild::Widget(owner)] = element.as_mut_slice() else {
+        unreachable!("the class-style button is a single tooltip owner");
+    };
+    // CharacterCreateClassButtonTemplate uses ANCHOR_RIGHT, x=0, y=10 (Retail y-up).
+    owner.attrs.extend([
+        Attr::new_dynamic("tooltip_title", label.into()),
+        Attr::new_dynamic("tooltip_text", background_description(background).into()),
+        Attr::new_static("tooltip_anchor", "ANCHOR_RIGHT".into()),
+        Attr::new_static("tooltip_offset_y", "10".into()),
+    ]);
+    element
+}
+
+/// The backgrounds occupy the class grid's bottom anchor, with a title above them.
+pub(super) fn background_picker(survival: &SurvivalCreateUi, viewport_width: u32) -> Element {
+    let layout = class_layout(viewport_width, SurvivalBackground::ALL.len());
+    let buttons: Element = SurvivalBackground::ALL
+        .into_iter()
         .enumerate()
         .flat_map(|(index, background)| {
-            let column = (index % COLUMNS) as f32;
-            let row = (index / COLUMNS) as f32;
-            card(
-                *background,
-                survival.background == Some(*background),
-                [
-                    column * (CARD_SIZE[0] + CARD_GAP),
-                    TITLE_HEIGHT + row * (CARD_SIZE[1] + CARD_GAP),
-                ],
-            )
+            let [x, y, size] = layout.button_bounds(index);
+            let selected = survival.background == Some(background);
+            background_button(background, selected, [x, TITLE_TO_BUTTON + y, size])
         })
         .collect();
+    let width = layout.width;
+    let height = TITLE_TO_BUTTON + layout.height;
     rsx! {
         r#frame {
             name: "SurvivalBackgroundPicker", width, height,
-            pos_type: "absolute", left: "50%", bottom: GRID_BOTTOM, translate_x: "-50%",
+            pos_type: "absolute", left: "50%", bottom: CLASS_PICKER_BOTTOM, translate_x: "-50%",
             fontstring {
                 name: "SurvivalBackgroundTitle", width, height: TITLE_HEIGHT,
                 text: BACKGROUND_TITLE, font: GameFont::FrizQuadrata, font_size: 22.0,
                 font_color: COLOR_GOLD, justify_h: JustifyH::Center,
                 pos_type: "absolute", left: 0.0, top: 0.0,
             }
-            {cards}
+            {buttons}
         }
     }
 }

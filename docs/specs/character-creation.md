@@ -35,6 +35,14 @@ Character creation in `src/scenes/char_create/` and `godot/ui-model/src/ui/scree
 - [x] Preserve signed `ChrCustomizationGeoset.GeosetID`, `ChrCustomizationSkinnedModel.GeosetID` and `CharHairGeosets.GeosetID` in raw catalogs. Unknown negative selections are named in `CustomizationDb.unresolved_geoset_rows` on every catalog load; the exact diagnostic lines are emitted only on the first catalog projection per process, never remapped to geoset zero. Nonnegative projections remain unchanged. Canonical regression rows: Geoset 213, SkinnedModel 497/614, Hair 8594. Cache v5 invalidates v4's lossy negative-to-zero imports.
 - [ ] Establish authored rendering meaning of GeosetID -1. Available wow.export c2fd7bd joins do not define it; [source investigation](../wiki/formats/db2-format.md#installed-csv-column-order-and-signed-selections).
 
+### Survival backgrounds
+
+- [x] In Forever, Survival replaces the class grid with icon buttons for Medic, Mechanic, Hunter, Builder, Farmer and Militia, in shared-protocol order. They fit in one centered row at 1280×720. Each has a visible name and a distinct icon from the installed Retail art.
+- [x] Use the Retail `CharacterCreateClassButtonTemplate` circle mask, metal ring, hover and selected glow, and its disabled treatment if a choice is disabled. All six backgrounds are available to each survivor race. The row starts without a selection; a click selects only that background and enables Customize.
+- [x] The hovered button owns a tooltip on its right with the background name, starting skills, kit and signature action; leaving the button hides it. Standard class choices and the [Survival creation request](game-mode-select.md#character-creation) do not change.
+
+Tests: `godot/ui-model/tests/char_create.rs` checks the FileDataIDs, ring and hover art, disabled class treatment, and tooltip placement. `godot/tests/survival_background_icons.gd` drives the offline Forever creation screen: each icon has a rendered texture, each hover shows its tooltip, each click transfers the selected glow, and Customize opens after selection.
+
 ### Skyborne (Forever 1.60.1.70205)
 
 - [x] Offer race 95 High Order Skyborne (Alliance), default Mage (8), classes 1,3,4,8,11; race 96 Windshaper Skyborne (Horde), default Shaman (7), classes 1,3,4,7,11. Use icon atlas FDID 8200220. Test: `skyborne_roster_uses_forever_names_classes_and_atlas` (UI data 9/9 passing).
@@ -59,7 +67,7 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 - [x] Resolve creation-scene FileDataIDs from `ChrRaces.CreateScreenFileDataID`, including Alliance, Horde and neutral Pandaren; keep the selectable roster unchanged.
 - [ ] Render all three original scene models with their authored textures, animation and lights instead of the substitute grass plane.
 - [ ] Do not add the old preview directional sun or manufacture an unused procedural sky map; retain the scene ambient color and authored point lights. Bevy light-unit calibration is not exact Retail shading parity.
-- [ ] Use the authored default camera framing and preserve rotate, zoom, reset and face-focused customization controls.
+- [x] Start race/class selection in the authored full-body framing. In Customize, ease the camera aim and distance to the selected `ChrCustomizationCategory` zoom and distance offset for the preview's `ChrModel`; Face/Hair frame the head, including the hair, not the body center. Opening an option in the same category does not retarget. Rotate, manual zoom and reset remain available; reset returns to the selected category's shot.
 - [ ] Replace scenes on mapped-scene changes without retaining old geometry/lights; release scene descendants on exit and reuse the backdrop for races sharing it.
 
 ### Customization
@@ -80,6 +88,8 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 - [ ] Render name-entry text at the Retail `NumberFont_Shadow_Large` Roman size: Arial Narrow, 20 logical pixels. Keep allowed 12-letter names within the unchanged field and preserve input/caret behavior.
 
 - [x] Preserve typed names through category/popup updates and Back/Next navigation; retain focus and error presentation where applicable.
+- [x] Escape invokes Back: Customize returns to race/class selection, even with a populated name field focused, and race/class returns to character select. A held key does not skip both steps. Retail `Blizzard_CharacterCreate.lua` binds both `CharacterCreateMixin:OnKeyDown` and `CharacterCreateEditBoxMixin:OnEscapePressed` to `NavBack`.
+- [x] Show inline name validation errors in the Retail name-status type: Roman `GameFontNormalMed2` (Friz Quadrata, 14 logical pixels and black shadow), red, bottom-left to the status icon's top-right. Keep the error visible without hover. The customization support notice uses the same type at its existing anchor.
 - [x] Place a distinct Randomize Name dice control immediately left of the name editbox. Load the build-pinned authored NameGen catalog once; preserve Retail rows and add only Forever 1.60.1.70205 race 95/96 first-name rows (`NameType=0`) for each authored body type. Never offer surnames (`NameType=1`) or borrow names from another Skyborne race/body type. The maintained export must retain NameType and source/layout/schema provenance; both Retail and Forever CSVs are required. Select only names for the selected race and body type, mapping existing Pandaren faction IDs 25/26 to neutral ID 24. Exclude names rejected by the existing 2–12 ASCII-letter creation validation, never truncate or synthesize. Repeated clicks change the name where another candidate exists, updating both draft and editbox without altering appearance, category, popup, navigation or submitting a character. Missing/invalid catalog or empty race/body-type group disables the control; forced selection reports an error.
 - [x] Transmit the complete supported appearance through the existing creation path and preserve it after server storage/reopen and roster loading.
 
@@ -100,6 +110,9 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 
 ## Tests asserting this spec
 
+- `godot/tests/character_create_escape.gd` — native Escape key events exercise both creation steps, including the focused name edit box, draft preservation and repeat suppression.
+- `godot/tests/character_create_status.gd` — actual offline creation validation checks the native name message, font size, color, shadow and icon anchor in the Forever skin.
+- `godot/rust/src/scenes/char_create/camera_orbit.rs` and `godot/tests/character_create_camera.gd` — selected-category camera endpoints, eased aim/distance, and offline two-race capture.
 - `godot/rust/src/scenes/char_create/name_catalog_fixture_tests.rs` — all four Forever race/body-type groups, first-name-only selection, unchanged Retail/Pandaren candidates, existing validation, no fabricated results and explicit missing/malformed overlay errors.
 - `scripts/tests/test_export_forever_names.py` — pinned local WDC5 NameGen decoding, complete five-column export, source/DBD/CSV provenance, Retail preservation and corrupt-source rejection. [Provisioning](../test-assets.md#authored-character-names).
 

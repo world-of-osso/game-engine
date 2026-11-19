@@ -51,6 +51,25 @@ fn full_options_round_trip_keeps_custom_values() {
 }
 
 #[test]
+fn display_mode_round_trips_and_legacy_settings_stay_windowed() {
+    use crate::client_options_data::DisplayMode;
+
+    let mut options: ClientOptionsFile =
+        ron::de::from_str("(graphics:(renderScale:0.75))").unwrap();
+    assert_eq!(options.graphics.display_mode, None);
+    assert!(
+        !ron::ser::to_string(&options)
+            .unwrap()
+            .contains("displayMode")
+    );
+    options.graphics.display_mode = Some(DisplayMode::WindowedFullscreen);
+    let data = ron::ser::to_string(&options).unwrap();
+    let loaded: ClientOptionsFile = ron::de::from_str(&data).unwrap();
+    assert_eq!(loaded.graphics.display_mode, options.graphics.display_mode);
+    assert_eq!(loaded.graphics.render_scale, 0.75);
+}
+
+#[test]
 fn water_scene_reflections_default_on_and_round_trip_independently() {
     let old: ClientOptionsFile = ron::de::from_str("(graphics:(ssaoEnabled:false))").unwrap();
     assert!(old.graphics.water_scene_reflections);

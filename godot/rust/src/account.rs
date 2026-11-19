@@ -2057,13 +2057,18 @@ impl Account {
     }
 
     pub(crate) fn hud_layout_path(&self) -> Result<PathBuf, String> {
-        let username = self
-            .layout_username
-            .as_deref()
-            .ok_or("HUD layouts require an authenticated account")?;
+        self.signed_in_hud_layout_path()?
+            .ok_or_else(|| "HUD layouts require an authenticated account".into())
+    }
+
+    pub(crate) fn signed_in_hud_layout_path(&self) -> Result<Option<PathBuf>, String> {
+        let Some(username) = self.layout_username.as_deref() else {
+            return Ok(None);
+        };
         let base =
             game_engine_core::client_options_data::options_path().with_file_name("ui_layout.ron");
         game_engine_core::ui_layout_account::account_layout_path(&base, &self.hostname, username)
+            .map(Some)
     }
 
     fn read_token(&self) -> Result<Option<String>, String> {

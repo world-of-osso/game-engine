@@ -44,9 +44,8 @@ GDExtension routes actions. The session and network side is
 
 ### Character creation
 
-- [x] Creating while Survival is current replaces the class grid with six background cards (Medic, Mechanic, Hunter, Builder, Farmer, Militia, in shared-protocol order) with names and descriptions. Each description gives the background's starting skills, kit and signature action (game-server survival spec section 4).
+- [x] Creating while Survival is current uses the [Survival background icon picker](character-creation.md#survival-backgrounds) instead of the class grid.
 - [x] The survival race picker labels races by their survival display name (Sunborn, Shadowborn); standard creation keeps the ChrRaces names. The selected race's name sits in a RaceName child frame above the next race's icon (Blizzard_CharacterCreate.xml:90-104).
-- [x] Customize stays disabled until a background is chosen; the chosen card is marked.
 - [x] Survivor races (user 2026-11-15): Human, Blood Elf, Void Elf, Kul Tiran, Haranir. The survival race picker draws buttons only for these (shared-protocol `SURVIVAL_RACES`, both Haranir rows 86 and 91), with no greyed extras: Retail draws one race button per `C_CharacterCreation.GetAvailableRaces()` entry (Blizzard_CharacterCreate.lua `UpdateRaceButtons`). Survival creation starts on Human from any other race and ignores a pick of one; the server refuses any other race too.
 - [x] Creating a survival character sends `SurvivalCreateCharacter` with its name, race, appearance and background and no class. Standard creation is unchanged.
 
@@ -64,7 +63,7 @@ GDExtension routes actions. The session and network side is
 - `godot/ui-model/src/ui/screens/char_create_component/survival_backgrounds.rs` — survival backgrounds and their picker.
 - `godot/rust/src/game_modes.rs` — drawer actions, Escape and outside-press closing, the session's modes and switch results into the drawer.
 - `godot/rust/src/ui/projection.rs` — promo pulse alpha on the projected nodes.
-- `godot/rust/src/tooltips.rs` — character-select GlueTooltip.
+- `godot/rust/src/tooltips.rs` — character-select and character-creation GlueTooltip.
 - `godot/rust/src/scenes/char_create/logic.rs` — survival background step and survival create request.
 - `godot/rust/src/ui/game_mode_preview.rs` — offline fixture states.
 - `data/ui/game_modes/survival_logo.png`, `scripts/ui/survival-logo.sh` — Survival title treatment and its generator.
@@ -82,6 +81,7 @@ GDExtension routes actions. The session and network side is
 - `godot/rust/src/game_modes.rs` (`hosted_records_become_drawer_modes_in_order`, `unlisted_session_shows_only_standard`)
 - `godot/tests/game_mode_select_capture.gd` — live layout (drawer, name on Enter World clear of the drawer), hover, tooltip and pulse states with crops; the survival race picker with Blood Elf labelled Sunborn
 - `godot/tests/game_mode_drawer_close.gd` — real-server Escape, inside, MODE and outside presses through the GameClient input route (`GODOT_TEST_SERVER`, `GODOT_TEST_ACCOUNT`, `GODOT_TEST_PASSWORD`)
+- `godot/tests/survival_background_icons.gd` — offline Forever preview with the native creation screen, pointer selection and GlueTooltip.
 
 ## Current proof
 

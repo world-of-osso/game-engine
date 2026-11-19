@@ -205,15 +205,26 @@ pub(super) fn faction_column(faction: Faction, state: &CharCreateUiState) -> Ele
     }
 }
 
-pub(super) fn class_button(
-    id: u8,
-    name: &str,
-    fdid: u32,
+pub(super) struct ClassStyleChoice<'a> {
+    pub frame_name: String,
+    pub label: &'a str,
+    pub icon_fdid: u32,
+    pub action: CharCreateAction,
+}
+
+/// The Retail class button's mask, ring, hover, checked and disabled art.
+pub(super) fn class_style_button(
+    choice: ClassStyleChoice<'_>,
     selected: bool,
     available: bool,
     bounds: [f32; 3],
 ) -> Element {
-    let frame_name = format!("Class_{id}");
+    let ClassStyleChoice {
+        frame_name,
+        label,
+        icon_fdid,
+        action,
+    } = choice;
     let disabled = !available;
     let ring_atlas = if disabled {
         "charactercreate-ring-metaldark-disabled"
@@ -231,7 +242,7 @@ pub(super) fn class_button(
     // 3 px above the icon's BOTTOM (Blizzard_CharacterCreate.xml:72-77); `SetScale`
     // scales the whole button (Blizzard_CharacterCreate.lua UpdateClassButtons).
     let scale = bounds[2] / 67.0;
-    let onclick = CharCreateAction::SelectClass(id).when_enabled(available);
+    let onclick = action.when_enabled(available);
     let (highlight_atlas, highlight_size) = hover_ring_art(
         selected && available,
         ring_atlas,
@@ -244,10 +255,10 @@ pub(super) fn class_button(
             onclick,
             button_atlas_highlight: highlight_atlas, button_highlight_size: highlight_size,
             pos_type: "absolute", left: bounds[0], top: bounds[1],
-            {icon(&frame_name, fdid, FULL_ICON, bounds[2], disabled)}
+            {icon(&frame_name, icon_fdid, FULL_ICON, bounds[2], disabled)}
             {ring(&frame_name, ring_atlas, [116.0 * scale, 117.0 * scale])}
             {selection_ring(&frame_name, 99.0 * scale, selected && available)}
-            {tile_label(&frame_name, name, [85.0 * scale, 50.0 * scale], 13.0 * scale, bounds[2] - 3.0 * scale, color, false)}
+            {tile_label(&frame_name, label, [85.0 * scale, 50.0 * scale], 13.0 * scale, bounds[2] - 3.0 * scale, color, false)}
         }
     }
 }
@@ -460,7 +471,7 @@ pub(super) fn body_type_buttons(state: &CharCreateUiState) -> Element {
 pub(super) fn name_input_field(state: &CharCreateUiState) -> Element {
     let base = "data/ui/Common-Input-Border-";
     let center = if state.name_input_focused {
-        "data/textures/editbox-white-fill.ktx2"
+        "data/ui/editbox-white-fill.ktx2"
     } else {
         "data/ui/Common-Input-Border-M.blp"
     };
@@ -480,8 +491,6 @@ pub(super) fn name_input_field(state: &CharCreateUiState) -> Element {
     } else {
         "1,1,1,1"
     };
-    let error_hidden = state.error_text.is_none();
-    let error = state.error_text.as_deref().unwrap_or("");
     let name_button_disabled = !state.random_name_available;
     let name_button_action =
         CharCreateAction::RandomizeName.when_enabled(state.random_name_available);
@@ -508,11 +517,31 @@ pub(super) fn name_input_field(state: &CharCreateUiState) -> Element {
                 nine_slice { edge_size: 8, bg_color: bg, border_color: "1,1,1,1", textures: textures, }
                 pos_type: "absolute", left: "50%", translate_x: "-50%", top: 26.0,
             }
-            fontstring { name: ERROR_TEXT, width: 400.0, height: 30.0, text: error, hidden: error_hidden,
-                font: GameFont::FrizQuadrata, font_size: 12.0,
-                font_color: FontColor::new(1.0, 0.2, 0.2, 1.0),
-                pos_type: "absolute", left: 0.0, top: 70.0,
-            }
+            {name_status(state)}
+        }
+    }
+}
+
+fn name_status(state: &CharCreateUiState) -> Element {
+    // Retail NameAvailabilityState: icon is LEFT to EditBox RIGHT +22, then the
+    // GameFontNormalMed2 status anchors BOTTOMLEFT to the icon's TOPRIGHT.
+    // Keep the status visible without requiring a hover on our inline error.
+    const ICON_LEFT: f32 = 372.0; // Right edge of the centered 300-wide input +22.
+    const ICON_TOP: f32 = 35.0;
+    const ICON_SIZE: f32 = 20.0;
+    const STATUS_HEIGHT: f32 = 20.0;
+    let hidden = state.error_text.is_none();
+    let text = state.error_text.as_deref().unwrap_or("");
+    let text_left = ICON_LEFT + ICON_SIZE;
+    let text_top = ICON_TOP - STATUS_HEIGHT;
+    rsx! {
+        texture { name: "CharCreateNameAvailability", texture_atlas: "common-icon-redx",
+            width: ICON_SIZE, height: ICON_SIZE, hidden,
+            pos_type: "absolute", left: ICON_LEFT, top: ICON_TOP,
+        }
+        fontstring { name: ERROR_TEXT, width: 400.0, height: STATUS_HEIGHT, text, hidden,
+            font_object: super::CREATION_STATUS_FONT, font_color: FontColor::new(1.0, 0.1, 0.1, 1.0),
+            justify_h: "LEFT", pos_type: "absolute", left: text_left, top: text_top,
         }
     }
 }
