@@ -270,7 +270,7 @@ fn forever_build_toggle_and_tile_expose_retail_mouseover() {
         let highlight = button.highlight_texture.as_ref().expect("hover artwork");
         assert_eq!(highlight.source, TextureSource::Atlas(String::from(atlas)));
         assert_eq!(highlight.alpha, alpha);
-        assert_eq!(highlight.blend_mode, BlendMode::Add);
+        assert_eq!(highlight.blend_mode, BlendMode::Additive);
         tooltip_owner(&registry, id).unwrap().1
     };
     let button = check_hover(
