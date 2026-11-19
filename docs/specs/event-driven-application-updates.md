@@ -8,8 +8,8 @@ Application work is driven by a fixed network schedule, queued commands/messages
 
 ### Native Godot networking
 
-- [ ] The network worker handles socket ingress and host commands without waiting for the next periodic network update. Its existing 60 Hz maintenance deadline, 20 Hz Lightyear timeline, FIFO command delivery, and main-thread render/application boundaries remain in place.
-- [ ] The RTT footer continues to show Lightyear's real smoothed game-link measurement. No constant offset or frame/tick subtraction is applied by the UI.
+- [x] The network worker handles socket ingress and host commands without waiting for the next periodic network update. Its existing 60 Hz maintenance deadline, 20 Hz Lightyear timeline, FIFO command delivery, and main-thread render/application boundaries remain in place.
+- [x] The RTT footer continues to show Lightyear's real smoothed game-link measurement. No constant offset or frame/tick subtraction is applied by the UI.
 
 ### Retired Bevy client networking
 
@@ -70,6 +70,7 @@ Application work is driven by a fixed network schedule, queued commands/messages
 
 ## Tests asserting this spec
 
+- [Native Forever loopback A/B](../wiki/investigations/world-latency-path.md#private-loopback-results--november-19-2026) measures both wake directions and checks the reported RTT. The shared UDP regression checks a packet is sent in the same update that queues it.
 - Historical main-thread transport tests: **8/8** cover equal elapsed time at different render cadences, unchanged time, no-tick buffering, once-only routing, and ordered outgoing work; they do not prove the new worker lifecycle.
 - `runtime-tests-transport.log`: **13/13** worker/module tests, including real Lightyear packet loopback while the main app is not updated, FIFO worker commands/replies, and shutdown/failure behavior.
 - `owned-inbox-red-behavior.log` then `owned-inbox-green.log`: RED followed by **8/8** application-owned inbox dispatcher tests for FIFO, readiness, reset clearing, and queue gating.

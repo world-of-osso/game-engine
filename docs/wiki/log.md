@@ -1,3 +1,7 @@
+## Game-link latency — 2026-11-19
+
+[Forever game-link RTT](investigations/world-latency-path.md) traces the two Lightyear sample sources and the separate movement delay. Private readiness A/B removes client polling; the server's busy tail and the production goal are not verified.
+
 ## Forge shore activation — 2026-11-19
 
 [Forge shore activation](investigations/northshire-pale-water.md#forge-shore-activation--2026-11-19) records the restored view-depth path's inactive default, the ProcFel depth-bind gate, and the real row's fade width.

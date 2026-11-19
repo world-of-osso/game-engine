@@ -24,7 +24,7 @@ The real private5911 replication RED is `forever-native49-replication-matched/re
 
 ## Native Godot network worker
 
-`godot/network/src/lib.rs` runs Lightyear independently of rendering. The bound UDP socket and the FIFO host-command queue now wake the worker; 60 Hz is a maintenance deadline for pings, resends, and Netcode updates when no event arrives. Each wake uses the same receive/send pipeline and consumes no datagrams outside Lightyear. The 20 Hz Lightyear fixed timeline and wire channel registrations do not change. The Godot host still samples input and applies returned replica batches in its normal frame. See the [minimap RTT semantics](minimap.md#equipment-and-network-info-footer).
+`godot/network/src/lib.rs` runs Lightyear independently of rendering. The bound UDP socket and the FIFO host-command queue now wake the worker; 60 Hz is a maintenance deadline for pings, resends, and Netcode updates when no event arrives. Each wake uses the same receive/send pipeline and consumes no datagrams outside Lightyear. The 20 Hz Lightyear fixed timeline and wire channel registrations do not change. The Godot host still samples input and applies returned replica batches in its normal frame. See the [latency-path investigation](../investigations/world-latency-path.md) for send/receive timing and the separate authoritative movement path.
 
 ## Application network cadence and dispatch (retired Bevy client)
 
