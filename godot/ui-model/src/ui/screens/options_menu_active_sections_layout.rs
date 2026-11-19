@@ -71,7 +71,7 @@ fn system_settings(rows: Element) -> Element {
             width: {OPTIONS_ROW_W},
             height: "auto",
             layout: "flex-column",
-            gap: 14.0,
+            gap: ROW_GAP,
             {rows}
         }
     }
@@ -140,12 +140,11 @@ fn party_rows(layout: &LayoutOptionsView, open: Option<&OptionsDropdownMenu>) ->
         (PartyToggle::Border, "Display Border"),
         (PartyToggle::Pets, "Show Pets"),
     ] {
-        let action = toggle_action(toggle.key());
         rows.extend(rsx! { r#frame {
             name: {DynName(format!("PartySetting{}", toggle.key()))},
-            width: OPTIONS_ROW_W, height: 32.0,
+            width: OPTIONS_ROW_W, height: ROW_HEIGHT,
             {row_label(&format!("PartyLabel{}", toggle.key()), label)}
-            {super::super::bank_art::checkbox(toggle.key(), "", toggle.value(&settings), &action, (620.0, 4.0))}
+            {checkbox_at(toggle.key(), toggle.value(&settings), CONTROL_LEFT)}
         } });
     }
     rows.extend(party_size_row(

@@ -254,6 +254,31 @@ fn forever_minimal_slider_places_source_art_and_real_steppers() {
 }
 
 #[test]
+fn forever_options_rows_reserve_the_retail_label_and_control_columns() {
+    use ui_toolkit::{
+        atlas::{self, ActiveSkin},
+        layout_values::Val::Px,
+    };
+    atlas::set_thread_skin(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut shared = SharedContext::new();
+    shared.insert(model());
+    Screen::new(game_menu_screen).sync(&shared, &mut registry);
+    let frame = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+    let label = frame("ToggleLabelmuted");
+    let control = frame("ToggleSwitchmuted");
+    assert_eq!(label.position.left, Px(37.0));
+    assert_eq!(label.width.value(), 195.5);
+    assert_eq!(control.position.left, Px(237.5));
+    assert_eq!(frame("ToggleRowmuted").height.value(), 26.0);
+    assert_eq!(frame("SoundSpacerHeader").height.value(), 45.0);
+    assert_eq!(
+        frame("MinimalSlidermaster_volume").position.left,
+        control.position.left
+    );
+}
+
+#[test]
 fn sound_values_update_without_replacing_the_screen() {
     let mut registry = FrameRegistry::new(1280.0, 720.0);
     let mut shared = SharedContext::new();

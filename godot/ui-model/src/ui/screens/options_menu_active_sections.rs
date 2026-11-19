@@ -8,7 +8,7 @@ use super::options_menu_component::{
     CameraOptionsView, GraphicsOptionsView, HudOptionsView, KeybindingRowView, KeybindingsView,
     LayoutOptionsView, OptionsPage, SoundOptionsView, TAB_ROW_GAP, TAB_ROW_W,
     category_list_rows_height, keybinding_button_name, keybinding_rebind_action,
-    keybinding_section_action, settings_category_button,
+    keybinding_section_action, rows, settings_category_button,
 };
 use super::options_menu_sections;
 use crate::client_options_data::DisplayMode;
@@ -33,10 +33,7 @@ mod minimal_slider;
 #[path = "options_menu_active_sections_nameplates.rs"]
 mod nameplates_section;
 
-const OPTIONS_CONTENT_W: f32 = 665.0;
-const OPTIONS_ROW_W: f32 = OPTIONS_CONTENT_W - 30.0;
-const OPTIONS_LABEL_W: f32 = 252.0;
-const OPTIONS_SLIDER_X: f32 = OPTIONS_ROW_W / 2.0 - 80.0;
+use rows::{CONTROL_LEFT, GAP as ROW_GAP, HEIGHT as ROW_HEIGHT, WIDTH as OPTIONS_ROW_W};
 const UI_SCALE_MIN: f32 = 0.75;
 const UI_SCALE_MAX: f32 = 1.5;
 const FRAME_RATE_LIMIT_MIN: f32 = 30.0;
@@ -106,20 +103,7 @@ pub fn action_bars_body(
     ];
     content_stack(
         rows.into_iter()
-            .flat_map(|(key, label, checked)| {
-                let name = format!("ExtraActionBar{key}");
-                let action = format!("options_toggle:{key}");
-                let checkbox =
-                    super::bank_art::checkbox(&name, label, checked, &action, (8.0, 10.0));
-                rsx! {
-                    r#frame {
-                        name: {DynName(format!("ExtraActionBarRow{key}"))},
-                        width: OPTIONS_ROW_W, height: 44.0,
-                        mouse_enabled: true, onclick: {action.as_str()},
-                        {checkbox}
-                    }
-                }
-            })
+            .flat_map(|(key, label, checked)| toggle_row(key, label, checked))
             .collect(),
     )
 }
@@ -277,8 +261,8 @@ fn choice_row(
             text: selected_text,
             width: 220.0,
             height: 25.0,
-            x: OPTIONS_ROW_W / 2.0 - 80.0,
-            y: -6.5,
+            x: CONTROL_LEFT,
+            y: { -(ROW_HEIGHT - 25.0) / 2.0 },
             background_color: "",
             text_color: "1,1,1,1",
             arrow_color: "",
@@ -297,7 +281,7 @@ fn choice_row(
             crate::options_dropdown::radio_popup(key, label, choices, selected, menu.position)
         })
         .unwrap_or_default();
-    rsx! { r#frame { name: DynName(format!("ChoiceRow{key}")), width: OPTIONS_ROW_W, height: 44.0,
+    rsx! { r#frame { name: DynName(format!("ChoiceRow{key}")), width: OPTIONS_ROW_W, height: ROW_HEIGHT,
         {row_label(&format!("ChoiceLabel{key}"),label)} {dropdown} {popup}
     } }
 }
@@ -467,14 +451,17 @@ pub fn keybindings_body(bindings: &KeybindingsView) -> OptionsPage {
 }
 
 fn content_stack(items: Element) -> OptionsPage {
-    OptionsPage { items, gap: 14.0 }
+    OptionsPage {
+        items,
+        gap: ROW_GAP,
+    }
 }
 
 fn sound_items(sound: &SoundOptionsView) -> Element {
     [
         toggle_row("muted", "Mute All Sound", sound.muted),
         toggle_row("music_enabled", "Enable Music", sound.music_enabled),
-        spacer("SoundSpacer", 18.0),
+        rows::section_heading("SoundSpacer".into(), "Volume"),
         slider_row(
             "master_volume",
             "Master Volume",
@@ -613,7 +600,7 @@ fn particle_density_item(graphics: &GraphicsOptionsView) -> Element {
 fn camera_items(camera: &CameraOptionsView) -> Element {
     [
         toggle_row("invert_y", "Invert Vertical Look", camera.invert_y),
-        spacer("CameraSpacer", 12.0),
+        rows::section_heading("CameraSpacer".into(), "Camera Motion"),
         camera_sensitivity_sliders(camera),
         camera_distance_sliders(camera),
     ]
@@ -720,8 +707,8 @@ fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
     rsx! {
         r#frame {
             name: {DynName(format!("ToggleRow{key}"))},
-            width: {OPTIONS_CONTENT_W - 30.0},
-            height: 32.0,
+            width: OPTIONS_ROW_W,
+            height: ROW_HEIGHT,
             {row_label(&format!("ToggleLabel{key}"), label)}
             {segmented_toggle(key, enabled)}
         }
@@ -734,32 +721,18 @@ fn slider_row(key: &str, label: &str, value: f32, min: f32, max: f32) -> Element
         key,
         value,
         bounds: (min, max),
-        left: OPTIONS_SLIDER_X,
+        left: CONTROL_LEFT,
         width: minimal_slider::WIDTH,
         value_text: Some(&caption),
     };
     rsx! { r#frame {
-        name:{DynName(format!("SliderRow{key}"))},width:OPTIONS_ROW_W,height:44.0,
+        name:{DynName(format!("SliderRow{key}"))},width:OPTIONS_ROW_W,height:ROW_HEIGHT,
         {row_label(&format!("SliderLabel{key}"), label)} {slider.element()}
     } }
 }
 
 fn row_label(name: &str, text: &str) -> Element {
-    rsx! {
-        fontstring {
-            name: {DynName(name.to_string())},
-            width: {OPTIONS_LABEL_W},
-            height: 20.0,
-            text: {text},
-            font_size: 16.0,
-            color: "0.95,0.90,0.74,1.0",
-            justify_h: "LEFT",
-            pos_type: "absolute",
-            left: 0.0,
-            top: "50%",
-            translate_y: "-50%",
-        }
-    }
+    rows::caption(name, text, false)
 }
 
 fn thickness_row(
@@ -777,6 +750,10 @@ fn thickness_row(
 }
 
 fn segmented_toggle(key: &str, enabled: bool) -> Element {
+    checkbox_at(key, enabled, CONTROL_LEFT)
+}
+
+fn checkbox_at(key: &str, enabled: bool, left: f32) -> Element {
     let hide_check = !enabled;
     let box_art =
         ui_toolkit::atlas::get_region("checkbox-minimal").expect("SettingsCheckboxTemplate normal");
@@ -785,22 +762,12 @@ fn segmented_toggle(key: &str, enabled: bool) -> Element {
     rsx! { button {
         name: DynName(format!("ToggleSwitch{key}")), width: 30.0, height: 29.0,
         onclick: toggle_action(key), button_default_skin: false,
-        pos_type: "absolute", right: 8.0, top: "50%", translate_y: "-50%",
+        pos_type: "absolute", left, top: "50%", translate_y: "-50%",
         texture { name: DynName(format!("ToggleSwitch{key}Box")), texture_atlas: "checkbox-minimal",
             width: box_art.width, height: box_art.height, pos_type: "absolute", left: "50%", top: "50%", translate_x: "-50%", translate_y: "-50%", }
         texture { name: DynName(format!("ToggleSwitch{key}Checked")), texture_atlas: "checkmark-minimal", hidden: hide_check,
             width: check_art.width, height: check_art.height, pos_type: "absolute", left: "50%", top: "50%", translate_x: "-50%", translate_y: "-50%", }
     } }
-}
-
-fn spacer(name: &str, height: f32) -> Element {
-    rsx! {
-        r#frame {
-            name: {DynName(name.to_string())},
-            width: {OPTIONS_CONTENT_W - 30.0},
-            height: {height},
-        }
-    }
 }
 
 fn toggle_action(key: &str) -> String {

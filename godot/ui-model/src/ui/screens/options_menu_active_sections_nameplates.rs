@@ -8,7 +8,7 @@ const CELL_H: f32 = 36.0;
 const CELL_LABEL_W: f32 = 124.0;
 const SIZE_SLIDER_W: f32 = 136.0;
 const SWATCH: f32 = 18.0;
-const CHANNEL_TRACK_W: f32 = 56.0;
+const CHANNEL_TRACK_W: f32 = 46.0;
 const CHANNEL_GAP: f32 = 6.0;
 
 pub(super) fn nameplates_body(hud: &HudOptionsView) -> OptionsPage {
@@ -78,14 +78,15 @@ fn cell_label(key: &str, text: &str) -> Element {
     rsx! {
         fontstring {
             name: {DynName(format!("NameplateLabel{key}"))},
-            width: {CELL_LABEL_W},
-            height: 20.0,
+            width: {CELL_LABEL_W - 20.0},
+            height: 16.0,
             text: {text},
-            font_size: 14.0,
-            color: "0.95,0.90,0.74,1.0",
+            font_object: "GameFontNormal",
+            word_wrap: false,
+            max_lines: 1,
             justify_h: "LEFT",
             pos_type: "absolute",
-            left: 0.0,
+            left: 12.0,
             top: "50%",
             translate_y: "-50%",
         }
@@ -158,5 +159,5 @@ fn color_cell(color: StyleColor, style: &NameplateStyle) -> Element {
 }
 
 fn toggle_cell(key: &str, label: &str, enabled: bool) -> Element {
-    cell(key, label, segmented_toggle(key, enabled))
+    cell(key, label, checkbox_at(key, enabled, CELL_LABEL_W))
 }

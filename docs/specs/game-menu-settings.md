@@ -15,6 +15,8 @@ Native menus implement Retail `Blizzard_GameMenu/Shared/GameMenuFrame.lua:139-21
 
 - [ ] Options sliders use the active skin's `Minimal_SliderBar_*` track, 20×19 thumb, 11×19 back and 9×18 forward art. Standard controls reserve 250 units, inset the track 19 units per side and show the value 25 units after the track. Clicking an arrow changes one step; dragging obeys the same step. The arrow at the current endpoint is disabled. Compact RGB channels use the bare source track and thumb. Retail `Blizzard_Settings_Shared/Blizzard_SettingControls.lua:652–670`, `Blizzard_SharedXML/Shared/Slider/MinimalSlider.xml:3–90` and `.lua:94–142`.
 
+- [ ] In every Forever Options category, ordinary control rows use one label/control grid: 37-unit label indent, label end at row center −85, control start at center −80, 26-unit rows and 9-unit gaps. Longer details have a separate text column and enough line height; compact two-column controls stay within each cell. Section headings reserve 45 units. Retail `Blizzard_SettingControls.xml:14–22,50–55,107–126`, `Blizzard_SettingControls.lua:329–333,571–576,652–657`, and `Blizzard_SettingsList.lua:43–67`.
+
 - [x] The standalone Game Menu opens Options without an authenticated account. This does not authorize writes to character layouts.
 
 ### Display Mode
