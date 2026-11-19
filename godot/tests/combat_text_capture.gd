@@ -130,16 +130,18 @@ func capture_combat_scene() -> void:
 		check(world_texts.has(expected), "outgoing scene includes %s" % expected)
 	var hit_shadow_px := measure_shadow_offset_pixels("1234")
 	var crit_shadow_px := measure_shadow_offset_pixels("2345")
-	if hit_shadow_px <= 1.0:
-		fail("normal hit keeps its black font shadow")
-		return
-	check(crit_shadow_px > 2.0, "settled crit keeps its black font shadow")
-	var retail_crit_scale := 0.0275 / 0.015 # cvars.yaml:1606,1618
-	var shadow_scale_ratio := crit_shadow_px / hit_shadow_px
-	check(absf(shadow_scale_ratio - retail_crit_scale) < 0.1,
-		"crit shadow follows the Retail crit-height ratio")
-	print("WORLD_SHADOW hit_px=%.2f crit_px=%.2f ratio=%.2f" % [
-		hit_shadow_px, crit_shadow_px, shadow_scale_ratio])
+	check(hit_shadow_px > 1.0 and crit_shadow_px > 1.0, "hit and crit keep black font shadows")
+	var hit: Label3D
+	var crit: Label3D
+	for label in world_labels:
+		if label.text == "1234":
+			hit = label
+		if label.text == "2345":
+			crit = label
+	if hit != null and crit != null:
+		check(hit.font == crit.font, "crit uses the same font as a hit")
+		check(projected_height(crit) > projected_height(hit), "settled spell crit has a larger em")
+	print("WORLD_SHADOW hit_px=%.2f crit_px=%.2f" % [hit_shadow_px, crit_shadow_px])
 
 	var self_labels := self_text_labels()
 	check(incoming == 1 and self_labels.size() == 1, "combat scene shows incoming self damage")
@@ -351,7 +353,9 @@ func capture_limit() -> void:
 	check(replaced == 4, "a second crit replaces the first, it does not add a slot")
 	var dropped: int = client.preview_combat_text(PERIODIC, 2000, anchor(Vector3.ZERO))
 	print("LIMIT after a fifth plain text live=%d" % dropped)
-	check(dropped == 4, "a fifth text evicts the oldest slot, it does not grow the unit")
+	check(dropped == 4, "a fifth smaller text does not take a slot")
+	for label in text_labels():
+		check(label.text != "88", "the fifth smaller periodic amount was dropped")
 	freeze(0.4)
 	var after: Image = await capture("limit", before)
 	report_text(after, before)

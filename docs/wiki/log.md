@@ -1,3 +1,7 @@
+## Floating combat text — 2026-11-19
+
+[Combat-text parity audit](investigations/floating-combat-text-parity.md): Retail 70688 world strings use their own height/depth, priority and fade paths, not the name-sprite 1/d formula. The self frame handles fully mitigated damage and the Lua reduction fallback independently of outgoing switches. The audit lists remaining native placement and wire gaps.
+
 ## Forever navigation, Settings and minimap — 2026-11-18
 
 - [Shared NavBar](systems/menu-primitives.md#api-and-rendering): source seams, standalone map dropdown arrows and known-eligible siblings.
