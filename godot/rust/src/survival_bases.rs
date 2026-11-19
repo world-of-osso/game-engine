@@ -59,7 +59,7 @@ struct PreviewNode {
 
 #[derive(Default)]
 pub(crate) struct SurvivalBasesHud {
-    build_ui: Option<Gd<RegistryUi>>,
+    pub(super) build_ui: Option<Gd<RegistryUi>>,
     panel_ui: Option<Gd<RegistryUi>>,
     shown_build: Option<SurvivalBuildView>,
     shown_panel: Option<SurvivalPanelView>,
