@@ -11,6 +11,7 @@ References:
 
 - [x] C (`ToggleCharacter("PaperDollFrame")`) and `CharacterMicroButton` toggle the frame; Escape closes it with every bag (`CloseAllWindows`). Micro-menu buttons without a native window log "Micro menu <button> is not converted"; Spellbook and Main Menu open theirs.
 - [x] Expanded 540×424 `ButtonFrameTemplate` at the left UI panel slot, toplevel: a press raises it over the bags and merchant, as `toplevel="true"` windows do.
+- [ ] The damage meter's normal HUD and backdrop stay behind the open Character frame where their rectangles overlap. The meter stays visible outside that overlap.
 - [x] Forever `InsetRight` renders the Retail `InsetFrameTemplate` border (`NineSliceLayouts.lua:81-91`) above its stats-pane artwork, without restoring the separately omitted classic PaperDoll inner-border strips. Modern keeps its captured pre-conversion registry tree unchanged.
 - [x] 18 `PaperDollItemSlotButton`s (no Ranged) with empty-slot textures, item icons, quality borders, and the slot on the cursor dimmed. Neck, both fingers and both trinkets consume authoritative equipment snapshots/deltas in both skins through the same tooltip, drag/drop and unequip paths as visual slots; they do not create model appearance entries. Retail ranged weapons remain in the main hand; legacy relic storage does not add a Mainline ranged button.
 - [x] Hover shows the shared native GameTooltip (`tooltip_sources.rs` `paperdoll_tooltip`, `SetInventoryItem`, `ANCHOR_RIGHT`, Shift comparison); an empty slot shows its white slot name; nothing while the cursor holds an item.
