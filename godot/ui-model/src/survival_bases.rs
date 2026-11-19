@@ -578,57 +578,6 @@ impl SurvivalBasesState {
         true
     }
 
-    /// Why `kind` may not stand at `at` with the builder at `builder` (WoW coordinates on
-    /// the ground plane), or its ground height there: the server's own check over the
-    /// claims and structures the client knows.
-    pub fn placement(
-        &self,
-        kind: SurvivalStructureKind,
-        at: (f32, f32),
-        builder: (f32, f32),
-        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
-    ) -> Result<f32, SurvivalBuildError> {
-        self.placement_excluding_structures(kind, at, builder, 1.0, &[], ground)
-    }
-
-    fn placement_excluding_structures(
-        &self,
-        kind: SurvivalStructureKind,
-        at: (f32, f32),
-        builder: (f32, f32),
-        scale_factor: f32,
-        excluded_structures: &[u64],
-        ground: impl FnMut(f32, f32) -> Option<(f32, bool)>,
-    ) -> Result<f32, SurvivalBuildError> {
-        let list = self
-            .build_list
-            .as_ref()
-            .ok_or(SurvivalBuildError::OutsideWorld)?;
-        let option = self.option(kind).ok_or(SurvivalBuildError::InvalidTarget)?;
-        let claims = self.claim_circles();
-        // The server checks actual fitted hulls. A circular wall footprint would refuse
-        // any cell or ladder attached to a wall.
-        let fitted = is_room_cell_piece(kind) || kind == SurvivalStructureKind::RoofLadder;
-        let structures = if fitted {
-            Vec::new()
-        } else {
-            self.footprints(excluded_structures)
-        };
-        let site = SurvivalPlacementSite {
-            rules: &list.rules,
-            kind,
-            footprint: if is_room_cell_piece(kind) {
-                0.0
-            } else {
-                option.footprint * scale_factor
-            },
-            builder,
-            claims: &claims,
-            structures: &structures,
-        };
-        survival_placement_error(&site, at, ground)
-    }
-
     fn perimeter_snap(
         &self,
         kind: SurvivalStructureKind,
