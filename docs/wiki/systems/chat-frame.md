@@ -49,6 +49,7 @@ References: [Retail shared slash commands](https://github.com/Gethe/wow-ui-sourc
 
 ## Proof
 
+- **Location.** `godot/tests/world_loc_live.gd` types `/loc` into the native edit box on private UDP 5981 in Goldshire. In Forever it displaces only the rendered player by 50 yards during submission, compares the yellow system line with the unchanged replica and an independent Elwynn map projection, and saves the frame and 3× crop. `LOC_EXPECTED_SKIN=Modern` selects the separate assertion for the unknown-command hint instead.
 - **Live fixture.** `godot/tests/world_chat_flow.gd` runs against a private game-server on UDP 5089 with `fb_chat`/`Fbchat`. It checks:
   - geometry, the MOTD line and the edit box header;
   - that W types into the box and does not move the character;

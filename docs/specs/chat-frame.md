@@ -62,7 +62,9 @@ Modern chrome follows the contracts below. Forever overrides only panel/header/t
 - [x] `/who <query>` uses the who query path; `/invite <name>` sends a group invite.
 - [x] `/1`, `/2` and `/3` send to General, Trade and LocalDefense. The server scopes these channels to the sender's game mode. Received lines use Retail's shortened `[number. name]` label in the existing chat frame (`Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua:902`); they do not add tabs.
 - [x] `/help` lists the channel shortcuts. Custom `/join` and `/leave <number>` are unsupported.
-- [ ] Forever only: typing `/loc` (case-insensitive, no arguments) adds one local system message to General. It gives the current world map and zone/area, WoW `x, y, z` in yards, and two percentages on the player's best World Map. It uses the latest server-replicated player position even when the rendered player differs. If there is no position or no map projection, it reports that the value is unavailable. See [the `/loc` system notes](../wiki/systems/chat-frame.md#forever-loc).
+- [x] In Forever, typing `/loc` (case-insensitive, no arguments) adds one local system message to General. It gives the current world map and zone/area, WoW `x, y, z` in yards, and two percentages on the player's best World Map. It uses the latest server-replicated player position even when the rendered player differs. If there is no map projection, it reports that map coordinates are unavailable. See [the `/loc` system notes](../wiki/systems/chat-frame.md#forever-loc).
+- [ ] In Modern, `/loc` gives the normal unknown-command hint, with no location line.
+- [ ] With Forever active and no replicated position, `/loc` reports that the position is unavailable.
 
 ### Combat log
 
@@ -124,5 +126,5 @@ Retail's `CombatLogProcessor:GenerateMessage` (PR = `Blizzard_CombatLogProcessor
 - `godot/network/src/wire_tests.rs::xpchat_native_bridge_receives_log_xp_gain` — real loopback UDP receipt through the default bridge.
 - `godot/rust/src/account.rs::tests::xpchat_account_dispatches_gain_without_deriving_it_from_xp_state` — wire-message dispatch, with bar-only updates creating no notice.
 - `godot/rust/src/chat_tests.rs::xpchat_*` — exact strings, XP type/colour and tab routing for normal/rested/group kills, quest/other rewards and a victim removed before the gain.
-- `godot/rust/src/chat/location.rs`: `loc_command_*` checks WoW axes, authored map percentages and missing data; `godot/tests/world_loc_live.gd` checks the Forever chat line on private UDP 5981 when the rendered position differs from the server replica.
+- `godot/rust/src/chat/location.rs`: `loc_command_*` checks WoW axes, authored map percentages and missing projection. `godot/tests/world_loc_live.gd` uses private UDP 5981 to check the Forever location line when the rendered position differs from the server replica and the Modern unknown-command hint.
 - `godot/tests/world_chat_flow.gd` — live Godot client on a private server: geometry, MOTD, edit box header, W types without moving, server echoes of `/say` `/y` `/e`, offline-whisper error, `/join` and `/help` lines, wheel scroll and Scroll to bottom, `/` prefill, Up history, Escape without the game menu, Combat Log tab.
