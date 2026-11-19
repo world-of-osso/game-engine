@@ -1,3 +1,4 @@
+- [Goldshire doodad collision](investigations/goldshire-doodad-collision.md) — Retail placement IDs, authored shed walls, and native player wall queries.
 - [Recipe learning](systems/recipe-learning.md) — common recipe notification, Forever alert, System chat, and Retail sound identities.
 - [Loading art stretch](investigations/loading-art-stretch.md) — two independent stretch bugs, Retail Glue and native DB2 references, and shared Windows/Linux texture receipts.
 - [Player strafe animation](systems/animation.md#retail-strafe-animation-and-model-yaw) — Retail 70688 ground/swim gait rows and model-only damped yaw, shared by local prediction and remote presentation.

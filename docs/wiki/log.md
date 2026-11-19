@@ -1,3 +1,6 @@
+## Goldshire doodad collision — 2026-11-19
+
+[Goldshire doodad collision](investigations/goldshire-doodad-collision.md) records the graveyard's actual placement IDs and gives authored terrain M2 triangles to player wall and step queries.
 ## Recipe learning feedback — 2026-11-19
 
 [Recipe learning](systems/recipe-learning.md) records the shared owner event, authored alert layout, GlobalStrings, and two Retail DB2 SoundKits.

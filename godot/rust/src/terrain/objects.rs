@@ -956,7 +956,7 @@ impl TerrainObjects {
             let layer = if suppressed {
                 0
             } else {
-                doodad_collision::DOODAD_LAYER
+                doodad_collision::TERRAIN_DOODAD_LAYERS
             };
             body.set_collision_layer(layer);
         }
@@ -1932,7 +1932,7 @@ impl TerrainObjects {
         // Annotated trees replace static authored collision with trunk/limb capsules.
         if !model.has_node("ElasticTree") {
             if let Some(shape) = &parsed.collision {
-                doodad_collision::attach_collision(&mut model, shape);
+                doodad_collision::attach_terrain_collision(&mut model, shape);
             }
         }
         let engine_axes = |[x, y, z]: [f32; 3]| Vec3::new(x, z, -y);
