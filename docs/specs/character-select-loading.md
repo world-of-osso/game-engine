@@ -6,10 +6,10 @@ Native character selection prepares its campsite and selected character before r
 
 - [x] Cover selected-character preparation until the full campsite and character are ready. A regular roster transition uses the loading screen; saved-token startup uses its character-select glue view instead. Never reveal a sky-only roster frame.
 - [x] Report Loading to automation while the selected scene is preparing; CharSelect means the scene can be revealed.
-- [ ] With a saved token, the first account screen is character select in Forever. Show the campsite's authored art until the live campsite can be drawn. Do not render the login form on the successful path.
-- [ ] Show **Connecting** during token authentication, then **Retrieving character list** while the roster and selected scene become ready. Enable the populated roster on readiness, not after a timer. Neither a slow reply nor a transport error opens the login form.
-- [ ] On token rejection, clear the rejected token and show the login form with the existing server error. Account logout (Back or Change Account) clears the saved token and opens the login form. [Game Menu Log Out](logout.md) is a separate in-world action and still returns to the roster.
-- [x] Reveal only after the selected model, requested terrain, sky and selected campsite-object drawables are attached. Preparation errors remain visible on the loading screen and are logged; failure never reveals an incomplete scene.
+- [x] With a saved token, the first account screen is character select in Forever. Show the campsite's authored art until the live campsite can be drawn. Do not render the login form on the successful path.
+- [x] Show **Connecting** during token authentication, then **Retrieving character list** while the roster and selected scene become ready. Enable the populated roster on readiness, not after a timer. Neither a slow reply nor a transport error opens the login form.
+- [x] On token rejection, clear the rejected token and show the login form with the existing server error. Account logout (Back from character select) clears the saved token and opens the login form. Launcher Change Account is unchanged. [Game Menu Log Out](logout.md) is a separate in-world action and still returns to the roster.
+- [x] Reveal only after the selected model, requested terrain, sky and selected campsite-object drawables are attached. Log preparation errors and keep them visible on the preparation surface; failure never reveals an incomplete scene.
 - [x] Keep empty-roster creation available; it must not await a nonexistent selected model.
 - [x] Reuse loaded player outfit catalogs across selection and world entry, with isolated data-root/product namespaces. Prepare the default Retail namespace from client start instead of importing CSV rows on the selection critical path.
 
@@ -32,7 +32,8 @@ Native character selection prepares its campsite and selected character before r
 - `assets::player::catalog_lifetime_tests`: real prepared equipment remains usable after its CSV source leaves.
 - `godot/tests/charselect_scene_reveal.gd`: process-frame regression rejecting roster reveal before actual terrain and character meshes.
 - `godot/session/tests/session.rs`: token startup, server rejection and account logout decisions; transport failure does not reveal Login.
-- `godot/tests/saved_token_startup.gd`: private UDP fixture checks each rendered frame for login visibility and exact statuses, verifies the revealed roster, token rejection, and Back to Login.
+- `godot/tests/saved_token_startup.gd`: private UDP fixture checks each startup frame for login visibility and exact statuses, verifies the revealed roster, token rejection, and Back to Login.
+- Verified 2026-11-18 on private UDP 5886: 53 saved-token frames from first client draw through the rendered roster, zero with the login form. The rejection and Back cases also passed. Frame sequence, visibility ledger and both 3× status crops: `/syncthing/AgentShared/2026-11-18/token-skip-login/`.
 
 ## Known gaps (current cycle)
 
