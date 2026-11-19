@@ -499,6 +499,10 @@ Evidence: `data/diagnostics/fps-120-close-2026-11-06/profile/occ-*`, `occimpl-*`
 
 The current-master native profile identified `TerrainObjects::cull_doodads` as the largest named extension leaf. The scenery grid already skipped short-range static placements at an unchanged camera, but animated and long-range doodads still recomputed admission every frame. The camera position, frustum and shadow radius now key the exact admission result, invalidated by placement, WMO group or suppression changes. The animation pass still advances every animated placement's deferred clock and uses the same stride and owner ID; only the geometry decision is reused.
 
+## Change-driven ADT masks (2026-11-19)
+
+`TerrainMaterials::cull_outdoor` transformed and tested every loaded chunk on every frame, even though it already skipped uploading identical masks. The tile mask now reuses the previous result when the portal windows, interiors and terrain transform match and no tile was added. Outside a portal volume there is no geometry test: the mask admits all chunks. The mask still affects only the camera pass, not terrain shadows or collision.
+
 ## Sources
 
 - `src/rendering/camera/culling.rs`: the original doodad, WMO and portal culling. Its 200/2,000/400 yd distances cite no source (commit `f475000f`), so they were not used.

@@ -9,6 +9,7 @@ Indoor cameras admit outdoor scene content through visible exterior portal windo
 - [ ] One or more visible exterior portal paths admit outdoor geometry intersecting their clipped windows. Preserve doorway transitions, overlapping WMOs, and split groups.
 - [ ] Camera rejection does not remove shadows that can reach visible geometry. Preserve double-sided casting, distance fades, animations and particles.
 - [ ] Apply outdoor admission to ADT doodads, terrain, other WMOs, liquids and sky-adjacent scene content without removing visible geometry.
+- [ ] Terrain color masks stay correct when portal windows, interior overlap, the terrain transform or loaded tiles change. Without portal clipping, admit all terrain chunks.
 - [ ] Apply it to remote units by their model and mount boxes; the local player is always admitted. Inactive attachments keep casting nothing.
 - [ ] Confirm enclosed, doorway and exterior views with rendered images and source-specific draw counts.
 - [x] Opaque batches of EXTERIOR (MOGP `0x8`) groups of WMOs spanning at least 100 yd occlude camera geometry behind them, across WMOs (Godot occlusion culling). Smaller WMOs, interior groups, blended and alpha-keyed batches never occlude; shadow casting is unchanged.
@@ -30,6 +31,7 @@ Indoor cameras admit outdoor scene content through visible exterior portal windo
 ## Tests asserting this spec
 
 - `godot/rust/src/wmo/portals.rs` — portal-window geometry tests.
+- `godot/rust/src/terrain/material.rs` — chunk masks through closed, east- and west-facing windows, interior overlap, a terrain transform change, and exit to open terrain.
 - `godot/rust/src/wmo/occluder.rs` — occluding batch selection, the size threshold and concatenated indices.
 - `godot/tests/m2_material_pixels.gd` — receiver shadow pixel with camera rejection.
 - `godot/tests/outdoor_scenery_shadow_modes.gd` — restoration and fade cases.
