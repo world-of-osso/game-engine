@@ -4,6 +4,9 @@
 ## Scenario stage block — 2026-11-19
 
 - [Numbered stage banner](systems/scenarios.md#numbered-stage-banner): Retail's wrap-dependent Stage and Name anchors and the shared evergreen plaque used by Forever.
+## Loading art stretch — 2026-11-19
+
+- [Loading art stretch](investigations/loading-art-stretch.md): the saved-token glue used a camp-card atlas member, and the world loader used a fixed 2:1 quad instead of destination DB2 art.
 
 ## Player strafe animation — 2026-11-18
 

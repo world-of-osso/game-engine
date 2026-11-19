@@ -1,8 +1,8 @@
-//! Retail GlueDialog on the character-select campsite, before the roster can be shown.
+//! Retail GlueDialog over the login backdrop, before the roster can be shown.
 
 use ui_toolkit::{rsx, screen::SharedContext, widget_def::Element};
 
-use super::char_select_component::CampsitePreview;
+use super::login::login_background;
 use crate::ui::{
     strata::FrameStrata,
     widgets::font_string::{FontColor, GameFont},
@@ -29,34 +29,14 @@ impl CharacterSelectNotice {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct CharacterSelectStartupView {
-    pub notice: CharacterSelectNotice,
-    /// The authored art for the same campsite covers its incomplete 3D drawables.
-    pub backdrop: Option<CampsitePreview>,
-}
-
 pub fn character_select_startup_screen(ctx: &SharedContext) -> Element {
-    let view = ctx
-        .get::<CharacterSelectStartupView>()
-        .expect("startup view");
+    let notice = ctx.get::<CharacterSelectNotice>().expect("startup notice");
     rsx! {
         r#frame { name: "CharSelectStartupBackground", stretch: true, mouse_enabled: true,
             strata: FrameStrata::Background,
-            {campsite_art(view.backdrop)}
+            {login_background()}
         }
-        {glue_dialog(&view.notice)}
-    }
-}
-
-fn campsite_art(backdrop: Option<CampsitePreview>) -> Element {
-    let Some(art) = backdrop else {
-        return Vec::new();
-    };
-    let [l, r, t, b] = art.tex_coords;
-    rsx! {
-        texture { name: "CharSelectStartupCampsite", stretch: true, texture_fdid: art.fdid,
-            tex_coords: format!("{l},{r},{t},{b}"), }
+        {glue_dialog(notice)}
     }
 }
 
