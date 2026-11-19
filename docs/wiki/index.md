@@ -476,6 +476,7 @@ The Bevy client was retired on 2026-10-02 ([log](log.md#2026-10-02--bevy-client-
 - [Survival farming and fishing](systems/survival-fields.md) — field work and the Fishing channel on the player cast bar as their Retail spells, farm plot tooltips, ripe ADT crop-doodad picking and post-harvest suppression, bobber cursor and use, Retail TugOfWar tension bar docked over the needs HUD with the reel on right mouse / INTERACTTARGET; live till-to-harvest and caught-fish proof 2026-11-15.
 - [Icon masks](systems/icon-masks.md) — texture elements declare their Retail `MaskTexture` template (`mask: IconMask::Circle`); the host composes every declared mask on every canvas, no frame-name list; 23-panel both-skin guard samples portrait-well corners.
 - [Rebuild guard](systems/rebuild-guard.md) — per-category counters of sky, environment, material, shader, mesh, theme and UI rebuilds with first call sites; steady-frame invariant test with a cited allowlist.
+- [Survival needs ring motion](../specs/survival-needs-hud.md#private-forever-sip-proof--2026-11-18) — Retail smoothing and gain feedback, with private Forever sip pixels and rebuild counts.
 - [Healer ground rings](systems/healer-ground-rings.md) — client-only party health
   arcs draped on the visible surface, DB2-derived dispel ring, off-screen chevrons and
   click-to-target; Forever pixel proof and per-frame cost in the offline preview.

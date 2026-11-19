@@ -1,3 +1,7 @@
+## Survival needs ring motion — 2026-11-18
+
+VERIFIED: A real Forever waterskin sip grew the rendered thirst arc through two mid-fill stages without rebuilding the ring. See the [sip proof](../specs/survival-needs-hud.md#private-forever-sip-proof--2026-11-18) for the local capture clock and the 1× rebuild counts.
+
 ## Seated food and drink — 2026-11-18
 
 [Retail rows and rig trace](systems/spell-visuals.md#seated-food-and-drink) identify the right-palm bread grip and unit scale and the seated-aura interrupt rule. The seated player now releases ground-foot IK.

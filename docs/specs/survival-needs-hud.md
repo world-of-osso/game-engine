@@ -11,6 +11,7 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - [x] Ring fills: hunger `(100 − Hunger)/100`, thirst `(100 − Thirst)/100`, warmth `(T − 34 °C)/3 °C` clamped; labels satiety `NN%` (until body weight is in the design), body water `(100 − Thirst) × 20` ml, body temperature `36.6°`, red above Hot (38.5 °C); the heart label is the shown bpm.
 - [x] The player's hunger, thirst and warmth rings ease from the currently visible fill to each new server target, including item-use and action jumps. The first snapshot shows immediately; labels and tooltips show the latest server values. Passive drift retargets without a snap or a new feedback flash.
 - [x] A hunger or thirst gain of more than 10% of the full ring briefly highlights the newly filled arc for up to 0.5 seconds. Warmth does not flash: a higher temperature is not necessarily an improvement. No spender or full-resource pulse plays.
+- [x] A real waterskin sip fills the rendered thirst arc in stages without replacing its node or material. The private Forever proof below measures the moving pixels and the rebuild counts separately from the shared shader clock.
 - [x] Ring tooltips: value and state name, net change per game hour and each server contributor with its share; warmth shows the felt temperature, rising/falling trend, each contributor, fever and the temperature the body moves toward.
 - [x] The warmth tooltip's second line is the shelter status from `SurvivalShelter` (game-server spec section 10 "World events"): `Sheltered: indoors, under a roof, by a fire` (the ones that hold) in `GREEN_FONT_COLOR`, `Exposed to the blizzard` (or thunderstorm, heat wave) in `RED_FONT_COLOR` while an event under way reaches the survivor (its name from the server), else `Exposed` in white; the breakdown names the `Blizzard` chill and the thirst ring the `Heat wave` share (`godot/ui-model/tests/survival_world_events.rs`).
 - [x] The waterskin shows its water level and greys out when empty or missing; a left-click drinks a sip (`UseItem` on its bag slot) or, at open water, fills it (`FillWaterskin`); its tooltip says which.
@@ -53,9 +54,15 @@ The survival needs HUD shows a survivor's heartbeat, hunger, thirst and warmth r
 - `godot/rust/src/account_game_modes_tests.rs` — survival condition messages reach the host.
 - `godot/rust/src/ui/hud_layout_tests.rs` `survival_needs_hud_sits_bottom_centre_above_the_action_bars` — both presets: centred, 4 above the top bar, rings clear of bars and cast bar; `survival_needs_hud_moves_in_hud_edit_mode` — the real frame gets its mover and a saved placement moves it with its rings.
 
+## Private Forever sip proof — 2026-11-18
+
+VERIFIED (1920×1080, real waterskin click): the server reduced the waterskin by 250 ml and raised the thirst fill target by 12.5 percentage points, within passive drift. The rendered blue arc covered 261, 273, 288, then 305 of 360 angular samples: before, at 45 and 68 ms on the material clock, and after 550 ms. Both mid-fill frames show the gain highlight at the advancing edge. The capture used a 1/8-speed local client clock to retain intermediate draws on a host with intermittent frame stalls. The private server ran at its ordinary rate; these crops do not certify wall-clock timing.
+
+VERIFIED (rebuild guard): across 259 frames covering that sip, the ring node and material identities did not change. There were no UI tree, layout, theme or mesh rebuilds, eight uniform changes, and two shader-material creations from the spell-effect models. The 259 shader broadcasts were the existing shared clock. A separate 1×-clock real-sip window had no UI tree rebuilds, seven uniform changes, and two spell-material creations over 89 frames; it missed the initial draw interval. Crops and both receipts: `/syncthing/AgentShared/2026-11-18/needs-gauge-anim/`.
+
 ## Known gaps (current cycle)
 
-- [ ] The rebuild guard idle check (`godot/tests/rebuild_guard_live.gd`) has not run in a survival world; the overlays are change-driven by code review and unit tests only.
+- [ ] The separate long idle-world rebuild guard (`godot/tests/rebuild_guard_live.gd`) is not part of the sip proof.
 
 - [ ] Body weight label (candidate C1) and comforts (candidate C3) wait for design changes on the server; the comforts row is ready but nothing adds a comfort.
 - [ ] The protocol revision is shared-protocol `survival/wave1`; building needs `SIBLING_SHARED_PROTOCOL` pointing at it until it lands.

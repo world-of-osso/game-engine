@@ -76,6 +76,10 @@ text update (style_label's base font, then update_label's resolved font), about 
 sets/s; fixed in bdc023989. Windows that saw an NPC enter view counted the unit's
 materials and meshes (`attach_unit_visual`) and were measured again.
 
+## Survival needs during a sip — 2026-11-18
+
+The HUD writes changed uniforms on server updates and span retirement. The liquid clock animates the arc between those updates without touching the UI tree or the ring material. See the [private Forever sip proof](../../specs/survival-needs-hud.md#private-forever-sip-proof--2026-11-18) for counters, pixels and the capture-time limit.
+
 ## Minimap clock-tick flake — 2026-11-09
 
 About one guard run in three failed on `ui_tree 1` at `MinimapDisplay` (master too). Each
