@@ -19,6 +19,8 @@ Cached source root: `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/Blizzard_UIPa
 
 This cached Retail source has no `holdTime` member: its hold is `HoldFadeOutAnim`. The classic-style immediate interruption fill (`Shared/CastingBarFrame.lua:564-571`) is not a Forever skin requirement. FlareUI standalone cast bars override dimensions/colours (`data/reference/flareui/Core.lua:281`, `Modules/UnitFrames.lua:75-79,651-661,2225-2234`); their event updater hides a missing cast instead of defining an alternate feedback animation (`630-636`). The requested Retail feedback therefore uses the same clock under both skins.
 
+For the standalone **player** bar, FlareUI `Modules/UnitFrames.lua:78–79,646,653–661` uses remaining time and lighter sky blue for channels (`PLAYER_CAST_CHANNEL`, RGB 0.50/0.75/0.88) and elapsed time and steel blue for casts (`PLAYER_CAST_COLOR`, RGB 0.36/0.56/0.78). The native component uses these flat fills in `FOREVER_STYLE`; Modern's `cast_fill` selects Retail's `ui-castingbar-filling-channel` atlas for a channel in progress. The November 19 live Survival food and sip both rendered the Forever channel fill at RGB 127/191/224, within 1 LSB of the authored colour.
+
 ## Implementation
 
 - `godot/rust/src/nameplate_casts.rs`: exposes player-only `CastFeedback` from the existing fade clock; interrupt fills after the red spark.
