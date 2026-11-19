@@ -495,6 +495,37 @@ culling on with 128 rays per thread and Low BVH build quality.
 Evidence: `data/diagnostics/fps-120-close-2026-11-06/profile/occ-*`, `occimpl-*`,
 `occr-*`; captures in `/syncthing/AgentShared/2026-11-08/fps-120-close/walls-regression/`.
 
+## Native indoor profile and doodad admission (2026-11-19)
+
+VERIFIED: The Linux diagnostic used `c103f462c` (master at task start), the pinned Godot 4.7.2 release template with an opt-level-2 native dev extension, NVIDIA RTX 5060 Ti Vulkan via private Xvfb, and a fresh private server/account. The Forever view was 1920×1080. The character was at WoW `(-8785.9, 820.7, 97.64041)` after ground snap, with yaw `0`, pitch `-0.35`, a requested orbit of 15 yd and the clock fixed at noon. All 8,059 scenery placements settled without failures. The extracted-only client reported the same three missing replicated game-object model receipts on A, B and C: `195429.m2`, `197028.m2` and `452147.m2`. The Vulkan runtime logged a mailbox-to-enabled VSync fallback. The fixture later reported the requested disabled setting, which does not confirm the effective present mode. This is not a Windows gate or a release-extension measurement.
+
+VERIFIED: The 15-second `perf record --no-buildid-cache` sample contains 523 main-thread and 371 render-thread samples, zero lost. The largest named extension leaves were `cull_doodads` (15/523 main samples), `KeyedRotation::sample` (13/523) and `TerrainMaterials::cull_outdoor` (11/523, tied with `evaluate_vec3_track`). The stripped Godot runtime does not support a named render-CPU ranking. The master fixture's median of three system means was Culling 1.154 ms, Spell visuals 0.418 ms, World hover 0.312 ms and Foot IK 0.165 ms. Within Culling, particles were the largest of the three recorded subspans (0.433–0.513 ms across the three idle segment medians), ahead of doodads (0.298–0.367 ms) and terrain (0.128–0.159 ms). Outside `GameClient.process`, `WowAnimationPlayer.process` was 0.641 ms. In the GPU profile the largest named pass was opaque (median 1.476 ms; total 2.333 ms, canvas 0.284 ms, shadows 0.118 ms). The 15 own-PID CLI `performance` samples had median `frame_time_ms` 48.77 ms and median Godot FPS 23. Those sparse readings are not frame-interval percentiles. INFERRED: the sampled GPU time does not explain the full frame interval in this Linux capture. It does not establish a visual-neutral change to the opaque pass. Separate particle simulation from buffer publication and compositing before changing any of those paths.
+
+VERIFIED: The existing scenery grid skipped short-range static placements at a still view; animated and long-range doodads still recalculated their admission. `cb3547fd8` reuses exact decisions until the camera position, frustum, shadow radius, placement set or WMO group visibility changes. The animation pass keeps the same deferred time, stride and owner ID. Native `wmo_doodads_flow.gd` exited zero. At Stormwind's Stockade entrance, it checks that the entrance effect holds its pose while culled and continues to animate after the view settles. It also checks material animation and emitters, and group and doodad culling inside the Stockade WMO.
+
+VERIFIED: The first comparison was invalid. Between the baseline and candidate runs the landing of `461a66ace` changed the creature-display catalog from `model_top_z_milli` to `model_box_height`. The older client then failed to attach 47–48 NPC visuals and its draw count dropped. The follow-up diagnostics pin a private copy of `creature_display.sqlite.pre-461a66ace` through `GAME_ENGINE_CREATURE_DISPLAY_CACHE_PATH`. The benchmark must also confirm actual NPC models, not just an empty visual-load queue.
+
+## Change-driven ADT masks (2026-11-19)
+
+`TerrainMaterials::cull_outdoor` transformed and tested every loaded chunk on every frame, even though it already skipped uploading identical masks. `fe29eb880` reuses the previous result when the portal windows, interiors and terrain transform match and no tile was added. Outside a portal volume there is no geometry test: the mask admits all chunks. The mask still affects only the camera pass, not terrain shadows or collision.
+
+VERIFIED: `terrain_portal_masks_follow_windows_interiors_and_world_transform` passed (1/1). It covers closed and open interiors, two exterior window directions, a terrain transform change and a return outdoors. In the initial same-position B→C diagnostic, readback of all nine applied 16×16 ADT masks matched byte for byte at yaw `0`, `+π/2` and `−π/2`. A live check of a newly streamed tile in an otherwise unchanged indoor view is still missing.
+
+### Same-position diagnostics, not FPS qualification
+
+VERIFIED: These are the first 300 measured idle frames of each completed run, in ms. Both sides of each pair used the same position, camera, light clock and profiler settings. `Draws` is a last-frame count. The cull columns show medians of logged spans, with a 0.040 ms logging threshold.
+
+| Fix and run | Frame p50 / p95 / p99 | Doodad cull | Terrain cull | Draws | 1-min host load |
+|---|---:|---:|---:|---:|---:|
+| Doodads before: `pinned-A` | 91.120 / 129.408 / 214.627 | 0.702 | 0.172 | 1,107 | 45.22 |
+| Doodads after: `compact-B` | 103.184 / 210.699 / 282.830 | 0.200 | 0.179 | 1,110 | 67.75 |
+| Terrain before: `B-spans` | 55.331 / 114.697 / 128.751 | 0.128 | 0.200 | 1,016 | 31.35 |
+| Terrain after: `C` | 54.800 / 117.555 / 155.426 | 0.110 | no spans ≥ 0.040 | 1,016 | 36.06 |
+
+VERIFIED: The pinned doodad pair attached 48 and 50 NPC models at setup. Each first segment saw one new visual, and the baseline segment recorded rebuild-guard violations for material rebinds, mesh builds and shader material creation. All 16,816 placement and 1,797 WMO batch rows matched byte-for-byte. Doodad visibility/shadow rows (16,691 per view) matched at yaw `0` and `±π/2` after normalizing Godot-generated mesh IDs. The terrain pair matched these same static receipts and all 2,304 mask bytes per view but had 54 display-query errors on each side and no attached NPC models. With the compatible catalog, the first C retry timed out before the private server opened its socket; the second entered the world but did not pass fixture readiness before timeout. Neither produced frame percentiles. The Forever crops are in `/syncthing/AgentShared/2026-11-19/windows-120-fps/`.
+
+INFERRED: The shorter doodad spans and absence of terrain spans over the logging threshold are consistent with the removed work. Host/GPU load and NPC populations were not controlled; no whole-frame speedup or bit-identical live frame is established. Windows 120 FPS is unverified. Run a quiet Windows release pair with compatible pinned data and the same import, graphics, camera and noon settings, including the Trade District pose for the full gate. Keep particle simulation, shadows and graphics quality unchanged until a matching profile identifies redundant work.
+
 ## Sources
 
 - `src/rendering/camera/culling.rs`: the original doodad, WMO and portal culling. Its 200/2,000/400 yd distances cite no source (commit `f475000f`), so they were not used.
@@ -502,6 +533,7 @@ Evidence: `data/diagnostics/fps-120-close-2026-11-06/profile/occ-*`, `occimpl-*`
 - `~/Repos/solarityclient/crates/runtime/src/application/m2_spatial.rs`: build 12340 scenery size classes and radii.
 - [core foot IK](../../../godot/core/src/foot_ik.rs), [Godot foot IK](../../../godot/rust/src/foot_ik.rs), and [stair regression fixture](../../../godot/tests/foot_ik_ground_drape.gd): root-offset behavior and Dazar'alor measurements.
 - [solarityclient-performance-comparison](solarityclient-performance-comparison.md): earlier notes on scenery distance fade and cull by size class.
+- `/home/osso/.worktrees/logs/windows120-fps-20261119/`: Linux frame segments, `perf` stacks, static receipts, tests and `windows-procedure.md`.
 
 ## See Also
 

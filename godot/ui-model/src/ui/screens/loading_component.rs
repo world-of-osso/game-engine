@@ -6,7 +6,6 @@ use crate::ui::anchor::FrameName;
 use crate::ui::strata::FrameStrata;
 use crate::ui::widgets::font_string::{FontColor, GameFont};
 
-const TEX_LOADING_ART: &str = "data/ui/loading-screen-cathedral-bg-v1.png";
 const TEX_GAME_LOGO: &str = "data/glues/common/world-of-osso-logo.ktx2";
 pub const TEX_LOADING_BAR_LEFT: &str = "data/ui/loading-bar-steel-shell-left.png";
 pub const TEX_LOADING_BAR_CENTER: &str = "data/ui/loading-bar-steel-shell-center.png";
@@ -28,8 +27,6 @@ pub fn loading_bar_shell() -> ui_toolkit::frame::ThreeSlice {
 const COLOR_GOLD: FontColor = FontColor::new(1.0, 0.82, 0.0, 1.0);
 const COLOR_SUBTLE: FontColor = FontColor::new(0.95, 0.9, 0.78, 1.0);
 const COLOR_TIP: FontColor = FontColor::new(0.78, 0.74, 0.66, 1.0);
-const ART_WIDTH: f32 = 1280.0;
-const ART_HEIGHT: f32 = 640.0;
 const BAR_CAP_WIDTH: f32 = 25.0;
 const BAR_FILL_START_X: f32 = 6.0;
 const BAR_WIDTH: f32 = 610.0;
@@ -49,6 +46,15 @@ const LOGO_WIDTH: f32 = 360.0;
 const LOGO_HEIGHT: f32 = 140.0;
 
 pub const LOADING_ROOT: FrameName = FrameName("LoadingRoot");
+pub const LOADING_ARTWORK: FrameName = FrameName("LoadingArtwork");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoadingArtwork {
+    /// A standalone/roster preparation screen has no destination map.
+    Glue,
+    /// `None` covers an unknown destination or a map without an artwork row.
+    World(Option<game_engine_core::loading_screen_data::LoadingScreenArt>),
+}
 pub const LOADING_BAR_FILL: FrameName = FrameName("LoadingBarFill");
 pub const LOADING_STATUS_TEXT: FrameName = FrameName("LoadingStatusText");
 pub const LOADING_PROGRESS_TEXT: FrameName = FrameName("LoadingProgressText");
@@ -92,14 +98,11 @@ pub fn advance_displayed_progress(current: f32, target: f32, delta_secs: f32) ->
     (current + step).min(target)
 }
 
-/// Window height the loading artwork fills; hosts update it on resize.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LoadingViewportHeight(pub f32);
+pub struct LoadingViewportAspect(pub f32);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoadingScreenLayout {
-    pub art_width: f32,
-    pub art_height: f32,
     pub bar_cap_width: f32,
     pub bar_fill_start_x: f32,
     pub bar_width: f32,
@@ -118,8 +121,6 @@ pub struct LoadingScreenLayout {
 impl Default for LoadingScreenLayout {
     fn default() -> Self {
         Self {
-            art_width: ART_WIDTH,
-            art_height: ART_HEIGHT,
             bar_cap_width: BAR_CAP_WIDTH,
             bar_fill_start_x: BAR_FILL_START_X,
             bar_width: BAR_WIDTH,
@@ -148,9 +149,10 @@ pub fn loading_screen(ctx: &SharedContext) -> Element {
     let state = ctx
         .get::<LoadingScreenState>()
         .expect("LoadingScreenState must be in SharedContext");
-    let viewport_height = ctx
-        .get::<LoadingViewportHeight>()
-        .expect("LoadingViewportHeight must be in SharedContext")
+    let artwork = *ctx.get::<LoadingArtwork>().expect("loading artwork state");
+    let aspect = ctx
+        .get::<LoadingViewportAspect>()
+        .expect("loading viewport aspect")
         .0;
     let layout = ctx
         .get::<LoadingScreenLayout>()
@@ -164,8 +166,8 @@ pub fn loading_screen(ctx: &SharedContext) -> Element {
             width: "auto", height: "auto",
             background_color: "0.0,0.0,0.0,1.0",
             strata: FrameStrata::Background,
-            {artwork_frame(&layout, viewport_height)}
-            {logo_frame(&layout)}
+            {artwork_frame(artwork, aspect)}
+            {if artwork == LoadingArtwork::Glue { logo_frame(&layout) } else { Vec::new() }}
             {zone_text(state, &layout)}
             {status_text(state, &layout)}
             {bar_background(state, &layout)}
@@ -175,19 +177,22 @@ pub fn loading_screen(ctx: &SharedContext) -> Element {
     }
 }
 
-/// Artwork fills the window height at its authored aspect; wider art crops at the sides.
-fn artwork_frame(layout: &LoadingScreenLayout, viewport_height: f32) -> Element {
-    let width = viewport_height * layout.art_width / layout.art_height;
-    rsx! {
-        texture {
-            name: "LoadingArtwork",
-            width,
-            height: viewport_height,
-            texture_file: TEX_LOADING_ART,
-            strata: FrameStrata::Background,
-            pos_type: "absolute",
-            left: "50%", top: 0.0,
-            translate_x: "-50%",
+fn artwork_frame(artwork: LoadingArtwork, aspect: f32) -> Element {
+    // The slot follows the viewport. Native projection fits the actual decoded image.
+    match artwork {
+        LoadingArtwork::Glue => rsx! {
+            texture { name: LOADING_ARTWORK, stretch: true,
+                texture_file: super::login::TEX_LOGIN_BACKGROUND,
+                strata: FrameStrata::Background, }
+        },
+        LoadingArtwork::World(art) => {
+            let Some(fdid) = art.and_then(|art| art.file_data_id(aspect)) else {
+                return Vec::new();
+            };
+            rsx! {
+                texture { name: LOADING_ARTWORK, stretch: true, texture_fdid: fdid,
+                    strata: FrameStrata::Background, }
+            }
         }
     }
 }
@@ -379,14 +384,6 @@ struct LayoutConstOverride {
 #[cfg(debug_assertions)]
 const LAYOUT_CONST_OVERRIDES: &[LayoutConstOverride] = &[
     LayoutConstOverride {
-        name: "ART_WIDTH",
-        setter: set_art_width,
-    },
-    LayoutConstOverride {
-        name: "ART_HEIGHT",
-        setter: set_art_height,
-    },
-    LayoutConstOverride {
         name: "BAR_CAP_WIDTH",
         setter: set_bar_cap_width,
     },
@@ -449,16 +446,6 @@ fn apply_named_layout_override(name: &str, value: f32, layout: &mut LoadingScree
         return;
     };
     (override_entry.setter)(layout, value);
-}
-
-#[cfg(debug_assertions)]
-fn set_art_width(layout: &mut LoadingScreenLayout, value: f32) {
-    layout.art_width = value;
-}
-
-#[cfg(debug_assertions)]
-fn set_art_height(layout: &mut LoadingScreenLayout, value: f32) {
-    layout.art_height = value;
 }
 
 #[cfg(debug_assertions)]

@@ -2369,15 +2369,31 @@ impl WorldUnits {
         self.controlled_unit = id;
     }
 
-    pub fn local_footstep_phase(&self) -> Option<(u64, Vector3, (usize, u16, f32, f32))> {
-        let id = self.local_player_id?;
-        let unit = self.units.get(&id)?;
+    pub(crate) fn local_footstep(&self) -> Option<crate::sound_footsteps::FootstepSample> {
+        use game_engine_core::spell_visual::VoiceSource;
+
+        let unit = self.units.get(&self.local_player_id?)?;
         let animation = unit.animation_player()?;
-        Some((
-            id,
-            unit.node.get_global_position(),
-            animation.bind().footstep_phase()?,
-        ))
+        let source = if let Some((race, sex)) = unit.visual_player_model {
+            VoiceSource::Player { race, sex }
+        } else {
+            // The requested display is not the displayed model until attachment completes.
+            if unit.loading.is_some() {
+                return None;
+            }
+            match unit.appearance.as_ref()? {
+                UnitAppearance::Creature { display_id, .. }
+                | UnitAppearance::ShapeshiftForm { display_id, .. } => VoiceSource::Creature {
+                    display_id: *display_id,
+                },
+                UnitAppearance::Player(..) => return None,
+            }
+        };
+        Some(crate::sound_footsteps::FootstepSample {
+            clock: animation.bind().footfall_clock(animation.instance_id())?,
+            position: unit.node.get_global_position(),
+            source,
+        })
     }
 
     /// Compares the sampled local pose with the live skeleton after foot IK.

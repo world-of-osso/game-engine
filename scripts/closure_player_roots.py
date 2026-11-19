@@ -95,7 +95,7 @@ def seed_character(graph, catalogs, character):
     catalogs.rows("ChrCustomizationReq")
     if graph.product == "wow_classic_beta":
         graph.seeds["customization_cache"] = (
-            f"{SOURCES[graph.product]}/cache/customization-v5.sqlite"
+            f"{SOURCES[graph.product]}/cache/customization-v6.sqlite"
         )
     choices = seed_customizations(
         graph,

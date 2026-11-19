@@ -618,6 +618,7 @@ pub enum ChatCommand {
     GuildRank(shared::protocol::GuildRankRequest),
     GuildDisbandConfirmation,
     Guild(crate::guild_ranks::GuildCommand),
+    Location,
     /// Local system lines, shown only to this client.
     System(Vec<String>),
     None,
@@ -689,6 +690,7 @@ pub fn parse_chat_input(line: &str, reply_target: Option<&str>) -> ChatCommand {
         // Bare `/leave` leaves the party or raid (`C_PartyInfo.LeaveParty`); `/leave <n>`
         // (chat channels) stays unsupported.
         "leave" if rest.is_empty() => ChatCommand::Group(GroupCommand::Leave),
+        "loc" if rest.is_empty() => ChatCommand::Location,
         "help" | "h" | "?" => ChatCommand::System(HELP_LINES.map(String::from).to_vec()),
         other => match emote_command(other) {
             Some(emote) => ChatCommand::Emote(emote),

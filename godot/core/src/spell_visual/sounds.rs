@@ -1,4 +1,5 @@
 use super::*;
+use std::io::{BufRead, BufReader};
 
 // Active SoundKitEntry: BowRelease02, GunFire01–03, spell_hu_crossbowshoot_01–06.
 pub const BOW_RELEASE_KIT: u32 = 15_926;
@@ -57,20 +58,78 @@ impl SpellVisualCatalog {
     }
 
     pub(super) fn read_sound_files(&mut self, dir: &Path) -> Result<(), String> {
-        let entries = Table::read(dir, "SoundKitEntry")?;
-        let entry_ints = entries.ints(["ID", "SoundKitID", "FileDataID", "Frequency"])?;
-        let entry_floats = entries.floats(["Volume"])?;
-        let mut rows: Vec<_> = entry_ints.into_iter().zip(entry_floats).collect();
-        rows.sort_by_key(|([id, ..], _)| *id);
-        for ([_, kit, fdid, frequency], [volume]) in rows {
-            if let Some(sound) = self.sound_kits.get_mut(&(kit as u32)) {
-                sound.files.push(SoundFile {
-                    fdid: fdid as u32,
-                    frequency: frequency as u32,
-                    volume,
-                });
+        let files = read_sound_files(dir, |kit| self.sound_kits.contains_key(&kit))?;
+        for (kit, files) in files {
+            if let Some(sound) = self.sound_kits.get_mut(&kit) {
+                sound.files = files;
             }
         }
         Ok(())
+    }
+}
+
+/// Stream numeric SoundKitEntry rows; keep only entries the caller references, in ID order.
+pub(super) fn read_sound_files(
+    dir: &Path,
+    referenced: impl Fn(u32) -> bool,
+) -> Result<HashMap<u32, Vec<SoundFile>>, String> {
+    use crate::csv_util::{header_index, parse_field};
+
+    let path = dir.join("SoundKitEntry.csv");
+    let open_error = |error| format!("read {}: {error}", path.display());
+    let file = std::fs::File::open(&path).map_err(open_error)?;
+    let mut lines = BufReader::new(file).lines();
+    let header = lines
+        .next()
+        .ok_or_else(|| format!("{}: missing header", path.display()))?;
+    let header = parse_csv_line(&header.map_err(open_error)?);
+    let parent = header_index(&header, "SoundKitID", &path)?;
+    let columns = EntryColumns {
+        id: header_index(&header, "ID", &path)?,
+        fdid: header_index(&header, "FileDataID", &path)?,
+        frequency: header_index(&header, "Frequency", &path)?,
+        volume: header_index(&header, "Volume", &path)?,
+    };
+    let mut files: HashMap<u32, Vec<(u32, SoundFile)>> = HashMap::new();
+    for (line_number, line) in lines.enumerate() {
+        let line = line.map_err(open_error)?;
+        let row_error = |error| format!("{} row {}: {error}", path.display(), line_number + 2);
+        // The export's parent key is numeric, and the table has no text columns.
+        let kit: u32 = line
+            .split(',')
+            .nth(parent)
+            .and_then(|cell| cell.parse().ok())
+            .ok_or_else(|| row_error("invalid SoundKitID".to_string()))?;
+        if referenced(kit) {
+            let fields = parse_csv_line(&line);
+            let id = parse_field(&fields, columns.id).map_err(row_error)?;
+            let file = columns.parse(&fields).map_err(row_error)?;
+            files.entry(kit).or_default().push((id, file));
+        }
+    }
+    Ok(files
+        .into_iter()
+        .map(|(kit, mut entries)| {
+            entries.sort_unstable_by_key(|(id, _)| *id);
+            (kit, entries.into_iter().map(|(_, entry)| entry).collect())
+        })
+        .collect())
+}
+
+struct EntryColumns {
+    id: usize,
+    fdid: usize,
+    frequency: usize,
+    volume: usize,
+}
+
+impl EntryColumns {
+    fn parse(&self, fields: &[String]) -> Result<SoundFile, String> {
+        use crate::csv_util::parse_field;
+        Ok(SoundFile {
+            fdid: parse_field(fields, self.fdid)?,
+            frequency: parse_field(fields, self.frequency)?,
+            volume: parse_field(fields, self.volume)?,
+        })
     }
 }

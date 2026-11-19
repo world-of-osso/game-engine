@@ -423,8 +423,8 @@ class RawByteGraph:
             elif tag in {"BFID", "PFID"}:
                 # wowdev/pywowlib m2_file.py / file_formats/m2_format.py:
                 # BFID lists .bone poses; PFID is one .phys satellite FDID.
-                # Native core ignores these satellites; collect authored bytes
-                # without pretending to implement their runtime physics/poses.
+                # Player customization uses the selected BFID; collect all alternatives.
+                # PFID is inventoried here without claiming runtime physics support.
                 if tag == "PFID" and len(payload) != 4:
                     raise ValueError("PFID requires one 4-byte physics FDID")
                 for index, value in enumerate(integers(payload)):

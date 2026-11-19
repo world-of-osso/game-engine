@@ -41,6 +41,7 @@ Usage: export_db2_csv.py <table> <file.db2> <out.csv>
   Material                     FDID 1294217
   ChrModel                     FDID 3384313
   ChrRaceXChrModel             FDID 3490304
+  ChrCustomizationBoneSet      FDID 3460181
   ChrCustomizationElement      FDID 3512765
   ChrCustomizationMaterial     FDID 3459652
   ChrCustomizationSkinnedModel FDID 3460183
@@ -944,6 +945,14 @@ TABLES = {
             ("ChrRacesID", ("u8", 0)),
             ("ChrModelID", 1),
             ("Sex", ("u8", 2)),
+        ],
+    ),
+    "ChrCustomizationBoneSet": (
+        0xCC2CFF6E,
+        [
+            ("ID", "id"),
+            ("BoneFileDataID", ("int", 0, 0)),
+            ("ModelFileDataID", ("int", 1, 0)),
         ],
     ),
     "ChrCustomizationElement": (

@@ -182,6 +182,22 @@ mod tests {
     }
 
     #[test]
+    fn a_channel_tracks_each_server_fill_and_stops_at_the_last_target() {
+        let mut ring = RingMotion::steady(0.5);
+        ring.retarget(NeedRing::Hunger, 0.52, 500.0);
+        let before_second_tick = ring.fill.sample(1000.0);
+        assert!(before_second_tick > 0.5);
+        ring.retarget(NeedRing::Hunger, 0.54, 1000.0);
+        assert_eq!(ring.fill.sample(1000.0), before_second_tick);
+        let during_second_tick = ring.fill.sample(1050.0);
+        assert!(during_second_tick > before_second_tick && during_second_tick < 0.54);
+        assert_eq!(ring.gain, None, "small channel steps do not flash");
+        // No new target after an interrupt: the ring settles at the consumed portion.
+        assert!(ring.retire(1800.0));
+        assert_eq!(ring.fill.sample(2500.0), 0.54);
+    }
+
+    #[test]
     fn warmth_changes_in_both_directions_without_a_resource_gain_flash() {
         let mut ring = RingMotion::steady(0.2);
         ring.retarget(NeedRing::Warmth, 0.8, 0.0);

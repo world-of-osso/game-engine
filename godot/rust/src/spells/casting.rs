@@ -251,13 +251,19 @@ impl GameClient {
         Ok(())
     }
 
-    /// The survivor's field work or Fishing channel, named by its Retail spell.
+    /// Field work with an authored name keeps it; untitled work resolves the
+    /// consumed item or Retail spell the server identified.
     fn survival_field_cast(&self) -> Option<CastState> {
-        let (cast, _) = self.account.survival_fields.cast()?;
+        let (cast, item) = self.account.survival_fields.cast()?;
         let mut cast = cast.clone();
         if cast.spell_name.is_empty() {
-            let catalog = self.spells.catalog()?;
-            cast.spell_name = catalog.get(cast.spell_id)?.name.to_string();
+            cast.spell_name = if let Some(item) = item {
+                game_engine_ui_model::item_catalog::item_catalog_entry(item)?
+                    .name
+                    .clone()
+            } else {
+                self.spells.catalog()?.get(cast.spell_id)?.name.to_string()
+            };
         }
         Some(cast)
     }

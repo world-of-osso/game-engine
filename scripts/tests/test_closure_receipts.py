@@ -123,7 +123,7 @@ class ReceiptClosureTests(unittest.TestCase):
         config = {
             "product": "wow",
             "metadata_build": "fixture",
-            "customization_cache": "cache/customization-v5.sqlite",
+            "customization_cache": "cache/customization-v6.sqlite",
             "maps": [],
             "characters": [],
             "npc_displays": "all",

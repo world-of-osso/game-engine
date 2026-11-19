@@ -13,6 +13,7 @@ A survivor (game-server `docs/specs/survival-mode.md` sections 11 "Scavenging" a
 - [ ] Escape stops a running search or craft (`SurvivalCancelAction`) before it closes windows, in the place of `SpellStopCasting` in Retail `ToggleGameMenu`; moving or being hit stops it on the server.
 - [ ] Entering the world drops the previous character's recipes and stations; the entering survivor's list follows.
 - [ ] When a survivor uses a recipe book successfully, the recipe moves from Unlearned to Learned as soon as the server's list changes. Casting still requires the ordinary station and reagents.
+- [ ] A book or skill threshold teaches a new recipe through the shared [recipe learning feedback](professions-frame.md#data): a System chat line, Forever alert, and authored sounds. Starter and saved recipes do not announce on entry.
 - [ ] The installed Repair Kit (217965) shows its approved Survival use in its bag tooltip. Using it sends ordinary bag item use; the server supplies the new durability values or refusal.
 
 ## How it works

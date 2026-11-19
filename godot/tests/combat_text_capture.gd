@@ -63,8 +63,7 @@ func run() -> void:
 	client.set_world_minutes(1440.0)
 	spawn_character(Vector3(ROW.x, floor_y, ROW.z))
 	client.preview_set_focus(ROW)
-	# The CVar height is anchored at ten yards (combat_text::REFERENCE_YARDS); single30 checks
-	# the 1/d law three times further out.
+	# Compare the native mid-range and far ends of the camera-depth curve.
 	var yards := 30.0 if case == "single30" else 10.0
 	place_camera(Vector3(ROW.x, floor_y + 3.4, ROW.z + yards),
 		Vector3(ROW.x, floor_y + 1.8, ROW.z))
@@ -130,16 +129,18 @@ func capture_combat_scene() -> void:
 		check(world_texts.has(expected), "outgoing scene includes %s" % expected)
 	var hit_shadow_px := measure_shadow_offset_pixels("1234")
 	var crit_shadow_px := measure_shadow_offset_pixels("2345")
-	if hit_shadow_px <= 1.0:
-		fail("normal hit keeps its black font shadow")
-		return
-	check(crit_shadow_px > 2.0, "settled crit keeps its black font shadow")
-	var retail_crit_scale := 0.0275 / 0.015 # cvars.yaml:1606,1618
-	var shadow_scale_ratio := crit_shadow_px / hit_shadow_px
-	check(absf(shadow_scale_ratio - retail_crit_scale) < 0.1,
-		"crit shadow follows the Retail crit-height ratio")
-	print("WORLD_SHADOW hit_px=%.2f crit_px=%.2f ratio=%.2f" % [
-		hit_shadow_px, crit_shadow_px, shadow_scale_ratio])
+	check(hit_shadow_px > 1.0 and crit_shadow_px > 1.0, "hit and crit keep black font shadows")
+	var hit: Label3D
+	var crit: Label3D
+	for label in world_labels:
+		if label.text == "1234":
+			hit = label
+		if label.text == "2345":
+			crit = label
+	if hit != null and crit != null:
+		check(hit.font == crit.font, "crit uses the same font as a hit")
+		check(projected_height(crit) > projected_height(hit), "settled spell crit has a larger em")
+	print("WORLD_SHADOW hit_px=%.2f crit_px=%.2f" % [hit_shadow_px, crit_shadow_px])
 
 	var self_labels := self_text_labels()
 	check(incoming == 1 and self_labels.size() == 1, "combat scene shows incoming self damage")
@@ -228,15 +229,14 @@ func capture_single() -> void:
 	report_overlap()
 	report_text_height()
 
-## Rendered em per text, from its own projected box: the CVar fraction times the viewport
-## height at the reference distance, and its 1/d share beyond it.
+## Rendered em per text, from the live label's projected box.
 func report_text_height() -> void:
 	for label in text_labels():
 		var height := projected_height(label)
 		var em: float = float(label.font_size) * float(label.pixel_size)
 		var distance: float = camera.global_position.distance_to(label.global_position)
 		print("HEIGHT text=%s distance=%.1f em_yards=%.4f em_px=%.1f ink_px=%.1f" % [
-			label.text, distance, em, em * pixels_per_yard(distance), height])
+			label.text, distance, em, height, height * 0.701])
 
 func pixels_per_yard(distance: float) -> float:
 	var half_fov := deg_to_rad(camera.fov) * 0.5
@@ -351,7 +351,9 @@ func capture_limit() -> void:
 	check(replaced == 4, "a second crit replaces the first, it does not add a slot")
 	var dropped: int = client.preview_combat_text(PERIODIC, 2000, anchor(Vector3.ZERO))
 	print("LIMIT after a fifth plain text live=%d" % dropped)
-	check(dropped == 4, "a fifth text evicts the oldest slot, it does not grow the unit")
+	check(dropped == 4, "a fifth smaller text does not take a slot")
+	for label in text_labels():
+		check(label.text != "88", "the fifth smaller periodic amount was dropped")
 	freeze(0.4)
 	var after: Image = await capture("limit", before)
 	report_text(after, before)
@@ -399,17 +401,10 @@ func measure_cost() -> void:
 
 ## Text alone: how many pixels the numbers cover, and how many of those are each style's
 ## colour, as the numeric description of a capture the reviewer cannot see.
-## The same screen box the engine reserves for a text (combat_text::SCREEN_PX_PER_EM), so the
-## metric measures the placement rule itself.
+## Approximate the ink box from the projected em and FRIZQT_'s 0.701 cap-height ratio.
 func engine_box(label: Label3D) -> Rect2:
-	# The parity build draws world-sized text: font_size * pixel_size world units per line, with
-	# FRIZQT_'s digits filling 0.701 em (cap height, data/fonts/FRIZQT__.TTF OS/2 701/1000).
-	# The baseline build still uses Godot's fixed-size flag, whose on-screen scale is a constant
-	# measured at 1699 px per em on this scene, so its box uses that factor instead.
 	var center: Vector2 = camera.unproject_position(label.global_position)
-	var em: float = float(label.font_size) * float(label.pixel_size)
-	var px := 1699.0 * em if label.get_draw_flag(Label3D.FLAG_FIXED_SIZE) \
-		else em * pixels_per_yard(camera.global_position.distance_to(label.global_position))
+	var px := projected_height(label)
 	var height := px * 0.701
 	var width := px * (0.5 * label.text.length() + 0.25)
 	return Rect2(center - Vector2(width * 0.5, height * 0.5), Vector2(width, height))

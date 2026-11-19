@@ -155,6 +155,7 @@ struct PreparedWmoBatch<'a> {
 pub(crate) struct WmoNode {
     pub node: Gd<Node3D>,
     pub batch_errors: Vec<String>,
+    pub stormwind_gate: Option<StormwindGateMeshes>,
 }
 
 pub(crate) fn build_wmo_node(
@@ -190,6 +191,7 @@ pub(crate) struct WmoBuild {
     merged_index: HashMap<MergeKey, usize>,
     /// The drawn opaque batches of exterior groups, for occlusion culling.
     occluder: OccluderGeometry,
+    stormwind_gate: Option<StormwindGateMeshes>,
 }
 
 /// Node metadata of a merged batch: the indices of the groups it draws.
@@ -216,7 +218,12 @@ impl WmoBuild {
             merged_added: 0,
             merged_index: HashMap::new(),
             occluder: OccluderGeometry::default(),
+            stormwind_gate: None,
         })
+    }
+
+    pub(crate) fn enable_stormwind_gate(&mut self) {
+        self.stormwind_gate = Some(StormwindGateMeshes::default());
     }
 
     /// Build batches until `stop` asks to (checked before each) or none are left;
@@ -252,17 +259,28 @@ impl WmoBuild {
             };
             let index = self.prepared;
             self.prepared += 1;
-            let key = MergeKey::of(
-                &group.group.header,
-                portal_culled(asset, group),
-                prepared.material.blend_mode,
-                &prepared.mesh,
-                &prepared.streams,
-            );
-            let occluding = occludes(
-                group.group.header.group_flags.exterior,
-                prepared.material.blend_mode,
-            );
+            let closed_mesh = self
+                .stormwind_gate
+                .as_ref()
+                .and_then(|_| stormwind_closed_batch(group, batch_index, &prepared));
+            let key = closed_mesh
+                .is_none()
+                .then(|| {
+                    MergeKey::of(
+                        &group.group.header,
+                        portal_culled(asset, group),
+                        prepared.material.blend_mode,
+                        &prepared.mesh,
+                        &prepared.streams,
+                    )
+                })
+                .flatten();
+            // The occluder is static: it must not include geometry that moves.
+            let occluding = closed_mesh.is_none()
+                && occludes(
+                    group.group.header.group_flags.exterior,
+                    prepared.material.blend_mode,
+                );
             if let Some(&slot) = key.as_ref().and_then(|key| self.merged_index.get(key)) {
                 if occluding {
                     self.occluder
@@ -304,8 +322,22 @@ impl WmoBuild {
             }
             let mut instance = MeshInstance3D::new_alloc();
             instance.set_name(&format!("Group{}_Batch{index}", prepared.group_index));
-            instance.set_mesh(&build_batch_mesh(&prepared));
+            let open = build_batch_mesh(&prepared);
+            instance.set_mesh(&open);
             instance.set_surface_override_material(0, &material);
+            if let Some(closed) = closed_mesh {
+                let closed = build_mesh(&closed, &prepared.streams);
+                self.stormwind_gate
+                    .as_mut()
+                    .expect("gate build")
+                    .batches
+                    .push(GateBatch {
+                        node: instance.clone(),
+                        open,
+                        closed,
+                        material,
+                    });
+            }
             if !group_casts_shadow(prepared.group_flags) {
                 instance.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             }
@@ -351,6 +383,7 @@ impl WmoBuild {
         WmoNode {
             node: self.root,
             batch_errors: self.batch_errors,
+            stormwind_gate: self.stormwind_gate,
         }
     }
 
@@ -358,6 +391,70 @@ impl WmoBuild {
     pub(crate) fn abandon(self) {
         self.root.free();
     }
+}
+
+#[derive(Default)]
+pub(crate) struct StormwindGateMeshes {
+    batches: Vec<GateBatch>,
+    closed: bool,
+}
+
+struct GateBatch {
+    node: Gd<MeshInstance3D>,
+    open: Gd<ArrayMesh>,
+    closed: Gd<ArrayMesh>,
+    material: Gd<ShaderMaterial>,
+}
+
+impl StormwindGateMeshes {
+    /// A story phase is a binary placement state, not an M2 animation.
+    pub fn set_closed(&mut self, closed: bool) -> bool {
+        if self.closed == closed {
+            return false;
+        }
+        self.closed = closed;
+        crate::rebuild_guard::count(
+            crate::rebuild_guard::Rebuild::MaterialRebind,
+            self.batches.len() as u64,
+        );
+        for batch in &mut self.batches {
+            batch
+                .node
+                .set_mesh(if closed { &batch.closed } else { &batch.open });
+            batch.node.set_surface_override_material(0, &batch.material);
+        }
+        true
+    }
+}
+
+/// Pose only the indexed MOVT/MONR vertices of the two leaves, preserving the
+/// original batches, textures and vertex streams. The authored mesh is unchanged.
+fn stormwind_closed_batch(
+    group: &super::assets::NativeWmoGroup,
+    batch_index: usize,
+    batch: &PreparedWmoBatch<'_>,
+) -> Option<wmo::WmoMeshBatch> {
+    use shared::ground::stormwind_gate::{GROUP, render_leaf};
+    if group.index != GROUP || !matches!(batch.mesh.material_index, 16 | 17) {
+        return None;
+    }
+    let first = *batch_vertex_range(&group.group.geometry, batch_index).start();
+    let mut closed = batch.mesh.clone();
+    for (vertex, position) in closed.positions.iter_mut().enumerate() {
+        let Some(leaf) = render_leaf(first + vertex) else {
+            continue;
+        };
+        let pose = leaf.closed_transform();
+        *position = pose
+            .transform_point3(glam::Vec3::from_array(*position))
+            .to_array();
+        if let Some(normal) = closed.normals.get_mut(vertex) {
+            *normal = pose
+                .transform_vector3(glam::Vec3::from_array(*normal))
+                .to_array();
+        }
+    }
+    Some(closed)
 }
 
 /// Every texture FDID the WMO's batch materials sample (`build_batch_material`).

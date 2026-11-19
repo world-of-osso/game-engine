@@ -208,12 +208,14 @@ func bone_pose(doodad: Node3D) -> Array:
 		pose.append([skeleton.get_bone_pose_position(bone), skeleton.get_bone_pose_rotation(bone), skeleton.get_bone_pose_scale(bone)])
 	return pose
 
-# The portal's bone pose after five cull frames from `eye` looking at `target`.
+# Compare the view transition with the following five frames of the same view.
 func pose_after_frames(probe: Node, portal: Node3D, eye: Vector3, target: Vector3) -> Array:
 	var before := bone_pose(portal)
+	cull_from(probe, eye, target)
+	var on_view_change := bone_pose(portal)
 	for frame in 5:
 		cull_from(probe, eye, target)
-	return [before, bone_pose(portal)]
+	return [before, on_view_change, bone_pose(portal)]
 
 # A WMO doodad is drawn only while a group referencing it (Jail01, group 59, for
 # MODD 1112) is drawn. 20 yd above the portal, looking away from the district, the
@@ -227,15 +229,17 @@ func assert_group_cull(probe: Node, wmo: Node3D, portal: Node3D) -> bool:
 		return false
 	var above := portal.global_position + Vector3(0.0, 20.0, 0.0)
 	var culled := pose_after_frames(probe, portal, above, above + Vector3(1.0, 0.0, 0.0))
-	if jail[0].visible or portal.visible or culled[0] != culled[1]:
-		fail("Above the district Jail01 drawn=%s, portal drawn=%s, animated=%s; expected all culled" % [jail[0].visible, portal.visible, culled[0] != culled[1]])
+	var culled_animated: bool = culled[0] != culled[1] or culled[1] != culled[2]
+	if jail[0].visible or portal.visible or culled_animated:
+		fail("Above the district Jail01 drawn=%s, portal drawn=%s, animated=%s; expected all culled" % [jail[0].visible, portal.visible, culled_animated])
 		return false
 	var eye := TRIGGER + Vector3(0.0, 2.0, 0.0)
 	var drawn := pose_after_frames(probe, portal, eye, portal.global_position + Vector3(0.0, 1.0, 0.0))
-	if not jail[0].visible or not portal.visible or drawn[0] == drawn[1]:
-		fail("At the trigger Jail01 drawn=%s, portal drawn=%s, animated=%s; expected all drawn" % [jail[0].visible, portal.visible, drawn[0] != drawn[1]])
+	var still_view_animated: bool = drawn[1] != drawn[2]
+	if not jail[0].visible or not portal.visible or not still_view_animated:
+		fail("At the trigger Jail01 drawn=%s, portal drawn=%s, animated after view settled=%s; expected all drawn" % [jail[0].visible, portal.visible, still_view_animated])
 		return false
-	print("group cull: portal hidden and still with Jail01 above the district, drawn and animating at the trigger")
+	print("PASS: portal stays frozen while culled and animates after the view settles at the trigger")
 	return true
 
 # Drawn quads of each of the portal's forward emitter pools (instanceportal.m2, 197007);

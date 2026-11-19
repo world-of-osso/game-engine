@@ -182,7 +182,7 @@ impl SpellVisualCatalog {
 }
 
 /// Each display's `CreatureSoundData` row: its own `SoundID`, else its model's.
-fn display_voices(dir: &Path) -> Result<HashMap<u32, u32>, String> {
+pub(super) fn display_voices(dir: &Path) -> Result<HashMap<u32, u32>, String> {
     let models: HashMap<i64, i64> = Table::read(dir, "CreatureModelData")?
         .ints(["ID", "SoundID"])?
         .into_iter()
