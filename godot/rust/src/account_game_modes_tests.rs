@@ -68,6 +68,26 @@ fn stormwind_gate_follows_only_the_selected_survivors_campaign() {
     assert_eq!(account.stormwind_gate_pose(Some(0)), None);
 }
 
+#[test]
+fn stormwind_gate_retains_a_snapshot_before_the_world_entry_reply() {
+    use shared::protocol::SurvivalStormwindGate;
+    let mut account = Account::new(PathBuf::from("/unused-stormwind-gate-data"));
+    account.session.game_modes.current = GAME_MODE_SURVIVAL;
+    account.session.characters = vec![character(22, "Wren")];
+    account.session.selected_index = Some(0);
+    assert!(account.session.selected_character_id.is_none());
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalStormwindGate {
+            character_id: 22,
+            world_id: 1,
+            closed: false,
+        }),
+    );
+    account.session.selected_character_id = Some(22);
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+}
+
 fn dispatch_named(
     account: &mut Account,
     message: ProtocolMessage,

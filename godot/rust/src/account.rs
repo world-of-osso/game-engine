@@ -4333,7 +4333,13 @@ impl Account {
             self.survival_story.receive_chapter_end(chapter);
         } else if message.is::<p::SurvivalStormwindGate>() {
             let phase: p::SurvivalStormwindGate = decode(message)?;
-            if self.session.selected_character_id == Some(phase.character_id) {
+            // SurvivalChannel can arrive before the AuthChannel world-entry reply.
+            let character = self.session.selected_character_id.or_else(|| {
+                self.session
+                    .select_character()
+                    .map(|selection| selection.character_id)
+            });
+            if character == Some(phase.character_id) {
                 self.stormwind_gate = Some(phase);
             }
         } else if message.is::<p::SurvivalStoryPois>() {
