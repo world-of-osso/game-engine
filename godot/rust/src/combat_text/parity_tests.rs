@@ -485,7 +485,7 @@ fn world_avoidance_is_not_the_self_switch_and_uses_the_outcome_word() {
 #[test]
 fn world_reductions_and_overflow_use_the_original_amount_not_remaining_health() {
     let options = CombatTextOptions::default();
-    let world = |event| {
+    let world = |event: &CombatLogEvent| {
         text_for_with_options(event, Attacker::Player, &options)
             .unwrap()
             .text
