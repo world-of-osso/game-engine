@@ -65,6 +65,19 @@ fn ghoststate_remote_corpse_holds_death_and_ghost_alive_resume_motion() {
     }
 }
 
+#[test]
+fn corpse_body_keeps_the_native_human_death_pose() {
+    let mut body = human_male_hd();
+    let standing = body.poses();
+    let clip = body.hold_corpse_pose().unwrap();
+    assert!(matches!(clip, super::ANIM_DEATH | super::ANIM_DEAD));
+    body.advance(3_000.0).unwrap();
+    let held = body.poses();
+    assert!(pose_distance(&standing, &held) > 1.0);
+    body.advance(3_000.0).unwrap();
+    assert_eq!(pose_distance(&held, &body.poses()), 0.0);
+}
+
 const FORWARD: u64 = PlayerMotion::FORWARD;
 const BACKWARD: u64 = PlayerMotion::BACKWARD;
 const LEFT: u64 = PlayerMotion::STRAFE_LEFT;
