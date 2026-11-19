@@ -9,11 +9,15 @@ use crate::{
 use game_engine_core::spellbook_data::{
     SpellbookPlayer, SpellbookSpell, SpellbookTab, build_spellbook_tabs,
 };
-use game_engine_ui_model::player_spells_data::{PlayerSpellsTab, SpellbookItemView};
+use game_engine_ui_model::character_frame::ability_icon;
+use game_engine_ui_model::player_spells_data::{
+    PlayerSpellsTab, SpellbookItemId, SpellbookItemView,
+};
 use game_engine_ui_player_spells::spellbook_frame_component::{
-    ACTION_ACTIVATE_SPEC, ACTION_SPELLBOOK_CAST, ACTION_SPELLBOOK_CLOSE,
-    ACTION_SPELLBOOK_NEXT_PAGE, ACTION_SPELLBOOK_PREV_PAGE, ACTION_SPELLBOOK_TAB, FRAME_W,
-    SpellbookCategory, SpellbookFrameState, SpellbookGroup, frame_layout, specialization_choices,
+    ACTION_ACTIVATE_SPEC, ACTION_SPELLBOOK_CLOSE, ACTION_SPELLBOOK_NEXT_PAGE,
+    ACTION_SPELLBOOK_PREV_PAGE, ACTION_SPELLBOOK_TAB, FRAME_W, SpellbookCategory,
+    SpellbookFrameState, SpellbookGroup, frame_layout, parse_spellbook_cast,
+    specialization_choices,
 };
 use godot::classes::{InputEvent, InputEventMouseButton, InputEventMouseMotion};
 use godot::global::MouseButton;
@@ -56,7 +60,7 @@ pub(super) fn spellbook_categories(
 
 pub(super) fn item_view(spell: &SpellbookSpell) -> SpellbookItemView {
     SpellbookItemView {
-        spell_id: spell.id,
+        id: SpellbookItemId::Spell(spell.id),
         name: spell.name.clone(),
         subtext: if spell.passive && spell.available_at.is_none() {
             "Passive".into()
@@ -96,7 +100,7 @@ impl GameClient {
             .iter()
             .flat_map(|category| &category.groups)
             .flat_map(|group| &group.items)
-            .find(|item| item.spell_id == spell_id)
+            .find(|item| item.id == SpellbookItemId::Spell(spell_id))
             .and_then(|item| item.available_at)
     }
 
@@ -349,6 +353,9 @@ impl GameClient {
     }
 
     fn spellbook_content(&self, player: Option<SpellbookPlayer>) -> SpellbookFrameState {
+        if self.account.is_survivor() {
+            return self.survival_spellbook_content();
+        }
         let spells = &self.account.spells;
         let catalog = self.spells.catalog();
         let mut known = spells.known().to_vec();
@@ -364,16 +371,57 @@ impl GameClient {
         });
         let mut categories = spellbook_categories(tabs, class_name.as_deref());
         self.apply_spellbook_overrides(&mut categories);
-        let spec_icon = catalog
-            .zip(spells.spec())
-            .and_then(|(data, spec)| data.tabs.specs.get(&spec))
-            .map_or(0, |spec| spec.icon_fdid);
         SpellbookFrameState {
             categories,
             specializations,
-            portrait_fdid: spec_icon,
+            portrait_fdid: self.spellbook_spec_icon(),
             ..Default::default()
         }
+    }
+
+    fn survival_spellbook_content(&self) -> SpellbookFrameState {
+        let items: Vec<_> = self
+            .account
+            .session
+            .game_modes
+            .skills
+            .iter()
+            .flat_map(|snapshot| &snapshot.abilities)
+            .map(|info| SpellbookItemView {
+                id: SpellbookItemId::Survival(info.ability),
+                name: info.ability.name().into(),
+                subtext: String::new(),
+                icon_fdid: ability_icon(info.ability),
+                passive: false,
+                available_at: None,
+                cooldown_fraction: 0.0,
+            })
+            .collect();
+        let categories = if items.is_empty() {
+            Vec::new()
+        } else {
+            vec![SpellbookCategory {
+                name: "Survival".into(),
+                groups: vec![SpellbookGroup {
+                    name: "Survival Abilities".into(),
+                    items,
+                }],
+            }]
+        };
+        SpellbookFrameState {
+            categories,
+            // Preserve the existing Player Spells frame portrait across its pages.
+            portrait_fdid: self.spellbook_spec_icon(),
+            ..Default::default()
+        }
+    }
+
+    fn spellbook_spec_icon(&self) -> u32 {
+        self.spells
+            .catalog()
+            .zip(self.account.spells.spec())
+            .and_then(|(data, spec)| data.tabs.specs.get(&spec))
+            .map_or(0, |spec| spec.icon_fdid)
     }
 
     fn apply_spellbook_overrides(&self, categories: &mut [SpellbookCategory]) {
@@ -382,12 +430,15 @@ impl GameClient {
             .flat_map(|category| &mut category.groups)
             .flat_map(|group| &mut group.items)
         {
-            let effective = self.effective_spell(item.spell_id);
+            let SpellbookItemId::Spell(spell_id) = item.id else {
+                continue;
+            };
+            let effective = self.effective_spell(spell_id);
             let replacement = self
                 .spells
                 .catalog()
                 .and_then(|data| data.get(effective))
-                .filter(|_| effective != item.spell_id);
+                .filter(|_| effective != spell_id);
             let timer = self
                 .account
                 .spells
@@ -862,6 +913,12 @@ impl GameClient {
         if action.starts_with("talent:") {
             return self.apply_talent_action(action);
         }
+        if let Some(item) = parse_spellbook_cast(action)? {
+            return match item {
+                SpellbookItemId::Spell(spell_id) => self.cast_spell(spell_id),
+                SpellbookItemId::Survival(ability) => self.use_survival_ability(ability),
+            };
+        }
         let book = &mut self.spells.book;
         if action.is_empty() {
         } else if action == ACTION_SPELLBOOK_CLOSE {
@@ -882,11 +939,6 @@ impl GameClient {
                 .parse()
                 .map_err(|_| format!("Bad spellbook tab {action}"))?;
             book.page = 0;
-        } else if let Some(spell) = action.strip_prefix(ACTION_SPELLBOOK_CAST) {
-            let spell_id = spell
-                .parse()
-                .map_err(|_| format!("Bad spellbook spell {action}"))?;
-            self.cast_spell(spell_id)?;
         } else {
             return Err(format!("Unknown spellbook action: {action}").into());
         }

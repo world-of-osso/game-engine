@@ -5,7 +5,9 @@ use game_engine_core::input_bindings_data::{BindingKey, InputBinding, InputBindi
 use game_engine_ui_model::main_action_bar_component::{
     ActionBar, MainActionBarState, main_action_bar_screen,
 };
-use game_engine_ui_model::player_spells_data::PlayerSpellsTab;
+use game_engine_ui_model::player_spells_data::{
+    PlayerSpellsTab, SpellbookItemId, SpellbookItemView,
+};
 use godot::prelude::*;
 use shared::protocol::ActionRef;
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
@@ -65,17 +67,21 @@ fn load_sidebarbinds_state() -> Result<MainActionBarState, String> {
 
 fn assign_preview_spells(
     state: &mut MainActionBarState,
-    icons: &[&game_engine_ui_model::player_spells_data::SpellbookItemView],
+    icons: &[&SpellbookItemView],
 ) -> Result<(), String> {
     let mut spells = PlayerSpells::default();
     for bar in ActionBar::ALL {
         for index in 0..game_engine_ui_model::main_action_bar_component::MAIN_BAR_BUTTONS {
             let spell = icons[index % icons.len()];
+            let SpellbookItemId::Spell(id) = spell.id else {
+                return Err("Sidebar preview requires standard spells".into());
+            };
+            let action = ActionRef::Spell(id);
             let request = bar
-                .assignment(index, ActionRef::Spell(spell.spell_id), 0)
+                .assignment(index, action, 0)
                 .ok_or("Preview assignment outside action bar")?;
             spells.apply_assignment(&request);
-            if spells.slot(bar.action_slot(index)) != Some(ActionRef::Spell(spell.spell_id)) {
+            if spells.slot(bar.action_slot(index)) != Some(action) {
                 return Err("Preview assignment did not update slot".into());
             }
             state.bar_mut(bar)[index].icon_fdid = spell.icon_fdid;

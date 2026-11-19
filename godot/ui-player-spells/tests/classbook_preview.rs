@@ -1,4 +1,4 @@
-use game_engine_ui_model::player_spells_data::PlayerSpellsTab;
+use game_engine_ui_model::player_spells_data::{PlayerSpellsTab, SpellbookItemId};
 use game_engine_ui_player_spells::spellbook_preview::load_class_preview_state;
 
 #[test]
@@ -16,14 +16,14 @@ fn non_mage_preview_contains_own_spells_and_spec_tree() {
                 .groups
                 .iter()
                 .flat_map(|group| &group.items)
-                .any(|item| item.spell_id == spell)
+                .any(|item| item.id == SpellbookItemId::Spell(spell))
         );
         assert!(
             !book.categories[0]
                 .groups
                 .iter()
                 .flat_map(|group| &group.items)
-                .any(|item| item.spell_id == 116)
+                .any(|item| item.id == SpellbookItemId::Spell(116))
         );
         let talents = load_class_preview_state(&data, PlayerSpellsTab::Talents, class, spec)
             .unwrap()
@@ -56,10 +56,16 @@ fn paladin_preview_does_not_pretend_effects_and_artifact_abilities_are_known() {
             .flat_map(|c| &c.groups)
             .flat_map(|g| &g.items)
             .collect();
-        assert!(items.iter().any(|item| item.spell_id == 26573));
+        assert!(
+            items
+                .iter()
+                .any(|item| item.id == SpellbookItemId::Spell(26573))
+        );
         for effect_or_artifact in [81297, 114852, 114871, 200654, 205273, 209202] {
             assert!(
-                !items.iter().any(|item| item.spell_id == effect_or_artifact),
+                !items
+                    .iter()
+                    .any(|item| item.id == SpellbookItemId::Spell(effect_or_artifact)),
                 "Paladin spec {spec} incorrectly knows effect/artifact spell {effect_or_artifact}"
             );
         }

@@ -22,6 +22,9 @@ VERIFIED: A real Forever waterskin sip grew the rendered thirst arc through two 
 ## Seated food and drink — 2026-11-18
 
 [Retail rows and rig trace](systems/spell-visuals.md#seated-food-and-drink) identify the right-palm bread grip and unit scale and the seated-aura interrupt rule. The seated player now releases ground-foot IK.
+## Character frame model hidden on reopen — 2026-11-18
+
+VERIFIED: The deployed Forever frame can reopen blank while the offscreen player viewport is valid. Restoring the authored model and item frame levels fixes the covered model on reopen in Survival and standard gameplay. See [[character-frame-model-reopen]] for the screen-pixel checks and the separate meter and weapon findings.
 
 ## Opaque-scene water reflections — 2026-11-18
 

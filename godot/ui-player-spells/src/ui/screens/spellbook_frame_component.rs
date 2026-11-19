@@ -50,7 +50,10 @@ pub const ACTION_SPELLBOOK_CLOSE: &str = "spellbook_close";
 pub const ACTION_PLAYER_SPELLS_TAB: &str = "player_spells_tab:";
 pub const ACTION_ACTIVATE_SPEC: &str = "player_spells_activate:";
 
-use game_engine_ui_model::player_spells_data::{PlayerSpellsTab, SpellbookItemView};
+use game_engine_ui_model::character_frame::{ability_action, parse_ability_action};
+use game_engine_ui_model::player_spells_data::{
+    PlayerSpellsTab, SpellbookItemId, SpellbookItemView,
+};
 
 pub fn pressed_player_spells_tab(
     bindings: &game_engine_core::input_bindings_data::InputBindingsData,
@@ -321,6 +324,34 @@ pub fn frame_layout(viewport: [f32; 2]) -> (f32, [f32; 2]) {
 
 pub fn spell_item_name(spell_id: u32) -> String {
     format!("SpellBookItem{spell_id}")
+}
+
+fn book_item_name(id: SpellbookItemId) -> String {
+    match id {
+        SpellbookItemId::Spell(spell_id) => spell_item_name(spell_id),
+        SpellbookItemId::Survival(ability) => format!("SpellBookSurvivalItem{ability:?}"),
+    }
+}
+
+fn book_item_action(id: SpellbookItemId) -> String {
+    let payload = match id {
+        SpellbookItemId::Spell(spell_id) => spell_id.to_string(),
+        SpellbookItemId::Survival(ability) => ability_action(ability),
+    };
+    format!("{ACTION_SPELLBOOK_CAST}{payload}")
+}
+
+pub fn parse_spellbook_cast(action: &str) -> Result<Option<SpellbookItemId>, String> {
+    let Some(payload) = action.strip_prefix(ACTION_SPELLBOOK_CAST) else {
+        return Ok(None);
+    };
+    if let Some(ability) = parse_ability_action(payload) {
+        return Ok(Some(SpellbookItemId::Survival(ability)));
+    }
+    let spell = payload
+        .parse()
+        .map_err(|_| format!("Bad spellbook action: {action}"))?;
+    Ok(Some(SpellbookItemId::Spell(spell)))
 }
 
 pub fn category_tab_name(index: usize) -> String {
