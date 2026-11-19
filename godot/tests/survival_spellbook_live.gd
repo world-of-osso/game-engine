@@ -1,6 +1,6 @@
 extends "res://tests/world_merchant_flow.gd"
 
-# Private realm: one standard character and one Human Militia survivor on
+# Private realm: one standard character and one living Human Militia survivor on
 # GODOT_TEST_ACCOUNT. Optional PANEL_SHOTS saves native Forever evidence.
 const SURVIVAL_MODE_BUTTON := "GameModeButton_100001"
 const BOOK_UI := "SpellBookUI"
@@ -15,6 +15,8 @@ func run_test() -> void:
 	if not await connect_fixture():
 		return
 	if not await enter_mode(true):
+		return
+	if not await until(func(): return shown_control("UnitFramesUI", "PlayerManaBarText") != null, "living Militia survivor"):
 		return
 	if not await check_survival_book():
 		return
@@ -79,7 +81,7 @@ func check_survival_book() -> bool:
 			return false
 	var sprint := shown_control(BOOK_UI, "SpellBookSurvivalItemSprintButton")
 	await hover_point(sprint.get_global_rect().get_center())
-	if not await until(func(): return sprint_tooltip_has("Run 35% faster"), "Sprint spellbook tooltip"):
+	if not await until(func(): return tooltip_has("Sprint", "Run 35% faster"), "Sprint spellbook tooltip"):
 		return false
 	if not await save_crop(shown_control(BOOK_UI, "SpellBookRoot").get_global_rect(), "survival-spellbook-3x.png"):
 		return false
@@ -90,28 +92,43 @@ func check_survival_book() -> bool:
 	if not await until(func(): return shown_control(BAR_UI, "ActionButton4CheckedTexture") == null, "Sprint turned off"):
 		return false
 
-	# Forever's default main bar has nine buttons. Slot 9 is empty on a new survivor.
-	var slot := shown_control(BAR_UI, "ActionButton9")
-	if slot == null or slot.get_global_rect().intersects(sprint.get_global_rect()):
-		fail("Destination action button missing or overlapped")
+	return await check_spellbook_drag()
+
+func check_spellbook_drag() -> bool:
+	# Give slot 9 a different ability first so a persisted Sprint cannot satisfy the test.
+	if not await assign_slot_nine("Dodge"):
 		return false
-	await drag_between(sprint, slot)
 	await tap(KEY_P)
-	# The book fills most of the viewport; if slot 12 was covered, the test must fail.
-	await hover_point(slot.get_global_rect().get_center())
-	if not await until(func(): return sprint_tooltip_has("Run 35% faster"), "Sprint assigned to slot 9"):
+	if not await until(func(): return shown_control(BOOK_UI, "SpellBookSurvivalItemSprintButton") != null, "reopened Survival book"):
+		return false
+	if not await assign_slot_nine("Sprint"):
+		return false
+	var slot := shown_control(BAR_UI, "ActionButton9")
+	await click_control(slot, MOUSE_BUTTON_LEFT)
+	if not await until(func(): return shown_control(BAR_UI, "ActionButton9CheckedTexture") != null, "server-confirmed Sprint toggle from the assigned button"):
 		return false
 	await click_control(slot, MOUSE_BUTTON_LEFT)
-	return await until(func(): return shown_control(BAR_UI, "ActionButton9CheckedTexture") != null, "server-confirmed Sprint toggle from the assigned button")
+	return await until(func(): return shown_control(BAR_UI, "ActionButton9CheckedTexture") == null, "Sprint turned off from slot 9")
+
+func assign_slot_nine(ability: String) -> bool:
+	var source := shown_control(BOOK_UI, "SpellBookSurvivalItem%sButton" % ability)
+	var slot := shown_control(BAR_UI, "ActionButton9")
+	if not source or not slot or slot.get_global_rect().intersects(source.get_global_rect()):
+		fail("Source or destination missing or overlapped: " + ability)
+		return false
+	await drag_between(source, slot)
+	await tap(KEY_P)
+	await hover_point(slot.get_global_rect().get_center())
+	return await until(func(): return tooltip_has(ability), ability + " assigned to slot 9")
 
 func rendered_icon(ability: String) -> bool:
 	var icon := shown_control(BOOK_UI, "SpellBookSurvivalItem%sIcon" % ability)
 	var part := icon.find_child("Part0", true, false) as TextureRect if icon else null
 	return part != null and part.texture != null
 
-func sprint_tooltip_has(description: String) -> bool:
+func tooltip_has(title: String, description := "") -> bool:
 	var tooltip: Dictionary = client.tooltip_state()
-	return tooltip.visible and tooltip.title == "Sprint" and description in " ".join(tooltip.lines)
+	return tooltip.visible and tooltip.title == title and (description.is_empty() or description in " ".join(tooltip.lines))
 
 func drag_between(source: Control, destination: Control) -> void:
 	var origin := source.get_global_rect().get_center()
