@@ -541,3 +541,7 @@ Updated [[icon-masks]]: Forever `ColoredProgressBarTemplate` fills declare `Fore
 ## 2026-11-15 — Forever profession atlas and opener
 
 VERIFIED: updated [[forever-data#profession-ui-atlas-rows--2026-11-15]] with the pinned-versus-active atlas4058 crop and candidate provenance. VERIFIED: updated [[native-professions-crafting#profession-book-opener-lifecycle--2026-11-15]] with the summary-frame missing-quantity root cause and live regression. Before/after1920×1080 captures and3× crops are under `/syncthing/AgentShared/2026-11-15/forever-profession-atlas/`; no `data/` files were committed.
+
+## 2026-11-19 — Forever `/loc`
+
+Updated [[chat-frame]] with the addon and TrinityCore references, replicated-position authority, and shared World Map percentages.

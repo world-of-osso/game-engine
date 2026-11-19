@@ -14,6 +14,7 @@ pub struct MapIdentity {
     pub name: String,
     pub wdt_fdid: u32,
     pub loading_screen_id: u32,
+    pub area_table_id: u32,
 }
 
 pub struct MapCatalog {
@@ -65,12 +66,13 @@ fn parse_maps(
         .first()
         .ok_or_else(|| format!("{source}: empty CSV"))?;
     let index = |column| header_index(header, column, Path::new(source));
-    let [id, directory, name, wdt, loading] = [
+    let [id, directory, name, wdt, loading, area] = [
         index("ID")?,
         index("Directory")?,
         index("MapName_lang")?,
         index("WdtFileDataID")?,
         index("LoadingScreenID")?,
+        index("AreaTableID")?,
     ];
     records
         .into_iter()
@@ -100,6 +102,7 @@ fn parse_maps(
                 name: field(name)?.clone(),
                 wdt_fdid: number(wdt)?,
                 loading_screen_id: number(loading)?,
+                area_table_id: number(area)?,
             })
         })
         .collect()

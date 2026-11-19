@@ -289,6 +289,8 @@ pub const FACTION_GROUP_ALLIANCE: u32 = 2;
 pub const FACTION_GROUP_HORDE: u32 = 4;
 /// `AreaTable.Flags[0]` sanctuary bit (TrinityCore `AREA_FLAG_SANCTUARY`).
 const AREA_FLAG_SANCTUARY: u32 = 0x800;
+/// TrinityCore TerrainInfo::GetZoneId: only a flagged subzone uses its immediate parent.
+const AREA_FLAG_IS_SUBZONE: u32 = 0x4000_0000;
 
 struct AreaRow {
     name: String,
@@ -359,6 +361,21 @@ impl AreaCatalog {
     /// `GetZoneText`: the zone the area belongs to, its top-level ancestor.
     pub fn zone(&self, area_id: u32) -> Option<&str> {
         self.lineage(area_id).last().map(|area| area.name.as_str())
+    }
+
+    /// The exact terrain zone and area names, following the server's AreaTable rule.
+    pub fn terrain_names(&self, area_id: u32) -> (Option<&str>, Option<&str>) {
+        let Some(area) = self.areas.get(&area_id) else {
+            return (None, None);
+        };
+        let zone_id = if area.flags & AREA_FLAG_IS_SUBZONE != 0 && area.parent != 0 {
+            area.parent
+        } else {
+            area_id
+        };
+        let zone = self.name(zone_id).filter(|name| !name.is_empty());
+        let area = self.name(area_id).filter(|name| !name.is_empty());
+        (zone, area)
     }
 
     /// Area then its ancestors, bounded against cyclic data.

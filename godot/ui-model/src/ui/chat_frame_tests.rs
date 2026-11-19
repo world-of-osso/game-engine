@@ -157,6 +157,20 @@ fn numbered_mode_channels_send_and_label_retail_chat_lines() {
 }
 
 #[test]
+fn loc_command_recognizes_only_the_bare_case_insensitive_slash_token() {
+    for input in ["/loc", " /LoC\t "] {
+        assert_eq!(parse_chat_input(input, None), ChatCommand::Location);
+    }
+    for input in ["/location", "/loc Bob"] {
+        assert_eq!(
+            parse_chat_input(input, None),
+            ChatCommand::System(vec![UNKNOWN_COMMAND_TEXT.into()])
+        );
+    }
+    assert_eq!(parse_chat_input("loc", None), say("loc"));
+}
+
+#[test]
 fn whisper_and_reply_target_the_named_player() {
     assert_eq!(
         parse_chat_input("/w Bob hi there", None),
