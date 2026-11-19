@@ -6,7 +6,7 @@ extends SceneTree
 ## - REMOTE_MOTION_ROLE=mover: enters the world, waits for the observer, then runs,
 ##   backpedals, strafes (both sides and two diagonals), walks (Z), and jumps using
 ##   real key events. It checks its own strafe clip, bones and model-only yaw.
-## - REMOTE_MOTION_ROLE=observer: enters the world, turns to face the mover's character and
+## - REMOTE_MOTION_ROLE=observer: enters the world, frames the mover's character and
 ##   records its model's animation ID each frame per announced phase. It passes when every
 ##   moving phase played its clip with changing bones, every strafe reached its
 ##   yaw without turning the unit root, and every stop returned to neutral Stand 0.
@@ -20,7 +20,6 @@ extends SceneTree
 const Probe := preload("res://tests/player_locomotion_probe.gd")
 const READY_FILE := "observer_ready"
 const PHASE_FILE := "mover_phase"
-const YAW_TOLERANCE := 0.12
 const MODEL_YAW_TOLERANCE := 0.025
 const ROOT_YAW_TOLERANCE := 0.002
 
@@ -60,7 +59,6 @@ var shots := OS.get_environment("REMOTE_MOTION_SHOTS")
 var NAME := OS.get_environment("REMOTE_MOTION_CHARACTER")
 var OTHER := OS.get_environment("REMOTE_MOTION_OTHER")
 var SYNC := OS.get_environment("REMOTE_MOTION_SYNC")
-var turn_sign := 0.0
 var shot := 0
 
 func _initialize() -> void:
@@ -121,7 +119,7 @@ func move(client: Node) -> void:
 		return
 	var root_yaw := player.rotation.y
 	var start := player.global_position
-	await frame_character(client, 8.0)
+	await frame_character(client, root_yaw + PI / 2.0, 8.0)
 	await snapshot("neutral-before", player)
 	for entry in SCHEDULE:
 		var phase: String = entry[0]
@@ -190,13 +188,10 @@ func observe(client: Node) -> void:
 	if bound != "":
 		fail(OTHER + ": " + bound)
 		return
-	var deadline := Time.get_ticks_msec() + 20000
-	while not await face(player, other):
-		if Time.get_ticks_msec() > deadline:
-			fail("Could not turn to face " + OTHER)
-			return
-	release_turn()
-	await frame_character(client, 9.0)
+	# Put the camera on the side of the observer opposite the mover. The orbit
+	# looks back at the observer and continues toward the mover beyond them.
+	var away := player.global_position - other.global_position
+	await frame_character(client, atan2(away.x, away.z), 9.0)
 	await snapshot("ready", other)
 	var ready := FileAccess.open(SYNC.path_join(READY_FILE), FileAccess.WRITE)
 	ready.close()
@@ -305,31 +300,9 @@ func yaw_matches(probe: Probe, player: Node3D, root_yaw: float, wanted: float) -
 	return abs(angle_difference(root_yaw, player.rotation.y)) < ROOT_YAW_TOLERANCE \
 		and abs(angle_difference(wanted, probe.model.rotation.y)) < MODEL_YAW_TOLERANCE
 
-## Turn the character toward `target` with the arrow keys; whether it already faces it.
-func face(player: Node3D, target: Node3D) -> bool:
-	await process_frame
-	var d := target.global_position - player.global_position
-	var error := angle_difference(player.rotation.y + PI / 2.0, atan2(d.x, d.z))
-	if turn_sign == 0.0:
-		var before := player.rotation.y
-		push_key(KEY_RIGHT, true)
-		for _frame in 10:
-			await process_frame
-		push_key(KEY_RIGHT, false)
-		await process_frame
-		turn_sign = 1.0 if angle_difference(before, player.rotation.y) >= 0.0 else -1.0
-		return false
-	push_key(KEY_RIGHT, abs(error) > YAW_TOLERANCE and sign(error) == turn_sign)
-	push_key(KEY_LEFT, abs(error) > YAW_TOLERANCE and sign(error) == -turn_sign)
-	return abs(error) <= YAW_TOLERANCE
-
-func release_turn() -> void:
-	push_key(KEY_RIGHT, false)
-	push_key(KEY_LEFT, false)
-
 ## Offset the orbit so the observer's avatar does not cover the mover.
-func frame_character(client: Node, distance: float) -> void:
-	client.set_camera_orbit(float(client.account_state().camera_yaw) + 0.35, -0.23, distance)
+func frame_character(client: Node, yaw: float, distance: float) -> void:
+	client.set_camera_orbit(yaw + 0.35, -0.23, distance)
 	for _frame in 30:
 		await process_frame
 
