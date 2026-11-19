@@ -14,7 +14,8 @@ extends SceneTree
 ## REMOTE_MOTION_PASSWORD, REMOTE_MOTION_CHARACTER (card 0), REMOTE_MOTION_OTHER (the other
 ## client's character), REMOTE_MOTION_SYNC (shared empty directory), and
 ## REMOTE_MOTION_SHOTS (output directory). Place both characters a few yards apart
-## with `game-server-admin teleport` while offline.
+## with `game-server-admin teleport` while offline and save the Forever HUD preset
+## for each owned character.
 
 const Probe := preload("res://tests/player_locomotion_probe.gd")
 const READY_FILE := "observer_ready"
@@ -67,7 +68,9 @@ func _initialize() -> void:
 	call_deferred("run_test")
 
 func run_test() -> void:
+	root.content_scale_size = Vector2i.ZERO
 	root.size = Vector2i(1280, 720)
+	root.notification(Node.NOTIFICATION_WM_MOUSE_ENTER)
 	var server := OS.get_environment("GODOT_TEST_SERVER")
 	if not server.begins_with("127.0.0.1:") or server.ends_with(":0"):
 		fail("GODOT_TEST_SERVER must select a loopback server port")
@@ -91,9 +94,8 @@ func run_test() -> void:
 		return
 	if not await enter_world(client):
 		return
-	var skin_error: String = client.preview_world_skin(true)
-	if not skin_error.is_empty() or client.account_state().ui_skin != "Forever":
-		fail("Forever HUD not active: " + skin_error)
+	if client.account_state().ui_skin != "Forever":
+		fail("Saved Forever HUD preset is not active for " + NAME)
 		return
 	client.set_world_minutes(720.0)
 	print("TRACE skin=", client.account_state().ui_skin)
@@ -344,14 +346,17 @@ func snapshot(label: String, target: Node3D) -> void:
 func enter_world(client: Node) -> bool:
 	if not await wait_until(client, func(state): return state.screen == "CharacterSelect" and state.reply_received, 20000, "CharacterSelect"):
 		return false
-	var ui = client.get_node("CharacterSelectUI")
-	await click_control(ui.find_child("CharCard_0", true, false))
-	await process_frame
-	var selected = ui.find_child("CharSelectCharacterName", true, false)
-	if selected.text != NAME:
-		fail("Card 0 is %s, not %s" % [selected.text, NAME])
+	if not await wait_until(client, func(_state): return visible_control(client, "EnterWorld") != null, 90000, "revealed character roster"):
 		return false
-	await click_control(ui.find_child("EnterWorld", true, false))
+	var selected := visible_control(client, "CharSelectCharacterName") as Label
+	if selected == null or selected.text != NAME:
+		fail("Roster did not select " + NAME)
+		return false
+	var enter := visible_control(client, "EnterWorld")
+	print("TRACE click EnterWorld for %s at %s" % [NAME, enter.get_global_rect().get_center()])
+	await click_control(enter)
+	if not await wait_until(client, func(state): return state.screen in ["Loading", "InWorld"], 20000, "EnterWorld transition"):
+		return false
 	var ready := func(state):
 		return state.screen == "InWorld" and state.selected_character_name == NAME \
 			and state.local_player_position != null and state.terrain.pending_count == 0 \
@@ -379,11 +384,26 @@ func push_key(keycode: Key, pressed: bool) -> void:
 	key.pressed = pressed
 	root.push_input(key, true)
 
+func visible_control(client: Node, node_name: String) -> Control:
+	var ui := client.get_node_or_null("CharacterSelectUI")
+	if ui == null:
+		return null
+	var node := ui.find_child(node_name, true, false) as Control
+	if node != null and node.is_visible_in_tree():
+		return node
+	return null
+
 func click_control(control: Control) -> void:
 	var point := control.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input(motion, true)
+	await process_frame
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = point
+		event.global_position = point
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = pressed
 		root.push_input(event, true)
