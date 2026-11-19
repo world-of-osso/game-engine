@@ -1,3 +1,7 @@
+## Retail footstep volume — 2026-11-19
+
+Retail 70688 defaults and footstep call, 70448 terrain/kit rows, and the c103f462c gain/source diagnosis: [[retail-footstep-volume]].
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.

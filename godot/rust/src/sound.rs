@@ -14,7 +14,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use crate::sound_footsteps::{FootstepFiles, Footsteps};
+use crate::sound_footsteps::{FootstepAssets, FootstepSample, Footsteps};
 use crate::sound_ui_kits::UiKits;
 
 struct Channel {
@@ -303,6 +303,7 @@ impl NativeSound {
             music_volume: music,
             ambient_volume: ambient,
             effects_volume: 0.0,
+            listener_at_character: true,
             music_enabled,
             muted,
         };
@@ -321,20 +322,18 @@ impl NativeSound {
 
 impl NativeSound {
     pub fn load_footsteps(&mut self, data_root: &Path) -> Result<(), String> {
-        self.footsteps.load(data_root)
+        self.footsteps.install(FootstepAssets::read(data_root)?);
+        Ok(())
     }
 
     pub fn observe_footstep(
         &mut self,
-        player_id: u64,
-        race: u8,
-        phase: (usize, u16, f32, f32),
-        position: Vector3,
-        surface: game_engine_core::footstep_data::FootstepSurface,
+        sample: FootstepSample,
+        surface: u8,
+        splash: bool,
         settings: &SoundOptionsFile,
     ) {
-        self.footsteps
-            .observe(player_id, race, phase, position, surface, settings);
+        self.footsteps.observe(sample, surface, splash, settings);
     }
 
     pub fn stop_footsteps(&mut self) {
@@ -356,8 +355,8 @@ impl NativeSound {
         self.ambient.cursors.clear();
     }
 
-    pub fn apply_footsteps(&mut self, files: FootstepFiles) -> Result<(), String> {
-        self.footsteps.apply(files)
+    pub fn install_footsteps(&mut self, assets: FootstepAssets) {
+        self.footsteps.install(assets);
     }
 
     pub fn sync(&mut self, zone: Option<u32>, settings: &SoundOptionsFile) -> Result<(), String> {

@@ -1,4 +1,5 @@
 - [Player strafe animation](systems/animation.md#retail-strafe-animation-and-model-yaw) — Retail 70688 ground/swim gait rows and model-only damped yaw, shared by local prediction and remote presentation.
+- [Retail footstep volume](investigations/retail-footstep-volume.md) — Local M2 contact timing, Elwynn terrain-to-kit join, native gain and Retail CVar defaults.
 - [Opaque-scene water reflections](investigations/ocean-reflection.md) — Retail Liquid Detail and DB2 evidence; opt-in screen-space Water, matched Windows 1080p FPS, and three crop pairs.
 - [Sunsong Ranch crop transitions](investigations/sunsong-crop-transitions.md) — DB2 and TrinityCore display joins, historical ripening puff, and the Survival blend when the M2 has no spawn clip.
 - [White NPC portrait after template caching](investigations/portrait-world-template.md) — VERIFIED: the direct Transient fixture isolates missing prepared NPC appearance in detached template hits; complete-parts requests restore pixel-identical cold/warm heads.
