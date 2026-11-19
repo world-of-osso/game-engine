@@ -109,6 +109,7 @@ Retail's `CombatLogProcessor:GenerateMessage` (PR = `Blizzard_CombatLogProcessor
 - `src/scenes/tooltip_frame/mod.rs` — chat links feed the shared spell tooltip.
 - `godot/ui-model/src/lib.rs` — compiles `chat_data`, `chat_frame`, `chat_frame_component` and `group_state` for the Godot host.
 - `godot/rust/src/chat.rs` — Godot host: `ChatModel` (receive, submit, click, scroll, flash, leave world), `ChatFrameUI` RegistryUi, keyboard focus, wheel, Copy Chat, combat log unit names and reaction to the player.
+- `godot/rust/src/chat/location.rs` — Forever `/loc` system line from the replicated position and existing map and area catalogs.
 - `godot/rust/src/account.rs`, `godot/network/src/lib.rs` — `ChatMessage` and `LogXpGain` in, `ChatMessage`/`EmoteIntent` out.
 - `godot/ui-model/src/game/chat_data.rs` — XP chat type, colour and gain formatting.
 
@@ -123,4 +124,5 @@ Retail's `CombatLogProcessor:GenerateMessage` (PR = `Blizzard_CombatLogProcessor
 - `godot/network/src/wire_tests.rs::xpchat_native_bridge_receives_log_xp_gain` — real loopback UDP receipt through the default bridge.
 - `godot/rust/src/account.rs::tests::xpchat_account_dispatches_gain_without_deriving_it_from_xp_state` — wire-message dispatch, with bar-only updates creating no notice.
 - `godot/rust/src/chat_tests.rs::xpchat_*` — exact strings, XP type/colour and tab routing for normal/rested/group kills, quest/other rewards and a victim removed before the gain.
+- `godot/rust/src/chat/location.rs`: `loc_command_*` checks WoW axes, authored map percentages and missing data; `godot/tests/world_loc_live.gd` checks the Forever chat line on private UDP 5981 when the rendered position differs from the server replica.
 - `godot/tests/world_chat_flow.gd` — live Godot client on a private server: geometry, MOTD, edit box header, W types without moving, server echoes of `/say` `/y` `/e`, offline-whisper error, `/join` and `/help` lines, wheel scroll and Scroll to bottom, `/` prefill, Up history, Escape without the game menu, Combat Log tab.

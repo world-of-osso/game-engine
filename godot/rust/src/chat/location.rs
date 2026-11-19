@@ -32,16 +32,16 @@ impl GameClient {
             crate::frame_error::report_once(&error);
         }
         let catalog = self.world_map.data().map(|data| &data.catalog);
-        let map_name = self
+        let map = self
             .terrain
             .map_wdt
             .as_ref()
-            .filter(|map| map.map_id == map_id)
-            .map(|map| map.name.as_str());
-        let (zone, area) = self
-            .terrain
-            .area_id_at(position.x, position.z)
-            .map_or((None, None), |id| self.minimap.terrain_area_names(id));
+            .filter(|map| map.map_id == map_id);
+        // TrinityCore TerrainInfo::GetAreaId uses Map.AreaTableID if the terrain has no area.
+        let map_area = map.map(|map| map.area_table_id).filter(|id| *id != 0);
+        let area_id = self.terrain.area_id_at(position.x, position.z).or(map_area);
+        let (zone, area) = area_id.map_or((None, None), |id| self.minimap.terrain_area_names(id));
+        let map_name = map.map(|map| map.name.as_str());
         Some(format_location(
             map_id, map_name, zone, area, world_xyz, catalog,
         ))

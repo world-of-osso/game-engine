@@ -180,16 +180,16 @@ fn forever_liquids_are_isolated_from_colliding_retail_ids_and_missing_tables() {
         fs::copy(&source, retail_dir.join(format!("{table}.csv"))).unwrap();
         fs::copy(&source, forever_dir.join(format!("{table}.csv"))).unwrap();
     }
-    let header = "ID,Directory,MapName_lang,WdtFileDataID\n";
+    let header = "ID,Directory,MapName_lang,WdtFileDataID,AreaTableID\n";
     fs::write(
         retail_dir.join("Map.csv"),
-        format!("{header}0,Azeroth,Retail,1\n"),
+        format!("{header}0,Azeroth,Retail,1,0\n"),
     )
     .unwrap();
     fs::write(
         forever_dir.join("Map.csv"),
         format!(
-            "{header}0,Other,Collision,2\n2991,2991,Zephras,3\n2992,Azeroth,DirectoryCollision,4\n"
+            "{header}0,Other,Collision,2,0\n2991,2991,Zephras,3,0\n2992,Azeroth,DirectoryCollision,4,0\n"
         ),
     )
     .unwrap();

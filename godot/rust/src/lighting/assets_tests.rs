@@ -64,7 +64,7 @@ fn copy_retail_fixture(source: &Path, root: &Path) {
 }
 
 fn write_forever_fixture(source: &Path, forever: &Path) {
-    fs::write(forever.join("Map.csv"), "ID,Directory,MapName_lang,WdtFileDataID\n0,Azeroth,Forever Azeroth,1\n2991,2991,Zephras Isle,7198644\n").unwrap();
+    fs::write(forever.join("Map.csv"), "ID,Directory,MapName_lang,WdtFileDataID,AreaTableID\n0,Azeroth,Forever Azeroth,1,0\n2991,2991,Zephras Isle,7198644,0\n").unwrap();
     let light = fs::read_to_string(source.join("Light.csv")).unwrap();
     let header = light.lines().next().unwrap();
     // Same LightParams ID as retail deliberately tests product namespace isolation.
