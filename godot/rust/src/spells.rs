@@ -46,11 +46,7 @@ pub(crate) use action_bar::cooldown_text;
 #[cfg(debug_assertions)]
 pub(crate) use action_bar::sync_action_bar_swipes;
 #[cfg(test)]
-use floating_text::combat_text_size;
-#[cfg(test)]
 use game_engine_core::spellbook_data::{SpellbookSpell, SpellbookTab};
-#[cfg(test)]
-use shared::protocol::{CombatLogEvent, CombatLogKind};
 #[cfg(test)]
 use spellbook::{placed_book_rect, spellbook_categories};
 
@@ -98,7 +94,6 @@ pub(crate) struct SpellsHud {
     self_float_x_dir: f32,
     self_float_offset_adjustment: f32,
     /// Numbers floated so far, indexing each one's start offset.
-    floats_spawned: u32,
     /// Offline capture holds the live texts at their age instead of advancing them.
     combat_text_hold: bool,
     /// Spell ids sent, oldest first, for automation.
@@ -143,7 +138,6 @@ impl Default for SpellsHud {
             self_float_layer: None,
             self_float_x_dir: 1.0,
             self_float_offset_adjustment: crate::combat_text::incoming::TEXT_OFFSET_ADJUSTMENT,
-            floats_spawned: 0,
             combat_text_hold: false,
             sent: Vec::new(),
             held_cast_bindings: Default::default(),
@@ -446,47 +440,6 @@ impl GameClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn combat_text_is_larger_for_a_crit_and_smaller_for_a_glancing_blow() {
-        let hit = CombatLogEvent {
-            source: Some(1),
-            target: Some(2),
-            spell_id: None,
-            school_mask: 1,
-            amount: 10,
-            overflow: 0,
-            absorbed: 0,
-            resisted: 0,
-            blocked: 0,
-            crit: false,
-            glancing: false,
-            periodic: false,
-            extra_spell_id: None,
-            timestamp_unix_ms: 0,
-            kind: CombatLogKind::Damage,
-        };
-        let crit = CombatLogEvent {
-            crit: true,
-            ..hit.clone()
-        };
-        let glancing = CombatLogEvent {
-            glancing: true,
-            ..hit.clone()
-        };
-        let size = |event: &CombatLogEvent| {
-            let text = crate::combat_text::text_for(event, crate::combat_text::Attacker::Player)
-                .expect("a hit draws");
-            combat_text_size(event, text.style)
-        };
-        // A crit carries `WorldTextCritScreenY_v2 / WorldTextScreenY_v2` (1.833x) over a hit.
-        let crit_size = (64.0 * crate::combat_text::CRIT_SCALE).round() as i32;
-        assert_eq!(
-            [size(&hit), size(&crit), size(&glancing)],
-            [64, crit_size, 48]
-        );
-        assert_eq!(crit_size, 117);
-    }
 
     fn spell(id: u32, available_at: Option<u32>) -> SpellbookSpell {
         SpellbookSpell {

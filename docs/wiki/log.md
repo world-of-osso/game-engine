@@ -4,6 +4,9 @@
 ## NPC nameplate height — 2026-11-18
 
 - [Wretched Ghoul anchor](investigations/npc-nameplate-height.md): resolved Retail's NPC dispatch to the posed `PlayerName` point, with box extent and object-scale branches only when the attachment is absent.
+## Floating combat text — 2026-11-19
+
+[Combat-text parity audit](investigations/floating-combat-text-parity.md): Retail 70688 world strings use their own height/depth, priority and fade paths, not the name-sprite 1/d formula. The self frame handles fully mitigated damage and the Lua reduction fallback independently of outgoing switches. The audit links the Forever private-run crops and lists remaining native placement and wire gaps.
 
 ## Forever navigation, Settings and minimap — 2026-11-18
 
