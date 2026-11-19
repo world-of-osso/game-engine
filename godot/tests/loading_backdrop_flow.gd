@@ -2,7 +2,8 @@ extends SceneTree
 
 # Render a saved-token login and click Enter World on the private Stormwind fixture.
 # Launch with --server 127.0.0.1:<private port>, no --screen, and the disposable
-# launcher token/name environment. Supply LOAD_PROOF_OUTPUT and LOAD_PROOF_WIDTH.
+# launcher token/name environment and --render-thread safe for same-frame readback.
+# Supply LOAD_PROOF_OUTPUT, LOAD_PROOF_WIDTH and LOAD_PROOF_CHARACTER.
 const TIMEOUT := 160000
 var client: Node
 var output := OS.get_environment("LOAD_PROOF_OUTPUT")
@@ -82,9 +83,10 @@ func observe_art(key: String, art: Control, state: Dictionary, detail: Control) 
 	if image == null or image.get_size() != Vector2i(proof_width, 1080):
 		fail("Unexpected raster size for " + key)
 		return
-	# The separate rendering thread can return the preceding blank frame.
-	var sample := image.get_pixel(proof_width / 2, 300)
-	if sample.r + sample.g + sample.b < 0.05:
+	# Do not accept an unpainted viewport as a capture of the backdrop.
+	var center_x := proof_width >> 1
+	var upper := image.get_pixel(center_x, 300)
+	if upper == image.get_pixel(center_x, 380) and upper == image.get_pixel(center_x + 100, 300):
 		return
 	var size: Vector2 = part.texture.get_size()
 	var rect := part.get_global_rect()
