@@ -29,6 +29,8 @@ use crate::replicated::UnitFields;
 use crate::ui::RegistryUi;
 use game_engine_ui_model::group_state::GroupCommand;
 
+mod location;
+
 #[cfg(debug_assertions)]
 #[path = "guild_perks_preview.rs"]
 mod guild_perks_preview;
@@ -36,7 +38,7 @@ mod guild_perks_preview;
 /// The root client's line when `/who` has no who state.
 const WHO_UNAVAILABLE_TEXT: &str = "Who is unavailable.";
 
-/// A submitted line's network request.
+/// An action for the client to take after a line is submitted.
 #[derive(Debug, PartialEq)]
 pub(crate) enum ChatRequest {
     Send {
@@ -53,6 +55,7 @@ pub(crate) enum ChatRequest {
     TradeTarget,
     RaidInfo,
     LootHistory,
+    Location,
     /// `/light`: light a carried survival light or put it out.
     SurvivalLight(Option<shared::protocol::SurvivalLightKind>),
 }
@@ -208,6 +211,7 @@ impl ChatModel {
             ChatCommand::GuildRank(request) => Some(ChatRequest::GuildRank(request)),
             ChatCommand::GuildDisbandConfirmation => Some(ChatRequest::GuildDisbandConfirmation),
             ChatCommand::Guild(request) => Some(ChatRequest::Guild(request)),
+            ChatCommand::Location => Some(ChatRequest::Location),
             ChatCommand::System(lines) => {
                 for line in lines {
                     add_system_line(&mut self.log, &line);
@@ -681,6 +685,10 @@ impl crate::GameClient {
             }
             ChatRequest::TradeTarget => return self.trade_with_target(),
             ChatRequest::RaidInfo => return self.open_raid_info().map_err(|e| e.to_string()),
+            ChatRequest::Location => {
+                self.show_chat_location();
+                return Ok(());
+            }
             ChatRequest::LootHistory => {
                 self.loot.group.history_open = !self.loot.group.history_open;
                 self.account.request_group_loot_history()

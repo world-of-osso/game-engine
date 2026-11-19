@@ -97,7 +97,7 @@ class GameObjectRootsTests(unittest.TestCase):
             "game_objects": "all",
             "items": [],
             "spells": [],
-            "customization_cache": "cache/customization-v5.sqlite",
+            "customization_cache": "cache/customization-v6.sqlite",
         }
         graph = RawByteGraph(self.data, {}, "wow", "fixture")
         closure_seeds.seed_catalogs(graph, self.data / "world.db", config)

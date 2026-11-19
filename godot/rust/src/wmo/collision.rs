@@ -66,9 +66,16 @@ pub(crate) struct WmoCollisionBodies {
     queued: HashSet<PlacementKey>,
     placements: Vec<Placement>,
     pending: Vec<PendingGroup>,
+    stormwind_gate: Option<GateShape>,
     /// One shape per WMO group asset, shared by every placement of it. The `Arc` keeps the
     /// group, and so the pointer key, alive.
     shapes: HashMap<usize, (Arc<WmoGroupCollision>, Gd<ConcavePolygonShape3D>)>,
+}
+
+struct GateShape {
+    node: Gd<CollisionShape3D>,
+    open: Gd<ConcavePolygonShape3D>,
+    closed: bool,
 }
 
 impl WmoCollisionBodies {
@@ -76,9 +83,6 @@ impl WmoCollisionBodies {
     /// nearest the player first until the frame budget runs out.
     pub fn sync(&mut self, parent: &mut Gd<Node3D>, terrain: &StreamedTerrain, player: Vec3) {
         self.queue_new(terrain);
-        if self.pending.is_empty() {
-            return;
-        }
         let placements = &self.placements;
         // Nearest last, so the build pops it first.
         self.pending.sort_by_cached_key(|pending| {
@@ -94,6 +98,26 @@ impl WmoCollisionBodies {
         {
             self.build_group(parent, pending);
         }
+        self.sync_stormwind_gate(terrain);
+    }
+
+    fn sync_stormwind_gate(&mut self, terrain: &StreamedTerrain) {
+        use shared::ground::stormwind_gate::{GROUP, PLACEMENT};
+        let closed_wmo = terrain.closed_gate_wmo(PLACEMENT);
+        let close = closed_wmo.is_some();
+        if self
+            .stormwind_gate
+            .as_ref()
+            .is_none_or(|gate| gate.closed == close)
+        {
+            return;
+        }
+        let closed = closed_wmo.and_then(|wmo| self.group_shape(&wmo.groups()[GROUP as usize]));
+        let Some(gate) = &mut self.stormwind_gate else {
+            return;
+        };
+        gate.node.set_shape(closed.as_ref().unwrap_or(&gate.open));
+        gate.closed = close;
     }
 
     pub fn reset(&mut self) {
@@ -200,15 +224,24 @@ impl WmoCollisionBodies {
         node.set_name(&format!("Group{}", pending.index));
         node.set_shape(&shape);
         let placement = &self.placements[pending.placement];
+        let key = placement.key;
         let mut body = match &placement.body {
             Some(body) => body.clone(),
             None => {
-                let body = self.spawn_body(parent, placement.key, placement.world_from_local);
+                let body = self.spawn_body(parent, key, placement.world_from_local);
                 self.placements[pending.placement].body = Some(body.clone());
                 body
             }
         };
         body.add_child(&node);
+        use shared::ground::stormwind_gate::{GROUP, PLACEMENT};
+        if key == PlacementKey::Modf(PLACEMENT) && pending.index == GROUP as usize {
+            self.stormwind_gate = Some(GateShape {
+                node,
+                open: shape,
+                closed: false,
+            });
+        }
     }
 
     fn spawn_body(

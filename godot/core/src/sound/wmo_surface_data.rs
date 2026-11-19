@@ -22,11 +22,10 @@ pub fn select_wmo_material_surface<'a>(
         .map(|(_, surface)| surface)
 }
 
-pub fn select_footstep_surface(
+pub fn select_ground_at_position<T>(
     position: [f32; 3],
-    terrain_surface: Option<FootstepSurface>,
-    wmo_surfaces: impl Iterator<Item = (WmoSurfaceBounds, FootstepSurface)>,
-) -> FootstepSurface {
+    wmo_surfaces: impl Iterator<Item = (WmoSurfaceBounds, T)>,
+) -> Option<T> {
     wmo_surfaces
         .filter(|(bounds, _)| {
             (0..3).all(|axis| {
@@ -35,6 +34,14 @@ pub fn select_footstep_surface(
         })
         .min_by(|(left, _), (right, _)| volume(*left).total_cmp(&volume(*right)))
         .map(|(_, surface)| surface)
+}
+
+pub fn select_footstep_surface(
+    position: [f32; 3],
+    terrain_surface: Option<FootstepSurface>,
+    wmo_surfaces: impl Iterator<Item = (WmoSurfaceBounds, FootstepSurface)>,
+) -> FootstepSurface {
+    select_ground_at_position(position, wmo_surfaces)
         .or(terrain_surface)
         .unwrap_or(FootstepSurface::Dirt)
 }

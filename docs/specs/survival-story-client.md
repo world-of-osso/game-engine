@@ -14,6 +14,7 @@ The client presents the world-shared survival story and prestige decisions from 
 - [x] Show `Level N <race> <background>`, campaign and reset rank in character select, and reset rank in the player tooltip.
 - [ ] In a survivor's Skills tab, show its earned legacy perks in a collapsible rank group. The perk tooltip shows its current cumulative effect. No other character or campaign may show the list.
 - [x] Route story, prestige roster and replicated reset-rank data through the native account and replica codec paths. Standard characters do not receive survival presentation.
+- [ ] In the Stormwind Countryside Survival copy only, show the original Valley of Heroes leaves closed before Act V and open after it completes. Local movement uses the same WMO pose. Joining or relinking uses the current server phase, not the chapter-end toast. Standard map 0 keeps the authored pose and collision.
 - [x] A successful prestige reset uses the full host logout path: detach the character world, retain account authentication and remain at character select without auto-entry.
 
 ## How it works

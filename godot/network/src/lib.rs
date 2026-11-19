@@ -306,6 +306,7 @@ impl NetworkBridge {
             .receive::<protocol::SurvivalPrestigeResult>()
             .receive::<protocol::SurvivalStoryChapterEnded>()
             .receive::<protocol::SurvivalStoryPois>()
+            .receive::<protocol::SurvivalStormwindGate>()
             .receive::<protocol::SurvivalLegacyJournal>()
             // Survival searches and crafts, container contents, recipes and stations.
             .receive::<protocol::SurvivalActionProgress>()
@@ -410,6 +411,7 @@ impl NetworkBridge {
             .receive::<protocol::ResurrectionOffer>()
             .receive::<protocol::SummonRequest>()
             .receive::<protocol::ProfessionSnapshot>()
+            .receive::<protocol::RecipeLearned>()
             .receive::<protocol::CraftingOperationStateUpdate>()
             .receive::<protocol::ProfessionConcentrationUpdate>()
             .receive::<protocol::ProfessionSpecializationStateUpdate>()

@@ -71,6 +71,7 @@ mod launcher;
 mod lighting;
 mod line_of_sight;
 mod loading;
+mod loading_artwork;
 mod logout;
 mod loot;
 mod m2_debug;
@@ -111,6 +112,7 @@ mod raid_info;
 mod raid_targets;
 mod rainfire;
 mod rebuild_guard;
+mod recipe_alert;
 mod render_surface;
 mod replicated;
 mod reputation_status_bar;
@@ -397,6 +399,7 @@ pub struct GameClient {
     survival_wood_anchors: Vec<(Gd<Node3D>, f32)>,
     /// `Map.db2` ID of the map whose terrain is loaded; lighting selects its Light rows.
     world_map_id: Option<u32>,
+    waiting_for_loading_position: bool,
     /// Witness rays for casts over the LOS bake.
     line_of_sight: line_of_sight::LineOfSight,
     world_camera: camera::WorldCamera,
@@ -469,6 +472,7 @@ pub struct GameClient {
     guild_charters: guild_charters::GuildCharters,
     guild_tabards: guild_tabards::GuildTabards,
     achievements: achievements::Achievements,
+    recipe_alerts: recipe_alert::RecipeAlertHost,
     raid_info: raid_info::RaidInfo,
     game_objects: game_objects::GameObjects,
     loot: loot::Loot,
@@ -607,6 +611,7 @@ impl INode3D for GameClient {
             survival_world_fields: Default::default(),
             survival_wood_anchors: Vec::new(),
             world_map_id: None,
+            waiting_for_loading_position: false,
             line_of_sight: line_of_sight::LineOfSight::new(&data_root),
             world_camera: camera::WorldCamera::new(quality.far_clip),
             area_trigger_visuals: area_trigger_visuals::AreaTriggerVisuals::default(),
@@ -665,6 +670,7 @@ impl INode3D for GameClient {
             guild_charters: guild_charters::GuildCharters::default(),
             guild_tabards: guild_tabards::GuildTabards::default(),
             achievements: achievements::Achievements::default(),
+            recipe_alerts: recipe_alert::RecipeAlertHost::default(),
             raid_info: raid_info::RaidInfo::new(&data_root),
             game_objects,
             loot: loot::Loot::default(),
@@ -2445,6 +2451,7 @@ impl GameClient {
         self.trainer.visit_uis(&mut visit)?;
         self.transmog.visit_uis(&mut visit)?;
         self.achievements.visit_uis(&mut visit)?;
+        self.recipe_alerts.visit_uis(&mut visit)?;
         self.raid_info.visit_uis(&mut visit)?;
         self.loot.visit_uis(&mut visit)?;
         if let Some(ui) = &mut self.auction.ui {
@@ -3130,6 +3137,7 @@ impl GameClient {
             ("Guild charters", |c, _| c.update_guild_charters()),
             ("Guild tabards", |c, delta| c.update_guild_tabards(delta)),
             ("Achievements", |c, d| c.update_achievements(d)),
+            ("Recipe alerts", |c, d| c.update_recipe_alerts(d)),
             ("RaidInfo", |c, d| c.update_raid_info(d)),
             ("Loot", |c, _| c.update_loot()),
             ("Auction", |c, _| c.update_auction()),
@@ -3422,6 +3430,7 @@ impl GameClient {
             AccountEvent::Resurrection(offer) => self.death_flow.receive_offer(offer),
             AccountEvent::Summon(request) => self.receive_summon(request),
             AccountEvent::Professions(snapshot) => self.receive_professions(snapshot),
+            AccountEvent::RecipeLearned(notice) => self.receive_recipe_learned(notice)?,
             AccountEvent::ProfessionConcentration(update) => {
                 self.receive_profession_concentration(update);
             }
@@ -3859,6 +3868,11 @@ impl GameClient {
     }
 
     fn attach_world_objects(&mut self) {
+        let pose = self.account.stormwind_gate_pose(self.world_map_id);
+        if let Err(error) = self.terrain.set_stormwind_gate(pose == Some(true)) {
+            frame_error::report_once(&error);
+        }
+        self.world_objects.set_stormwind_gate(pose);
         let mut parent = self.to_gd().upcast::<Node3D>();
         let player = self.world.local_player_transform().map(|transform| {
             let origin = transform.origin;
@@ -3985,6 +3999,12 @@ impl GameClient {
             let origin = transform.origin;
             (origin.x, origin.z)
         });
+        if self.waiting_for_loading_position && position.is_some() {
+            let artwork = self.world_loading_artwork();
+            if let Some(ui) = self.loading_ui.as_mut() {
+                ui.bind_mut().set_state(artwork)?;
+            }
+        }
         if let (Some((x, z)), Some(map)) = (position, self.terrain.map_name().map(str::to_owned)) {
             let tile = game_engine_core::terrain_height_data::bevy_to_tile_coords(x, z);
             self.terrain.request_map(map, tile)?;
@@ -4093,6 +4113,7 @@ impl GameClient {
         self.logout.clear();
         self.loot.reset();
         self.achievements.reset();
+        self.recipe_alerts.reset();
         self.raid_info.reset();
         self.friends_frame.reset();
         self.game_objects.reset();
@@ -4125,6 +4146,7 @@ impl GameClient {
         self.survival_world_fields.reset(&mut self.world_objects);
         self.expire_survival_wood_anchors(f32::INFINITY);
         self.world_map_id = None;
+        self.waiting_for_loading_position = false;
         self.entrance_bar.close();
         self.terrain_materials.reset();
         self.world_objects.reset();
@@ -4190,7 +4212,8 @@ impl GameClient {
             return Ok(());
         }
         if self.character_scene_waiting() {
-            self.attach_loading_ui()?;
+            use game_engine_ui_model::loading_component::LoadingArtwork;
+            self.attach_loading_ui(LoadingArtwork::Glue)?;
             self.set_account_ui_visibility(SessionScreen::Loading);
             self.loading_ui
                 .as_mut()
@@ -4266,7 +4289,10 @@ impl GameClient {
         match screen {
             SessionScreen::CharacterSelect => self.attach_character_ui()?,
             SessionScreen::CharacterCreate => self.attach_create_ui()?,
-            SessionScreen::Loading => self.attach_loading_ui()?,
+            SessionScreen::Loading => {
+                let artwork = self.world_loading_artwork();
+                self.attach_loading_ui(artwork)?;
+            }
             SessionScreen::InWorld => self.attach_errors_ui()?,
             SessionScreen::GameMenu => {}
             SessionScreen::Login => {
@@ -4408,18 +4434,21 @@ impl GameClient {
         self.start_creation()
     }
 
-    fn attach_loading_ui(&mut self) -> Result<(), String> {
-        // Entering a world shows the loading screen for both the map's LoadTerrain and the
-        // session's Enter World transition; the screen already up keeps its progress.
-        if self.loading_ui.as_ref().is_some_and(|ui| ui.is_visible()) {
-            return Ok(());
+    fn attach_loading_ui(
+        &mut self,
+        artwork: game_engine_ui_model::loading_component::LoadingArtwork,
+    ) -> Result<(), String> {
+        // LoadTerrain and Enter World may both publish Loading. Update the backdrop
+        // when the destination arrives, but do not restart progress on the visible UI.
+        if let Some(ui) = self.loading_ui.as_mut().filter(|ui| ui.is_visible()) {
+            return ui.bind_mut().set_state(artwork);
         }
         let mut ui = ui::RegistryUi::new_alloc();
         self.base_mut().add_child(&ui);
-        let error = ui.bind_mut().show_loading();
-        if !error.is_empty() {
+        let result = ui.bind_mut().initialize_loading(artwork);
+        if let Err(error) = result {
             ui.free();
-            return Err(error.to_string());
+            return Err(error);
         }
         if let Some(previous) = self.loading_ui.replace(ui.clone()) {
             previous.free();

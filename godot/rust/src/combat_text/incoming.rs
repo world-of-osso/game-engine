@@ -45,64 +45,96 @@ pub(crate) fn message_for(
         return None;
     }
     match event.kind {
-        CombatLogKind::Damage if event.amount > 0 => Some(incoming_damage(event, options)),
-        CombatLogKind::Heal if event.amount > 0 => Some(incoming_heal(event, options, healer_name)),
+        CombatLogKind::Damage => incoming_damage(event, options),
+        CombatLogKind::Environmental(_) if event.amount > 0 => Some(damage_message(event)),
+        CombatLogKind::Heal => incoming_heal(event, options, healer_name),
         CombatLogKind::Miss(kind) => incoming_miss(event, options, kind),
         _ => None,
     }
 }
 
-fn incoming_damage(event: &CombatLogEvent, options: &CombatTextOptions) -> Message {
-    let spell = event.spell_id.is_some();
-    let (text, color, stagger) = if event.blocked > 0 && !event.crit {
-        (
-            format!("{} (Block)", grouped(event.blocked)),
-            if spell { SPELL_PURPLE } else { DAMAGE_RED },
-            false,
-        )
-    } else {
-        let mut text = format!("-{}", grouped(event.amount));
-        if options.reductions {
-            for (amount, label) in [(event.absorbed, "absorbed"), (event.resisted, "resisted")] {
-                if amount > 0 {
-                    text.push_str(&format!("  ({} {label})", grouped(amount)));
-                }
-            }
-        }
-        (
-            text,
-            if spell { SPELL_PURPLE } else { DAMAGE_RED },
-            !event.crit && !spell,
-        )
-    };
-    Message {
-        text,
-        color,
-        crit: event.crit,
-        stagger,
+fn incoming_damage(event: &CombatLogEvent, options: &CombatTextOptions) -> Option<Message> {
+    let reduction = super::single_reduction(event);
+    if event.amount <= 0 {
+        let (kind, _) = reduction?;
+        return incoming_miss(event, options, kind);
     }
+    let Some((kind, amount)) = reduction else {
+        return Some(damage_message(event));
+    };
+    Some(reduced_damage_message(
+        event,
+        options.reductions,
+        kind,
+        amount,
+    ))
+}
+
+fn damage_message(event: &CombatLogEvent) -> Message {
+    let spell = event.spell_id.is_some();
+    Message {
+        text: format!("-{}", grouped(event.amount)),
+        color: if spell { SPELL_PURPLE } else { DAMAGE_RED },
+        crit: event.crit,
+        stagger: !event.crit && !spell,
+    }
+}
+
+/// CombatText.lua keeps the original reduction record's styling on the fallback path.
+/// A visible reduction is not a crit; arg4 only makes the fallback damage animate as one.
+fn reduced_damage_message(
+    event: &CombatLogEvent,
+    show_reduction: bool,
+    kind: MissKind,
+    amount: i32,
+) -> Message {
+    let spell = event.spell_id.is_some();
+    let mut message = damage_message(event);
+    message.color = miss_color(kind, spell);
+    message.stagger = false;
+    if show_reduction {
+        let label = match kind {
+            MissKind::Block => "blocked",
+            MissKind::Absorb => "absorbed",
+            MissKind::Resist => "resisted",
+            _ => unreachable!("only reductions carry a trailer"),
+        };
+        // The partial branches use ungrouped data and an explicit space before the trailer.
+        message.text = format!("-{}  ({amount} {label})", event.amount);
+        message.crit = false;
+    } else if kind == MissKind::Block && !spell && !event.crit {
+        message.text = format!("{amount} (Block)");
+    }
+    message
 }
 
 fn incoming_heal(
     event: &CombatLogEvent,
     options: &CombatTextOptions,
     healer_name: Option<&str>,
-) -> Message {
+) -> Option<Message> {
+    let show_absorb = options.healing_absorb_self && event.absorbed > 0;
+    if event.amount <= 0 && !show_absorb {
+        return None;
+    }
     let mut text = format!("+{}", grouped(event.amount));
-    let show_name =
-        options.friendly_healers && healer_name.is_some() && (!event.periodic || event.crit);
-    if show_name {
-        text.push_str(&format!(" [{}]", healer_name.unwrap_or_default()));
+    let show_name = options.friendly_healers && heal_names_source(event, show_absorb);
+    if let Some(name) = healer_name.filter(|_| show_name) {
+        text.push_str(&format!(" [{name}]"));
     }
-    if options.healing_absorb_self && event.absorbed > 0 {
-        text.push_str(&format!("  ({} absorbed)", grouped(event.absorbed)));
+    if show_absorb {
+        text.push_str(&format!("  ({} absorbed)", event.absorbed));
     }
-    Message {
+    Some(Message {
         text,
         color: HEAL_GREEN,
         crit: event.crit,
         stagger: false,
-    }
+    })
+}
+
+fn heal_names_source(event: &CombatLogEvent, show_absorb: bool) -> bool {
+    !event.periodic || (event.crit && !show_absorb)
 }
 
 fn incoming_miss(
@@ -115,7 +147,7 @@ fn incoming_miss(
         return None;
     }
     Some(Message {
-        text: miss_word(kind).to_owned(),
+        text: super::miss_word(kind).to_owned(),
         color: miss_color(kind, spell),
         crit: false,
         stagger: !spell && miss_staggers(kind),
@@ -154,21 +186,6 @@ fn miss_staggers(kind: MissKind) -> bool {
         kind,
         MissKind::Miss | MissKind::Dodge | MissKind::Parry | MissKind::Evade
     )
-}
-
-fn miss_word(kind: MissKind) -> &'static str {
-    match kind {
-        MissKind::Miss => "Miss",
-        MissKind::Dodge => "Dodge",
-        MissKind::Parry => "Parry",
-        MissKind::Block => "Block",
-        MissKind::Resist => "Resist",
-        MissKind::Immune => "Immune",
-        MissKind::Evade => "Evade",
-        MissKind::Absorb => "Absorb",
-        MissKind::Deflect => "Deflect",
-        MissKind::Reflect => "Reflect",
-    }
 }
 
 fn grouped(amount: i32) -> String {
@@ -285,13 +302,14 @@ fn crit_height(age: f32, crit: bool) -> f32 {
     if !crit {
         return NORMAL_HEIGHT;
     }
-    if age <= CRIT_GROW_SECONDS {
+    let height = if age <= CRIT_GROW_SECONDS {
         CRIT_MIN_HEIGHT + (CRIT_MAX_HEIGHT - CRIT_MIN_HEIGHT) * age / CRIT_GROW_SECONDS
-    } else if age <= CRIT_SHRINK_END_SECONDS {
-        CRIT_MAX_HEIGHT
-            - (CRIT_MAX_HEIGHT - CRIT_MIN_HEIGHT) * (age - CRIT_GROW_SECONDS)
-                / (CRIT_SHRINK_END_SECONDS - CRIT_GROW_SECONDS)
+    } else if age < CRIT_SHRINK_END_SECONDS {
+        let shrink_progress =
+            (age - CRIT_GROW_SECONDS) / (CRIT_SHRINK_END_SECONDS - CRIT_GROW_SECONDS);
+        CRIT_MAX_HEIGHT - (CRIT_MAX_HEIGHT - CRIT_MIN_HEIGHT) * shrink_progress
     } else {
         CRIT_MIN_HEIGHT
-    }
+    };
+    height.floor()
 }

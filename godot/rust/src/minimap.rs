@@ -149,6 +149,13 @@ impl Minimap {
         Some(catalogs.and_then(|catalogs| catalogs.areas.name(area_id).map(str::to_owned)))
     }
 
+    pub(crate) fn terrain_area_names(&mut self, area_id: u32) -> (Option<&str>, Option<&str>) {
+        let catalogs = self.catalogs.poll().and_then(|loaded| loaded.as_ref().ok());
+        catalogs.map_or((None, None), |catalogs| {
+            catalogs.areas.terrain_names(area_id)
+        })
+    }
+
     /// The view around `position` at the current zoom, clipped to the skin's map mask.
     fn view(&self, position: [f32; 2]) -> MinimapView {
         MinimapView::new(position, self.zoom)

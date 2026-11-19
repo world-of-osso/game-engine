@@ -33,6 +33,8 @@ WORLD_UI_MAP_TYPES = {2, 3}
 ATLAS_DB2_VERSIONS = ('active', '1.60.1.70938')
 # NavigationBar.xml direct file regions are not in either skin's atlas tables.
 NAV_BAR_FILE_FDIDS = frozenset({130757, 423808, 423811, 516763, 516764, 796423, 796424})
+# NewRecipeLearnedAlertFrameTemplate's direct glow and rank textures, not DB2 atlas rows.
+RECIPE_ALERT_FILE_FDIDS = frozenset({235399, 1342533, 1342537, 1342538})
 # These DB2 atlas rows point to files absent from the installed CASC build; see the player-bundle spec.
 KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS = frozenset({
     3307666, 6227333,
@@ -248,6 +250,28 @@ def ui_map_texture_fdids(root):
     return fdids
 
 
+def loading_screen_texture_fdids(root):
+    """FileDataIDs the world loader can request from the shipped destination tables."""
+    retail = read_db2_rows(root, 'Map')
+    map_ids = {row['ID'] for row in retail}
+    directories = {row['Directory'].lower() for row in retail}
+    forever = [row for row in read_db2_rows(root, 'Map', '1.60.1.70205')
+               if row['ID'] not in map_ids and row['Directory'].lower() not in directories]
+    regions = read_db2_rows(root, 'MapLoadingScreen')
+    screen_ids = {row['LoadingScreenID'] for row in [*retail, *forever, *regions]}
+    legacy = ('NarrowScreenFileDataID', 'WideScreenFileDataID', 'WideScreen169FileDataID')
+    fdids = set()
+    for row in read_db2_rows(root, 'LoadingScreens'):
+        if row['ID'] not in screen_ids:
+            continue
+        main = int(row['MainImageFileDataID'])
+        if main:
+            fdids.add(main)
+        else:
+            fdids.update(int(row[column]) for column in legacy if int(row[column]) > 0)
+    return fdids
+
+
 def ui_texture_fdids(root):
     fdids = ui_map_texture_fdids(root)
     for version in ATLAS_DB2_VERSIONS:
@@ -261,7 +285,12 @@ def ui_texture_fdids(root):
             if int(row['ID']) in atlas_ids and int(row['FileDataID']) > 0
             and (version == 'active' or int(row['UiTextureAtlasSetID']) == 1)
         )
-    return (fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS) | NAV_BAR_FILE_FDIDS
+    return (
+        (fdids - KNOWN_UNAVAILABLE_UI_TEXTURE_FDIDS)
+        | NAV_BAR_FILE_FDIDS
+        | RECIPE_ALERT_FILE_FDIDS
+        | loading_screen_texture_fdids(root)
+    )
 
 
 def extract_ui_texture_ids(root, texture_dir, missing):

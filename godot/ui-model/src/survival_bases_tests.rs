@@ -453,6 +453,48 @@ fn a_structure_clicked_in_build_mode_opens_its_panel() {
 }
 
 #[test]
+fn field_actions_keep_item_icons_even_when_structure_art_is_available() {
+    use crate::survival_fields::SurvivalFieldsState;
+    use shared::protocol::{SURVIVAL_WATERSKIN_ITEM, SurvivalFieldWork, SurvivalFieldWorkProgress};
+
+    let mut list = build_list();
+    let structure = list.options[0].clone();
+    for kind in [
+        SurvivalStructureKind::SlopedRoof,
+        SurvivalStructureKind::Watchtower,
+    ] {
+        list.options.push(SurvivalBuildOption {
+            kind,
+            ..structure.clone()
+        });
+    }
+    let mut bases = SurvivalBasesState::default();
+    bases.receive_build_list(list);
+    for (work, item) in [
+        (
+            SurvivalFieldWork::BoilWaterskin { item_guid: 42 },
+            SURVIVAL_WATERSKIN_ITEM,
+        ),
+        (SurvivalFieldWork::Consume { item: 117 }, 117),
+    ] {
+        let mut fields = SurvivalFieldsState::default();
+        fields.receive_progress(SurvivalFieldWorkProgress {
+            work,
+            state: SurvivalActionState::Started { duration_ms: 6_000 },
+            spell: None,
+            story: None,
+        });
+        let (cast, _) = fields.cast().expect("field cast");
+        assert_eq!(
+            bases.cast_icon(cast.spell_id),
+            None,
+            "do not display build art"
+        );
+        assert_eq!(fields.cast_item(cast.spell_id), Some(item));
+    }
+}
+
+#[test]
 fn builds_and_repairs_run_on_the_cast_bar_and_refusals_reach_the_errors_frame() {
     let mut state = state();
     let build = SurvivalBuildWork::Build(SurvivalStructureKind::Barricade);

@@ -148,8 +148,10 @@ impl GameClient {
                 }
             }
             ScreenArg::Loading => {
+                use game_engine_ui_model::loading_component::LoadingArtwork;
                 self.account.session.screen = SessionScreen::Loading;
-                self.show_account_screen(SessionScreen::Loading)
+                self.show_account_screen(SessionScreen::Loading)?;
+                self.attach_loading_ui(LoadingArtwork::Glue)
             }
             ScreenArg::GameMenu | ScreenArg::OptionsMenu => {
                 self.account.session.screen = SessionScreen::GameMenu;

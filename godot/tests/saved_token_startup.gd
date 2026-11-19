@@ -46,7 +46,7 @@ func _initialize() -> void:
 	if trace == null:
 		fail("could not open frame ledger")
 		return
-	trace.store_line("frame\tms\tlogin_visible\tstatus\tcamp_art_visible\troster_visible\tskin\tdialog_rect")
+	trace.store_line("frame\tms\tlogin_visible\tstatus\tglue_art_visible\troster_visible\tskin\tdialog_rect")
 	root.size = Vector2i(1280, 720)
 	client = load("res://scenes/client.tscn").instantiate()
 	started = Time.get_ticks_msec()
@@ -74,9 +74,9 @@ func record_frame() -> void:
 	var dialog := visible_control("CharacterSelectStartupUI", "CharSelectGlueDialog")
 	var bounds := str(dialog.get_global_rect()) if dialog != null else ""
 	var login := visible_control("LoginUI", "LoginRoot") != null or visible_control("LoginUI", "UsernameInput") != null
-	var camp := visible_control("CharacterSelectStartupUI", "CharSelectStartupCampsite") != null
+	var backdrop := visible_control("CharacterSelectStartupUI", "LoginBackground") != null
 	var card := visible_control("CharacterSelectUI", "CharCard_0")
-	trace.store_line("%d\t%d\t%d\t%s\t%d\t%d\t%s\t%s" % [frame, elapsed, int(login), label, int(camp), int(card != null), state.ui_skin, bounds])
+	trace.store_line("%d\t%d\t%d\t%s\t%d\t%d\t%s\t%s" % [frame, elapsed, int(login), label, int(backdrop), int(card != null), state.ui_skin, bounds])
 	if (status != null or card != null) and state.ui_skin != "Forever":
 		fail("saved-token glue did not use Forever")
 		return
@@ -88,10 +88,10 @@ func record_frame() -> void:
 	if login:
 		verify_login()
 		return
-	if label == CONNECTING and not connecting_seen:
-		if not camp:
-			fail("first Connecting frame is missing character-select backdrop art")
-			return
+	if label in [CONNECTING, RETRIEVING] and not backdrop:
+		fail("Saved-token glue is missing the shared login backdrop")
+		return
+	if label == CONNECTING:
 		connecting_seen = true
 	if label == RETRIEVING:
 		if not connecting_seen:

@@ -15,7 +15,9 @@ References (all under `~/.cache/wow-ui-sim/blizzard-ui/retail/AddOns/`):
 ## Data
 
 - [x] Recipe data comes from the pinned DB2 CSVs (`src/game/professions_data.rs`): profession `SkillLine` rows (CategoryID 9/11) with `SpellBookSpellID`, `SkillLineAbility` rows with a `SkillupSkillLineID`, `SpellReagents`, the `SpellEffect` CREATE_ITEM (24) output, `TradeSkillCategory`, `SpellName`/`SpellMisc` names and icons, and `ItemSparse` names/qualities of the involved items. Cached in `data/cache/profession_catalog-<build>.bin`.
-- [x] `ProfessionSnapshot` (learned lines and spells) is stored in `ProfessionStatusSnapshot` by its single reader (`networking::messages::receive_profession_snapshot`). Changes after the first snapshot post Retail chat lines: `ERR_SKILL_GAINED_S` "You have gained the %s skill.", `ERR_SKILL_UP_SI` "Your skill in %s has increased to %d." (tier lines) and `ERR_LEARN_RECIPE_S` "You have learned how to create a new item: %s."
+- [x] `ProfessionSnapshot` updates learned lines and spells. Snapshots do not generate recipe learning feedback.
+- [ ] Each new `RecipeLearned` (profession or Survival) posts Retail `ERR_LEARN_RECIPE_S` in System chat. A normal spell does not generate a recipe alert. Entry, relog and unchanged snapshots are silent.
+- [ ] The Forever `NewRecipeLearnedAlertFrameTemplate` displays the recipe name, masked icon, and Retail title and rank stars. At most two alerts show at once and six wait in order; a right-click dismisses the alert and a left-click opens its recipe. The learn sound is immediate; SoundKit 73919 plays when its alert shows. See [recipe learning feedback](../wiki/systems/recipe-learning.md).
 - [x] Bag counts come from `InventoryState` (all bag stacks of the item).
 
 ## Trainer frame (`ClassTrainerFrame`)
