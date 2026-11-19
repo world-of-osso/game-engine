@@ -9,6 +9,10 @@ const DETAIL_WIDTH: f32 = rows::WIDTH - rows::CONTROL_LEFT - 12.0;
 const ACTION_WIDTH: f32 = 84.0;
 const ACTION_INSET: f32 = 4.0;
 const ACTION_DETAIL_GAP: f32 = 12.0;
+const ACTION_DETAIL_WIDTH: f32 =
+    rows::WIDTH - rows::CONTROL_LEFT - ACTION_WIDTH - ACTION_INSET - ACTION_DETAIL_GAP;
+const ACTION_ROW_HEIGHT: f32 = 34.0;
+const DETAIL_FONT_SIZE: f32 = 13.0;
 // Native FrizQuadrata 13px glyphs occupy 19px per line, not the CPU measure's 16px.
 const INFO_LINE_HEIGHT: f32 = 20.0;
 const BUTTON_ATLAS_UP: &str = "defaultbutton-nineslice-up";
@@ -120,28 +124,30 @@ pub fn support_body() -> OptionsPage {
 }
 
 pub fn info_row(key: &str, label: &str, detail: &str) -> Element {
-    let lines = crate::quest_art::wrapped_line_count(detail, DETAIL_WIDTH - 10.0, 13.0);
-    let detail_height = lines as f32 * INFO_LINE_HEIGHT;
-    let row_height = detail_height.max(rows::HEIGHT);
+    let caption = rows::Caption::new(label);
+    let detail_height = details_height(detail, DETAIL_WIDTH);
+    let row_height = detail_height.max(caption.row_height());
     rsx! {
         r#frame {
             name: {DynName(format!("InfoRow{key}"))},
             width: rows::WIDTH,
             height: row_height,
-            {row_label(key, label, lines > 1)}
-            {info_detail(key, detail, detail_height)}
+            {caption.element(&format!("RowLabel{key}"), detail_height == row_height)}
+            {detail_caption(&format!("InfoDetail{key}"), detail, DETAIL_WIDTH, detail_height)}
         }
     }
 }
 
 pub fn ghost_button_row(key: &str, label: &str, detail: &str) -> Element {
+    let caption = rows::Caption::new(label);
+    let detail_height = details_height(detail, ACTION_DETAIL_WIDTH);
     rsx! {
         r#frame {
             name: {DynName(format!("GhostRow{key}"))},
             width: rows::WIDTH,
-            height: 34.0,
-            {row_label(key, label, false)}
-            {ghost_detail(key, detail)}
+            height: {ACTION_ROW_HEIGHT.max(caption.row_height()).max(detail_height)},
+            {caption.element(&format!("RowLabel{key}"), false)}
+            {detail_caption(&format!("GhostDetail{key}"), detail, ACTION_DETAIL_WIDTH, detail_height)}
             {disabled_button(key)}
         }
     }
@@ -155,13 +161,15 @@ pub fn action_button_row(
     text: &str,
     action: &str,
 ) -> Element {
+    let caption = rows::Caption::new(label);
+    let detail_height = details_height(detail, ACTION_DETAIL_WIDTH);
     rsx! {
         r#frame {
             name: {DynName(format!("ActionRow{key}"))},
             width: rows::WIDTH,
-            height: 34.0,
-            {row_label(key, label, false)}
-            {ghost_detail(key, detail)}
+            height: {ACTION_ROW_HEIGHT.max(caption.row_height()).max(detail_height)},
+            {caption.element(&format!("RowLabel{key}"), false)}
+            {detail_caption(&format!("GhostDetail{key}"), detail, ACTION_DETAIL_WIDTH, detail_height)}
             button {
                 name: {DynName(format!("ActionButton{key}"))},
                 width: 84.0,
@@ -191,23 +199,15 @@ fn section_stack(items: Element) -> OptionsPage {
     }
 }
 
-fn row_label(key: &str, text: &str, multiline: bool) -> Element {
-    rows::caption(&format!("RowLabel{key}"), text, multiline)
+fn details_height(text: &str, width: f32) -> f32 {
+    let lines = crate::quest_art::wrapped_line_count(text, width - 10.0, DETAIL_FONT_SIZE);
+    lines as f32 * INFO_LINE_HEIGHT
 }
 
-fn info_detail(key: &str, detail: &str, height: f32) -> Element {
+fn detail_caption(name: &str, text: &str, width: f32, height: f32) -> Element {
     rsx! { fontstring {
-        name:{DynName(format!("InfoDetail{key}"))},width:DETAIL_WIDTH,height,text:detail,font_size:13.0,
+        name:{DynName(name.into())},width,height,text,font_size:DETAIL_FONT_SIZE,
         font_color:"0.72,0.72,0.72,1.0",justify_h:"LEFT",justify_v:"TOP",
-        pos_type:"absolute",left:rows::CONTROL_LEFT,top:"50%",translate_y:"-50%"
-    } }
-}
-
-fn ghost_detail(key: &str, detail: &str) -> Element {
-    let width = rows::WIDTH - rows::CONTROL_LEFT - ACTION_WIDTH - ACTION_INSET - ACTION_DETAIL_GAP;
-    rsx! { fontstring {
-        name:{DynName(format!("GhostDetail{key}"))},width,height:18.0,text:detail,font_size:13.0,
-        font_color:"0.72,0.72,0.72,1.0",justify_h:"LEFT",word_wrap:false,max_lines:1,
         pos_type:"absolute",left:rows::CONTROL_LEFT,top:"50%",translate_y:"-50%"
     } }
 }

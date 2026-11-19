@@ -220,11 +220,12 @@ fn graphics_wheel_projects_registry_offset_and_clipped_rows_in_both_skins() {
         assert!(maximum > 0, "Graphics has real overflow in {skin:?}");
         assert_eq!(list.first_row, 0);
         let area = rect(&model, OPTIONS_CONTENT_SCROLL).unwrap();
-        let particle_before = rect(&model, "SliderRowparticle_density").unwrap();
-        assert!(
-            particle_before.y + particle_before.height > area.y + area.height,
-            "last setting is initially clipped in {skin:?}"
-        );
+        if let Some(particle_before) = rect(&model, "SliderRowparticle_density") {
+            assert!(
+                particle_before.y + particle_before.height > area.y + area.height,
+                "last setting is initially clipped or virtualized in {skin:?}"
+            );
+        }
         assert!(wheel_to_end(&mut model, false) > 0);
         assert_eq!(
             model

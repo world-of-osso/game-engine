@@ -140,10 +140,11 @@ fn party_rows(layout: &LayoutOptionsView, open: Option<&OptionsDropdownMenu>) ->
         (PartyToggle::Border, "Display Border"),
         (PartyToggle::Pets, "Show Pets"),
     ] {
+        let caption = Caption::new(label);
         rows.extend(rsx! { r#frame {
             name: {DynName(format!("PartySetting{}", toggle.key()))},
-            width: OPTIONS_ROW_W, height: ROW_HEIGHT,
-            {row_label(&format!("PartyLabel{}", toggle.key()), label)}
+            width: OPTIONS_ROW_W, height: {caption.row_height()},
+            {caption.element(&format!("PartyLabel{}", toggle.key()), false)}
             {checkbox_at(toggle.key(), toggle.value(&settings), CONTROL_LEFT)}
         } });
     }

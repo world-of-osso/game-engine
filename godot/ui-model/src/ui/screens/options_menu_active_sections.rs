@@ -33,7 +33,7 @@ mod minimal_slider;
 #[path = "options_menu_active_sections_nameplates.rs"]
 mod nameplates_section;
 
-use rows::{CONTROL_LEFT, GAP as ROW_GAP, HEIGHT as ROW_HEIGHT, WIDTH as OPTIONS_ROW_W};
+use rows::{CONTROL_LEFT, Caption, GAP as ROW_GAP, WIDTH as OPTIONS_ROW_W};
 const UI_SCALE_MIN: f32 = 0.75;
 const UI_SCALE_MAX: f32 = 1.5;
 const FRAME_RATE_LIMIT_MIN: f32 = 30.0;
@@ -252,6 +252,8 @@ fn choice_row(
         .unwrap_or("");
     let menu = open.filter(|menu| menu.key == key);
     let action = format!("options_dropdown:{key}");
+    let caption = Caption::new(label);
+    let row_height = caption.row_height();
     // SettingsDropdownControlMixin width220, LEFT at CENTER-80; WowStyle2 height25.
     let dropdown = dropdown_button_with_state(
         DropdownButton {
@@ -262,7 +264,7 @@ fn choice_row(
             width: 220.0,
             height: 25.0,
             x: CONTROL_LEFT,
-            y: { -(ROW_HEIGHT - 25.0) / 2.0 },
+            y: -(row_height - 25.0) / 2.0,
             background_color: "",
             text_color: "1,1,1,1",
             arrow_color: "",
@@ -281,8 +283,8 @@ fn choice_row(
             crate::options_dropdown::radio_popup(key, label, choices, selected, menu.position)
         })
         .unwrap_or_default();
-    rsx! { r#frame { name: DynName(format!("ChoiceRow{key}")), width: OPTIONS_ROW_W, height: ROW_HEIGHT,
-        {row_label(&format!("ChoiceLabel{key}"),label)} {dropdown} {popup}
+    rsx! { r#frame { name: DynName(format!("ChoiceRow{key}")), width: OPTIONS_ROW_W, height: row_height,
+        {caption.element(&format!("ChoiceLabel{key}"), false)} {dropdown} {popup}
     } }
 }
 
@@ -492,25 +494,28 @@ fn sound_items(sound: &SoundOptionsView) -> Element {
 
 fn graphics_items(graphics: &GraphicsOptionsView, open: Option<&OptionsDropdownMenu>) -> Element {
     [
+        rows::section_heading("GraphicsDisplaySection".into(), "Display"),
         display_mode_row(graphics.display_mode, open),
+        frame_pacing_items(graphics),
+        render_scale_items(graphics),
+        // Retail Graphics.xml:222–229 separates display controls from graphics quality.
+        rows::section_heading("GraphicsQualitySection".into(), "Graphics Quality"),
         toggle_row(
             "ssao_enabled",
             "SSAO (Requires Restart)",
             graphics.ssao_enabled,
+        ),
+        options_menu_sections::info_row(
+            "ssao_detail",
+            "Contact Shading",
+            "Requires antiAlias: None or Taa; takes effect next launch",
         ),
         toggle_row(
             "water_scene_reflections",
             "Water Scene Reflections",
             graphics.water_scene_reflections,
         ),
-        frame_pacing_items(graphics),
-        render_scale_items(graphics),
         bloom_items(graphics),
-        options_menu_sections::info_row(
-            "ssao_detail",
-            "Contact Shading",
-            "Requires antiAlias: None or Taa; takes effect next launch",
-        ),
         particle_density_item(graphics),
     ]
     .into_iter()
@@ -704,35 +709,33 @@ fn camera_distance_sliders(camera: &CameraOptionsView) -> Element {
 }
 
 fn toggle_row(key: &str, label: &str, enabled: bool) -> Element {
+    let caption = Caption::new(label);
     rsx! {
         r#frame {
             name: {DynName(format!("ToggleRow{key}"))},
             width: OPTIONS_ROW_W,
-            height: ROW_HEIGHT,
-            {row_label(&format!("ToggleLabel{key}"), label)}
-            {segmented_toggle(key, enabled)}
+            height: {caption.row_height()},
+            {caption.element(&format!("ToggleLabel{key}"), false)}
+            {checkbox_at(key, enabled, CONTROL_LEFT)}
         }
     }
 }
 
 fn slider_row(key: &str, label: &str, value: f32, min: f32, max: f32) -> Element {
-    let caption = slider_display(value, max);
+    let caption = Caption::new(label);
+    let value_text = slider_display(value, max);
     let slider = minimal_slider::OptionsSlider {
         key,
         value,
         bounds: (min, max),
         left: CONTROL_LEFT,
         width: minimal_slider::WIDTH,
-        value_text: Some(&caption),
+        value_text: Some(&value_text),
     };
     rsx! { r#frame {
-        name:{DynName(format!("SliderRow{key}"))},width:OPTIONS_ROW_W,height:ROW_HEIGHT,
-        {row_label(&format!("SliderLabel{key}"), label)} {slider.element()}
+        name:{DynName(format!("SliderRow{key}"))},width:OPTIONS_ROW_W,height:{caption.row_height()},
+        {caption.element(&format!("SliderLabel{key}"), false)} {slider.element()}
     } }
-}
-
-fn row_label(name: &str, text: &str) -> Element {
-    rows::caption(name, text, false)
 }
 
 fn thickness_row(
@@ -747,10 +750,6 @@ fn thickness_row(
         0
     };
     choice_row(key, label, &[(0, "Thin"), (1, "Thick")], selected, open)
-}
-
-fn segmented_toggle(key: &str, enabled: bool) -> Element {
-    checkbox_at(key, enabled, CONTROL_LEFT)
 }
 
 fn checkbox_at(key: &str, enabled: bool, left: f32) -> Element {
