@@ -4975,6 +4975,7 @@ dependencies = [
  "bytes",
  "lightyear_core",
  "lightyear_link",
+ "polling",
  "socket2 0.6.5",
  "thiserror 2.0.21",
  "tracing",

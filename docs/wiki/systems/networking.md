@@ -22,7 +22,11 @@ Current-master native49 receives the fresh human Mage's source TDB orientation5.
 
 The real private5911 replication RED is `forever-native49-replication-matched/receipts.json`; the focused regression fails PI versus6.6752367 (`facing50-unit-red.log`). Bao and Spirit Healer first-root yaws independently match their static source spawn rows within4e-7rad (`native49-static-npc-first-rotation.json`): this is a local prediction initialization bug, not universal NPC orientation failure. No turn/movement workaround is used. Post-fix9c0927eb8 passes12 focused world controls and both-skin native Bashiok50: the idle player retains source facing and the real cast lands5yd ahead without a turn stimulus. Actual25yd owner movement leaves the source actor stationary. Original1920×1080 body PNGs were inspected; normal-ADD wall removal60501/60641ms is not timing-qualified (whole-run PSI peak2.42). [Contract](../../specs/player-movement-sync.md); [Toy consumer](toy-box.md#source-creature-opacity-2026-10-15).
 
-## Application network cadence and dispatch
+## Native Godot network worker
+
+`godot/network/src/lib.rs` runs Lightyear independently of rendering. The bound UDP socket and the FIFO host-command queue now wake the worker; 60 Hz is a maintenance deadline for pings, resends, and Netcode updates when no event arrives. Each wake uses the same receive/send pipeline and consumes no datagrams outside Lightyear. The 20 Hz Lightyear fixed timeline and wire channel registrations do not change. The Godot host still samples input and applies returned replica batches in its normal frame. See the [minimap RTT semantics](minimap.md#equipment-and-network-info-footer).
+
+## Application network cadence and dispatch (retired Bevy client)
 
 `NetworkTick` remains a main-world 60 Hz logical application cadence, while live Lightyear work runs in a separately clocked 60 Hz worker per connection. UDP, transport timers, replication, and typed receive continue while rendering or the main world is blocked. Main receive/apply/send dispatch plus reconnect/reset lifecycle work run only on `NetworkTick`, not every rendered update. The authoritative client/server simulation remains negotiated at 20 Hz; neither clock changes wire formats or simulation rate.
 
