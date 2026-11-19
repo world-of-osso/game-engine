@@ -58,6 +58,7 @@ References:
 - `godot/ui-model/tests/forever_character_frame.rs`: CharacterFrame art and layout in both skins.
 - `godot/ui-model/tests/fixtures/modern_character_trees.rs`: preserved Modern registry tree.
 - `godot/tests/character_frame_inset_border.gd`: rendered Forever right/bottom inset pixels at 1920×1080.
+- `godot/tests/survival_character_sheet_live.gd`: composited Forever model on first open and reopen, meter overlap, and mode-specific labels and stamina. [Investigation](../wiki/investigations/character-frame-model-reopen.md).
 
 ## Known gaps (current cycle)
 

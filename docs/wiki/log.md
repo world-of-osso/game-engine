@@ -1,3 +1,7 @@
+## Character frame model hidden on reopen — 2026-11-18
+
+VERIFIED: The deployed Forever frame can reopen blank while the offscreen player viewport is valid. Restoring the authored model and item frame levels fixes the covered model on reopen in Survival and standard gameplay. See [[character-frame-model-reopen]] for the screen-pixel checks and the separate meter and weapon findings.
+
 ## Opaque-scene water reflections — 2026-11-18
 
 [Retail evidence and engine adaptation](investigations/ocean-reflection.md): Liquid Detail distinguishes sky, screen-based and full reflections. The engine reuses opaque color and depth for eligible exterior Water; the saved switch defaults off. VERIFIED (Windows release, fixed scene): median viewport GPU time increased 0.16 ms at Stormwind harbour and 0.05 ms at Westfall coast; both measurements use 1920×1080.
