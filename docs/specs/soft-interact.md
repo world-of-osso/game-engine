@@ -48,12 +48,15 @@ References:
 
 ## Mouse interaction
 
-Retail `interactOnLeftClick` defaults to `1` (`BlizzardInterfaceResources/Resources/CVars.lua`, also wow-ui-sim `src/cvars.yaml`). `Blizzard_SettingsDefinitions_Frame/Controls.lua:55` registers **Interact On Left Click** under **Options → Controls**. Retail `GlobalStrings.db2` (12.1.5.70448, IDs 22472–22473) describes left or right click on objects and friendly NPCs.
+Retail `interactOnLeftClick` defaults to `1` (`Ketho/BlizzardInterfaceResources`, live `Resources/CVars.lua`). Blizzard's `Blizzard_SettingsDefinitions_Frame/Controls.lua:55` registers **Interact On Left Click** under **Options → Controls** and binds the tooltip `OPTION_TOOLTIP_INTERACT_ON_LEFT_CLICK`. Retail `GlobalStrings.db2` (12.1.5.70448, ID 22473): “Interact with objects and friendly non-player characters using left or right click.”
 
-- [ ] The Controls checkbox is on by default, including for a saved file with no `hud.interactOnLeftClick`. An explicit off value survives reload.
-- [ ] With the option on, left-click on a world model with a use or service cursor (gear, mail, talk, vendor, loot, etc.) runs the same action as right-click: use the game object, talk to a non-hostile service NPC, or loot an eligible corpse. This includes Survival workbenches, stations, storage and doors, and normal-mode interactables such as chests, goober objects and mailboxes. Both buttons follow the same reach and access rules. Automatic doors and decorations with no use cursor do not become clickable.
+- [x] The Controls checkbox is on by default, including for a saved file with no `hud.interactOnLeftClick`. An explicit off value survives reload.
+- [x] With the option on, hovering an authored Survival Workbench shows the gear. Left-click on that model opens **Survival Crafting** without selecting the object.
+- [x] With the option on, left-click on an eligible friendly service NPC targets it and opens the same dialog as right-click. Out of reach, the unit is still selectable.
+- [x] With the option off, left-click on a friendly service NPC selects it without opening its dialog. Right-click still opens the dialog.
+- [ ] Both buttons follow the same reach and access rules on other usable models, including Survival storage and doors, normal-mode chests, goober objects and mailboxes, and lootable corpses. Automatic doors and decorations with no use cursor stay non-interactive.
 - [ ] The cursor and click use the same topmost visible world hit. UI controls consume their own clicks; nameplates and healer ground rings remain unit-selection surfaces and do not click through to the model behind them.
-- [ ] Left-click targets units with the option on or off, including units with an Attack cursor without starting an attack from the click itself. Clicking a game object or empty ground keeps the existing unit target. With the option off, left-click does not use, talk or loot; right-click interaction is unchanged on world models.
+- [ ] Left-click targets units with an Attack cursor without starting an attack. Clicking a game object or empty ground keeps the existing unit target. With the option off, left-click does not use objects or loot; right-click interaction is unchanged.
 
 ## Quest objects
 
@@ -70,9 +73,11 @@ Private UDP5916 both Modern/Forever skins use the native Interact Key and physic
 
 ## Proof
 
+- Mouse interaction, native Forever client on private UDP 5892: XTest motion over the Goldshire Workbench showed the XFixes gear sprite (FDID 4675635), and button 1 opened **Survival Crafting**. At Sentinel Hill, button 1 selected Gryan Stoutmantle from 5.80 yd without opening a dialog (the shared client reach for non-bankers is 5 yd). At 4.06 yd, buttons 1 and 3 on the same visible model each opened Gryan's mission greeting. With the Controls checkbox off, button 1 still selected Gryan without opening a dialog; button 3 opened it. The extension built at `bc20d5ae7` has the same tree as `ca75de3d9` (the left-click change plus the furniture client); server `171354e66b`, shared protocol `2a41a1e1e`.
 - `soft_interact::tests` with world.db data (Northshire vendors Brother Danil 79950, Dermot Johns 79951 and Godric Rothgar 79952, Marshal McBride 79970, the Goldshire Mailbox 26784 and Wooden Chair 26246): selection at arc 0/1/2 and range settings; icons with Default, Show All and Show None.
 - `game_objects::tests`: Mail/Interact cursors by type; the icon anchor on top of the Goldshire Mailbox (26784, 199999.m2) and a Goldshire Wooden Chair (26246, 198115.m2).
 - `client_options_data_tests`: Retail defaults, old files, arc/range round trip and rejection; the dropdown's `SetValue`/`GetValue`.
+- `client_options_data_tests::interact_on_left_click_defaults_on_and_an_explicit_off_survives_reload` and `options_policy::controls_checkbox_commits_interact_on_left_click`: default for old files, persisted off, and the Controls category reset.
 - `options_policy::interact_key_icons_choice_projects_and_commits_the_icon_cvars`.
 - `godot/tests/world_soft_interact_live.gd` on a private server: the Buy icon appears above Brother Danil, and E opens his MerchantFrame.
 - `godot/tests/world_soft_interact_object_live.gd` on a private server from a fresh options directory: after Enable Interact Key, the Goldshire Mailbox is the soft target with no icon; after Show All, the 32 px Mail icon stands on its model top.
