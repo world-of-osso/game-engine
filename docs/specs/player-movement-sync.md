@@ -27,9 +27,10 @@ The Godot client predicts the local player's movement and reports each moved pos
 - Clearing the flag restores ordinary input. Forced movement must not enable persistent autorun or replace scripted-forward behavior.
 - This generic input contract does not establish individual toy mount/body availability, rendered pixels or fresh wire acceptance.
 
-### Jump and touchdown
-- Client prediction and server height validation use the same shared jump impulse and gravity: 7.955547 yd/s upward (2018 Retail `CMSG_MOVE_JUMP` packet, https://www.noob-club.ru/index.php?topic=58503.90) and 19.291103 yd/s² (TrinityCore 15e0ed76 `MovementTypedefs.h`).
-- An airborne player descends to the supporting surface before becoming grounded. The 0.3 yd grounded step-snap threshold does not end a jump early.
+### Steps, falls, and touchdown
+- A grounded player may step down at most `STEP_DOWN_HEIGHT` (0.6 yd, a client limit based on the normal downward cap in [WoWee](../wowee-collision.md#ground-resolution-priority)). The 1.6 yd `shared::ground::STEP_UP_HEIGHT` limits upward floor search, not downward snapping. The 0.3 yd `shared::movement::GROUND_SNAP_THRESHOLD` is the grounded contact tolerance.
+- Beyond the step-down limit, losing support starts a fall from rest. It sets `PlayerMotion::FALLING` (`MOVEMENTFLAG_FALLING`, TrinityCore `ea5113cce9d3` `MovementInfo.h:43`), not `JUMP_STARTED`. A jump pressed on the step that leaves support launches from that support, not from the floor below. The client reports falling height even after horizontal input stops.
+- Client prediction and server height validation use `shared::movement::JUMP_IMPULSE` (7.955547 yd/s upward, 2018 Retail `CMSG_MOVE_JUMP` packet, https://www.noob-club.ru/index.php?topic=58503.90) and `GRAVITY` (19.291103 yd/s², TrinityCore `ea5113cce9d3` `MovementTypedefs.h:81`). Touchdown is at the floor, not within the grounded snap tolerance. Fall damage remains server-owned and starts at a raw drop of 14.57 yd before Safe Fall (`ea5113cce9d3` `Player.cpp:27444–27477`). The TrinityCore pin does not establish Retail's step-down distance.
 - A flat jump at 60 Hz reaches contact in approximately 0.82 s. While airborne, JumpStart leads into Jump. At contact, JumpEnd or forward-running JumpLandRun starts immediately, even if JumpStart is unfinished. Crossfades retain the 150 ms minimum. Source: 12340-era `solarityclient` `crates/systems/src/movement/unit_animation.rs`, `resolve_unit_landing_animation` (commit `00cde39d`); this is not direct current-Retail proof.
 
 ### NPC vehicle driver
@@ -61,12 +62,14 @@ The Godot client predicts the local player's movement and reports each moved pos
 
 ## Implementation inventory
 
-- `godot/rust/src/gameplay.rs` — `PlayerMovement` speed, aura multiplier, `network_input` / `stop_input`; `GameClient::send_player_input`
+- `godot/core/src/player_physics_data.rs` — grounded step-down admission and vertical integration.
+- `godot/rust/src/gameplay.rs` — `PlayerMovement` jump and fall prediction, speed, aura multiplier, `network_input` / `stop_input`; `GameClient::send_player_input`
 - `godot/rust/src/gameplay.rs` — the local player's replicated `MovementSpeed` from the host `Replica`
 - `godot/rust/src/lib.rs` — `account_state` `local_server_speed`, `local_player_swimming`
 
 ## Tests asserting this spec
 
+- `godot/rust/src/ground.rs`: gravity trajectories off 2 yd and 1.35 yd ledges, 0.45 yd stair descent, and a jump on the exact frame that leaves the upper support. `godot/core/tests/player_physics_data.rs`: step-down boundary and airborne contact.
 - `godot/rust/src/animation/remote_player_tests.rs`: replicated ledge walk-off, mid-crossfade touchdown, unchanged jump sequence and directional/swim selection; `godot/network/src/wire_tests.rs`: `native_bridge_receives_remote_player_motion_changes` transports jump origin, unjumped fall and stop over UDP.
 
 - `godot/rust/src/gameplay.rs` tests: `replicated_snare_scales_run_walk_backward_strafe_and_swim_speeds`, `swimming_predicts_at_swim_speed`, `replicated_speed_is_read_against_the_newest_reported_input`, `replicated_root_stops_prediction`, `snared_run_predicts_the_server_distance`, `release_sends_exactly_one_stop_input_with_final_position_and_epoch`, `stationary_input_reports_again_after_teleport_epoch_changes`, `stop_input_reports_a_modal_stop_once`

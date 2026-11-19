@@ -12,6 +12,9 @@
 ## Display Mode — 2026-11-18
 
 [Retail dropdown and Godot mapping](systems/display-mode.md): `gxMaximize` offers only Fullscreen (Windowed) and Windowed; the client saves and restores the corresponding native window mode. Windows Vulkan present notes remain separate from the window-mode choice.
+## Ledge walk-off — 2026-11-18
+
+VERIFIED (private native baseline): a placed Survival Low Fence and a Stockade WMO ledge snapped down in one frame with no server epoch change. [Player ground](systems/player-ground.md#native-ledge-walk-off--2026-11-18) records the measurements, the separate step-down limit and the jump origin rule.
 
 ## Opaque-scene water reflections — 2026-11-18
 
