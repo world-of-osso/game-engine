@@ -94,6 +94,15 @@ func verify_hover(ui: Node, key: String, value: int, output: String) -> bool:
     if glow.is_visible_in_tree():
         fail("Menu hover stays visible after leaving: " + prefix)
         return false
+    row.grab_focus()
+    await process_frame
+    ui.call("sync_input")
+    if not row.has_focus() or not glow.is_visible_in_tree():
+        fail("Keyboard focus must still highlight the menu row: " + prefix)
+        return false
+    row.release_focus()
+    await process_frame
+    ui.call("sync_input")
     return true
 
 func motion(ui: Node, point: Vector2) -> void:

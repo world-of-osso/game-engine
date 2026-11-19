@@ -91,7 +91,11 @@ fn template_region_update(registry: &FrameRegistry, frame: &Frame) -> Option<Reg
         return None;
     };
     let visible = match &frame.widget_data {
-        _ if is_menu_hover_region(frame) => Some(button.hovered && button.enabled),
+        _ if is_menu_hover_region(frame) => {
+            let interactive = button.enabled && button.state != ButtonState::Disabled;
+            let highlighted = button.hovered || button.highlight_locked;
+            Some(interactive && highlighted)
+        }
         Some(WidgetData::Texture(texture))
             if matches!(
                 texture.source,
@@ -324,7 +328,7 @@ fn find_filter_background<'a>(registry: &'a FrameRegistry, owner: &Frame) -> Opt
     })
 }
 
-fn is_menu_hover_region(frame: &Frame) -> bool {
+pub(crate) fn is_menu_hover_region(frame: &Frame) -> bool {
     frame.draw_layer == DrawLayer::Background
         && matches!(&frame.widget_data, Some(WidgetData::Texture(texture))
             if texture.source == TextureSource::FileDataId(MENU_HIGHLIGHT))
