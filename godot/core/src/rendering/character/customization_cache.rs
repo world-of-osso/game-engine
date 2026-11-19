@@ -114,7 +114,11 @@ fn build_cache(
     populate_hair_geosets(conn, &csv_paths[6], &RaceModels::load(csv_dir)?)?;
     populate_categories(conn, &csv_paths[7])?;
     populate_skinned_models(conn, &csv_paths[8])?;
+    if let Some(path) = all_sources.iter().find(|path| path.ends_with(BONE_SET_CSV)) {
+        populate_bone_sets(conn, path)?;
+    }
     populate_texture_fdids(conn, &texture_file_data)?;
+    mark_unresolved_bone_sets(conn)?;
     conn.execute_batch("COMMIT;")
         .map_err(|err| format!("commit customization cache: {err}"))
 }
@@ -146,6 +150,7 @@ fn customization_cache_drop_tables_sql() -> &'static str {
      DROP TABLE IF EXISTS materials;
      DROP TABLE IF EXISTS geosets;
      DROP TABLE IF EXISTS skinned_models;
+     DROP TABLE IF EXISTS bone_sets;
      DROP TABLE IF EXISTS hair_geosets;
      DROP TABLE IF EXISTS texture_fdids;"
 }
@@ -193,6 +198,7 @@ fn customization_cache_relation_tables_sql() -> &'static str {
          geoset_id INTEGER NOT NULL,
          material_id INTEGER NOT NULL,
          skinned_model_id INTEGER NOT NULL,
+         bone_set_id INTEGER NOT NULL,
          has_unsupported_effects INTEGER NOT NULL
      );
      CREATE TABLE materials (
@@ -210,6 +216,11 @@ fn customization_cache_relation_tables_sql() -> &'static str {
          collection_fdid INTEGER NOT NULL,
          geoset_type INTEGER NOT NULL,
          geoset_id INTEGER NOT NULL
+     );
+     CREATE TABLE bone_sets (
+         id INTEGER PRIMARY KEY,
+         model_fdid INTEGER NOT NULL,
+         bone_fdid INTEGER NOT NULL
      );"
 }
 
@@ -411,7 +422,7 @@ fn populate_choices(conn: &Connection, path: &Path) -> Result<(), String> {
 fn populate_elements(conn: &Connection, path: &Path) -> Result<(), String> {
     insert_simple_rows(
         conn,
-        "INSERT INTO elements (choice_id, related_choice_id, geoset_id, material_id, skinned_model_id, has_unsupported_effects) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO elements (choice_id, related_choice_id, geoset_id, material_id, skinned_model_id, bone_set_id, has_unsupported_effects) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         path,
         |headers, fields, path| {
             let choice_id = header_index(headers, "ChrCustomizationChoiceID", path)?;
@@ -419,12 +430,14 @@ fn populate_elements(conn: &Connection, path: &Path) -> Result<(), String> {
             let geoset_id = header_index(headers, "ChrCustomizationGeosetID", path)?;
             let material_id = header_index(headers, "ChrCustomizationMaterialID", path)?;
             let skinned_model_id = header_index(headers, "ChrCustomizationSkinnedModelID", path)?;
+            let bone_set_id = header_index(headers, "ChrCustomizationBoneSetID", path)?;
             Ok(Some((
                 parse_u32(fields, choice_id)?,
                 parse_u32(fields, related_choice_id)?,
                 parse_u32(fields, geoset_id)?,
                 parse_u32(fields, material_id)?,
                 parse_u32(fields, skinned_model_id)?,
+                parse_u32(fields, bone_set_id)?,
                 has_unsupported_effects(headers, fields)?,
             )))
         },
@@ -432,8 +445,7 @@ fn populate_elements(conn: &Connection, path: &Path) -> Result<(), String> {
 }
 
 fn has_unsupported_effects(headers: &[String], fields: &[String]) -> Result<bool, String> {
-    const UNSUPPORTED_COLUMNS: [&str; 8] = [
-        "ChrCustomizationBoneSetID",
+    const UNSUPPORTED_COLUMNS: [&str; 7] = [
         "ChrCustomizationCondModelID",
         "ChrCustomizationDisplayInfoID",
         "ChrCustItemGeoModifyID",
@@ -469,6 +481,37 @@ fn populate_skinned_models(conn: &Connection, path: &Path) -> Result<(), String>
             )))
         },
     )
+}
+
+const BONE_SET_CSV: &str = "ChrCustomizationBoneSet.csv";
+
+fn populate_bone_sets(conn: &Connection, path: &Path) -> Result<(), String> {
+    insert_simple_rows(
+        conn,
+        "INSERT INTO bone_sets (id, model_fdid, bone_fdid) VALUES (?1, ?2, ?3)",
+        path,
+        |headers, fields, path| {
+            let id = header_index(headers, "ID", path)?;
+            let model = header_index(headers, "ModelFileDataID", path)?;
+            let bone = header_index(headers, "BoneFileDataID", path)?;
+            Ok(Some((
+                parse_u32(fields, id)?,
+                parse_u32(fields, model)?,
+                parse_u32(fields, bone)?,
+            )))
+        },
+    )
+}
+
+fn mark_unresolved_bone_sets(conn: &Connection) -> Result<(), String> {
+    conn.execute(
+        "UPDATE elements SET has_unsupported_effects=1 WHERE bone_set_id != 0 AND NOT EXISTS (
+             SELECT 1 FROM bone_sets WHERE id=elements.bone_set_id AND model_fdid != 0 AND bone_fdid != 0
+         )",
+        [],
+    )
+    .map_err(|err| format!("mark unresolved bone sets: {err}"))?;
+    Ok(())
 }
 
 fn populate_materials(conn: &Connection, path: &Path) -> Result<(), String> {
@@ -566,20 +609,34 @@ pub fn import_customization_cache(data_dir: &Path) -> Result<PathBuf, String> {
 
 fn import_customization_cache_at(data_dir: &Path, cache_path: &Path) -> Result<PathBuf, String> {
     let csv_dir = data_dir.join(crate::player_model_data::RETAIL_DB2_DIR);
-    import_customization_sources(data_dir, &csv_dir, cache_path)
+    let bone_sets = csv_dir.join(BONE_SET_CSV);
+    import_customization_sources(data_dir, &csv_dir, cache_path, Some(bone_sets))
 }
 
 /// Import a product-local catalog (used only for the explicitly selected Forever overlay).
 pub fn import_forever_customization_cache(data_dir: &Path) -> Result<PathBuf, String> {
-    import_customization_sources(data_dir, data_dir, &cache_path(data_dir))
+    let path = data_dir.join(BONE_SET_CSV);
+    // Some older Forever exports omit this table. Retain those element references
+    // as unsupported; they must not resolve against the Retail table.
+    let present = path
+        .try_exists()
+        .map_err(|err| format!("stat {}: {err}", path.display()))?;
+    import_customization_sources(
+        data_dir,
+        data_dir,
+        &cache_path(data_dir),
+        present.then_some(path),
+    )
 }
 
 fn import_customization_sources(
     data_dir: &Path,
     csv_dir: &Path,
     cache_path: &Path,
+    bone_sets: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     let mut csv_paths = required_csv_paths(csv_dir).to_vec();
+    csv_paths.extend(bone_sets);
     csv_paths.extend([
         texture_file_data_path(csv_dir),
         csv_dir.join("ChrRaceXChrModel.csv"),
@@ -615,6 +672,10 @@ fn load_customization_raw_data_at(
 mod catalog_tests;
 
 #[cfg(test)]
+#[path = "../../../tests/unit/customization_bone_set_tests.rs"]
+mod bone_set_tests;
+
+#[cfg(test)]
 mod tests {
     use super::{import_customization_cache, load_customization_raw_data_at};
     use crate::customization_data::RaceModels;
@@ -629,7 +690,8 @@ mod tests {
              INSERT INTO options VALUES (8, 'Hair', 9, 4, 2, 3, 7), (2, 'Face', 3, 1, 0, 1, 0);
              INSERT INTO categories VALUES (4, 'Appearance', 1, 12, 13);
              INSERT INTO choices VALUES (6, 8, 'Long', 2, 1, 3, -7, 99), (1, 2, 'Plain', 0, 0, 0, 0, 0);
-             INSERT INTO elements VALUES (6, 1, 15, 16, 21, 1);
+             INSERT INTO elements VALUES (6, 1, 15, 16, 21, 22, 1);
+             INSERT INTO bone_sets VALUES (22, 100, 200);
              INSERT INTO skinned_models VALUES (21, 7760205, 25, 1);
              INSERT INTO materials VALUES (16, 4, 77);
              INSERT INTO geosets VALUES (15, 3, 8);

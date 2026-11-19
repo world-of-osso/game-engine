@@ -90,7 +90,7 @@ class SkyboxRootsTests(unittest.TestCase):
                 "game_objects": "all",
                 "items": [],
                 "spells": [],
-                "customization_cache": "cache/customization-v5.sqlite",
+                "customization_cache": "cache/customization-v6.sqlite",
             },
         )
         self.assertIn(

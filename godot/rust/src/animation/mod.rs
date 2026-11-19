@@ -1191,7 +1191,24 @@ fn bone_is_descendant(parents: &[i16], mut bone: usize, ancestor: usize) -> bool
     }
 }
 
+pub(crate) fn apply_rest_bone_set(
+    model: &m2::Model,
+    set: game_engine_core::asset::m2_bone_set::BoneSet,
+    skeleton: &mut Gd<Skeleton3D>,
+) {
+    billboard::Billboards::from_model(model, Some(set)).apply_rest(skeleton);
+}
+
 impl WowAnimationPlayer {
+    pub(crate) fn install_bone_set(
+        &mut self,
+        model: &m2::Model,
+        set: game_engine_core::asset::m2_bone_set::BoneSet,
+    ) {
+        self.billboards = Some(billboard::Billboards::from_model(model, Some(set)));
+        self.write_poses();
+    }
+
     pub fn from_model(model: &m2::Model, skeleton: Gd<Skeleton3D>) -> Result<Gd<Self>, String> {
         let animation = AnimationState::new(model)?;
         let billboards = billboard::Billboards::new(model);
@@ -1241,8 +1258,7 @@ impl WowAnimationPlayer {
         self.write_poses();
     }
 
-    /// Applies the billboard and non-inheriting bones' global overrides of the last written
-    /// pose again, after the skeleton's bones were removed and added back.
+    /// Reapply the last pose's exact affine overrides after a skeleton rebuild.
     pub(crate) fn reapply_bone_overrides(&mut self) {
         if let (Some(billboards), Some(skeleton)) = (&self.billboards, &mut self.skeleton) {
             billboards.apply(&self.written, skeleton);
