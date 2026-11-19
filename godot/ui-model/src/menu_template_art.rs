@@ -33,6 +33,7 @@ pub fn sync_template_art(registry: &mut FrameRegistry) {
             update_dropdown_hover_art(button);
         }
     }
+    apply_nav_menu_arrow_state(registry);
     apply_texture_flags(registry);
     apply_atlas_slices(registry);
     apply_dropdown_text_displacement(registry);
@@ -158,6 +159,46 @@ fn update_dropdown_hover_art(button: &mut ButtonData) {
         .source = source;
 }
 
+fn apply_nav_menu_arrow_state(registry: &mut FrameRegistry) {
+    let updates: Vec<_> = registry
+        .frames_iter()
+        .filter_map(|frame| {
+            let part = frame.name.as_deref()?;
+            let parent = registry.get(frame.parent_id?)?;
+            if !parent.name.as_deref()?.ends_with("MenuArrowButton") {
+                return None;
+            }
+            let Some(WidgetData::Button(button)) = &parent.widget_data else {
+                return None;
+            };
+            let pushed = button.state == ButtonState::Pushed;
+            let show_background = button.hovered || pushed;
+            let visible = if part.ends_with("MenuArrowUp") {
+                show_background && !pushed
+            } else if part.ends_with("MenuArrowDown") {
+                show_background && pushed
+            } else if part.ends_with("MenuArrowGlyph") {
+                return Some((frame.id, None, pushed));
+            } else {
+                return None;
+            };
+            Some((frame.id, Some(visible), pushed))
+        })
+        .collect();
+    for (id, visible, pushed) in updates {
+        let frame = registry.get_mut(id).expect("NavBar menu arrow region");
+        if let Some(visible) = visible {
+            frame.hidden = !visible;
+            frame.visible = visible;
+        } else {
+            // XML double-anchor offsets on down (-1,-2), and on up (0,-1).
+            let (left, top) = if pushed { (6.5, 11.5) } else { (7.5, 10.5) };
+            frame.position.left = ui_toolkit::layout_values::Val::Px(left);
+            frame.position.top = ui_toolkit::layout_values::Val::Px(top);
+        }
+    }
+}
+
 fn apply_texture_flags(registry: &mut FrameRegistry) {
     let ids: Vec<_> = registry
         .frames_iter()
@@ -165,10 +206,7 @@ fn apply_texture_flags(registry: &mut FrameRegistry) {
             let Some(WidgetData::Texture(texture)) = &frame.widget_data else {
                 return None;
             };
-            let template_art = matches!(
-                texture.source,
-                TextureSource::FileDataId(516764 | 516763 | 136810 | 6839810)
-            );
+            let template_art = matches!(texture.source, TextureSource::FileDataId(6839810));
             template_art.then_some(frame.id)
         })
         .collect();
@@ -177,9 +215,6 @@ fn apply_texture_flags(registry: &mut FrameRegistry) {
         let Some(WidgetData::Texture(texture)) = &mut frame.widget_data else {
             unreachable!();
         };
-        if texture.source == TextureSource::FileDataId(516764) {
-            texture.horiz_tile = true;
-        }
         // GameDialog BG.Bottom atlas flags6: repeat both axes.
         if texture.source == TextureSource::FileDataId(6839810) {
             texture.horiz_tile = true;

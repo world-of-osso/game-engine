@@ -165,20 +165,17 @@ pub(super) fn maximize_button(layout: &WorldMapLayout, maximized: bool) -> Eleme
 }
 
 /// Retail NavBarTemplate shared with Adventure Guide. Forever changes art, not anchors.
-pub(super) fn nav_bar(
-    crumbs: &[MapBreadcrumb],
-    layout: &WorldMapLayout,
-    maximized: bool,
-    overflow_open: bool,
-) -> Element {
-    use crate::navigation_bar::{NavBar, NavButton};
+pub(super) fn nav_bar(state: &WorldMapFrameState, layout: &WorldMapLayout) -> Element {
+    use crate::menu_primitives::ContextMenuItem;
+    use crate::navigation_bar::{NavBar, NavButton, NavButtonMenu};
     use ui_toolkit::{text_measure::measure_text, widgets::font_string::GameFont};
     let left = CANVAS_LEFT
-        + if maximized {
+        + if state.maximized {
             NAV_LEFT_MAXIMIZED
         } else {
             NAV_LEFT_WINDOWED
         };
+    let crumbs = &state.breadcrumbs;
     let names: Vec<_> = crumbs
         .iter()
         .enumerate()
@@ -187,6 +184,20 @@ pub(super) fn nav_bar(
     let actions: Vec<_> = crumbs
         .iter()
         .map(|crumb| format!("{ACTION_WORLD_MAP_NAV_PREFIX}{}", crumb.map_id))
+        .collect();
+    let menu_actions: Vec<_> = crumbs
+        .iter()
+        .map(|crumb| format!("{ACTION_WORLD_MAP_NAV_MENU_PREFIX}{}", crumb.map_id))
+        .collect();
+    let active_id = state.nav_menu.as_ref().map(|(id, _)| *id);
+    let menu_entries = breadcrumb_menu_entries(state);
+    let menu_items: Vec<_> = menu_entries
+        .iter()
+        .map(|(name, label, action)| ContextMenuItem {
+            name,
+            label,
+            action,
+        })
         .collect();
     let buttons: Vec<_> = crumbs
         .iter()
@@ -198,6 +209,10 @@ pub(super) fn nav_bar(
             text_width: measure_text(&crumb.name, GameFont::FrizQuadrata, 12.0)
                 .expect("NavBar font loaded")
                 .0,
+            menu: crumb.has_dropdown.then_some(NavButtonMenu {
+                toggle_action: &menu_actions[index],
+                open_items: (active_id == Some(crumb.map_id)).then_some(menu_items.as_slice()),
+            }),
         })
         .collect();
     crate::navigation_bar::nav_bar(NavBar {
@@ -210,6 +225,22 @@ pub(super) fn nav_bar(
         ),
         buttons: &buttons,
         overflow_action: ACTION_WORLD_MAP_NAV_OVERFLOW,
-        overflow_open,
+        overflow_open: state.nav_overflow_open,
     })
+}
+
+fn breadcrumb_menu_entries(state: &WorldMapFrameState) -> Vec<(String, &str, String)> {
+    let Some((_, entries)) = &state.nav_menu else {
+        return Vec::new();
+    };
+    entries
+        .iter()
+        .map(|(id, label)| {
+            (
+                format!("WorldMapNavMenuItem{id}"),
+                label.as_str(),
+                format!("{ACTION_WORLD_MAP_NAV_PREFIX}{id}"),
+            )
+        })
+        .collect()
 }

@@ -157,6 +157,7 @@ pub fn world_map_frame_state(data: &WorldMapData, request: WorldMapRequest) -> W
             .unwrap_or_default(),
         breadcrumbs: breadcrumbs(catalog, map_id),
         nav_overflow_open: false,
+        nav_menu: None,
         tiles: tiles(catalog, map_id),
         highlight: request
             .hovered
@@ -180,6 +181,7 @@ fn breadcrumbs(catalog: &UiMapCatalog, map_id: u32) -> Vec<MapBreadcrumb> {
             Some(MapBreadcrumb {
                 map_id: id,
                 name: catalog.map(id)?.name.clone(),
+                has_dropdown: !catalog.nav_dropdown_maps(id).is_empty(),
             })
         })
         .collect()

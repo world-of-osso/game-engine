@@ -300,14 +300,17 @@ fn world_map_breadcrumb_home_uses_measured_navbar_template_width() {
             MapBreadcrumb {
                 map_id: 947,
                 name: "World".into(),
+                has_dropdown: false,
             },
             MapBreadcrumb {
                 map_id: 0,
                 name: "Eastern Kingdoms".into(),
+                has_dropdown: false,
             },
             MapBreadcrumb {
                 map_id: 37,
                 name: "Elwynn Forest".into(),
+                has_dropdown: false,
             },
         ],
         ..Default::default()
@@ -599,10 +602,80 @@ fn filter_reset_open_state_and_radio_checkbox_art_both_skins() {
 }
 
 #[test]
+fn forever_navbar_separates_world_map_crumbs_with_retail_offsets() {
+    use game_engine_ui_model::world_map_frame_component::{
+        MapBreadcrumb, WorldMapFrameState, world_map_frame_screen,
+    };
+    use ui_toolkit::layout_values::Val::Px;
+    let _ = mount(ActiveSkin::Forever);
+    let mut shared = SharedContext::new();
+    shared.insert(WorldMapFrameState {
+        visible: true,
+        viewport: [1280.0, 900.0],
+        breadcrumbs: [
+            (946, "Cosmic"),
+            (947, "Azeroth"),
+            (13, "Eastern Kingdoms"),
+            (37, "Elwynn Forest"),
+        ]
+        .into_iter()
+        .map(|(map_id, name)| MapBreadcrumb {
+            map_id,
+            name: name.into(),
+            has_dropdown: map_id != 946,
+        })
+        .collect(),
+        nav_menu: Some((37, vec![(52, "Westfall".into())])),
+        ..Default::default()
+    });
+    let mut reg = FrameRegistry::new(1280.0, 900.0);
+    Screen::new(world_map_frame_screen).sync(&shared, &mut reg);
+    let home = frame(&reg, "WorldMapNav0");
+    assert_eq!(home.position.left, Px(0.0));
+    assert_eq!(frame(&reg, "WorldMapNav0Text").position.left, Px(10.0));
+    assert!(reg.get_by_name("WorldMapNav0MenuArrowButton").is_none());
+    let mut next_x = home.width.value() - 15.0;
+    for (index, text) in [
+        (1, "Azeroth"),
+        (2, "Eastern Kingdoms"),
+        (3, "Elwynn Forest"),
+    ] {
+        let name = format!("WorldMapNav{index}");
+        let button = frame(&reg, &name);
+        let width = button.width.value();
+        let caption = frame(&reg, &format!("{name}Text"));
+        assert_eq!(button.position.left, Px(next_x), "{text}");
+        assert_eq!(caption.position.left, Px(20.0));
+        assert_eq!(width - caption.width.value(), 53.0);
+        let seam = frame(&reg, &format!("{name}ArrowNormalArt"));
+        assert_eq!(seam.position.left, Px(width));
+        assert_eq!((seam.width.value(), seam.height.value()), (21.0, 30.0));
+        let dropdown = frame(&reg, &format!("{name}MenuArrowButton"));
+        assert_eq!(dropdown.position.left, Px(width - 2.0 - 27.0));
+        assert_eq!(dropdown.position.top, Px(-0.5));
+        assert_eq!(
+            (dropdown.width.value(), dropdown.height.value()),
+            (27.0, 31.0)
+        );
+        assert!(dropdown.mouse_enabled);
+        if index < 3 {
+            let following = frame(&reg, &format!("WorldMapNav{}NormalArt", index + 1));
+            assert!(seam.frame_level > following.frame_level);
+        } else {
+            assert!(!button.mouse_enabled);
+            assert_eq!(dropdown.onclick.as_deref(), Some("world_map_nav_menu:37"));
+        }
+        next_x += width;
+    }
+    assert_eq!(
+        frame(&reg, "WorldMapNavMenuItem52").onclick.as_deref(),
+        Some("world_map_nav:52")
+    );
+}
+
+#[test]
 fn navbar_overflow_preserves_rightmost_breadcrumb_and_hidden_callbacks() {
-    use game_engine_ui_model::navigation_bar::{NavBar, NavButton, layout, nav_bar};
-    assert_eq!(layout(200.0, &[34.0, 100.0, 60.0]).first_shown, 2);
-    assert_eq!(layout(200.0, &[34.0, 100.0, 60.0]).positions[2], 26.0);
+    use game_engine_ui_model::navigation_bar::{NavBar, NavButton, nav_bar};
     fn fixture(_: &SharedContext) -> Element {
         nav_bar(NavBar {
             name: "Nav",
@@ -613,18 +686,21 @@ fn navbar_overflow_preserves_rightmost_breadcrumb_and_hidden_callbacks() {
                     text: "World",
                     action: "world",
                     text_width: 34.0,
+                    menu: None,
                 },
                 NavButton {
                     name: "Continent",
                     text: "Eastern Kingdoms",
                     action: "continent",
                     text_width: 100.0,
+                    menu: None,
                 },
                 NavButton {
                     name: "Zone",
                     text: "Elwynn",
                     action: "zone",
                     text_width: 60.0,
+                    menu: None,
                 },
             ],
             overflow_action: "overflow",
@@ -647,6 +723,10 @@ fn navbar_overflow_preserves_rightmost_breadcrumb_and_hidden_callbacks() {
     assert_eq!(
         frame(&reg, "Continent").onclick.as_deref(),
         Some("continent")
+    );
+    assert_eq!(
+        frame(&reg, "Zone").position.left,
+        ui_toolkit::layout_values::Val::Px(26.0)
     );
     assert_eq!(frame(&reg, "Zone").onclick.as_deref(), Some(""));
     assert!(!frame(&reg, "Zone").mouse_enabled);

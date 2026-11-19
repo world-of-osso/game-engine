@@ -32,6 +32,8 @@ pub struct UiMapInfo {
     pub parent: u32,
     pub kind: u8,
     pub system: u8,
+    flags: u32,
+    visibility_condition: u32,
 }
 
 /// One `UiMapAssignment`: world `region` of `map_id` drawn at `ui_min..ui_max` of `ui_map`.
@@ -139,6 +141,7 @@ pub struct UiMapCatalog {
     maps: HashMap<u32, UiMapInfo>,
     assignments: HashMap<u32, Vec<UiMapAssignment>>,
     arts: HashMap<u32, UiMapArtLayout>,
+    nav_maps_by_parent: HashMap<u32, Vec<u32>>,
 }
 
 impl UiMapCatalog {
@@ -147,10 +150,12 @@ impl UiMapCatalog {
         let maps = read_maps(dir)?;
         let assignments = read_assignments(dir)?;
         let arts = read_arts(dir)?;
+        let nav_maps_by_parent = index_nav_maps(&maps, &arts);
         Ok(Self {
             maps,
             assignments,
             arts,
+            nav_maps_by_parent,
         })
     }
 
@@ -271,6 +276,19 @@ impl UiMapCatalog {
         lineage
     }
 
+    /// Sorted sibling maps the client can actually open from this crumb's dropdown.
+    pub fn nav_dropdown_maps(&self, id: u32) -> &[u32] {
+        let Some(map) = self.map(id) else { return &[] };
+        let Some(siblings) = self.nav_maps_by_parent.get(&map.parent) else {
+            return &[];
+        };
+        if siblings.contains(&id) {
+            siblings
+        } else {
+            &[]
+        }
+    }
+
     fn children(&self, parent: u32) -> impl Iterator<Item = &UiMapInfo> {
         self.maps.values().filter(move |map| {
             map.parent == parent
@@ -365,10 +383,48 @@ impl Table {
     }
 }
 
+// INFERRED from Retail 70688 and Forever 70707 C_Map.IsMapValidForNavBarDropdown;
+// a nonzero condition needs the game's player-condition evaluation, which we do not supply.
+fn map_can_open_in_nav(map: &UiMapInfo) -> bool {
+    const FORCE_ON_NAVBAR: u32 = 1 << 15;
+    const DO_NOT_SHOW_ON_NAVBAR: u32 = 1 << 19;
+    let standard_type = matches!(
+        map.kind,
+        map_type::WORLD | map_type::CONTINENT | map_type::ZONE
+    );
+    map.flags & DO_NOT_SHOW_ON_NAVBAR == 0
+        && map.visibility_condition == 0
+        && (standard_type || map.flags & FORCE_ON_NAVBAR != 0)
+}
+
+fn index_nav_maps(
+    maps: &HashMap<u32, UiMapInfo>,
+    arts: &HashMap<u32, UiMapArtLayout>,
+) -> HashMap<u32, Vec<u32>> {
+    let mut by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
+    let navigable = maps.values().filter(|map| {
+        map.system == SYSTEM_WORLD && arts.contains_key(&map.id) && map_can_open_in_nav(map)
+    });
+    for map in navigable {
+        by_parent.entry(map.parent).or_default().push(map.id);
+    }
+    for siblings in by_parent.values_mut() {
+        siblings.sort_by(|a, b| (&maps[a].name, a).cmp(&(&maps[b].name, b)));
+    }
+    by_parent
+}
+
 fn read_maps(dir: &Path) -> Result<HashMap<u32, UiMapInfo>, String> {
     let table = Table::read(dir, "UiMap")?;
-    let [name, id, parent, system, kind] =
-        table.columns(["Name_lang", "ID", "ParentUiMapID", "System", "Type"])?;
+    let [name, id, parent, system, kind, flags, condition] = table.columns([
+        "Name_lang",
+        "ID",
+        "ParentUiMapID",
+        "System",
+        "Type",
+        "Flags",
+        "VisibilityPlayerConditionID",
+    ])?;
     let mut maps = HashMap::new();
     for row in &table.rows {
         let info = UiMapInfo {
@@ -377,6 +433,8 @@ fn read_maps(dir: &Path) -> Result<HashMap<u32, UiMapInfo>, String> {
             parent: table.parse(row, parent)?,
             kind: table.parse(row, kind)?,
             system: table.parse(row, system)?,
+            flags: table.parse(row, flags)?,
+            visibility_condition: table.parse(row, condition)?,
         };
         maps.insert(info.id, info);
     }
