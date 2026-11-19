@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-/// Per-display creature data: M2 model FDID, four texture variations, scale, and DB2 model top.
+/// Per-display creature data: M2 model FDID, four texture variations, scale, and DB2 geometry top.
 /// The first three bind M2 types 11/12/13; the fourth binds type 5.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CreatureDisplay {
@@ -19,6 +19,17 @@ pub struct CreatureDisplay {
     pub model_top_z_milli: i32,
     /// Additional CreatureDisplayInfo.PetInstanceScale, applied only to battle instances.
     pub pet_instance_scale_milli: u32,
+}
+
+impl CreatureDisplay {
+    /// Nameplate height in unscaled model units, before the visual's transform.
+    pub fn nameplate_anchor_model_z(&self, model: &crate::m2::Model) -> f32 {
+        let geometry_top_z = self.model_top_z_milli as f32 / 1000.0;
+        match crate::m2::above_character_position(model) {
+            Some([_, _, above_character_z]) => geometry_top_z.max(above_character_z),
+            None => geometry_top_z,
+        }
+    }
 }
 
 /// Read one imported creature display without hiding catalog errors.

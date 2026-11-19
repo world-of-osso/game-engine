@@ -1,4 +1,12 @@
 # data/-relative files uploaded for `scripts/engine-build.py --test`; see docs/remote-builds.md.
+# NPC nameplate height: three Survival zombie displays and ordinary Kobold Vermin.
+models/1574421.m2
+models/1574526.skin
+models/1888300.m2
+models/1888310.skin
+models/1598184.m2
+models/1598200.skin
+models/1139472.skin
 # Survival roof support and rendered canopy regression (display 90529).
 models/5169960.m2
 models/5344885.skin

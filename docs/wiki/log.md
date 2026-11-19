@@ -1,3 +1,7 @@
+## NPC nameplate height — 2026-11-18
+
+- [Wretched Ghoul anchor](investigations/npc-nameplate-height.md): DB2 geometry versus authored model attachment, with the Retail projection boundary.
+
 ## Forever navigation, Settings and minimap — 2026-11-18
 
 - [Shared NavBar](systems/menu-primitives.md#api-and-rendering): source seams, standalone map dropdown arrows and known-eligible siblings.

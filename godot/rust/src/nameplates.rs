@@ -1239,14 +1239,14 @@ pub(crate) fn plate_anchor(node: &Gd<Node3D>) -> Result<Vector3, String> {
             .map_err(|_| format!("NPC visual has invalid display id {raw_display_id}"))?;
         if !visual.has_meta(NAMEPLATE_ANCHOR_META) {
             return Err(format!(
-                "Creature display {display_id} is missing its DB2 model-top anchor"
+                "Creature display {display_id} is missing its authored nameplate anchor"
             ));
         }
         let local_anchor = visual
             .get_meta(NAMEPLATE_ANCHOR_META)
             .try_to::<Vector3>()
             .map_err(|_| {
-                format!("Creature display {display_id} has an invalid DB2 model-top anchor")
+                format!("Creature display {display_id} has an invalid authored nameplate anchor")
             })?;
         return Ok(visual.get_global_transform() * local_anchor);
     }

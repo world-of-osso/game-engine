@@ -1048,8 +1048,9 @@ fn creature_visual(
     let mut visual = Node3D::new_alloc();
     visual.set_name("NpcVisualRoot");
     visual.set_meta("creature_display_id", &Variant::from(display_id));
-    let model_top = crate::assets::wow_vec3([0.0, 0.0, display.model_top_z_milli as f32 / 1000.0]);
-    visual.set_meta(NAMEPLATE_ANCHOR_META, &model_top.to_variant());
+    let anchor_z = display.nameplate_anchor_model_z(&parsed.model);
+    let anchor = crate::assets::wow_vec3([0.0, 0.0, anchor_z]);
+    visual.set_meta(NAMEPLATE_ANCHOR_META, &anchor.to_variant());
     visual.set_scale(Vector3::ONE * scale.max(0.01));
     visual.set_meta(
         "pet_instance_scale",
