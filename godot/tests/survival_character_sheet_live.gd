@@ -3,7 +3,6 @@ extends "res://tests/survival_spellbook_live.gd"
 # Run once with PAPERDOLL_MODE=survival and once with PAPERDOLL_MODE=standard.
 # The private account must have a level-one Militia and a standard Warrior.
 const SHEET := "CharacterFrameUI"
-const UNITS := "UnitFramesUI"
 
 func run_test() -> void:
 	var mode := OS.get_environment("PAPERDOLL_MODE")
@@ -17,7 +16,7 @@ func run_test() -> void:
 		return
 	var stamina := ""
 	if survival:
-		if not await prepare_living_survivor():
+		if not await prepare_living_survivor() or not await until(func(): return stamina_max() == "103", "level-one Militia with 103 maximum stamina"):
 			return
 		stamina = stamina_max()
 	if not await open_sheet() or not await check_composited_body("first open"):
@@ -35,25 +34,6 @@ func run_test() -> void:
 	print("PASS: Forever ", mode, " Character frame renders its body on first open and reopen above the overlapping damage meter")
 	client.free()
 	quit(0)
-
-func prepare_living_survivor() -> bool:
-	if not await until(func(): return release_button() != null or not stamina_max().is_empty(), "living survivor or Death prompt", 30000):
-		return false
-	var release := release_button()
-	if release:
-		await click_control(release, MOUSE_BUTTON_LEFT)
-	return await until(func(): return stamina_max() == "103" and release_button() == null, "living level-one Militia with 103 maximum stamina", 30000)
-
-func release_button() -> Control:
-	for label in client.find_children("StaticPopup*Text", "Label", true, false):
-		if label.is_visible_in_tree() and "Release to the nearest graveyard?" in label.text:
-			return client.find_child(str(label.name).trim_suffix("Text") + "Button1", true, false) as Control
-	return null
-
-func stamina_max() -> String:
-	var text := shown_control(UNITS, "PlayerManaBarText") as Label
-	var values := text.text.split(" / ") if text else PackedStringArray()
-	return values[1] if values.size() == 2 else ""
 
 func open_sheet() -> bool:
 	await tap(KEY_C)

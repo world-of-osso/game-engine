@@ -1,6 +1,6 @@
 extends "res://tests/world_merchant_flow.gd"
 
-# Private realm: one standard character and one living Human Militia survivor on
+# Private realm: one standard character and one Human Militia survivor on
 # GODOT_TEST_ACCOUNT. Optional PANEL_SHOTS saves native Forever evidence.
 const SURVIVAL_MODE_BUTTON := "GameModeButton_100001"
 const BOOK_UI := "SpellBookUI"
@@ -16,7 +16,7 @@ func run_test() -> void:
 		return
 	if not await enter_mode(true):
 		return
-	if not await until(func(): return shown_control("UnitFramesUI", "PlayerManaBarText") != null, "living Militia survivor"):
+	if not await prepare_living_survivor():
 		return
 	if not await check_survival_book():
 		return
@@ -67,6 +67,26 @@ func enter_mode(survival: bool) -> bool:
 		var state: Dictionary = client.account_state()
 		return state.screen == "InWorld" and state.gameplay_input_allowed and state.ui_skin == "Forever",
 		"playable Forever world", WORLD_WAIT_MS)
+
+# A previous run can leave this private character dead when it reconnects.
+func prepare_living_survivor() -> bool:
+	if not await until(func(): return release_button() != null or not stamina_max().is_empty(), "living survivor or Death prompt", 30000):
+		return false
+	var release := release_button()
+	if release:
+		await click_control(release, MOUSE_BUTTON_LEFT)
+	return await until(func(): return not stamina_max().is_empty() and release_button() == null, "living Militia survivor", 30000)
+
+func release_button() -> Control:
+	for label in client.find_children("StaticPopup*Text", "Label", true, false):
+		if label.is_visible_in_tree() and "Release to the nearest graveyard?" in label.text:
+			return client.find_child(str(label.name).trim_suffix("Text") + "Button1", true, false) as Control
+	return null
+
+func stamina_max() -> String:
+	var text := shown_control("UnitFramesUI", "PlayerManaBarText") as Label
+	var values := text.text.split(" / ") if text else PackedStringArray()
+	return values[1] if values.size() == 2 else ""
 
 func check_survival_book() -> bool:
 	await tap(KEY_P)
