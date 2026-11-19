@@ -17,7 +17,7 @@ use game_engine_ui_model::quest_art::{
 };
 use game_engine_ui_model::survival_bases::{BuildTile, SurvivalBuildView, SurvivalPanelView};
 use game_engine_ui_model::ui::strata::FrameStrata;
-use ui_toolkit::frame::{NineSlice, TextureSource};
+use ui_toolkit::frame::NineSlice;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
@@ -25,6 +25,7 @@ use ui_toolkit::text_measure::measure_text;
 use ui_toolkit::widget_def::Element;
 use ui_toolkit::widgets::font_string::GameFont;
 use ui_toolkit::widgets::scroll_list::ScrollGeometry;
+use ui_toolkit::widgets::texture::TextureSource;
 
 pub const SURVIVAL_BUILD_FRAME: &str = "SurvivalBuildFrame";
 pub const SURVIVAL_BASE_PANEL: &str = "SurvivalBasePanel";

@@ -253,9 +253,8 @@ fn forever_build_keycaps_fit_complete_wheel_text_and_align_right() {
 
 #[test]
 fn forever_build_toggle_and_tile_expose_retail_mouseover() {
-    use ui_toolkit::frame::TextureSource;
     use ui_toolkit::tooltip::tooltip_owner;
-    use ui_toolkit::widgets::texture::BlendMode;
+    use ui_toolkit::widgets::texture::{BlendMode, TextureSource};
     data_root();
     set_thread_skin(ActiveSkin::Forever);
     let mut view = build_view(true, false);
