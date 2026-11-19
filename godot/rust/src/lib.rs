@@ -3868,6 +3868,11 @@ impl GameClient {
     }
 
     fn attach_world_objects(&mut self) {
+        let pose = self.account.stormwind_gate_pose(self.world_map_id);
+        if let Err(error) = self.terrain.set_stormwind_gate(pose == Some(true)) {
+            frame_error::report_once(&error);
+        }
+        self.world_objects.set_stormwind_gate(pose);
         let mut parent = self.to_gd().upcast::<Node3D>();
         let player = self.world.local_player_transform().map(|transform| {
             let origin = transform.origin;

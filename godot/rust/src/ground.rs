@@ -96,7 +96,8 @@ impl TerrainGround<'_> {
                 self.terrain
                     .parsed_tiles
                     .values()
-                    .flat_map(|tile| tile.wmo_floors.iter().map(|(_, wmo)| wmo)),
+                    .flat_map(|tile| &tile.wmo_floors)
+                    .map(|(id, open)| self.terrain.closed_gate_wmo(*id).unwrap_or(open)),
             )
     }
 
@@ -466,7 +467,8 @@ impl TerrainGround<'_> {
                 self.terrain
                     .parsed_tiles
                     .values()
-                    .flat_map(|tile| tile.wmo_floors.iter().map(|(_, wmo)| wmo)),
+                    .flat_map(|tile| &tile.wmo_floors)
+                    .map(|(id, open)| self.terrain.closed_gate_wmo(*id).unwrap_or(open)),
             );
         let faces = wmos.flat_map(|wmo| {
             wmo.groups().iter().flat_map(move |group| {
@@ -600,7 +602,8 @@ impl TerrainGround<'_> {
                 self.terrain
                     .parsed_tiles
                     .values()
-                    .flat_map(|tile| tile.wmo_floors.iter().map(|(_, wmo)| wmo)),
+                    .flat_map(|tile| &tile.wmo_floors)
+                    .map(|(id, open)| self.terrain.closed_gate_wmo(*id).unwrap_or(open)),
             );
         let mut heights = Vec::new();
         for wmo in wmos {
@@ -1046,7 +1049,8 @@ mod tests {
                 terrain
                     .parsed_tiles
                     .values()
-                    .flat_map(|tile| tile.wmo_floors.iter().map(|(_, wmo)| wmo)),
+                    .flat_map(|tile| &tile.wmo_floors)
+                    .map(|(id, open)| terrain.closed_gate_wmo(*id).unwrap_or(open)),
             )
             .flat_map(|wmo| {
                 wmo.groups().iter().flat_map(move |group| {
