@@ -64,7 +64,9 @@ impl GameClient {
         let mut sound = sound.bind_mut();
         match data.footsteps {
             Ok(assets) => sound.install_footsteps(assets),
-            Err(error) => godot_error!("Native footsteps unavailable: {error}"),
+            Err(error) => {
+                godot_error!("Native footsteps unavailable: {error}");
+            }
         }
         sound.apply_zone_tracks(data.zone_tracks?);
         self.area_parents = Some(data.area_parents?);

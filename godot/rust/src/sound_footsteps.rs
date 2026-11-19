@@ -147,7 +147,9 @@ impl Footsteps {
                     Ok(stream) => {
                         self.streams.insert(fdid, stream);
                     }
-                    Err(error) => godot_error!("Footstep {fdid}: {error}"),
+                    Err(error) => {
+                        godot_error!("Footstep {fdid}: {error}");
+                    }
                 }
             }
         }
@@ -190,7 +192,8 @@ fn play_step(
         player.set_pitch_scale(pitch);
         player.set_unit_size(kit.min_distance.max(f32::EPSILON));
         player.set_max_distance(kit.cutoff);
-        player.set_max_db(player.get_volume_db());
+        let full_volume_db = player.get_volume_db();
+        player.set_max_db(full_volume_db);
         root.add_child(&player);
         player.set_global_position(position);
         player.play();
