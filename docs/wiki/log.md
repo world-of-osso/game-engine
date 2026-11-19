@@ -1,6 +1,6 @@
 ## Retail footstep volume — 2026-11-19
 
-Retail 70688 defaults and footstep call, 70448 terrain/kit rows, and the c103f462c gain/source diagnosis: [[retail-footstep-volume]].
+[[retail-footstep-volume]] records the exact Retail 70688 listener branch, 70448 terrain and kit rows, the matched local mixer comparison, and the isolated Survival horde alert on `c103f462c`.
 
 ## Player strafe animation — 2026-11-18
 
