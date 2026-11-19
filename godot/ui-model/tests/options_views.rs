@@ -81,7 +81,7 @@ fn model() -> GameMenuViewModel {
                 interact_key_icons:
                     game_engine_ui_model::soft_target_data::InteractKeyIcons::Default,
                 encounter_timeline: true,
-                encounter_bars: true,
+                encounter_bars: false,
                 encounter_warnings: true,
                 encounter_sounds: true,
                 show_fps_overlay: true,
