@@ -1215,6 +1215,7 @@ mod tests {
         use shared::item_data::ItemDefinitionSource;
         let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
         let mut models = WorldModels::new(data);
+        models.catalogs.gear().expect("a loaded visual's gear rows");
         let entry = |slot, item_id, inventory_type| EquippedAppearanceEntry {
             slot,
             item_id: Some(item_id),
