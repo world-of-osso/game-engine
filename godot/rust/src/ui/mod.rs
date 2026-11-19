@@ -236,6 +236,7 @@ enum ScreenPostsetup {
     PetActionBar,
     PortraitParty,
     FollowerDungeons,
+    SurvivalBuild,
 }
 
 fn forever_glue_click_kit(screen: ScreenPostsetup, frame_name: Option<&str>, action: &str) -> u32 {
@@ -613,6 +614,9 @@ impl RegistryModel {
                 }
             }
             ScreenPostsetup::Login => apply_login_focus_visual(&mut self.registry),
+            ScreenPostsetup::SurvivalBuild => {
+                game_engine_ui_survival::bases_component::apply_build_keycaps(&mut self.registry)
+            }
             ScreenPostsetup::CharacterSelect => {
                 apply_char_select_postsetup(&self.shared, &mut self.registry)
             }
@@ -1430,6 +1434,12 @@ impl RegistryUi {
         };
         model.sync();
         self.initialize_model(model, size.x, size.y)
+    }
+
+    pub(crate) fn waiting_for_art(&self) -> bool {
+        self.projection
+            .as_ref()
+            .is_some_and(UiProjection::waiting_for_art)
     }
 
     /// Initialize a dedicated RegistryUi instance for a full-viewport standalone screen.
@@ -3748,6 +3758,15 @@ impl RegistryUi {
             .filter(|frame| frame.onclick.as_deref() == Some(action.as_str()))
             .filter_map(|frame| self.projection.as_ref()?.node(frame.id))
             .find(|node| node.is_visible_in_tree())
+    }
+
+    pub(crate) fn queue_button_action(&mut self, name: &str) {
+        let Some(model) = self.model.as_mut() else {
+            return;
+        };
+        if let Some(id) = model.registry.get_by_name(name) {
+            model.queue_click_action(&mut self.actions, id);
+        }
     }
 
     #[func]

@@ -15,18 +15,50 @@ use ui_toolkit::screen::{Screen, SharedContext};
 use ui_toolkit::widgets::texture::TextureSource;
 
 use super::{RegistryModel, RegistryUi, ScreenPostsetup};
+use crate::assets::uv_animation::MATERIAL_CLOCK_PERIOD_MS;
 use crate::rebuild_guard::{self, Rebuild};
+use crate::survival_hud::ring_motion::{
+    FillSpan, GAIN_ALPHA, GAIN_MS, NeedsMotion, RingMotion, SMOOTH_EPSILON, SMOOTH_FRAMES_PER_MS,
+    SMOOTH_REMAINING,
+};
 
 const OVERLAY: &str = "SurvivalOverlay";
+
+fn ring_shader_code() -> String {
+    format!(
+        "shader_type canvas_item;
+        global uniform float liquid_animation_time_ms;
+        const float CLOCK_PERIOD_MS = {MATERIAL_CLOCK_PERIOD_MS:.1};
+        const float SMOOTH_REMAINING = {SMOOTH_REMAINING:.2};
+        const float SMOOTH_FRAMES_PER_MS = {SMOOTH_FRAMES_PER_MS:.2};
+        const float SMOOTH_EPSILON = {SMOOTH_EPSILON:.5};
+        const float GAIN_MS = {GAIN_MS:.1};
+        const float GAIN_ALPHA = {GAIN_ALPHA:.2};
+        {RING_SHADER}"
+    )
+}
 
 /// A bronze-framed ring: dark track, clockwise fill from 12 o'clock, thin inner rim,
 /// transparent over the icon disc; or (`level`) a thin rim with a water level rising over
 /// the icon.
-const RING_SHADER: &str = r#"shader_type canvas_item;
-uniform float fill = 0.0;
+const RING_SHADER: &str = r#"
+// (from fill, target fill, start time on the shared material clock)
+uniform vec3 fill_motion = vec3(0.0);
+uniform vec3 gain_motion = vec3(0.0);
 uniform vec3 fill_color = vec3(1.0);
 uniform float inner = 0.56;
 uniform bool level = false;
+float age_ms(float started_ms) {
+    return mod(liquid_animation_time_ms - started_ms, CLOCK_PERIOD_MS);
+}
+float smoothed_fill() {
+    if (fill_motion.x == fill_motion.y) {
+        return fill_motion.y;
+    }
+    float frames = age_ms(fill_motion.z) * SMOOTH_FRAMES_PER_MS;
+    float error = (fill_motion.x - fill_motion.y) * pow(SMOOTH_REMAINING, frames);
+    return abs(error) < SMOOTH_EPSILON ? fill_motion.y : fill_motion.y + error;
+}
 vec3 bronze(vec2 p, float r, float centre, float half_width) {
     float ridge = 1.0 - abs(r - centre) / half_width;
     float light = clamp(dot(normalize(p + 1e-5), vec2(-0.55, -0.83)) * 0.5 + 0.5, 0.0, 1.0);
@@ -38,6 +70,7 @@ vec3 bronze(vec2 p, float r, float centre, float half_width) {
 vec4 level_ring(vec2 uv, vec2 p, float r, float aa) {
     float height = clamp((0.5 + 0.5 * inner - uv.y) / inner, 0.0, 1.0);
     float inside = 1.0 - smoothstep(inner - aa, inner, r);
+    float fill = fill_motion.y;
     float water = inside * step(height, fill) * step(0.0001, fill);
     float rim = smoothstep(inner - aa, inner, r);
     vec3 shade = mix(fill_color, bronze(p, r, 0.5 * (inner + 1.0), 0.5 * (1.0 - inner)), rim);
@@ -53,8 +86,19 @@ vec4 need_ring(vec2 p, float r, float aa) {
     float band_out = 0.85;
     float band = smoothstep(band_in - aa, band_in, r) * (1.0 - smoothstep(band_out - aa, band_out, r));
     float progress = mod(atan(p.x, -p.y) + 6.28318530718, 6.28318530718) / 6.28318530718;
-    float filled = band * step(progress, fill) * step(0.0001, fill);
+    float fill = smoothed_fill();
+    float angular_aa = aa / (max(r, inner) * 6.28318530718);
+    float coverage = 1.0 - smoothstep(fill - angular_aa, fill + angular_aa, progress);
+    float filled = band * (fill >= 1.0 ? 1.0 : coverage * step(0.0001, fill));
     vec3 tint = fill_color * mix(0.78, 1.08, clamp((r - band_in) / (band_out - band_in), 0.0, 1.0));
+    if (gain_motion.x < gain_motion.y) {
+        // The trailing edge follows Retail's linear gain sweep; clip to the actual fill.
+        float phase = clamp(age_ms(gain_motion.z) / GAIN_MS, 0.0, 1.0);
+        float trail = mix(gain_motion.x, gain_motion.y, phase);
+        float glow = smoothstep(trail - angular_aa, trail + angular_aa, progress)
+            * step(progress, gain_motion.y) * (1.0 - phase) * GAIN_ALPHA;
+        tint = mix(tint, vec3(1.0), glow);
+    }
     color = mix(color, tint, filled);
     float rim_out = smoothstep(0.86 - aa, 0.86, r);
     color = mix(color, bronze(p, r, 0.93, 0.07), rim_out);
@@ -102,7 +146,7 @@ const WATER_RGB: [f32; 3] = [0.36, 0.66, 0.95];
 #[derive(Clone, Copy, PartialEq)]
 enum Overlay {
     Ring {
-        fill: f32,
+        motion: RingMotion,
         rgb: [f32; 3],
         level: bool,
     },
@@ -111,16 +155,13 @@ enum Overlay {
     },
 }
 
-fn overlays(hud: &SurvivalNeedsHud) -> Vec<(String, Overlay)> {
-    let status = hud.status.as_ref();
+fn overlays(hud: &SurvivalNeedsHud, needs_motion: &NeedsMotion) -> Vec<(String, Overlay)> {
     let mut overlays: Vec<(String, Overlay)> = NeedRing::ALL
-        .iter()
-        .map(|&ring| {
-            let fill = status.map_or(0.0, |status| {
-                ring.fill(status.hunger, status.thirst, status.body_temperature_c)
-            });
+        .into_iter()
+        .zip(needs_motion.rings())
+        .map(|(ring, motion)| {
             let overlay = Overlay::Ring {
-                fill,
+                motion,
                 rgb: ring.color(),
                 level: false,
             };
@@ -131,7 +172,7 @@ fn overlays(hud: &SurvivalNeedsHud) -> Vec<(String, Overlay)> {
     overlays.push((
         WATERSKIN_FRAME.into(),
         Overlay::Ring {
-            fill: water,
+            motion: RingMotion::steady(water),
             rgb: WATER_RGB,
             level: true,
         },
@@ -151,7 +192,7 @@ fn overlays(hud: &SurvivalNeedsHud) -> Vec<(String, Overlay)> {
         overlays.push((
             comfort_frame(index),
             Overlay::Ring {
-                fill: elapsed.clamp(0.0, 1.0),
+                motion: RingMotion::steady(elapsed.clamp(0.0, 1.0)),
                 rgb: [0.93, 0.8, 0.52],
                 level: false,
             },
@@ -160,10 +201,15 @@ fn overlays(hud: &SurvivalNeedsHud) -> Vec<(String, Overlay)> {
     overlays
 }
 
+fn span_uniform(span: FillSpan) -> Vector3 {
+    let start = (span.started_ms % MATERIAL_CLOCK_PERIOD_MS) as f32;
+    Vector3::new(span.from, span.target, start)
+}
+
 fn set_parameter(material: &mut Gd<ShaderMaterial>, name: &str, value: Variant) {
     if material.get_shader_parameter(name) != value {
         material.set_shader_parameter(name, &value);
-        rebuild_guard::count(Rebuild::MaterialRebind, 1);
+        rebuild_guard::count_detail(Rebuild::MaterialRebind, 1, || Some(name.into()));
     }
 }
 
@@ -200,7 +246,10 @@ impl RegistryUi {
 
     /// Attach and update the shader overlays; false while a frame is not projected yet or
     /// the heart's art is still loading (call again next frame).
-    pub fn sync_survival_overlays(&mut self) -> Result<bool, String> {
+    pub(crate) fn sync_survival_overlays(
+        &mut self,
+        needs_motion: &NeedsMotion,
+    ) -> Result<bool, String> {
         let Some(hud) = self
             .model
             .as_ref()
@@ -210,7 +259,7 @@ impl RegistryUi {
             return Ok(false);
         };
         let mut complete = true;
-        for (frame, overlay) in overlays(&hud) {
+        for (frame, overlay) in overlays(&hud, needs_motion) {
             complete &= self.sync_overlay(&frame, overlay)?;
         }
         Ok(complete)
@@ -226,10 +275,10 @@ impl RegistryUi {
                 .map_err(|_| format!("{frame} overlay is no ColorRect"))?,
             None => {
                 let mut shader = Shader::new_gd();
-                shader.set_code(match overlay {
-                    Overlay::Ring { .. } => RING_SHADER,
-                    Overlay::Heart { .. } => HEART_SHADER,
-                });
+                match overlay {
+                    Overlay::Ring { .. } => shader.set_code(&ring_shader_code()),
+                    Overlay::Heart { .. } => shader.set_code(HEART_SHADER),
+                }
                 let mut material = rebuild_guard::new_shader_material();
                 material.set_shader(&shader);
                 let mut rect = ColorRect::new_alloc();
@@ -250,8 +299,11 @@ impl RegistryUi {
             .try_cast::<ShaderMaterial>()
             .map_err(|_| "Survival overlay material is no ShaderMaterial")?;
         match overlay {
-            Overlay::Ring { fill, rgb, level } => {
-                set_parameter(&mut material, "fill", fill.to_variant());
+            Overlay::Ring { motion, rgb, level } => {
+                let fill = span_uniform(motion.fill);
+                let gain = motion.gain.map_or(Vector3::ZERO, span_uniform);
+                set_parameter(&mut material, "fill_motion", fill.to_variant());
+                set_parameter(&mut material, "gain_motion", gain.to_variant());
                 let [r, g, b] = rgb;
                 set_parameter(
                     &mut material,

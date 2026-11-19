@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 
 use game_engine_ui_model::character_frame::{
-    CharacterTab, SkillsView, ability_icon, parse_ability_action, parse_header_action,
-    parse_skill_action, skills_art_fdids, skills_view,
+    CharacterTab, SkillsView, parse_ability_action, parse_header_action, parse_skill_action,
+    skills_art_fdids, skills_view,
 };
 use game_engine_ui_model::merchant::Click;
 use game_engine_ui_model::survival_combat::ability_refusal_text;
@@ -14,7 +14,6 @@ use godot::builtin::Vector2;
 use shared::protocol::{SurvivalAbilityOutcome, SurvivalAbilityResult, SurvivalSkillId};
 
 use crate::GameClient;
-use crate::bag_cursor::{DragAction, SpellDrag};
 use crate::frame_error::FrameError;
 
 /// The Skills tab's collapsed headers and selected skill.
@@ -84,12 +83,7 @@ impl GameClient {
             return Some(Ok(()));
         }
         let ability = parse_ability_action(action)?;
-        let target = self.targeting_target();
-        Some(
-            self.account
-                .send_survival_ability(ability, target)
-                .map_err(FrameError::from),
-        )
+        Some(self.use_survival_ability(ability))
     }
 
     /// A press on an ability row picks it up for the action bar (Retail spellbook
@@ -107,13 +101,7 @@ impl GameClient {
         let (Some(ability), Some(origin)) = (parse_ability_action(action), at) else {
             return false;
         };
-        let icon_fdid = self.drawable_fdid(ability_icon(ability));
-        self.bags.cursor.spell_drag = Some(SpellDrag {
-            owner,
-            origin,
-            action: DragAction::Survival(ability),
-            icon_fdid,
-        });
+        self.begin_survival_ability_drag(owner, origin, ability);
         true
     }
 

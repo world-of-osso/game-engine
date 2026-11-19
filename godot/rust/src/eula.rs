@@ -1,7 +1,7 @@
 //! The original first-login legal acceptance (`src/scenes/eula/mod.rs`), shown before
 //! Login by `--screen eula` or, when the `ENABLE_EULA` gate applies, by a plain or Login
 //! startup whose options file has not accepted it. Accept persists `accepted_eula` and
-//! reveals Login; Decline quits the client.
+//! resumes startup; Decline quits the client.
 
 use game_engine_core::client_options_data::{
     load_options_file_with_legacy, options_path, save_options_file_to_path,
@@ -39,13 +39,14 @@ fn save_eula_accepted(legacy_path: &std::path::Path) -> Result<(), String> {
     save_options_file_to_path(&options_path(), &file)
 }
 
-/// The legal screen: its registry UI over the hidden Login UI.
+/// The legal screen before any account UI or connection.
 #[derive(GodotClass)]
 #[class(base = Node, no_init)]
 pub struct WowEula {
     base: Base<Node>,
     ui: Option<Gd<RegistryUi>>,
     legacy_options_path: PathBuf,
+    resume_saved_token: bool,
 }
 
 #[godot_api]
@@ -99,14 +100,12 @@ impl WowEula {
         }
     }
 
-    /// The original post-acceptance destination: Login.
     fn leave(&mut self) {
-        let parent = self.base().get_parent();
-        if let Some(mut login) = parent
-            .and_then(|parent| parent.get_node_or_null("LoginUI"))
-            .and_then(|login| login.try_cast::<RegistryUi>().ok())
-        {
-            login.set_visible(true);
+        if let Some(mut parent) = self.base().get_parent() {
+            parent.call_deferred(
+                "resume_startup_after_eula",
+                &[self.resume_saved_token.to_variant()],
+            );
         }
         self.ui = None;
         self.base_mut().queue_free();
@@ -114,16 +113,14 @@ impl WowEula {
 }
 
 impl GameClient {
-    /// Shows the legal screen in place of the login screen.
-    pub(super) fn open_eula(&mut self) -> Result<(), String> {
-        if let Some(login) = self.login_ui.as_mut() {
-            login.set_visible(false);
-        }
+    /// Do not start authentication until legal acceptance.
+    pub(super) fn open_eula(&mut self, resume_saved_token: bool) -> Result<(), String> {
         let legacy_options_path = self.data_root.join("ui/options_settings.ron");
         let mut scene = Gd::from_init_fn(|base| WowEula {
             base,
             ui: None,
             legacy_options_path,
+            resume_saved_token,
         });
         scene.set_name("Eula");
         self.base_mut().add_child(&scene);

@@ -5,15 +5,19 @@
 //! bags and the refusals in the UIErrorsFrame. The canvases change only when what they
 //! show changes; the preview's tint only when its validity does.
 
+use std::time::Instant;
+
 use game_engine_core::input_bindings_data::InputAction;
 use game_engine_core::player_physics_data::GroundState;
 use game_engine_session::SessionScreen;
-use game_engine_ui_model::survival_bases::{Preview, SurvivalBuildView, SurvivalPanelView};
+use game_engine_ui_model::survival_bases::{
+    Preview, SurvivalBuildView, SurvivalPanelView, build_tooltip,
+};
 use game_engine_ui_survival::bases_component::{
-    BUILD_FRAMES, BUILD_PICK_PREFIX, BUILD_TOGGLE_ACTION, EMPTY_SLOT, GRANT_NAME_BOX,
-    PANEL_BARRICADE_ACTION, PANEL_BRACE_ACTION, PANEL_CLOSE_ACTION, PANEL_GRANT_ACTION,
-    PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, PANEL_REVOKE_PREFIX, PANEL_TAKE_DOWN_ACTION,
-    STORAGE_TAKE_PREFIX,
+    BUILD_FRAMES, BUILD_PICK_PREFIX, BUILD_TILE_PREFIX, BUILD_TOGGLE_ACTION, EMPTY_SLOT,
+    GRANT_NAME_BOX, PANEL_BARRICADE_ACTION, PANEL_BRACE_ACTION, PANEL_CLOSE_ACTION,
+    PANEL_GRANT_ACTION, PANEL_LOCK_ACTION, PANEL_REPAIR_ACTION, PANEL_REVOKE_PREFIX,
+    PANEL_TAKE_DOWN_ACTION, STORAGE_TAKE_PREFIX,
 };
 use godot::classes::base_material_3d::{BlendMode, ShadingMode, Transparency};
 use godot::classes::{
@@ -28,6 +32,7 @@ use shared::protocol::{
 };
 
 use crate::rebuild_guard::{self, Rebuild};
+use crate::tooltips::{HoveredFrame, HoveredTooltip};
 use crate::ui::RegistryUi;
 
 /// Placement tints over the preview (chosen: Retail tints decor it cannot place red).
@@ -49,12 +54,12 @@ const WATER_PROBE: f32 = 0.05;
 struct PreviewNode {
     kind: SurvivalStructureKind,
     node: Gd<Node3D>,
-    valid: Option<bool>,
+    tint: Option<bool>,
 }
 
 #[derive(Default)]
 pub(crate) struct SurvivalBasesHud {
-    build_ui: Option<Gd<RegistryUi>>,
+    pub(super) build_ui: Option<Gd<RegistryUi>>,
     panel_ui: Option<Gd<RegistryUi>>,
     shown_build: Option<SurvivalBuildView>,
     shown_panel: Option<SurvivalPanelView>,
@@ -107,15 +112,14 @@ fn tint_material(color: Color) -> Gd<Material> {
     material.upcast()
 }
 
-fn set_overlay(node: &Gd<Node3D>, material: &Gd<Material>) {
+fn set_overlay(node: &Gd<Node3D>, material: Option<&Gd<Material>>) {
     let meshes = node
         .find_children_ex("*")
         .type_("MeshInstance3D")
         .owned(false)
         .done();
     for mesh in meshes.iter_shared() {
-        mesh.cast::<MeshInstance3D>()
-            .set_material_overlay(Some(material));
+        mesh.cast::<MeshInstance3D>().set_material_overlay(material);
     }
 }
 
@@ -235,17 +239,30 @@ impl crate::GameClient {
     /// Before the camera reads the wheel: while placing, the wheel and the housing rotate
     /// bindings turn the preview instead of zooming.
     pub(crate) fn update_survival_build_input(&mut self) {
-        if !self.placing_structure() || self.game_menu_ui.is_some() {
+        if self.account.session.screen != SessionScreen::InWorld
+            || !self.account.survival_bases.active()
+            || self.game_menu_ui.is_some()
+        {
             return;
         }
-        let scroll = self.physical_input.take_scroll();
-        let input = self.physical_input.gameplay_state(self.keyboard_free());
+        let keyboard_free = self.keyboard_free();
+        let input = self.physical_input.gameplay_state(keyboard_free);
         let bindings = &self.client_options.bindings;
+        if keyboard_free
+            && self.account.session.gameplay_input_allowed()
+            && bindings.is_just_pressed(InputAction::HousingToggleEditor, &input)
+        {
+            self.account.survival_bases.toggle_mode();
+        }
+        if !self.placing_structure() {
+            return;
+        }
         let keys = f32::from(u8::from(
             bindings.is_just_pressed(InputAction::HousingRotateLeft, &input),
         )) - f32::from(u8::from(
             bindings.is_just_pressed(InputAction::HousingRotateRight, &input),
         ));
+        let scroll = self.physical_input.take_scroll();
         // The wheel over the drawer scrolls its tiles instead.
         let pointer = Vector2::from_array(self.physical_input.pointer());
         let wheel = if self.survival_build_frames_contain(pointer) {
@@ -286,7 +303,8 @@ impl crate::GameClient {
         }
         let hit = self.pointer_ground_hit();
         let Some(builder) = self.world.local_player_server_position() else {
-            return Ok(());
+            self.account.survival_bases.clear_placement_check();
+            return self.place_preview_node();
         };
         let builder = wow([builder.x, builder.y, builder.z]);
         if self.aboard_survival_ship() {
@@ -319,7 +337,7 @@ impl crate::GameClient {
         if let Some(check) = self
             .account
             .survival_bases
-            .request_placement_check((builder.0, builder.1))
+            .request_placement_check((builder.0, builder.1), Instant::now())
         {
             self.account
                 .send_survival_base(check)
@@ -349,23 +367,17 @@ impl crate::GameClient {
         if !self.ensure_preview_node(preview.kind)? {
             return Ok(());
         }
-        let valid = preview.error.is_none();
-        let shown_valid = self
+        let valid = self
+            .account
             .survival_bases
-            .preview
-            .as_ref()
-            .and_then(|shown| shown.valid);
-        let tint = (shown_valid != Some(valid)).then(|| self.survival_bases.tint(valid));
+            .placement_verdict()
+            .map(|result| result.is_ok());
+        self.sync_preview_tint(valid);
         let shown = self
             .survival_bases
             .preview
             .as_mut()
             .expect("ensure_preview_node placed it");
-        if let Some(tint) = tint {
-            set_overlay(&shown.node, &tint);
-            rebuild_guard::count(Rebuild::MaterialRebind, 1);
-            shown.valid = Some(valid);
-        }
         let authored_scale = self.account.survival_bases.scale(preview.kind);
         pose_preview(
             &mut shown.node,
@@ -373,6 +385,27 @@ impl crate::GameClient {
             authored_scale * preview.scale_factor,
         );
         Ok(())
+    }
+
+    /// Tint only confirmed verdicts; an unchecked pose has no overlay.
+    fn sync_preview_tint(&mut self, valid: Option<bool>) {
+        let shown_tint = self
+            .survival_bases
+            .preview
+            .as_ref()
+            .and_then(|shown| shown.tint);
+        if shown_tint == valid {
+            return;
+        }
+        let tint = valid.map(|valid| self.survival_bases.tint(valid));
+        let shown = self
+            .survival_bases
+            .preview
+            .as_mut()
+            .expect("a preview node is mounted");
+        set_overlay(&shown.node, tint.as_ref());
+        rebuild_guard::count(Rebuild::MaterialRebind, 1);
+        shown.tint = valid;
     }
 
     /// The preview node of structure `kind`, made once its model loaded; false while it
@@ -412,20 +445,51 @@ impl crate::GameClient {
         self.survival_bases.preview = Some(PreviewNode {
             kind,
             node,
-            valid: None,
+            tint: None,
         });
         Ok(true)
     }
 
+    fn survival_build_bag_counts(&self) -> std::collections::BTreeMap<u32, u32> {
+        let bags = &self.merchant.session.inventory.slots;
+        game_engine_ui_model::professions_reagent_counts::crafting_reagent_counts(bags, &[])
+    }
+
+    pub(crate) fn survival_build_tile_tooltip(&self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
+        let ui = hit.ui.bind();
+        let name = ui.registry()?.get(hit.frame)?.name.as_deref()?;
+        self.survival_requirements_tooltip(kind_named(name.strip_prefix(BUILD_TILE_PREFIX)?)?)
+    }
+
+    pub(crate) fn survival_build_preview_tooltip(&self) -> Option<HoveredTooltip> {
+        if self.game_menu_ui.is_some() {
+            return None;
+        }
+        let kind = self.account.survival_bases.mode.preview?.kind;
+        self.survival_requirements_tooltip(kind)
+    }
+
+    fn survival_requirements_tooltip(&self, kind: SurvivalStructureKind) -> Option<HoveredTooltip> {
+        let option = self.account.survival_bases.option(kind)?;
+        let owned = self.survival_build_bag_counts();
+        Some(HoveredTooltip::text(build_tooltip(
+            option, &owned, item_name,
+        )))
+    }
+
     fn sync_build_ui(&mut self) -> Result<(), String> {
-        let owned = self.merchant.session.inventory.crafting_reagent_counts();
-        let view = self.account.survival_bases.build_view(
+        let owned = self.survival_build_bag_counts();
+        let mut view = self.account.survival_bases.build_view(
             self.ui_viewport(),
             &owned,
-            item_name,
             self.rotate_key_texts(),
             self.aboard_survival_ship(),
         );
+        view.toggle_key = self
+            .client_options
+            .bindings
+            .binding(InputAction::HousingToggleEditor)
+            .map(|key| key.binding_key_name());
         if self.survival_bases.shown_build.as_ref() == Some(&view) {
             return Ok(());
         }

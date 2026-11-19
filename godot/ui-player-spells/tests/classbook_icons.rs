@@ -2,7 +2,7 @@ use game_engine_core::{
     blp,
     spell_catalog::{SpellCatalogPaths, load_spell_catalog},
 };
-use game_engine_ui_model::player_spells_data::PlayerSpellsTab;
+use game_engine_ui_model::player_spells_data::{PlayerSpellsTab, SpellbookItemId};
 use game_engine_ui_player_spells::spellbook_preview::load_class_preview_state;
 use std::collections::BTreeMap;
 
@@ -44,10 +44,13 @@ fn every_class_spellbook_entry_has_nonempty_real_icon() {
             .flat_map(|c| &c.groups)
             .flat_map(|g| &g.items)
         {
+            let SpellbookItemId::Spell(id) = item.id else {
+                panic!("Unexpected survival entry in class {class}'s spellbook");
+            };
             total += 1;
             println!(
-                "CLASSBOOK_ICON_ENTRY\t{class}\t{spec}\t{}\t{}\t{}\t{}",
-                item.spell_id, item.icon_fdid, item.name, item.subtext
+                "CLASSBOOK_ICON_ENTRY\t{class}\t{spec}\t{id}\t{}\t{}\t{}",
+                item.icon_fdid, item.name, item.subtext
             );
             let result = decoded.entry(item.icon_fdid).or_insert_with(|| {
                 let path = data.join(format!("textures/{}.blp", item.icon_fdid));
@@ -65,16 +68,11 @@ fn every_class_spellbook_entry_has_nonempty_real_icon() {
                 Ok(())
             });
             if let Err(error) = result {
-                if let Some((_, reason)) =
-                    ICON_EXCEPTIONS.iter().find(|(id, _)| *id == item.spell_id)
-                {
+                if let Some((_, reason)) = ICON_EXCEPTIONS.iter().find(|(spell, _)| *spell == id) {
                     assert!(!reason.is_empty());
-                    println!(
-                        "CLASSBOOK_ICON_EXCEPTION\t{class}\t{}\t{reason}",
-                        item.spell_id
-                    );
+                    println!("CLASSBOOK_ICON_EXCEPTION\t{class}\t{id}\t{reason}");
                 } else {
-                    missing.push((class, item.spell_id, item.icon_fdid, error.clone()));
+                    missing.push((class, id, item.icon_fdid, error.clone()));
                 }
             }
         }

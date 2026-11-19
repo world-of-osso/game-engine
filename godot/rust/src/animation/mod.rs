@@ -747,6 +747,19 @@ impl AnimationState {
         None
     }
 
+    fn hold_corpse_pose(&mut self) -> Result<u16, String> {
+        // TC SharedDefines.h: ANIM_DEAD is the pose after ANIM_DEATH. Some HD
+        // character models only have Death; they hold its final bone sample.
+        if self.has_base_sequence(ANIM_DEAD) {
+            self.select_animation_id(ANIM_DEAD, false)?;
+            return Ok(ANIM_DEAD);
+        }
+        self.select_animation_id(ANIM_DEATH, false)?;
+        let duration = self.sequences[self.current].duration;
+        self.advance(f64::from(duration))?;
+        Ok(ANIM_DEATH)
+    }
+
     fn play_death(&mut self) {
         self.action = None;
         self.mount_special_end = None;
@@ -1542,6 +1555,18 @@ impl WowAnimationPlayer {
             .play_death();
         self.write_poses();
         Ok(())
+    }
+
+    /// Project a corpse that has already died. Use its authored hold, or finish Death
+    /// on character models without a separate Dead clip.
+    pub(crate) fn hold_corpse_pose(&mut self) -> Result<u16, String> {
+        let state = self
+            .animation
+            .as_mut()
+            .ok_or("Corpse has no bound M2 animation")?;
+        let clip = state.hold_corpse_pose()?;
+        self.write_poses();
+        Ok(clip)
     }
 
     /// When off, advancing keeps the clock, sequence and crossfade running but writes

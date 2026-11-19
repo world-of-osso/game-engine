@@ -31,7 +31,11 @@ func run() -> void:
         if ui.find_child("OptionsChoicePopupstatus_text_display",true,false) or not ui.find_child("OptionsChoicePopupencounter_view",true,false):
             fail("Only one Options menu may be open")
             return
+        if not await verify_hover(ui, "encounter_view", 1, output):
+            return
         await click(ui,"Choicestatus_text_display")
+        if not await verify_hover(ui, "status_text_display", 1, ""):
+            return
         for frame in range(30):
             await process_frame
             await RenderingServer.frame_post_draw
@@ -61,6 +65,72 @@ func run() -> void:
         ui.queue_free()
         await process_frame
     quit(0)
+func verify_hover(ui: Node, key: String, value: int, output: String) -> bool:
+    var prefix := "Choice%s%dHit" % [key, value]
+    var row := ui.find_child(prefix, true, false) as Control
+    var glow := ui.find_child(prefix + "Highlight", true, false) as Control
+    var label := ui.find_child(prefix + "Text", true, false) as Control
+    var radio := ui.find_child(prefix + "Box", true, false) as Control
+    await motion(ui, Vector2(20, 20))
+    if not row or not glow or not label or not radio or glow.is_visible_in_tree():
+        fail("Menu hover must start hidden: " + prefix)
+        return false
+    var bounds := row.get_global_rect()
+    var sample := Vector2i(bounds.position + bounds.size * Vector2(0.7, 0.5))
+    await RenderingServer.frame_post_draw
+    var unhovered := root.get_texture().get_image().get_pixelv(sample)
+    await motion(ui, bounds.get_center())
+    if not glow.is_visible_in_tree() or glow.get_global_rect() != bounds or glow.z_index >= mini(label.z_index, radio.z_index):
+        fail("Menu hover must fill its row, behind the text and radio: " + prefix)
+        return false
+    var image := await capture_drawn_glow(sample, unhovered)
+    if not image:
+        fail("Gold hover art did not reach the viewport: " + prefix)
+        return false
+    if not output.is_empty():
+        var popup := ui.find_child("OptionsChoicePopup" + key, true, false) as Control
+        var trigger := ui.find_child("Choice" + key, true, false) as Control
+        var rect := popup.get_global_rect().merge(trigger.get_global_rect()).grow(12)
+        var crop := image.get_region(Rect2i(rect).intersection(Rect2i(Vector2i.ZERO, image.get_size())))
+        crop.resize(crop.get_width() * 3, crop.get_height() * 3, Image.INTERPOLATE_NEAREST)
+        if crop.save_png(output.path_join("encounter-timeline-hover-3x.png")) != OK:
+            fail("Cannot save encounter dropdown crop")
+            return false
+    await motion(ui, Vector2(20, 20))
+    if glow.is_visible_in_tree():
+        fail("Menu hover stays visible after leaving: " + prefix)
+        return false
+    row.grab_focus()
+    await process_frame
+    ui.call("sync_input")
+    if not row.has_focus() or not glow.is_visible_in_tree():
+        fail("Keyboard focus must still highlight the menu row: " + prefix)
+        return false
+    row.release_focus()
+    await process_frame
+    ui.call("sync_input")
+    return true
+
+# The registry can show the region before the asynchronous art reaches a rendered frame.
+func capture_drawn_glow(sample: Vector2i, unhovered: Color) -> Image:
+    for frame in range(60):
+        await process_frame
+        await RenderingServer.frame_post_draw
+        var image := root.get_texture().get_image()
+        var pixel := image.get_pixelv(sample)
+        if pixel.r - unhovered.r > 0.1 and pixel.g - unhovered.g > 0.1:
+            return image
+    return null
+
+func motion(ui: Node, point: Vector2) -> void:
+    var event := InputEventMouseMotion.new()
+    event.position = point
+    event.global_position = point
+    root.push_input(event, true)
+    await process_frame
+    ui.call("sync_input")
+    await process_frame
+
 func click(ui: Node, name: String) -> void:
     var button := ui.find_child(name,true,false) as Control
     if not button:

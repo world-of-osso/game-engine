@@ -145,6 +145,7 @@ impl OptionsCategory {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphicsOptionsView {
+    pub display_mode: game_engine_core::client_options_data::DisplayMode,
     pub particle_density: f32,
     pub render_scale: f32,
     pub ui_scale: f32,
@@ -662,7 +663,9 @@ fn category_body(
     open: Option<&crate::options_dropdown::OptionsDropdownMenu>,
 ) -> OptionsPage {
     match model.category {
-        OptionsCategory::Graphics => options_menu_active_sections::graphics_body(&model.graphics),
+        OptionsCategory::Graphics => {
+            options_menu_active_sections::graphics_body(&model.graphics, open)
+        }
         OptionsCategory::Sound => options_menu_active_sections::sound_body(&model.sound),
         OptionsCategory::Camera => options_menu_active_sections::camera_body(&model.camera),
         OptionsCategory::Interface => {

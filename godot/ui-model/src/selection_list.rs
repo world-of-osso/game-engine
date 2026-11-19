@@ -500,17 +500,18 @@ fn art_region(
     }
 }
 
-/// A row: an unskinned button carrying a HIGHLIGHT-layer region. Rows opt into native
-/// keyboard focus; ordinary push buttons keep their existing behaviour.
+/// A row: an unskinned button with a hover region. Rows opt into native keyboard focus;
+/// ordinary push buttons keep their existing behaviour.
 pub fn is_selection_row(registry: &FrameRegistry, frame: &Frame) -> bool {
     let Some(WidgetData::Button(button)) = &frame.widget_data else {
         return false;
     };
     !button.use_default_skin
         && frame.children.iter().any(|id| {
-            registry
-                .get(*id)
-                .is_some_and(|child| child.draw_layer == DrawLayer::Highlight)
+            registry.get(*id).is_some_and(|child| {
+                child.draw_layer == DrawLayer::Highlight
+                    || crate::menu_template_art::is_menu_hover_region(child)
+            })
         })
 }
 

@@ -4,6 +4,7 @@ pub(super) const NAV_WIDTH: f32 = 250.0;
 pub(super) const NAV_HEIGHT: f32 = 66.0;
 pub(super) const NAV_SIDE: f32 = 46.0;
 pub(super) const NAV_BOTTOM: f32 = 28.0;
+pub(super) const CLASS_PICKER_BOTTOM: f32 = 62.0;
 pub(super) const OPTION_WIDTH: f32 = 223.0;
 pub(super) const OPTION_HEIGHT: f32 = 38.0;
 pub(super) const OPTION_RIGHT: f32 = 33.0;
@@ -57,11 +58,19 @@ pub(super) fn options_layout(height: u32, count: usize) -> OptionsLayout {
 }
 
 pub(super) struct ClassLayout {
-    pub columns: usize,
-    pub size: f32,
-    pub gap: f32,
+    columns: usize,
+    size: f32,
+    gap: f32,
     pub width: f32,
     pub height: f32,
+}
+
+impl ClassLayout {
+    pub fn button_bounds(&self, index: usize) -> [f32; 3] {
+        let x = (index % self.columns) as f32 * (self.size + self.gap);
+        let y = (index / self.columns) as f32 * (self.size + 47.0 * self.size / 67.0);
+        [x, y, self.size]
+    }
 }
 
 pub(super) fn class_layout(viewport_width: u32, count: usize) -> ClassLayout {

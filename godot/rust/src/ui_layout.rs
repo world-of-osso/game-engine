@@ -25,10 +25,19 @@ impl GameClient {
         }
     }
 
-    /// In the world the selected character's saved layout applies; glue screens draw Modern.
+    /// The saved-token glue flow uses Forever; the world uses the character's saved layout.
     pub(super) fn apply_screen_ui_layout(&mut self, screen: SessionScreen) -> Result<(), String> {
         let layout = match screen {
             SessionScreen::InWorld => self.load_character_ui_layout()?,
+            SessionScreen::CharacterSelect
+                if self.account.session.saved_token_startup().is_some() =>
+            {
+                ActiveLayout {
+                    name: "Forever".into(),
+                    skin: LayoutSkin::Forever,
+                    ..Default::default()
+                }
+            }
             SessionScreen::Login
             | SessionScreen::CharacterSelect
             | SessionScreen::CharacterCreate => ActiveLayout {
@@ -73,9 +82,14 @@ impl GameClient {
         &self,
         system: LayoutSystem,
     ) -> Result<LayoutOptionsView, String> {
+        let names = match self.account.signed_in_hud_layout_path()? {
+            Some(path) => ui_layout_data::layout_names(&path)?,
+            // The standalone menu can show global options without an account's layout file.
+            None => Vec::new(),
+        };
         Ok(LayoutOptionsView {
             active: self.ui_layout.name.clone(),
-            names: ui_layout_data::layout_names(&self.account.hud_layout_path()?)?,
+            names,
             skin: self.ui_layout.skin,
             settings: self.ui_layout.settings,
             system,

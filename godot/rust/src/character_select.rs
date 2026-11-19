@@ -244,6 +244,12 @@ impl CharacterPreview {
         })
     }
 
+    pub fn background_ready(&self) -> bool {
+        self.preview
+            .as_ref()
+            .is_some_and(|preview| preview.background.is_ready())
+    }
+
     /// Show campsite `id` from the next sync, rebuilding the scene when it changes.
     pub fn select_scene(&mut self, id: u32) {
         if self.scene_id != Some(id) {

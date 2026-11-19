@@ -12,10 +12,13 @@ use super::options_menu_component::{
     keybinding_section_action, settings_category_button,
 };
 use super::options_menu_sections;
+use crate::client_options_data::DisplayMode;
 use crate::input_bindings::BindingSection;
 use crate::soft_target_data::InteractKeyIcons;
 use crate::status_text_data::StatusTextDisplay;
 
+/// `choice_row` key of the Graphics "Display Mode" dropdown.
+pub const DISPLAY_MODE_KEY: &str = "display_mode";
 /// `choice_row` key of the HUD "Layout" dropdown.
 pub const LAYOUT_CHOICE_KEY: &str = "ui_layout";
 /// `choice_row` keys of the "Layout Settings" system selector and its "Font" dropdown.
@@ -76,8 +79,11 @@ pub fn sound_body(sound: &SoundOptionsView) -> OptionsPage {
     content_stack(sound_items(sound))
 }
 
-pub fn graphics_body(graphics: &GraphicsOptionsView) -> OptionsPage {
-    content_stack(graphics_items(graphics))
+pub fn graphics_body(
+    graphics: &GraphicsOptionsView,
+    open: Option<&OptionsDropdownMenu>,
+) -> OptionsPage {
+    content_stack(graphics_items(graphics, open))
 }
 
 pub fn camera_body(camera: &CameraOptionsView) -> OptionsPage {
@@ -505,8 +511,9 @@ fn sound_items(sound: &SoundOptionsView) -> Element {
     .collect()
 }
 
-fn graphics_items(graphics: &GraphicsOptionsView) -> Element {
+fn graphics_items(graphics: &GraphicsOptionsView, open: Option<&OptionsDropdownMenu>) -> Element {
     [
+        display_mode_row(graphics.display_mode, open),
         toggle_row(
             "ssao_enabled",
             "SSAO (Requires Restart)",
@@ -530,6 +537,13 @@ fn graphics_items(graphics: &GraphicsOptionsView) -> Element {
     .into_iter()
     .flatten()
     .collect()
+}
+
+fn display_mode_row(selected: DisplayMode, open: Option<&OptionsDropdownMenu>) -> Element {
+    // Retail Graphics.lua adds true first, then false. enUS GlobalStrings IDs 21615/21614.
+    let choices = [(1, "Fullscreen (Windowed)"), (0, "Windowed")];
+    let selected = u8::from(selected == DisplayMode::WindowedFullscreen);
+    choice_row(DISPLAY_MODE_KEY, "Display Mode", &choices, selected, open)
 }
 
 fn frame_pacing_items(graphics: &GraphicsOptionsView) -> Element {

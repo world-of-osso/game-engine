@@ -23,6 +23,18 @@ use crate::replicated::UnitFields;
 /// `Auto Attack`.
 const AUTO_ATTACK_SPELL: u32 = 6603;
 
+impl AutoAttack {
+    fn can_request(&self, target: u64, alive: bool) -> bool {
+        alive && self.victim != Some(target)
+    }
+
+    fn sync_life(&mut self, alive: bool) {
+        if !alive {
+            self.victim = None;
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct AutoAttack {
     /// The unit the local player auto-attacks, as last requested or echoed.
@@ -96,6 +108,23 @@ mod tests {
     use shared::components::{CharacterAppearance, Npc, UnitFactionTemplate};
 
     #[test]
+    fn a_dead_attack_request_does_not_block_the_same_target_after_release() {
+        let zombie = 42;
+        let mut attack = AutoAttack::default();
+        assert!(attack.can_request(zombie, true));
+        attack.victim = Some(zombie);
+        attack.sync_life(false);
+        assert!(!attack.can_request(zombie, false));
+        attack.sync_life(true);
+        assert!(attack.can_request(zombie, true));
+        attack.victim = Some(zombie);
+        assert!(
+            !attack.can_request(zombie, true),
+            "only one request per living victim"
+        );
+    }
+
+    #[test]
     fn zone_population_player_immunity_keeps_neutral_quest_ender_out_of_auto_attack() {
         // Retail FactionTemplate rows1/190; TDB Lord Autumnvale127080 flags320.
         let csv = "ID,Faction,Flags,FactionGroup,FriendGroup,EnemyGroup,Enemies_0,Enemies_1,Enemies_2,Enemies_3,Enemies_4,Enemies_5,Enemies_6,Enemies_7,Friend_0,Friend_1,Friend_2,Friend_3,Friend_4,Friend_5,Friend_6,Friend_7\n\
@@ -158,9 +187,31 @@ impl GameClient {
         )
     }
 
+    /// The server silently ignores requests from the dead (TC Unit.cpp:5876).
+    /// A local optimistic victim must not outlive that rejection or the death itself.
+    fn can_send_auto_attack(&self) -> bool {
+        if self.death_flow.is_dead() || self.death_flow.is_ghost() {
+            return false;
+        }
+        self.world
+            .local_player_id()
+            .and_then(|id| self.replica.unit(id))
+            .and_then(|unit| unit.get::<Health>())
+            .is_some_and(|health| health.current > 0.0)
+    }
+
+    pub(super) fn sync_auto_attack_life(&mut self) {
+        let alive = self.can_send_auto_attack();
+        self.auto_attack.sync_life(alive);
+    }
+
     /// `AttackTarget`: request auto-attack on an attackable `target`, once per victim.
     pub(super) fn start_auto_attack(&mut self, target: u64) -> Result<(), SessionError> {
-        if self.auto_attack.victim == Some(target) || !self.can_auto_attack(target) {
+        if !self
+            .auto_attack
+            .can_request(target, self.can_send_auto_attack())
+            || !self.can_auto_attack(target)
+        {
             return Ok(());
         }
         self.account.send_attack_swing(target)?;
@@ -214,7 +265,7 @@ impl GameClient {
 
     /// Per frame, after selection input: the auto-attack follows a new selection.
     pub(super) fn follow_selection_with_auto_attack(&mut self) -> Result<(), SessionError> {
-        if !self.account.session.gameplay_input_allowed() {
+        if !self.account.session.gameplay_input_allowed() || !self.can_send_auto_attack() {
             self.auto_attack.victim = None;
             return Ok(());
         }
@@ -229,7 +280,7 @@ impl GameClient {
     }
 
     pub(super) fn receive_attack_start(&mut self, start: &AttackStart) {
-        if self.world.local_player_id() == Some(start.attacker) {
+        if self.world.local_player_id() == Some(start.attacker) && self.can_send_auto_attack() {
             self.auto_attack.victim = Some(start.victim);
         }
     }

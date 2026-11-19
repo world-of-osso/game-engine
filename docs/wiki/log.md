@@ -1,6 +1,33 @@
 ## Survival furniture — 2026-11-18
 
 [Survival furniture interaction](systems/survival-furniture-client.md) binds server search targets to existing map doodads and reuses the world picker, player cast and loot UI.
+## Native customization camera — 2026-11-18
+
+- [Character creation](systems/character-creation.md#native-customization-camera-2026-11-18): category zoom and offset, model framing, and the fixed dropdown-driven focus that clipped hair; Retail Lua evidence and native-math limits.
+
+## Character creation name status — 2026-11-18
+
+- [Character creation](systems/character-creation.md#native-creation-status-2026-11-18): Retail name-status font and anchor, separate submit dialog, and the facial bone sets behind the player-visible Face notice.
+
+## Character creation Back navigation — 2026-11-18
+
+- [Character creation](systems/character-creation.md#native-creation-back-navigation-2026-11-18): Retail frame and name-box Escape handlers, with native input-event proof of both Back steps.
+## Display Mode — 2026-11-18
+
+[Retail dropdown and Godot mapping](systems/display-mode.md): `gxMaximize` offers only Fullscreen (Windowed) and Windowed; the client saves and restores the corresponding native window mode. Windows Vulkan present notes remain separate from the window-mode choice.
+## Ledge walk-off — 2026-11-18
+
+VERIFIED (private native baseline): a placed Survival Low Fence and a Stockade WMO ledge snapped down in one frame with no server epoch change. [Player ground](systems/player-ground.md#native-ledge-walk-off--2026-11-18) records the measurements, the separate step-down limit and the jump origin rule.
+## Survival needs ring motion — 2026-11-18
+
+VERIFIED: A real Forever waterskin sip grew the rendered thirst arc through two mid-fill stages without rebuilding the ring. See the [sip proof](../specs/survival-needs-hud.md#private-forever-sip-proof--2026-11-18) for the local capture clock and the 1× rebuild counts.
+
+## Seated food and drink — 2026-11-18
+
+[Retail rows and rig trace](systems/spell-visuals.md#seated-food-and-drink) identify the right-palm bread grip and unit scale and the seated-aura interrupt rule. The seated player now releases ground-foot IK.
+## Character frame model hidden on reopen — 2026-11-18
+
+VERIFIED: The deployed Forever frame can reopen blank while the offscreen player viewport is valid. Restoring the authored model and item frame levels fixes the covered model on reopen in Survival and standard gameplay. See [[character-frame-model-reopen]] for the screen-pixel checks and the separate meter and weapon findings.
 
 ## Opaque-scene water reflections — 2026-11-18
 

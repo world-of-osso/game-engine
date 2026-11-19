@@ -10,9 +10,10 @@ use game_engine_session::SessionScreen;
 use game_engine_ui_model::bag_data::InventoryRequest;
 use game_engine_ui_model::character_frame::{
     ACTION_CLOSE, ACTION_MODEL, CharacterFrameView, CharacterTab, MIN_LEVEL_FOR_ITEM_LEVEL,
-    PAPERDOLL_BUTTONS, PORTRAIT, attribute_lines, average_equipped_item_level, class_background,
-    enhancement_lines, level_line, paperdoll_slots, paperdoll_unequip_request,
+    PAPERDOLL_BUTTONS, PORTRAIT, StaminaSource, attribute_lines, average_equipped_item_level,
+    class_background, enhancement_lines, level_line, paperdoll_slots, paperdoll_unequip_request,
     parse_equipment_slot_action, race_background, reputation_art_fdids, reputation_rows,
+    survival_level_line,
 };
 use game_engine_ui_model::cursor_item::{CursorItem, CursorTarget};
 use game_engine_ui_model::damage_meter_data::class_color;
@@ -428,7 +429,8 @@ impl GameClient {
             let spec = data.tabs.specs.get(&self.account.spells.spec()?)?;
             Some(spec.primary_stat())
         });
-        let attributes = attribute_lines(sheet, spec_primary);
+        let stamina = self.character_stamina_source();
+        let attributes = attribute_lines(sheet, spec_primary, stamina);
         let enhancements = enhancement_lines(unit.and_then(|unit| unit.get::<DerivedStats>()));
         let (race_id, class_id, title) = player.as_ref().map_or((0, 0, String::new()), |player| {
             (player.race, player.class, player.name.clone())
@@ -497,12 +499,35 @@ impl GameClient {
         })
     }
 
+    fn character_stamina_source(&self) -> StaminaSource {
+        if !self.account.is_survivor() {
+            return StaminaSource::ClassStat;
+        }
+        let max = self
+            .survival_hud
+            .hud
+            .status
+            .as_ref()
+            .map(|status| status.max_stamina);
+        StaminaSource::Survival(max)
+    }
+
     /// `PaperDollFrame_SetLevel`: the spec and class names from the spell catalog.
     fn character_level_line(
         &self,
         level: u8,
         class_id: u8,
     ) -> game_engine_ui_model::character_frame::LevelLine {
+        if self.account.is_survivor() {
+            let background = self
+                .account
+                .session
+                .game_modes
+                .session
+                .as_ref()
+                .map(|session| session.background);
+            return survival_level_line(level, background);
+        }
         let tabs = self.spells.catalog().map(|data| &data.tabs);
         let class = tabs
             .and_then(|tabs| tabs.class_names.get(&u32::from(class_id)))

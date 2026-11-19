@@ -3,8 +3,8 @@
 use game_engine_network::replica::{Replica, Unit};
 use shared::{
     components::{
-        CombatStatus, Gold, Health, Npc, Player, UnitFactionTemplate, UnitFlags, UnitIsPet,
-        UnitSummonedBy, UnitTap, UnitTarget, UnitThreatList,
+        CharacterVisual, CombatStatus, Gold, Health, Npc, Player, UnitFactionTemplate, UnitFlags,
+        UnitIsPet, UnitSummonedBy, UnitTap, UnitTarget, UnitThreatList,
     },
     death::DeathState,
     protocol::NpcFlags,
@@ -13,6 +13,13 @@ use shared::{
 /// Players and creatures get world nodes; other replicated entities (game objects) do not.
 pub(crate) fn is_unit(unit: Unit) -> bool {
     unit.has::<Player>() || unit.has::<Npc>()
+}
+
+/// A stationary corpse has native character art, but is neither a player nor an NPC.
+pub(crate) fn is_player_corpse(unit: Unit) -> bool {
+    !is_unit(unit)
+        && unit.has::<CharacterVisual>()
+        && unit.get::<DeathState>() == Some(&DeathState::Dead)
 }
 
 /// Source-designated pets only. TC SetMinion sets PLAYER_CONTROLLED on other

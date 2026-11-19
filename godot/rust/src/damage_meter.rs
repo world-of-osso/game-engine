@@ -16,6 +16,8 @@ use crate::{GameClient, frame_error::FrameError, replicated::UnitFields, ui::Reg
 
 /// `GameFontNormalMed1` (FRIZQT 13), the session timer's font.
 const TIMER_FONT_SIZE: i32 = 13;
+/// The meter's normal HUD belongs below open panels, regardless of CanvasLayer insertion order.
+const DAMAGE_METER_HUD_LAYER: i32 = 0;
 
 #[derive(Default)]
 pub(crate) struct DamageMeterHud {
@@ -88,6 +90,7 @@ impl GameClient {
         }
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("DamageMeterUI");
+        ui.bind_mut().set_canvas_layer_base(DAMAGE_METER_HUD_LAYER);
         self.base_mut().add_child(&ui);
         let shown = ui.bind_mut().show_damage_meter(view);
         if let Err(error) = shown {

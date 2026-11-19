@@ -4,7 +4,9 @@ use crate::spellbook_frame_component::{
 };
 use game_engine_core::spell_catalog::{SpellCatalogPaths, load_spell_catalog};
 use game_engine_core::spellbook_data::{SpellbookPlayer, SpellbookTab, build_spellbook_tabs};
-use game_engine_ui_model::player_spells_data::{PlayerSpellsTab, SpellbookItemView};
+use game_engine_ui_model::player_spells_data::{
+    PlayerSpellsTab, SpellbookItemId, SpellbookItemView,
+};
 
 const MAGE_CLASS: u32 = 8;
 const FROST_SPEC: u32 = 64;
@@ -228,7 +230,7 @@ fn preview_group(tab: SpellbookTab) -> SpellbookGroup {
             .spells
             .into_iter()
             .map(|spell| SpellbookItemView {
-                spell_id: spell.id,
+                id: SpellbookItemId::Spell(spell.id),
                 name: spell.name,
                 subtext: if spell.passive {
                     "Passive".into()

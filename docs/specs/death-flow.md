@@ -30,6 +30,10 @@ DEATH Escape native proof (2026-10-09): `4ac383a7d` RED renders DEATH but times 
 
 Owner popups, corpse markers and world grading remain owner-only.
 
+## Survival bodies
+
+- [x] After release, visible survivor bodies draw the dead character's native model and worn gear at the server's stored death transform. The body holds the authored Dead pose (or the end of Death on models without Dead). A body is not a living remote unit or selectable target; the existing proximity popup still handles stash recovery. Despawning the corpse removes its model.
+
 Targeted proof: network `replica::tests::ghoststate_replica_decodes_remote_life_transitions_over_udp`; native `ghoststate` mapping, animation-policy and rendered UI-registry tests. Live remote visual parity remains untested in this work.
 
 ## How it works

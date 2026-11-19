@@ -33,6 +33,7 @@ fn model() -> GameMenuViewModel {
             pending_changes: false,
             position: [0.0, 0.0],
             graphics: GraphicsOptionsView {
+                display_mode: Default::default(),
                 particle_density: 75.0,
                 render_scale: 1.0,
                 ui_scale: 1.0,
@@ -81,7 +82,7 @@ fn model() -> GameMenuViewModel {
                 interact_key_icons:
                     game_engine_ui_model::soft_target_data::InteractKeyIcons::Default,
                 encounter_timeline: true,
-                encounter_bars: true,
+                encounter_bars: false,
                 encounter_warnings: true,
                 encounter_sounds: true,
                 show_fps_overlay: true,
@@ -122,8 +123,7 @@ fn options_categories_emit_original_actions_and_replace_visible_section() {
     let mut screen = Screen::new(game_menu_screen);
     let mut view = model();
     let categories = [
-        // The page's first row: Particle Density is below the scrolled area.
-        (OptionsCategory::Graphics, "Vertical Sync"),
+        (OptionsCategory::Graphics, "Display Mode"),
         (OptionsCategory::Sound, "Master Volume"),
         (OptionsCategory::Camera, "Mouse Sensitivity"),
         (OptionsCategory::Interface, "Chat Font Size"),
@@ -271,6 +271,38 @@ fn interface_status_text_row_offers_the_four_retail_choices() {
     assert_eq!(
         registry.click_frame(hit),
         Some("options_toggle:status_text_display:2".into())
+    );
+}
+
+#[test]
+fn graphics_display_mode_offers_retail_choices_as_radio_actions() {
+    use game_engine_core::client_options_data::DisplayMode;
+    use game_engine_ui_model::options_menu_data::parse_display_mode_action;
+
+    let mut view = model();
+    view.options.category = OptionsCategory::Graphics;
+    view.options.layout.skin = LayoutSkin::Forever;
+    let mut registry = FrameRegistry::new(1280.0, 800.0);
+    let mut shared = SharedContext::new();
+    shared.insert(view);
+    shared.insert(ui_toolkit::atlas::ActiveSkin::Forever);
+    shared.insert(popup_state("display_mode"));
+    Screen::new(game_menu_screen).sync(&shared, &mut registry);
+    assert_eq!(label(&registry, "ChoiceLabeldisplay_mode"), "Display Mode");
+    assert_eq!(label(&registry, "Choicedisplay_modeText"), "Windowed");
+    for (value, text, mode) in [
+        (1, "Fullscreen (Windowed)", DisplayMode::WindowedFullscreen),
+        (0, "Windowed", DisplayMode::Windowed),
+    ] {
+        let name = format!("Choicedisplay_mode{value}Hit");
+        assert_eq!(label(&registry, &format!("{name}Text")), text);
+        let hit = registry.get_by_name(&name).unwrap();
+        let action = registry.click_frame(hit).unwrap();
+        assert_eq!(parse_display_mode_action(&action), Some(mode));
+    }
+    assert_eq!(
+        parse_display_mode_action("options_toggle:display_mode:2"),
+        None
     );
 }
 

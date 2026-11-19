@@ -12,6 +12,12 @@ Client and server resolve ADT terrain, WMO floors and authored M2 doodad floors 
 
 A face is walkable when its world normal satisfies `|n.y| >= cos(MAX_SLOPE_ANGLE)`. The test is two-sided because collision-only faces have no reliable winding.
 
+## Native ledge walk-off — 2026-11-18
+
+The client used the 1.6 yd upward floor search distance as its grounded step-down distance. It applied that snap before checking Space, so a jump on the ledge-crossing frame started on the lower floor. On private UDP 5895 the client dropped 1.366 yd in one frame off a placed Survival Low Fence and 1.282 yd off the Stockade entrance WMO. Space on those same frames first dropped the feet by 1.238 and 1.154 yd, then launched. The fence's authored layer-32 collision supported the client. The replicated epoch stayed constant; the client moved down while the latest server position was still on the upper surface in both jump runs.
+
+`TerrainGround` still finds the highest eligible support in the shared search range. Grounded prediction uses a separate `STEP_DOWN_HEIGHT`; a larger drop preserves height through the horizontal move and starts gravity when footprint support ends. Space is applied from origin support before the horizontal move. Even with no horizontal input, the client reports the descent until touchdown so the server can track it without inferring a jump. See [the movement contract](../../specs/player-movement-sync.md#steps-falls-and-touchdown) for constants and reference limits.
+
 ## Native grounded steps — 2026-10-15
 
 `TerrainGround::validate_move` admits the destination floor at the current feet height before wall collision. The ordinary low wall ray retains its existing corridor. Only an actually wall-blocked grounded snapped move attempts a lifted ray when admitted support rises within the step budget. Support considers both the destination and the existing wall ray's extra `WALL_MARGIN` reach; the higher admitted support sets the clearance height, but the returned feet retain the requested XZ and their actual destination floor height. This prevents the ray from stopping short frames before the lip reaches their destination, without moving farther or requiring support beyond an already-admitted landing. Unobstructed ramps and airborne proposals retain the original admission. When a wall clamp is retained, its final support column is sampled and its covered/slope rules run there rather than retaining an unreached landing's height. Rejecting a high/steep original destination cannot cancel an otherwise reachable wall approach, and a clamped column under an out-of-reach floor remains blocked.
@@ -67,7 +73,7 @@ Real tests cover EotS model193193/MDDF995848 and995856, Northshire stonepyre1985
   - `Unloaded`: the tile under the feet has no heights, so physics freezes.
   - `Unsupported`: the player falls.
   - `Supported(Ground)`.
-- **Callers:** `update_grounded`, `apply_gravity_and_ground_snap`, `validate_movement_slope`, `should_end_jump` and `is_swimming` all use `WorldGround`. Godot swimming: [[swimming]]. The slope limit applies only terrain to terrain. A grounded move snaps onto a destination at most 1.6 yd below and otherwise walks off the ledge.
+- **Callers:** `update_grounded`, `apply_gravity_and_ground_snap`, `validate_movement_slope`, `should_end_jump` and `is_swimming` all use `WorldGround`. Godot swimming: [[swimming]]. The slope limit applies only terrain to terrain. The retired Bevy client used 1.6 yd for descent as well as ascent; see the native walk-off rule above.
 - **Timing:** terrain heights register in the same system that queues the tile's WMO spawn. For at most one frame the terrain is known and the floors are not. Gravity starts from rest and a frame is capped at 250 ms, so the player falls at most about 1.2 yd in that frame, and the floor is still within step reach.
 
 ## Server ADT/WMO ground

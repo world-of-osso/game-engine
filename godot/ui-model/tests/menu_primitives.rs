@@ -8,7 +8,7 @@ use ui_toolkit::{
     rsx,
     screen::{Screen, SharedContext},
     widget_def::Element,
-    widgets::texture::TextureSource,
+    widgets::texture::{BlendMode, TextureSource},
 };
 
 fn screen(_: &SharedContext) -> Element {
@@ -390,24 +390,29 @@ fn forever_shared_dropdown_matches_retail_template_text_and_art() {
 fn retail_context_menu_keeps_item_callbacks_and_twenty_pixel_entries() {
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let reg = mount(skin);
-        assert_eq!(frame(&reg, "Normal").onclick.as_deref(), Some("normal"));
+        let row = frame(&reg, "Normal");
+        assert_eq!(row.onclick.as_deref(), Some("normal"));
         assert_eq!(frame(&reg, "Heroic").onclick.as_deref(), Some("heroic"));
-        assert_eq!(frame(&reg, "Normal").height.value(), 20.0);
+        assert_eq!(row.height.value(), 20.0);
         assert_eq!(frame(&reg, "Menu").height.value(), 96.0);
         assert_eq!(frame(&reg, "MenuBackground").alpha, 0.925);
-        let Some(WidgetData::Button(button)) = &frame(&reg, "Normal").widget_data else {
+        let Some(WidgetData::Button(button)) = &row.widget_data else {
             panic!("menu entry");
         };
         assert!(!button.use_default_skin);
         let highlight = frame(&reg, "NormalHighlight");
         assert_eq!(
             highlight.draw_layer,
-            ui_toolkit::strata::DrawLayer::Highlight
+            ui_toolkit::strata::DrawLayer::Background
         );
+        assert!(highlight.hidden);
+        assert_eq!((highlight.width, highlight.height), (row.width, row.height));
         let Some(WidgetData::Texture(art)) = &highlight.widget_data else {
             panic!("menu hover");
         };
-        assert_eq!(art.source, TextureSource::FileDataId(136810));
+        assert_eq!(art.source, TextureSource::FileDataId(136_810));
+        assert_eq!(art.tex_coords, [0.0, 1.0, 0.0, 1.0]);
+        assert_eq!(art.blend_mode, BlendMode::Additive);
     }
 }
 

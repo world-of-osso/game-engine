@@ -5,7 +5,8 @@ use crate::frame_error::FrameError;
 use game_engine_ui_model::cursor_item::CursorItem;
 use game_engine_ui_model::main_action_bar_component::{ACTION_VEHICLE_EXIT, parse_action_button};
 use game_engine_ui_model::merchant::Click;
-use game_engine_ui_player_spells::spellbook_frame_component::ACTION_SPELLBOOK_CAST;
+use game_engine_ui_model::player_spells_data::SpellbookItemId;
+use game_engine_ui_player_spells::spellbook_frame_component::parse_spellbook_cast;
 use godot::prelude::*;
 use shared::protocol::ActionRef;
 
@@ -56,12 +57,19 @@ impl GameClient {
         click: Click,
         at: Option<Vector2>,
     ) -> Result<(), FrameError> {
-        if let Some(raw) = action.strip_prefix(ACTION_SPELLBOOK_CAST)
+        let item = parse_spellbook_cast(action)?;
+        if let Some(SpellbookItemId::Survival(ability)) = item {
+            if click.right {
+                return Ok(());
+            }
+            if let Some(origin) = at {
+                self.begin_survival_ability_drag(owner, origin, ability);
+                return Ok(());
+            }
+        }
+        if let Some(SpellbookItemId::Spell(spell_id)) = item
             && let Some(origin) = at.filter(|_| !click.right)
         {
-            let spell_id = raw
-                .parse()
-                .map_err(|_| format!("Bad spellbook spell {action}"))?;
             let icon = self
                 .spells
                 .catalog()
@@ -100,10 +108,7 @@ impl GameClient {
             self.bags.cursor.spell_drag = None;
             match action {
                 DragAction::Spell(spell_id) => self.activate_spell_action(spell_id)?,
-                DragAction::Survival(ability) => {
-                    let target = self.targeting_target();
-                    self.account.send_survival_ability(ability, target)?;
-                }
+                DragAction::Survival(ability) => self.use_survival_ability(ability)?,
             }
         } else {
             let hit = self.ui_hit_at(physical_at)?;

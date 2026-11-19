@@ -247,22 +247,22 @@ fn water_scene_reflections_only_change_after_graphics_apply() {
     let mut output = GraphicsOptionsFile::default();
     assert!(apply_toggle("water_scene_reflections", &mut model));
     assert!(
-        build_view_model(&model)
+        !build_view_model(&model)
             .options
             .graphics
             .water_scene_reflections
     );
-    assert!(!model.committed_graphics.water_scene_reflections);
+    assert!(model.committed_graphics.water_scene_reflections);
 
     let snapshot = apply_snapshot(&mut model);
     apply_graphics_file_snapshot(&mut output, &snapshot.graphics);
-    assert!(output.water_scene_reflections);
+    assert!(!output.water_scene_reflections);
     assert!(!output.ssao_enabled);
 
     reset_category_defaults(&mut model);
     let snapshot = apply_snapshot(&mut model);
     apply_graphics_file_snapshot(&mut output, &snapshot.graphics);
-    assert!(!output.water_scene_reflections);
+    assert!(output.water_scene_reflections);
 }
 
 #[test]
@@ -362,18 +362,18 @@ fn nameplate_thickness_toggles_are_independent_and_commit_on_apply() {
 fn frame_pacing_toggles_flip_their_fields_and_commit_to_the_file() {
     let mut m = model();
     assert!(m.draft_graphics.vsync_enabled);
-    assert!(!m.draft_graphics.frame_rate_limit_enabled);
+    assert!(m.draft_graphics.frame_rate_limit_enabled);
     assert!(apply_toggle("vsync_enabled", &mut m));
     assert!(apply_toggle("frame_rate_limit_enabled", &mut m));
     let view = build_view_model(&m);
     assert!(!view.options.graphics.vsync_enabled);
-    assert!(view.options.graphics.frame_rate_limit_enabled);
+    assert!(!view.options.graphics.frame_rate_limit_enabled);
     assert!(m.committed_graphics.vsync_enabled);
     let snapshot = apply_snapshot(&mut m);
     let mut output = GraphicsOptionsFile::default();
     apply_graphics_file_snapshot(&mut output, &snapshot.graphics);
     assert!(!output.vsync_enabled);
-    assert!(output.frame_rate_limit_enabled);
+    assert!(!output.frame_rate_limit_enabled);
     assert!(!apply_toggle("bogus_toggle", &mut m));
 }
 

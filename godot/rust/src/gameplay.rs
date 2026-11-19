@@ -123,7 +123,7 @@ pub(crate) struct PlayerMovement {
     reported_speed: f32,
     /// Last body gait before boarding; the body retains that replicated speed while seated.
     body_reported_speed: f32,
-    /// Whether the newest reported input moved or jumped, so a release reports one stop.
+    /// Whether the newest report was moving or airborne, so returning to idle reports one stop.
     reported_motion: bool,
     /// Facing of the newest reported input (or of the first idle frame); a turn in place
     /// reports the new facing (`CMSG_MOVE_SET_FACING`, TC MovementHandler).
@@ -140,8 +140,7 @@ struct Steering {
     pitch: Option<f32>,
 }
 
-/// What an input reports moving: a direction, a jump, or a swim or flight step that changed
-/// height.
+/// Motion to report: a direction, a jump, or another vertical move.
 struct ReportedMotion {
     direction: [f32; 3],
     jumping: bool,
@@ -519,14 +518,14 @@ impl PlayerMovement {
             shared::movement::GROUND_SNAP_THRESHOLD,
             self.grounded,
         );
+        // Launch from the support under the feet, not the floor beyond the edge.
+        let was_airborne = !self.grounded;
+        self.start_jump(jump_pressed);
         if let Some(proposed) =
             build_proposed_ground_movement(position, frame.direction.into(), frame.speed, delta)
         {
-            let (allowed, rejection) = ground.validate_move_with_reason(
-                position,
-                proposed,
-                self.grounded && !self.jumping,
-            );
+            let snap = self.grounded && !self.jumping;
+            let (allowed, rejection) = ground.validate_move_with_reason(position, proposed, snap);
             position = allowed;
             self.ground_rejection = self.ground_rejection.or(rejection);
             self.grounded &= update_grounded(
@@ -536,14 +535,11 @@ impl PlayerMovement {
                 self.grounded,
             );
         }
-        // A press on the ground jumps; only a player already airborne takes off.
-        let airborne = !self.grounded;
-        self.start_jump(jump_pressed);
         // `JumpOrAscendStart` in the air: a player who can fly takes off. A skyrider's
         // takeoff is Skyward Ascent (JUMP, JUMP: Blizzard_Tutorials_RPE.lua:391-395), which
         // spends a Skyriding Charge: ask the server to cast it and keep falling until its
         // `SpellGo` launches (`skyriding_spell`).
-        if self.can_fly && airborne && frame.vertical > 0.0 {
+        if self.can_fly && was_airborne && frame.vertical > 0.0 {
             if !self.can_adv_fly {
                 self.flying = true;
                 self.jumping = false;
@@ -702,9 +698,11 @@ impl PlayerMovement {
         epoch: u32,
     ) -> Option<PlayerInput> {
         let direction = movement_to_direction(self.direction, yaw);
-        // A skyrider is always on its way somewhere.
-        let moving_vertically =
-            ((self.swimming || self.flying) && self.rose) || self.glider.is_some();
+        let falling = !self.grounded && self.vertical_velocity < 0.0;
+        let swimming_or_flying = (self.swimming || self.flying) && self.rose;
+        // Report the arc even after horizontal input stops. The server derives FALLING
+        // from height over support, without mistaking a walk-off for a jump.
+        let moving_vertically = falling || swimming_or_flying || self.glider.is_some();
         let motion = ReportedMotion {
             direction,
             jumping: self.jumping,
@@ -1836,6 +1834,29 @@ mod tests {
         assert_eq!(movement.animation_id(1.5), 41);
         movement.swimming = false;
         assert_eq!(movement.animation_id(1.5), 0);
+    }
+
+    #[test]
+    fn an_unjumped_fall_keeps_reporting_height_after_direction_is_released() {
+        let mut movement = PlayerMovement {
+            direction: MoveDirection::Forward,
+            vertical_velocity: -1.0,
+            grounded: false,
+            ..Default::default()
+        };
+        assert!(movement.network_input(0.0, FEET, 3).is_some());
+        movement.direction = MoveDirection::None;
+        for drop in [0.1, 0.2] {
+            let feet = FEET - Vec3::Y * drop;
+            let report = movement.network_input(0.0, feet, 3).expect("fall report");
+            assert_eq!(report.position, feet.to_array());
+            assert_eq!(report.direction, [0.0; 3]);
+            assert!(!report.jumping);
+        }
+        movement.grounded = true;
+        movement.vertical_velocity = 0.0;
+        assert!(movement.network_input(0.0, FEET, 3).is_some());
+        assert!(movement.network_input(0.0, FEET, 3).is_none());
     }
 
     #[test]

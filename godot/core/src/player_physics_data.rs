@@ -16,8 +16,13 @@ pub fn is_walkable_slope(height_diff: f32, horizontal_dist: f32, max_slope_angle
     slope <= max_slope_angle
 }
 
+/// Maximum grounded step down in yards. The WoWee reference uses a 0.6 yd
+/// normal downward cap; this is not the upward collision search distance.
+pub const STEP_DOWN_HEIGHT: f32 = 0.6;
+
 /// Decide whether to block or snap a movement using already-probed ground.
-/// The caller probes the target at the proposed XZ and the current Y.
+/// The caller probes the target at the proposed XZ and current Y, bounding rises
+/// with the upward step rule.
 pub fn validate_movement_slope(
     current: Vec3,
     proposed: Vec3,
@@ -25,7 +30,6 @@ pub fn validate_movement_slope(
     target: Option<GroundSample>,
     snap_to_ground: bool,
     max_slope_angle: f32,
-    step_up_height: f32,
 ) -> Vec3 {
     let Some(target) = target else {
         return proposed;
@@ -39,7 +43,8 @@ pub fn validate_movement_slope(
             return current;
         }
     }
-    if snap_to_ground && target.height >= current.y - step_up_height {
+    let drop = current.y - target.height;
+    if snap_to_ground && drop <= STEP_DOWN_HEIGHT {
         proposed.with_y(target.height)
     } else {
         proposed

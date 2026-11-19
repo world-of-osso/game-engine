@@ -82,15 +82,37 @@ impl GameClient {
             self.server_hostname = RealmPreset::Prod.hostname().to_owned();
         }
         self.account.startup_options.preselected_name = arguments.character.clone();
-        self.attach_login_ui()?;
         if self.eula_precedes_startup(arguments.target.as_ref()) {
-            self.open_eula()?;
+            self.open_eula(arguments.target.is_none())?;
+        } else {
+            self.open_startup_target(&arguments, explicit_server)?;
         }
+        if let Some(path) = arguments.js_script {
+            crate::js_automation::attach(&mut self.to_gd(), std::path::Path::new(&path))?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn open_post_eula_screen(&mut self, resume_saved_token: bool) -> Result<(), String> {
+        self.client_options.accepted_eula = true;
+        if resume_saved_token {
+            self.connect_for_startup(None, false, false)
+        } else {
+            self.attach_login_ui()
+        }
+    }
+
+    fn open_startup_target(
+        &mut self,
+        arguments: &StartupArgs,
+        explicit_server: bool,
+    ) -> Result<(), String> {
         match arguments.target {
-            None if launcher_token.is_some() => self.connect_for_startup(None, false),
-            None => Ok(()),
+            // A client embedded by a native fixture may already have started its own login.
+            None if self.account.is_connected() => self.attach_login_ui(),
+            None => self.connect_for_startup(None, false, false),
             Some(StartupTarget::Screen(screen)) => {
-                self.start_requested_screen(screen, explicit_server, &arguments)
+                self.start_requested_screen(screen, explicit_server, arguments)
             }
             Some(StartupTarget::Connecting) => {
                 Err("--state connecting is not yet implemented in Godot".into())
@@ -98,11 +120,7 @@ impl GameClient {
             Some(StartupTarget::Reconnecting) => {
                 Err("--state reconnecting is not yet implemented in Godot".into())
             }
-        }?;
-        if let Some(path) = arguments.js_script {
-            crate::js_automation::attach(&mut self.to_gd(), std::path::Path::new(&path))?;
         }
-        Ok(())
     }
 
     fn start_requested_screen(
@@ -112,19 +130,18 @@ impl GameClient {
         arguments: &StartupArgs,
     ) -> Result<(), String> {
         match screen {
-            // Login is attached above; the legal screen, when shown, precedes it.
-            ScreenArg::Login | ScreenArg::Eula => Ok(()),
-            ScreenArg::CharSelect => self.connect_for_startup(None, false),
+            ScreenArg::Login | ScreenArg::Eula => self.attach_login_ui(),
+            ScreenArg::CharSelect => self.connect_for_startup(None, false, true),
             ScreenArg::CampsitePopup => {
                 self.startup_panel = Some(StartupPanel::Campsites);
-                self.connect_for_startup(None, false)
+                self.connect_for_startup(None, false, true)
             }
-            ScreenArg::InWorld => self.connect_for_startup(None, true),
+            ScreenArg::InWorld => self.connect_for_startup(None, true, true),
             ScreenArg::CharCreate | ScreenArg::CharCreateCustomize => {
                 self.startup_panel =
                     (screen == ScreenArg::CharCreateCustomize).then_some(StartupPanel::Customize);
                 if explicit_server {
-                    self.connect_for_startup(Some(SessionScreen::CharacterCreate), false)
+                    self.connect_for_startup(Some(SessionScreen::CharacterCreate), false, true)
                 } else {
                     self.account.session.screen = SessionScreen::CharacterCreate;
                     self.show_account_screen(SessionScreen::CharacterCreate)
@@ -160,37 +177,46 @@ impl GameClient {
         &mut self,
         screen: Option<SessionScreen>,
         enter_world: bool,
+        use_configured_credentials: bool,
     ) -> Result<(), String> {
         self.account.startup_options.startup_screen = screen;
         self.account.startup_options.auto_enter_world = enter_world;
-        if let Some(token) = launcher_account_token() {
-            let account_name = launcher_account_name();
-            let resolved_name = self
-                .account
-                .connect_launcher(&self.server_hostname, &token, account_name.as_deref())
-                .map_err(|error| error.to_string())?;
-            let Some(account_name) = resolved_name else {
-                return self.show_session_feedback();
-            };
-            if let Some(login) = self.login_ui.as_mut() {
-                login.bind_mut().prefill_login(&account_name, "")?;
-            }
+        let started = self.start_startup_account(use_configured_credentials)?;
+        if self.account.session.saved_token_startup().is_some() {
+            self.apply_screen_ui_layout(SessionScreen::CharacterSelect)?;
+            return self.open_character_select_startup();
+        }
+        self.attach_login_ui()?;
+        if started {
+            self.reset_world()?;
+            self.update_login_status("Connecting...", true, true)
         } else {
-            // Preserve the original startup shortcut's configured credentials or development defaults.
-            let credentials = load_login_credentials().unwrap_or(LoginCredentials {
-                username: "admin".into(),
-                password: "admin".into(),
-            });
-            self.account
-                .connect_startup(
+            self.show_session_feedback()
+        }
+    }
+
+    fn start_startup_account(&mut self, use_configured_credentials: bool) -> Result<bool, String> {
+        if let Some(token) = launcher_account_token() {
+            self.launcher_login_name = self
+                .account
+                .connect_launcher(
                     &self.server_hostname,
-                    &credentials.username,
-                    &credentials.password,
+                    &token,
+                    launcher_account_name().as_deref(),
                 )
                 .map_err(|error| error.to_string())?;
+            return Ok(self.launcher_login_name.is_some());
         }
-        self.reset_world()?;
-        self.update_login_status("Connecting...", true, true)
+        // Only explicit gameplay shortcuts auto-submit configured credentials.
+        let credentials = use_configured_credentials.then(|| {
+            load_login_credentials().unwrap_or(LoginCredentials {
+                username: "admin".into(),
+                password: "admin".into(),
+            })
+        });
+        self.account
+            .connect_startup(&self.server_hostname, credentials.as_ref())
+            .map_err(|error| error.to_string())
     }
 
     /// Opens the requested startup panel once its screen is first shown.

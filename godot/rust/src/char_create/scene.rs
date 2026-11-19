@@ -8,22 +8,32 @@ use std::{
 };
 
 use game_engine_core::{
-    asset::m2_format::{m2_camera::parse_camera_snapshot, m2_light},
+    asset::m2_format::{
+        m2_camera::{parse_camera_snapshot, parse_portrait_camera},
+        m2_light,
+    },
+    creation_camera_data::CreationCameraCatalog,
     creation_scene_data::{CreationSceneCatalog, Framing, normalize_scene, vertical_fov},
     customization_data::CustomizationDb,
+    player_model_data::player_asset_product,
 };
+use game_engine_ui_model::char_create_component::CharCreateMode;
+use glam::Vec3;
 use godot::{
     classes::{Camera3D, DirectionalLight3D, MeshInstance3D, Node3D, ShaderMaterial},
     prelude::*,
 };
-use shared::components::{CharacterAppearance, EquipmentAppearance, Player};
+use shared::components::{CharacterAppearance, CharacterVisual, EquipmentAppearance, Player};
 
-use super::{CharCreateState, camera_orbit::CreationOrbit};
+use super::{
+    CharCreateState,
+    camera_orbit::{CreationOrbit, Shot},
+};
 use crate::assets::{
     build_model,
-    creature::{cache_model_files, cache_model_textures, local_resolver},
-    player::load_player_model,
-    read_model,
+    creature::{CachedModel, cache_model_files, cache_model_textures, local_resolver},
+    player::{build_player_model, prepare_player_parts},
+    read_model, wow_vec3,
 };
 
 struct Backdrop {
@@ -40,17 +50,30 @@ struct CharacterKey {
     appearance: CharacterAppearance,
 }
 
+#[derive(Clone, Copy)]
+struct HeadAnchor {
+    focus: Vec3,
+    portrait_distance: f32,
+}
+
+struct PreviewCharacter {
+    key: CharacterKey,
+    node: Gd<Node3D>,
+    head: HeadAnchor,
+}
+
 struct Scene {
     root: Gd<Node3D>,
     camera: Gd<Camera3D>,
     orbit: CreationOrbit,
     backdrop: Backdrop,
-    character: Option<(CharacterKey, Gd<Node3D>)>,
+    character: Option<PreviewCharacter>,
 }
 
 pub(crate) struct CreationScene {
     data_root: PathBuf,
     catalog: Option<CreationSceneCatalog>,
+    camera_catalog: Option<CreationCameraCatalog>,
     scene: Option<Scene>,
 }
 
@@ -59,6 +82,7 @@ impl CreationScene {
         Self {
             data_root,
             catalog: None,
+            camera_catalog: None,
             scene: None,
         }
     }
@@ -88,20 +112,13 @@ impl CreationScene {
             let backdrop = load_backdrop(&self.data_root, fdid)?;
             self.replace_backdrop(parent, backdrop);
         }
+        if self.camera_catalog.is_none() {
+            self.camera_catalog = Some(CreationCameraCatalog::load(&self.data_root)?);
+        }
+        let cameras = self.camera_catalog.as_ref().expect("camera catalog loaded");
         let scene = self.scene.as_mut().expect("backdrop loaded above");
         scene.sync_character(&self.data_root, state, db)?;
-        if let Some(control) = state.camera_action.take() {
-            scene.orbit.apply_control(control);
-        }
-        if drag != glam::Vec2::ZERO {
-            scene.orbit.drag(drag);
-        }
-        let dropdown = state.open_dropdown.and_then(|id| {
-            db.option_by_id(state.customization_race(), state.selected_sex, id)
-                .map(|option| option.option_type)
-        });
-        let presentation = db.presentation_for(state.customization_race(), state.selected_sex);
-        scene.orbit.ease_toward(dropdown, presentation, delta_secs);
+        scene.ease_orbit(state, db, cameras, drag, delta_secs)?;
         scene.place_camera(aspect);
         Ok(())
     }
@@ -131,23 +148,69 @@ impl CreationScene {
             self.scene = Some(Scene {
                 root,
                 camera,
-                orbit: CreationOrbit::new(backdrop.framing.eye, backdrop.framing.focus),
+                orbit: CreationOrbit::new(backdrop.body_shot()),
                 backdrop,
                 character: None,
             });
             return;
         };
         scene.root.add_child(&backdrop.node);
-        scene.orbit = CreationOrbit::new(backdrop.framing.eye, backdrop.framing.focus);
+        scene.orbit = CreationOrbit::new(backdrop.body_shot());
         let previous = std::mem::replace(&mut scene.backdrop, backdrop);
         previous.node.free();
-        if let Some((_, node)) = &scene.character {
-            bind_scene_ambient(node, scene.backdrop.ambient);
+        if let Some(character) = &scene.character {
+            bind_scene_ambient(&character.node, scene.backdrop.ambient);
         }
     }
 }
 
+impl Backdrop {
+    fn body_shot(&self) -> Shot {
+        Shot::from_eye(self.framing.eye, self.framing.focus)
+    }
+}
+
 impl Scene {
+    fn ease_orbit(
+        &mut self,
+        state: &mut CharCreateState,
+        db: &CustomizationDb,
+        cameras: &CreationCameraCatalog,
+        drag: glam::Vec2,
+        delta_secs: f32,
+    ) -> Result<(), String> {
+        let race = state.customization_race();
+        let sex = state.selected_sex;
+        let model = db
+            .chr_model_id(race, sex)
+            .ok_or_else(|| format!("no customization camera model for race {race} body {sex}"))?;
+        let category = (state.mode == CharCreateMode::Customize && state.selected_category != 0)
+            .then_some(state.selected_category);
+        let (face_offset, camera) = cameras.lookup(player_asset_product(race), model, category)?;
+        let anchor = self
+            .character
+            .as_ref()
+            .expect("preview character loaded")
+            .head;
+        let head = Shot::from_head(anchor.focus, anchor.portrait_distance, face_offset);
+        self.orbit.select_category(category);
+        if let Some(control) = state.camera_action.take() {
+            self.orbit.apply_control(control, camera.zoom);
+        }
+        if drag != glam::Vec2::ZERO {
+            self.orbit.drag(drag);
+        }
+        self.orbit.ease_toward(
+            self.backdrop.body_shot(),
+            head,
+            camera,
+            db.presentation_for(race, sex).camera_distance_offset,
+            self.backdrop.framing.near,
+            delta_secs,
+        );
+        Ok(())
+    }
+
     fn sync_character(
         &mut self,
         data_root: &Path,
@@ -162,13 +225,30 @@ impl Scene {
         if self
             .character
             .as_ref()
-            .is_some_and(|(shown, _)| *shown == key)
+            .is_some_and(|character| character.key == key)
         {
             return Ok(());
         }
-        if let Some((_, node)) = self.character.take() {
-            node.free();
+        let next = self.build_character(data_root, key, db)?;
+        if let Some(previous) = self.character.replace(next) {
+            previous.node.free();
         }
+        self.root.add_child(
+            &self
+                .character
+                .as_ref()
+                .expect("preview character replaced")
+                .node,
+        );
+        Ok(())
+    }
+
+    fn build_character(
+        &self,
+        data_root: &Path,
+        key: CharacterKey,
+        db: &CustomizationDb,
+    ) -> Result<PreviewCharacter, String> {
         let player = Player {
             name: String::new(),
             race: key.race,
@@ -176,17 +256,26 @@ impl Scene {
             appearance: key.appearance.clone(),
         };
         // Original creation previews the unequipped body.
-        let mut model = load_player_model(data_root, &player, &EquipmentAppearance::default())?;
-        model.set_name("CreationCharacter");
-        model.set_rotation(Vector3::new(0.0, -FRAC_PI_2, 0.0));
+        let visual = CharacterVisual::from(&player);
+        let parts =
+            prepare_player_parts(data_root, &visual, &EquipmentAppearance::default(), None)?;
         let scale = db
             .presentation_for(key.race, key.appearance.sex)
             .customize_scale;
-        model.set_scale(Vector3::ONE * scale);
-        bind_scene_ambient(&model, self.backdrop.ambient);
-        self.root.add_child(&model);
-        self.character = Some((key, model));
-        Ok(())
+        let head = self
+            .character
+            .as_ref()
+            .filter(|character| {
+                character.key.race == key.race && character.key.appearance.sex == key.appearance.sex
+            })
+            .map(|character| character.head)
+            .map_or_else(|| load_head_anchor(&parts.model(), scale), Ok)?;
+        let mut node = build_player_model(data_root, parts)?;
+        node.set_name("CreationCharacter");
+        node.set_rotation(Vector3::new(0.0, -FRAC_PI_2, 0.0));
+        node.set_scale(Vector3::ONE * scale);
+        bind_scene_ambient(&node, self.backdrop.ambient);
+        Ok(PreviewCharacter { key, node, head })
     }
 
     fn place_camera(&mut self, aspect: f32) {
@@ -197,9 +286,34 @@ impl Scene {
         self.camera.set_far(framing.far);
         self.camera.look_at_from_position(
             Vector3::from_array(self.orbit.eye().to_array()),
-            Vector3::from_array(self.orbit.focus.to_array()),
+            Vector3::from_array(self.orbit.shot.focus.to_array()),
         );
     }
+}
+
+fn load_head_anchor(body: &CachedModel, scale: f32) -> Result<HeadAnchor, String> {
+    let path = &body.path;
+    let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let portrait =
+        parse_portrait_camera(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+    let portrait_focus = wow_vec3(portrait.target);
+    let portrait_distance = portrait_focus.distance_to(wow_vec3(portrait.position)) * scale;
+    let model_rotation = glam::Quat::from_rotation_y(-FRAC_PI_2);
+    let mut focus = model_rotation * (Vec3::from_array(portrait_focus.to_array()) * scale);
+    // Include the crown in the shot, not just the portrait's face point. The body
+    // vertex pool includes the alternate hairstyles, so changing Hair does not move the camera.
+    let crown = body
+        .model
+        .vertices
+        .iter()
+        .map(|vertex| vertex.position[2])
+        .reduce(f32::max)
+        .ok_or_else(|| format!("{}: body has no vertices", path.display()))?;
+    focus.y = f32::midpoint(focus.y, (crown * scale).max(focus.y));
+    Ok(HeadAnchor {
+        focus,
+        portrait_distance,
+    })
 }
 
 fn load_backdrop(data_root: &Path, fdid: u32) -> Result<Backdrop, String> {

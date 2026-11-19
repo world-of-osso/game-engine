@@ -1,4 +1,4 @@
-use game_engine_ui_model::player_spells_data::SpellbookItemView;
+use game_engine_ui_model::player_spells_data::{SpellbookItemId, SpellbookItemView};
 use game_engine_ui_player_spells::spellbook_frame_component::{
     ACTION_SPELLBOOK_CAST, ACTION_SPELLBOOK_CLOSE, COLUMNS, HEADER_H, ITEM_H, Placement,
     SPELLBOOK_FRAME, SpellbookCategory, SpellbookFrameState, SpellbookGroup,
@@ -12,7 +12,7 @@ use ui_toolkit::widgets::texture::TextureSource;
 
 fn spell(spell_id: u32, name: &str, available_at: Option<u32>) -> SpellbookItemView {
     SpellbookItemView {
-        spell_id,
+        id: SpellbookItemId::Spell(spell_id),
         name: name.into(),
         subtext: String::new(),
         icon_fdid: 132340,

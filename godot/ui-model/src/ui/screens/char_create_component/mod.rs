@@ -5,7 +5,7 @@ mod survival_backgrounds;
 mod view_model;
 
 pub use survival_backgrounds::{
-    BACKGROUND_TITLE, SurvivalBackground, SurvivalCreateUi, background_at, background_card_name,
+    BACKGROUND_TITLE, SurvivalBackground, SurvivalCreateUi, background_at, background_button_name,
     background_description, background_index,
 };
 pub use view_model::*;
@@ -28,8 +28,8 @@ pub fn apply_character_create_styles(
     appearance_widgets::apply_dropdown_background_style(registry, open_dropdown);
 }
 use char_create_widgets::{
-    altered_form_buttons, body_type_buttons, bottom_buttons, camera_controls, category_button,
-    class_button, faction_column, name_input_field, small_button,
+    ClassStyleChoice, altered_form_buttons, body_type_buttons, bottom_buttons, camera_controls,
+    category_button, class_style_button, faction_column, name_input_field, small_button,
 };
 use reference_layout::*;
 
@@ -41,6 +41,7 @@ pub const NEXT_BUTTON: FrameName = FrameName("CharCreateNext");
 pub const RANDOMIZE_BUTTON: FrameName = FrameName("CharCreateRandomize");
 pub const RANDOM_NAME_BUTTON: FrameName = FrameName("CharCreateRandomName");
 pub const ERROR_TEXT: FrameName = FrameName("CharCreateError");
+const CREATION_STATUS_FONT: &str = "GameFontNormalMed2";
 
 pub(super) const COLOR_GOLD: FontColor = FontColor::new(1.0, 0.82, 0.0, 1.0);
 pub(super) const COLOR_WHITE: FontColor = FontColor::new(1.0, 1.0, 1.0, 1.0);
@@ -64,22 +65,24 @@ fn class_grid(state: &CharCreateUiState) -> Element {
         .class_availability
         .iter()
         .enumerate()
-        .flat_map(|(index, &(id, name, icon, available))| {
-            let x = (index % layout.columns) as f32 * (layout.size + layout.gap);
-            let y = (index / layout.columns) as f32 * (layout.size + 47.0 * layout.size / 67.0);
-            class_button(
-                id,
-                name,
-                icon,
+        .flat_map(|(index, &(id, label, icon_fdid, available))| {
+            let choice = ClassStyleChoice {
+                frame_name: format!("Class_{id}"),
+                label,
+                icon_fdid,
+                action: CharCreateAction::SelectClass(id),
+            };
+            class_style_button(
+                choice,
                 id == state.selected_class,
                 available,
-                [x, y, layout.size],
+                layout.button_bounds(index),
             )
         })
         .collect();
     rsx! {
         r#frame { name: "ClassGrid", width: layout.width, height: layout.height,
-            pos_type: "absolute", left: "50%", bottom: 62.0, translate_x: "-50%",
+            pos_type: "absolute", left: "50%", bottom: CLASS_PICKER_BOTTOM, translate_x: "-50%",
             {buttons}
         }
     }
@@ -177,7 +180,7 @@ fn support_notice(state: &CharCreateUiState) -> Element {
     rsx! {
         fontstring { name: "CustomizationSupportNotice", width: 560.0, height: 40.0,
             pos_type: "absolute", left: "50%", translate_x: "-50%", bottom: 28.0,
-            text, font: GameFont::FrizQuadrata, font_size: 12.0, font_color: COLOR_GOLD, hidden,
+            text, font_object: CREATION_STATUS_FONT, font_color: COLOR_GOLD, hidden,
         }
     }
 }
@@ -188,7 +191,7 @@ pub fn char_create_screen(ctx: &SharedContext) -> Element {
         .expect("CharCreateUiState must be in SharedContext");
     let content = match (state.mode, &state.survival) {
         (CharCreateMode::RaceClass, Some(survival)) => rsx! {
-            {race_grid(state)} {survival_backgrounds::background_picker(survival)}
+            {race_grid(state)} {survival_backgrounds::background_picker(survival, state.viewport_width)}
         },
         (CharCreateMode::RaceClass, None) => rsx! { {race_grid(state)} {class_grid(state)} },
         (CharCreateMode::Customize, _) => {

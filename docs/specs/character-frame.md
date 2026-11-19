@@ -11,14 +11,19 @@ References:
 
 - [x] C (`ToggleCharacter("PaperDollFrame")`) and `CharacterMicroButton` toggle the frame; Escape closes it with every bag (`CloseAllWindows`). Micro-menu buttons without a native window log "Micro menu <button> is not converted"; Spellbook and Main Menu open theirs.
 - [x] Expanded 540×424 `ButtonFrameTemplate` at the left UI panel slot, toplevel: a press raises it over the bags and merchant, as `toplevel="true"` windows do.
+- [x] The damage meter's normal HUD and backdrop stay behind the open Character frame where their rectangles overlap. The meter stays visible outside that overlap.
 - [x] Forever `InsetRight` renders the Retail `InsetFrameTemplate` border (`NineSliceLayouts.lua:81-91`) above its stats-pane artwork, without restoring the separately omitted classic PaperDoll inner-border strips. Modern keeps its captured pre-conversion registry tree unchanged.
 - [x] 18 `PaperDollItemSlotButton`s (no Ranged) with empty-slot textures, item icons, quality borders, and the slot on the cursor dimmed. Neck, both fingers and both trinkets consume authoritative equipment snapshots/deltas in both skins through the same tooltip, drag/drop and unequip paths as visual slots; they do not create model appearance entries. Retail ranged weapons remain in the main hand; legacy relic storage does not add a Mainline ranged button.
 - [x] Hover shows the shared native GameTooltip (`tooltip_sources.rs` `paperdoll_tooltip`, `SetInventoryItem`, `ANCHOR_RIGHT`, Shift comparison); an empty slot shows its white slot name; nothing while the cursor holds an item.
 - [x] Equip: drag a bag item onto a slot, click-drop it, or right-click it in the bag (`UseContainerItem` → `EquipItem`). Unequip: drag a slot to a bag slot, or right-click equipped gear to move it to the first free bag slot. Full bags keep it equipped and show "Inventory is full." A wrong slot shows the server's `ERR_WRONG_SLOT` text.
 - [x] A drop on a slot raised over another window equips once and does nothing to the window underneath: with the MerchantFrame under the Hands slot, a bag item released there sends one `SwapItem` to `Equipment(Hands)` and no `SellItem` (ui-ownership `E1_EQUIP_OVER_MERCHANT`). No layout puts a bag under the frame: both keep fixed Retail anchors and the HUD scale follows the window width.
 - [x] Model preview of the local player in `CharacterModelScene`, re-dressed when the replicated appearance changes, weapons sheathed, left-drag rotates; a cursor item dropped on it auto-equips.
-- [x] Level line `PLAYER_LEVEL` with spec and class in the class colour; average item level from level 10.
+- [x] On every open, including after closing and reopening, the body is visible above the race backdrop and below the equipment slots. The slots remain interactive over the model.
+- [x] Level line `PLAYER_LEVEL` with spec and class in the class colour for standard characters; average item level from level 10.
+- [x] The survivor's level line shows their background from `SurvivalSession` instead of their carrier class or specialization (for example, `Level 1 Militia`).
 - [x] `AttributesCategory`: Strength, Agility, Intellect, Stamina and Armor as `BreakUpLargeNumbers` integers, under the item level, or at the pane top with 5 more between lines below level 10; hidden until the stats arrive.
+- [x] A survivor's Stamina line shows the same rounded maximum as their player resource bar (`SurvivalStatus.max_stamina`).
+- [ ] A survivor's Stamina line does not fall back to the carrier class's Stamina stat while awaiting the status.
 - [x] The server replicates `UnitStats` / `CombatRatings` / `DerivedStats` only to the owning connection; equipping updates them.
 - [x] With a known spec only its primary stat shows (`ChrSpecialization.PrimaryStatPriority` mapped as TrinityCore `Player::GetPrimaryStat`); without one all three show.
 - [x] `EnhancementsCategory` under the last attribute (11 lower below level 10): Critical Strike, Haste, Mastery, Versatility, Leech, Avoidance and Speed from the server's `DerivedStats` percentages, `format("%d%%", value + 0.5)`, each hidden at exactly 0. No content item carries a tertiary stat, so Leech, Avoidance and Speed stay hidden in play.
@@ -41,7 +46,7 @@ References:
 
 ## Forever first slice
 
-- Modern must retain the captured pre-conversion registry bytes, including hidden/empty and populated/equipped states. Atlas-backed character art resolves Blizzard element names through the active skin; the resulting FDID/UV widget representation stays unchanged under Modern.
+- Modern retains the captured pre-conversion registry for hidden/empty and populated/equipped states, except for the corrected model and equipment levels from Mainline `PaperDollFrame.xml`. Atlas-backed character art resolves Blizzard element names through the active skin; the resulting FDID/UV widget representation stays unchanged under Modern.
 - Forever must show the existing 18 slots and server-backed stats inside Camelot's 631×484 portrait frame: 398px left pane, 233px right pane, model filling the left pane, centered GearSlot art, and c60 general/stat/stone/class/level backgrounds. Classic inner-border strips and weapon caps are absent. Character, Reputation, and discovered Currency mode tabs use the vertically stacked `LargeSideTabButtonTemplate`: Character shows the live player portrait; Reputation and Currency use their source-named icon BLPs, the set-1 c60 mask, selected art, and hover art. Currency keeps source tab ID5 and stacks after the two supported visible tabs.
 - VERIFIED: the lead-supplied `sidetab-icons.csv` for Forever build 1.60.1.70888 maps FDIDs 8197103 and 8197078 to Reputation and Currency. `CharacterFrame.lua:58-65` maps Character to the live portrait, 8197104 to the unmodeled Statistics tab, and 8197097 to the faction-specific PvP tab. This slice does not add Skills, PvP, or Statistics actions/data.
 - Do not create ranged/ammo slots, pet loyalty/experience, PvP rank, resistance, title/equipment-set, or statistics data; the Currency mode tab is navigation only. Forever keeps the parent frame 631×484 for Currency, as for Character and Reputation. Do not add a missing-texture fallback or change server behavior.
@@ -53,6 +58,7 @@ References:
 - `godot/ui-model/tests/forever_character_frame.rs`: CharacterFrame art and layout in both skins.
 - `godot/ui-model/tests/fixtures/modern_character_trees.rs`: preserved Modern registry tree.
 - `godot/tests/character_frame_inset_border.gd`: rendered Forever right/bottom inset pixels at 1920×1080.
+- `godot/tests/survival_character_sheet_live.gd`: composited Forever model on first open and reopen, meter overlap, and mode-specific labels and stamina. [Investigation](../wiki/investigations/character-frame-model-reopen.md).
 
 ## Known gaps (current cycle)
 

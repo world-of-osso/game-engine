@@ -247,11 +247,17 @@ impl GameClient {
                 session.receive_inventory(inventory, name);
             }
             NpcMessage::Buyback(list) => session.receive_buyback(list),
-            NpcMessage::Inventory(snapshot) => session.receive_inventory_snapshot(&snapshot),
+            NpcMessage::Inventory(snapshot) => {
+                session.receive_inventory_snapshot(&snapshot);
+                self.account.survival_bases.clear_placement_check();
+            }
             NpcMessage::Equipment(snapshot) => {
                 session.inventory.apply_equipment_snapshot(&snapshot)
             }
-            NpcMessage::InventoryChanged(delta) => session.receive_inventory_delta(&delta),
+            NpcMessage::InventoryChanged(delta) => {
+                session.receive_inventory_delta(&delta);
+                self.account.survival_bases.clear_placement_check();
+            }
             NpcMessage::RepairCost(cost) => session.repair_cost = cost,
             NpcMessage::InteractionError(failed) => {
                 self.mailbox.close_for(failed.npc);

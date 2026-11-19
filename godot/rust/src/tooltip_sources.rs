@@ -235,6 +235,7 @@ impl GameClient {
             "target_aura" => self.target_aura_tooltip(hit),
             "xp_bar" => self.xp_bar_tooltip(hit),
             "survival_load" => self.survival_load_tooltip(),
+            "survival_build_tile" => self.survival_build_tile_tooltip(hit),
             "hud_frame" => self.hud_frame_tooltip(hit),
             unknown => {
                 crate::frame_error::report_once(&format!(
@@ -994,6 +995,23 @@ impl GameClient {
     }
 
     fn spellbook_tooltip(&mut self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
+        use game_engine_ui_model::player_spells_data::SpellbookItemId;
+        use game_engine_ui_player_spells::spellbook_frame_component::parse_spellbook_cast;
+
+        let survival_ability = {
+            let ui = hit.ui.bind();
+            read_owner(
+                ui.registry()?,
+                hit.frame,
+                |frame| match parse_spellbook_cast(frame.onclick.as_deref()?).ok()?? {
+                    SpellbookItemId::Survival(ability) => Some(ability),
+                    SpellbookItemId::Spell(_) => None,
+                },
+            )
+        };
+        if let Some(ability) = survival_ability {
+            return Some(HoveredTooltip::text(self.survival_ability_tooltip(ability)));
+        }
         if let Some(tooltip) = self.definition_talent_tooltip(hit) {
             return Some(tooltip);
         }
