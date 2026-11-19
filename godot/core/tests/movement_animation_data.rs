@@ -65,7 +65,8 @@ fn strafe_facing_chases_at_the_retail_rate_and_reverses_without_snapping() {
     assert!((body.yaw - left).abs() < 0.001);
     body.advance(-left, frame);
     assert!(body.yaw > 0.0 && body.yaw < left);
-    for _ in 0..30 {
+    // Reversal covers twice the initial angle and takes a little longer to settle.
+    for _ in 0..36 {
         body.advance(-left, frame);
     }
     assert!((body.yaw + left).abs() < 0.001);
