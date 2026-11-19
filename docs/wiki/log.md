@@ -1,3 +1,7 @@
+## Recipe learning feedback — 2026-11-19
+
+[Recipe learning](systems/recipe-learning.md) records the shared owner event, authored alert layout, GlobalStrings, and two Retail DB2 SoundKits.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.

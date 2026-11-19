@@ -1,10 +1,10 @@
 //! Profession book refresh and crafting through the real native UDP boundary.
 use super::*;
 use shared::profession::ProfessionSkillLine;
-use shared::protocol::{CraftRecipe, ProfessionChannel, ProfessionSnapshot};
+use shared::protocol::{CraftRecipe, ProfessionChannel, ProfessionSnapshot, RecipeLearned};
 
 #[test]
-fn professions_bridge_receives_snapshot_and_sends_craft() {
+fn recipe_learned_bridge_receives_notice_after_snapshot_and_sends_craft() {
     #[derive(Resource, Default)]
     struct Requests(Vec<CraftRecipe>);
     fn capture(
@@ -54,6 +54,12 @@ fn professions_bridge_receives_snapshot_and_sends_craft() {
             req_level: 0,
         }],
     };
+    let learned = RecipeLearned::Profession {
+        spell_id: 3275,
+        name: "Linen Bandage".into(),
+        skill_icon_fdid: 4_620_681,
+        rank: None,
+    };
     {
         let world = server.world_mut();
         world
@@ -61,16 +67,21 @@ fn professions_bridge_receives_snapshot_and_sends_craft() {
             .single_mut(world)
             .unwrap()
             .send::<ProfessionChannel>(snapshot.clone());
+        world
+            .query::<&mut MessageSender<RecipeLearned>>()
+            .single_mut(world)
+            .unwrap()
+            .send::<ProfessionChannel>(learned.clone());
     }
     let deadline = Instant::now() + Duration::from_secs(3);
-    let mut received = None;
-    while received.is_none() && Instant::now() < deadline {
+    let mut received = Vec::new();
+    while received.len() < 2 && Instant::now() < deadline {
         server.update();
         for event in bridge.drain_events().unwrap() {
             if let Event::Message(message) = event
-                && message.is::<ProfessionSnapshot>()
+                && (message.is::<ProfessionSnapshot>() || message.is::<RecipeLearned>())
             {
-                received = message.downcast::<ProfessionSnapshot>().ok();
+                received.push(message);
             }
         }
         thread::sleep(Duration::from_millis(5));
@@ -87,7 +98,20 @@ fn professions_bridge_receives_snapshot_and_sends_craft() {
         thread::sleep(Duration::from_millis(5));
     }
     bridge.stop().unwrap();
-    assert_eq!(received, Some(snapshot));
+    assert_eq!(received.len(), 2);
+    let mut received = received.into_iter();
+    assert_eq!(
+        received
+            .next()
+            .unwrap()
+            .downcast::<ProfessionSnapshot>()
+            .ok(),
+        Some(snapshot)
+    );
+    assert_eq!(
+        received.next().unwrap().downcast::<RecipeLearned>().ok(),
+        Some(learned)
+    );
     let requests = &server.world().resource::<Requests>().0;
     assert_eq!(
         requests,
