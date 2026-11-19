@@ -123,6 +123,35 @@ fn camp_crafting_boiling_uses_the_waterskin_icon_and_its_own_cast() {
     assert!(state.cast().is_none());
 }
 
+#[test]
+fn consumption_field_progress_is_an_interruptible_channel_with_the_consumed_item() {
+    use shared::casting::CastType;
+
+    let mut state = SurvivalFieldsState::default();
+    let progress = SurvivalFieldWorkProgress {
+        work: SurvivalFieldWork::Consume { item: 117 },
+        state: SurvivalActionState::Started { duration_ms: 6_000 },
+        spell: None,
+        story: None,
+    };
+    let cast_id = field_cast_id(&progress);
+    state.receive_progress(progress.clone());
+    assert!(state.working(), "Escape takes the field-action path");
+    state.advance(3.0);
+    let (cast, item) = state.cast().unwrap();
+    assert_eq!(cast.cast_type, CastType::Channel);
+    assert_eq!(cast.duration - cast.elapsed, 3.0);
+    assert!(cast.interruptible);
+    assert_eq!(item, Some(117));
+    state.receive_progress(SurvivalFieldWorkProgress {
+        state: SurvivalActionState::Interrupted,
+        ..progress
+    });
+    assert!(!state.working());
+    assert_eq!(state.take_ended(), [(cast_id, true)]);
+    assert_eq!(state.cast_item(cast_id), Some(117), "keep art through fade");
+}
+
 /// Field work runs on the player cast bar as its Retail spell, or under its own name and
 /// item icon; its end finishes or interrupts the bar; a refusal waits for the
 /// UIErrorsFrame.

@@ -462,7 +462,7 @@
 
 - [Native flight map](systems/native-flight-map.md) — server taxi map, shared world-map canvas, pins/routes/tooltips and activation; acceptance recorded in flight-master spec.
 
-- [Player cast feedback](systems/player-cast-feedback.md) — Retail animation sources, player-only sampling, skin geometry and offline captures.
+- [Player cast feedback](systems/player-cast-feedback.md) — Retail animation, player sampling, skin geometry, and [survival consumption channels](systems/player-cast-feedback.md#survival-consumption-channels--2026-11-19).
 
 [Current Skyborne acceptance boundary](systems/forever-data.md#current-scoped-capability-matrix) owns approved estimated NPC/giver stats, bounded quest acceptance/turn-in/reload evidence and remaining gaps. [Ailee baked-path correction](systems/forever-data.md#ailee-baked-material-applicability--bounded-correction-2026-10-07) separates unused component-overlay validation from pending native rendering.
 

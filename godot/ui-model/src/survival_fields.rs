@@ -47,7 +47,7 @@ fn field_work_text(work: SurvivalFieldWork) -> Option<&'static str> {
         SurvivalFieldWork::TendRack { .. } => "Tending Rack",
         SurvivalFieldWork::Climb { up: true, .. } => "Climb Up",
         SurvivalFieldWork::Climb { up: false, .. } => "Climb Down",
-        SurvivalFieldWork::Story { .. } => return None,
+        SurvivalFieldWork::Story { .. } | SurvivalFieldWork::Consume { .. } => return None,
         SurvivalFieldWork::BoilWaterskin { .. } => {
             shared::protocol::CampCraftingText::BoilCast.approved()
         }
@@ -72,6 +72,7 @@ fn work_index(work: SurvivalFieldWork) -> u32 {
         SurvivalFieldWork::Climb { .. } => 13,
         SurvivalFieldWork::Story { .. } => 14,
         SurvivalFieldWork::BoilWaterskin { .. } => 15,
+        SurvivalFieldWork::Consume { .. } => 16,
     }
 }
 
@@ -86,7 +87,7 @@ pub fn field_cast_id(progress: &SurvivalFieldWorkProgress) -> u32 {
 pub fn field_work_item(work: SurvivalFieldWork) -> Option<u32> {
     match work {
         SurvivalFieldWork::Plant { seed, .. } => Some(seed),
-        SurvivalFieldWork::SetTrap { item } => Some(item),
+        SurvivalFieldWork::SetTrap { item } | SurvivalFieldWork::Consume { item } => Some(item),
         // Hatchet (853), Bolt of Linen Cloth (2996), Tuskarr Fishing Net (127894), Toasted
         // Fish Jerky (81402): the tools and products of the work.
         SurvivalFieldWork::CutIce => Some(853),
@@ -180,8 +181,13 @@ impl SurvivalFieldsState {
     }
 
     fn start_work_cast(&mut self, id: u32, duration_ms: u32, progress: SurvivalFieldWorkProgress) {
-        let mut cast = CastState::normal(id, 0, duration_ms as f32 / 1000.0, true);
+        let duration = duration_ms as f32 / 1000.0;
+        let mut cast = CastState::normal(id, 0, duration, true);
         let item = match progress.work {
+            SurvivalFieldWork::Consume { item } => {
+                cast = CastState::channel(id, 0, duration, 0.0, true);
+                Some(item)
+            }
             SurvivalFieldWork::Story { .. } => {
                 let Some(story) = progress.story else { return };
                 cast.spell_name = story.title;

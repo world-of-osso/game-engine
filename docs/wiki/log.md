@@ -1,3 +1,7 @@
+## Survival consumption channel — 2026-11-19
+
+[Player cast feedback](systems/player-cast-feedback.md#survival-consumption-channels--2026-11-19) records the item art and field-action cancel path.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.

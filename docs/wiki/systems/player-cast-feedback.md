@@ -33,6 +33,10 @@ Native interrupted capture reproduced a lost vertical shake: changing `margin_to
 
 A second timestamp regression reproduced channel failure retaining “Arcane Missiles” when no interrupter name accompanied `SpellFailure`. Retail forces interrupted channel stops through `HandleInterruptOrSpellFailed(true, ...)` (`Shared/CastingBarFrame.lua:450-456`); the reducer now honours the failure before or after replicated removal, without requiring a name.
 
+## Survival consumption channels — 2026-11-19
+
+The existing Boil Waterskin field-action message family also carries `Consume { item }` and the server's start, complete and interrupt events. `survival_fields` constructs a channel cast instead of a normal cast; the HUD takes the item name and icon from the item catalog, not from the Retail Food/Drink spell used on the character. Escape uses the field-work cancel request. [Survival needs HUD](../../specs/survival-needs-hud.md) follows the usual `SurvivalStatus` snapshots, separate from the display clock in the cast bar.
+
 ## Art and evidence
 
 Retail atlas files: FDIDs `4505182`, `4505194`, `4549775`, `4550035`, `4550359`, `4550462`. Extract only from local CASC into canonical `data/textures/`; assigned slots may link those immutable files. No synchronous extraction in the per-frame HUD path.
