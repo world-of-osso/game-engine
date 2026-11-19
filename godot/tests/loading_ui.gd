@@ -20,11 +20,18 @@ func run():
     # The game scene installs the atlas catalogs before showing LoadingUI.
     var client := load("res://scenes/client.tscn").instantiate() as Node
     root.add_child(client)
-    var ui := await wait_for_loading_screen(client)
-    if ui == null:
-        fail("Full-resolution glue artwork did not load")
+    if not await wait_for_artwork(client, "LoadingUI"):
+        fail("The native loading screen did not initialize the art catalogs")
         return
-    client.set_process(false)
+    client.free()
+    # A fresh screen isolates the bar's input from the game's readiness reports.
+    var ui := ClassDB.instantiate("RegistryUi") as Node
+    ui.name = "LoadingFixture"
+    root.add_child(ui)
+    var error: String = ui.show_loading()
+    if error != "" or not await wait_for_artwork(root, "LoadingFixture"):
+        fail("Full-resolution glue artwork did not load: " + error)
+        return
     var shell = ui.find_child("LoadingBarBackground", true, false)
     if shell == null:
         fail("Authored three-slice shell missing")
@@ -75,7 +82,7 @@ func run():
         fail(problem)
         return
     print("PASS: loading art/shell, uniform fit at three viewport sizes, default zone/tip, eased progress")
-    client.free()
+    ui.free()
     quit(0)
 
 func fit_problem(ui, size: Vector2) -> String:
@@ -118,16 +125,16 @@ func artwork_part(ui) -> TextureRect:
     var artwork := ui.find_child("LoadingArtwork", true, false) as Control
     return artwork.get_node_or_null("Parts/Part0") as TextureRect if artwork else null
 
-func wait_for_loading_screen(client: Node) -> Node:
+func wait_for_artwork(host: Node, screen: String) -> bool:
     var deadline := Time.get_ticks_msec() + 120000
     while Time.get_ticks_msec() < deadline:
         await process_frame
-        var ui := client.get_node_or_null("LoadingUI")
+        var ui := host.get_node_or_null(screen)
         if ui != null:
             var part := artwork_part(ui)
             if part != null and part.texture != null:
-                return ui
-    return null
+                return true
+    return false
 
 # Displayed progress eases at the shared 6%/s rate toward readiness without overshoot.
 func eased_progress_problem(ui) -> String:
