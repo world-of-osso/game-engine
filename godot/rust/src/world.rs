@@ -119,6 +119,8 @@ struct UnitNode {
     chop: Option<SurvivalChop>,
     /// The sheath state `visual`'s virtual items are placed for.
     sheath: Option<SheathState>,
+    /// Latest replicated pose, even if an action is holding the other weapon.
+    replicated_sheath: SheathState,
     /// Drawn pose of a Survival attack over a potentially older UnitPose update.
     attack_sheath: Option<(SheathState, u16)>,
     /// Replicated `CombatStatus`: a standing unit holds its Ready stance.
@@ -465,6 +467,7 @@ fn spawn_unit(
         pose_anim: None,
         chop: None,
         sheath: None,
+        replicated_sheath: SheathState::Unarmed,
         attack_sheath: None,
         in_combat: false,
         weapon: MeleeWeapon::Unarmed,
@@ -1188,13 +1191,27 @@ fn sync_player_stand_state(unit: &mut UnitNode, snapshot: Unit, models: &mut Wor
 /// Move the weapons of a creature or player whose sheath state changed; a visual still
 /// loading places them for the current state when it arrives.
 fn sync_unit_sheath(unit: &mut UnitNode, snapshot: Unit, models: &mut WorldModels) {
-    let active_sheath = unit.attack_sheath.filter(|&(_, clip)| {
-        unit.animation_player()
-            .is_some_and(|player| player.bind().action_id() == i32::from(clip))
-    });
-    unit.attack_sheath = active_sheath;
-    let sheath = active_sheath.map_or_else(|| unit_sheath(snapshot), |(sheath, _)| sheath);
+    unit.replicated_sheath = unit_sheath(snapshot);
+    let sheath = unit
+        .attack_sheath
+        .map_or(unit.replicated_sheath, |(sheath, _)| sheath);
     place_unit_weapons(unit, sheath, models);
+}
+
+/// Replication is change-driven. Restore the most recent pose when its masking action
+/// ends, without requiring the server to send a second copy of the pose.
+fn release_attack_sheath(unit: &mut UnitNode, models: &mut WorldModels) {
+    let Some((_, clip)) = unit.attack_sheath else {
+        return;
+    };
+    let still_playing = unit
+        .animation_player()
+        .is_some_and(|player| player.bind().action_id() == i32::from(clip));
+    if !still_playing {
+        unit.attack_sheath = None;
+        let sheath = unit.replicated_sheath;
+        place_unit_weapons(unit, sheath, models);
+    }
 }
 
 fn place_unit_weapons(unit: &mut UnitNode, sheath: SheathState, models: &mut WorldModels) {
@@ -1938,6 +1955,7 @@ impl WorldUnits {
             }
             let local = self.local_player_id == Some(*id) || mover == Some(*id);
             advance_unit_transform(unit, local, delta);
+            release_attack_sheath(unit, &mut self.models);
             mount::seat_rider(unit);
         }
         if self.units.values().all(|unit| unit.passenger.is_none()) {
