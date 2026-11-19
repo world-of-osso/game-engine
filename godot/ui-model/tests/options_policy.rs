@@ -413,6 +413,30 @@ fn every_slider_action_round_trips_its_key_and_has_a_valid_range() {
 }
 
 #[test]
+fn minimal_slider_drag_and_step_reach_existing_values_and_clamp_at_both_ends() {
+    for (key, start, expected) in [
+        ("render_scale", 0.66, 0.67),
+        ("bloom_intensity", 0.07, 0.08),
+        ("frame_rate_limit", 143.0, 144.0),
+    ] {
+        let (field, direction) =
+            parse_slider_step_action(&format!("options_slider_step:{key}:1")).unwrap();
+        let stepped = snap_slider_value(
+            field,
+            start + f32::from(direction) * slider_increment(field),
+        );
+        assert!((stepped - expected).abs() < 0.0001, "{key}");
+        assert!(
+            (snap_slider_value(field, expected) - stepped).abs() < 0.0001,
+            "{key}"
+        );
+        let (min, max) = slider_bounds(field);
+        assert_eq!(snap_slider_value(field, min - 1.0), min, "{key}");
+        assert_eq!(snap_slider_value(field, max + 1.0), max, "{key}");
+    }
+}
+
+#[test]
 fn category_actions_resolve_every_category_and_reject_unknown() {
     for category in OptionsCategory::ALL {
         let action = format!("options_category:{}", category.key());

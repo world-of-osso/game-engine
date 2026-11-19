@@ -712,11 +712,12 @@ pub fn slider_increment(field: SliderField) -> f32 {
         SliderField::MasterVolume
         | SliderField::MusicVolume
         | SliderField::AmbientVolume
-        | SliderField::EffectsVolume => 0.01,
-        SliderField::RenderScale | SliderField::UiScale | SliderField::BloomIntensity => 0.05,
+        | SliderField::EffectsVolume
+        | SliderField::RenderScale
+        | SliderField::UiScale
+        | SliderField::BloomIntensity => 0.01,
         SliderField::ZoomSpeed | SliderField::FollowSpeed | SliderField::MinDistance => 0.5,
         SliderField::ParticleDensity | SliderField::NameplateDistance => 5.0,
-        SliderField::FrameRateLimit => 10.0,
         SliderField::Layout(slider) => f32::from(slider.range().step),
         SliderField::Nameplate(StyleSlider::Channel(_, _)) => 0.01,
         _ => 1.0,
