@@ -252,6 +252,33 @@ impl RegistryUi {
         self.show_dungeon_capture(ui_toolkit::atlas::ActiveSkin::Forever, false)
     }
 
+    /// Offline survival snapshot for the native stage-block layout fixture.
+    #[func]
+    pub fn show_forever_scenario_tracker_preview(&mut self, title: GString) -> GString {
+        let result = (|| {
+            party_preview::load_data_root()?;
+            ui_toolkit::atlas::set_thread_skin(ui_toolkit::atlas::ActiveSkin::Forever);
+            self.set_ui_scale(1.0)?;
+            self.show_objective_tracker(ObjectiveTrackerState {
+                scenario: Some(ScenarioStage {
+                    scenario_id: 900_001,
+                    name: "After the Harvest".into(),
+                    kind: 0,
+                    flags: 0,
+                    step_id: 1,
+                    stage: 1,
+                    num_stages: 5,
+                    title: title.to_string(),
+                    description: String::new(),
+                    completed: false,
+                    criteria: Vec::new(),
+                }),
+                ..Default::default()
+            })
+        })();
+        GString::from(result.err().unwrap_or_default().as_str())
+    }
+
     #[func]
     pub fn show_achievement_preview(&mut self) -> GString {
         self.show_dungeon_capture(ui_toolkit::atlas::ActiveSkin::Modern, true)

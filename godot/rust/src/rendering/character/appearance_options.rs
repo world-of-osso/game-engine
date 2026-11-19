@@ -6,7 +6,7 @@ use crate::customization_data::{
     CustomizationCatalog as CustomizationDb, CustomizationChoice, CustomizationOption, OptionType,
 };
 
-/// Choices with mixed effects retain their supported material/geoset changes.
+/// Choices with mixed effects retain their supported changes.
 /// The UI reports partial support; unsupported-only choices are not selectable.
 pub fn choice_can_render(choice: &CustomizationChoice) -> bool {
     !choice.has_unsupported_effects
@@ -14,6 +14,7 @@ pub fn choice_can_render(choice: &CustomizationChoice) -> bool {
         || !choice.related_materials.is_empty()
         || !choice.geosets.is_empty()
         || !choice.related_geosets.is_empty()
+        || !choice.bone_sets.is_empty()
 }
 
 fn core_value(appearance: &CharacterAppearance, kind: OptionType) -> Option<u8> {

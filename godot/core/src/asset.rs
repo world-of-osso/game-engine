@@ -1,6 +1,8 @@
 pub use wow_adt as adt_format;
 #[path = "asset/blp_format.rs"]
 pub mod blp_format;
+#[path = "asset/m2_bone_set.rs"]
+pub mod m2_bone_set;
 pub use wow_adt::wdt;
 pub use wow_chunk as read_bytes;
 pub use wow_m2 as m2_format;

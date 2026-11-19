@@ -25,7 +25,7 @@ func run_test() -> void:
 		fail("Selected local player absent after world readiness")
 		return
 	var probe = load("res://tests/native_footstep_probe.gd").new()
-	var error: String = await probe.check(self, client, player, locomotion)
+	var error: String = await probe.check(self, client, locomotion)
 	if error != "":
 		fail(error)
 		return
@@ -39,7 +39,7 @@ func run_test() -> void:
 	if music.is_playing():
 		fail("Music remained enabled after disabling music for footstep independence check")
 		return
-	error = await probe.check_run(self, player, locomotion, footsteps, 0.8, true)
+	error = await probe.check_run(self, locomotion, footsteps, 0.8, true)
 	if error != "":
 		fail("Music-disabled Run: " + error)
 		return
@@ -47,7 +47,7 @@ func run_test() -> void:
 		return
 	if not await click_sound_option(client, "ToggleSwitchmutedRightHit") or not await close_sound_options(client):
 		return
-	error = await probe.check_run(self, player, locomotion, footsteps, 0.0, false)
+	error = await probe.check_run(self, locomotion, footsteps, 0.0, false)
 	if error != "":
 		fail(error)
 		return
@@ -57,7 +57,7 @@ func run_test() -> void:
 		return
 	if not await set_master_volume(client, 0.25) or not await close_sound_options(client):
 		return
-	error = await probe.check_run(self, player, locomotion, footsteps, 0.2, true)
+	error = await probe.check_run(self, locomotion, footsteps, 0.2, true)
 	if error != "":
 		fail("Live master/effects gain: " + error)
 		return
@@ -118,7 +118,7 @@ func remove_playing_player(client: Node, footsteps: Node) -> bool:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		for child in footsteps.get_children():
-			playing = playing or (child is AudioStreamPlayer3D and child.is_playing())
+			playing = playing or (child is AudioStreamPlayer and child.is_playing())
 		if playing:
 			break
 	push_key(KEY_W, false)

@@ -1,0 +1,10 @@
+COLUMNS
+int ID
+int<FileData::ID> BoneFileDataID
+int<FileData::ID> ModelFileDataID
+
+LAYOUT CC2CFF6E
+BUILD 12.1.5.70448
+$noninline,id$ID<32>
+BoneFileDataID<32>
+ModelFileDataID<32>

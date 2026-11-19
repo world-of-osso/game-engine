@@ -13,6 +13,7 @@ Linux and Windows players share one staged project/data bundle. Publisher: `depl
 - [x] Preserve the runtime allowlist, product receipt selection and credential/extraction-state exclusions. Abort if model indexes change while selecting or hashing their assets.
 - [x] Include the top-level client JSON files `battle-pets.json` and `battle-pet-model-scenes.json`; do not include unrelated diagnostic JSON or credentials.
 - [x] Derive requestable map BLPs from active DB2: System-0 world-map types that have a world assignment and art, their art-backed parent maps, and System-2 Housing maps reached from `NeighborhoodMap` records in `cache/housing.sqlite`. Include phase-zero layer-zero tiles that fit the style-layer bounds and map highlights. Do not include `WorldMapOverlayTile`. Use active Retail atlas rows and Forever set-1 rows from `1.60.1.70938`. Exclude only the two known-unavailable atlas IDs listed below. Extract every other missing BLP from local CASC into staged `data/textures`, and fail if any other selected texture is absent or invalid.
+- [x] Stage the original BLPs referenced by requestable `LoadingScreens` rows for both players. Derive the set from the map catalog and region overrides. Include modern main images and legacy aspect variants without resampling.
 - [x] `model-asset-index*.json` entries must stay within `products/<product>/<build_key>/`. UI audio ships directly through `sounds/` (including `sounds/ui/`); keep its verification receipts outside the model-index filename family. Do not produce model-asset-index fragments for flat UI sound paths.
 
 ## Template proof — 2026-10-27
@@ -23,7 +24,7 @@ Linux and Windows players share one staged project/data bundle. Publisher: `depl
 ## How it works
 
 - [Deploy workflow](../deploy.md#data).
-- [Pack churn investigation](../wiki/investigations/deploy-pack-churn.md).
+- [Pack churn investigation](../wiki/investigations/deploy-pack-churn.md) and [loading-art receipts](../wiki/investigations/loading-art-stretch.md#bundle).
 
 ## Tests asserting this spec
 

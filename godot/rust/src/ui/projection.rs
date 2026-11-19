@@ -152,6 +152,25 @@ mod slider_tests {
     }
 }
 
+fn part_bounds(
+    control: &Gd<Control>,
+    [x, y, width, height]: [f32; 4],
+    fit: Option<ArtworkFit>,
+) -> Rect2 {
+    let slot = Rect2::new(Vector2::new(x, y), Vector2::new(width, height));
+    let Some(fit) = fit else { return slot };
+    let Some(mut rect) = control.clone().try_cast::<TextureRect>().ok() else {
+        return slot;
+    };
+    let Some(texture) = rect.get_texture() else {
+        return slot;
+    };
+    // The RGBA upload has only mip 0. Linear sampling avoids nearest-neighbor blocks
+    // without touching any other widget's filtering or the render resolution setting.
+    rect.set_texture_filter(godot::classes::canvas_item::TextureFilter::LINEAR);
+    fit.rect(slot, texture.get_size())
+}
+
 /// A part's art: its texture and atlas region, absent (failed, reported), or loading.
 enum Art {
     Ready((Gd<Texture2D>, [f32; 4])),
@@ -166,8 +185,34 @@ struct FrameVisual {
     text: Option<TextPart>,
 }
 
+/// A full-viewport texture uses its sampled pixels' aspect, not its slot's aspect.
+#[derive(Clone, Copy)]
+pub(super) enum ArtworkFit {
+    Contain,
+    Cover,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct FittedArtwork {
+    pub frame: &'static str,
+    pub fit: ArtworkFit,
+}
+
+impl ArtworkFit {
+    fn rect(self, slot: Rect2, source: Vector2) -> Rect2 {
+        let factors = slot.size / source;
+        let scale = match self {
+            Self::Contain => factors.x.min(factors.y),
+            Self::Cover => factors.x.max(factors.y),
+        };
+        let size = source * scale;
+        Rect2::new(slot.position + (slot.size - size) / 2.0, size)
+    }
+}
+
 pub struct UiProjection {
     pub root: Gd<Control>,
+    pub(super) fitted_artwork: Option<FittedArtwork>,
     nodes: HashMap<u64, Gd<Control>>,
     visuals: HashMap<u64, FrameVisual>,
     pending: PendingInputs,
@@ -204,6 +249,7 @@ impl UiProjection {
         root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         Self {
             root,
+            fitted_artwork: None,
             nodes: HashMap::new(),
             visuals: HashMap::new(),
             pending: PendingInputs::default(),
@@ -955,7 +1001,11 @@ impl UiProjection {
         let dynamic = dynamic_textures(&visual, registry);
         let dynamic_redraw = self.dynamic_drawn.get(&frame.id) != Some(&dynamic);
         if dynamic_redraw || self.visuals.get(&frame.id) != Some(&visual) {
-            if self.sync_parts(&node, &visual, registry)? {
+            let fit = self
+                .fitted_artwork
+                .filter(|artwork| frame.name.as_deref() == Some(artwork.frame))
+                .map(|artwork| artwork.fit);
+            if self.sync_parts(&node, &visual, registry, fit)? {
                 self.waiting.insert(frame.id);
             } else {
                 self.waiting.remove(&frame.id);
@@ -995,6 +1045,7 @@ impl UiProjection {
         node: &Gd<Control>,
         visual: &FrameVisual,
         registry: &FrameRegistry,
+        fit: Option<ArtworkFit>,
     ) -> Result<bool, String> {
         crate::rebuild_guard::count_detail(crate::rebuild_guard::Rebuild::UiTree, 1, || {
             Some(crate::rebuild_guard::node_label(node))
@@ -1010,8 +1061,9 @@ impl UiProjection {
             loading |= part_loading;
             control.set_name(&format!("Part{index}"));
             control.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
-            control.set_position(Vector2::new(part.rect[0], part.rect[1]));
-            control.set_size(Vector2::new(part.rect[2], part.rect[3]));
+            let bounds = part_bounds(&control, part.rect, fit);
+            control.set_position(bounds.position);
+            control.set_size(bounds.size);
             if part.rotation != 0.0 {
                 // Registry rotation is counter-clockwise; Godot controls turn clockwise.
                 control.set_pivot_offset(Vector2::new(part.rect[2], part.rect[3]) / 2.0);

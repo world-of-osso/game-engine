@@ -1,6 +1,6 @@
-//! Authored parent contribution followed by camera-facing billboards.
+//! Local bone-set offsets, authored parent contribution and camera-facing billboards.
 //! Ordinary bones retain Skeleton3D's authored hierarchy and local TRS.
-use game_engine_core::{m2, m2_billboard, m2_inheritance};
+use game_engine_core::{asset::m2_bone_set::BoneSet, m2, m2_billboard, m2_inheritance};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use godot::{
     builtin::{Transform3D, Vector3},
@@ -12,11 +12,12 @@ use super::BonePose;
 #[cfg(test)]
 use godot::builtin::Quaternion;
 
-/// Flags, parents and pivots for models needing parent adjustment or billboarding.
+/// Data for bones that need exact affine overrides instead of only local TRS.
 pub(super) struct Billboards {
     flags: Vec<u32>,
     parents: Vec<i16>,
     pivots: Vec<Vec3>,
+    bone_set: Option<BoneSet>,
 }
 
 impl Billboards {
@@ -28,33 +29,53 @@ impl Billboards {
                 m2_billboard::is_billboard(bone.flags)
                     || (bone.parent_bone_id >= 0 && bone.flags & 7 != 0)
             })
-            .then(|| Self {
-                flags: model.bones.iter().map(|bone| bone.flags).collect(),
-                parents: model.bones.iter().map(|bone| bone.parent_bone_id).collect(),
-                pivots: model
-                    .bones
-                    .iter()
-                    .map(|bone| {
-                        let [x, y, z] = bone.pivot;
-                        Vec3::new(x, z, -y)
-                    })
-                    .collect(),
-            })
+            .then(|| Self::from_model(model, None))
     }
 
-    /// Exact affine overrides avoid decomposing parent compensation into local TRS:
-    /// that decomposition loses shear under a nonuniformly scaled parent. Only flagged
-    /// bones are overridden; unflagged descendants still inherit normally in Godot.
+    pub(super) fn from_model(model: &m2::Model, bone_set: Option<BoneSet>) -> Self {
+        Self {
+            flags: model.bones.iter().map(|bone| bone.flags).collect(),
+            parents: model.bones.iter().map(|bone| bone.parent_bone_id).collect(),
+            pivots: model
+                .bones
+                .iter()
+                .map(|bone| {
+                    let [x, y, z] = bone.pivot;
+                    Vec3::new(x, z, -y)
+                })
+                .collect(),
+            bone_set,
+        }
+    }
+
+    pub(super) fn apply_rest(&self, skeleton: &mut Gd<Skeleton3D>) {
+        let locals = (0..self.parents.len())
+            .map(|index| glam_affine(skeleton.get_bone_rest(index as i32)))
+            .collect();
+        self.apply_locals(locals, skeleton);
+    }
+
+    /// A full affine override preserves shear from bone sets and parent compensation.
+    /// Unchanged descendants inherit the resulting pose normally in Godot.
     pub fn apply(&self, poses: &[BonePose], skeleton: &mut Gd<Skeleton3D>) {
+        let locals = poses.iter().map(|pose| affine(*pose)).collect();
+        self.apply_locals(locals, skeleton);
+    }
+
+    fn apply_locals(&self, mut locals: Vec<Affine3A>, skeleton: &mut Gd<Skeleton3D>) {
+        if let Some(set) = &self.bone_set {
+            for (index, local) in locals.iter_mut().enumerate() {
+                *local = set.compose_local(index, *local);
+            }
+        }
         let model = if skeleton.is_inside_tree() {
             glam_affine(skeleton.get_global_transform())
         } else {
             Affine3A::IDENTITY
         };
         let view = view_from_skeleton(skeleton);
-        let locals: Vec<_> = poses.iter().map(|pose| affine(*pose)).collect();
-        let mut globals = vec![None; poses.len()];
-        for index in 0..poses.len() {
+        let mut globals = vec![None; locals.len()];
+        for index in 0..locals.len() {
             let global = self.global(index, &locals, &mut globals, model, view);
             if self.adjusted(index, view.is_some()) {
                 skeleton
@@ -70,6 +91,7 @@ impl Billboards {
         // a redundant global override would decompose that possibly zero-scale pose.
         (has_view && m2_billboard::is_billboard(self.flags[index]))
             || (self.parents[index] >= 0 && self.flags[index] & 7 != 0)
+            || self.bone_set.as_ref().is_some_and(|set| set.affects(index))
     }
 
     #[cfg(test)]
@@ -186,6 +208,7 @@ mod tests {
             flags: vec![7, 2, 0],
             parents: vec![-1, 0, 1],
             pivots: vec![Vec3::ZERO; 3],
+            bone_set: None,
         };
         let locals = [
             Affine3A::from_scale(Vec3::splat(2.0)),

@@ -7,9 +7,8 @@ extends SceneTree
 ## Required, 12.1.0.69933: a swing the server sends as `CriticalHit` arrives as
 ## "Hit { critical: true }", swooshes the crit kit 236 (WeaponSwingSounds2 Medium crit),
 ## lands an impact kit no plain hit used (WeaponImpactSounds `CritImpactSoundID`; 53249
-## on the flesh worg), and its floating combat text keeps the amount punctuation-free and
-## uses the Retail crit height ratio (WorldTextCritScreenY_v2 / WorldTextScreenY_v2 =
-## 0.0275 / 0.015).
+## on the flesh worg). Also require rendered numeric world text during combat; the separate
+## combat_text_capture fixture checks the crit's visual size and font.
 
 const PASSWORD := "fbtest"
 ## Center distance the fixture accepts (the server swings within 5 yd).
@@ -34,8 +33,6 @@ const MOB_DEATH := 11910
 ## The widest $CSS → $CAH gap of the attack clips (HumanMale HD Attack2H 133 ms). Sounds
 ## start on frame boundaries, so a measured gap may also span two of the longest frames.
 const LAND_GAP := 0.133
-## WorldTextCritScreenY_v2 / WorldTextScreenY_v2: a crit draws this much taller than a hit.
-const CRIT_HEIGHT_RATIO := 0.0275 / 0.015
 
 var client: Node
 var character := ""
@@ -48,9 +45,7 @@ var longest_frame := 0.0
 ## Every sound start and melee event seen, keyed so the bounded snapshot lists merge.
 var sounds := {}
 var melee := {}
-## Floating combat texts seen: large crit labels and normal-size numeric labels.
-var crit_texts := {}
-var plain_sizes := {}
+var world_numbers := {}
 
 func _initialize() -> void:
 	Engine.max_fps = 60
@@ -67,14 +62,10 @@ func _process(delta: float) -> bool:
 		if not sounds.has(key):
 			sounds[key] = start
 			print("FIXTURE SOUND %s unit=%s kit=%d fdid=%d at=%.3f" % [start.source, who(start.unit), start.sound_kit, start.fdid, start.at])
-	for label in client.find_children("CombatText*", "Label3D", false, false):
-		var text: String = label.text
-		if label.font_size >= 100:
-			if not crit_texts.has(text):
-				crit_texts[text] = label.font_size
-				print("FIXTURE CRIT_TEXT %s size=%d" % [text, label.font_size])
-		elif text.is_valid_int() and label.font_size == 64:
-			plain_sizes[label.font_size] = true
+	for label in client.get_children():
+		if label is Label3D and label.modulate.a > 0.0 and not label.has_meta("combat_text_shadow"):
+			if label.text.is_valid_int():
+				world_numbers[label.text] = true
 	for seen in visuals.melee:
 		var key := "%.4f|%d|%d" % [seen.at, seen.attacker, seen.target]
 		if not melee.has(key):
@@ -130,12 +121,6 @@ func run_test() -> void:
 	if not complete():
 		fail("Missing melee sounds after %d s: %s" % [secs, summary()])
 		return
-	for size in crit_texts.values():
-		for plain in plain_sizes.keys():
-			if absf(float(size) / float(plain) - CRIT_HEIGHT_RATIO) > 0.02:
-				fail("Crit text size %d is not %.3fx the plain %d" % [
-					size, CRIT_HEIGHT_RATIO, plain])
-				return
 	if not check_landing():
 		return
 	print("FIXTURE MELEE_OUTCOMES_DONE")
@@ -182,7 +167,7 @@ func complete() -> bool:
 	return not crit_events().is_empty() \
 		and not starts("swing", [local_id], [WARRIOR_SWING_CRIT]).is_empty() \
 		and crit_impact_kits().size() > 0 \
-		and not crit_texts.is_empty()
+		and not world_numbers.is_empty()
 
 ## Impact kits on the mob right after a crit swing that no plain hit used.
 func crit_impact_kits() -> Array:
@@ -207,8 +192,7 @@ func summary() -> Dictionary:
 		"crits": crit_events().size(),
 		"crit_swooshes": starts("swing", [local_id], [WARRIOR_SWING_CRIT]).size(),
 		"crit_impact_kits": crit_impact_kits(),
-		"crit_texts": crit_texts,
-		"plain_text_sizes": plain_sizes.keys(),
+		"world_numbers": world_numbers.keys(),
 	}
 
 ## Each melee event's attacker swooshes after it; a landed swing's impact follows that

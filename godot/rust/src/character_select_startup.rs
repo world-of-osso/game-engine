@@ -1,12 +1,8 @@
 //! Projects a saved-token session onto character select, without a LoginUI.
 
 use game_engine_session::{SavedTokenStartup, SessionScreen};
-use game_engine_ui_model::{
-    char_select_component::CampsitePreview,
-    char_select_startup_component::{
-        CANCEL_STARTUP, CharacterSelectNotice, CharacterSelectStartupView,
-        character_select_startup_screen,
-    },
+use game_engine_ui_model::char_select_startup_component::{
+    CANCEL_STARTUP, CharacterSelectNotice, character_select_startup_screen,
 };
 use godot::{
     obj::{NewAlloc, WithBaseField},
@@ -17,38 +13,24 @@ use crate::{GameClient, frame_error::FrameError, ui::RegistryUi};
 
 pub(super) struct CharacterSelectStartupUi {
     pub ui: Gd<RegistryUi>,
-    view: CharacterSelectStartupView,
-    campsite_art: CampsitePreview,
+    notice: CharacterSelectNotice,
 }
 
 impl GameClient {
     pub(super) fn open_character_select_startup(&mut self) -> Result<(), String> {
-        let campsites = self.campsites.wait().as_ref().map_err(Clone::clone)?;
-        let campsite_art = campsites
-            .scenes
-            .first()
-            .and_then(|scene| scene.preview_image)
-            .ok_or("The default campsite has no character-select backdrop art")?;
-        let view = CharacterSelectStartupView {
-            notice: self.character_select_startup_notice(),
-            backdrop: Some(campsite_art),
-        };
+        let notice = self.character_select_startup_notice();
         let mut ui = RegistryUi::new_alloc();
         ui.set_name("CharacterSelectStartupUI");
         ui.set_visible(false);
         self.base_mut().add_child(&ui);
         let result = ui
             .bind_mut()
-            .show_standalone_screen(view.clone(), character_select_startup_screen);
+            .show_login_glue(notice.clone(), character_select_startup_screen);
         if let Err(error) = result {
             ui.free();
             return Err(error);
         }
-        self.character_select_startup_ui = Some(CharacterSelectStartupUi {
-            ui,
-            view,
-            campsite_art,
-        });
+        self.character_select_startup_ui = Some(CharacterSelectStartupUi { ui, notice });
         Ok(())
     }
 
@@ -101,7 +83,7 @@ impl GameClient {
             .ok_or("Missing character select startup UI")?;
         // A fast combined auth/roster reply can arrive after the camp is ready. Publish
         // the retrieval view before allowing a later frame to reveal the roster.
-        let retrieval_shown = startup.view.notice == CharacterSelectNotice::RetrievingCharacterList
+        let retrieval_shown = startup.notice == CharacterSelectNotice::RetrievingCharacterList
             && !startup.ui.bind().waiting_for_art();
         let roster_ready = self.character_ui.is_some() && self.character_preview.is_ready();
         if notice == CharacterSelectNotice::RetrievingCharacterList
@@ -113,11 +95,9 @@ impl GameClient {
             self.set_account_ui_visibility(SessionScreen::CharacterSelect);
             return Ok(());
         }
-        let backdrop = (!self.character_preview.background_ready()).then_some(startup.campsite_art);
-        let view = CharacterSelectStartupView { notice, backdrop };
-        if view != startup.view {
-            startup.ui.bind_mut().set_state(view.clone())?;
-            startup.view = view;
+        if notice != startup.notice {
+            startup.ui.bind_mut().set_state(notice.clone())?;
+            startup.notice = notice;
         }
         if let Some(mut spinner) = startup
             .ui
