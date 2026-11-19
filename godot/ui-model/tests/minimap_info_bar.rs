@@ -133,7 +133,7 @@ fn labels_come_from_the_active_global_strings_table() {
     let labels = labels();
     assert_eq!(
         labels.equipment,
-        global_strings::text("HUD_EDIT_MODE_DURABILITY_FRAME_LABEL").unwrap()
+        global_strings::text("DURABILITY").unwrap()
     );
     assert_eq!(
         labels.bags,

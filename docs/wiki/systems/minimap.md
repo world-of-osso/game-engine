@@ -43,7 +43,7 @@ The host keeps the set of NPCs it has queried. It sends one `QuestGiverStatusQue
 
 ## Equipment and network info footer
 
-VERIFIED by `godot/ui-model/tests/minimap_info_bar.rs`, `godot/network/src/link_rtt_tests.rs` and `godot/rust/src/ui/hud_layout_tests.rs`: the footer displays the lowest valid equipped-item durability percentage, total free bag slots, engine FPS and measured Lightyear RTT. The host samples once per second and writes the text frame only when the formatted row changes; unavailable FPS/RTT render `--`. Labels use the active `GlobalStrings` table (`HUD_EDIT_MODE_DURABILITY_FRAME_LABEL`, `HUD_EDIT_MODE_BAGS_LABEL`, `SETTINGS_FMT_FPS`, `MILLISECONDS_ABBR`).
+VERIFIED by `godot/ui-model/tests/minimap_info_bar.rs`, `godot/network/src/link_rtt_tests.rs` and `godot/rust/src/ui/hud_layout_tests.rs`: the footer displays the lowest valid equipped-item durability percentage, total free bag slots, engine FPS and measured Lightyear RTT. The host samples once per second and updates the screen state only when the formatted row changes; unavailable FPS/RTT render `--`. Labels use the active `GlobalStrings` table (`DURABILITY`, `HUD_EDIT_MODE_BAGS_LABEL`, `SETTINGS_FMT_FPS`, `MILLISECONDS_ABBR`).
 
 The footer's client-chosen colours are durability blue at 80–100%, yellow at 30–79%, red below 30%; bag count pink above zero and red at zero; FPS green at 60+, yellow at 30–59 and red below 30; RTT green through 100 ms, yellow through 200 ms and red above 200 ms. These thresholds are not claims of Retail colour parity.
 
