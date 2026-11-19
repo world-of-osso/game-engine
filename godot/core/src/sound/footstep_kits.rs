@@ -11,6 +11,19 @@ use std::{
 pub const DEFAULT_TERRAIN_TYPE: u8 = 0;
 const VARY_PITCH: i64 = 0x400;
 
+/// GroundEffectTexture.Sound is TerrainType.ID (Retail 70688, 0x141bc7460).
+pub fn read_ground_effect_terrain_types(dir: &Path) -> Result<HashMap<u32, u8>, String> {
+    Table::read(dir, "GroundEffectTexture")?
+        .ints(["ID", "Sound"])?
+        .into_iter()
+        .map(|[id, terrain]| {
+            let terrain = u8::try_from(terrain)
+                .map_err(|_| format!("GroundEffectTexture {id}: invalid TerrainType {terrain}"))?;
+            Ok((id as u32, terrain))
+        })
+        .collect()
+}
+
 pub struct FootstepKits {
     players: HashMap<(u8, u8), u32>,
     displays: HashMap<u32, u32>,

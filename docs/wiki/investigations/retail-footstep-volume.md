@@ -1,6 +1,6 @@
 # Retail footstep volume
 
-A Windows Production report at `c103f462c` heard loud footsteps while walking in rainy Survival Elwynn. The native footstep path used different recordings and uncalibrated gain; rain did not select its clip or mix.
+A Windows Production report at `c103f462c` heard loud footsteps while walking in rainy Survival Elwynn. The native footstep path used a filename-selected recording and uncalibrated gain; rain did not select its clip or mix.
 
 ## Root cause
 
@@ -20,7 +20,9 @@ The selected M2 Walk 4 in the local Human Male HD asset has `$FSD` at 233 and 73
 | Medium swing 235 / FDID 1302605 | 0.199526235 × 1 | 5–20 yd |
 | Elwynn ambient 130140 / entry 410564 / FDID 2843062 | 0.1 × 1 | 8–45 yd as authored; reference clip rendered 2D |
 
-At the engine's 1.0/0.8/0.3 Master/SFX/Ambience settings, near source and before distance/bus DSP, DB2 predicts grass gain 0.16, medium swing 0.15962 and ambience 0.03. This is a gain ratio, not a loudness ratio: asset PCM and event rate differ. Before/after gains for the grass step at identical sliders are 0.68 → 0.16 (−12.57 dB). The old position attenuation is not included in that figure.
+At the engine's 1.0/0.8/0.3 Master/SFX/Ambience settings, near source and before distance/bus DSP, DB2 predicts grass gain 0.16, medium swing 0.15962 and ambience 0.03. This is a gain ratio, not a loudness ratio: asset PCM and event rate differ. Before/after emitter gains at identical sliders are 0.68 → 0.16 (−12.57 dB). The old position attenuation is not included in that figure.
+
+The terrain adapter reads `GroundEffectTexture.Sound` from the same active DB2 projection as the other joins. The cached raw WDC5 shortcut accepted a different packed layout under a recognized hash and returned 0 for real Elwynn effect 505. The first patched client used default kit 42565 as a result. The active CSV gives 5 for that record; a regression reads the extracted Elwynn split ADT through the terrain adapter.
 
 ## Asset boundary
 

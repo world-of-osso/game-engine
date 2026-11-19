@@ -21,12 +21,12 @@ use std::{
 use game_engine_core::{
     adt,
     asset_product::{AssetProduct, AssetTexture},
-    blp, ground_effect_data,
+    blp,
     liquid_data::{
         FIRST_LIQUID_OBJECT, LiquidFamily, LiquidMaterial, MAGMA_NOISE_FDID, MAGMA_NOISE_SIZE,
         MapLiquidCatalog, TEXTURE_SLOTS,
     },
-    spell_visual::footstep_kits::DEFAULT_TERRAIN_TYPE,
+    spell_visual::footstep_kits::{DEFAULT_TERRAIN_TYPE, read_ground_effect_terrain_types},
     wdt,
     wmo_surface_data::WmoSurfaceBounds,
 };
@@ -102,7 +102,7 @@ pub(crate) struct NativeTerrainAssets {
     data_root: PathBuf,
     textures: RefCell<TerrainTextureCache>,
     lighting: RefCell<Option<Arc<LightingCatalog>>>,
-    surface_catalog: OnceLock<Result<SurfaceCatalog, String>>,
+    surface_catalog: OnceLock<Result<HashMap<u32, u8>, String>>,
     liquids: OnceLock<Result<MapLiquidCatalog, String>>,
     maps: OnceLock<Result<game_engine_core::map_catalog::MapCatalog, String>>,
     /// Parsed group floors and root-wide material surface, keyed by product and root FDID.
@@ -434,7 +434,7 @@ impl NativeTerrainAssets {
                     layers
                         .layers
                         .get(layer)
-                        .and_then(|entry| catalog.effect_terrain_type(entry.effect_id))
+                        .and_then(|entry| catalog.get(&entry.effect_id).copied())
                         .unwrap_or(DEFAULT_TERRAIN_TYPE)
                 });
                 Some(((chunk.index_x, chunk.index_y), terrain))
@@ -442,10 +442,10 @@ impl NativeTerrainAssets {
             .collect()
     }
 
-    fn read_surface_catalog(&self) -> Result<&SurfaceCatalog, String> {
+    fn read_surface_catalog(&self) -> Result<&HashMap<u32, u8>, String> {
         self.surface_catalog
             .get_or_init(|| {
-                let result = self.load_surface_catalog();
+                let result = read_ground_effect_terrain_types(&self.data_root.join("db2/active"));
                 if let Err(error) = &result {
                     eprintln!("Native terrain footstep metadata unavailable: {error}");
                 }
@@ -453,20 +453,6 @@ impl NativeTerrainAssets {
             })
             .as_ref()
             .map_err(Clone::clone)
-    }
-
-    fn load_surface_catalog(&self) -> Result<SurfaceCatalog, String> {
-        let ground = self.read_local_db2(1_308_499)?;
-        SurfaceCatalog::parse(&ground)
-    }
-
-    fn read_local_db2(&self, fdid: u32) -> Result<Vec<u8>, String> {
-        let cache = self
-            .data_root
-            .join("dbfilesclient")
-            .join(format!("{fdid}.db2"));
-        let path = self.resolver.ensure_cached_checked(fdid, &cache)?;
-        read_bytes(&path).map_err(|error| format!("DB2 FDID {fdid}: {error}"))
     }
 
     /// Unreadable WMO roots have neither floors nor surface metadata.
@@ -647,23 +633,6 @@ impl NativeTerrainAssets {
         let path = self.resolver.ensure_cached_checked(fdid, &cache_path)?;
         let bytes = read_bytes(&path)?;
         Ok((path, bytes))
-    }
-}
-
-struct SurfaceCatalog {
-    effects: HashMap<u32, ground_effect_data::GroundEffectEntry>,
-}
-
-impl SurfaceCatalog {
-    fn parse(ground: &[u8]) -> Result<Self, String> {
-        let effects = ground_effect_data::parse_ground_effect_entries(ground)
-            .map_err(|error| format!("GroundEffectTexture DB2 FDID 1308499: {error}"))?;
-        Ok(Self { effects })
-    }
-
-    fn effect_terrain_type(&self, effect_id: u32) -> Option<u8> {
-        // Retail 70688 0x141bc7460 returns GroundEffectTexture.Sound as TerrainType.ID.
-        Some(self.effects.get(&effect_id)?.terrain_sound_id)
     }
 }
 
@@ -1079,16 +1048,28 @@ mod tests {
     }
 
     #[test]
-    fn local_ground_effect_rows_preserve_terrain_type_ids() {
+    fn footstep_grass_layers_resolve_on_the_extracted_elwynn_route() {
         let assets = cached_assets();
-        let catalog = assets.read_surface_catalog().expect("local DB2 catalog");
-        assert_eq!(catalog.effect_terrain_type(757), Some(5)); // Elwynn grass
-        assert_eq!(catalog.effect_terrain_type(995), Some(2)); // Elwynn stone
-        assert_eq!(catalog.effect_terrain_type(999_999_999), None);
+        let terrain = test_data_root().join("terrain");
+        let root_path = terrain.join("777832.adt");
+        let tex_path = terrain.join("777835.adt");
+        let tex_file = Some((tex_path.clone(), fs::read(tex_path).unwrap()));
+        let root = parse_tile_root(
+            &root_path,
+            &fs::read(&root_path).unwrap(),
+            (31, 49),
+            &tex_file,
+        )
+        .expect("Elwynn ADT root");
+        let tex = parse_tile_textures(&tex_file, wdt::MphdFlags::default(), &root)
+            .expect("Elwynn texture companion");
+        let surfaces = assets.classify_tile_surfaces(&root, tex.as_ref());
+        assert_eq!(surfaces[&(12, 4)][0], 5); // MCLY effect 505
+        assert_eq!(surfaces[&(13, 4)][0], 5);
     }
 
     #[test]
-    fn chunk_retains_each_mcl_y_ground_type_for_contact_lookup() {
+    fn footstep_layers_retain_each_ground_type_for_contact_lookup() {
         use game_engine_core::asset::adt_format::adt_tex::{
             ChunkTexLayers, MclyFlags, TextureLayer,
         };
@@ -1121,7 +1102,7 @@ mod tests {
     }
 
     #[test]
-    fn failed_optional_catalog_does_not_guess_from_texture_names() {
+    fn footstep_metadata_failure_does_not_guess_from_texture_names() {
         use game_engine_core::asset::adt_format::adt_tex::{
             ChunkTexLayers, MclyFlags, TextureLayer,
         };
@@ -1164,12 +1145,13 @@ mod tests {
     }
 
     #[test]
-    fn invalid_local_db2_reports_fdid_and_parse_error() {
-        let error = SurfaceCatalog::parse(b"invalid")
-            .err()
-            .expect("invalid DB2 must fail");
-        assert!(error.contains("1308499"), "{error}");
-        assert!(error.contains("WDC5"), "{error}");
+    fn footstep_metadata_error_names_the_missing_table() {
+        let assets = NativeTerrainAssets::new(test_data_root().join("missing-footstep-db2"));
+        let error = assets.read_surface_catalog().unwrap_err();
+        assert!(
+            error.contains("db2/active/GroundEffectTexture.csv"),
+            "{error}"
+        );
     }
 
     #[test]
