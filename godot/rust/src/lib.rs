@@ -2772,7 +2772,7 @@ impl GameClient {
 
     fn sync_creation_ui(&mut self) -> Result<(), String> {
         let (Some(state), Some(db), Some(ui)) = (
-            self.creation.as_ref(),
+            self.creation.as_mut(),
             self.creation_catalog.as_ref(),
             self.create_ui.as_mut(),
         ) else {
@@ -2793,6 +2793,10 @@ impl GameClient {
             .size;
         let ui_state =
             char_create::ui_state(state, db, names, focused, (size.x as u32, size.y as u32));
+        if state.mode == CharCreateMode::Customize {
+            // The preview follows the tab the UI actually selects, including its first valid tab.
+            state.selected_category = ui_state.selected_category;
+        }
         ui.bind_mut().set_state(ui_state)
     }
 

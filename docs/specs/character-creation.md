@@ -59,7 +59,7 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 - [x] Resolve creation-scene FileDataIDs from `ChrRaces.CreateScreenFileDataID`, including Alliance, Horde and neutral Pandaren; keep the selectable roster unchanged.
 - [ ] Render all three original scene models with their authored textures, animation and lights instead of the substitute grass plane.
 - [ ] Do not add the old preview directional sun or manufacture an unused procedural sky map; retain the scene ambient color and authored point lights. Bevy light-unit calibration is not exact Retail shading parity.
-- [ ] Use the authored default camera framing and preserve rotate, zoom, reset and face-focused customization controls.
+- [x] Start race/class selection in the authored full-body framing. In Customize, ease the camera aim and distance to the selected `ChrCustomizationCategory` zoom and distance offset for the preview's `ChrModel`; Face/Hair frame the head, including the hair, not the body center. Opening an option in the same category does not retarget. Rotate, manual zoom and reset remain available; reset returns to the selected category's shot.
 - [ ] Replace scenes on mapped-scene changes without retaining old geometry/lights; release scene descendants on exit and reuse the backdrop for races sharing it.
 
 ### Customization
@@ -100,6 +100,7 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 
 ## Tests asserting this spec
 
+- `godot/rust/src/scenes/char_create/camera_orbit.rs` and `godot/tests/character_create_camera.gd` — selected-category camera endpoints, eased aim/distance, and offline two-race capture.
 - `godot/rust/src/scenes/char_create/name_catalog_fixture_tests.rs` — all four Forever race/body-type groups, first-name-only selection, unchanged Retail/Pandaren candidates, existing validation, no fabricated results and explicit missing/malformed overlay errors.
 - `scripts/tests/test_export_forever_names.py` — pinned local WDC5 NameGen decoding, complete five-column export, source/DBD/CSV provenance, Retail preservation and corrupt-source rejection. [Provisioning](../test-assets.md#authored-character-names).
 

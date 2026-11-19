@@ -4,8 +4,7 @@
 mod deps {
     pub use crate::appearance_options;
     pub use game_engine_core::customization_data::{
-        CustomizationChoice, CustomizationDb, CustomizationOption, ModelPresentation, OptionType,
-        RequiredChoices,
+        CustomizationChoice, CustomizationDb, CustomizationOption, OptionType, RequiredChoices,
     };
     pub use game_engine_ui_model::{char_create_component, char_create_data};
     #[cfg(test)]
