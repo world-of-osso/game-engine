@@ -1,3 +1,7 @@
+## Stormwind indoor culling reprofile — 2026-11-19
+
+[Stormwind FPS](investigations/godot-stormwind-fps.md#native-indoor-profile-and-doodad-admission-2026-11-19) records exact admission reuse, portal mask parity and the asset-schema change that invalidated the first FPS comparison.
+
 ## Player strafe animation — 2026-11-18
 
 [Retail 70688 strafe](systems/animation.md#retail-strafe-animation-and-model-yaw) separates the verified yaw/chase and gait tables from the inferred effective clips on ordinary humanoids.

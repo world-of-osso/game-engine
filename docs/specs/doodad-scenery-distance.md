@@ -15,7 +15,8 @@ Placed ADT doodads are drawn only near the camera and fade out before their far 
 - [ ] Shared materials preserve each placement's lighting, animation and independent fade; restoring full opacity restores its authored shadow state.
 - [ ] A fading doodad keeps its depth writes and casts no shadow (retail admits scenery shadows only within the fade-start radius, solarityclient `SceneryDistance::admits_shadow`).
 - [ ] Moving through a fade band changes a doodad's drawn opacity continuously, with no pop between drawn and undrawn.
-- [ ] An unchanged camera keeps a visible doodad animating at its existing rate and holds a culled doodad's pose. Camera turns, streaming, visibility changes and scenery-shadow radius changes apply on the next cull.
+- [x] An unchanged camera does not stop a visible animated doodad from changing pose, and a culled doodad holds its pose.
+- [ ] Invalidate admission on camera changes, streaming, visibility changes and scenery-shadow radius changes.
 
 ## How it works
 
@@ -33,7 +34,7 @@ Placed ADT doodads are drawn only near the camera and fade out before their far 
 - `godot/rust/src/terrain/scenery.rs`: class limits and radii, per-class band edges and snaps, placement scale and rotation, and the box-center origin.
 - `godot/tests/m2_scenery_fade_pixels.gd`: opaque authored variant, opaque fade at 0.5 and 0.25, and alpha-blend fade over a known background.
 - `godot/tests/scenery_material_sharing.gd`: equivalent and unequal materials, animation isolation, fade copy-on-write, shader defaults, and shadow restoration.
-- `godot/tests/wmo_doodads_flow.gd`: the real Stockade portal stops animating when culled and continues to animate after the camera settles.
+- `godot/tests/wmo_doodads_flow.gd`: Stormwind's Stockade entrance effect stops animating when culled and continues to animate after the camera settles; the Stockade interior checks WMO group and doodad culling.
 
 ## Known gaps
 

@@ -9,7 +9,8 @@ Indoor cameras admit outdoor scene content through visible exterior portal windo
 - [ ] One or more visible exterior portal paths admit outdoor geometry intersecting their clipped windows. Preserve doorway transitions, overlapping WMOs, and split groups.
 - [ ] Camera rejection does not remove shadows that can reach visible geometry. Preserve double-sided casting, distance fades, animations and particles.
 - [ ] Apply outdoor admission to ADT doodads, terrain, other WMOs, liquids and sky-adjacent scene content without removing visible geometry.
-- [ ] Terrain color masks stay correct when portal windows, interior overlap, the terrain transform or loaded tiles change. Without portal clipping, admit all terrain chunks.
+- [x] Terrain color masks respond to portal windows, interior overlap and the terrain transform. Without portal clipping, admit all terrain chunks.
+- [ ] A tile streamed into an otherwise unchanged indoor view receives the current mask.
 - [ ] Apply it to remote units by their model and mount boxes; the local player is always admitted. Inactive attachments keep casting nothing.
 - [ ] Confirm enclosed, doorway and exterior views with rendered images and source-specific draw counts.
 - [x] Opaque batches of EXTERIOR (MOGP `0x8`) groups of WMOs spanning at least 100 yd occlude camera geometry behind them, across WMOs (Godot occlusion culling). Smaller WMOs, interior groups, blended and alpha-keyed batches never occlude; shadow casting is unchanged.
