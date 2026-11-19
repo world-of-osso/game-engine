@@ -7,7 +7,7 @@ Gitignore-aware Rust search of the full engine and coordinated toolkit found15 l
 ## Changed effective alignment
 
 - `godot/ui-model/src/achievements.rs`, ordinary Achievement<ID>Description: approved TOP instead of inherited Middle; only the new RSX attribute changes presentation.
-- `godot/ui-model/src/ui/screens/options_menu_sections.rs::info_detail`, every InfoDetail{key}: existing authored TOP now honored instead of Middle. Lead explicitly accepted this second effect; bounds/text remain unchanged. Native fixture `justify_v_options_capture.gd` checks Social/Addons info rows in both skins and can save panel PNGs with JUSTIFY_V_OPTIONS_CAPTURES. Native pixels are separate proof, not established by this audit.
+- `godot/ui-model/src/ui/screens/options_menu_sections.rs::info_detail`, every InfoDetail{key}: existing authored TOP now honored instead of Middle. Lead explicitly accepted this second effect; bounds/text remain unchanged. This was the inline alignment before the [Options tooltip change](../specs/options-info-rows.md), which removed the detail frames and superseded the `justify_v_options_capture.gd` fixture.
 
 ## Parsed MIDDLE, effective behavior unchanged
 

@@ -144,7 +144,7 @@ fn party_rows(layout: &LayoutOptionsView, open: Option<&OptionsDropdownMenu>) ->
         rows.extend(rsx! { r#frame {
             name: {DynName(format!("PartySetting{}", toggle.key()))},
             width: OPTIONS_ROW_W, height: {caption.row_height()},
-            {caption.element(&format!("PartyLabel{}", toggle.key()), false)}
+            {caption.element(&format!("PartyLabel{}", toggle.key()))}
             {checkbox_at(toggle.key(), toggle.value(&settings), CONTROL_LEFT)}
         } });
     }

@@ -62,7 +62,7 @@ fn keybinding_row(row: &KeybindingRowView) -> Element {
             name: {DynName(format!("KeybindingRow{}", row.action.key()))},
             width: {OPTIONS_ROW_W},
             height: {caption.row_height()},
-            {caption.element(&format!("KeybindingLabel{}", row.action.key()), false)}
+            {caption.element(&format!("KeybindingLabel{}", row.action.key()))}
             {keybinding_button(row)}
         }
     }

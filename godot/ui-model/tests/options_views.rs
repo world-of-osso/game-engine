@@ -883,6 +883,23 @@ fn settings_search_filters_categories_and_setting_rows_case_insensitively() {
 }
 
 #[test]
+fn settings_search_finds_description_text() {
+    let mut view = model();
+    view.options.search = "CPU-side LIMIT".into();
+    let mut menu = GameMenuModel::from_view(1920.0, 1080.0, view);
+    menu.sync();
+    assert_eq!(
+        label(&menu.registry, "RowLabelframe_pacing_detail"),
+        "Presentation"
+    );
+    assert!(
+        menu.registry
+            .get_by_name("SliderRowframe_rate_limit")
+            .is_none()
+    );
+}
+
+#[test]
 fn settings_search_shared_controls_are_not_duplicated_across_categories() {
     let mut view = model();
     view.options.search = "UI Scale".into();
