@@ -93,6 +93,7 @@ const FRAME_MS: f64 = 1000.0 / 60.0;
 fn locomotion(animation_id: u16, jumping: bool, running_forward: bool) -> Locomotion {
     Locomotion {
         animation_id,
+        model_yaw: 0.0,
         jumping,
         running_forward,
     }
@@ -108,6 +109,7 @@ fn drive(player: &mut AnimationState, flags: u64) -> bool {
         animation_id,
         jumping,
         running_forward,
+        ..
     } = player_motion_locomotion(PlayerMotion(flags));
     player
         .update_locomotion(animation_id, jumping, running_forward)
@@ -128,16 +130,43 @@ fn flags_select_the_local_players_animation_ids() {
         (FORWARD, locomotion(5, false, true)),
         (FORWARD | WALK, locomotion(4, false, false)),
         (BACKWARD, locomotion(13, false, false)),
-        (LEFT, locomotion(11, false, false)),
-        (RIGHT, locomotion(12, false, false)),
-        // Forward outranks a strafe, as the local `compute_movement_input` does.
-        (FORWARD | LEFT, locomotion(5, false, true)),
+        (
+            LEFT,
+            Locomotion {
+                model_yaw: std::f32::consts::FRAC_PI_2,
+                ..locomotion(5, false, false)
+            },
+        ),
+        (
+            RIGHT | WALK,
+            Locomotion {
+                model_yaw: -std::f32::consts::FRAC_PI_2,
+                ..locomotion(4, false, false)
+            },
+        ),
+        (
+            FORWARD | LEFT,
+            Locomotion {
+                model_yaw: std::f32::consts::FRAC_PI_4,
+                ..locomotion(5, false, true)
+            },
+        ),
+        (
+            BACKWARD | LEFT,
+            Locomotion {
+                model_yaw: -std::f32::consts::FRAC_PI_4,
+                ..locomotion(13, false, false)
+            },
+        ),
         (SWIM, locomotion(41, false, false)),
         // Running forward, as the local `update_player_animation` passes it while swimming.
         (SWIM | FORWARD, locomotion(42, false, true)),
         (SWIM | LEFT, locomotion(43, false, false)),
         (SWIM | RIGHT, locomotion(44, false, false)),
         (SWIM | BACKWARD, locomotion(45, false, false)),
+        (SWIM | FORWARD | RIGHT, locomotion(44, false, true)),
+        (SWIM | BACKWARD | RIGHT, locomotion(45, false, false)),
+        (PlayerMotion::FLYING | RIGHT, locomotion(12, false, false)),
         (FALLING, locomotion(40, false, false)),
         (FORWARD | FALLING, locomotion(40, false, true)),
         (SWIM | FALLING, locomotion(41, false, false)),
@@ -174,10 +203,9 @@ fn remote_player_walks_runs_strafes_backpedals_and_stands_with_continuous_crossf
     assert_eq!(current_id(&player), 0);
     for (flags, id) in [
         (FORWARD | WALK, 4),
-        (FORWARD, 5),
-        (LEFT, 11),
-        (RIGHT, 12),
-        (BACKWARD, 13),
+        (LEFT, 5),
+        (RIGHT | WALK, 4),
+        (BACKWARD | LEFT, 13),
         (0, 0),
     ] {
         player.advance(FRAME_MS).unwrap();
@@ -203,6 +231,21 @@ fn remote_player_walks_runs_strafes_backpedals_and_stands_with_continuous_crossf
             player.transition.is_none(),
             "{flags:#x} crossfade completes"
         );
+    }
+}
+
+#[test]
+fn remote_strafe_reuses_the_running_sequence_and_ongoing_crossfade() {
+    let mut player = human_male_hd();
+    assert!(drive(&mut player, FORWARD));
+    player.advance(75.0).unwrap();
+    let before = player.poses();
+    let elapsed = player.transition.as_ref().unwrap().elapsed_ms;
+    for flags in [FORWARD | LEFT, LEFT, RIGHT, FORWARD | RIGHT, FORWARD] {
+        assert!(!drive(&mut player, flags), "{flags:#x} restarted Run");
+        assert_eq!(current_id(&player), 5);
+        assert_eq!(player.transition.as_ref().unwrap().elapsed_ms, elapsed);
+        assert_eq!(pose_distance(&before, &player.poses()), 0.0);
     }
 }
 

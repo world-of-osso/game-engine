@@ -2,8 +2,8 @@ use game_engine_core::input_bindings_data::{
     BindingKey, BindingMouseButton, InputAction, InputBinding, InputBindingsData, InputState,
 };
 use game_engine_core::movement_input_data::{
-    MoveDirection, compute_movement_input, has_manual_movement_override, movement_speed_multiplier,
-    sync_movement_toggles,
+    MoveDirection, MovementIntent, StrafeDirection, compute_movement_input,
+    has_manual_movement_override, movement_speed_multiplier, sync_movement_toggles,
 };
 
 #[derive(Default)]
@@ -42,14 +42,15 @@ fn forward_and_both_mouse_contribute_twice_before_normalization() {
         mouse: vec![BindingMouseButton::Left, BindingMouseButton::Right],
         ..Default::default()
     };
-    let (vector, animation) =
+    let (vector, intent) =
         compute_movement_input(&InputBindingsData::default(), &held, false, false, 0.0);
     assert_eq!(vector, [-1.0, 0.0, 2.0]);
-    assert_eq!(animation, MoveDirection::Forward);
+    assert_eq!(intent.primary, MoveDirection::Forward);
+    assert_eq!(intent.strafe, Some(StrafeDirection::Right));
 }
 
 #[test]
-fn opposing_actions_cancel_vector_but_forward_wins_animation() {
+fn opposing_actions_cancel_vector_but_forward_keeps_primary_priority() {
     let held = Held {
         keys: vec![
             BindingKey::KeyW,
@@ -59,7 +60,7 @@ fn opposing_actions_cancel_vector_but_forward_wins_animation() {
         ],
         ..Default::default()
     };
-    let (vector, animation) = compute_movement_input(
+    let (vector, intent) = compute_movement_input(
         &InputBindingsData::default(),
         &held,
         false,
@@ -67,7 +68,8 @@ fn opposing_actions_cancel_vector_but_forward_wins_animation() {
         std::f32::consts::FRAC_PI_2,
     );
     assert!(vector.iter().all(|axis| axis.abs() < 1e-6));
-    assert_eq!(animation, MoveDirection::Forward);
+    assert_eq!(intent.primary, MoveDirection::Forward);
+    assert_eq!(intent.strafe, None);
 }
 
 #[test]
@@ -82,15 +84,19 @@ fn modified_bindings_and_scripted_forward_preserve_priority() {
         shift: true,
         ..Default::default()
     };
-    let (vector, animation) = compute_movement_input(&bindings, &held, false, false, 0.0);
+    let (vector, intent) = compute_movement_input(&bindings, &held, false, false, 0.0);
     assert_eq!(vector, [1.0, 0.0, -1.0]);
-    assert_eq!(animation, MoveDirection::Backward);
+    assert_eq!(intent.primary, MoveDirection::Backward);
+    assert_eq!(intent.strafe, Some(StrafeDirection::Left));
     assert!(has_manual_movement_override(&bindings, &held));
 
     let empty = Held::default();
     assert_eq!(
         compute_movement_input(&bindings, &empty, false, true, 0.0),
-        ([0.0, 0.0, 1.0], MoveDirection::Forward),
+        (
+            [0.0, 0.0, 1.0],
+            MovementIntent::from_axes(true, false, false, false)
+        ),
     );
     assert!(!has_manual_movement_override(&bindings, &empty));
 }

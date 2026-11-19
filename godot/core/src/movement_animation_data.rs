@@ -1,6 +1,7 @@
-//! Bevy-free original movement-direction animation selection.
+//! Shared selection and model-only facing for ordinary player locomotion.
 
-use crate::movement_input_data::MoveDirection;
+use crate::movement_input_data::{MoveDirection, MovementIntent, StrafeDirection};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 pub const ANIM_STAND: u16 = 0;
 pub const ANIM_WALK: u16 = 4;
@@ -14,29 +15,115 @@ pub const ANIM_SWIM_LEFT: u16 = 43;
 pub const ANIM_SWIM_RIGHT: u16 = 44;
 pub const ANIM_SWIM_BACKWARDS: u16 = 45;
 
-/// Map movement direction to the original WoW animation ID.
-pub fn direction_to_anim_id(dir: MoveDirection, running: bool, swimming: bool) -> u16 {
-    if swimming {
-        return match dir {
-            MoveDirection::None => ANIM_SWIM_IDLE,
-            MoveDirection::Forward => ANIM_SWIM,
-            MoveDirection::Backward => ANIM_SWIM_BACKWARDS,
-            MoveDirection::Left => ANIM_SWIM_LEFT,
-            MoveDirection::Right => ANIM_SWIM_RIGHT,
-        };
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MovementAnimation {
+    pub animation_id: u16,
+    /// Relative to logical unit facing; positive Godot Y turns toward strafe left.
+    pub model_yaw: f32,
+}
+
+/// Ordinary player clips from Retail 70688's ground/swim tables, expressed in this
+/// client's humanoid M2 IDs. Flight keeps its existing directional animation path.
+pub fn movement_animation(
+    intent: MovementIntent,
+    running: bool,
+    swimming: bool,
+    flying: bool,
+) -> MovementAnimation {
+    let animation_id = if swimming {
+        swim_clip(intent)
+    } else {
+        ground_clip(intent.primary, running, flying)
+    };
+    let model_yaw = if swimming || flying {
+        0.0
+    } else {
+        strafe_yaw(intent)
+    };
+    MovementAnimation {
+        animation_id,
+        model_yaw,
     }
-    match dir {
+}
+
+fn ground_clip(direction: MoveDirection, running: bool, flying: bool) -> u16 {
+    match direction {
         MoveDirection::None => ANIM_STAND,
-        MoveDirection::Forward => {
-            if running {
-                ANIM_RUN
-            } else {
-                ANIM_WALK
-            }
-        }
         MoveDirection::Backward => ANIM_WALK_BACKWARDS,
-        MoveDirection::Left => ANIM_SHUFFLE_LEFT,
-        MoveDirection::Right => ANIM_SHUFFLE_RIGHT,
+        MoveDirection::Left if flying => ANIM_SHUFFLE_LEFT,
+        MoveDirection::Right if flying => ANIM_SHUFFLE_RIGHT,
+        _ if running => ANIM_RUN,
+        _ => ANIM_WALK,
+    }
+}
+
+fn swim_clip(intent: MovementIntent) -> u16 {
+    match (intent.primary, intent.strafe) {
+        (MoveDirection::Backward, _) => ANIM_SWIM_BACKWARDS,
+        (MoveDirection::Left, _) | (_, Some(StrafeDirection::Left)) => ANIM_SWIM_LEFT,
+        (MoveDirection::Right, _) | (_, Some(StrafeDirection::Right)) => ANIM_SWIM_RIGHT,
+        (MoveDirection::Forward, _) => ANIM_SWIM,
+        (MoveDirection::None, _) => ANIM_SWIM_IDLE,
+    }
+}
+
+fn strafe_yaw(intent: MovementIntent) -> f32 {
+    use MoveDirection::{Backward, Forward};
+    use StrafeDirection::{Left, Right};
+    // Retail 70688 0x14212174f–0x142121839: diagonals take π/4, lateral-only
+    // takes π/2; left XOR backward chooses the positive offset.
+    match (intent.primary, intent.strafe) {
+        (Forward, Some(Left)) | (Backward, Some(Right)) => FRAC_PI_4,
+        (Forward, Some(Right)) | (Backward, Some(Left)) => -FRAC_PI_4,
+        (_, Some(Left)) => FRAC_PI_2,
+        (_, Some(Right)) => -FRAC_PI_2,
+        (_, None) => 0.0,
+    }
+}
+
+/// Stateful render-only angular chase (Retail 70688 0x142121340 → 0x1439c6390).
+#[derive(Debug, Default)]
+pub struct StrafeFacing {
+    pub yaw: f32,
+    velocity: f32,
+    weight: f32,
+}
+
+impl StrafeFacing {
+    pub fn advance(&mut self, target: f32, delta: f32) {
+        if delta <= 0.0 || (target == 0.0 && self.yaw == 0.0) {
+            return;
+        }
+        // The ordinary return branch decays the strafe blend at 2.5 per second.
+        const RETURN_BLEND_RATE: f32 = 2.5;
+        self.weight = if target == 0.0 {
+            (self.weight - delta * RETURN_BLEND_RATE).max(0.0)
+        } else {
+            1.0
+        };
+        self.chase(target, delta);
+        self.yaw *= self.weight;
+        if self.weight == 0.0 {
+            self.velocity = 0.0;
+        }
+    }
+
+    fn chase(&mut self, target: f32, delta: f32) {
+        const RATE: f32 = 20.0;
+        const MAX_START_YAW: f32 = 1.570_482_3;
+        const TARGET_EPSILON: f32 = 1e-5;
+        let offset = self.yaw.clamp(-MAX_START_YAW, MAX_START_YAW) - target;
+        let k = RATE * delta;
+        let damping = 1.0 / (1.0 + k + 0.48 * k * k + 0.235 * k * k * k);
+        let change = (offset * RATE + self.velocity) * delta;
+        let remaining = (offset + change) * damping;
+        if offset.abs() <= TARGET_EPSILON || remaining * offset <= 0.0 {
+            self.yaw = target;
+            self.velocity = 0.0;
+        } else {
+            self.yaw = target + remaining;
+            self.velocity = (self.velocity - change * RATE) * damping;
+        }
     }
 }
 
