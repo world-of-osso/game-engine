@@ -783,7 +783,12 @@ fn the_panel_offers_barricade_on_an_unboarded_door_and_quick_brace_to_survivors_
     let view = |state: &SurvivalBasesState, object, abilities: &[SurvivalAbilityId]| {
         let mut state = state.clone();
         state.panel = Some(object);
-        let view = state.panel_view([1366.0, 768.0], ("Ash", abilities), |_| 0);
+        let view = state.panel_view(
+            [1366.0, 768.0],
+            ("Ash", abilities),
+            |_| 0,
+            |_| String::new(),
+        );
         let view = view.expect("a panel");
         (view.barricade, view.brace)
     };
