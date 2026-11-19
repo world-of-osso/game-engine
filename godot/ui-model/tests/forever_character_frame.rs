@@ -480,6 +480,10 @@ fn character_frame_skin_art_and_layout_preserve_modern_bytes() {
 fn survival_ranged_slot_is_a_forever_only_equipment_button() {
     use game_engine_ui_model::character_frame::parse_equipment_slot_action;
     use shared::protocol::EquipmentSlot;
+    game_engine_ui_model::paths::set_data_root(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
     set_thread_skin(ActiveSkin::Forever);
     let standard = build(view(true));
     assert!(standard.get_by_name("CharacterRangedSlot").is_none());
