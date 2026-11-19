@@ -3,8 +3,9 @@ render_mode unshaded, cull_disabled, fog_disabled;
 
 // Retail fel (LiquidMaterial 13): WebWowViewerCpp shaders/slang/common/liquid/
 // liquidFelMat.slang calcFelLiquidMat. The v-names in comments are that function's locals.
-// Opaque (the reference returns alpha 1). Maths runs in WoW world space (z up) and in
-// authored colour (bytes / 255); the result is converted to linear.
+// The liquid colour is opaque. Godot schedules a depth-texture reader in the separate
+// post-opaque pass; G8 mixes the shore into ProcFel's colour in that draw, not in an overlay.
+// Maths runs in WoW world space (z up) and authored colour (bytes / 255), then converts to linear.
 
 // LiquidTypeXTexture slots 0-5 (uTexture0..5) and the next frame of the animated normal
 // slot 5 (uTexture6, LiquidFel.cpp resolveAnimatedTextures).
@@ -15,9 +16,8 @@ uniform sampler2D texture_3 : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D texture_4 : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D texture_5 : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D texture_next : repeat_enable, filter_linear_mipmap_anisotropic;
-// Retail70688 depth-prepass study: the shore's depth input is colour target 0 of the world
-// depth prepass, holding the view-space Z of the opaque surface behind each pixel, sampled
-// at the pixel's own screen position. Godot's linearised depth texture is the same quantity.
+// Retail 70688 G14: colour target 0 of the opaque depth prepass stores view-space Z.
+// Reconstruct that Z from Godot's copy of opaque depth at this pixel; never read mesh depth.
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 
 // Shared material clock in milliseconds (the reference scene time).
@@ -31,7 +31,8 @@ uniform vec2 floats_16 = vec2(0.0);
 // Retail70688 G8 per-draw constant block, bound from the LiquidType row:
 //   fel_params_0 = cb1[12] = {Float_13, 1/Float_11, Float_14, Float_15}
 //   fel_params_1 = cb1[13] = {frame-pair blend, Float_16, Float_17, 0}
-// 1/Float_11 is 1 when Float_11 is not positive; the reciprocal is computed here.
+// Float_11 comes from LiquidType.db2 (Forge row 1192: 2.6 yd in 12.1.5.70448).
+// LiquidMaterial::fel_params binds the reciprocal, or 1 for a nonpositive width.
 uniform vec4 fel_params_0 = vec4(1.0, 0.0, 1.0, 1.0);
 uniform vec4 fel_params_1 = vec4(0.0, 0.0, 0.0, 0.0);
 // LiquidType.Coefficient[0..3] (FelData depthTable).
@@ -40,9 +41,9 @@ uniform vec4 depth_coefficients = vec4(0.0);
 uniform ivec4 liquid_ints = ivec4(0);
 // Frame counts of slots 3-5; .z is the normal map's (FelData intParams.w).
 uniform vec3 frame_counts_3 = vec3(1.0);
-// Retail70688 G4: two base layers; third UV block/emissive/procedural at>=1,
-// shore at>=2, specular at>=3. Shore blend/UV assignment awaits the shader evidence.
-uniform int liquid_detail = 2;
+// G14: waterDetail >= 2 enables the scene prepass, but ProcFel needs detail >= 3
+// to bind its depth input. Use that tier by default; the old default of 2 never faded.
+uniform int liquid_detail = 3;
 // LiquidObject FlowSpeed and FlowDirection (degrees). Missing row means both zero.
 uniform vec2 flow = vec2(0.0);
 
@@ -198,16 +199,12 @@ void fragment() {
 		color += (glow_0.rgb + glow_1.rgb) * glow_0.a * glow_1.a * (depth_mix * glow_strength);
 	}
 
-	// Shore: D is the view-depth gap to the first opaque surface behind this pixel, over
-	// Float_11. Both terms are view-space Z in yards, so this measures water thickness along
-	// the view ray: 0 where the opaque world meets the surface, 1 after Float_11 yards.
-	float liquid_view_z = -VERTEX.z;
-	float opaque_view_z = scene_view_depth(depth_texture, SCREEN_UV, INV_PROJECTION_MATRIX);
-	float shore_fade = clamp((opaque_view_z - liquid_view_z) * shore_scale, 0.0, 1.0);
-	// G14: the ProcFel class (material 13) binds the depth register and its shore layer at
-	// liquid detail >= 3, not 2; Water, Mercury, LeyLine and the base draw use >= 2.
 	if (liquid_detail >= 3) {
-		// t5 at (TC1.z, 1 - D): TC1.z is the second base layer's U, as G8/BLS specify.
+		// G8/G14: subtract view-space Z at the same pixel, not world height or ray length.
+		float liquid_view_z = -VERTEX.z;
+		float opaque_view_z = scene_view_depth(depth_texture, SCREEN_UV, INV_PROJECTION_MATRIX);
+		float shore_fade = clamp((opaque_view_z - liquid_view_z) * shore_scale, 0.0, 1.0);
+		// t5 at (TC1.z, 1 - D): TC1.z is the second base layer's U.
 		vec4 shore = texture(texture_3, vec2(uv_1.x, 1.0 - shore_fade));
 		color = shore.rgb + (color - shore.rgb) * (shore_fade * shore.a);
 	}

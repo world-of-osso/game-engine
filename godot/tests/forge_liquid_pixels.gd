@@ -34,8 +34,6 @@ func run() -> void:
 	var material := load_forge(0)
 	if material == null:
 		return
-	# The specular probe must run with the production world-space UV: the mesh UV is only
-	# bound for the baked-map checks below.
 	RenderingServer.global_shader_parameter_set("specular_color", Vector3.ONE)
 	if not await check_layer_gate(material, "texture_2", 3, Color(0,0,0,1), Color(1,1,1,1)):
 		return
@@ -44,7 +42,7 @@ func run() -> void:
 	if not await check_depth_gap(material):
 		return
 	print("PASS: FORGE_LIQUID_PIXELS object-zero/static, row10949/animated, integer clock, " +
-		"shore3/specular3, view-depth shore fade")
+		"shore3/specular3, production default view-depth shore fade")
 	client.free()
 	quit(0)
 
@@ -87,12 +85,9 @@ func check_layer_gate(material: ShaderMaterial, slot: String, threshold: int, fi
 func check_depth_gap(material: ShaderMaterial) -> bool:
 	var original_texture = material.get_shader_parameter("texture_3")
 	material.set_shader_parameter("texture_3", solid_texture(Color(0,0,1,1)))
-	# G14: ProcFel binds the depth register and its shore layer at liquid detail >= 3, where
-	# its specular layer is also active. The specular gate is proven separately, so mute it
-	# here to isolate the shore term this probe measures.
-	var specular_before = RenderingServer.global_shader_parameter_get("specular_color")
+	# Leave detail at the material's production default. Forcing tier 3 here used to let
+	# the GPU test pass even though the live lake never sampled the shore.
 	RenderingServer.global_shader_parameter_set("specular_color", Vector3.ZERO)
-	material.set_shader_parameter("liquid_detail", 3)
 	place_camera(120.0, 300.0)
 	var measured: Array[float] = []
 	for gap in [0.2, 0.5, 12.0]:
@@ -125,7 +120,6 @@ func check_depth_gap(material: ShaderMaterial) -> bool:
 	set_backing_gap(2.0)
 	place_camera(120.0, 300.0)
 	material.set_shader_parameter("texture_3", original_texture)
-	RenderingServer.global_shader_parameter_set("specular_color", specular_before)
 	return true
 
 ## Move the opaque plane behind the liquid to `gap` yards below its surface.
@@ -134,7 +128,6 @@ func set_backing_gap(gap: float) -> void:
 		if child is MeshInstance3D and child != quad:
 			child.position = CENTRE - Vector3(0.0, gap, 0.0)
 
-## Share of the covered quad that took the blue shore probe.
 ## Share of the covered quad that took the blue shore probe.
 func shore_fraction() -> float:
 	var counts := await shore_counts()

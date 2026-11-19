@@ -39,6 +39,26 @@ Type 1192 has texture slots 0–4 FDIDs 3920543, 3888632, 3887333, 3920233, 3920
 
 Retail 70688 binary analysis identifies a global mode selecting `Magma` at zero and `ProcMagma` at nonzero; actual ProcMagma draw bindings and motion remain unknown. It also identifies 128×128 single-channel area depth/alpha maps decoded from an RLE blob, but the blob's origin, its relationship to this surface, and the seam cause are unproven. Do not infer a shore fade or displacement equation from these facts. The existing WebWowViewerCpp shader ports do not establish Retail ProcMagma or ProcFel parity. See [liquid rendering contract](../../specs/liquid-rendering.md).
 
+### Forge shore activation — 2026-11-19
+
+`5372dad08` restored view depth, but the live Fel material still inherited detail 2. The
+GPU fixture forced detail 3, so it did not catch the disabled shore at the production
+default. Fel now defaults to detail 3 and the fixture measures the fade without overriding
+that default. Lower tiers do not execute the depth lookup.
+
+The separate draw is ProcFel after the opaque world, not an extra shore mesh over the base
+Fel draw. G6 only examined the low-detail `Fel` programs; G8 §§1–2 and the shader equations
+identify `ProcFel` and the in-shader colour mix. G14 corrects the depth-bind threshold: >= 2
+makes the shared prepass available, but material 13 reads it at >= 3. In Godot Forward+ the
+existing `hint_depth_texture` puts this same draw after the opaque depth copy; the shader
+reconstructs view Z with the inverse projection. This adds no client-side material or mesh
+updates, texture bake, or render target. Materials 2/4 have no depth bind in G14 and do not
+use this fade. Water uses its existing draw unchanged.
+
+Sources: `native-evidence-70688/R-3d-forge-shore-draw.md` §§1–2, 4 and
+`R-3d-shore-depth-prepass-source.md` (G14); active Retail `data/db2/12.1.5.70448/LiquidType.csv`,
+ID 1192, `Float_11=2.5999999`, used by `LiquidMaterial::fel_params` as `1 / Float_11`.
+
 ## Retail70688 clean-room corrections — 2026-11-05
 
 Evidence: decompilation handoffs `R-3d-liquid-forge-draw.md` (E1), `R-3d-liquid-depth-alpha-provenance.md` (E3), `R-3d-procmagma-draw.md` (E5), `R-3d-liquidtype-writer.md` (E6), and `R-3d-liquid-assets.md` (G1). E5/E6 override earlier transcriptions, including the preceding historical investigation.
