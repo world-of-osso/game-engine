@@ -362,7 +362,7 @@
 
 - [Shared Retail menu primitives](systems/menu-primitives.md) — source dropdown/filter/reset/menu elements and measured NavBar; native [menu-order](systems/menu-primitives.md#native-menu-order-2026-10-18) and [RaidTarget row-art](systems/menu-primitives.md#raidtarget-row-art-and-child-strata-2026-11-13) proof.
 
-- [Native follower dungeon Group Finder](systems/follower-dungeons.md) — VERIFIED server-sent inclusive bounds lock out-of-range Forever rows with Retail GlobalStrings and block queueing; server-authoritative level eligibility and localized refusals; VERIFIED private level-10 Ruby queues and a post-grace reconnect that retained the five-member match. Current queue used client IPC, not UI automation.
+- [Native follower dungeon Group Finder](systems/follower-dungeons.md) — VERIFIED server-sent inclusive bounds lock out-of-range Forever rows with Retail GlobalStrings and block queueing; server-authoritative level eligibility and localized refusals; VERIFIED private level-10 Ruby queues and a post-grace reconnect that retained the five-member match. Current queue used client IPC, not UI automation. [Disabled role hover](systems/follower-dungeons.md#disabled-role-tooltip) has separate offline Forever proof.
 
 - [Source-private summons](systems/toy-box.md#source-private-summon-proof-2026-10-12) — real two-peer owner-only UDP repair/public control and both-skin owner sign model/scale/natural expiry; census337 unchanged.
 
