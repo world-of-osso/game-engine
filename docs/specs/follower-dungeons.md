@@ -26,8 +26,12 @@ Server gameplay contract: [follower dungeons](../../../game-server/docs/specs/fo
 
 - Combat roles inherit centered80×80 background atlases behind their48×48 icons. Leader uses the base role template at DPS RIGHT+32 (274,46), with source disabled leader art and hidden checkbox when unavailable. Retail Shared/LFGFrame.lua:457 allows solo players and actual group leaders to toggle the guide check without changing the queued combat role; grouped non-leaders retain the disabled guide icon with its checkbox hidden. Solo admission remains server-authoritative; guide preference is not a new wire field.
 
+- Hovering a role during a pending request or active match keeps its usual title, wrapped description and right-side anchor. A red line explains the lock. The role remains disabled for clicks and checkbox highlights. The idle Guide still shows its description when the player cannot volunteer.
+
 ## Tests
 
+- `godot/ui-model/tests/follower_dungeons.rs` — role hover content and anchoring before and during the queue lock; role and Guide clicks remain blocked while locked.
+- `godot/tests/follower_role_tooltip_capture.gd` — offline native Forever queue-pending Tank hover, disabled click suppression, tooltip text/color/anchor and 3× crop. Set `GODOT_FOLLOWER_ROLE_CAPTURES` to an existing output directory.
 - `godot/tests/follower_layout_capture.gd` — native rendered Control rectangles from XML/Lua, all three tab anchors and parent clipping;1920×1080 Modern/Forever closed/open dropdown PNGs. `GODOT_FOLLOWER_LAYOUT_ASSERT=1` enables the geometry gate.
 - `ui-model/tests/follower_dungeons.rs::follower_group_finder_locks_out_of_range_rows_and_blocks_queueing` — Forever level-9 Ruby lock and GlobalString tooltip, blocked selection/queue, inclusive level-10 admission, and over-max refusal.
 - `godot/rust/src/chat_tests.rs::follower_refusals_are_localized_in_system_chat` — level and gear-source refusal keys become localized system lines.

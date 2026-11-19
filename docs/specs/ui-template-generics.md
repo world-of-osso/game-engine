@@ -24,6 +24,7 @@ Port recurring behavior once from the Retail R cache, then migrate every audited
 - [ ] `PanelTemplates_SetNumTabs` anchors each later tab at the previous tab's right edge +3px, replacing stale XML offsets; preserve each panel's source start point and width constraints.
 - [ ] Render the selected tab after inactive tabs so its authored edge art stays on top; text stays inside the resized tab.
 - [ ] Step 5: tooltip-owner/content bindings and lifecycle/Escape/sound descriptors; migrate listed consumers while preserving live-content refresh, placement, domain close actions and source ordering.
+  - A static tooltip binding may opt into `motion_scripts_while_disabled`. A disabled owner then keeps its ordinary title, text and placement, and shows any `disabled_tooltip` as a wrapped red reason. It stays disabled for clicks and highlights. With the attribute omitted, the ordinary `UIButtonMixin` disabled title and placement still apply.
 - [ ] Step 6: keyboard navigation and scroll configuration; migrate the audited list/search routing and scroll name dispatch while preserving domain eligibility and distinct row/pixel units.
 
 ## FontString text markup

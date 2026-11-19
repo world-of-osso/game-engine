@@ -200,40 +200,60 @@ fn follower_group_finder_role_hover_shows_role_title_wrapped_body_and_right_anch
         assert!(button.highlight_region().is_none());
         assert!(hovered_tooltip(&registry, id).is_none());
     }
+}
 
-    let mut disabled_registry = render(
-        View {
-            visible: true,
-            pending: true,
-            ..Default::default()
-        },
-        ActiveSkin::Forever,
-    );
-    let guide_name = "LFDQueueFrameRoleButtonLeader";
-    let guide_id = disabled_registry.get_by_name(guide_name).unwrap();
-    assert_eq!(
-        button(&disabled_registry, guide_name).0,
-        ButtonState::Disabled
-    );
-    let Some(WidgetData::Button(button)) = disabled_registry
-        .get_mut(guide_id)
-        .and_then(|frame| frame.widget_data.as_mut())
-    else {
-        panic!("guide is not a button")
+#[test]
+fn follower_group_finder_pending_roles_keep_hover_content_and_append_a_red_reason() {
+    let mut view = View {
+        visible: true,
+        ..Default::default()
     };
-    button.hovered = true;
-    let tooltip = hovered_tooltip(&disabled_registry, guide_id).expect("disabled guide tooltip");
-    // Shared disabled tooltips (SharedTooltipTemplates.lua:133-137) show only the red
-    // disabled text; Retail LFGRole's description-plus-reason form is a recorded gap.
-    assert_eq!(tooltip.content.title, "Guide");
-    assert!(tooltip.content.lines.is_empty());
+    view.receive_catalog(catalog());
+    view.action("follower:select:2436");
+    let ready = render(view.clone(), ActiveSkin::Forever);
     assert!(matches!(
-        tooltip.anchor,
-        TooltipAnchor::OwnerOffset {
-            side: OwnerSide::Right,
-            ..
-        }
+        view.action("follower:queue"),
+        Some(Action::Queue(_))
     ));
+    let pending = render(view, ActiveSkin::Forever);
+    for role in ["Tank", "Healer", "DPS", "Leader"] {
+        let name = format!("LFDQueueFrameRoleButton{role}");
+        let original = role_tooltip(&ready, &name);
+        let disabled = role_tooltip(&pending, &name);
+        assert_eq!(button(&pending, &name).0, ButtonState::Disabled);
+        assert_eq!(disabled.content.title, original.content.title);
+        assert_eq!(disabled.content.title_color, original.content.title_color);
+        assert!(
+            disabled.content.lines.len() > original.content.lines.len(),
+            "{role} lost its description or reason"
+        );
+        assert_eq!(disabled.anchor, original.anchor);
+        let (body, reason) = disabled
+            .content
+            .lines
+            .split_at(original.content.lines.len());
+        assert_eq!(body, original.content.lines);
+        assert!(
+            reason
+                .iter()
+                .all(|line| line.left_color == [1.0, 0.0, 0.0, 1.0])
+        );
+        assert_eq!(
+            reason
+                .iter()
+                .map(|line| line.left_text.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+            "You cannot change roles while your queue request is pending."
+        );
+    }
+}
+
+fn role_tooltip(registry: &FrameRegistry, name: &str) -> GameTooltip {
+    let id = registry.get_by_name(name).unwrap();
+    let (_, binding) = tooltip_owner(registry, id).unwrap();
+    let enabled = button(registry, name).0 != ButtonState::Disabled;
+    GameTooltip::from_binding(binding, enabled, [0.0; 4]).expect("role tooltip")
 }
 
 #[test]
@@ -247,9 +267,18 @@ fn follower_group_finder_leader_selection_tracks_leadership_without_changing_com
         assert!(view.volunteer_leader, "solo guide selection follows Retail");
         view.leader_available = false;
         view.volunteer_leader = false;
-        assert_eq!(
-            button(&render(view.clone(), skin), "LFDQueueFrameRoleButtonLeader").0,
-            ButtonState::Disabled
+        let guide = "LFDQueueFrameRoleButtonLeader";
+        let unavailable = render(view.clone(), skin);
+        assert_eq!(button(&unavailable, guide).0, ButtonState::Disabled);
+        let tooltip = role_tooltip(&unavailable, guide);
+        assert_eq!(tooltip.content.title, "Guide");
+        assert!(!tooltip.content.lines.is_empty());
+        assert!(
+            tooltip
+                .content
+                .lines
+                .iter()
+                .all(|line| line.left_color != [1.0, 0.0, 0.0, 1.0])
         );
         view.action("follower:leader");
         assert!(
@@ -829,13 +858,27 @@ fn follower_group_finder_authoritative_match_stops_duplicate_queue_and_preserves
     assert!(!view.pending);
     assert_eq!(view.state, Some(update));
     assert_eq!(view.action("follower:queue"), None);
+    view.action("follower:role:tank");
+    assert_eq!(view.role, GroupRoleSnapshot::Damage);
+    let registry = render(view, ActiveSkin::Modern);
     assert_eq!(
-        button(
-            &render(view, ActiveSkin::Modern),
-            "LFDQueueFrameFindGroupButton"
-        )
-        .0,
+        button(&registry, "LFDQueueFrameFindGroupButton").0,
         ButtonState::Disabled
+    );
+    let tank = "LFDQueueFrameRoleButtonTank";
+    assert_eq!(button(&registry, tank).0, ButtonState::Disabled);
+    let tooltip = role_tooltip(&registry, tank);
+    let reason = tooltip
+        .content
+        .lines
+        .iter()
+        .filter(|line| line.left_color == [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(
+        reason
+            .map(|line| line.left_text.as_str())
+            .collect::<Vec<_>>()
+            .join(" "),
+        "You cannot change roles in an active follower dungeon."
     );
 }
 

@@ -9,6 +9,7 @@ use game_engine_ui_model::game_mode_select::{
 use game_engine_ui_model::game_tooltip::{GameTooltip, GameTooltipView, TooltipScreen, place};
 use godot::prelude::*;
 use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
+use ui_toolkit::{frame::WidgetData, widgets::button::ButtonState};
 
 #[cfg(debug_assertions)]
 use crate::GameClient;
@@ -195,18 +196,27 @@ fn frame_tooltip_view(
     let id = registry
         .get_by_name(frame_name)
         .ok_or_else(|| format!("Tooltip owner frame {frame_name} missing"))?;
-    let (frame, binding) = ui_toolkit::tooltip::tooltip_owner(registry, id)
-        .ok_or_else(|| format!("{frame_name} declares no tooltip"))?;
+    let cursor = owner
+        .frame_id_rect(id)
+        .ok_or("Preview frame is not laid out")?
+        .center();
+    let hit = owner
+        .tooltip_frame_at(cursor)
+        .ok_or("No tooltip hit at the preview frame center")?;
+    let (frame, binding) = ui_toolkit::tooltip::tooltip_owner(registry, hit)
+        .filter(|(frame, _)| frame.id == id)
+        .ok_or_else(|| format!("{frame_name} did not receive tooltip hover"))?;
     let rect = owner
         .frame_id_rect(frame.id)
         .ok_or("Tooltip owner is not laid out")?;
     let owner_rect = [rect.position.x, rect.position.y, rect.size.x, rect.size.y];
-    let enabled = true;
+    let disabled = matches!(&frame.widget_data, Some(WidgetData::Button(button)) if button.state == ButtonState::Disabled);
+    let enabled = !disabled;
     let tooltip = GameTooltip::from_binding(binding, enabled, owner_rect)
         .ok_or("Tooltip binding has no content")?;
     let screen = TooltipScreen {
         size: [screen_size.x, screen_size.y],
-        cursor: [rect.center().x, rect.center().y],
+        cursor: [cursor.x, cursor.y],
     };
     Ok(GameTooltipView {
         main: place(tooltip, screen),
