@@ -6,7 +6,12 @@ Application work is driven by a fixed network schedule, queued commands/messages
 
 ## What it must do
 
-### Networking
+### Native Godot networking
+
+- [x] The network worker handles socket ingress and host commands without waiting for the next periodic network update. Its existing 60 Hz maintenance deadline, 20 Hz Lightyear timeline, FIFO command delivery, and main-thread render/application boundaries remain in place.
+- [x] The RTT footer continues to show Lightyear's real smoothed game-link measurement. No constant offset or frame/tick subtraction is applied by the UI.
+
+### Retired Bevy client networking
 
 - [x] Make the dedicated worker the sole 60 Hz network clock; publish one FIFO main-world application permit after each worker update.
 - [x] Run Lightyear link/transport/message maintenance in a dedicated 60 Hz worker so it retains real elapsed-time behavior independently of main-world/render updates.
@@ -41,6 +46,7 @@ Application work is driven by a fixed network schedule, queued commands/messages
 
 ## How it works
 
+- [Native Godot network worker](../wiki/systems/networking.md#native-godot-network-worker).
 - [CPU investigation](../wiki/investigations/empty-window-baseline.md).
 - The dedicated worker is the sole 60 Hz network clock. After each worker update it publishes one FIFO main-world `NetworkTick` permit; `First` drains worker updates before consuming permits. Live Lightyear transport continues when the main world is blocked.
 - `a35b1c5c` through `01cfcade` add the separately clocked 60 Hz worker, worker-backed `MessageSenders`/`MessageReceivers`, and application-owned `Inbox<M>` FIFO dispatch. `aa6fda57` moves live Lightyear client, UDP transport, protocol registration, replication receiver, and typed receiver relays into one worker world per connection. The old main-world receiver park/restore path is removed.
@@ -51,6 +57,7 @@ Application work is driven by a fixed network schedule, queued commands/messages
 
 ## Implementation inventory
 
+- `godot/network/src/lib.rs`: native worker, UDP/command waits, periodic maintenance, and game-link RTT transfer to the Godot host.
 - `src/network_tick.rs`: main-world permit consumer. It does not measure render time or own live transport; it drains worker updates, then consumes worker-published permits.
 - `src/network_events.rs`: registered handlers plus centralized application-owned `Inbox<M>`/outbox dispatch and worker-relay registration.
 - `src/network_runtime/worker.rs`, `messages.rs`, `replication.rs`, `connection.rs`: dedicated worker, typed queues, replication mirror, and per-connection lifecycle bridge.
@@ -63,6 +70,7 @@ Application work is driven by a fixed network schedule, queued commands/messages
 
 ## Tests asserting this spec
 
+- [Native Forever loopback A/B](../wiki/investigations/world-latency-path.md#private-loopback-results--november-19-2026) measures both wake directions and checks the reported RTT. The shared UDP regression checks a packet is sent in the same update that queues it.
 - Historical main-thread transport tests: **8/8** cover equal elapsed time at different render cadences, unchanged time, no-tick buffering, once-only routing, and ordered outgoing work; they do not prove the new worker lifecycle.
 - `runtime-tests-transport.log`: **13/13** worker/module tests, including real Lightyear packet loopback while the main app is not updated, FIFO worker commands/replies, and shutdown/failure behavior.
 - `owned-inbox-red-behavior.log` then `owned-inbox-green.log`: RED followed by **8/8** application-owned inbox dispatcher tests for FIFO, readiness, reset clearing, and queue gating.

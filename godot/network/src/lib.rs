@@ -232,6 +232,7 @@ impl BridgeConfig {
 /// Joinable network worker; the caller polls owned events without owning a Bevy world.
 pub struct NetworkBridge {
     commands: Sender<Command>,
+    wake: network::UdpWake,
     events: Receiver<Event>,
     worker: Option<JoinHandle<Result<(), String>>>,
     round_trip_time_nanos: Arc<AtomicU64>,
@@ -516,12 +517,15 @@ impl NetworkBridge {
         client_id: u64,
         relays: Vec<fn(&mut App, Sender<Event>)>,
     ) -> Result<Self, String> {
+        let readiness = network::UdpReadiness::new()
+            .map_err(|error| format!("create network wake source: {error}"))?;
+        let wake = readiness.waker();
         let (commands, incoming) = mpsc::channel();
         let (outgoing, events) = mpsc::channel();
         let round_trip_time_nanos = Arc::new(AtomicU64::new(0));
         let worker_rtt = Arc::clone(&round_trip_time_nanos);
         let worker = thread::Builder::new()
-            .name("godot-network-60hz".into())
+            .name("godot-network".into())
             .spawn(move || {
                 run_worker(
                     incoming,
@@ -530,11 +534,13 @@ impl NetworkBridge {
                     client_id,
                     relays,
                     worker_rtt,
+                    readiness,
                 )
             })
             .map_err(|error| format!("failed to spawn network worker: {error}"))?;
         Ok(Self {
             commands,
+            wake,
             events,
             worker: Some(worker),
             round_trip_time_nanos,
@@ -571,7 +577,8 @@ impl NetworkBridge {
         }
         self.commands
             .send(Command::Apply(Box::new(command)))
-            .map_err(|_| "network worker command queue disconnected".into())
+            .map_err(|_| "network worker command queue disconnected")?;
+        self.notify_worker()
     }
 
     /// Request Netcode disconnect; keep polling to observe the server/transport outcome.
@@ -613,10 +620,20 @@ impl NetworkBridge {
         if self.worker.is_none() {
             return Ok(());
         }
-        let _ = self.commands.send(Command::Stop);
+        let wake = if self.commands.send(Command::Stop).is_ok() {
+            self.notify_worker()
+        } else {
+            Ok(())
+        };
         let result = self.join_worker();
         while self.events.try_recv().is_ok() {}
-        result
+        result.and(wake)
+    }
+
+    fn notify_worker(&self) -> Result<(), String> {
+        self.wake
+            .notify()
+            .map_err(|error| format!("wake network worker: {error}"))
     }
 }
 
@@ -635,6 +652,7 @@ fn run_worker(
     client_id: u64,
     relays: Vec<fn(&mut App, Sender<Event>)>,
     round_trip_time_nanos: Arc<AtomicU64>,
+    mut readiness: network::UdpReadiness,
 ) -> Result<(), String> {
     battleground_trace::configure()?;
     let mut app = client_app();
@@ -643,7 +661,7 @@ fn run_worker(
     }
     install_lifecycle(&mut app, events.clone());
     install_replication(&mut app, events.clone());
-    connect_transport(app.world_mut(), server_addr, client_id)?;
+    let connection = connect_transport(app.world_mut(), server_addr, client_id)?;
     app.finish();
     app.cleanup();
     let schema = Schema::from_world(app.world())?;
@@ -667,12 +685,21 @@ fn run_worker(
                 AppExit::Error(code) => Err(format!("network application exited with {code}")),
             };
         }
-        thread::sleep(next_tick_delay(started.elapsed()));
+        // Retransmits, pings and Netcode's handshake still need a maintenance deadline
+        // even if the host does not enqueue and the socket is quiet.
+        let timeout = next_tick_delay(started.elapsed());
+        let socket = app
+            .world()
+            .get::<network::UdpIo>(connection)
+            .and_then(network::UdpIo::socket);
+        readiness
+            .wait(socket, timeout)
+            .map_err(|error| format!("wait for network I/O: {error}"))?;
     }
     Ok(())
 }
 
-/// `TimelineSyncPlugin`'s PingPlugin updates `Link.stats.rtt` from measured pong samples.
+/// Lightyear's PingPlugin updates `Link.stats.rtt` from measured pongs and packet ACKs.
 fn read_link_rtt(world: &mut World) -> Option<Duration> {
     let mut links = world.query::<&network::Link>();
     links
@@ -715,7 +742,7 @@ fn connect_transport(
     world: &mut World,
     server_addr: SocketAddr,
     client_id: u64,
-) -> Result<(), String> {
+) -> Result<Entity, String> {
     let timeout = network_timeout(std::env::var_os("GAME_ENGINE_TEST_TIMEOUT_SECS"))?;
     let auth = network::Authentication::Manual {
         server_addr,
@@ -740,7 +767,7 @@ fn connect_transport(
         ))
         .id();
     world.trigger(client_network::Connect { entity });
-    Ok(())
+    Ok(entity)
 }
 
 /// An explicit private-test timeout applies to the connect token.
