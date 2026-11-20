@@ -80,6 +80,7 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 - [x] Support the dropdown and two-choice checkbox control types present in local data. Unsupported control types are explained rather than represented by inert controls.
 - [x] Keep supported appearance effects selectable when a choice also contains unimplemented effects; show a partial-support notice. Disable unsupported-only choices explicitly.
 - [x] Apply the selected `ChrCustomizationBoneSet` on the displayed player model when its model FDID and related-choice condition match and its `.bone` FDID belongs to the rig. Changing Face replaces the old shape without moving the preview camera or dropping the selected materials. Ordinary animation must preserve the selected shape. Do not show partial support for a fully supported Face category.
+- [ ] Preserve the selected facial shape when rendering the saved character in character select and as the local player in the world.
 - [x] Offer only choices whose `ChrCustomizationReq` allows a new character of the selected race and class: ReqType bit 0 set, ClassMask and RaceMask matching, and no achievement, quest or item-appearance unlock. NPC (ReqType 2) and transmog (ReqType 4) choices are never offered. Hide options that have no offered choices.
 - [x] Every selection, stepper, randomize and normalize result satisfies `ChrCustomizationReqChoice`. The picked choice is kept and the options it depends on, or that depend on it, are repaired.
 - [x] The rendered body matches the selected skin swatch. BlendMode 4/6/7 layers tint and BlendMode 9 blends by source alpha; only TextureType 1 layers compose the body atlas.
@@ -114,6 +115,7 @@ Proof boundaries: [Skyborne ledger](../../target/skyborne-proof-ledger.md); data
 
 - `godot/core/tests/unit/customization_bone_set_tests.rs` — real Retail DB2, M2, SKEL and `.bone` selection and deformation, including a conditional Orc pose and the Human and Tauren faces.
 - `godot/tests/character_create_face_bones.gd` — offline Forever creation checks both face overrides, switches back and advances the animation; optional matched full-frame output.
+- `godot/tests/face_bones_roster_world.gd` — checks the authored joint offset on the roster rig and the local player rig backed by a private server.
 - `godot/tests/character_create_escape.gd` — native Escape key events exercise both creation steps, including the focused name edit box, draft preservation and repeat suppression.
 - `godot/tests/character_create_status.gd` — actual offline creation validation checks the native name message, font size, color, shadow and icon anchor in the Forever skin.
 - `godot/rust/src/scenes/char_create/camera_orbit.rs` and `godot/tests/character_create_camera.gd` — selected-category camera endpoints, eased aim/distance, and offline two-race capture.

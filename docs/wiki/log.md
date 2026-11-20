@@ -17,7 +17,7 @@
 [Recipe learning](systems/recipe-learning.md) records the shared owner event, authored alert layout, GlobalStrings, and two Retail DB2 SoundKits.
 ## Player Face bone sets — 2026-11-19
 
-[Character creation](systems/character-creation.md#retail-face-bone-sets-2026-11-19) records the DB2 model/choice join and the Skyborne source gap. [M2 format](formats/m2-format.md#face-bone-set-companions) records the Retail BFID selection and affine order.
+[Character creation](systems/character-creation.md#retail-face-bone-sets-2026-11-19) records the DB2 model/choice join, the Skyborne source gap, and the fixture for the saved-character path through roster and world. [M2 format](formats/m2-format.md#face-bone-set-companions) records the Retail BFID selection and affine order.
 ## Disabled LFG role tooltip — 2026-11-19
 
 [Disabled role hover](systems/follower-dungeons.md#disabled-role-tooltip) records the frame attribute and the offline Forever capture of a pending Tank's title, description and red reason.
