@@ -15,7 +15,10 @@ extends SceneTree
 ## client's character), REMOTE_MOTION_SYNC (shared empty directory), and
 ## REMOTE_MOTION_SHOTS (output directory). Place both characters a few yards apart
 ## with `game-server-admin teleport` while offline and save the Forever HUD preset
-## for each owned character.
+## for each owned character. Use a Goblin male mover for the default schedule:
+## its authored JumpStart (700 ms) ends in the air for both jumps. Run both roles
+## with REMOTE_MOTION_SHORT_IDLE_JUMP=1 and a Draenei male mover for the short-flight
+## control: its 1000 ms JumpStart is still playing at flat-ground touchdown.
 
 const Probe := preload("res://tests/player_locomotion_probe.gd")
 const READY_FILE := "observer_ready"
@@ -45,6 +48,13 @@ const SCHEDULE := [
 	["run_jump", [KEY_W], 1600],
 	["stop_run_jump", [], 1500],
 ]
+const SHORT_IDLE_SCHEDULE := [
+	["stand", [], 1500],
+	["jump", [], 2000],
+	["stop_jump", [], 1000],
+]
+const JUMP_CLIPS := [37, 38, 39, 187]
+
 ## Moving phases: the clip other clients must play, with changing bones.
 const MOVING := {
 	"run": 5, "backpedal": 13, "strafe_left": 5, "strafe_right": 5,
@@ -60,6 +70,10 @@ var NAME := OS.get_environment("REMOTE_MOTION_CHARACTER")
 var OTHER := OS.get_environment("REMOTE_MOTION_OTHER")
 var SYNC := OS.get_environment("REMOTE_MOTION_SYNC")
 var shot := 0
+var short_idle_jump := OS.get_environment("REMOTE_MOTION_SHORT_IDLE_JUMP") == "1"
+
+func schedule() -> Array:
+	return SHORT_IDLE_SCHEDULE if short_idle_jump else SCHEDULE
 
 func _initialize() -> void:
 	Engine.max_fps = 60
@@ -121,7 +135,7 @@ func move(client: Node) -> void:
 	var start := player.global_position
 	await frame_character(client, root_yaw + PI / 2.0, 8.0)
 	await snapshot("neutral-before", player)
-	for entry in SCHEDULE:
+	for entry in schedule():
 		var phase: String = entry[0]
 		var keys: Array = entry[1]
 		# Z toggles walking for the walk phase and back to running after it.
@@ -239,30 +253,31 @@ func observe(client: Node) -> void:
 
 func judge(timeline: Dictionary, proven: Dictionary) -> Array[String]:
 	var failures: Array[String] = []
-	for phase in MOVING:
-		var ids: Array = timeline.get(phase, [])
-		if not ids.has(MOVING[phase]):
-			failures.append("%s: never played %d (%s)" % [phase, MOVING[phase], ids])
-		elif not proven.get(phase, false):
-			failures.append("%s: did not observe both yaw and moving bones for clip %d" % [phase, MOVING[phase]])
-	for phase in ["jump", "run_jump"]:
-		# The landing can outlast the phase; it then shows at the start of the stop.
-		var ids: Array = timeline.get(phase, []) + timeline.get("stop_" + phase, [])
-		var start := ids.find(37)
-		var loop := ids.find(38, maxi(start, 0))
-		var land := maxi(ids.find(39, maxi(loop, 0)), ids.find(187, maxi(loop, 0)))
-		if start < 0 or loop < start or land < loop:
-			failures.append("%s: not JumpStart 37 -> Jump 38 -> landing 39/187 (%s)" % [phase, ids])
-	for entry in SCHEDULE:
+	var jumps := {"jump": [37, 39]} if short_idle_jump else {"jump": [37, 38, 39], "run_jump": [37, 38, 187]}
+	for phase in jumps:
+		var clips := observed_jump_clips(timeline, phase)
+		if clips != jumps[phase]:
+			failures.append("%s: expected jump clips %s, saw %s" % [phase, jumps[phase], clips])
+	for entry in schedule():
 		var phase: String = entry[0]
-		if not phase.begins_with("stop_"):
-			continue
 		var ids: Array = timeline.get(phase, [])
-		if ids.is_empty() or ids[-1] != 0:
-			failures.append("%s: did not return to Stand 0 (%s)" % [phase, ids])
-		if is_strafe_stop(phase) and not proven.get(phase, false):
-			failures.append("%s: did not return to neutral yaw" % phase)
+		if MOVING.has(phase) and not proven.get(phase, false):
+			failures.append("%s: did not observe clip %d with aligned yaw and moving bones (%s)" % [phase, MOVING[phase], ids])
+		if phase.begins_with("stop_"):
+			if ids.is_empty() or ids[-1] != 0:
+				failures.append("%s: did not return to Stand 0 (%s)" % [phase, ids])
+			if is_strafe_stop(phase) and not proven.get(phase, false):
+				failures.append("%s: did not return to neutral yaw" % phase)
 	return failures
+
+func observed_jump_clips(timeline: Dictionary, phase: String) -> Array:
+	# A landing may straddle the phase boundary; count it only once.
+	var ids: Array = timeline.get(phase, []) + timeline.get("stop_" + phase, [])
+	var clips := []
+	for id in ids:
+		if id in JUMP_CLIPS and (clips.is_empty() or clips[-1] != id):
+			clips.append(id)
+	return clips
 
 func is_strafe_stop(phase: String) -> bool:
 	return phase.begins_with("stop_") and STRAFE_YAW.has(phase.trim_prefix("stop_"))

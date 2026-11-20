@@ -1,6 +1,7 @@
 - [Goldshire doodad collision](investigations/goldshire-doodad-collision.md) — Retail placement IDs, authored shed walls, and native player wall queries.
 - [Recipe learning](systems/recipe-learning.md) — common recipe notification, Forever alert, System chat, and Retail sound identities.
 - [Loading art stretch](investigations/loading-art-stretch.md) — two independent stretch bugs, Retail Glue and native DB2 references, and shared Windows/Linux texture receipts.
+- [Remote jump clip timing](systems/animation.md#remote-jump-clip-timing) — separate early server flag transitions from the authored JumpStart completion boundary.
 - [Player strafe animation](systems/animation.md#retail-strafe-animation-and-model-yaw) — Retail 70688 ground/swim gait rows and model-only damped yaw, shared by local prediction and remote presentation.
 - [Retail footstep volume](investigations/retail-footstep-volume.md) — Retail listener branch and Elwynn SoundKit join, local steps at two camera distances, and the separate Survival horde cue.
 - [Opaque-scene water reflections](investigations/ocean-reflection.md) — Retail Liquid Detail and DB2 evidence; opt-in screen-space Water, matched Windows 1080p FPS, and three crop pairs.
