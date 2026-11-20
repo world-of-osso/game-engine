@@ -31,7 +31,7 @@ The Godot client predicts the local player's movement and reports each moved pos
 - A grounded player may step down at most `STEP_DOWN_HEIGHT` (0.6 yd, a client limit based on the normal downward cap in [WoWee](../wowee-collision.md#ground-resolution-priority)). The 1.6 yd `shared::ground::STEP_UP_HEIGHT` limits upward floor search, not downward snapping. The 0.3 yd `shared::movement::GROUND_SNAP_THRESHOLD` is the grounded contact tolerance.
 - Beyond the step-down limit, losing support starts a fall from rest. It sets `PlayerMotion::FALLING` (`MOVEMENTFLAG_FALLING`, TrinityCore `ea5113cce9d3` `MovementInfo.h:43`), not `JUMP_STARTED`. A jump pressed on the step that leaves support launches from that support, not from the floor below. The client reports falling height even after horizontal input stops.
 - Client prediction and server height validation use `shared::movement::JUMP_IMPULSE` (7.955547 yd/s upward, 2018 Retail `CMSG_MOVE_JUMP` packet, https://www.noob-club.ru/index.php?topic=58503.90) and `GRAVITY` (19.291103 yd/s², TrinityCore `ea5113cce9d3` `MovementTypedefs.h:81`). Touchdown is at the floor, not within the grounded snap tolerance. Fall damage remains server-owned and starts at a raw drop of 14.57 yd before Safe Fall (`ea5113cce9d3` `Player.cpp:27444–27477`). The TrinityCore pin does not establish Retail's step-down distance.
-- A flat jump at 60 Hz reaches contact in approximately 0.82 s. While airborne, JumpStart leads into Jump. At contact, JumpEnd or forward-running JumpLandRun starts immediately, even if JumpStart is unfinished. Crossfades retain the 150 ms minimum. Source: 12340-era `solarityclient` `crates/systems/src/movement/unit_animation.rs`, `resolve_unit_landing_animation` (commit `00cde39d`); this is not direct current-Retail proof.
+- A flat jump at 60 Hz reaches contact in approximately 0.82 s. JumpStart plays its authored duration and leads into Jump only if still airborne. At contact, JumpEnd or forward-running JumpLandRun starts immediately, even if JumpStart is unfinished. Crossfades retain the 150 ms minimum.
 
 ### NPC vehicle driver
 - A controlling seat's replicated `VehicleDriverMovement` selects the NPC named by `VehiclePassenger.driver` as the input/prediction mover; the seated player's body remains server-controlled.
@@ -55,7 +55,7 @@ The Godot client predicts the local player's movement and reports each moved pos
 
 ### Remote airborne locomotion
 - [x] Replicated FALLING without JUMP_STARTED selects Fall 40, then returns directly to movement on touchdown.
-- [x] FALLING with JUMP_STARTED retains JumpStart 37 → Jump 38 → JumpEnd 39 / JumpLandRun 187 → movement.
+- [x] FALLING with JUMP_STARTED selects JumpStart 37 whether or not there is horizontal input. Jump 38 loops if the player is still airborne when JumpStart completes; touchdown before that boundary goes directly from 37 to the landing. Stationary landings play JumpEnd 39; a forward run can play authored JumpLandRun 187. Both return to ground movement.
 - [x] Airborne transitions retain the 150 ms blend floor and the currently blended outgoing pose when interrupted.
 
 ### Slow client
@@ -65,6 +65,7 @@ The Godot client predicts the local player's movement and reports each moved pos
 
 - [networking](../wiki/systems/networking.md#local-player-speed-and-stop-input)
 - [Retail strafe animation and model yaw](../wiki/systems/animation.md#retail-strafe-animation-and-model-yaw)
+- [Remote jump clip timing](../wiki/systems/animation.md#remote-jump-clip-timing)
 - game-server `docs/wiki/systems/networking.md` "Client → Server Inputs": the movement bank
 
 ## Implementation inventory
@@ -80,7 +81,7 @@ The Godot client predicts the local player's movement and reports each moved pos
 
 - `godot/rust/src/ground.rs`: gravity trajectories off 2 yd and 1.35 yd ledges, 0.45 yd stair descent, and a jump on the exact frame that leaves the upper support. `godot/core/tests/player_physics_data.rs`: step-down boundary and airborne contact.
 - `godot/core/tests/movement_animation_data.rs` checks the land/swim flag matrix and the turn's per-frame trajectory. `godot/tests/remote_player_motion.gd` checks both the local and observer model over private UDP, including diagonals, no root-yaw change, and return to neutral.
-- `godot/rust/src/animation/remote_player_tests.rs`: replicated ledge walk-off, mid-crossfade touchdown, unchanged jump sequence and directional/swim selection; `godot/network/src/wire_tests.rs`: `native_bridge_receives_remote_player_motion_changes` transports jump origin, unjumped fall and stop over UDP.
+- `godot/rust/src/animation/remote_player_tests.rs`: replicated ledge walk-off, mid-crossfade touchdown, the authored JumpStart completion boundary on HumanMale HD, and directional/swim selection. `godot/tests/remote_player_motion.gd` checks short idle 37→39 and airtime that allows stationary 37→38→39 and running 37→38→187 with their respective rigs. `godot/network/src/wire_tests.rs`: `native_bridge_receives_remote_player_motion_changes` transports jump origin, unjumped fall and stop over UDP.
 
 - `godot/rust/src/gameplay.rs` tests: `replicated_snare_scales_run_walk_backward_strafe_and_swim_speeds`, `swimming_predicts_at_swim_speed`, `replicated_speed_is_read_against_the_newest_reported_input`, `replicated_root_stops_prediction`, `snared_run_predicts_the_server_distance`, `release_sends_exactly_one_stop_input_with_final_position_and_epoch`, `stationary_input_reports_again_after_teleport_epoch_changes`, `stop_input_reports_a_modal_stop_once`
 - `godot/network/src/lib.rs` `unit_snapshot_owns_server_identity_and_component_values`

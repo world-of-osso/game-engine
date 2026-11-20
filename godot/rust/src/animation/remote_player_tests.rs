@@ -351,6 +351,31 @@ fn remote_player_airborne_walkoff_falls_and_lands_mid_crossfade() {
     assert!(player.transition.is_none());
 }
 
+#[test]
+fn remote_idle_jump_loop_requires_completion_of_the_authored_start() {
+    use super::{ANIM_JUMP, ANIM_JUMP_END, ANIM_JUMP_START};
+    for lands_before_completion in [true, false] {
+        let mut player = human_male_hd();
+        assert!(drive(&mut player, JUMPING));
+        assert_eq!(current_id(&player), ANIM_JUMP_START);
+        let start_duration_ms = f64::from(player.sequences[player.current].duration);
+        player.advance(start_duration_ms - 1.0).unwrap();
+        assert!(!drive(&mut player, JUMPING));
+        assert_eq!(current_id(&player), ANIM_JUMP_START);
+        if !lands_before_completion {
+            player.advance(1.0).unwrap();
+            assert!(drive(&mut player, JUMPING));
+            assert_eq!(current_id(&player), ANIM_JUMP);
+            assert!(player.looping);
+        }
+        let before_touchdown = player.poses();
+        assert!(drive(&mut player, 0));
+        assert_eq!(current_id(&player), ANIM_JUMP_END);
+        assert!(pose_distance(&before_touchdown, &player.poses()) < 1e-4);
+        assert!(player.transition.as_ref().unwrap().duration_ms >= MIN_MOVEMENT_BLEND_MS);
+    }
+}
+
 /// A running jump: JumpStart 37 plays out, Jump 38 loops while `FALLING` stays set, the
 /// landing (running JumpLandRun 187 when authored, else JumpEnd 39) follows its clear,
 /// then Run 5 resumes and Stand 0 follows the stop, every switch crossfaded.
