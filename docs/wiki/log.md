@@ -1,6 +1,6 @@
 ## Remote jump clip timing — 2026-11-19
 
-[Remote jump clip timing](systems/animation.md#remote-jump-clip-timing) records the reproduced flag interval, 70688 jump-kit completion path, and three authored skeletons used for the short and looping controls.
+[Remote jump clip timing](systems/animation.md#remote-jump-clip-timing) records the reproduced flag interval, 70688 jump-kit completion path, and passing two-client short-idle, looping-idle and running checks.
 
 ## Game-link latency — 2026-11-19
 
