@@ -39,13 +39,14 @@ func run() -> void:
 		fail(error)
 		return
 	var enter := await wait_for_roster(sample.character)
-	if enter == null or not verify_pose("roster", sample, "CharacterSelectScene/SelectedCharacter"):
+	if enter == null or not await verify_pose("roster", sample, "CharacterSelectScene/SelectedCharacter"):
 		return
 	enter.pressed.emit()
 	if not await wait_for_world(sample):
 		return
-	client.queue_free()
-	await process_frame
+	client.free()
+	# Let the renderer consume the freed scene before ending the fixture.
+	await RenderingServer.frame_post_draw
 	print("ALL_CASES_DONE 2/2")
 	quit(0)
 
@@ -76,15 +77,18 @@ func wait_for_world(sample: Dictionary) -> bool:
 		if state.screen != "InWorld" or not state.connected or not state.world_attached:
 			continue
 		if state.selected_character_name == sample.character and client.has_node(path):
-			return verify_pose("world", sample, path)
+			return await verify_pose("world", sample, path)
 	return fail("World did not attach the selected fixture model: " + path)
 
 
 func verify_pose(stage: String, sample: Dictionary, path: String) -> bool:
+	await RenderingServer.frame_post_draw
 	var skeleton := client.get_node_or_null(path + "/Skeleton3D") as Skeleton3D
 	var joint: int = sample.joint
-	if skeleton == null or not skeleton.is_visible_in_tree() or skeleton.get_bone_count() <= joint:
-		return fail("No visible rig for %s in %s" % [sample.character, stage])
+	if skeleton == null or skeleton.get_bone_count() <= joint:
+		return fail("No expected rig for %s in %s" % [sample.character, stage])
+	if not has_visible_skin(skeleton):
+		return fail("No visible body mesh bound to the rig in " + stage)
 	var parent := skeleton.get_bone_parent(joint)
 	if parent < 0:
 		return fail("Expected a facial joint with a parent in " + stage)
@@ -92,9 +96,19 @@ func verify_pose(stage: String, sample: Dictionary, path: String) -> bool:
 	var local := parent_inverse * skeleton.get_bone_global_pose(joint)
 	var offset := local.origin - skeleton.get_bone_pose(joint).origin
 	print("FACE_CHOICE %s %s choice=%d joint=%d offset=%s" % [stage, sample.character, sample.choice, joint, offset])
-	if offset.distance_to(sample.offset) > OFFSET_TOLERANCE:
-		return fail("Wrong facial-joint transform in " + stage)
-	return true
+	if offset.is_finite() and offset.distance_to(sample.offset) <= OFFSET_TOLERANCE:
+		return true
+	return fail("Wrong facial-joint transform in " + stage)
+
+
+func has_visible_skin(skeleton: Skeleton3D) -> bool:
+	for child in skeleton.get_parent().get_children():
+		var mesh := child as MeshInstance3D
+		if mesh == null or mesh.mesh == null or mesh.skin == null or not mesh.is_visible_in_tree():
+			continue
+		if mesh.get_node_or_null(mesh.skeleton) == skeleton:
+			return true
+	return false
 
 
 func fail(message: String) -> bool:
