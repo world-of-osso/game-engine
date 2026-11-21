@@ -58,6 +58,12 @@ All values are **p50 / p95 in ms**, except rows with units as stated. Windows la
 
 Raw UTC timestamps, `ab-windows.json`, `ab-receipt.json`, `replication-and-batches.json`, software-only controls, captures, and diagnostic patches: `/home/osso/.worktrees/logs/latency-path-2026-11-19/`. The trace joins encrypted datagrams by both endpoint ports, size, and a payload hash; it joins typed input/position stages by unique float bits, and worker/host batches by payload ID across all replication traffic. One batch ID does not identify a specific local position. For matching receive probes on one side, a valid kernel timestamp takes precedence over the Rust `arrival=0` record. Receiver queue latency uses kernel arrival → read without requiring a matching sender stamp. The client Rust socket hook records the read, not kernel arrival; only the server has a measured kernel-to-read split. The canonical world database was read-only; the proof did not touch production.
 
+## Production transport-only sample — November 20, 2026
+
+**VERIFIED:** On `agent-server` → production `sakuin`, one protocol-matched UDP link without account login gave HUD-equivalent RTT of 46 ms median, 50 ms p95 and 68 ms max (30 one-second samples, integer ms). Only the first sample was at or above 60 ms. Concurrent ICMP median was 37.30 ms, adjusted pong median 37.26 ms, and ordinary ACK median 50.02 ms. The 30 minutes before the probe held 20.0 ticks/s with 10.38 ms mean app work. The first probe window had two overdue updates and a 269.6 ms max; the first two adjusted pongs were 170.45 and 70.49 ms.
+
+**INFERRED:** ACK timing explains most of the steady excess over ICMP in this sample; profile connection startup to locate the one threshold miss before changing the HUD, tick rate or host. An approved in-world production HUD sample under representative load is still missing. Evidence: `/home/osso/.worktrees/logs/prod-latency-2026-11-20/report.md`.
+
 ## Sources
 
 - `godot/network/src/lib.rs`, `godot/rust/src/{account,gameplay,lib,minimap}.rs`, `godot/ui-model/src/minimap_info_bar.rs` — host integration and exact UI source.

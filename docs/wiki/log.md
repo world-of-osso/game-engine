@@ -1,3 +1,7 @@
+## Production game-link RTT — 2026-11-20
+
+[Production transport-only sample](investigations/world-latency-path.md#production-transport-only-sample--november-20-2026) records ICMP, Lightyear ACK/pong, and server work. VERIFIED: 29/30 one-second HUD-equivalent samples were below 60 ms. Authenticated in-world RTT remains unverified.
+
 ## Remote jump clip timing — 2026-11-19
 
 [Remote jump clip timing](systems/animation.md#remote-jump-clip-timing) records the reproduced flag interval, 70688 jump-kit completion path, and passing two-client short-idle, looping-idle and running checks.

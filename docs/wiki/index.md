@@ -275,7 +275,7 @@
 - [Owner pet assisted predicates](investigations/cooldown-assist-data.md#owner-pet-predicates--2026-10-16) — source-decoded57/58, owner pet facts and actual BM Call Pet selection regression; fresh UDP and Arms nearby-target semantics open.
 - [Caster-centered assisted range](investigations/cooldown-assist-data.md#caster-centered-assisted-range--2026-10-16) — retain authored Self Only range identity instead of excluding selected-enemy distance; actual Whirlwind RED→GREEN and25 core controls, fresh native acceptance open.
 - [Minimap equipment and network info footer](systems/minimap.md#equipment-and-network-info-footer) — redraw fix and Lightyear RTT semantics versus Retail Home/World latency.
-- [Game-link RTT and movement latency](investigations/world-latency-path.md) — Forever readout, ACK/pong math, transport wake and egress, and the separate authoritative movement path.
+- [Game-link RTT and movement latency](investigations/world-latency-path.md) — Forever readout, ACK/pong math, separate movement path, and the November 20 production transport-only sample.
 - [Minimap zoom source states](systems/minimap.md#zoom-button-source-states--2026-10-15) — both-skin native hover/press/limit-disabled and release cancellation; unchanged enabled idle/context pixels outside zoom rectangles.
 - [Ysera body closure](systems/toy-box.md#ysera-body-asset-closure-2026-10-16) — seventeen authenticated70391 dependencies and four private runtime aliases; procedural8605/type22 remains unrendered.
 - [Croak and Witch source closure](systems/toy-box.md#croak-and-witch-source-closure-2026-10-16) —22 authenticated body receipts/ten aliases, only three new private textures; source catalog2/2, ShadowyEffect165 and native appearance/audio remain separate.
