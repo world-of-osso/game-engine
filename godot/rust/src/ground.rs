@@ -471,37 +471,44 @@ impl TerrainGround<'_> {
         serde_json::json!({"feet":current.to_array(), "direction":direction.to_array(), "proposed":proposed.to_array(), "support":format!("{:?}", self.sample(current)), "target":format!("{target:?}"), "probes":probes, "allowed":allowed.to_array(), "rejection":reason})
     }
 
-    fn wmo_obstacle_top(&self, current: Vec3, probe: Vec3) -> Option<f32> {
-        let wmos = self
-            .terrain
-            .map_wdt
-            .as_ref()
-            .and_then(|map| map.global_wmo.as_ref())
-            .map(|wmo| &wmo.collision)
-            .into_iter()
-            .chain(
-                self.terrain
-                    .parsed_tiles
-                    .values()
-                    .flat_map(|tile| &tile.wmo_floors)
-                    .map(|(id, open)| self.terrain.closed_gate_wmo(*id).unwrap_or(open)),
-            );
-        let faces = wmos.flat_map(|wmo| {
+    fn wmo_step_faces(&self) -> impl Iterator<Item = [Vec3; 3]> + '_ {
+        self.wmos().flat_map(|wmo| {
             wmo.groups().iter().flat_map(move |group| {
                 group.collidable_triangles().map(move |face| {
                     face.map(|point| wmo.world_from_local().transform_point3(point))
                 })
             })
-        });
+        })
+    }
+
+    fn wmo_obstacle_top(&self, current: Vec3, probe: Vec3) -> Option<f32> {
         game_engine_core::step_clearance::step_obstacle_top(
-            faces,
+            self.wmo_step_faces(),
             current,
             probe,
             current.y + PLAYER_STEP_UP_HEIGHT,
         )
     }
 
+    fn wmo_connected_contact_is_clear(&self, current: Vec3, target: Vec3, contact: f32) -> bool {
+        if !shared::ground::connected_wmo_step(self.wmo_step_faces(), current, target, contact) {
+            return false;
+        }
+        let Some(top) = self.wmo_obstacle_top(current, target) else {
+            return false;
+        };
+        let raised = current.with_y(top.max(contact));
+        let across = target.with_y(raised.y);
+        let landing = target.with_y(contact);
+        clamp_movement_to_walls(raised, across, self.walls) == across
+            && !(self.step_wall_blocked)(raised, across, current.y + PLAYER_STEP_UP_HEIGHT)
+            && !(self.step_wall_blocked)(landing, landing, contact)
+    }
+
     fn wmo_step_is_clear(&self, current: Vec3, target: Vec3, obstacle_height: f32) -> bool {
+        if self.wmo_connected_contact_is_clear(current, target, obstacle_height) {
+            return true;
+        }
         let movement = (target - current).with_y(0.0);
         let direction = movement.normalize_or_zero();
         (1..=8).any(|index| {
