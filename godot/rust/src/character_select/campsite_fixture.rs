@@ -51,10 +51,10 @@ impl CampsitePreviewFixture {
         match crate::authored_campsites(&self.data_root) {
             Ok(campsites) => {
                 for scene in campsites.scenes {
-                    result.set(scene.id, GString::from(scene.name.as_str()));
+                    result.set(scene.id, scene.name);
                 }
             }
-            Err(error) => result.set("error", GString::from(error.as_str())),
+            Err(error) => result.set("error", error),
         }
         result
     }
