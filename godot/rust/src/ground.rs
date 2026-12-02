@@ -1480,6 +1480,116 @@ mod tests {
         terrain
     }
 
+    /// Walk against the actual MD20 hull of the human small inn table. The lower
+    /// plane represents the inn floor; all table support comes from authored normals.
+    fn walk_into_inn_table(scale: f32) -> Vec<Vec3> {
+        use crate::gameplay::{MovementFrame, PlayerMovement};
+        use game_engine_core::asset::m2_format::{self, m2_collision};
+
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/models/198604.m2");
+        let bytes = std::fs::read(path).expect("human inn table FDID 198604");
+        let md20 = m2_format::parse_chunks(&bytes).unwrap().md20;
+        let hull = m2_collision::parse_collision_mesh(md20).unwrap().unwrap();
+        let normals = m2_collision::parse_collision_normals(md20).unwrap();
+        let center = Vec3::new(-5.0, 0.0, 0.0);
+        let faces: Vec<_> = crate::terrain::doodad_collision::collision_triangles(&hull)
+            .into_iter()
+            .map(|face| face.map(|point| center + point * scale))
+            .collect();
+        let tile = |faces: &[[Vec3; 3]]| {
+            LosTile::build(
+                32,
+                32,
+                faces.iter().flatten().copied().collect(),
+                (0..faces.len() as u32)
+                    .map(|i| [3 * i, 3 * i + 1, 3 * i + 2])
+                    .collect(),
+            )
+        };
+        let floor_faces: Vec<_> = faces
+            .iter()
+            .zip(normals)
+            .filter_map(|(face, normal)| {
+                (normal[2] >= shared::ground::min_walkable_normal_y()).then_some(*face)
+            })
+            .collect();
+        let mut terrain = ledge_terrain(0.0);
+        terrain
+            .parsed_tiles
+            .get_mut(&(32, 32))
+            .unwrap()
+            .m2_floors
+            .push((PathBuf::from("inntable.los"), Arc::new(tile(&floor_faces))));
+        let wall_tile = tile(&faces);
+        let ground = TerrainGround {
+            terrain: &terrain,
+            walls: &|origin, direction, length| {
+                wall_tile
+                    .first_hit(origin, origin + direction * length)
+                    .map(|fraction| fraction * length)
+            },
+            step_wall_blocked: &|from, to, top| {
+                game_engine_core::step_clearance::step_wall_blocked(
+                    &faces,
+                    from,
+                    to,
+                    top,
+                    shared::ground::min_walkable_normal_y(),
+                )
+            },
+            game_object_floor: &|_| None,
+        };
+        let mut movement = PlayerMovement::default();
+        let mut feet = Vec3::new(-8.0, 0.0, 0.0);
+        assert_eq!(ground.probe(feet), GroundState::Supported(0.0));
+        (0..70)
+            .map(|_| {
+                feet = movement.predict(
+                    feet,
+                    MovementFrame {
+                        direction: [1.0, 0.0, 0.0],
+                        speed: shared::movement::WALK_SPEED,
+                        vertical: 0.0,
+                    },
+                    false,
+                    &ground,
+                    &mut |_, to, _| to,
+                    LEDGE_FRAME_SECONDS,
+                );
+                feet
+            })
+            .collect()
+    }
+
+    #[test]
+    fn human_inn_table_blocks_grounded_walking() {
+        let trace = walk_into_inn_table(1.0);
+        eprintln!(
+            "human inn table trace (x,z): {:?}",
+            trace.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
+        );
+        let final_feet = trace.last().unwrap();
+        assert!(
+            (-6.08..-6.06).contains(&final_feet.x),
+            "did not stop at table edge: {final_feet}"
+        );
+        assert!(
+            trace.iter().all(|feet| feet.y.abs() < 0.001),
+            "walked onto table: {trace:?}"
+        );
+    }
+
+    #[test]
+    fn human_inn_table_scaled_to_low_step_remains_climbable() {
+        let trace = walk_into_inn_table(0.7);
+        let final_feet = trace.last().unwrap();
+        assert!(final_feet.x > -5.2, "low step blocked: {final_feet}");
+        assert!(
+            (final_feet.y - 1.127809 * 0.7).abs() < 0.001,
+            "not on step: {final_feet}"
+        );
+    }
+
     const LEDGE_FRAME_SECONDS: f32 = 1.0 / 60.0;
     const LEDGE_HEIGHT_TOLERANCE: f32 = 0.001;
 
