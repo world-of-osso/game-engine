@@ -775,7 +775,7 @@ fn calendar_date_button(
             onclick: crate::calendar_data::ACTION_TOGGLE,
             button_default_skin: false,
             button_fdid_up: {file_data_id.as_str()},
-            button_up_tex_coords: {tex_coords.as_str()},
+            button_normal_tex_coords: {tex_coords.as_str()},
             pos_type: "absolute",
             left,
             top,
