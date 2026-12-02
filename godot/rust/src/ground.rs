@@ -1487,7 +1487,7 @@ mod tests {
 
     /// Walk against the actual MD20 hull of the human small inn table. The lower
     /// plane represents the inn floor; all table support comes from authored normals.
-    fn walk_into_inn_table(scale: f32, direction: f32) -> Vec<Vec3> {
+    fn walk_into_inn_table(scale: f32, direction: f32, legacy_floor_query: bool) -> Vec<Vec3> {
         use crate::gameplay::{MovementFrame, PlayerMovement};
         use game_engine_core::asset::m2_format::{self, m2_collision};
 
@@ -1519,12 +1519,15 @@ mod tests {
             })
             .collect();
         let mut terrain = ledge_terrain(0.0);
-        terrain
-            .parsed_tiles
-            .get_mut(&(32, 32))
-            .unwrap()
-            .m2_floors
-            .push((PathBuf::from("inntable.los"), Arc::new(tile(&floor_faces))));
+        let table_floor = Arc::new(tile(&floor_faces));
+        if !legacy_floor_query {
+            terrain
+                .parsed_tiles
+                .get_mut(&(32, 32))
+                .unwrap()
+                .m2_floors
+                .push((PathBuf::from("inntable.los"), table_floor.clone()));
+        }
         let wall_tile = tile(&faces);
         let ground = TerrainGround {
             terrain: &terrain,
@@ -1542,7 +1545,15 @@ mod tests {
                     shared::ground::min_walkable_normal_y(),
                 )
             },
-            game_object_floor: &|_, _| None,
+            // Counterfactual control: inject the same authored table support with the old
+            // 1.6 yd upper reach. Real M2 floor and live GO queries both produce Surface::M2.
+            game_object_floor: &|feet, _| {
+                if legacy_floor_query {
+                    table_floor.floor_height(feet)
+                } else {
+                    None
+                }
+            },
         };
         let general_floor = ground.collision_floor(center).unwrap();
         assert!((general_floor - 1.127809 * scale).abs() < 0.001);
@@ -1574,7 +1585,7 @@ mod tests {
     fn human_inn_table_blocks_grounded_walking() {
         // Exact authored X edges are -1.0191958 and +1.035378 relative to center -5.
         for (direction, stop_x) in [(1.0, -6.0691958), (-1.0, -3.914622)] {
-            let trace = walk_into_inn_table(1.0, direction);
+            let trace = walk_into_inn_table(1.0, direction, false);
             eprintln!(
                 "human inn table {direction} trace (x,z): {:?}",
                 trace.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
@@ -1592,8 +1603,26 @@ mod tests {
     }
 
     #[test]
+    fn human_inn_table_legacy_floor_query_reproduces_snap() {
+        let trace = walk_into_inn_table(1.0, 1.0, true);
+        eprintln!(
+            "legacy 1.6 yd floor query trace (x,z): {:?}",
+            trace.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
+        );
+        let final_feet = trace.last().unwrap();
+        assert!(
+            final_feet.x > -5.2,
+            "legacy control did not reach table: {final_feet}"
+        );
+        assert!(
+            (final_feet.y - 1.127809).abs() < 0.001,
+            "legacy control did not lift: {final_feet}"
+        );
+    }
+
+    #[test]
     fn human_inn_table_scaled_to_low_step_remains_climbable() {
-        let trace = walk_into_inn_table(0.7, 1.0);
+        let trace = walk_into_inn_table(0.7, 1.0, false);
         let final_feet = trace.last().unwrap();
         assert!(final_feet.x > -5.2, "low step blocked: {final_feet}");
         assert!(
