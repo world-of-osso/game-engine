@@ -1810,7 +1810,7 @@ mod tests {
             }
         };
         assert!(
-            live_floor(Vec3::new(443.59, -24.5936, -321.262)).is_some(),
+            live_floor(Vec3::new(443.59, -24.5936, -321.262), PLAYER_STEP_UP_HEIGHT).is_some(),
             "authored dedicated collision supplies a floor"
         );
         let ground = TerrainGround {
