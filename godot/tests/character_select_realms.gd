@@ -16,7 +16,8 @@ func run() -> void:
         return
     await settle()
     var roster := character_names(ui)
-    if not require(roster.size() == 12, "Expected twelve-character preview roster"):
+    var selected: String = ui.frame_text("CharSelectCharacterName")
+    if not require(roster.size() == 12 and selected == "Skywinddru", "Expected twelve-character preview roster and selected character"):
         return
     if not require(not shown(ui, "RealmList"), "Realm list was initially open"):
         return
@@ -32,6 +33,8 @@ func run() -> void:
             return
         if not require(ui.frame_text("CurrentRealmCharacters") == str(roster.size()), "Incorrect realm character count"):
             return
+        if not require(ui.frame_text("CurrentRealmType") == "—" and ui.frame_text("CurrentRealmPopulation") == "—", "Unavailable realm data must not be invented"):
+            return
         if not require(shown(ui, "CurrentRealmSelected"), "Current realm is not selected"):
             return
         if close_button == "CurrentRealmRow" and not capture(ui):
@@ -40,7 +43,7 @@ func run() -> void:
             return
         if not require(not shown(ui, "RealmList"), "Realm list did not close via " + close_button):
             return
-        if not require(shown(ui, "CharSelectRoot") and character_names(ui) == roster, "Character list changed"):
+        if not require(shown(ui, "CharSelectRoot") and character_names(ui) == roster and ui.frame_text("CharSelectCharacterName") == selected, "Character list or selection changed"):
             return
     print("PASS: REALMS opens exactly one current realm and every dismissal preserves the roster without an account action")
     ui.free()
