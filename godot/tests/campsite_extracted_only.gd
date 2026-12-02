@@ -14,7 +14,7 @@ func load_scene(fixture: Node, id: int) -> String:
 		var error: String = fixture.tick()
 		if not error.is_empty():
 			return error
-		if fixture.ready():
+		if fixture.call("ready"):
 			return ""
 		await process_frame
 	return "Timed out waiting for the complete preview"
