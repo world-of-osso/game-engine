@@ -102,10 +102,11 @@ impl Session {
         list: GameModeCharacterList,
     ) -> Vec<SessionEffect> {
         self.game_modes.pending = None;
+        let restoring = std::mem::take(&mut self.restoring_mode_roster);
         if let Some(error) = list.error {
             self.feedback = Some(error);
             self.feedback_is_informational = false;
-            if self.reconnect_phase != ReconnectPhase::Inactive {
+            if restoring || self.reconnect_phase != ReconnectPhase::Inactive {
                 self.clear_reconnect();
                 self.screen = SessionScreen::CharacterSelect;
                 return vec![
@@ -126,6 +127,11 @@ impl Session {
             .then_some(self.reconnect_preselected_name.as_deref())
             .flatten();
         self.selected_index = resolve_selected_index(&self.characters, name);
+        if restoring {
+            self.clear_reconnect();
+            self.screen = SessionScreen::CharacterSelect;
+            return vec![SessionEffect::Transition(self.screen)];
+        }
         if reconnecting && self.reconnect_auto_enter_world {
             if let Some(selection) = self.select_character() {
                 self.screen = SessionScreen::Loading;

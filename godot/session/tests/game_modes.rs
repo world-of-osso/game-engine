@@ -101,6 +101,83 @@ fn login_requests_game_modes_and_shows_the_standard_list() {
 }
 
 #[test]
+fn remembered_survival_roster_is_requested_before_character_select_reopens() {
+    let standard = character(1, "Stormy");
+    let survivor = character(2, "Wren");
+    let mut session = logged_in();
+    session.select_game_mode(GAME_MODE_SURVIVAL).unwrap();
+    session.receive_game_mode_characters(list(GAME_MODE_SURVIVAL, vec![survivor.clone()]));
+    session.screen = SessionScreen::Loading; // Token re-authentication after world logout.
+    let options = SessionOptions {
+        last_game_mode: Some(GAME_MODE_SURVIVAL),
+        ..Default::default()
+    };
+    for mut session in [session, Session::default()] {
+        let effects = session.receive_login(login(vec![standard.clone()]), options);
+        assert!(effects.iter().any(|effect| matches!(effect,
+            SessionEffect::SelectGameMode(request) if request.mode_id == GAME_MODE_SURVIVAL)));
+        assert!(!effects.iter().any(|effect| matches!(
+            effect,
+            SessionEffect::Transition(SessionScreen::CharacterSelect)
+        )));
+        session.receive_game_mode_list(modes(true));
+        let effects =
+            session.receive_game_mode_characters(list(GAME_MODE_SURVIVAL, vec![survivor.clone()]));
+        assert!(matches!(
+            effects.as_slice(),
+            [SessionEffect::Transition(SessionScreen::CharacterSelect)]
+        ));
+        assert_eq!(session.game_modes.current, GAME_MODE_SURVIVAL);
+        assert_eq!(session.characters, vec![survivor.clone()]);
+        session.select_game_mode(GAME_MODE_STANDARD).unwrap();
+        session.receive_game_mode_characters(list(GAME_MODE_STANDARD, vec![standard.clone()]));
+        assert_eq!(session.game_modes.current, GAME_MODE_STANDARD);
+        let effects = session.receive_login(
+            login(vec![standard.clone()]),
+            SessionOptions {
+                last_game_mode: Some(GAME_MODE_STANDARD),
+                ..Default::default()
+            },
+        );
+        assert!(
+            !effects
+                .iter()
+                .any(|effect| matches!(effect, SessionEffect::SelectGameMode(_)))
+        );
+        assert_eq!(session.screen, SessionScreen::CharacterSelect);
+        assert_eq!(session.characters, vec![standard.clone()]);
+    }
+}
+
+#[test]
+fn refused_remembered_mode_reopens_the_authenticated_standard_roster() {
+    let mut session = Session::default();
+    session.token = Some("saved-token".into());
+    assert!(session.begin_saved_token_startup());
+    session.receive_login(
+        login(vec![character(1, "Stormy")]),
+        SessionOptions {
+            last_game_mode: Some(GAME_MODE_SURVIVAL),
+            ..Default::default()
+        },
+    );
+    let effects = session.receive_game_mode_characters(GameModeCharacterList {
+        mode_id: GAME_MODE_STANDARD,
+        characters: Vec::new(),
+        error: Some("Game mode is not available".into()),
+    });
+    assert!(matches!(
+        effects.as_slice(),
+        [
+            SessionEffect::Transition(SessionScreen::CharacterSelect),
+            SessionEffect::ShowFeedback
+        ]
+    ));
+    assert_eq!(session.game_modes.current, GAME_MODE_STANDARD);
+    assert_eq!(session.characters, vec![character(1, "Stormy")]);
+}
+
+#[test]
 fn only_known_enabled_other_modes_can_be_selected() {
     let mut session = logged_in();
     assert_eq!(

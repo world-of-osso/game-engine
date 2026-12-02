@@ -77,6 +77,7 @@ pub struct SessionOptions<'a> {
     pub preselected_name: Option<&'a str>,
     pub auto_enter_world: bool,
     pub startup_screen: Option<SessionScreen>,
+    pub last_game_mode: Option<u32>,
 }
 
 /// Concrete commands for the host; none perform I/O in this crate.
@@ -150,6 +151,7 @@ pub struct Session {
     reconnect_preselected_name: Option<String>,
     /// The non-standard game mode whose character list the reconnecting character is in.
     reconnect_game_mode: Option<u32>,
+    restoring_mode_roster: bool,
     pending_forced_disconnect: Option<ForcedDisconnect>,
     pending_world_port: PendingWorldPort,
 }
@@ -308,6 +310,7 @@ impl Session {
         self.feedback = None;
         self.characters = response.characters;
         self.game_modes.reset_to_standard();
+        self.restoring_mode_roster = false;
         let reconnecting = self.reconnect_phase != ReconnectPhase::Inactive;
         if reconnecting
             && self.reconnect_auto_enter_world
@@ -338,6 +341,26 @@ impl Session {
         } else {
             options.auto_enter_world
         };
+        // A named or explicit world-entry shortcut still uses its requested startup roster.
+        if !auto_enter
+            && options.preselected_name.is_none()
+            && options
+                .startup_screen
+                .is_none_or(|screen| screen == SessionScreen::CharacterSelect)
+            && let Some(mode_id) = options
+                .last_game_mode
+                .filter(|&id| id != GAME_MODE_STANDARD)
+        {
+            self.game_modes.pending = Some(mode_id);
+            self.restoring_mode_roster = true;
+            effects.push(SessionEffect::SelectGameMode(SelectGameMode { mode_id }));
+            // Token startup already owns the glue screen; do not reveal the Standard roster.
+            if self.saved_token_startup.is_none() && self.screen != SessionScreen::Loading {
+                self.screen = SessionScreen::Loading;
+                effects.push(SessionEffect::Transition(self.screen));
+            }
+            return effects;
+        }
         let selected = auto_enter.then(|| self.select_character()).flatten();
         if let Some(selection) = selected {
             effects.push(SessionEffect::SelectCharacter(selection));
@@ -521,6 +544,9 @@ impl Session {
         }
         self.reset_world_port();
         self.feedback_is_informational = false;
+        if std::mem::take(&mut self.restoring_mode_roster) && self.saved_token_startup.is_none() {
+            self.screen = SessionScreen::CharacterSelect;
+        }
         if self.saved_token_startup.is_some() {
             let error = self
                 .pending_forced_disconnect

@@ -273,6 +273,7 @@ fn login_success_selects_case_insensitive_name_and_emits_auto_entry() {
             preselected_name: Some("bOrIn"),
             auto_enter_world: true,
             startup_screen: None,
+            ..Default::default()
         },
     );
     assert_eq!(session.selected_index, Some(1));
@@ -299,6 +300,7 @@ fn missing_name_selects_first_but_empty_roster_cannot_auto_enter() {
             preselected_name: Some("missing"),
             auto_enter_world: false,
             startup_screen: Some(SessionScreen::CharacterCreate),
+            ..Default::default()
         },
     );
     assert_eq!(session.selected_index, Some(0));
