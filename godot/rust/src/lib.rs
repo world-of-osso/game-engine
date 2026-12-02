@@ -2559,6 +2559,9 @@ impl GameClient {
             }
             CharSelectAction::Back => self.logout_account(),
             CharSelectAction::Menu => Ok(self.open_game_menu()?),
+            CharSelectAction::OpenRealms | CharSelectAction::CloseRealms => {
+                Err("Realm list actions must remain local to the character UI".into())
+            }
             CharSelectAction::CampsiteToggle => {
                 self.campsite.panel_visible = !self.campsite.panel_visible;
                 Ok(self.sync_campsite_state()?)
@@ -2582,6 +2585,15 @@ impl GameClient {
     /// Escape closes the game mode drawer or cancels a pending deletion.
     fn handle_character_select_key(&mut self, key: godot::global::Key) -> Result<(), FrameError> {
         use godot::global::Key;
+        if let Some(ui) = self.character_ui.as_mut() {
+            let mut ui = ui.bind_mut();
+            if ui.realm_list_open() {
+                if matches!(key, Key::ESCAPE | Key::ENTER | Key::KP_ENTER) {
+                    ui.close_realm_list()?;
+                }
+                return Ok(());
+            }
+        }
         let deleting = self.delete_confirmation.target.is_some();
         match key {
             Key::ESCAPE if self.game_modes.drawer_open => Ok(self.close_game_mode_drawer()?),

@@ -782,6 +782,18 @@ impl RegistryModel {
 
     fn queue_click_action(&mut self, actions: &mut VecDeque<String>, id: u64) {
         if let Some(action) = self.click_action(id) {
+            if matches!(self.postsetup, ScreenPostsetup::CharacterSelect) {
+                use game_engine_ui_model::char_select_realm_list_component::{
+                    CLOSE_REALMS, OPEN_REALMS, RealmListState,
+                };
+                match action.as_str() {
+                    OPEN_REALMS | CLOSE_REALMS => {
+                        self.replace_state(RealmListState(action == OPEN_REALMS));
+                        return;
+                    }
+                    _ => {}
+                }
+            }
             actions.push_back(action);
         }
     }
@@ -3210,6 +3222,21 @@ impl RegistryUi {
         }
         let _span = crate::profile::span(|| format!("ui.set_state {}", std::any::type_name::<T>()));
         self.sync_model()
+    }
+
+    pub fn realm_list_open(&self) -> bool {
+        use game_engine_ui_model::char_select_realm_list_component::RealmListState;
+        self.model.as_ref().is_some_and(|model| {
+            model
+                .shared
+                .get::<RealmListState>()
+                .is_some_and(|state| state.0)
+        })
+    }
+
+    pub fn close_realm_list(&mut self) -> Result<(), String> {
+        use game_engine_ui_model::char_select_realm_list_component::RealmListState;
+        self.set_state(RealmListState(false))
     }
 
     /// Retail FocusSectionCallback centers the authored section after layout.

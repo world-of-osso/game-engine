@@ -136,6 +136,8 @@ pub mod campsite_component;
 pub mod char_select_component;
 #[path = "ui/screens/char_select_delete_confirm_component.rs"]
 mod char_select_delete_confirm_component;
+#[path = "ui/screens/char_select_realm_list_component.rs"]
+pub mod char_select_realm_list_component;
 #[path = "ui/screens/char_select_startup_component.rs"]
 pub mod char_select_startup_component;
 #[path = "ui/screens/char_select_top_nav_component.rs"]
@@ -550,7 +552,11 @@ pub fn char_select_state_for_mode(
         .map(|character| character.name.clone())
         .unwrap_or_else(|| "Character Selection".to_owned());
     let status_text = match selected {
-        Some(character) => format!("Realm: World of Osso    {}", character.info),
+        Some(character) => format!(
+            "Realm: {}    {}",
+            char_select_component::REALM_NAME,
+            character.info
+        ),
         None if characters.is_empty() => "No characters available on this realm".to_owned(),
         None => "Select a character to enter the world".to_owned(),
     };
@@ -617,6 +623,7 @@ impl CharacterSelectModel {
         let mut shared = SharedContext::new();
         shared.insert(CharSelectState::default());
         shared.insert(DeleteConfirmUiState::default());
+        shared.insert(char_select_realm_list_component::RealmListState::default());
         shared.insert(game_mode_select::GameModeSelectState::default());
         Self {
             screen: Screen::new(char_select_screen),

@@ -20,6 +20,9 @@ use crate::ui::strata::FrameStrata;
 use crate::ui::widgets::font_string::{FontColor, GameFont, JustifyH};
 
 use super::campsite_component::campsite_panel;
+use super::char_select_realm_list_component::{
+    CLOSE_REALMS, OPEN_REALMS, RealmListState, realm_list,
+};
 use super::char_select_top_nav_component::{
     char_select_top_nav, mode_tab_center_offset, sync_top_nav_tabs,
 };
@@ -41,6 +44,8 @@ pub enum CharSelectAction {
     CancelDeleteChar,
     Back,
     Menu,
+    OpenRealms,
+    CloseRealms,
     CampsiteToggle,
     SelectCampsite(u32),
     CampsitePage(usize),
@@ -59,6 +64,8 @@ impl fmt::Display for CharSelectAction {
             Self::CancelDeleteChar => f.write_str("cancel_delete_char"),
             Self::Back => f.write_str("back"),
             Self::Menu => f.write_str("menu"),
+            Self::OpenRealms => f.write_str(OPEN_REALMS),
+            Self::CloseRealms => f.write_str(CLOSE_REALMS),
             Self::CampsiteToggle => f.write_str("campsite_toggle"),
             Self::SelectCampsite(id) => write!(f, "select_campsite:{id}"),
             Self::CampsitePage(page) => write!(f, "campsite_page:{page}"),
@@ -90,6 +97,8 @@ impl CharSelectAction {
             "cancel_delete_char" => Some(Self::CancelDeleteChar),
             "back" => Some(Self::Back),
             "menu" => Some(Self::Menu),
+            OPEN_REALMS => Some(Self::OpenRealms),
+            CLOSE_REALMS => Some(Self::CloseRealms),
             "campsite_toggle" => Some(Self::CampsiteToggle),
             "game_mode_toggle" => Some(Self::GameModeToggle),
             _ => None,
@@ -270,7 +279,7 @@ pub const SELECTED_NAME_TEXT: FrameName = FrameName("CharSelectCharacterName");
 
 // --- Constants ---
 
-const REALM_NAME: &str = "World of Osso";
+pub const REALM_NAME: &str = "World of Osso";
 
 const COLOR_GOLD: FontColor = FontColor::new(1.0, 0.82, 0.0, 1.0);
 const COLOR_SUBTITLE: FontColor = FontColor::new(0.92, 0.88, 0.74, 1.0);
@@ -799,6 +808,11 @@ pub fn char_select_screen(ctx: &SharedContext) -> Element {
         .cloned()
         .unwrap_or_default();
     let has_selection = state.selected_index.is_some();
+    let realms = if ctx.get::<RealmListState>().is_some_and(|state| state.0) {
+        realm_list(state.characters.len())
+    } else {
+        Vec::new()
+    };
 
     rsx! {
         r#frame { name: CHAR_SELECT_ROOT, strata: FrameStrata::Background,
@@ -812,6 +826,7 @@ pub fn char_select_screen(ctx: &SharedContext) -> Element {
             {game_mode_drawer(&game_modes, mode_tab_center_offset())}
             {campsite_ui(campsite)}
             {delete_confirmation_modal(&delete_confirm)}
+            {realms}
         }
     }
 }
