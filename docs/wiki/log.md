@@ -1,6 +1,6 @@
 ## Survival minimap markers — 2026-12-02
 
-[Corpse and story markers](systems/minimap.md#corpse-and-story-markers): VERIFIED headless before captures reproduce late-pin overlap and the north-edge arrow in the title band. Shared corpse/stash source, visible rim and explicit player-arrow layer correction; real survival death/release proof remains separate.
+[Corpse and story markers](systems/minimap.md#corpse-and-story-markers): VERIFIED headless before captures reproduce late-pin overlap and a north-edge arrow in the title band; after captures pass 3/3. A private production-server Survival release confirms both-map stash positions, Goldshire story POI identity, visible arrow precedence and north-rim geometry.
 
 ## Production game-link RTT — 2026-11-20
 

@@ -12,6 +12,7 @@ func start() -> void:
 	root.size = Vector2i(1920, 1080)
 	client = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
+	var manual_survival := OS.get_environment("DEATHLOOP_MANUAL_SURVIVAL") == "1"
 	var deadline := Time.get_ticks_msec() + 180000
 	while client.account_state().get("assets_starting", true) and Time.get_ticks_msec() < deadline:
 		await process_frame
@@ -23,9 +24,19 @@ func start() -> void:
 	if ui == null:
 		print("DEATHLOOP BLOCKED ", client.account_state())
 		return
-	await click(ui.find_child("CharCard_0", true, false))
-	await click(ui.find_child("EnterWorld", true, false))
-	print("DEATHLOOP ENTER SUBMITTED")
+	if not manual_survival:
+		await click(ui.find_child("CharCard_0", true, false))
+		await click(ui.find_child("EnterWorld", true, false))
+		print("DEATHLOOP ENTER SUBMITTED")
+	else:
+		# The account response selects Standard's skin; switch the preview after login
+		# so the mode drawer is visible for the manual Survival selection.
+		var error: String = client.preview_world_skin(true)
+		if not error.is_empty():
+			push_error(error)
+			quit(1)
+			return
+		print("DEATHLOOP SURVIVAL ROSTER READY")
 	while true:
 		await process_frame
 		if not FileAccess.file_exists(command_path):
@@ -45,6 +56,16 @@ func start() -> void:
 				await process_frame
 				event.pressed = false
 				Input.parse_input_event(event)
+			"text":
+				var text := String(command.text)
+				for index in text.length():
+					var event := InputEventKey.new()
+					event.unicode = text.unicode_at(index)
+					event.pressed = true
+					Input.parse_input_event(event)
+					await process_frame
+					event.pressed = false
+					Input.parse_input_event(event)
 			"mouse":
 				var event := InputEventMouseButton.new()
 				event.position = Vector2(command.x, command.y)
@@ -83,7 +104,8 @@ func start() -> void:
 							item.text = node.text
 						state.controls.append(item)
 				state.minimap_pins = minimap_pins()
-				capture_minimap_crop(command.stem)
+				capture_control_crop(command.stem, "MinimapCluster", "minimap")
+				capture_control_crop(command.stem, "WorldMapCanvas", "world-map")
 				for node in client.find_children("*", "MeshInstance3D", true, false):
 					if node.transparency > 0.0:
 						state.meshes.append({"path": str(node.get_path()), "transparency": node.transparency})
@@ -110,13 +132,13 @@ func minimap_pins() -> Dictionary:
 				break
 	return pins
 
-func capture_minimap_crop(stem: String) -> void:
-	var cluster := client.find_child("MinimapCluster", true, false) as Control
-	if cluster == null or not cluster.is_visible_in_tree():
+func capture_control_crop(stem: String, frame_name: String, suffix: String) -> void:
+	var control := client.find_child(frame_name, true, false) as Control
+	if control == null or not control.is_visible_in_tree():
 		return
-	var image := root.get_texture().get_image().get_region(Rect2i(cluster.get_global_rect()))
+	var image := root.get_texture().get_image().get_region(Rect2i(control.get_global_rect()))
 	image.resize(image.get_width() * 3, image.get_height() * 3, Image.INTERPOLATE_NEAREST)
-	image.save_png(artifacts.path_join(stem + "-minimap-3x.png"))
+	image.save_png(artifacts.path_join(stem + "-" + suffix + "-3x.png"))
 
 func click(control: Control) -> void:
 	if control == null:
@@ -125,17 +147,20 @@ func click(control: Control) -> void:
 	var point := control.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
 	motion.position = point
-	Input.parse_input_event(motion)
+	motion.global_position = point
+	root.push_input(motion, true)
 	await process_frame
-	var event := InputEventMouseButton.new()
-	event.position = point
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = true
-	Input.parse_input_event(event)
-	await process_frame
-	event.pressed = false
-	Input.parse_input_event(event)
-	await process_frame
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.pressed = pressed
+		root.push_input(event, true)
+		await process_frame
+	for index in range(3):
+		await process_frame
 
 # Native behavioral checks run against authoritative private-server transitions,
 # actual Environment, rendered map pins, and released world/transport resources.
