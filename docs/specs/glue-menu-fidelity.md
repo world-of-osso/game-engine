@@ -5,6 +5,7 @@ Character-select navigation, deletion/collections, game menu and Settings use Re
 ## What it must do
 
 - [x] CharacterSelectNavBar uses55px root,51px buttons, zero-spacing tray,4px width padding and measured GlueFontNormal label+70px widths; source end-cap/selected/divider art replaces gold rules and colored boxes.
+- [x] REALMS opens a modal Server Selection list over character select, using the Forever RealmList HelpFrame art, column tabs and selected-row highlight. Show exactly one current realm, named by the existing character-list realm label, with the displayed roster count. Type and population show `—` because the authenticated session does not supply either. Choosing the row, Okay, Cancel, X or Escape dismisses the list without changing the roster, selected character, game mode or account connection. No realm switch, logout or reconnect occurs.
 - [x] MainMenuFrame uses260px width,48/34px vertical and28px side padding,zero spacing,20px sections; DialogBorder/DialogHeader and source three-slice button art replace independent framed panels.
 - [x] GlueDialog uses512x256 base container,150x32 input and200x30 buttons, source dialog/tooltip art; existing typed DELETE/countdown gate and actions stay.
 - [x] GlueCollections uses703x595 parent, source IconsFrame/grid anchors,215x173 cards and224x183 selected art at(-4,+5); paging follows the six entries fitting source geometry and clamps stale pages.
@@ -34,6 +35,7 @@ Character-select navigation, deletion/collections, game menu and Settings use Re
 - `godot/ui-model/tests/{character_select,game_menu,options_views,options_policy,menu_primitives}.rs`.
 - `scripts/tests/test_glue_atlas_slices.py` and its real local DB2 fixture.
 - `godot/tests/{glue_menus_capture,options_dropdown_capture}.gd` — native source dimensions and physical click/dismissal boundaries.
+- `godot/tests/character_select_realms.gd` — Forever pointer open/select/close, exactly one selected realm, preserved roster and no account action; optional 3× capture.
 - `godot/tests/{character_select_ui,ui_click_sound}.gd` and `godot/rust/src/ui/ui_sound_click_tests.rs` — Enter World kit routing, default Ogg playback, and authored action mappings.
 
 ## Known gaps (current cycle)

@@ -45,7 +45,7 @@ const TABS: [(FrameName, &str, Option<CharSelectAction>); 5] = [
     (MODE_TAB, "MODE", Some(CharSelectAction::GameModeToggle)),
     (SHOP_TAB, "SHOP", None),
     (MENU_TAB, "MENU", Some(CharSelectAction::Menu)),
-    (REALMS_TAB, "REALMS", Some(CharSelectAction::Back)),
+    (REALMS_TAB, "REALMS", Some(CharSelectAction::OpenRealms)),
     (
         CAMPSITES_TAB,
         "CAMPSITES",
@@ -237,6 +237,7 @@ pub fn sync_top_nav_tabs(registry: &mut FrameRegistry) {
         let selected = match *name {
             CAMPSITES_TAB => campsites_open,
             MODE_TAB => drawer_open,
+            REALMS_TAB => open(registry, "RealmList"),
             _ => false,
         };
         sync_tab(registry, *name, selected);

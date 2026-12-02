@@ -336,7 +336,7 @@ fn top_navigation_uses_retail_geometry_labels_and_actions() {
             Some(CharSelectAction::GameModeToggle),
             None,
             Some(CharSelectAction::Menu),
-            Some(CharSelectAction::Back),
+            Some(CharSelectAction::OpenRealms),
             Some(CharSelectAction::CampsiteToggle),
         ]
     );

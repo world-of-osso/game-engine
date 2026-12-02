@@ -5251,6 +5251,14 @@ textures/130724.blp
 textures/131139.blp
 textures/136580.blp
 textures/131146.blp
+# Forever RealmList.xml HelpFrame pieces and selected-row highlight; WhoFrame sheet above.
+textures/132077.blp
+textures/132078.blp
+textures/132079.blp
+textures/132080.blp
+textures/132081.blp
+textures/132082.blp
+textures/136809.blp
 # Mainline GuildControlUI TranslucentFrameTemplate / UIPanelSquareButton / permission states.
 textures/407328.blp
 textures/407329.blp

@@ -127,7 +127,7 @@ class PlayerBundleTest(unittest.TestCase):
                 (data / name).mkdir(parents=True)
             write_empty_ui_db2(data)
             (data / 'cache/model-asset-index.json').write_text('{"version":1,"assets":[]}')
-            for fdid in bundle.NAV_BAR_FILE_FDIDS:
+            for fdid in bundle.NAV_BAR_FILE_FDIDS | bundle.RECIPE_ALERT_FILE_FDIDS | bundle.REALM_LIST_FILE_FDIDS:
                 (data / f'textures/{fdid}.blp').write_bytes(b'BLP2 fixture')
             asset = data / 'textures/12.blp'
             asset.write_bytes(b'asset')
@@ -409,6 +409,7 @@ class PlayerBundleTest(unittest.TestCase):
             expected_file_fdids = {
                 130757, 423808, 423811, 516763, 516764, 796423, 796424,
                 235399, 1342533, 1342537, 1342538,
+                131139, 132077, 132078, 132079, 132080, 132081, 132082, 136809,
             }
             expected_fdids = (
                 expected_map_fdids | expected_atlas_fdids | expected_file_fdids
