@@ -1,3 +1,7 @@
+## Extracted-only campsite load failures — 2026-12-02
+
+[Campsite load failures](investigations/campsite-fog-and-wmo-selection.md#extracted-only-campsite-load-failures-2026-12-02) records the missing Retail receipt, fixed-point asset staging, Razorwind's 120-batch sky priority overflow, and native 10/10 preview acceptance with bundle-selected model assets.
+
 ## Production game-link RTT — 2026-11-20
 
 [Production transport-only sample](investigations/world-latency-path.md#production-transport-only-sample--november-20-2026) records ICMP, Lightyear ACK/pong, and server work. VERIFIED: 29/30 one-second HUD-equivalent samples were below 60 ms. Authenticated in-world RTT remains unverified.

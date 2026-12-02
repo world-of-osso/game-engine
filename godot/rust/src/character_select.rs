@@ -1,6 +1,8 @@
 //! Selected-roster character and authored campsite ownership, independent of UI projection.
 
 mod background;
+#[cfg(debug_assertions)]
+mod campsite_fixture;
 mod objects;
 
 use std::path::{Path, PathBuf};
