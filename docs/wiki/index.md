@@ -1,3 +1,4 @@
+- [Human inn table step allowance](systems/player-ground.md#human-inn-table-step-allowance--2026-12-02) — the Retail default, separate floor-search reach, and the measured M2 hulls.
 - [Goldshire doodad collision](investigations/goldshire-doodad-collision.md) — Retail placement IDs, authored shed walls, and native player wall queries.
 - [Recipe learning](systems/recipe-learning.md) — common recipe notification, Forever alert, System chat, and Retail sound identities.
 - [Loading art stretch](investigations/loading-art-stretch.md) — two independent stretch bugs, Retail Glue and native DB2 references, and shared Windows/Linux texture receipts.

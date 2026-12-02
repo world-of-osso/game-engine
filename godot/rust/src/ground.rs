@@ -1544,6 +1544,8 @@ mod tests {
             },
             game_object_floor: &|_, _| None,
         };
+        let general_floor = ground.collision_floor(center).unwrap();
+        assert!((general_floor - 1.127809 * scale).abs() < 0.001);
         let mut movement = PlayerMovement::default();
         let mut feet = center - Vec3::X * (3.0 * direction);
         assert!(

@@ -14,6 +14,10 @@ A face is walkable when its world normal satisfies `|n.y| >= cos(MAX_SLOPE_ANGLE
 
 General collision-floor queries retain the 1.6 yd `FLOOR_SEARCH_UP_HEIGHT`. VERIFIED Retail 12.1.5 build 70688 getter `[0x1419fb300,0x1419fb342)` uses float32 bytes `0000803f` (1.0); its conditional scaling and active-step rise accounting are not implemented by this default-limit change. See the [player movement contract](../../specs/player-movement-sync.md#steps-falls-and-touchdown) for evidence and scope.
 
+## Human inn table step allowance — 2026-12-02
+
+VERIFIED from MD20 collision arrays: the small human inn table (FDID 198604) has a level 1.127809 yd top and authored side walls. The full-size table (FDID 198603) has a slightly sloped top between 0.989943 and 1.027598 yd; the 1.0 yd limit alone does not reject every approach to that model. Neither ID is confirmed for the production report. The regression uses the unscaled small table on a level floor and tests opposite edges. The same hull at 0.7 scale provides a 0.78947 yd step control; the Stockade lip below is a separate WMO control.
+
 ## Native ledge walk-off — 2026-11-18
 
 The client used the 1.6 yd upward floor search distance as its grounded step-down distance. It applied that snap before checking Space, so a jump on the ledge-crossing frame started on the lower floor. On private UDP 5895 the client dropped 1.366 yd in one frame off a placed Survival Low Fence and 1.282 yd off the Stockade entrance WMO. Space on those same frames first dropped the feet by 1.238 and 1.154 yd, then launched. The fence's authored layer-32 collision supported the client. The replicated epoch stayed constant; the client moved down while the latest server position was still on the upper surface in both jump runs.

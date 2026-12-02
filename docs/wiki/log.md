@@ -1,3 +1,7 @@
+## Human inn table step allowance — 2026-12-02
+
+[Player ground](systems/player-ground.md#human-inn-table-step-allowance--2026-12-02) records the Retail default step allowance and the authored hull heights. The exact table from the production report is not confirmed.
+
 ## Production game-link RTT — 2026-11-20
 
 [Production transport-only sample](investigations/world-latency-path.md#production-transport-only-sample--november-20-2026) records ICMP, Lightyear ACK/pong, and server work. VERIFIED: 29/30 one-second HUD-equivalent samples were below 60 ms. Authenticated in-world RTT remains unverified.
