@@ -284,8 +284,8 @@ impl GameClient {
         Ok(self.sync_merchant_ui()?)
     }
 
-    /// Both buttons act on the same model hit that supplied the cursor. Only units
-    /// are selectable, even if a game object is usable.
+    /// Both buttons act on the same topmost hit. Right-clicking a nameplate uses
+    /// its owning unit; healer rings remain left-click selection surfaces.
     pub(crate) fn apply_world_pointer_click(
         &mut self,
         hit: WorldPointerHit,
@@ -304,15 +304,16 @@ impl GameClient {
             return Ok(());
         }
         let model = matches!(hit, WorldPointerHit::Model(_));
+        let right_interact = right && (model || matches!(hit, WorldPointerHit::Nameplate(_)));
         let id = hit.id();
-        if (left || model) && self.replica.unit(id).is_some_and(is_unit) {
+        if (left || right_interact) && self.replica.unit(id).is_some_and(is_unit) {
             self.set_target(Some(id));
+        }
+        if right_interact {
+            return self.interact_unit(id);
         }
         if !model {
             return Ok(());
-        }
-        if right {
-            return self.interact_unit(id);
         }
         let advertises_use = cursor.is_some_and(ActiveWowCursor::advertises_world_interaction);
         if advertises_use && self.client_options.hud.interact_on_left_click {

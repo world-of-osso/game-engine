@@ -1165,6 +1165,7 @@ fn run_nameplate_fixture(
             && let Some(player) = player
         {
             nameplate_clicks::echo_targets(app, player)?;
+            nameplate_clicks::record_right_clicks(app, player)?;
         }
         let status = child.try_wait().map_err(|error| error.to_string())?;
         if status.is_some() {
@@ -1175,6 +1176,9 @@ fn run_nameplate_fixture(
         read_nameplate_fixture_output(app, &lines, &mut player, npc, &mut completed)?;
         if let Some(status) = status {
             return if status.success() && completed {
+                if matches!(mode, Mode::NameplateClick { .. }) {
+                    nameplate_clicks::verify_right_clicks(app, npc.ok_or("NPC missing")?)?;
+                }
                 Ok(())
             } else {
                 Err(format!(

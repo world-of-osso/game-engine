@@ -63,12 +63,58 @@ func run_test() -> void:
 	if not await selection(client, id, NPC, "visible untargeted plate with mesh miss"):
 		return
 	await capture_click("owner-selected")
+	if not await verify_right_clicks(client, camera, id, self_id):
+		return
+	qualified = plate_mesh_miss(client, camera, id)
+	if qualified.is_empty():
+		fail("No qualified plate after restoring the hostile NPC")
+		return
 	if not await verify_controls(client, camera, id, self_id, qualified.point):
 		return
 	await capture_click("controls-owner-selected")
 	print("FIXTURE NAMEPLATE_CLICK_DONE")
 	client.free()
 	quit(0)
+
+func verify_right_clicks(client: Node, camera: Camera3D, id: int, self_id: int) -> bool:
+	await tap(KEY_F1)
+	if not await selection(client, self_id, PLAYER, "before hostile right-click"):
+		return false
+	if not await click_hostile_plate(client, camera, id):
+		return false
+	if not await click_hostile_plate(client, camera, id):
+		return false
+	print("FIXTURE NAMEPLATE_CLICK_FRIENDLY")
+	if not await wait_plate_visibility(client, id, false):
+		return false
+	await tap(KEY_F1)
+	if not await selection(client, self_id, PLAYER, "before friendly right-click"):
+		return false
+	var friendly := pick_mesh_point(client, camera, id)
+	if friendly.is_empty():
+		fail("No friendly model point outside a nameplate")
+		return false
+	await click_point(friendly.point, MOUSE_BUTTON_RIGHT)
+	if not await selection(client, id, NPC, "friendly right-click"):
+		return false
+	if client.target_state().auto_attack != null:
+		fail("Friendly right-click started auto-attack: " + str(client.target_state()))
+		return false
+	print("FIXTURE NAMEPLATE_CLICK_SHOW")
+	return await wait_plate_visibility(client, id, true)
+
+func click_hostile_plate(client: Node, camera: Camera3D, id: int) -> bool:
+	var plate := plate_mesh_miss(client, camera, id)
+	if plate.is_empty():
+		fail("No hostile nameplate point separate from its mesh")
+		return false
+	await click_point(plate.point, MOUSE_BUTTON_RIGHT)
+	if not await selection(client, id, NPC, "hostile nameplate right-click"):
+		return false
+	if client.target_state().auto_attack != id:
+		fail("Hostile nameplate right-click did not leave auto-attack running: " + str(client.target_state()))
+		return false
+	return true
 
 func wait_click_npc(client: Node) -> bool:
 	var deadline := Time.get_ticks_msec() + WORLD_LOAD_WAIT_MS
@@ -287,21 +333,22 @@ func move_pointer(point: Vector2) -> void:
 	root.push_input(motion, true)
 	await process_frame
 
-func push_button(point: Vector2, pressed: bool) -> void:
+func push_button(point: Vector2, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
 	event.position = point
 	event.global_position = point
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	event.button_index = button
+	var mask := MOUSE_BUTTON_MASK_RIGHT if button == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_MASK_LEFT
+	event.button_mask = mask if pressed else 0
 	event.pressed = pressed
 	root.push_input(event, true)
 	await process_frame
 
-func click_point(point: Vector2) -> void:
+func click_point(point: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	await move_pointer(point)
 	print("FIXTURE NAMEPLATE_POINTER point=", point, " hovered=", root.gui_get_hovered_control(), " gui_disabled=", root.gui_disable_input)
 	for pressed in [true, false]:
-		await push_button(point, pressed)
+		await push_button(point, pressed, button)
 	for frame in range(3):
 		await process_frame
 
