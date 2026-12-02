@@ -847,11 +847,10 @@ fn floor_under(context: &DrapeContext<'_>, x: f32, z: f32, near: f32) -> Option<
         terrain: context.terrain,
         walls: &|_, _, _| None,
         step_wall_blocked: &|_, _, _| false,
-        game_object_floor: &|feet| {
-            context
-                .space
-                .as_ref()
-                .and_then(|space| crate::game_objects::floor_hit(space, feet))
+        game_object_floor: &|feet, up_height| {
+            context.space.as_ref().and_then(|space| {
+                crate::game_objects::floor_hit_with_up_height(space, feet, up_height)
+            })
         },
     };
     context

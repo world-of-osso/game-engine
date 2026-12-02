@@ -219,8 +219,9 @@ impl GameClient {
                 terrain: &self.terrain,
                 walls: &|_, _, _| None,
                 step_wall_blocked: &|_, _, _| false,
-                game_object_floor: &|feet| {
-                    rays.as_ref().and_then(|rays| rays.borrow_mut().floor(feet))
+                game_object_floor: &|feet, up_height| {
+                    rays.as_ref()
+                        .and_then(|rays| rays.borrow_mut().floor_with_up_height(feet, up_height))
                 },
             };
             let footprint = ground.footprint_floors(low, high);
@@ -271,7 +272,7 @@ impl GameClient {
             terrain: &self.terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         }
     }
 

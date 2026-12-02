@@ -4,13 +4,15 @@ Client and server resolve ADT terrain, WMO floors and authored M2 doodad floors 
 
 ## Rule
 
-`shared::ground::ground_at(feet, terrain_y, wmos)` works in these steps:
+`shared::ground::ground_at_with_up_height(feet, terrain_y, wmos, walkable_only, PLAYER_STEP_UP_HEIGHT)` works in these steps:
 
-1. It casts a vertical segment from `feet.y + STEP_UP_HEIGHT` (1.6 yd, WoWee's grounded step budget) down to `feet.y - FLOOR_SEARCH_DEPTH` (50 yd, AzerothCore `DEFAULT_HEIGHT_SEARCH`). The segment goes through every `WmoCollision` whose world XZ bounds contain the feet.
-2. `select_ground` takes the highest candidate (the terrain or a WMO hit) that is at most `feet.y + STEP_UP_HEIGHT`. A WMO floor wins a tie.
+1. It casts a vertical segment from `feet.y + PLAYER_STEP_UP_HEIGHT` (1.0 yd, Retail default grounded step allowance) down to `feet.y - FLOOR_SEARCH_DEPTH` (50 yd, AzerothCore `DEFAULT_HEIGHT_SEARCH`). The segment goes through every `WmoCollision` whose world XZ bounds contain the feet.
+2. `select_ground` takes the highest candidate (the terrain or a WMO hit) that is at most `feet.y + PLAYER_STEP_UP_HEIGHT`. A WMO floor wins a tie.
 3. If there is no candidate, the result is `None`: the character falls.
 
 A face is walkable when its world normal satisfies `|n.y| >= cos(MAX_SLOPE_ANGLE)`. The test is two-sided because collision-only faces have no reliable winding.
+
+General collision-floor queries retain the 1.6 yd `FLOOR_SEARCH_UP_HEIGHT`. VERIFIED Retail 12.1.5 build 70688 getter `[0x1419fb300,0x1419fb342)` uses float32 bytes `0000803f` (1.0); its conditional scaling and active-step rise accounting are not implemented by this default-limit change. See the [player movement contract](../../specs/player-movement-sync.md#steps-falls-and-touchdown) for evidence and scope.
 
 ## Native ledge walk-off — 2026-11-18
 

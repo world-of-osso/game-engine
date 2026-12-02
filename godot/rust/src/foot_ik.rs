@@ -13,7 +13,7 @@ use game_engine_core::foot_ik::{
 use glam::{Quat, Vec3};
 use godot::{classes::Skeleton3D, prelude::*};
 use serde::Serialize;
-use shared::ground::STEP_UP_HEIGHT;
+use shared::ground::FLOOR_SEARCH_UP_HEIGHT;
 
 /// A foot above the lower foot by more than this is swinging, not planted.
 pub const STANCE_LIFT: f32 = 0.12;
@@ -316,8 +316,8 @@ fn reuses_ground_sample(
 }
 
 fn target_is_within_step(target: f32, foot_y: f32) -> bool {
-    let lowest = foot_y - STEP_UP_HEIGHT;
-    let highest = foot_y + STEP_UP_HEIGHT;
+    let lowest = foot_y - FLOOR_SEARCH_UP_HEIGHT;
+    let highest = foot_y + FLOOR_SEARCH_UP_HEIGHT;
     (lowest..=highest).contains(&target)
 }
 
@@ -337,8 +337,8 @@ fn surface_target(
     sole_height: f32,
     surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<VisibleSurfaceSample>,
 ) -> Option<(f32, Option<Vec3>)> {
-    let surface_floor = foot.y - sole_height - STEP_UP_HEIGHT;
-    let surface_ceiling = foot.y - sole_height + STEP_UP_HEIGHT;
+    let surface_floor = foot.y - sole_height - FLOOR_SEARCH_UP_HEIGHT;
+    let surface_ceiling = foot.y - sole_height + FLOOR_SEARCH_UP_HEIGHT;
     let surface = surface_at(foot.x, foot.z, surface_ceiling, surface_floor)?;
     let target = surface.height + sole_height;
     target_is_within_step(target, foot.y).then_some((target, surface.normal))
@@ -475,8 +475,8 @@ fn set_bone_rotation(skeleton: &mut Gd<Skeleton3D>, bone: usize, wanted: Quat, w
 #[cfg(test)]
 mod tests {
     use super::{
-        FootSample, STEP_UP_HEIGHT, VisibleSurfaceSample, reuses_ground_sample, surface_target,
-        target_is_within_step,
+        FLOOR_SEARCH_UP_HEIGHT, FootSample, VisibleSurfaceSample, reuses_ground_sample,
+        surface_target, target_is_within_step,
     };
     use glam::Vec3;
 
@@ -501,10 +501,10 @@ mod tests {
         let (target, sampled_normal) = surface_target(foot, ankle, &mut surface_at).unwrap();
         let (x, z, floor, ceiling) = queried.unwrap();
         assert_eq!((x, z), (foot.x, foot.z));
-        assert!((floor - (foot.y - ankle - STEP_UP_HEIGHT)).abs() < 1e-5);
-        assert!((ceiling - (foot.y - ankle + STEP_UP_HEIGHT)).abs() < 1e-5);
+        assert!((floor - (foot.y - ankle - FLOOR_SEARCH_UP_HEIGHT)).abs() < 1e-5);
+        assert!((ceiling - (foot.y - ankle + FLOOR_SEARCH_UP_HEIGHT)).abs() < 1e-5);
         assert!((target - (500.23 + ankle)).abs() < 1e-5);
-        assert!((target - foot.y).abs() <= STEP_UP_HEIGHT);
+        assert!((target - foot.y).abs() <= FLOOR_SEARCH_UP_HEIGHT);
         assert_eq!(sampled_normal, Some(normal));
     }
 

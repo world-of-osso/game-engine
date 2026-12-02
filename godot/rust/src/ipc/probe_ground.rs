@@ -35,7 +35,9 @@ impl crate::GameClient {
             step_wall_blocked: &|from, to, top| {
                 crate::wmo::step_clearance::step_wall_blocked(&space, from, to, top)
             },
-            game_object_floor: &|point| crate::game_objects::floor_hit(&space, point),
+            game_object_floor: &|point, up_height| {
+                crate::game_objects::floor_hit_with_up_height(&space, point, up_height)
+            },
         };
         let mut rays = Vec::new();
         for layer in [2_u32, 8, 32] {
@@ -77,7 +79,7 @@ impl crate::GameClient {
                         &space,
                         raised,
                         destination,
-                        feet.y + shared::ground::STEP_UP_HEIGHT,
+                        feet.y + shared::ground::FLOOR_SEARCH_UP_HEIGHT,
                     );
                     probe["headroom_triangles"] = crate::wmo::step_clearance::diagnose_step_wall(
                         &space, landing, landing, landing.y,

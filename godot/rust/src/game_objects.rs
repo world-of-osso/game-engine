@@ -1461,8 +1461,16 @@ fn place_on_transport(node: &mut Gd<Node3D>, pose: shared::transport_route::Tran
 
 /// Dedicated authored GO collision, using the same step/search/normal rules as M2 floors.
 pub(crate) fn floor_hit(space: &Gd<PhysicsDirectSpaceState3D>, feet: glam::Vec3) -> Option<f32> {
+    floor_hit_with_up_height(space, feet, shared::ground::FLOOR_SEARCH_UP_HEIGHT)
+}
+
+pub(crate) fn floor_hit_with_up_height(
+    space: &Gd<PhysicsDirectSpaceState3D>,
+    feet: glam::Vec3,
+    up_height: f32,
+) -> Option<f32> {
     Some(
-        walkable_floor_hit(space, feet)?
+        walkable_floor_hit(space, feet, up_height)?
             .get("position")?
             .to::<Vector3>()
             .y,
@@ -1473,7 +1481,7 @@ pub(crate) fn floor_object_contact(
     space: &Gd<PhysicsDirectSpaceState3D>,
     feet: glam::Vec3,
 ) -> Option<(u64, f32)> {
-    let hit = walkable_floor_hit(space, feet)?;
+    let hit = walkable_floor_hit(space, feet, shared::ground::FLOOR_SEARCH_UP_HEIGHT)?;
     let height = hit.get("position")?.to::<Vector3>().y;
     let mut node = hit
         .get("collider")?
@@ -1491,8 +1499,9 @@ pub(crate) fn floor_object_contact(
 fn walkable_floor_hit(
     space: &Gd<PhysicsDirectSpaceState3D>,
     feet: glam::Vec3,
+    up_height: f32,
 ) -> Option<VarDictionary> {
-    let (from, to) = floor_ray(feet);
+    let (from, to) = floor_ray(feet, up_height);
     let mut query = PhysicsRayQueryParameters3D::create(from, to)
         .expect("Godot could not allocate game-object floor ray parameters");
     query.set_collision_mask(GAME_OBJECT_LAYER);
@@ -1500,9 +1509,9 @@ fn walkable_floor_hit(
 }
 
 /// The floor ray's ends: from a step above `feet` down to the floor search depth.
-fn floor_ray(feet: glam::Vec3) -> (Vector3, Vector3) {
+fn floor_ray(feet: glam::Vec3, up_height: f32) -> (Vector3, Vector3) {
     (
-        Vector3::from_array((feet + glam::Vec3::Y * shared::ground::STEP_UP_HEIGHT).to_array()),
+        Vector3::from_array((feet + glam::Vec3::Y * up_height).to_array()),
         Vector3::from_array((feet - glam::Vec3::Y * shared::ground::FLOOR_SEARCH_DEPTH).to_array()),
     )
 }
@@ -1585,7 +1594,11 @@ impl FloorRays {
 
     /// `floor_hit` for `feet`.
     pub(crate) fn floor(&mut self, feet: glam::Vec3) -> Option<f32> {
-        let (from, to) = floor_ray(feet);
+        self.floor_with_up_height(feet, shared::ground::FLOOR_SEARCH_UP_HEIGHT)
+    }
+
+    pub(crate) fn floor_with_up_height(&mut self, feet: glam::Vec3, up_height: f32) -> Option<f32> {
+        let (from, to) = floor_ray(feet, up_height);
         let meets = |(min, max): &(glam::Vec3, glam::Vec3)| {
             feet.x >= min.x - FLOOR_RAY_BOUNDS_SLACK
                 && feet.x <= max.x + FLOOR_RAY_BOUNDS_SLACK

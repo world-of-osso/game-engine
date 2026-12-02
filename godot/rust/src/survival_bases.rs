@@ -322,7 +322,7 @@ impl crate::GameClient {
             terrain: &self.terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let top = hit.map_or(0.0, |(_, _, z)| z) + PROBE_LIFT + footprint;
         self.account

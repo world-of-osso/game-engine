@@ -49,7 +49,7 @@ fn walk_frames(faces: &[[Vec3; 3]], snap: bool, speed: f32, fps: f32, frames: us
         tile.first_hit(origin, origin + direction * length)
             .map(|fraction| fraction * length)
     };
-    let floor = |feet| tile.floor_height(feet);
+    let floor = |feet, up_height| tile.floor_height_with_up_height(feet, up_height);
     let ground = TerrainGround {
         terrain: &terrain,
         walls: &walls,
@@ -96,7 +96,7 @@ fn blocked_horizontal_move_reports_wall_clamp() {
         terrain: &terrain,
         walls: &|_, _, _| Some(0.0),
         step_wall_blocked: &|_, _, _| false,
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let (position, reason) = ground.validate_move_with_reason(Vec3::ZERO, Vec3::X * 0.1, true);
     assert_eq!(position, Vec3::ZERO);
@@ -135,7 +135,7 @@ fn ramp_lip_authored_stockade_advances_onto_upper_floor() {
 fn ramp_lip_wall_taller_than_step_budget_blocks() {
     let mut faces = authored_faces();
     let x = 108.26844;
-    let top = FEET.y + STEP_UP_HEIGHT + 1.0;
+    let top = FEET.y + PLAYER_STEP_UP_HEIGHT + 1.0;
     faces[0] = [
         Vec3::new(x, top, 2.0),
         Vec3::new(x, top, 5.0),
@@ -228,9 +228,9 @@ fn walk_toward_tall_wall(floor_height: impl Fn(f32) -> f32) -> Vec3 {
         tile.first_hit(origin, origin + direction * length)
             .map(|fraction| fraction * length)
     };
-    let floor = |feet: Vec3| {
-        shared::ground::select_ground(feet.y, None, [floor_height(feet.x)])
-            .map(|ground| ground.height)
+    let floor = |feet: Vec3, up_height: f32| {
+        let height = floor_height(feet.x);
+        (height <= feet.y + up_height).then_some(height)
     };
     TerrainGround {
         terrain: &terrain,

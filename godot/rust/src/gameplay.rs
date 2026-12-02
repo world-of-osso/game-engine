@@ -886,10 +886,12 @@ impl crate::GameClient {
             terrain: &self.terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|feet| {
+            game_object_floor: &|feet, up_height| {
                 space.as_ref().and_then(|space| {
                     colliding
-                        .then(|| crate::game_objects::floor_hit(space, feet))
+                        .then(|| {
+                            crate::game_objects::floor_hit_with_up_height(space, feet, up_height)
+                        })
                         .flatten()
                 })
             },
@@ -1132,7 +1134,9 @@ impl crate::GameClient {
             step_wall_blocked: &|from, to, top| {
                 crate::wmo::step_clearance::step_wall_blocked(&space, from, to, top)
             },
-            game_object_floor: &|feet| crate::game_objects::floor_hit(&space, feet),
+            game_object_floor: &|feet, up_height| {
+                crate::game_objects::floor_hit_with_up_height(&space, feet, up_height)
+            },
         };
         let before = glam::Vec3::new(current.x, current.y, current.z);
         let support_before = self
@@ -1351,7 +1355,9 @@ fn follow_waypoint(
         step_wall_blocked: &|from, to, top| {
             crate::wmo::step_clearance::step_wall_blocked(&space, from, to, top)
         },
-        game_object_floor: &|feet| crate::game_objects::floor_hit(&space, feet),
+        game_object_floor: &|feet, up_height| {
+            crate::game_objects::floor_hit_with_up_height(&space, feet, up_height)
+        },
     };
     Ok(path.follow(
         waypoint,
@@ -1740,7 +1746,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let yaw = std::f32::consts::FRAC_PI_2;
         let mut movement = PlayerMovement::default();
@@ -1768,7 +1774,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let yaw = std::f32::consts::FRAC_PI_2;
         let mut movement = PlayerMovement::default();
@@ -1933,7 +1939,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement {
             grounded: false,
@@ -2005,7 +2011,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let bed = seabed(&terrain);
         let top = swim_top(WATER);
@@ -2128,7 +2134,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let bed = seabed(&terrain);
         let mut movement = PlayerMovement::default();
@@ -2174,7 +2180,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let top = swim_top(WATER);
         let mut movement = PlayerMovement::default();
@@ -2236,7 +2242,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let top = swim_top(WATER);
         let mut movement = PlayerMovement::default();
@@ -2285,7 +2291,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let top = swim_top(WATER);
         let start = Vec3::new(SHORE.x, top - 1.0, DEEP_Z);
@@ -2352,7 +2358,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let bed = seabed(&terrain);
         let pitch = 0.5_f32;
@@ -2440,7 +2446,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2484,7 +2490,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2547,7 +2553,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2610,7 +2616,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2655,7 +2661,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2683,7 +2689,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let start = SHORE + Vec3::Y * 50.0;
         let wall_x = start.x + 0.25;
@@ -2740,7 +2746,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2799,7 +2805,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2828,7 +2834,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         movement.set_can_fly(true);
@@ -2876,7 +2882,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         let mut input = PhysicalInput::default();
