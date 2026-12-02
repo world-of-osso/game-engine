@@ -536,7 +536,8 @@ mod tests {
             shared.insert(skin);
             shared.insert(state.clone());
             let mut registry = FrameRegistry::new(1920.0, 1080.0);
-            Screen::new(minimap_cluster_screen).sync(&shared, &mut registry);
+            let mut screen = Screen::new(minimap_cluster_screen);
+            screen.sync(&shared, &mut registry);
             crate::minimap::apply_minimap_postsetup(&state, &mut registry);
             let frame = registry
                 .get(
@@ -560,6 +561,28 @@ mod tests {
                 crate::minimap::minimap_texture_fdids(&state, skin)
                     .contains(&crate::minimap::CORPSE_ARROW_FDID)
             );
+            // The same marker frame changes from a directional arrow to the map's
+            // gravestone when the player returns within range.
+            let near = MinimapClusterState {
+                blips: vec![marker],
+                ..Default::default()
+            };
+            shared.insert(near.clone());
+            screen.sync(&shared, &mut registry);
+            crate::minimap::apply_minimap_postsetup(&near, &mut registry);
+            let frame = registry
+                .get(registry.get_by_name("MinimapCorpse0").unwrap())
+                .unwrap();
+            let Some(ui_toolkit::frame::WidgetData::Texture(texture)) = frame.widget_data.as_ref()
+            else {
+                panic!("in-range corpse texture");
+            };
+            assert_eq!(
+                texture.source,
+                ui_toolkit::widgets::texture::TextureSource::FileDataId(136_441)
+            );
+            assert_eq!(texture.rotation, 0.0);
+            assert!(crate::minimap::minimap_texture_fdids(&near, skin).contains(&136_441));
             let rotated = MinimapView::new([112.0, -7.0], 0)
                 .masked(style.mask)
                 .rotated(std::f32::consts::FRAC_PI_2);
