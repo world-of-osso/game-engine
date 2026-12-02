@@ -2085,10 +2085,30 @@ impl Account {
         let Some(username) = self.layout_username.as_deref() else {
             return Ok(None);
         };
+        self.account_ui_layout_path(username).map(Some)
+    }
+
+    fn account_ui_layout_path(&self, username: &str) -> Result<PathBuf, String> {
         let base =
             game_engine_core::client_options_data::options_path().with_file_name("ui_layout.ron");
         game_engine_core::ui_layout_account::account_layout_path(&base, &self.hostname, username)
-            .map(Some)
+    }
+
+    fn remembered_game_mode(&self) -> Result<Option<u32>, String> {
+        let Some(username) = self.pending_layout_username.as_deref() else {
+            return Ok(None);
+        };
+        game_engine_core::ui_layout_data::last_game_mode(&self.account_ui_layout_path(username)?)
+    }
+
+    fn remember_current_game_mode(&self) -> Result<(), String> {
+        if let Some(path) = self.signed_in_hud_layout_path()? {
+            game_engine_core::ui_layout_data::save_last_game_mode(
+                &path,
+                self.session.game_modes.current,
+            )?;
+        }
+        Ok(())
     }
 
     fn read_token(&self) -> Result<Option<String>, String> {
@@ -3058,7 +3078,11 @@ impl Account {
         if message.is::<GameModeCharacterList>() {
             let list: GameModeCharacterList = decode(message)?;
             let (mode_id, error) = (list.mode_id, list.error.clone());
+            let previous_mode = self.session.game_modes.current;
             let effects = self.session.receive_game_mode_characters(list);
+            if error.is_none() && self.session.game_modes.current != previous_mode {
+                self.remember_current_game_mode()?;
+            }
             output.push(AccountEvent::GameModeCharacters { mode_id, error });
             output.push(AccountEvent::RosterChanged);
             return self.apply_effects(effects, output);
@@ -3225,10 +3249,16 @@ impl Account {
             if self.session.reconnect_phase == ReconnectPhase::Inactive {
                 validate_startup_name(&response, startup.preselected_name.as_deref())?;
             }
+            let last_game_mode = if response.success {
+                self.remembered_game_mode()?
+            } else {
+                None
+            };
             let options = SessionOptions {
                 preselected_name: startup.preselected_name.as_deref(),
                 auto_enter_world: startup.auto_enter_world,
                 startup_screen: startup.startup_screen,
+                last_game_mode,
             };
             return Ok(self.session.receive_login(response, options));
         }
@@ -3243,7 +3273,11 @@ impl Account {
             self.survival_scavenging = Default::default();
             self.survival_bases = Default::default();
             self.survival_fields = Default::default();
-            return Ok(self.session.receive_enter_world(decode(message)?));
+            let response: EnterWorldResponse = decode(message)?;
+            if response.success {
+                self.remember_current_game_mode()?;
+            }
+            return Ok(self.session.receive_enter_world(response));
         }
         if message.is::<ForcedDisconnect>() {
             return Ok(self.session.receive_forced_disconnect(decode(message)?));

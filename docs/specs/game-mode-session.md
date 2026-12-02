@@ -4,7 +4,8 @@ Character select lists characters by game mode (Retail `C_GameRules`: `GetCurren
 
 ## What it must do
 
-- [x] A successful login or registration resets the session to the standard mode and asks the server for its modes (`GameModeListRequest`); the login character list is the standard mode's.
+- [x] A successful login or registration receives the standard character list and asks the server for its modes (`GameModeListRequest`). After login, ordinary character-select startup and world logout request the account's last confirmed non-standard mode before revealing the roster; the standard list is not shown in between. Explicit named/world-entry startup shortcuts retain their requested roster.
+- [x] Store the last successfully selected or entered mode in the existing account/realm `ui_layout.ron`, independently of character and layout. A missing setting uses Standard. If the server refuses the remembered mode, show its error and the authenticated Standard roster without overwriting the preference.
 - [x] `GameModeList` replaces the hosted modes; it never changes the current mode, which follows the last character list.
 - [x] Selecting a mode sends `SelectGameMode` only for a hosted, enabled mode other than the current one, and only while no other switch is in flight; a failed send leaves nothing pending.
 - [x] A `GameModeCharacterList` for the asked-for mode replaces the roster and the current mode; a refused switch keeps both and shows the server's reason.
@@ -34,7 +35,8 @@ Character select lists characters by game mode (Retail `C_GameRules`: `GetCurren
 
 ## Tests asserting this spec
 
-- `godot/session/tests/game_modes.rs` — mode list, selection rules, mode lists and survival details, refused switch, survivor creation, survivor and standard reconnect.
+- `godot/session/tests/game_modes.rs` — mode list, selection rules, mode lists and survival details, refused switch, survivor creation, survivor and standard reconnect, remembered roster after logout and fresh session login.
+- `godot/core/src/ui_layout_data.rs` tests — last-mode round trip, account isolation and preservation of window positions.
 - `godot/rust/src/account_game_modes_tests.rs` — wire messages through `Account::dispatch_message`, including the banner event with the server world name, and failed selection send.
 - `godot/ui-model/src/survival_zone_text.rs` — fade-in, hold, fade-out and expiry.
 - `godot/session/tests/survival_skills.rs` — snapshot kept and dropped.

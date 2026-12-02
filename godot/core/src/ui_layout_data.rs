@@ -15,6 +15,8 @@ struct LayoutFile {
     edit_mode: EditModeLayoutsFile,
     #[serde(default)]
     housing_storage_panel: crate::housing::StoragePanelSettings,
+    #[serde(default)]
+    last_game_mode: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -421,6 +423,19 @@ pub fn window_position(
         .and_then(|windows| windows.get(root).copied()))
 }
 
+pub fn last_game_mode(path: &Path) -> Result<Option<u32>, String> {
+    Ok(read_layout(path)?.last_game_mode)
+}
+
+pub fn save_last_game_mode(path: &Path, mode_id: u32) -> Result<(), String> {
+    let mut file = read_layout(path)?;
+    if file.last_game_mode == Some(mode_id) {
+        return Ok(());
+    }
+    file.last_game_mode = Some(mode_id);
+    write_layout(path, &file)
+}
+
 pub fn load_housing_storage_panel(
     path: &Path,
 ) -> Result<crate::housing::StoragePanelSettings, String> {
@@ -471,6 +486,24 @@ pub fn reset_window_positions(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_game_mode_round_trips_in_the_account_layout() {
+        let path = temp_layout("game-mode");
+        let other = temp_layout("other-game-mode");
+        assert_eq!(last_game_mode(&path).unwrap(), None);
+        save_window_position(&path, 17, "WorldMapFrame", [210.0, 104.0]).unwrap();
+        save_last_game_mode(&path, 100001).unwrap();
+        assert_eq!(last_game_mode(&path).unwrap(), Some(100001));
+        assert_eq!(last_game_mode(&other).unwrap(), None);
+        save_last_game_mode(&path, 8).unwrap();
+        assert_eq!(last_game_mode(&path).unwrap(), Some(8));
+        assert_eq!(
+            window_position(&path, 17, "WorldMapFrame").unwrap(),
+            Some([210.0, 104.0])
+        );
+        fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn housing_storage_panel_clamps_snaps_and_persists_without_replacing_other_layout_state() {
