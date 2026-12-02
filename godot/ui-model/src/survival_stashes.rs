@@ -1,7 +1,6 @@
 //! Survival corpse stashes (game-server `docs/specs/survival-mode.md` section 7 "Death"):
 //! the bag contents a dead survivor left at its death place, shown to it and its group on
-//! the minimap (the corpse arrow, Retail `Rotating-MinimapCorpseArrow`) and the world map
-//! (a corpse pin), and offered back with a StaticPopup when a survivor stands within reach.
+//! both maps through `corpse_markers`, and offered back with a StaticPopup when within reach.
 
 use shared::protocol::{DeathPositionSnapshot, SurvivalCorpseStash, SurvivalCorpseStashes};
 
@@ -107,26 +106,6 @@ impl StashFlow {
             None
         }
     }
-}
-
-/// The corpse arrow of every stash on `map_id`; a distant one stays on the map edge in its
-/// true direction (the own corpse's rule, `death_flow::corpse_minimap_blip`).
-pub fn stash_minimap_blips(
-    stashes: &SurvivalCorpseStashes,
-    view: &game_engine_core::minimap_data::MinimapView,
-    map_id: u32,
-) -> Vec<crate::minimap::MinimapBlip> {
-    stashes
-        .stashes
-        .iter()
-        .filter(|stash| u32::from(stash.position.map_id) == map_id)
-        .map(|stash| crate::death_flow::corpse_blip(stash.stash_id, &stash.position, view))
-        .collect()
-}
-
-/// The world map pin label of a stash.
-pub fn stash_pin_label(stash: &SurvivalCorpseStash) -> String {
-    format!("{}'s belongings", stash.owner_name)
 }
 
 #[cfg(test)]

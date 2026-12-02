@@ -291,6 +291,7 @@ pub mod mail_format;
 pub mod mail_frame_component;
 
 pub mod achievements;
+pub mod corpse_markers;
 pub mod death_flow;
 pub mod dungeon_progress;
 pub mod raid_info;

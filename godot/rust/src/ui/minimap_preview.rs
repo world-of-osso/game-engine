@@ -196,6 +196,72 @@ impl RegistryUi {
         result.err().unwrap_or_default().as_str().into()
     }
 
+    /// Add a server-shaped survival stash and chapter POI after mounting the minimap.
+    #[func]
+    fn set_survival_minimap_preview(
+        &mut self,
+        north: f32,
+        east: f32,
+        poi_north: f32,
+        poi_east: f32,
+    ) -> GString {
+        use game_engine_core::minimap_data::MinimapView;
+        use game_engine_ui_model::corpse_markers::corpse_minimap_blips;
+        use game_engine_ui_model::minimap::cluster_style;
+        use game_engine_ui_model::survival_story::story_minimap_blips;
+        use shared::protocol::{
+            DeathPositionSnapshot, SurvivalCorpseStash, SurvivalCorpseStashes, SurvivalStoryPoi,
+        };
+
+        let result = (|| {
+            let model = self.model.as_mut().ok_or("Minimap preview not mounted")?;
+            model.postsetup = ScreenPostsetup::Minimap;
+            let mut state = model
+                .shared
+                .get::<MinimapClusterState>()
+                .ok_or("Missing minimap state")?
+                .clone();
+            let style = cluster_style(ActiveSkin::Forever);
+            let view = MinimapView::new([-9465.0, -74.0], 0).masked(style.mask);
+            let stashes = SurvivalCorpseStashes {
+                reach_yd: 5.0,
+                stashes: vec![SurvivalCorpseStash {
+                    stash_id: 1,
+                    owner_character_id: 30,
+                    owner_name: "Wren".into(),
+                    position: DeathPositionSnapshot {
+                        map_id: 0,
+                        x: view.center[0] + north,
+                        y: 56.0,
+                        z: view.center[1] + east,
+                    },
+                    stacks: 2,
+                    expires_in_secs: 7000,
+                }],
+            };
+            let poi = SurvivalStoryPoi {
+                objective_id: 101,
+                map_id: 0,
+                position: [
+                    view.center[0] + poi_north,
+                    -(view.center[1] + poi_east),
+                    56.0,
+                ],
+                label: "Goldshire".into(),
+            };
+            state.blips = story_minimap_blips(&view, 0, &[poi]);
+            state.blips.extend(corpse_minimap_blips(
+                &Default::default(),
+                &stashes,
+                &view,
+                0,
+                style.map_size,
+            ));
+            self.set_state(state)
+        })();
+        result.err().unwrap_or_default().as_str().into()
+    }
+
     /// Offline Forever minimap chrome, badge and tracker for capture_ui_screen.gd.
     #[func]
     pub fn show_forever_minimap_preview(&mut self) -> GString {

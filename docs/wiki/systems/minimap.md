@@ -37,6 +37,14 @@ Indoor WMO rendering is not implemented. `adc7d3a66` exports `WMOMinimapTexture`
 
 The host keeps the set of NPCs it has queried. It sends one `QuestGiverStatusQuery` for newly mirrored `QUESTGIVER` NPCs, and drops NPCs that leave replication. `Account` stores each `QuestGiverStatusMultiple` entry; the server re-sends the statuses after every quest change. `Available` and `Reward` produce blips; the other statuses produce none, and trivial quests stay hidden as with Retail's default tracking.
 
+## Corpse and story markers
+
+VERIFIED by the headless Forever preview at the production projection: a dynamically added story POI (`poi-town`, FDID 1121272) and corpse arrow shared the player's Artwork rank and covered it at coincident coordinates. The native renderer orders equal-rank siblings by stable frame ID, not authored insertion position. The north-edge corpse arrow also appeared in the black title band because the fixed `0.44` clamp ignored it. The 3× before captures and fixture output are in `/syncthing/AgentShared/2026-12-02/minimap-corpse/`. The preview supplies server-shaped snapshots; it is not proof of an actual server death/release.
+
+The player arrow now uses the Overlay draw layer. [Death flow](death-flow.md) owns the common world-map/minimap corpse source and in-range versus edge art; story POIs retain the coordinates from `SurvivalStoryPois` and use the existing `story_minimap_blips` projection.
+
+VERIFIED: the paired headless native fixture completed 3/3 cases after the change (coincident, near, north edge); all geometry and z-index checks passed. The private production `d8c7d01439` server also created a Survival Militia character through the ordinary UI. It died, clicked Release Spirit and reached Goldshire at 50% health. Its 17.23-yard-east stash drew 9 pixels east of the player arrow, and the world map reported the same stash as `Corpse` at (0.426018, 0.659261). The Goldshire story POI was five pixels north of the arrow on the minimap and labelled Goldshire on the world map, which identifies the gold-roof icon at the release point. The player's z-index 2 exceeded both pins' z-index 1. Moving the player south placed the existing stash's directional arrow at (1794, 40), below the title band ending at y=30. Live 3× crops and state receipts are in the same artifact directory. The first death followed a private admin positioning error (fall); a second death after release did not remove the existing stash. This proof covers the received marker positions and actual release, not body model rendering or terrain asset completeness.
+
 ## Quest objectives
 
 [Quest map objectives](quest-map-objectives.md) owns client-local/server POI geometry, blue fill and selected rim art, numbered icons, super-tracking and completion updates. Its proof ledger includes both-skin private real-quest minimap captures.

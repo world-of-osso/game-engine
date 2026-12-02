@@ -10,7 +10,7 @@ use game_engine_core::input_bindings_data::InputAction;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::quest_area_data::quest_area_overlay;
 use game_engine_ui_model::world_map_frame_component::{
-    MapPin, MapPinType, PANEL_SLOT, QUEST_AREA_TEXTURE_SIZE, QuestMapPanel, WORLD_MAP_CLOSE_BUTTON,
+    MapPin, PANEL_SLOT, QUEST_AREA_TEXTURE_SIZE, QuestMapPanel, WORLD_MAP_CLOSE_BUTTON,
     WORLD_MAP_MAXIMIZE_BUTTON, WorldMapClick, WorldMapDisplay, WorldMapFrameState, WorldMapLayout,
     world_map_frame_screen, world_map_texture_fdids,
 };
@@ -350,39 +350,14 @@ impl GameClient {
         state
             .pins
             .extend(self.world_map_quest_offer_pins(&data.catalog, state.map_id));
-        if let Some(corpse) = self.death_flow.corpse()
-            && let Some([x, y]) = data.catalog.map_position(
+        state
+            .pins
+            .extend(game_engine_ui_model::corpse_markers::corpse_map_pins(
+                &self.death_flow,
+                &self.survival_health.stashes,
+                &data.catalog,
                 state.map_id,
-                u32::from(corpse.map_id),
-                engine_to_world([corpse.x, corpse.y, corpse.z]),
-            )
-        {
-            state.pins.push(MapPin {
-                pin_type: MapPinType::Corpse,
-                quest_id: None,
-                label: "Corpse".into(),
-                badge: String::new(),
-                x,
-                y,
-            });
-        }
-        for stash in &self.survival_health.stashes.stashes {
-            let at = &stash.position;
-            if let Some([x, y]) = data.catalog.map_position(
-                state.map_id,
-                u32::from(at.map_id),
-                engine_to_world([at.x, at.y, at.z]),
-            ) {
-                state.pins.push(MapPin {
-                    pin_type: MapPinType::Corpse,
-                    quest_id: None,
-                    label: game_engine_ui_model::survival_stashes::stash_pin_label(stash),
-                    badge: String::new(),
-                    x,
-                    y,
-                });
-            }
-        }
+            ));
         Some(state)
     }
 

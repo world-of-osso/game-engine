@@ -1,6 +1,9 @@
 ## Extracted-only campsite load failures — 2026-12-02
 
 [Campsite load failures](investigations/campsite-fog-and-wmo-selection.md#extracted-only-campsite-load-failures-2026-12-02) records the missing Retail receipt, fixed-point asset staging, Razorwind's 120-batch sky priority overflow, and native 10/10 preview acceptance with bundle-selected model assets.
+## Survival minimap markers — 2026-12-02
+
+[Corpse and story markers](systems/minimap.md#corpse-and-story-markers): VERIFIED headless before captures reproduce late-pin overlap and a north-edge arrow in the title band; after captures pass 3/3. A private production-server Survival release confirms both-map stash positions, Goldshire story POI identity, visible arrow precedence and north-rim geometry.
 
 ## Production game-link RTT — 2026-11-20
 
