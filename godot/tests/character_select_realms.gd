@@ -26,7 +26,7 @@ func run() -> void:
             return
         if not require(shown(ui, "RealmList"), "REALMS did not open the list"):
             return
-        var rows := ui.find_children("CurrentRealmRow*", "Button", true, false)
+        var rows: Array[Node] = ui.find_children("CurrentRealmRow*", "Button", true, false)
         if not require(rows.size() == 1, "Expected exactly one realm row"):
             return
         if not require(ui.frame_text("CurrentRealmName") == ui.frame_text("CharacterListRealmLabel"), "Realm name differs from character list"):
