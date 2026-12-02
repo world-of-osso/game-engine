@@ -611,7 +611,7 @@ impl PlayerMovement {
         let proposed = contacts(current, current + velocity * delta, delta);
         let moved = ground.validate_swim_move(current, proposed);
         self.rose |= moved.y != current.y;
-        let floor = match ground.probe(moved) {
+        let floor = match ground.probe_non_grounded_movement(moved) {
             GroundState::Supported(height) => Some(height),
             _ => None,
         };
@@ -636,7 +636,7 @@ impl PlayerMovement {
         contacts: &mut dyn FnMut(Vec3, Vec3, f32) -> Vec3,
         delta: f32,
     ) -> Vec3 {
-        let floor = |feet: Vec3| match ground.probe(feet) {
+        let floor = |feet: Vec3| match ground.probe_non_grounded_movement(feet) {
             GroundState::Supported(height) => Some(height),
             _ => None,
         };
@@ -679,7 +679,7 @@ impl PlayerMovement {
         let Some(surface) = ground.water_surface(moved) else {
             return moved;
         };
-        let floor = match ground.probe(moved) {
+        let floor = match ground.probe_non_grounded_movement(moved) {
             GroundState::Supported(height) => Some(height),
             _ => None,
         };

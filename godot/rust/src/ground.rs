@@ -49,6 +49,15 @@ pub(crate) struct TerrainGround<'a> {
 
 impl TerrainGround<'_> {
     pub fn probe(&self, feet: Vec3) -> GroundState {
+        self.probe_with_up_height(feet, PLAYER_STEP_UP_HEIGHT)
+    }
+
+    /// General support search for swimming and flight, not grounded steps.
+    pub fn probe_non_grounded_movement(&self, feet: Vec3) -> GroundState {
+        self.probe_with_up_height(feet, FLOOR_SEARCH_UP_HEIGHT)
+    }
+
+    fn probe_with_up_height(&self, feet: Vec3, up_height: f32) -> GroundState {
         if !self.is_global_wmo()
             && !self
                 .terrain
@@ -57,7 +66,7 @@ impl TerrainGround<'_> {
         {
             return GroundState::Unloaded;
         }
-        match self.sample(feet) {
+        match self.sample_with_up_height(feet, up_height) {
             Some(ground) => GroundState::Supported(ground.height),
             None => GroundState::Unsupported,
         }
@@ -194,13 +203,17 @@ impl TerrainGround<'_> {
     }
 
     fn sample(&self, feet: Vec3) -> Option<Ground> {
-        let center = self.sample_point(feet, PLAYER_STEP_UP_HEIGHT);
+        self.sample_with_up_height(feet, PLAYER_STEP_UP_HEIGHT)
+    }
+
+    fn sample_with_up_height(&self, feet: Vec3, up_height: f32) -> Option<Ground> {
+        let center = self.sample_point(feet, up_height);
         let tolerance = shared::movement::GROUND_SNAP_THRESHOLD;
         if center.is_some_and(|ground| ground.height >= feet.y - tolerance) {
             return center;
         }
         floor_footprint(feet)
-            .filter_map(|point| self.sample_point(point, PLAYER_STEP_UP_HEIGHT))
+            .filter_map(|point| self.sample_point(point, up_height))
             .filter(|ground| (ground.height - feet.y).abs() <= tolerance)
             .max_by(|a, b| a.height.total_cmp(&b.height))
             .map(|mut ground| {
@@ -634,7 +647,7 @@ impl TerrainGround<'_> {
             return shore;
         }
         let proposed = clamp_movement_to_walls(current, proposed, self.walls);
-        match self.sample(proposed) {
+        match self.sample_with_up_height(proposed, FLOOR_SEARCH_UP_HEIGHT) {
             Some(ground) => proposed.with_y(proposed.y.max(ground.height)),
             None if self.terrain.height_at(proposed.x, proposed.z).is_some() => current,
             None => proposed,
@@ -1557,6 +1570,9 @@ mod tests {
         };
         let general_floor = ground.collision_floor(center).unwrap();
         assert!((general_floor - 1.127809 * scale).abs() < 0.001);
+        assert!(
+            matches!(ground.probe_non_grounded_movement(center), GroundState::Supported(height) if (height - general_floor).abs() < 0.001)
+        );
         let mut movement = PlayerMovement::default();
         let mut feet = center - Vec3::X * (3.0 * direction);
         assert!(
