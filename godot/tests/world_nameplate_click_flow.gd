@@ -46,8 +46,8 @@ func run_test() -> void:
 	if not await turn_until_plate(client, id):
 		return
 	var rules: Dictionary = client.nameplate_rules(id)
-	if rules.targeted or not rules.in_combat_with_player or not rules.shown:
-		fail("Untargeted combat-visible prerequisite: " + str(rules))
+	if rules.targeted or not rules.in_combat_with_player or not rules.shown or rules.reaction != "Hostile":
+		fail("Untargeted hostile combat-visible prerequisite: " + str(rules))
 		return
 	if client.nameplate_state().has(self_id):
 		fail("Local player unexpectedly has a projected plate")
@@ -85,7 +85,7 @@ func verify_right_clicks(client: Node, camera: Camera3D, id: int, self_id: int) 
 	if not await click_hostile_plate(client, camera, id):
 		return false
 	print("FIXTURE NAMEPLATE_CLICK_FRIENDLY")
-	if not await wait_plate_visibility(client, id, false):
+	if not await wait_faction(client, id, 35, "Friendly") or not await wait_plate_visibility(client, id, false):
 		return false
 	await tap(KEY_F1)
 	if not await selection(client, self_id, PLAYER, "before friendly right-click"):
@@ -94,6 +94,10 @@ func verify_right_clicks(client: Node, camera: Camera3D, id: int, self_id: int) 
 	if friendly.is_empty():
 		fail("No friendly model point outside a nameplate")
 		return false
+	await move_pointer(friendly.point)
+	if client.merchant_state().cursor != "Speak":
+		fail("Friendly model did not acquire its gossip cursor")
+		return false
 	await click_point(friendly.point, MOUSE_BUTTON_RIGHT)
 	if not await selection(client, id, NPC, "friendly right-click"):
 		return false
@@ -101,7 +105,17 @@ func verify_right_clicks(client: Node, camera: Camera3D, id: int, self_id: int) 
 		fail("Friendly right-click started auto-attack: " + str(client.target_state()))
 		return false
 	print("FIXTURE NAMEPLATE_CLICK_SHOW")
-	return await wait_plate_visibility(client, id, true)
+	return await wait_faction(client, id, 21, "Hostile") and await wait_plate_visibility(client, id, true)
+
+func wait_faction(client: Node, id: int, faction: int, reaction: String) -> bool:
+	var deadline := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var rules: Dictionary = client.nameplate_rules(id)
+		if rules.get("faction_template") == faction and rules.get("reaction") == reaction:
+			return true
+	fail("NPC never acquired faction %d (%s): %s" % [faction, reaction, client.nameplate_rules(id)])
+	return false
 
 func click_hostile_plate(client: Node, camera: Camera3D, id: int) -> bool:
 	var plate := plate_mesh_miss(client, camera, id)

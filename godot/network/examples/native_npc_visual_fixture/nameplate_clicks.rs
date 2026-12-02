@@ -86,11 +86,15 @@ pub(super) fn seed_layout(project: &FixtureProject, address: SocketAddr) -> Resu
 pub(super) fn prepare(app: &mut App, player: Entity, npc: Entity) {
     app.init_resource::<RightClickRequests>();
     app.world_mut()
+        .entity_mut(player)
+        .insert(UnitFactionTemplate(1));
+    app.world_mut()
         .entity_mut(npc)
-        // Use an authored display that is present in the imported coverage catalog.
+        // Use an authored display in the coverage catalog with the Survival zombie faction.
         .insert((
             CombatStatus(true),
             UnitTarget(Some(player.to_bits())),
+            UnitFactionTemplate(21),
             ModelDisplay {
                 display_id: CLICK_DISPLAY_ID,
             },
@@ -110,9 +114,9 @@ pub(super) fn apply_control(
         return Ok(true);
     }
     let (combat, flags, faction, npc_flags) = match line {
-        "FIXTURE NAMEPLATE_CLICK_HIDE" => (false, 0, 14, 0),
-        "FIXTURE NAMEPLATE_CLICK_NOT_SELECTABLE" => (true, UNIT_FLAG_NOT_SELECTABLE, 14, 0),
-        "FIXTURE NAMEPLATE_CLICK_SHOW" => (true, 0, 14, 0),
+        "FIXTURE NAMEPLATE_CLICK_HIDE" => (false, 0, 21, 0),
+        "FIXTURE NAMEPLATE_CLICK_NOT_SELECTABLE" => (true, UNIT_FLAG_NOT_SELECTABLE, 21, 0),
+        "FIXTURE NAMEPLATE_CLICK_SHOW" => (true, 0, 21, 0),
         "FIXTURE NAMEPLATE_CLICK_FRIENDLY" => (false, 0, 35, NpcFlags::GOSSIP),
         _ => return Ok(false),
     };
