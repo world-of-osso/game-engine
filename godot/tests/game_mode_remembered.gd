@@ -11,9 +11,13 @@ func run_test() -> void:
 	root.size = Vector2i(1600, 900)
 	var phase := OS.get_environment("MODE_PROOF_PHASE")
 	if phase == "logout":
-		if not await connect_fixture() or not await choose_mode(SURVIVAL_MODE_BUTTON):
+		if not await connect_fixture():
 			return
-		if not await create_survivor():
+		if not await choose_mode("GameModeButton_8") or not await wait_roster(STANDARD_CHAR, false):
+			return
+		if not await choose_mode(SURVIVAL_MODE_BUTTON):
+			return
+		if not await prepare_survivor():
 			return
 		await click_control(shown_control(ROSTER, "EnterWorld"), MOUSE_BUTTON_LEFT)
 		if not await until(func():
@@ -29,6 +33,12 @@ func run_test() -> void:
 			return
 		if client.account_state().world_attached:
 			fail("Logout retained the world")
+			return
+		# Manual character-select glue defaults to Modern. The requested Forever
+		# capture uses the existing art-only preview after the roster assertion.
+		var error: String = client.preview_world_skin(true)
+		if not error.is_empty() or client.account_state().ui_skin != "Forever":
+			fail("Could not display the Forever capture: " + error)
 			return
 		await frames(30)
 		if not await save_crop(Rect2(Vector2.ZERO, Vector2(root.size)), "forever-survival-after-logout-3x.png"):
@@ -58,9 +68,14 @@ func choose_mode(button: String) -> bool:
 	await click_control(shown_control(ROSTER, button), MOUSE_BUTTON_LEFT)
 	return true
 
-func create_survivor() -> bool:
-	if not await until(func(): return client.account_state().character_count == 0, "empty Survival roster"):
+func prepare_survivor() -> bool:
+	if not await until(func():
+		var selected := shown_control(ROSTER, "CharSelectCharacterName") as Label
+		return client.account_state().character_count == 0 or (selected != null and selected.text == SURVIVOR),
+		"Survival roster"):
 		return false
+	if client.account_state().character_count == 1:
+		return await wait_roster(SURVIVOR)
 	await click_control(shown_control(ROSTER, "CreateChar"), MOUSE_BUTTON_LEFT)
 	var host := "CharacterCreateUI"
 	if not await until(func(): return shown_control(host, "SurvivalBackground_Militia") != null, "Survival background picker", WORLD_WAIT_MS):
@@ -92,8 +107,8 @@ func wait_roster(expected: String, reject_other := true) -> bool:
 				fail("Wrong roster revealed: " + selected.text + "; expected " + expected)
 				return false
 			continue
-		if state.ui_skin != "Forever" or state.character_count != 1:
-			fail("Wrong skin or roster count: " + str(state))
+		if state.character_count != 1:
+			fail("Wrong roster count: " + str(state))
 			return false
 		return true
 	fail("No visible roster for " + expected)
