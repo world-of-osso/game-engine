@@ -82,6 +82,8 @@ func start() -> void:
 						if node is Label or node is RichTextLabel:
 							item.text = node.text
 						state.controls.append(item)
+				state.minimap_pins = minimap_pins()
+				capture_minimap_crop(command.stem)
 				for node in client.find_children("*", "MeshInstance3D", true, false):
 					if node.transparency > 0.0:
 						state.meshes.append({"path": str(node.get_path()), "transparency": node.transparency})
@@ -89,6 +91,32 @@ func start() -> void:
 				print("DEATHLOOP CAPTURE ", command.stem)
 				if command.has("expect"):
 					verify(state, command.expect, command.stem)
+
+# Capture the actual projected controls, including late-arriving POIs.
+func minimap_pins() -> Dictionary:
+	var cluster := client.find_child("MinimapCluster", true, false) as Control
+	var pins := {}
+	if cluster == null or not cluster.is_visible_in_tree():
+		return pins
+	var prefixes := ["MinimapPlayerArrow", "MinimapBlip", "MinimapTrackedUnit", "MinimapStoryAreaPoi", "MinimapCorpse", "MinimapMember", "MinimapTarget", "MinimapVignette", "MinimapObjective", "MinimapSuperTrack", "MinimapWorldQuest"]
+	for node in cluster.find_children("*", "Control", true, false):
+		if not node.is_visible_in_tree():
+			continue
+		for prefix in prefixes:
+			if node.name.begins_with(prefix):
+				var rect: Rect2 = node.get_global_rect()
+				var center := rect.get_center()
+				pins[str(node.name)] = {"center": [center.x, center.y], "z": node.z_index}
+				break
+	return pins
+
+func capture_minimap_crop(stem: String) -> void:
+	var cluster := client.find_child("MinimapCluster", true, false) as Control
+	if cluster == null or not cluster.is_visible_in_tree():
+		return
+	var image := root.get_texture().get_image().get_region(Rect2i(cluster.get_global_rect()))
+	image.resize(image.get_width() * 3, image.get_height() * 3, Image.INTERPOLATE_NEAREST)
+	image.save_png(artifacts.path_join(stem + "-minimap-3x.png"))
 
 func click(control: Control) -> void:
 	if control == null:
@@ -122,6 +150,20 @@ func verify(state: Dictionary, expected: Dictionary, stem: String) -> void:
 		for pin in state.world_map.get("pins", []):
 			present = present or pin.type == "Corpse"
 		checks.append({"name": "world-map corpse pin", "pass": present == bool(expected.corpse_pin), "actual": present})
+	if expected.has("minimap_corpse_pin"):
+		var found := false
+		for name in state.minimap_pins:
+			found = found or name.begins_with("MinimapCorpse")
+		checks.append({"name": "minimap corpse pin", "pass": found == bool(expected.minimap_corpse_pin), "actual": found})
+	if expected.get("arrow_above_pins", false):
+		var arrow: Dictionary = state.minimap_pins.get("MinimapPlayerArrow", {})
+		var above := not arrow.is_empty()
+		var count := 0
+		for name in state.minimap_pins:
+			if name != "MinimapPlayerArrow":
+				count += 1
+				above = above and int(arrow.get("z", -1)) > int(state.minimap_pins[name].z)
+		checks.append({"name": "player arrow above every pin", "pass": above and count > 0, "actual": state.minimap_pins})
 	if expected.has("world_attached"):
 		checks.append({"name": "world-exit release", "pass": state.account.world_attached == bool(expected.world_attached), "actual": state.account.world_attached})
 	if expected.has("connected"):
