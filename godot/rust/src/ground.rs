@@ -332,7 +332,7 @@ impl TerrainGround<'_> {
         let target = self.sample(target_feet);
         if snap && self.steep_solid_blocks_ascent(current, target_feet, target) {
             if let Some(solid) = target.filter(|solid| solid.surface == Surface::Wmo)
-                && self.wmo_step_is_clear(current, target_feet, solid.height)
+                && self.wmo_connected_contact_is_clear(current, target_feet, solid.height)
             {
                 return (
                     self.apply_floor_rules(current, proposed, target, snap),
@@ -491,7 +491,7 @@ impl TerrainGround<'_> {
     }
 
     fn wmo_connected_contact_is_clear(&self, current: Vec3, target: Vec3, contact: f32) -> bool {
-        if !shared::ground::connected_wmo_step(self.wmo_step_faces(), current, target, contact) {
+        if !shared::ground::connected_wmo_step(self.wmos(), current, target, contact) {
             return false;
         }
         let Some(top) = self.wmo_obstacle_top(current, target) else {
@@ -503,40 +503,6 @@ impl TerrainGround<'_> {
         clamp_movement_to_walls(raised, across, self.walls) == across
             && !(self.step_wall_blocked)(raised, across, current.y + PLAYER_STEP_UP_HEIGHT)
             && !(self.step_wall_blocked)(landing, landing, contact)
-    }
-
-    fn wmo_step_is_clear(&self, current: Vec3, target: Vec3, obstacle_height: f32) -> bool {
-        if self.wmo_connected_contact_is_clear(current, target, obstacle_height) {
-            return true;
-        }
-        let movement = (target - current).with_y(0.0);
-        let direction = movement.normalize_or_zero();
-        (1..=8).any(|index| {
-            let distance = index as f32 * 0.25;
-            if distance < movement.length() {
-                return false;
-            }
-            let probe = current + direction * distance;
-            let Some(landing) = self.static_ground(probe, true, PLAYER_STEP_UP_HEIGHT) else {
-                return false;
-            };
-            if landing.surface != Surface::Wmo || landing.height > current.y + PLAYER_STEP_UP_HEIGHT
-            {
-                return false;
-            }
-            let Some(top) = self.wmo_obstacle_top(current, probe) else {
-                return false;
-            };
-            if top < obstacle_height {
-                return false;
-            }
-            let raised = current.with_y(top.max(landing.height));
-            let destination = probe.with_y(raised.y);
-            let landing_feet = probe.with_y(landing.height);
-            clamp_movement_to_walls(raised, destination, self.walls) == destination
-                && !(self.step_wall_blocked)(raised, destination, current.y + PLAYER_STEP_UP_HEIGHT)
-                && !(self.step_wall_blocked)(landing_feet, landing_feet, landing.height)
-        })
     }
 
     /// Only a wall-blocked move attempts a step: unobstructed ramps keep their
