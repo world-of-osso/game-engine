@@ -15,9 +15,26 @@ func load_scene(fixture: Node, id: int) -> String:
 		if not error.is_empty():
 			return error
 		if fixture.call("ready"):
-			return ""
+			return check_razorwind_sky(fixture) if id == 145 else ""
 		await process_frame
 	return "Timed out waiting for the complete preview"
+
+# The authored 120-batch Razorwind Shores sky must retain distinct ordered draw
+# priorities below the fog cone and transparent scene geometry.
+func check_razorwind_sky(fixture: Node) -> String:
+	var sky := fixture.find_child("AuthoredSky7409758", true, false)
+	if sky == null:
+		return "Missing authored Razorwind Shores sky"
+	var priorities: Array[int] = []
+	for child in sky.get_children():
+		if child is MeshInstance3D:
+			priorities.append(child.get_surface_override_material(0).render_priority)
+	if priorities.size() != 120:
+		return "Expected 120 sky batches, got %d" % priorities.size()
+	for i in range(priorities.size()):
+		if priorities[i] >= -1 or (i > 0 and priorities[i] <= priorities[i - 1]):
+			return "Wrong sky batch draw priorities: %s" % [priorities]
+	return ""
 
 func run() -> void:
 	root.size = Vector2i(1280, 720)

@@ -235,9 +235,11 @@ pub(crate) struct WorldLighting {
 /// transparents by priority first, so these stay below the world's (0): the sky view draws
 /// before the world, and water or particles in front of the far plane blend over it.
 /// Godot's priorities start at -128; a model's batches take consecutive priorities in its band.
-const STARS_PRIORITIES: RangeInclusive<i32> = -128..=-113;
-pub(super) const PLANETS_PRIORITY: i32 = -112;
-const SKYBOX_PRIORITIES: RangeInclusive<i32> = -111..=-2;
+// Stars FDID 130629 has two source batches; housing sky FDID 7409758 has 120.
+// Reserve priorities for the actual stars and place every sky batch before the fog cone.
+const STARS_PRIORITIES: RangeInclusive<i32> = -128..=-127;
+pub(super) const PLANETS_PRIORITY: i32 = -126;
+const SKYBOX_PRIORITIES: RangeInclusive<i32> = -125..=-2;
 pub(super) const FOG_CONE_PRIORITY: i32 = -1;
 
 const SKY_DOME_SHADER: &str = "res://shaders/sky_dome.gdshader";
