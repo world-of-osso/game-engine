@@ -49,3 +49,18 @@ Godot applies MAVG as the interior ambient (`wmo/scene.rs` `wmo_interior_ambient
 Capture `data/diagnostics/wmo-fog-20260928/campsite-5.png`: the far ship and walls move toward teal, for example (16,17,18) → (16,22,25) and (37,32,26) → (35,37,33). Near pixels do not change. Retail stays much brighter and bluer, and the fog does not explain that. Fog can only pull pixels toward (21, 80, 99), which is darker than Retail's lit ship. At this density, 150 yd of fog is about 5%. The remaining gap is lighting or content (the 1,663 unplaced MODD doodads, including light shafts), not fog selection.
 - Scene 7: MH2O water uses the placeholder procedural shader (pale fresnel sheet), not Retail liquid colours and textures.
 - Fixed in `736ed0f6`: `M2 variation 1 has zero duration` in scene 7 came from `pa_redbird_stand.m2` (FDID 588287), Stand variation 1 with duration 0 and frequency 30583. See [weighted loop variations](../systems/animation.md#weighted-loop-variations).
+
+## Extracted-only campsite load failures (2026-12-02)
+
+VERIFIED: the Windows character-select log recorded `CampsiteObjects: model 577391: No verified asset receipt for wow FDID 577390.blp`. Campsite selection requests a local `CharacterPreview` rebuild, not a server operation. The shared index had the Retail M2 owner but no Retail texture owner; the Forever receipt cannot satisfy a Retail request. The flat 577390 BLP matches the installed Retail 12.1.5.70961 root content key `912594c525755cfbcfc5d4afaa1763b5`. The production loader correctly rejected an unauthenticated flat substitution.
+
+The same extracted-only native test uncovered missing Retail M2 and BLP owners across nine of the ten offered scenes. A separate engine failure appeared after authenticating Razorwind Shores' sky FDID 7409758: its primary skin 7410548 authors 120 batches, but the sky band had only 110 consecutive priorities. Stars FDID 130629 authors two batches. The fix reserves two stars slots, one planet slot, 124 sky slots and the final negative fog-cone slot; every sky batch keeps its original relative order.
+
+VERIFIED: the new `campsite_extracted_only.gd` fixture completed all ten offered scenes (1, 4, 5, 7, 25, 119, 145, 146, 155, 158) using the production native preview, an empty install, fresh Godot user data, and bundle-selected indexed product payloads. It reports `ALL_CASES_DONE 10/10`, no Godot errors, zero forbidden CASC accesses, and verifies the 120 distinct ordered Razorwind sky priorities. The asset recovery package contains 208 authenticated Retail owners and 146 companion aliases; it was staged, not published, on 2026-12-02. This is a campsite preview acceptance test, not a full-world or Windows acceptance certificate.
+
+### Sources
+
+- [Campsite preview](../../../godot/rust/src/character_select/background.rs) — strict readiness and background failure boundary.
+- [Sky priority allocation](../../../godot/rust/src/lighting/mod.rs) — authored sky draw bands.
+- [Extracted-only campsite fixture](../../../godot/tests/campsite_extracted_only.gd) — native regression against the offered catalog.
+- [Product-isolated model assets](../../specs/product-isolated-model-assets.md) — authenticated owner contract, no unqualified fallback.
