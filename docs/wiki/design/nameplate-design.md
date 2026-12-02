@@ -31,6 +31,12 @@ The Godot client implements Retail's CVar-driven visibility, not the target-firs
 - The fill uses the Bevy skins, desaturated at load and tinted by `FactionTemplate` reaction. Class colours are not applied yet. The native HUD health-bars switch hides frame/fill while retaining a centered label; Accessibility colorblind mode changes player labels to cyan and NPC labels to yellow without changing fill tint. The HUD distance slider now applies alpha 1 through the camera-to-health-body boundary, then `nameplateMinAlpha` beyond it for unselected plates (`72689598a`), not a gradual fade to zero. Selected plates bypass that camera-distance step; CVar viewer-to-unit eligibility remains separate. See [current distance contract](../../specs/nameplate-style.md). Independent verification fresh-runs those authored controls on a replicated enemy NPC, including live health visibility, retained name, NPC label restoration, unchanged fill tint, and independent CVar eligibility (`/tmp/claude/verify-native-nameplate-options.md`). A pure test covers exact player cyan and NPC yellow labels, but live player-label rendering remains unproven: player-vs-player attacks are rejected, friendly-player plates default off, and no authored control enables them (`/tmp/claude/nameplate-player-*.log`).
 - Automation: `nameplate_state()` lists shown plates (alpha, occluded, anchor, rects); `nameplate_rules(id)` returns the rule inputs for any unit.
 
+## Right-click on the owning unit (2026-12-02)
+
+VERIFIED from deployed client `df9c076b2`: `877987749` made the topmost nameplate take precedence over a mesh hit, and `3295481bf` then restricted right-click selection and interaction to `WorldPointerHit::Model`. A hostile nameplate right-click therefore sent neither selection nor `AttackSwing` in either game mode. INFERRED: this also affects a visible model wherever its own nameplate covers it (see [NPC anchor height](../investigations/npc-nameplate-height.md)).
+
+The corrected `merchant.rs::apply_world_pointer_click` routes right-clicks on models and their nameplates through the same owning-unit interaction path. It retains left-click selection and the healer ground-ring exception. The [mouse interaction contract](../../specs/soft-interact.md#mouse-interaction) describes this behavior. The native Forever fixture checks a hostile plate point outside its mesh, repeated attack input, and friendly model interaction on UDP; execution on the corrected build is pending.
+
 ## Intended display states
 
 | State | When | Content |
@@ -97,6 +103,8 @@ Cast bars and elite/quest markers come after the base system validates.
 
 - [`godot/core/src/rendering/ui/nameplate_visibility_data.rs`](../../../godot/core/src/rendering/ui/nameplate_visibility_data.rs) — Retail CVar visibility and occluded-alpha rules
 - [`godot/rust/src/nameplates.rs`](../../../godot/rust/src/nameplates.rs) — Godot plates, model-anchor resolution, occlusion ray and automation
+- [`godot/rust/src/unit_pick.rs`](../../../godot/rust/src/unit_pick.rs) and [`merchant.rs`](../../../godot/rust/src/merchant.rs) — topmost hit selection and owning-unit interaction
+- [`godot/tests/world_nameplate_click_flow.gd`](../../../godot/tests/world_nameplate_click_flow.gd) and [`nameplate_clicks.rs`](../../../godot/network/examples/native_npc_visual_fixture/nameplate_clicks.rs) — physical input and private UDP request assertions
 - [`godot/rust/src/world_models.rs`](../../../godot/rust/src/world_models.rs) — scaled NPC visual root and nameplate height metadata
 - [`godot/core/src/game/creatures/creature_display_cache.rs`](../../../godot/core/src/game/creatures/creature_display_cache.rs) — DB2 `GeoBox` extent import and cache rebuild
 - [`godot/core/src/game/creatures/creature_display_data.rs`](../../../godot/core/src/game/creatures/creature_display_data.rs) — display geometry and authored above-character height policy

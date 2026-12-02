@@ -1,3 +1,7 @@
+## Nameplate right-click — 2026-12-02
+
+[Nameplate interaction](design/nameplate-design.md#right-click-on-the-owning-unit-2026-12-02) records the input-routing regression in `877987749` and `3295481bf` and the owning-unit correction. Native fixed-build proof is pending.
+
 ## Production game-link RTT — 2026-11-20
 
 [Production transport-only sample](investigations/world-latency-path.md#production-transport-only-sample--november-20-2026) records ICMP, Lightyear ACK/pong, and server work. VERIFIED: 29/30 one-second HUD-equivalent samples were below 60 ms. Authenticated in-world RTT remains unverified.
