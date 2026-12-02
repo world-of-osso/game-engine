@@ -46,7 +46,7 @@ impl INode3D for CampsitePreviewFixture {
 #[godot_api]
 impl CampsitePreviewFixture {
     #[func]
-    fn offered_scenes(&self) -> VarDictionary {
+    fn read_offered_scenes(&self) -> VarDictionary {
         let mut result = VarDictionary::new();
         match crate::authored_campsites(&self.data_root) {
             Ok(campsites) => {
@@ -76,7 +76,7 @@ impl CampsitePreviewFixture {
     }
 
     #[func]
-    fn ready(&self) -> bool {
+    fn preview_ready(&self) -> bool {
         self.preview.is_ready()
     }
 }

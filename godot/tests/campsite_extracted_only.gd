@@ -14,7 +14,7 @@ func load_scene(fixture: Node, id: int) -> String:
 		var error: String = fixture.tick()
 		if not error.is_empty():
 			return error
-		if fixture.call("ready"):
+		if fixture.preview_ready():
 			return check_razorwind_sky(fixture) if id == 145 else ""
 		await process_frame
 	return "Timed out waiting for the complete preview"
@@ -45,7 +45,7 @@ func run() -> void:
 		return
 	var fixture: Node = ClassDB.instantiate("CampsitePreviewFixture")
 	root.add_child(fixture)
-	var scenes: Dictionary = fixture.offered_scenes()
+	var scenes: Dictionary = fixture.read_offered_scenes()
 	if scenes.has("error") or scenes.size() < 2:
 		push_error("Missing offered campsite catalog: %s" % scenes)
 		quit(1)
