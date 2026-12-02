@@ -13,7 +13,7 @@ The survival health HUD shows a survivor's injuries, wound infection, illness an
 - [x] A dead survivor's Retail DEATH dialog names where releasing takes it: the server's `SurvivalHealth.release_to` swaps the text as Retail's dialog does in `OnShow` (Mainline/GameDialogDefs.lua:195-199), on Retail `DEATH_RELEASE_NOTIMER` (GlobalStrings 16261, "You have died. Release to the nearest graveyard?"): "You have died. Release to your bed?" or "You have died. Release to Goldshire?" (the nearest start point). A dialog already open takes the text when it arrives.
 - [x] A treatment in progress (`SurvivalHealth.treating`) runs on the Retail `PlayerCastingBarFrame` (the replicated-cast bar path, `PlateCasts`): the treatment item's name and icon, the server's total and remaining time; it finishes when the treatment ends on time and shows Interrupted when the server stops it earlier. Retail names a bandage's bar after its use spell ("First Aid"); the client has no item-to-spell table, so it shows the item's name.
 - [x] A Medic's triage is one system chat line: the target and each condition with its count and time.
-- [x] Each corpse stash of the survivor and its group gets the own corpse's minimap arrow (`Rotating-MinimapCorpseArrow`, on the map edge in its true direction when far) and a world map corpse pin labelled "<owner>'s belongings".
+- [x] Each corpse stash of the survivor and its group gets the same [corpse marker](minimap.md#map) as an owner's released corpse: gravestone in range, directional arrow at the rim, and a world map pin labelled "<owner>'s belongings".
 - [x] A living survivor within the server's reach of a stash is asked with a StaticPopup ("Take back your belongings?", or "Take <owner>'s belongings?" for a group-mate's) and Accept sends `RecoverCorpseStash` once; a declined offer comes back only after leaving reach.
 - [x] Live proof: the row, three tooltips, death, release, the stash arrow and pin, the offer and the recovered bags in Stormwind Countryside on a private server, Forever skin, with 3× crops; the survival DEATH dialog ("You have died. Release to Goldshire?"), the conditions row again and the Linen Bandage and Full Moonshine cast bars in run 7 (`shots/`, `crops/`; run 5 in `shots-run5/`, `crops-run5/`).
 
@@ -26,7 +26,7 @@ The survival health HUD shows a survivor's injuries, wound infection, illness an
 ## Implementation inventory
 
 - `godot/ui-model/src/survival_conditions.rs` — `SurvivalConditions` (icons, counts, durations, tooltips), `triage_line`.
-- `godot/ui-model/src/survival_stashes.rs` — `StashFlow` (stash offer popup), minimap arrows, world map pin labels.
+- `godot/ui-model/src/survival_stashes.rs` — `StashFlow` (stash offer popup); `corpse_markers.rs` — the common corpse/stash pin source.
 - `godot/ui-model/src/ui/screens/buff_frame_component.rs` — `aura_button_contents`, shared with BuffFrame.
 - `godot/ui-model/src/game/aura_display_data.rs` — `seconds_to_time_abbrev`.
 - `godot/ui-model/src/death_flow.rs` — `corpse_blip`, shared with the own corpse; `set_release_text`, `survival_release_text`.
@@ -42,7 +42,7 @@ The survival health HUD shows a survivor's injuries, wound infection, illness an
 ## Tests asserting this spec
 
 - `godot/ui-model/src/survival_conditions_tests.rs` — Bitten with times, later stages and the antidote course, injuries (stacks, healing, risk), urgency order and textures, triage line.
-- `godot/ui-model/src/survival_stashes_tests.rs` — offer and accept, decline until leaving reach, minimap arrows and pin labels.
+- `godot/ui-model/src/survival_stashes_tests.rs` — offer and accept, decline until leaving reach, minimap positions; `ui_map_data_tests.rs` — released stash position and label on both maps.
 - `godot/ui-model/src/survival_treatment_tests.rs` — the treatment cast, its clock, finish and interruption.
 - `godot/ui-model/src/death_flow.rs` `deathstate_survivor_release_names_its_place_both_skins` — the start point and bed texts, also for an open dialog.
 - `godot/ui-survival/tests/conditions.rs` — row geometry and centring, button insides and tooltip, empty row.

@@ -61,4 +61,6 @@ func run() -> void:
 		if image.save_png(output.path_join(prefix + "-" + pose[0] + "-3x.png")) != OK:
 			quit(1)
 			return
+	if verify and not failed:
+		print("ALL_CASES_DONE 3/3")
 	quit(1 if failed else 0)

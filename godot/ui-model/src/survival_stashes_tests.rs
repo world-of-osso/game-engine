@@ -86,22 +86,28 @@ fn declined_offers_wait_until_the_survivor_leaves_reach() {
     let _ = PopupOutcome::Accepted;
 }
 
-/// Each stash on the map gets a corpse arrow named for its id.
+/// Each stash on the map gets a corpse marker named for its id.
 #[test]
-fn stashes_get_corpse_arrows_on_their_map() {
+fn stashes_get_corpse_markers_on_their_map() {
+    use crate::corpse_markers::corpse_minimap_blips;
+    use crate::death_flow::DeathFlow;
+    use crate::minimap::BlipKind;
     let view = MinimapView {
         center: [-9_465.0, -74.0],
         diameter: 300.0,
         mask: MapMask::Round,
         rotation: 0.0,
     };
-    let blips = stash_minimap_blips(&stashes(), &view, 0);
+    let list = stashes();
+    let flow = DeathFlow::default();
+    let blips = corpse_minimap_blips(&flow, &list, &view, 0, 198.0);
     assert_eq!(
         blips.iter().map(|blip| blip.unit).collect::<Vec<_>>(),
         [1, 2]
     );
     assert_eq!(blips[0].offset, [0.0, 0.0]);
-    assert!(blips[1].offset[1] < 0.0, "north of the player is up");
-    assert!(stash_minimap_blips(&stashes(), &view, 1).is_empty());
-    assert_eq!(stash_pin_label(&stashes().stashes[1]), "Moss's belongings");
+    assert_eq!(blips[0].kind, BlipKind::Corpse { edge: false });
+    assert_eq!(blips[1].kind, BlipKind::Corpse { edge: false });
+    assert!((blips[1].offset[1] + 65.0 / 300.0).abs() < 0.00001);
+    assert!(corpse_minimap_blips(&flow, &list, &view, 1, 198.0).is_empty());
 }

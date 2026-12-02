@@ -98,7 +98,7 @@ func minimap_pins() -> Dictionary:
 	var pins := {}
 	if cluster == null or not cluster.is_visible_in_tree():
 		return pins
-	var prefixes := ["MinimapPlayerArrow", "MinimapBlip", "MinimapTrackedUnit", "MinimapStoryAreaPoi", "MinimapCorpse", "MinimapMember", "MinimapTarget", "MinimapVignette", "MinimapObjective", "MinimapSuperTrack", "MinimapWorldQuest"]
+	var prefixes := ["MinimapPlayerArrow", "MinimapBlip", "MinimapTrackedUnit", "MinimapStoryAreaPoi", "MinimapCorpse", "MinimapMember", "MinimapTarget", "MinimapVignette", "MinimapQuestObjective", "MinimapSuperTrack", "MinimapWorldQuest"]
 	for node in cluster.find_children("*", "Control", true, false):
 		if not node.is_visible_in_tree():
 			continue

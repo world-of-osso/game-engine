@@ -83,6 +83,73 @@ fn map_position_matches_retail_coordinates() {
 }
 
 #[test]
+fn released_survivor_stash_uses_the_same_goldshire_position_on_both_maps() {
+    use crate::corpse_markers::{corpse_map_pins, corpse_minimap_blips};
+    use crate::death_flow::DeathFlow;
+    use crate::minimap::{BlipKind, cluster_style};
+    use game_engine_core::minimap_data::MinimapView;
+    use shared::protocol::{
+        DeathPositionSnapshot, DeathSnapshot, DeathStateSnapshot, DeathStateUpdate,
+        SurvivalCorpseStash, SurvivalCorpseStashes,
+    };
+    use ui_toolkit::atlas::ActiveSkin;
+
+    let [x, y, height] = GOLDSHIRE;
+    let position = DeathPositionSnapshot {
+        map_id: 0,
+        x,
+        y: height,
+        z: -y,
+    };
+    let mut flow = DeathFlow::default();
+    let mut stashes = SurvivalCorpseStashes {
+        reach_yd: 5.0,
+        stashes: Vec::new(),
+    };
+    let death = |state| DeathStateUpdate {
+        snapshot: Some(DeathSnapshot {
+            state,
+            corpse: Some(position.clone()),
+            graveyard: None,
+            can_resurrect_at_corpse: false,
+            spirit_healer_available: false,
+        }),
+        message: None,
+        error: None,
+    };
+    flow.receive(death(DeathStateSnapshot::Dead));
+    assert!(corpse_map_pins(&flow, &stashes, catalog(), ELWYNN).is_empty());
+    // Survival release respawns alive and the stash retains the prior death position.
+    flow.receive(death(DeathStateSnapshot::Alive));
+    stashes.stashes.push(SurvivalCorpseStash {
+        stash_id: 42,
+        owner_character_id: 7,
+        owner_name: "Wren".into(),
+        position: position.clone(),
+        stacks: 3,
+        expires_in_secs: 7200,
+    });
+    let pins = corpse_map_pins(&flow, &stashes, catalog(), ELWYNN);
+    assert_eq!(pins.len(), 1);
+    assert_eq!(pins[0].label, "Wren's belongings");
+    assert!(close([pins[0].x, pins[0].y], [0.4178, 0.6456]));
+    assert!(corpse_map_pins(&flow, &stashes, catalog(), NORTHSHIRE).is_empty());
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        let style = cluster_style(skin);
+        let view = MinimapView::new([x - 50.0, -y - 60.0], 0).masked(style.mask);
+        let blips = corpse_minimap_blips(&flow, &stashes, &view, 0, style.map_size);
+        assert_eq!(blips.len(), 1);
+        assert_eq!(blips[0].unit, 42);
+        assert_eq!(blips[0].kind, BlipKind::Corpse { edge: false });
+        assert!(close(
+            blips[0].offset,
+            [60.0 / view.diameter, -50.0 / view.diameter]
+        ));
+        assert!(corpse_minimap_blips(&flow, &stashes, &view, 36, style.map_size).is_empty());
+    }
+}
+
+#[test]
 fn survival_story_places_pin_to_goldshire_without_leaking_to_other_maps() {
     use crate::minimap::BlipKind;
     use crate::survival_story::{story_area_poi_name_at, story_map_pins, story_minimap_blips};

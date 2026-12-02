@@ -35,8 +35,17 @@ pub fn group_minimap_blips(
 /// North-up screen direction, clamped along its ray to the skin's boundary. Leave
 /// half the icon inside the rim; use an arrow only outside the actual map mask.
 pub fn edge_offset(view: &MinimapView, point: [f32; 2], map_size: f32) -> ([f32; 2], bool) {
+    edge_offset_for_icon(view, point, map_size, BLIP_SIZE)
+}
+
+pub fn edge_offset_for_icon(
+    view: &MinimapView,
+    point: [f32; 2],
+    map_size: f32,
+    icon_size: f32,
+) -> ([f32; 2], bool) {
     let [right, down] = view.screen_offset(point);
-    let inset_edge = 0.5 - BLIP_SIZE / (2.0 * map_size);
+    let inset_edge = 0.5 - icon_size / (2.0 * map_size);
     let extent = match view.mask {
         MapMask::Round => right.hypot(down) / inset_edge,
         MapMask::Square => {

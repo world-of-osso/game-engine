@@ -206,8 +206,8 @@ impl RegistryUi {
         poi_east: f32,
     ) -> GString {
         use game_engine_core::minimap_data::MinimapView;
+        use game_engine_ui_model::corpse_markers::corpse_minimap_blips;
         use game_engine_ui_model::minimap::cluster_style;
-        use game_engine_ui_model::survival_stashes::stash_minimap_blips;
         use game_engine_ui_model::survival_story::story_minimap_blips;
         use shared::protocol::{
             DeathPositionSnapshot, SurvivalCorpseStash, SurvivalCorpseStashes, SurvivalStoryPoi,
@@ -221,8 +221,8 @@ impl RegistryUi {
                 .get::<MinimapClusterState>()
                 .ok_or("Missing minimap state")?
                 .clone();
-            let view = MinimapView::new([-9465.0, -74.0], 0)
-                .masked(cluster_style(ActiveSkin::Forever).mask);
+            let style = cluster_style(ActiveSkin::Forever);
+            let view = MinimapView::new([-9465.0, -74.0], 0).masked(style.mask);
             let stashes = SurvivalCorpseStashes {
                 reach_yd: 5.0,
                 stashes: vec![SurvivalCorpseStash {
@@ -250,7 +250,13 @@ impl RegistryUi {
                 label: "Goldshire".into(),
             };
             state.blips = story_minimap_blips(&view, 0, &[poi]);
-            state.blips.extend(stash_minimap_blips(&stashes, &view, 0));
+            state.blips.extend(corpse_minimap_blips(
+                &Default::default(),
+                &stashes,
+                &view,
+                0,
+                style.map_size,
+            ));
             self.set_state(state)
         })();
         result.err().unwrap_or_default().as_str().into()

@@ -26,7 +26,7 @@ use crate::ui::strata::FrameStrata;
 
 #[path = "minimap_units.rs"]
 mod units;
-pub use units::{edge_offset, group_minimap_blips, target_minimap_blip};
+pub use units::{edge_offset, edge_offset_for_icon, group_minimap_blips, target_minimap_blip};
 #[path = "minimap_tracking.rs"]
 mod tracking;
 pub use tracking::{
@@ -213,6 +213,7 @@ const EDGE_RIGHT: SheetArt = hud_vertical(11.0, 18.0);
 pub const ARROW_FDID: u32 = 136_431;
 /// Local listfile: Interface/Minimap/Rotating-MinimapCorpseArrow.blp.
 pub const CORPSE_ARROW_FDID: u32 = 136_445;
+pub const CORPSE_MARKER_SIZE: f32 = 20.0;
 pub const MINIMAP_CORPSE_PREFIX: &str = "MinimapCorpse";
 /// UiTextureAtlas 647 `ObjectIconsAtlas` (1024×1024): `QuestNormal`, `QuestTurnin`.
 pub const QUEST_AVAILABLE: SheetArt = SheetArt {
@@ -325,8 +326,19 @@ pub fn minimap_texture_fdids(state: &MinimapClusterState, skin: ActiveSkin) -> V
     {
         fdids.push(crate::ui::screens::world_map_frame_art::STORY_AREA_POI.fdid);
     }
-    if state.blips.iter().any(|blip| blip.kind == BlipKind::Corpse) {
+    if state
+        .blips
+        .iter()
+        .any(|blip| matches!(blip.kind, BlipKind::Corpse { edge: true }))
+    {
         fdids.push(CORPSE_ARROW_FDID);
+    }
+    if state
+        .blips
+        .iter()
+        .any(|blip| matches!(blip.kind, BlipKind::Corpse { edge: false }))
+    {
+        fdids.push(crate::ui::screens::world_map_frame_art::CORPSE.fdid);
     }
     if state
         .blips
@@ -382,8 +394,10 @@ pub enum BlipKind {
     Vignette {
         elite: bool,
     },
-    /// Owner's corpse, or its direction arrow at the map edge.
-    Corpse,
+    /// Released corpse or survival stash; `edge` selects its directional arrow.
+    Corpse {
+        edge: bool,
+    },
     /// Party/raid member; `edge` selects the directional arrow.
     Member {
         class: u8,
@@ -776,6 +790,7 @@ fn player_arrow([cx, cy]: [f32; 2]) -> Element {
             width: ARROW_SIZE,
             height: ARROW_SIZE,
             texture_fdid: ARROW_FDID,
+            draw_layer: "OVERLAY",
             pos_type: "absolute",
             left: {cx - ARROW_SIZE / 2.0},
             top: {cy - ARROW_SIZE / 2.0},
@@ -811,7 +826,7 @@ fn blip(blip: &MinimapBlip, style: &ClusterStyle) -> Element {
         ),
         BlipKind::Vignette { elite: false } => (MINIMAP_VIGNETTE_PREFIX, VIGNETTE_KILL),
         BlipKind::Vignette { elite: true } => (MINIMAP_VIGNETTE_PREFIX, VIGNETTE_KILL_ELITE),
-        BlipKind::Corpse => return corpse_arrow(blip, style),
+        BlipKind::Corpse { edge } => return corpse_marker(blip, style, edge),
         BlipKind::Member { edge: true, .. } => (MINIMAP_MEMBER_PREFIX, GROUP_ARROW),
         BlipKind::Member { raid: true, .. } => (MINIMAP_MEMBER_PREFIX, RAID_MEMBER),
         BlipKind::Member { .. } => (MINIMAP_MEMBER_PREFIX, PARTY_MEMBER),
@@ -855,20 +870,31 @@ fn world_quest_blip(blip: &MinimapBlip, style: &ClusterStyle) -> Element {
     )
 }
 
-fn corpse_arrow(blip: &MinimapBlip, style: &ClusterStyle) -> Element {
-    const SIZE: f32 = 20.0;
+fn corpse_marker(blip: &MinimapBlip, style: &ClusterStyle, edge: bool) -> Element {
+    let size = CORPSE_MARKER_SIZE;
     let [right, down] = blip.offset;
     let [left, top] = style.map_origin;
-    let x = left + style.map_size * (0.5 + right) - SIZE / 2.0;
-    let y = top + style.map_size * (0.5 + down) - SIZE / 2.0;
-    rsx! {
-        texture {
-            name: {DynName(format!("{MINIMAP_CORPSE_PREFIX}{}", blip.unit))},
-            width: SIZE, height: SIZE,
-            texture_fdid: CORPSE_ARROW_FDID,
-            pos_type: "absolute", left: x, top: y,
+    let x = left + style.map_size * (0.5 + right) - size / 2.0;
+    let y = top + style.map_size * (0.5 + down) - size / 2.0;
+    let art = if edge {
+        SheetArt {
+            fdid: CORPSE_ARROW_FDID,
+            sheet: (32.0, 32.0),
+            crop: (0.0, 32.0, 0.0, 32.0),
         }
-    }
+    } else {
+        let corpse = crate::ui::screens::world_map_frame_art::CORPSE;
+        SheetArt {
+            fdid: corpse.fdid,
+            sheet: corpse.sheet,
+            crop: corpse.rect,
+        }
+    };
+    art_texture(
+        format!("{MINIMAP_CORPSE_PREFIX}{}", blip.unit),
+        art,
+        [x, y, size, size],
+    )
 }
 
 /// `ZoomIn` 17×17 at CENTER (+88, −68) and `ZoomOut` 17×9 at (+72, −84); a button at
@@ -1154,13 +1180,13 @@ pub fn apply_minimap_postsetup(state: &MinimapClusterState, registry: &mut Frame
     for blip in state
         .blips
         .iter()
-        .filter(|blip| blip.kind == BlipKind::Corpse)
+        .filter(|blip| matches!(blip.kind, BlipKind::Corpse { .. }))
     {
         let [right, down] = blip.offset;
-        let rotation = if right == 0.0 && down == 0.0 {
-            0.0
+        let rotation = if matches!(blip.kind, BlipKind::Corpse { edge: true }) {
+            -right.atan2(-down)
         } else {
-            right.atan2(-down)
+            0.0
         };
         edit_texture(
             registry,

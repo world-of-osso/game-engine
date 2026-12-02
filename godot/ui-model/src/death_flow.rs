@@ -209,42 +209,6 @@ impl DeathFlow {
     }
 }
 
-/// Own corpse marker; a distant corpse stays on the map edge in its true direction.
-pub fn corpse_minimap_blip(
-    flow: &DeathFlow,
-    view: &game_engine_core::minimap_data::MinimapView,
-    map_id: u32,
-) -> Option<crate::minimap::MinimapBlip> {
-    let corpse = flow
-        .corpse()
-        .filter(|corpse| u32::from(corpse.map_id) == map_id)?;
-    Some(corpse_blip(0, corpse, view))
-}
-
-/// A corpse arrow named for `unit` at `corpse`; a distant one stays on the map edge in its
-/// true direction.
-pub fn corpse_blip(
-    unit: u64,
-    corpse: &DeathPositionSnapshot,
-    view: &game_engine_core::minimap_data::MinimapView,
-) -> crate::minimap::MinimapBlip {
-    use game_engine_core::minimap_data::MapMask;
-    let right = (corpse.z - view.center[1]) / view.diameter;
-    let down = (view.center[0] - corpse.x) / view.diameter;
-    // Keep the entire arrow inside both skins' map masks.
-    const EDGE_OFFSET: f32 = 0.44;
-    let distance = match view.mask {
-        MapMask::Round => right.hypot(down),
-        MapMask::Square => right.abs().max(down.abs()),
-    };
-    let scale = EDGE_OFFSET / distance.max(EDGE_OFFSET);
-    crate::minimap::MinimapBlip {
-        unit,
-        kind: crate::minimap::BlipKind::Corpse,
-        offset: [right * scale, down * scale],
-    }
-}
-
 fn in_range(
     position: &DeathPositionSnapshot,
     destination: Option<&DeathPositionSnapshot>,
@@ -531,19 +495,39 @@ mod tests {
     }
     #[test]
     fn deathstate_corpse_marker_and_edge_arrow_both_skins() {
-        use crate::minimap::{MinimapClusterState, cluster_style, minimap_cluster_screen};
+        use crate::corpse_markers::corpse_minimap_blips;
+        use crate::minimap::{
+            BlipKind, MinimapClusterState, cluster_style, minimap_cluster_screen,
+        };
         use game_engine_core::minimap_data::MinimapView;
         for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
             set_thread_skin(skin);
+            let style = cluster_style(skin);
+            let stashes = Default::default();
+            let project = |flow: &DeathFlow, view: &MinimapView, map| {
+                corpse_minimap_blips(flow, &stashes, view, map, style.map_size)
+            };
             let mut flow = DeathFlow::default();
+            let view = MinimapView::new([12.0, -7.0], 0).masked(style.mask);
+            flow.receive(update(DeathStateSnapshot::Dead));
+            assert!(project(&flow, &view, 0).is_empty());
             flow.receive(update(DeathStateSnapshot::Ghost));
-            let view = MinimapView::new([12.0, -7.0], 0).masked(cluster_style(skin).mask);
-            let marker = corpse_minimap_blip(&flow, &view, 0).expect("own corpse marker");
+            let marker = project(&flow, &view, 0).pop().expect("own corpse marker");
             assert_eq!(marker.offset, [0.0, 0.0]);
-            let distant = MinimapView::new([-2000.0, -7.0], 0).masked(cluster_style(skin).mask);
-            let edge = corpse_minimap_blip(&flow, &distant, 0).expect("off-map corpse arrow");
-            assert!(edge.offset[1] < -0.4 && edge.offset[1] > -0.5);
-            assert!(corpse_minimap_blip(&flow, &view, 1).is_none(), "wrong map");
+            assert_eq!(marker.kind, BlipKind::Corpse { edge: false });
+            let distant = MinimapView::new([-2000.0, -7.0], 0).masked(style.mask);
+            let edge = project(&flow, &distant, 0)
+                .pop()
+                .expect("off-map corpse arrow");
+            assert_eq!(edge.kind, BlipKind::Corpse { edge: true });
+            let header = if skin == ActiveSkin::Forever {
+                22.0
+            } else {
+                0.0
+            };
+            let north_edge = 0.5 - (10.0 + header) / style.map_size;
+            assert!((edge.offset[1] + north_edge).abs() < 0.00001);
+            assert!(project(&flow, &view, 1).is_empty(), "wrong map");
             let mut shared = SharedContext::new();
             let state = MinimapClusterState {
                 blips: vec![edge],
@@ -576,18 +560,15 @@ mod tests {
                 crate::minimap::minimap_texture_fdids(&state, skin)
                     .contains(&crate::minimap::CORPSE_ARROW_FDID)
             );
-            let diagonal = MinimapView::new([1012.0, -1007.0], 0).masked(cluster_style(skin).mask);
-            let arrow = corpse_minimap_blip(&flow, &diagonal, 0).unwrap();
-            let expected = if skin == ActiveSkin::Modern {
-                0.31112698
-            } else {
-                0.44
-            };
-            for offset in arrow.offset {
-                assert!((offset - expected).abs() < 0.00001);
-            }
+            let rotated = MinimapView::new([112.0, -7.0], 0)
+                .masked(style.mask)
+                .rotated(std::f32::consts::FRAC_PI_2);
+            let marker = project(&flow, &rotated, 0).pop().unwrap();
+            assert_eq!(marker.kind, BlipKind::Corpse { edge: false });
+            assert!((marker.offset[0] - 100.0 / rotated.diameter).abs() < 0.00001);
+            assert!(marker.offset[1].abs() < 0.00001);
             flow.receive(update(DeathStateSnapshot::Alive));
-            assert!(corpse_minimap_blip(&flow, &view, 0).is_none());
+            assert!(project(&flow, &view, 0).is_empty());
         }
     }
 

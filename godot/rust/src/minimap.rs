@@ -607,15 +607,12 @@ impl GameClient {
                 map_id,
                 self.survival_story_pois(),
             ));
-            blips.extend(game_engine_ui_model::death_flow::corpse_minimap_blip(
+            blips.extend(game_engine_ui_model::corpse_markers::corpse_minimap_blips(
                 &self.death_flow,
-                &view,
-                map_id,
-            ));
-            blips.extend(game_engine_ui_model::survival_stashes::stash_minimap_blips(
                 &self.survival_health.stashes,
                 &view,
                 map_id,
+                cluster_style(self.minimap.skin).map_size,
             ));
         }
         if let Some(Ok(catalogs)) = self.minimap.catalogs.loaded() {

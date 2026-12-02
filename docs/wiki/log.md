@@ -1,3 +1,7 @@
+## Survival minimap markers — 2026-12-02
+
+[Corpse and story markers](systems/minimap.md#corpse-and-story-markers): VERIFIED headless before captures reproduce late-pin overlap and the north-edge arrow in the title band. Shared corpse/stash source, visible rim and explicit player-arrow layer correction; real survival death/release proof remains separate.
+
 ## Production game-link RTT — 2026-11-20
 
 [Production transport-only sample](investigations/world-latency-path.md#production-transport-only-sample--november-20-2026) records ICMP, Lightyear ACK/pong, and server work. VERIFIED: 29/30 one-second HUD-equivalent samples were below 60 ms. Authenticated in-world RTT remains unverified.
