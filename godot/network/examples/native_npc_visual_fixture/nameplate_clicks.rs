@@ -182,6 +182,10 @@ pub(super) fn record_right_clicks(app: &mut App, player: Entity) -> Result<(), S
         .resource::<Incoming>()
         .selected_link
         .ok_or("Missing client link")?;
+    // The fixture closes its client before exiting. Keep the messages already received.
+    if app.world().get_entity(link).is_err() {
+        return Ok(());
+    }
     let attacks = drain_requests::<AttackSwing>(app, link)?;
     let stops = drain_requests::<AttackStop>(app, link)?.len();
     let interactions = drain_requests::<InteractNpc>(app, link)?;

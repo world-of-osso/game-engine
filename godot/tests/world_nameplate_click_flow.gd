@@ -95,6 +95,8 @@ func verify_right_clicks(client: Node, camera: Camera3D, id: int, self_id: int) 
 		fail("No friendly model point outside a nameplate")
 		return false
 	await move_pointer(friendly.point)
+	for frame in range(3):
+		await process_frame
 	if client.merchant_state().cursor != "Speak":
 		fail("Friendly model did not acquire its gossip cursor")
 		return false
