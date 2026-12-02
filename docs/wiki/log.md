@@ -4,6 +4,9 @@
 ## Survival minimap markers — 2026-12-02
 
 [Corpse and story markers](systems/minimap.md#corpse-and-story-markers): VERIFIED headless before captures reproduce late-pin overlap and a north-edge arrow in the title band; after captures pass 3/3. A private production-server Survival release confirms both-map stash positions, Goldshire story POI identity, visible arrow precedence and north-rim geometry.
+## Nameplate right-click — 2026-12-02
+
+[Nameplate interaction](design/nameplate-design.md#right-click-on-the-owning-unit-2026-12-02) records the input-routing regression in `877987749` and `3295481bf`, the owning-unit correction, and the passing fixed-build native UDP input and actual Survivor swing fixtures.
 
 ## Production game-link RTT — 2026-11-20
 

@@ -55,7 +55,7 @@ Retail `interactOnLeftClick` defaults to `1` (`Ketho/BlizzardInterfaceResources`
 - [x] With the option on, left-click on an eligible friendly service NPC targets it and opens the same dialog as right-click. Out of reach, the unit is still selectable.
 - [x] With the option off, left-click on a friendly service NPC selects it without opening its dialog. Right-click still opens the dialog.
 - [ ] Both buttons follow the same reach and access rules on other usable models, including Survival storage and doors, normal-mode chests, goober objects and mailboxes, and lootable corpses. Automatic doors and decorations with no use cursor stay non-interactive.
-- [ ] The cursor and click use the same topmost visible world hit. UI controls consume their own clicks; nameplates and healer ground rings remain unit-selection surfaces and do not click through to the model behind them.
+- [ ] The cursor and click use the same topmost visible world hit. UI controls consume their own clicks. Left-clicking a nameplate selects its owning unit; right-clicking it selects and interacts with that unit through the same path as its model (attack or friendly NPC interaction). Healer ground rings remain left-click selection surfaces. Neither surface clicks through to a different model behind it.
 - [ ] Left-click targets units with an Attack cursor without starting an attack. Clicking a game object or empty ground keeps the existing unit target. With the option off, left-click does not use objects or loot; right-click interaction is unchanged.
 
 ## Quest objects

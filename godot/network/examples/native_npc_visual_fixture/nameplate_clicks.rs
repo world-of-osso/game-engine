@@ -1,7 +1,18 @@
 //! Physical-input routing fixture: visible combat plate, a different current target,
-//! and a mesh-only miss. This server only echoes real received SetTarget messages.
+//! and a mesh-only miss. Observe the actual selection and interaction requests on UDP.
 use super::*;
-use shared::components::{CombatStatus, UnitTarget};
+use shared::{
+    components::{CombatStatus, UnitTarget},
+    protocol::{AttackStart, AttackStop, AttackSwing, CombatChannel, InteractNpc, NpcFlags},
+};
+
+#[derive(Resource, Default)]
+pub(super) struct RightClickRequests {
+    player: Option<Entity>,
+    attacks: Vec<AttackSwing>,
+    stops: usize,
+    interactions: Vec<InteractNpc>,
+}
 
 const CLICK_DISPLAY_ID: u32 = 2079;
 const UNIT_FLAG_NOT_SELECTABLE: u32 = 0x02000000;
@@ -74,12 +85,17 @@ pub(super) fn seed_layout(project: &FixtureProject, address: SocketAddr) -> Resu
 }
 
 pub(super) fn prepare(app: &mut App, player: Entity, npc: Entity) {
+    app.world_mut().resource_mut::<RightClickRequests>().player = Some(player);
+    app.world_mut()
+        .entity_mut(player)
+        .insert(UnitFactionTemplate(1));
     app.world_mut()
         .entity_mut(npc)
-        // Use an authored display that is present in the imported coverage catalog.
+        // Use an authored display in the coverage catalog with the Survival zombie faction.
         .insert((
             CombatStatus(true),
             UnitTarget(Some(player.to_bits())),
+            UnitFactionTemplate(21),
             ModelDisplay {
                 display_id: CLICK_DISPLAY_ID,
             },
@@ -98,15 +114,18 @@ pub(super) fn apply_control(
         spawn_far_plate(app, player, position);
         return Ok(true);
     }
-    let (combat, flags) = match line {
-        "FIXTURE NAMEPLATE_CLICK_HIDE" => (false, 0),
-        "FIXTURE NAMEPLATE_CLICK_NOT_SELECTABLE" => (true, UNIT_FLAG_NOT_SELECTABLE),
-        "FIXTURE NAMEPLATE_CLICK_SHOW" => (true, 0),
+    let (combat, flags, faction, npc_flags) = match line {
+        "FIXTURE NAMEPLATE_CLICK_HIDE" => (false, 0, 21, 0),
+        "FIXTURE NAMEPLATE_CLICK_NOT_SELECTABLE" => (true, UNIT_FLAG_NOT_SELECTABLE, 21, 0),
+        "FIXTURE NAMEPLATE_CLICK_SHOW" => (true, 0, 21, 0),
+        "FIXTURE NAMEPLATE_CLICK_FRIENDLY" => (false, 0, 35, NpcFlags::GOSSIP),
         _ => return Ok(false),
     };
     app.world_mut().entity_mut(npc).insert((
         CombatStatus(combat),
         UnitFlags(flags),
+        UnitFactionTemplate(faction),
+        NpcFlags(npc_flags),
         UnitTarget(combat.then_some(player.to_bits())),
     ));
     Ok(true)
@@ -142,5 +161,55 @@ pub(super) fn echo_targets(app: &mut App, player: Entity) -> Result<(), String> 
             .entity_mut(player)
             .insert(UnitTarget(request.target_entity));
     }
+    Ok(())
+}
+
+/// Lightyear clears its received messages in Last, so record them during Update.
+pub(super) fn record_right_clicks(
+    incoming: Res<Incoming>,
+    mut requests: ResMut<RightClickRequests>,
+    mut attacks: Query<(
+        &mut MessageReceiver<AttackSwing>,
+        &mut MessageSender<AttackStart>,
+    )>,
+    mut stops: Query<&mut MessageReceiver<AttackStop>>,
+    mut interactions: Query<&mut MessageReceiver<InteractNpc>>,
+) {
+    let (Some(player), Some(link)) = (requests.player, incoming.selected_link) else {
+        return;
+    };
+    if let Ok((mut receiver, mut sender)) = attacks.get_mut(link) {
+        for attack in receiver.receive() {
+            println!("FIXTURE RIGHT_CLICK_ATTACK_RECEIVED {}", attack.target);
+            sender.send::<CombatChannel>(AttackStart {
+                attacker: player.to_bits(),
+                victim: attack.target,
+            });
+            requests.attacks.push(attack);
+        }
+    }
+    if let Ok(mut receiver) = stops.get_mut(link) {
+        requests.stops += receiver.receive().count();
+    }
+    if let Ok(mut receiver) = interactions.get_mut(link) {
+        requests.interactions.extend(receiver.receive());
+    }
+}
+
+pub(super) fn verify_right_clicks(app: &App, npc: Entity) -> Result<(), String> {
+    let requests = app.world().resource::<RightClickRequests>();
+    let target = npc.to_bits();
+    if requests.attacks != [AttackSwing { target }]
+        || requests.stops != 1
+        || requests.interactions != [InteractNpc { npc: target }]
+    {
+        return Err(format!(
+            "Unexpected pointer requests: attacks={:?}, stops={}, interacts={:?}",
+            requests.attacks, requests.stops, requests.interactions
+        ));
+    }
+    println!(
+        "PASS: hostile nameplate receives one AttackSwing across two right-clicks, then friendly model receives one InteractNpc"
+    );
     Ok(())
 }

@@ -44,8 +44,8 @@ struct Ray {
     direction: Vector3,
 }
 
-/// The topmost world hit. Nameplates and healer rings are selection surfaces,
-/// not interactions with the model underneath them.
+/// The topmost world hit. Nameplates act on their owning unit, never on the model
+/// underneath them. Healer rings only select on left-click.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WorldPointerHit {
     Nameplate(u64),

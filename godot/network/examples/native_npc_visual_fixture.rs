@@ -108,7 +108,11 @@ fn start_server() -> (App, SocketAddr) {
     });
     app.add_plugins(shared::ProtocolPlugin);
     app.init_resource::<Incoming>();
-    app.add_systems(Update, receive_requests);
+    app.init_resource::<nameplate_clicks::RightClickRequests>();
+    app.add_systems(
+        Update,
+        (receive_requests, nameplate_clicks::record_right_clicks),
+    );
     app.add_observer(|link: On<Add, LinkOf>, mut commands: Commands| {
         commands.entity(link.entity).insert(ReplicationSender);
     });
@@ -1175,6 +1179,9 @@ fn run_nameplate_fixture(
         read_nameplate_fixture_output(app, &lines, &mut player, npc, &mut completed)?;
         if let Some(status) = status {
             return if status.success() && completed {
+                if matches!(mode, Mode::NameplateClick { .. }) {
+                    nameplate_clicks::verify_right_clicks(app, npc.ok_or("NPC missing")?)?;
+                }
                 Ok(())
             } else {
                 Err(format!(
