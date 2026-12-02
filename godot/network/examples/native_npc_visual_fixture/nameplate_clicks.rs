@@ -7,7 +7,8 @@ use shared::{
 };
 
 #[derive(Resource, Default)]
-struct RightClickRequests {
+pub(super) struct RightClickRequests {
+    player: Option<Entity>,
     attacks: Vec<AttackSwing>,
     stops: usize,
     interactions: Vec<InteractNpc>,
@@ -84,7 +85,7 @@ pub(super) fn seed_layout(project: &FixtureProject, address: SocketAddr) -> Resu
 }
 
 pub(super) fn prepare(app: &mut App, player: Entity, npc: Entity) {
-    app.init_resource::<RightClickRequests>();
+    app.world_mut().resource_mut::<RightClickRequests>().player = Some(player);
     app.world_mut()
         .entity_mut(player)
         .insert(UnitFactionTemplate(1));
@@ -163,48 +164,36 @@ pub(super) fn echo_targets(app: &mut App, player: Entity) -> Result<(), String> 
     Ok(())
 }
 
-fn drain_requests<M: network::Message>(app: &mut App, link: Entity) -> Result<Vec<M>, String> {
-    let mut receiver = app
-        .world_mut()
-        .get_mut::<MessageReceiver<M>>(link)
-        .ok_or_else(|| {
-            format!(
-                "Missing fixture receiver for {}",
-                std::any::type_name::<M>()
-            )
-        })?;
-    Ok(receiver.receive().collect())
-}
-
-pub(super) fn record_right_clicks(app: &mut App, player: Entity) -> Result<(), String> {
-    let link = app
-        .world()
-        .resource::<Incoming>()
-        .selected_link
-        .ok_or("Missing client link")?;
-    // The fixture closes its client before exiting. Keep the messages already received.
-    if app.world().get_entity(link).is_err() {
-        return Ok(());
-    }
-    let attacks = drain_requests::<AttackSwing>(app, link)?;
-    let stops = drain_requests::<AttackStop>(app, link)?.len();
-    let interactions = drain_requests::<InteractNpc>(app, link)?;
-    for attack in &attacks {
-        println!("FIXTURE RIGHT_CLICK_ATTACK_RECEIVED {}", attack.target);
-        send::<_, CombatChannel>(
-            app,
-            link,
-            AttackStart {
+/// Lightyear clears its received messages in Last, so record them during Update.
+pub(super) fn record_right_clicks(
+    incoming: Res<Incoming>,
+    mut requests: ResMut<RightClickRequests>,
+    mut attacks: Query<(
+        &mut MessageReceiver<AttackSwing>,
+        &mut MessageSender<AttackStart>,
+    )>,
+    mut stops: Query<&mut MessageReceiver<AttackStop>>,
+    mut interactions: Query<&mut MessageReceiver<InteractNpc>>,
+) {
+    let (Some(player), Some(link)) = (requests.player, incoming.selected_link) else {
+        return;
+    };
+    if let Ok((mut receiver, mut sender)) = attacks.get_mut(link) {
+        for attack in receiver.receive() {
+            println!("FIXTURE RIGHT_CLICK_ATTACK_RECEIVED {}", attack.target);
+            sender.send::<CombatChannel>(AttackStart {
                 attacker: player.to_bits(),
                 victim: attack.target,
-            },
-        )?;
+            });
+            requests.attacks.push(attack);
+        }
     }
-    let mut requests = app.world_mut().resource_mut::<RightClickRequests>();
-    requests.attacks.extend(attacks);
-    requests.stops += stops;
-    requests.interactions.extend(interactions);
-    Ok(())
+    if let Ok(mut receiver) = stops.get_mut(link) {
+        requests.stops += receiver.receive().count();
+    }
+    if let Ok(mut receiver) = interactions.get_mut(link) {
+        requests.interactions.extend(receiver.receive());
+    }
 }
 
 pub(super) fn verify_right_clicks(app: &App, npc: Entity) -> Result<(), String> {

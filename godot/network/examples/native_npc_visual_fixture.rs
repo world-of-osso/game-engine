@@ -108,7 +108,11 @@ fn start_server() -> (App, SocketAddr) {
     });
     app.add_plugins(shared::ProtocolPlugin);
     app.init_resource::<Incoming>();
-    app.add_systems(Update, receive_requests);
+    app.init_resource::<nameplate_clicks::RightClickRequests>();
+    app.add_systems(
+        Update,
+        (receive_requests, nameplate_clicks::record_right_clicks),
+    );
     app.add_observer(|link: On<Add, LinkOf>, mut commands: Commands| {
         commands.entity(link.entity).insert(ReplicationSender);
     });
@@ -1165,7 +1169,6 @@ fn run_nameplate_fixture(
             && let Some(player) = player
         {
             nameplate_clicks::echo_targets(app, player)?;
-            nameplate_clicks::record_right_clicks(app, player)?;
         }
         let status = child.try_wait().map_err(|error| error.to_string())?;
         if status.is_some() {
