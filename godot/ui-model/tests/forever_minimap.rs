@@ -244,6 +244,39 @@ fn forever_cluster_keeps_its_square_map_and_includes_the_info_bar_in_its_mover()
     );
 }
 
+/// The normal button art must sample the dated numeral, not the entire sheet.
+#[test]
+fn forever_calendar_button_samples_authored_day_cells() {
+    use ui_toolkit::widgets::texture::TextureSource;
+
+    // UiTextureAtlasMember, atlas 1994: the supplied live-report date and
+    // one date at the other end of the month use different baked numerals.
+    for (day, region) in [
+        (2, [93.0, 114.0, 43.0, 62.0]),
+        (31, [208.0, 229.0, 85.0, 104.0]),
+    ] {
+        let registry = build(
+            ActiveSkin::Forever,
+            MinimapClusterState {
+                calendar_day: Some(day),
+                ..Default::default()
+            },
+        );
+        let button = frame(&registry, "GameTimeFrame");
+        let Some(WidgetData::Button(data)) = &button.widget_data else {
+            panic!("Calendar must be a clickable button");
+        };
+        let art = data.normal_texture.as_ref().expect("Calendar normal art");
+        assert_eq!(art.source, TextureSource::FileDataId(4_618_663));
+        assert_eq!(art.tex_coords, region.map(|pixel| pixel / 256.0));
+        assert!(
+            data.text.is_empty(),
+            "The atlas already contains the date numeral"
+        );
+        assert_eq!(button.onclick.as_deref(), Some("calendar:toggle"));
+    }
+}
+
 /// FlareUI Modules/Minimap.lua:42-47,154-167,178-184,200-208;
 /// Forever Blizzard_Minimap/Mainline/GameTime.xml:4 supplies the 19×18 calendar.
 #[test]
