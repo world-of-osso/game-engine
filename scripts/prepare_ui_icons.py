@@ -45,11 +45,25 @@ def icon_tables(data: Path) -> dict[Path, tuple[str, ...]]:
     return tables
 
 
+def extraction_product(path: Path) -> str:
+    # Owned item exports carry their own product in the item manifest. The
+    # other enumerated tables are Retail, including the legacy flat exports.
+    if path.parent.name == "items":
+        metadata = json.loads((path.parent / "manifest.json").read_text())
+    elif (path.parent / "receipt.json").is_file():
+        metadata = json.loads((path.parent / "receipt.json").read_text())["identity"]
+    else:
+        return "wow"
+    return metadata["product"]
+
+
 def collect_required_icons(data: Path) -> dict:
     sources: dict[int, set[str]] = {}
+    products: dict[int, str] = {}
     table_hashes = {}
     for relative, columns in sorted(icon_tables(data).items()):
         path = data / relative
+        product = extraction_product(path)
         table_hashes[str(relative)] = hash_file(path)
         with path.open(newline="") as stream:
             reader = csv.DictReader(stream)
@@ -61,12 +75,19 @@ def collect_required_icons(data: Path) -> dict:
                     fdid = int(row[column])
                     if fdid > 0:
                         sources.setdefault(fdid, set()).add(f"{relative}:{column}")
+                        # The flat FDID cache retains Retail precedence for a
+                        # shared icon; each missing FDID has one extraction owner.
+                        if fdid not in products or product == "wow":
+                            products[fdid] = product
     return {
         "version": 1,
         "spell_db2_build": source_identity(active_directory(data))["build"],
         "scope": "All positive SpellMisc/trait/class/spec icons and source-local item icons; superset of reachable spellbook/talent icons.",
         "source_tables": table_hashes,
-        "icons": [{"fdid": fdid, "sources": sorted(origin)} for fdid, origin in sorted(sources.items())],
+        "icons": [
+            {"fdid": fdid, "product": products[fdid], "sources": sorted(origin)}
+            for fdid, origin in sorted(sources.items())
+        ],
     }
 
 
@@ -128,17 +149,26 @@ def record_icon_provenance(data: Path, manifest: dict, missing: list[int], excep
     })
 
 
-def extract_missing_icons(root: Path, extractor: Path, missing: list[int], evidence: Path) -> int:
+def extract_missing_icons(root: Path, extractor: Path, manifest: dict, missing: list[int], evidence: Path) -> int:
     if not extractor.is_file():
         raise ValueError(f"UI icon pre-extraction needs {extractor}; {len(missing)} required FDIDs absent: {missing[:32]}")
-    environment = dict(os.environ, WOW_PRODUCT="wow")
+    absent = set(missing)
+    by_product: dict[str, list[int]] = {}
+    for icon in manifest["icons"]:
+        if icon["fdid"] in absent:
+            by_product.setdefault(icon["product"], []).append(icon["fdid"])
+    status = 0
     with (evidence / "extract.log").open("a") as log:
-        log.write(f"\nPreparing {len(missing)} declared UI icon FDIDs from local CASC only\n")
-        log.flush()
-        result = subprocess.run([str(extractor), *map(str, missing), "-o", str(root / "data/textures")],
-                                cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT)
+        for product, fdids in sorted(by_product.items()):
+            log.write(f"\nPreparing {len(fdids)} declared UI icon FDIDs from local CASC product {product}\n")
+            log.flush()
+            result = subprocess.run([str(extractor), *map(str, fdids), "-o", str(root / "data/textures")],
+                                    cwd=root, env=dict(os.environ, WOW_PRODUCT=product),
+                                    stdout=log, stderr=subprocess.STDOUT)
+            if result.returncode:
+                status = result.returncode
     normalize_extracted_icon_names(root / "data", missing)
-    return result.returncode
+    return status
 
 
 def prepare_ui_icons(root: Path, extractor: Path) -> dict:
@@ -152,7 +182,7 @@ def prepare_ui_icons(root: Path, extractor: Path) -> dict:
     evidence.mkdir(parents=True, exist_ok=True)
     if missing:
         # Always retry extraction, including excepted icons, so a newly recoverable icon ships.
-        status = extract_missing_icons(root, extractor, missing, evidence)
+        status = extract_missing_icons(root, extractor, manifest, missing, evidence)
         missing = missing_required_icons(manifest, data)
         record_icon_provenance(data, manifest, missing, excepted)
         unexcepted = [fdid for fdid in missing if fdid not in excepted]
