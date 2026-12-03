@@ -664,6 +664,7 @@ def seed_npc_appearance(graph, displays):
                 )
             )
         if choice_ids and customization.is_file():
+            graph.input_file(customization)
             with readonly(customization) as choices:
                 apply_choices(graph, choices, choice_ids, "selected")
         elif choice_ids:
