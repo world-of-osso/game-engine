@@ -7,6 +7,9 @@
 ## Nameplate right-click — 2026-12-02
 
 [Nameplate interaction](design/nameplate-design.md#right-click-on-the-owning-unit-2026-12-02) records the input-routing regression in `877987749` and `3295481bf`, the owning-unit correction, and the passing fixed-build native UDP input and actual Survivor swing fixtures.
+## Human inn table step allowance — 2026-12-02
+
+[Player ground](systems/player-ground.md#human-inn-table-step-allowance--2026-12-02) records the Retail default step allowance and the authored hull heights. The exact table from the production report is not confirmed.
 
 ## Production game-link RTT — 2026-11-20
 

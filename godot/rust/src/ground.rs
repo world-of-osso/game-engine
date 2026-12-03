@@ -8,7 +8,10 @@ use game_engine_core::terrain_height_data::bevy_to_tile_coords;
 use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
-use shared::ground::{FLOOR_SEARCH_DEPTH, Ground, STEP_UP_HEIGHT, Surface, WmoCollision};
+use shared::ground::{
+    FLOOR_SEARCH_DEPTH, FLOOR_SEARCH_UP_HEIGHT, Ground, PLAYER_STEP_UP_HEIGHT, Surface,
+    WmoCollision,
+};
 use shared::los::LosTile;
 use shared::movement::{MAX_SLOPE_ANGLE, is_swimming};
 
@@ -41,11 +44,20 @@ pub(crate) struct TerrainGround<'a> {
     /// Wall interval between admitted feet and the existing low ray; support reach is Y.
     pub step_wall_blocked: &'a dyn Fn(Vec3, Vec3, f32) -> bool,
     /// Highest active replicated game-object collision face under these feet.
-    pub game_object_floor: &'a dyn Fn(Vec3) -> Option<f32>,
+    pub game_object_floor: &'a dyn Fn(Vec3, f32) -> Option<f32>,
 }
 
 impl TerrainGround<'_> {
     pub fn probe(&self, feet: Vec3) -> GroundState {
+        self.probe_with_up_height(feet, PLAYER_STEP_UP_HEIGHT)
+    }
+
+    /// General support search for swimming and flight, not grounded steps.
+    pub fn probe_non_grounded_movement(&self, feet: Vec3) -> GroundState {
+        self.probe_with_up_height(feet, FLOOR_SEARCH_UP_HEIGHT)
+    }
+
+    fn probe_with_up_height(&self, feet: Vec3, up_height: f32) -> GroundState {
         if !self.is_global_wmo()
             && !self
                 .terrain
@@ -54,7 +66,7 @@ impl TerrainGround<'_> {
         {
             return GroundState::Unloaded;
         }
-        match self.sample(feet) {
+        match self.sample_with_up_height(feet, up_height) {
             Some(ground) => GroundState::Supported(ground.height),
             None => GroundState::Unsupported,
         }
@@ -170,36 +182,38 @@ impl TerrainGround<'_> {
         }
     }
 
-    fn static_ground(&self, feet: Vec3, walkable_only: bool) -> Option<Ground> {
-        self.static_ground_over(feet, walkable_only, self.wmos())
+    fn static_ground(&self, feet: Vec3, walkable_only: bool, up_height: f32) -> Option<Ground> {
+        shared::ground::ground_at_with_up_height(
+            feet,
+            self.terrain_height(feet),
+            self.wmos(),
+            walkable_only,
+            up_height,
+        )
     }
 
-    fn static_ground_over<'w>(
-        &self,
-        feet: Vec3,
-        walkable_only: bool,
-        wmos: impl Iterator<Item = &'w WmoCollision>,
-    ) -> Option<Ground> {
-        static_ground_in(feet, self.terrain_height(feet), walkable_only, wmos)
-    }
-
-    fn m2_ground(&self, feet: Vec3, walkable_only: bool) -> Option<Ground> {
+    fn m2_ground(&self, feet: Vec3, walkable_only: bool, up_height: f32) -> Option<Ground> {
         m2_ground_in(
             feet,
             walkable_only,
+            up_height,
             self.m2_floor_tiles().map(|tile| &**tile),
             self.m2_solid_tiles().map(|tile| &**tile),
         )
     }
 
     fn sample(&self, feet: Vec3) -> Option<Ground> {
-        let center = self.sample_point(feet);
+        self.sample_with_up_height(feet, PLAYER_STEP_UP_HEIGHT)
+    }
+
+    fn sample_with_up_height(&self, feet: Vec3, up_height: f32) -> Option<Ground> {
+        let center = self.sample_point(feet, up_height);
         let tolerance = shared::movement::GROUND_SNAP_THRESHOLD;
         if center.is_some_and(|ground| ground.height >= feet.y - tolerance) {
             return center;
         }
         floor_footprint(feet)
-            .filter_map(|point| self.sample_point(point))
+            .filter_map(|point| self.sample_point(point, up_height))
             .filter(|ground| (ground.height - feet.y).abs() <= tolerance)
             .max_by(|a, b| a.height.total_cmp(&b.height))
             .map(|mut ground| {
@@ -209,21 +223,21 @@ impl TerrainGround<'_> {
             .or(center)
     }
 
-    fn sample_point(&self, feet: Vec3) -> Option<Ground> {
-        let object = (self.game_object_floor)(feet).map(|height| Ground {
+    fn sample_point(&self, feet: Vec3, up_height: f32) -> Option<Ground> {
+        let object = (self.game_object_floor)(feet, up_height).map(|height| Ground {
             height,
             surface: Surface::M2,
         });
-        self.static_ground(feet, false)
+        self.static_ground(feet, false, up_height)
             .into_iter()
-            .chain(self.m2_ground(feet, false))
+            .chain(self.m2_ground(feet, false, up_height))
             .chain(object)
             .max_by(|a, b| a.height.total_cmp(&b.height))
     }
 
     /// [`Self::collision_floor`] for a `point` inside `footprint`'s bounds.
     pub fn collision_floor_in(&self, footprint: &FootprintFloors, point: Vec3) -> Option<f32> {
-        let object = (self.game_object_floor)(point);
+        let object = (self.game_object_floor)(point, FLOOR_SEARCH_UP_HEIGHT);
         footprint.collision_floor(point, self.terrain_height(point), object)
     }
 
@@ -237,7 +251,8 @@ impl TerrainGround<'_> {
     /// Client-side visual queries (ground draping, foot IK) use it as the lower bound of
     /// the visible-surface window; movement keeps using `probe`/`validate_move`.
     pub fn collision_floor(&self, point: Vec3) -> Option<f32> {
-        self.sample_point(point).map(|ground| ground.height)
+        self.sample_point(point, FLOOR_SEARCH_UP_HEIGHT)
+            .map(|ground| ground.height)
     }
 
     pub fn trace_support(&self, feet: Vec3) -> Option<crate::movement_trace::Support> {
@@ -248,7 +263,7 @@ impl TerrainGround<'_> {
                 Surface::Terrain => "terrain",
                 Surface::Wmo => "wmo",
                 Surface::M2
-                    if (self.game_object_floor)(feet)
+                    if (self.game_object_floor)(feet, PLAYER_STEP_UP_HEIGHT)
                         .is_some_and(|height| (height - ground.height).abs() < 0.001) =>
                 {
                     "game_object"
@@ -282,7 +297,7 @@ impl TerrainGround<'_> {
                 single.collision_heights(
                     feet.x,
                     feet.z,
-                    feet.y + STEP_UP_HEIGHT,
+                    feet.y + PLAYER_STEP_UP_HEIGHT,
                     feet.y - FLOOR_SEARCH_DEPTH,
                     &mut heights,
                 );
@@ -317,7 +332,7 @@ impl TerrainGround<'_> {
         let target = self.sample(target_feet);
         if snap && self.steep_solid_blocks_ascent(current, target_feet, target) {
             if let Some(solid) = target.filter(|solid| solid.surface == Surface::Wmo)
-                && self.wmo_step_is_clear(current, target_feet, solid.height)
+                && self.wmo_connected_contact_is_clear(current, target_feet, solid.height)
             {
                 return (
                     self.apply_floor_rules(current, proposed, target, snap),
@@ -359,14 +374,15 @@ impl TerrainGround<'_> {
             return false;
         };
         if solid.surface == Surface::M2
-            && (self.game_object_floor)(target).is_some_and(|height| height >= solid.height)
+            && (self.game_object_floor)(target, PLAYER_STEP_UP_HEIGHT)
+                .is_some_and(|height| height >= solid.height)
         {
             return false;
         }
         let walkable = self
-            .static_ground(target, true)
+            .static_ground(target, true, PLAYER_STEP_UP_HEIGHT)
             .into_iter()
-            .chain(self.m2_ground(target, true))
+            .chain(self.m2_ground(target, true, PLAYER_STEP_UP_HEIGHT))
             .max_by(|a, b| a.height.total_cmp(&b.height));
         if walkable.is_some_and(|ground| ground.height >= solid.height) {
             return false;
@@ -411,15 +427,15 @@ impl TerrainGround<'_> {
         beside: bool,
     ) -> bool {
         let landing = self
-            .static_ground(probe, true)
+            .static_ground(probe, true, PLAYER_STEP_UP_HEIGHT)
             .into_iter()
-            .chain(self.m2_ground(probe, true))
+            .chain(self.m2_ground(probe, true, PLAYER_STEP_UP_HEIGHT))
             .max_by(|a, b| a.height.total_cmp(&b.height));
         let Some(landing) = landing else {
             return false;
         };
-        if (landing.height - current.y).abs() > STEP_UP_HEIGHT
-            || (obstacle_height - landing.height).abs() > STEP_UP_HEIGHT
+        if (landing.height - current.y).abs() > PLAYER_STEP_UP_HEIGHT
+            || (obstacle_height - landing.height).abs() > PLAYER_STEP_UP_HEIGHT
             || (beside && landing.height < obstacle_height)
             || self
                 .sample(probe)
@@ -430,7 +446,7 @@ impl TerrainGround<'_> {
         let raised = current.with_y(landing.height);
         let destination = probe.with_y(landing.height);
         let clear = clamp_movement_to_walls(raised, destination, self.walls) == destination;
-        clear && !(self.step_wall_blocked)(raised, destination, current.y + STEP_UP_HEIGHT)
+        clear && !(self.step_wall_blocked)(raised, destination, current.y + PLAYER_STEP_UP_HEIGHT)
     }
 
     pub(crate) fn probe_admission(&self, current: Vec3, direction: Vec3) -> serde_json::Value {
@@ -440,14 +456,14 @@ impl TerrainGround<'_> {
         let probes: Vec<_> = (1..=8).map(|index| {
             let distance = index as f32 * 0.25;
             let point = current + direction * distance;
-            let floor = self.static_ground(point, true);
+            let floor = self.static_ground(point, true, PLAYER_STEP_UP_HEIGHT);
             let solid = self.sample(point);
             let top = self.wmo_obstacle_top(current, point);
             let clearance = top.zip(floor).map(|(top, floor)| {
                 let raised = current.with_y(top.max(floor.height));
                 let destination = point.with_y(raised.y);
                 let landing = point.with_y(floor.height);
-                serde_json::json!({"raised_y": raised.y, "wall_reaches": clamp_movement_to_walls(raised, destination, self.walls) == destination, "sweep_blocked": (self.step_wall_blocked)(raised, destination, current.y + STEP_UP_HEIGHT), "headroom_blocked": (self.step_wall_blocked)(landing, landing, floor.height)})
+                serde_json::json!({"raised_y": raised.y, "wall_reaches": clamp_movement_to_walls(raised, destination, self.walls) == destination, "sweep_blocked": (self.step_wall_blocked)(raised, destination, current.y + PLAYER_STEP_UP_HEIGHT), "headroom_blocked": (self.step_wall_blocked)(landing, landing, floor.height)})
             });
             serde_json::json!({"distance": distance, "point": point.to_array(), "walkable": format!("{floor:?}"), "landing_height": floor.map(|floor| floor.height), "solid": format!("{solid:?}"), "top": top, "clearance": clearance})
         }).collect();
@@ -455,64 +471,38 @@ impl TerrainGround<'_> {
         serde_json::json!({"feet":current.to_array(), "direction":direction.to_array(), "proposed":proposed.to_array(), "support":format!("{:?}", self.sample(current)), "target":format!("{target:?}"), "probes":probes, "allowed":allowed.to_array(), "rejection":reason})
     }
 
-    fn wmo_obstacle_top(&self, current: Vec3, probe: Vec3) -> Option<f32> {
-        let wmos = self
-            .terrain
-            .map_wdt
-            .as_ref()
-            .and_then(|map| map.global_wmo.as_ref())
-            .map(|wmo| &wmo.collision)
-            .into_iter()
-            .chain(
-                self.terrain
-                    .parsed_tiles
-                    .values()
-                    .flat_map(|tile| &tile.wmo_floors)
-                    .map(|(id, open)| self.terrain.closed_gate_wmo(*id).unwrap_or(open)),
-            );
-        let faces = wmos.flat_map(|wmo| {
+    fn wmo_step_faces(&self) -> impl Iterator<Item = [Vec3; 3]> + '_ {
+        self.wmos().flat_map(|wmo| {
             wmo.groups().iter().flat_map(move |group| {
                 group.collidable_triangles().map(move |face| {
                     face.map(|point| wmo.world_from_local().transform_point3(point))
                 })
             })
-        });
+        })
+    }
+
+    fn wmo_obstacle_top(&self, current: Vec3, probe: Vec3) -> Option<f32> {
         game_engine_core::step_clearance::step_obstacle_top(
-            faces,
+            self.wmo_step_faces(),
             current,
             probe,
-            current.y + STEP_UP_HEIGHT,
+            current.y + PLAYER_STEP_UP_HEIGHT,
         )
     }
 
-    fn wmo_step_is_clear(&self, current: Vec3, target: Vec3, obstacle_height: f32) -> bool {
-        let movement = (target - current).with_y(0.0);
-        let direction = movement.normalize_or_zero();
-        (1..=8).any(|index| {
-            let distance = index as f32 * 0.25;
-            if distance < movement.length() {
-                return false;
-            }
-            let probe = current + direction * distance;
-            let Some(landing) = self.static_ground(probe, true) else {
-                return false;
-            };
-            if landing.surface != Surface::Wmo || landing.height > current.y + STEP_UP_HEIGHT {
-                return false;
-            }
-            let Some(top) = self.wmo_obstacle_top(current, probe) else {
-                return false;
-            };
-            if top < obstacle_height {
-                return false;
-            }
-            let raised = current.with_y(top.max(landing.height));
-            let destination = probe.with_y(raised.y);
-            let landing_feet = probe.with_y(landing.height);
-            clamp_movement_to_walls(raised, destination, self.walls) == destination
-                && !(self.step_wall_blocked)(raised, destination, current.y + STEP_UP_HEIGHT)
-                && !(self.step_wall_blocked)(landing_feet, landing_feet, landing.height)
-        })
+    fn wmo_connected_contact_is_clear(&self, current: Vec3, target: Vec3, contact: f32) -> bool {
+        if !shared::ground::connected_wmo_step(self.wmos(), current, target, contact) {
+            return false;
+        }
+        let Some(top) = self.wmo_obstacle_top(current, target) else {
+            return false;
+        };
+        let raised = current.with_y(top.max(contact));
+        let across = target.with_y(raised.y);
+        let landing = target.with_y(contact);
+        clamp_movement_to_walls(raised, across, self.walls) == across
+            && !(self.step_wall_blocked)(raised, across, current.y + PLAYER_STEP_UP_HEIGHT)
+            && !(self.step_wall_blocked)(landing, landing, contact)
     }
 
     /// Only a wall-blocked move attempts a step: unobstructed ramps keep their
@@ -537,7 +527,7 @@ impl TerrainGround<'_> {
         let destination = proposed.with_y(landing.y);
         let across = clamp_movement_to_walls(raised, destination, self.walls);
         let reached = across.x == destination.x && across.z == destination.z;
-        reached && !(self.step_wall_blocked)(raised, landing, current.y + STEP_UP_HEIGHT)
+        reached && !(self.step_wall_blocked)(raised, landing, current.y + PLAYER_STEP_UP_HEIGHT)
     }
 
     fn apply_floor_rules(
@@ -609,12 +599,15 @@ impl TerrainGround<'_> {
         for wmo in wmos {
             wmo.collision_heights(feet.x, feet.z, ceiling, ceiling - 250_000.0, &mut heights);
         }
-        let probe = feet.with_y(ceiling - STEP_UP_HEIGHT);
+        let probe = feet.with_y(ceiling - FLOOR_SEARCH_UP_HEIGHT);
         heights
             .into_iter()
             .chain(self.terrain_height(feet))
             .filter(|height| *height <= ceiling)
-            .chain(self.m2_ground(probe, true).map(|ground| ground.height))
+            .chain(
+                self.m2_ground(probe, true, FLOOR_SEARCH_UP_HEIGHT)
+                    .map(|ground| ground.height),
+            )
             .max_by(f32::total_cmp)
             .unwrap_or(f32::NEG_INFINITY)
     }
@@ -627,7 +620,7 @@ impl TerrainGround<'_> {
             return shore;
         }
         let proposed = clamp_movement_to_walls(current, proposed, self.walls);
-        match self.sample(proposed) {
+        match self.sample_with_up_height(proposed, FLOOR_SEARCH_UP_HEIGHT) {
             Some(ground) => proposed.with_y(proposed.y.max(ground.height)),
             None if self.terrain.height_at(proposed.x, proposed.z).is_some() => current,
             None => proposed,
@@ -635,31 +628,18 @@ impl TerrainGround<'_> {
     }
 }
 
-/// The WMO collision ground under `feet` among `wmos`, over `terrain_height`.
-fn static_ground_in<'w>(
-    feet: Vec3,
-    terrain_height: Option<f32>,
-    walkable_only: bool,
-    wmos: impl Iterator<Item = &'w WmoCollision>,
-) -> Option<Ground> {
-    if walkable_only {
-        shared::ground::ground_at(feet, terrain_height, wmos)
-    } else {
-        shared::ground::collision_height(feet, terrain_height, wmos)
-    }
-}
-
 /// The M2 collision ground under `feet` among the `floors` and `solids` LOS tiles.
 fn m2_ground_in<'t>(
     feet: Vec3,
     walkable_only: bool,
+    up_height: f32,
     floors: impl Iterator<Item = &'t LosTile>,
     solids: impl Iterator<Item = &'t LosTile>,
 ) -> Option<Ground> {
     // A tile whose root bounds miss the column cannot pass its BVH root test; skipping
     // it here saves the traversal setup for the many tiles around the column.
     let low = feet.y - FLOOR_SEARCH_DEPTH;
-    let high = feet.y + STEP_UP_HEIGHT;
+    let high = feet.y + up_height;
     let over_column = |tile: &&LosTile| {
         tile.bounds().is_some_and(|(min, max)| {
             feet.x >= min.x
@@ -672,10 +652,10 @@ fn m2_ground_in<'t>(
     };
     let walkable = floors
         .filter(over_column)
-        .filter_map(|tile| tile.floor_height(feet));
+        .filter_map(|tile| tile.floor_height_with_up_height(feet, up_height));
     let solid = solids
         .filter(|tile| !walkable_only && over_column(tile))
-        .filter_map(|tile| tile.solid_height(feet));
+        .filter_map(|tile| tile.solid_height_with_up_height(feet, up_height));
     walkable
         .chain(solid)
         .max_by(f32::total_cmp)
@@ -702,15 +682,22 @@ impl FootprintFloors {
         let m2 = m2_ground_in(
             point,
             false,
+            FLOOR_SEARCH_UP_HEIGHT,
             self.m2_floors.iter().map(|tile| &**tile),
             self.m2_solids.iter().map(|tile| &**tile),
         );
-        static_ground_in(point, terrain_height, false, self.wmos.iter())
-            .into_iter()
-            .chain(m2)
-            .chain(object)
-            .max_by(|a, b| a.height.total_cmp(&b.height))
-            .map(|ground| ground.height)
+        shared::ground::ground_at_with_up_height(
+            point,
+            terrain_height,
+            self.wmos.iter(),
+            false,
+            FLOOR_SEARCH_UP_HEIGHT,
+        )
+        .into_iter()
+        .chain(m2)
+        .chain(object)
+        .max_by(|a, b| a.height.total_cmp(&b.height))
+        .map(|ground| ground.height)
     }
 }
 
@@ -771,7 +758,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let surface = ground.water_surface(feet).expect("Halls WMO liquid");
         assert!((surface - -38.515987).abs() < 0.01, "{surface}");
@@ -842,7 +829,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         for y in [100.4, 124.8, 149.0258] {
             let feet = column.with_y(y);
@@ -910,7 +897,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let lower = feet.with_y(-41.0);
         assert!((ground.water_surface(lower).unwrap() + 38.515987).abs() < 0.01);
@@ -918,7 +905,11 @@ mod tests {
         assert!(
             (floor + 42.0).abs() < 0.01,
             "floor={floor}, m2={:?}",
-            ground.m2_ground(lower.with_y(lower.y + 0.05 - STEP_UP_HEIGHT), true)
+            ground.m2_ground(
+                lower.with_y(lower.y + 0.05 - FLOOR_SEARCH_UP_HEIGHT),
+                true,
+                FLOOR_SEARCH_UP_HEIGHT
+            )
         );
         let upper = feet.with_y(-31.5);
         assert!((ground.water_surface(upper).unwrap() + 30.0).abs() < 0.01);
@@ -959,7 +950,7 @@ mod tests {
                     shared::ground::min_walkable_normal_y(),
                 )
             },
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let start = Vec3::new(1387.1538, 131.21161, 167.44788);
         let direction = Vec3::new(0.90813583, 0.0, 0.41867566);
@@ -1017,7 +1008,7 @@ mod tests {
                 terrain: &terrain,
                 walls: &|_, _, _| None,
                 step_wall_blocked: &|_, _, _| false,
-                game_object_floor: &|_| None,
+                game_object_floor: &|_, _| None,
             };
             let direction = (goal - start).with_y(0.0).normalize();
             for distance in [0.1, 0.25, 0.5, 0.776, 1.0, 1.35] {
@@ -1027,8 +1018,8 @@ mod tests {
                     "{map} distance={distance} current={:?} target={:?} walkable_m2={:?} solid_m2={:?} moved={moved:?}",
                     ground.sample(start),
                     ground.sample(proposed),
-                    ground.m2_ground(proposed, true),
-                    ground.m2_ground(proposed, false)
+                    ground.m2_ground(proposed, true, PLAYER_STEP_UP_HEIGHT),
+                    ground.m2_ground(proposed, false, PLAYER_STEP_UP_HEIGHT)
                 );
                 if (moved - start).with_y(0.0).length() <= 0.01 {
                     blocked.push((map, distance));
@@ -1095,7 +1086,7 @@ mod tests {
                     shared::ground::min_walkable_normal_y(),
                 )
             },
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut blocked = Vec::new();
         for (start, goal) in [
@@ -1171,7 +1162,7 @@ mod tests {
                     shared::ground::min_walkable_normal_y(),
                 )
             },
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let start = Vec3::new(27.40882, -34.000023, 154.36302);
         let direction = Vec3::new(-0.81188613, 0.0, 0.5838158);
@@ -1222,7 +1213,7 @@ mod tests {
                     shared::ground::min_walkable_normal_y(),
                 )
             },
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         for yaw in [-77.0f32, -90.0] {
             let direction = Vec3::new(yaw.to_radians().sin(), 0.0, yaw.to_radians().cos());
@@ -1271,7 +1262,7 @@ mod tests {
                     shared::ground::min_walkable_normal_y(),
                 )
             },
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let start = Vec3::new(-69.85042, -39.76599, 148.5022);
         let mut feet = start;
@@ -1331,7 +1322,7 @@ mod tests {
                     shared::ground::min_walkable_normal_y(),
                 )
             },
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let start = Vec3::new(5294.949, 126.46627, 3157.4668);
         let direction = Vec3::new(-0.98049283, 0.0, 0.19655496);
@@ -1402,7 +1393,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let feet = Vec3::new(0.0, 14.0, 0.0);
         assert_eq!(ground.probe(feet), GroundState::Supported(14.0));
@@ -1480,6 +1471,155 @@ mod tests {
         terrain
     }
 
+    /// Walk against the actual MD20 hull of the human small inn table. The lower
+    /// plane represents the inn floor; all table support comes from authored normals.
+    fn walk_into_inn_table(scale: f32, direction: f32, legacy_floor_query: bool) -> Vec<Vec3> {
+        use crate::gameplay::{MovementFrame, PlayerMovement};
+        use game_engine_core::asset::m2_format::{self, m2_collision};
+
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/models/198604.m2");
+        let bytes = std::fs::read(path).expect("human inn table FDID 198604");
+        let md20 = m2_format::parse_chunks(&bytes).unwrap().md20;
+        let hull = m2_collision::parse_collision_mesh(md20).unwrap().unwrap();
+        let normals = m2_collision::parse_collision_normals(md20).unwrap();
+        let center = Vec3::new(-5.0, 0.0, 0.0);
+        let faces: Vec<_> = crate::terrain::doodad_collision::collision_triangles(&hull)
+            .into_iter()
+            .map(|face| face.map(|point| center + point * scale))
+            .collect();
+        let tile = |faces: &[[Vec3; 3]]| {
+            LosTile::build(
+                32,
+                32,
+                faces.iter().flatten().copied().collect(),
+                (0..faces.len() as u32)
+                    .map(|i| [3 * i, 3 * i + 1, 3 * i + 2])
+                    .collect(),
+            )
+        };
+        let floor_faces: Vec<_> = faces
+            .iter()
+            .zip(normals)
+            .filter_map(|(face, normal)| {
+                (normal[2] >= shared::ground::min_walkable_normal_y()).then_some(*face)
+            })
+            .collect();
+        let mut terrain = ledge_terrain(0.0);
+        let table_floor = Arc::new(tile(&floor_faces));
+        if !legacy_floor_query {
+            terrain
+                .parsed_tiles
+                .get_mut(&(32, 32))
+                .unwrap()
+                .m2_floors
+                .push((PathBuf::from("inntable.los"), table_floor.clone()));
+        }
+        let wall_tile = tile(&faces);
+        let ground = TerrainGround {
+            terrain: &terrain,
+            walls: &|origin, direction, length| {
+                wall_tile
+                    .first_hit(origin, origin + direction * length)
+                    .map(|fraction| fraction * length)
+            },
+            step_wall_blocked: &|from, to, top| {
+                game_engine_core::step_clearance::step_wall_blocked(
+                    &faces,
+                    from,
+                    to,
+                    top,
+                    shared::ground::min_walkable_normal_y(),
+                )
+            },
+            // Counterfactual control: inject the same authored table support with the old
+            // 1.6 yd upper reach. Real M2 floor and live GO queries both produce Surface::M2.
+            game_object_floor: &|feet, _| {
+                if legacy_floor_query {
+                    table_floor.floor_height(feet)
+                } else {
+                    None
+                }
+            },
+        };
+        let general_floor = ground.collision_floor(center).unwrap();
+        assert!((general_floor - 1.127809 * scale).abs() < 0.001);
+        assert!(
+            matches!(ground.probe_non_grounded_movement(center), GroundState::Supported(height) if (height - general_floor).abs() < 0.001)
+        );
+        let mut movement = PlayerMovement::default();
+        let mut feet = center - Vec3::X * (3.0 * direction);
+        assert!(
+            matches!(ground.probe(feet), GroundState::Supported(height) if height.abs() < 0.001)
+        );
+        (0..70)
+            .map(|_| {
+                feet = movement.predict(
+                    feet,
+                    MovementFrame {
+                        direction: [direction, 0.0, 0.0],
+                        speed: shared::movement::WALK_SPEED,
+                        vertical: 0.0,
+                    },
+                    false,
+                    &ground,
+                    &mut |_, to, _| to,
+                    LEDGE_FRAME_SECONDS,
+                );
+                feet
+            })
+            .collect()
+    }
+
+    #[test]
+    fn human_inn_table_blocks_grounded_walking() {
+        // Exact authored X edges are -1.0191958 and +1.035378 relative to center -5.
+        for (direction, stop_x) in [(1.0, -6.0691958), (-1.0, -3.914622)] {
+            let trace = walk_into_inn_table(1.0, direction, false);
+            eprintln!(
+                "human inn table {direction} trace (x,z): {:?}",
+                trace.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
+            );
+            let final_feet = trace.last().unwrap();
+            assert!(
+                (final_feet.x - stop_x).abs() < 0.001,
+                "did not stop at table edge: {final_feet}"
+            );
+            assert!(
+                trace.iter().all(|feet| feet.y.abs() < 0.001),
+                "walked onto table: {trace:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn human_inn_table_legacy_floor_query_reproduces_snap() {
+        let trace = walk_into_inn_table(1.0, 1.0, true);
+        eprintln!(
+            "legacy 1.6 yd floor query trace (x,z): {:?}",
+            trace.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
+        );
+        let final_feet = trace.last().unwrap();
+        assert!(
+            final_feet.x > -5.2,
+            "legacy control did not reach table: {final_feet}"
+        );
+        assert!(
+            (final_feet.y - 1.127809).abs() < 0.001,
+            "legacy control did not lift: {final_feet}"
+        );
+    }
+
+    #[test]
+    fn human_inn_table_scaled_to_low_step_remains_climbable() {
+        let trace = walk_into_inn_table(0.7, 1.0, false);
+        let final_feet = trace.last().unwrap();
+        assert!(final_feet.x > -5.2, "low step blocked: {final_feet}");
+        assert!(
+            (final_feet.y - 1.127809 * 0.7).abs() < 0.001,
+            "not on step: {final_feet}"
+        );
+    }
+
     const LEDGE_FRAME_SECONDS: f32 = 1.0 / 60.0;
     const LEDGE_HEIGHT_TOLERANCE: f32 = 0.001;
 
@@ -1492,7 +1632,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         let mut movement = PlayerMovement::default();
         let mut feet = Vec3::new(-9.65, upper_y, 0.0);
@@ -1607,7 +1747,7 @@ mod tests {
             terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         match ground.probe(start) {
             GroundState::Supported(height) => {
@@ -1680,15 +1820,15 @@ mod tests {
         let start = Vec3::new(443.59, -24.5936, -321.262);
         let terrain = load_floor_map("2759", bevy_to_tile_coords(start.x, start.z));
         let closed = Cell::new(true);
-        let live_floor = |feet| {
+        let live_floor = |feet, up_height| {
             if closed.get() {
-                tile.floor_height(feet)
+                tile.floor_height_with_up_height(feet, up_height)
             } else {
                 None
             }
         };
         assert!(
-            live_floor(Vec3::new(443.59, -24.5936, -321.262)).is_some(),
+            live_floor(Vec3::new(443.59, -24.5936, -321.262), PLAYER_STEP_UP_HEIGHT).is_some(),
             "authored dedicated collision supplies a floor"
         );
         let ground = TerrainGround {
@@ -1818,7 +1958,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         // The Northshire stonepyre's M2 floor and every WMO placed on the tile.
         let centres: Vec<Vec2> = std::iter::once(Vec2::new(-8922.681, 139.566))
@@ -1877,7 +2017,7 @@ mod tests {
                 terrain: &terrain,
                 walls: &|_, _, _| None,
                 step_wall_blocked: &|_, _, _| false,
-                game_object_floor: &|_| None,
+                game_object_floor: &|_, _| None,
             }
             .probe(inside),
             GroundState::Unloaded
@@ -1904,7 +2044,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         match ground.probe(inside) {
             GroundState::Supported(height) => assert!((height + 34.9).abs() < 0.2, "{height}"),
@@ -1932,7 +2072,7 @@ mod tests {
                 terrain: &terrain,
                 walls: &|_, _, _| None,
                 step_wall_blocked: &|_, _, _| false,
-                game_object_floor: &|_| None,
+                game_object_floor: &|_, _| None,
             }
             .probe(inside),
             GroundState::Unloaded
@@ -1962,7 +2102,7 @@ mod tests {
             terrain: &terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|_| None,
+            game_object_floor: &|_, _| None,
         };
         // Where the server stood the player: WoW (-8785.926, 820.665, 97.652).
         let room = Vec3::new(-8785.926, 97.652, -820.665);

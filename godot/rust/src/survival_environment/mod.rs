@@ -351,7 +351,7 @@ impl crate::GameClient {
                 terrain: &self.terrain,
                 walls: &|_, _, _| None,
                 step_wall_blocked: &|_, _, _| false,
-                game_object_floor: &|_| None,
+                game_object_floor: &|_, _| None,
             };
             let floor =
                 |point: Vector3| ground.collision_floor(glam::Vec3::new(point.x, point.y, point.z));

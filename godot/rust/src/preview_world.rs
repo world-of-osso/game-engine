@@ -167,10 +167,10 @@ impl GameClient {
             terrain: &self.terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|feet| {
-                space
-                    .as_ref()
-                    .and_then(|space| crate::game_objects::floor_hit(space, feet))
+            game_object_floor: &|feet, up_height| {
+                space.as_ref().and_then(|space| {
+                    crate::game_objects::floor_hit_with_up_height(space, feet, up_height)
+                })
             },
         };
         let mut state = VarDictionary::new();
@@ -195,7 +195,7 @@ impl GameClient {
                 x,
                 z,
                 floor,
-                shared::ground::STEP_UP_HEIGHT,
+                shared::ground::FLOOR_SEARCH_UP_HEIGHT,
                 self.frame_id,
             )
         });
@@ -343,10 +343,10 @@ impl GameClient {
             terrain: &self.terrain,
             walls: &|_, _, _| None,
             step_wall_blocked: &|_, _, _| false,
-            game_object_floor: &|feet| {
-                space
-                    .as_ref()
-                    .and_then(|space| crate::game_objects::floor_hit(space, feet))
+            game_object_floor: &|feet, up_height| {
+                space.as_ref().and_then(|space| {
+                    crate::game_objects::floor_hit_with_up_height(space, feet, up_height)
+                })
             },
         };
         for character in &mut self.preview_characters {

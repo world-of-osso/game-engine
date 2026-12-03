@@ -4,13 +4,21 @@ Client and server resolve ADT terrain, WMO floors and authored M2 doodad floors 
 
 ## Rule
 
-`shared::ground::ground_at(feet, terrain_y, wmos)` works in these steps:
+`shared::ground::ground_at_with_up_height(feet, terrain_y, wmos, walkable_only, PLAYER_STEP_UP_HEIGHT)` works in these steps:
 
-1. It casts a vertical segment from `feet.y + STEP_UP_HEIGHT` (1.6 yd, WoWee's grounded step budget) down to `feet.y - FLOOR_SEARCH_DEPTH` (50 yd, AzerothCore `DEFAULT_HEIGHT_SEARCH`). The segment goes through every `WmoCollision` whose world XZ bounds contain the feet.
-2. `select_ground` takes the highest candidate (the terrain or a WMO hit) that is at most `feet.y + STEP_UP_HEIGHT`. A WMO floor wins a tie.
+1. It casts a vertical segment from `feet.y + PLAYER_STEP_UP_HEIGHT` (1.0 yd, Retail default grounded step allowance) down to `feet.y - FLOOR_SEARCH_DEPTH` (50 yd, AzerothCore `DEFAULT_HEIGHT_SEARCH`). The segment goes through every `WmoCollision` whose world XZ bounds contain the feet.
+2. `select_ground` takes the highest candidate (the terrain or a WMO hit) that is at most `feet.y + PLAYER_STEP_UP_HEIGHT`. A WMO floor wins a tie.
 3. If there is no candidate, the result is `None`: the character falls.
 
 A face is walkable when its world normal satisfies `|n.y| >= cos(MAX_SLOPE_ANGLE)`. The test is two-sided because collision-only faces have no reliable winding.
+
+General collision-floor queries retain the 1.6 yd `FLOOR_SEARCH_UP_HEIGHT`. VERIFIED Retail 12.1.5 build 70688 getter `[0x1419fb300,0x1419fb342)` uses float32 bytes `0000803f` (1.0); its conditional scaling and active-step rise accounting are not implemented by this default-limit change. See the [player movement contract](../../specs/player-movement-sync.md#steps-falls-and-touchdown) for evidence and scope.
+
+## Human inn table step allowance — 2026-12-02
+
+VERIFIED from MD20 collision arrays: the small human inn table (FDID 198604) has a level 1.127809 yd top and authored side walls. The full-size table (FDID 198603) has a slightly sloped top between 0.989943 and 1.027598 yd; the 1.0 yd limit alone does not reject every approach to that model. Neither ID is confirmed for the production report. The regression uses the unscaled small table on a level floor and tests opposite edges. The same hull at 0.7 scale provides a 0.78947 yd step control; the Stockade lip below is a separate WMO control.
+
+VERIFIED decoded WMO corridor: Floodgate WMO4623319/group4626480 starts with a 0.615 yd nearly vertical bevel, then rises on connected faces4079/4078/4077/4076 to walkable face4080. Uldaman WMO3749969/group3760540 face16272 begins at a 0.539 yd rise and reaches 0.827 yd at its edge; connected face16271 rises to a 1.181 yd upper floor. A requirement that the distant landing be within the abrupt-step allowance wrongly blocks these routes. Retail70688 `0x141a0e3a0` reads the contact normal against 0.1736481786 or 0.6427876353 depending on local flag0x400; `0x141a1642c–0x141a16636` branches between contact displacement and a bounded upward/forward/downward step attempt. INFERRED adaptation: `shared::ground::connected_wmo_step` uses the existing body radius and WMO step reach to find connected authored edges to walkable support. Actual local rise, raised sweep and headroom remain limited. This is not a complete Retail collision solver; the exact state selection is unverified.
 
 ## Native ledge walk-off — 2026-11-18
 

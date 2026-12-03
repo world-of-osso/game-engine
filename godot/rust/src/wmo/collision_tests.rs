@@ -109,7 +109,7 @@ fn ramp_lip_full_stockade_walks_from_captured_feet_onto_landing() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let mut movement = crate::gameplay::PlayerMovement::default();
     let mut feet = start;
@@ -142,7 +142,7 @@ fn neltharus_gorek_upper_route_stays_on_authored_floor() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let route = [
         (-229.17159, 540.3221),
@@ -201,7 +201,7 @@ fn neltharus_guarded_route_crosses_recorded_second_drop() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let mut movement = crate::gameplay::PlayerMovement::default();
     let mut feet = start;
@@ -229,7 +229,7 @@ fn neltharus_player_keeps_ground_at_recorded_upper_route() {
         terrain: &terrain,
         walls: &|_, _, _| None,
         step_wall_blocked: &|_, _, _| false,
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let feet = Vec3::new(-201.5208, 133.4988, 588.5245);
     let support = ground
@@ -277,7 +277,7 @@ fn neltharus_return_crosses_recorded_gorek_lip() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let direction = (target - start).with_y(0.0).normalize();
     let mut movement = crate::gameplay::PlayerMovement::default();
@@ -318,7 +318,7 @@ fn neltharus_return_crosses_recorded_waypoint_147() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let direction = (target - start).with_y(0.0).normalize();
     let mut movement = crate::gameplay::PlayerMovement::default();
@@ -357,7 +357,7 @@ fn neltharus_return_keeps_support_at_recorded_upper_drop() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let direction = (target - start).with_y(0.0).normalize();
     let mut movement = crate::gameplay::PlayerMovement::default();
@@ -390,7 +390,7 @@ fn neltharus_steep_face_supports_player_across_lip() {
         terrain: &terrain,
         walls: &|_, _, _| None,
         step_wall_blocked: &|_, _, _| false,
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let start = Vec3::new(-233.50781, 133.42572, 532.7626);
     let support = ground.trace_support(start).expect("solid WMO support");
@@ -687,7 +687,7 @@ fn player_on_the_stockade_stairs_is_blocked_by_the_stairwell_wall() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let current = wow(-8774.0, 838.0, 92.1);
     let proposed = current + wow(-0.622, 0.783, 0.0) * 8.0;
@@ -711,7 +711,7 @@ fn player_runs_down_and_back_up_the_stockade_stairs_between_the_walls() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let mut movement = crate::gameplay::PlayerMovement::default();
     let mut feet = Vec3::new(-8786.0, 96.1, -836.0);
@@ -860,7 +860,7 @@ fn walk_into_jasperlode(delta: f32) {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     let (feet, lowest) = run_route(&ground, JASPERLODE_OUTSIDE, &JASPERLODE_ROUTE, delta, 60.0);
     let center = wow(-9077.3, -552.9, 60.3);
@@ -911,7 +911,7 @@ fn walking_into_the_jasperlode_hillside_never_drops_the_player() {
         terrain: &terrain,
         walls: &walls,
         step_wall_blocked: &|from, to, top| triangles_block_step(&triangles, from, to, top),
-        game_object_floor: &|_| None,
+        game_object_floor: &|_, _| None,
     };
     for delta in [1.0 / 60.0, 0.5, 2.0] {
         let (feet, lowest) = run_route(
