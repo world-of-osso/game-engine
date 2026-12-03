@@ -46,6 +46,12 @@ class ReleaseIconExceptions(unittest.TestCase):
             }))
             (forever / "Item.csv").write_text("ID,IconFileDataID\n271655,7813752\n2,102\n")
             (forever / "ItemAppearance.csv").write_text("ID,DefaultIconFileDataID\n130040,7813752\n")
+            installed_forever = root / "data/db2/1.60.1.71139"
+            installed_forever.mkdir()
+            (installed_forever / "receipt.json").write_text(json.dumps({
+                "identity": {"product": "wowf", "build": "1.60.1.71139"},
+            }))
+            (installed_forever / "Item.csv").write_text("ID,IconFileDataID\n271656,7813753\n")
             extractor = root / "casc-local"
             extractor.write_text(f"#!{sys.executable}\n" + """\
 import json, os, sys
@@ -54,14 +60,18 @@ product = os.environ['WOW_PRODUCT']
 fdids = sys.argv[1:-2]
 with Path('requests.jsonl').open('a') as log:
     log.write(json.dumps([product, fdids]) + '\\n')
-available = {'wow': {'102', '103'}, 'wowf': {'7813752'}}[product]
+available = {'wow': {'102', '103'}, 'wow_classic_beta': {'7813752'}, 'wowf': {'7813753'}}[product]
 for fdid in fdids:
     if fdid in available:
         (Path(sys.argv[-1]) / f'{fdid}.blp').write_bytes(b'BLP2' + bytes(16))
 """)
             prepare_ui_icons(root, extractor)
             requests = [json.loads(line) for line in (root / "requests.jsonl").read_text().splitlines()]
-            self.assertEqual(requests, [["wow", ["102", "103"]], ["wowf", ["7813752"]]])
+            self.assertEqual(requests, [
+                ["wow", ["102", "103"]],
+                ["wow_classic_beta", ["7813752"]],
+                ["wowf", ["7813753"]],
+            ])
             self.assertTrue((root / "data/textures/7813752.blp").is_file())
             provenance = json.loads((root / "data/cache/ui-icon-provenance.json").read_text())
             self.assertEqual(provenance["status"], "complete")

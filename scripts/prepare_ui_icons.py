@@ -54,10 +54,7 @@ def extraction_product(path: Path) -> str:
         metadata = json.loads((path.parent / "receipt.json").read_text())["identity"]
     else:
         return "wow"
-    product = metadata["product"]
-    if product not in ("wow", "wow_classic_beta", "wowf"):
-        raise ValueError(f"{path}: unsupported icon source product {product!r}")
-    return "wow" if product == "wow" else "wowf"
+    return metadata["product"]
 
 
 def collect_required_icons(data: Path) -> dict:
