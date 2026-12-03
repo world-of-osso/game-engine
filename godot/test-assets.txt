@@ -1,4 +1,7 @@
 # data/-relative files uploaded for `scripts/engine-build.py --test`; see docs/remote-builds.md.
+# Murder Row WMO placement and small-scale MODD records for momentum regression.
+terrain/6127148.adt
+models/5947465.wmo
 # NPC nameplate height: three Survival zombie displays and ordinary Kobold Vermin.
 models/1574421.m2
 models/1574526.skin

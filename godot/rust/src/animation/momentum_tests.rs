@@ -3,7 +3,9 @@
 use super::AnimationState;
 use super::momentum::{MAX_SWING, MomentumSway, VelocityTracker};
 use super::npc_pose_tests::{human_male_hd, human_male_model, pose_distance};
-use godot::builtin::{Basis, Transform3D, Vector3};
+use game_engine_core::{adt, wmo};
+use godot::builtin::{Basis, Quaternion, Transform3D, Vector3};
+use std::{fs, path::Path};
 
 const STAND: u16 = 0;
 /// Human run speed (yd/s).
@@ -203,4 +205,43 @@ fn a_stop_while_facing_world_north_kicks_skeleton_backwards() {
         kick(3)
     );
     assert!(kick(4).length() < 1e-6, "{:?}", kick(4));
+}
+
+#[test]
+fn murder_row_small_wmo_doodads_keep_scale_independent_velocity() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let objects = adt::parse_obj(&fs::read(data.join("terrain/6127148.adt")).unwrap()).unwrap();
+    let placement = objects
+        .wmos
+        .iter()
+        .find(|placement| placement.unique_id == 66_351_889)
+        .expect("Murder Row MODF placement");
+    assert_eq!(placement.fdid, Some(5_947_465));
+    let root = wmo::parse_root(&fs::read(data.join("models/5947465.wmo")).unwrap()).unwrap();
+    let indices = [332, 337, 452];
+    let sets = objects.wmo_active_doodad_sets(placement);
+    let doodads = wmo::placed_doodads(&root, [(0, indices.as_slice())], &sets);
+    assert_eq!(doodads.len(), 3);
+    let parent_rotation = shared::ground::placement_rotation(placement.rotation);
+    for (doodad, fdid) in doodads.iter().zip([196540, 4577977, 4577977]) {
+        assert_eq!(doodad.model, wmo::WmoDoodadModel::FileId(fdid));
+        let rotation = parent_rotation * doodad.rotation;
+        let rotation = Quaternion::new(rotation.x, rotation.y, rotation.z, rotation.w);
+        let orientation = Basis::from_quaternion(rotation);
+        let basis = orientation.scaled(Vector3::splat(placement.scale * doodad.scale));
+        // These authored bases are invertible but their determinants are below
+        // Godot's absolute orthonormalization tolerance.
+        assert!(basis.determinant() > 0.0 && basis.determinant() < 1e-5);
+        let mut tracker = VelocityTracker::default();
+        let origin = Transform3D::new(basis, Vector3::ZERO);
+        let local_velocity = Vector3::new(RUN_SPEED, 0.0, 0.0);
+        let moved = Transform3D::new(basis, orientation * local_velocity);
+        assert_eq!(tracker.change(origin, 1.0), None);
+        assert_eq!(tracker.change(origin, 1.0), Some(Vector3::ZERO));
+        let start = tracker.change(moved, 1.0).unwrap();
+        let stop = tracker.change(moved, 1.0).unwrap();
+        assert!((start - local_velocity).length() < 1e-4, "{start:?}");
+        assert!((stop + local_velocity).length() < 1e-4, "{stop:?}");
+        assert_eq!(tracker.change(moved, 1.0), Some(Vector3::ZERO));
+    }
 }

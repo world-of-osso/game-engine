@@ -1,3 +1,7 @@
+## Murder Row momentum basis — 2026-12-03
+
+[Small WMO doodad bases](investigations/m2-nonfinite-transforms.md#small-invertible-wmo-doodad-bases--2026-12-03) records the actual MODF/MODD identities, scale-independent momentum projection, six focused test passes and zero panics at the matched native pose.
+
 ## Ghoul locomotion playback speed — 2026-12-03
 
 [Ghoul locomotion playback speed](investigations/ghoul-locomotion-speed.md) records zero authored Ghoul walk/run speeds and the Retail 70688 type-3 branch. The existing authored-rate behavior is unchanged; the cause of the live movement-speed report remains unverified.

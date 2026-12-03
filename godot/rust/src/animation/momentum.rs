@@ -201,8 +201,15 @@ impl VelocityTracker {
         let velocity = Vector3::new(moved.x, 0.0, moved.z) / delta_s;
         let change = velocity - self.last_velocity;
         self.last_velocity = velocity;
-        // Orthonormalized: a creature's scale must not scale its velocity.
-        Some(global.basis.orthonormalized().inverse() * change)
+        // Remove authored scale before Gram-Schmidt: its absolute determinant
+        // tolerance otherwise rejects small, invertible doodad transforms.
+        let basis = global.basis;
+        let unit_axes = Basis::from_cols(
+            basis.col_a().normalized(),
+            basis.col_b().normalized(),
+            basis.col_c().normalized(),
+        );
+        Some(unit_axes.orthonormalized().transposed() * change)
     }
 
     /// Forget the motion, so a paused unit resumes without a kick.
