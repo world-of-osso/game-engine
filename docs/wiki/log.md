@@ -1,3 +1,7 @@
+## Ghoul locomotion playback speed — 2026-12-03
+
+[Ghoul locomotion playback speed](investigations/ghoul-locomotion-speed.md) records zero authored Ghoul walk/run speeds and the Retail 70688 type-3 branch. The existing authored-rate behavior is unchanged; the cause of the live movement-speed report remains unverified.
+
 ## Extracted-only campsite load failures — 2026-12-02
 
 [Campsite load failures](investigations/campsite-fog-and-wmo-selection.md#extracted-only-campsite-load-failures-2026-12-02) records the missing Retail receipt, fixed-point asset staging, Razorwind's 120-batch sky priority overflow, and native 10/10 preview acceptance with bundle-selected model assets.
