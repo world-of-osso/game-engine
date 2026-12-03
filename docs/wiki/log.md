@@ -1,3 +1,7 @@
+## Reachable step landing — 2026-12-03
+
+[Player ground](systems/player-ground.md#reachable-step-landing--2026-12-03) records the Academy authority/client disagreement, the banner's actual bounded crossing onto ADT, the shared reachable-landing proof and real authority controls. Godot host regression proof is pending warm landing.
+
 ## Ghoul locomotion playback speed — 2026-12-03
 
 [Ghoul locomotion playback speed](investigations/ghoul-locomotion-speed.md) records zero authored Ghoul walk/run speeds and the Retail 70688 type-3 branch. The existing authored-rate behavior is unchanged; the cause of the live movement-speed report remains unverified.

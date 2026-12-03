@@ -1,4 +1,5 @@
 - [Ghoul locomotion playback speed](investigations/ghoul-locomotion-speed.md) — zero authored gait speeds and Retail's ordinary type-3 playback rule; live speed complaint remains open.
+- [Reachable step landing](systems/player-ground.md#reachable-step-landing--2026-12-03) — Academy cross-surface landing, connected ramp proof and shared player step admission.
 - [Human inn table step allowance](systems/player-ground.md#human-inn-table-step-allowance--2026-12-02) — the Retail default, separate floor-search reach, and the measured M2 hulls.
 - [Goldshire doodad collision](investigations/goldshire-doodad-collision.md) — Retail placement IDs, authored shed walls, and native player wall queries.
 - [Recipe learning](systems/recipe-learning.md) — common recipe notification, Forever alert, System chat, and Retail sound identities.
