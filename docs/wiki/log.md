@@ -1,6 +1,9 @@
 ## Murder Row momentum basis — 2026-12-03
 
 [Small WMO doodad bases](investigations/m2-nonfinite-transforms.md#small-invertible-wmo-doodad-bases--2026-12-03) records the actual MODF/MODD identities, scale-independent momentum projection, six focused test passes and zero panics at the matched native pose.
+## Reachable step landing — 2026-12-03
+
+[Player ground](systems/player-ground.md#reachable-step-landing--2026-12-03) records the Academy authority/client disagreement, the banner's actual bounded crossing onto ADT, the shared reachable-landing proof and real authority controls. Godot host regression proof is pending warm landing.
 
 ## Ghoul locomotion playback speed — 2026-12-03
 
