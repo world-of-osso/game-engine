@@ -12,8 +12,10 @@ models/126014.m2
 models/479893.skin
 models/123265.m2
 models/473726.skin
-# Human small inn table, authored hull for grounded player step admission.
+# Authored hulls for grounded player step admission: inn table, Academy banner, Murder Row.
 models/198604.m2
+models/4034270.m2
+models/6009494.m2
 # Survival roof support and rendered canopy regression (display 90529).
 models/5169960.m2
 models/5344885.skin

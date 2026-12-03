@@ -331,8 +331,8 @@ impl TerrainGround<'_> {
         let target_feet = proposed.with_y(current.y);
         let target = self.sample(target_feet);
         if snap && self.steep_solid_blocks_ascent(current, target_feet, target) {
-            if let Some(solid) = target.filter(|solid| solid.surface == Surface::Wmo)
-                && self.wmo_connected_contact_is_clear(current, target_feet, solid.height)
+            if let Some(solid) = target
+                && self.step_contact_is_clear(current, target_feet, solid.height)
             {
                 return (
                     self.apply_floor_rules(current, proposed, target, snap),
@@ -389,64 +389,16 @@ impl TerrainGround<'_> {
         }
         let rise = solid.height - current.y;
         let distance = (target - current).with_y(0.0).length();
-        rise > 0.0
-            && !is_walkable_slope(rise, distance, MAX_SLOPE_ANGLE)
-            && !self.has_step_landing(current, target, solid.height)
+        rise > 0.0 && !is_walkable_slope(rise, distance, MAX_SLOPE_ANGLE)
     }
 
-    fn has_step_landing(&self, current: Vec3, target: Vec3, obstacle_height: f32) -> bool {
-        let direction = (target - current).with_y(0.0).normalize_or_zero();
-        let radius = shared::los::body::BODY_RADIUS;
-        let side = Vec3::new(-direction.z, 0.0, direction.x) * radius;
-        let reach = 2.0 * radius;
-        [0.25, 0.5, 1.0].into_iter().any(|fraction| {
-            let probe_distance = reach * fraction;
-            if probe_distance < (target - current).with_y(0.0).length() {
-                return false;
-            }
-            let center = current + direction * probe_distance;
-            // The body's sides can rest on a walkable top beside a steep edge under
-            // its center; ground below the contact beside it is no step.
-            [
-                (center, false),
-                (center + side, true),
-                (center - side, true),
-            ]
-            .into_iter()
-            .any(|(probe, beside)| {
-                self.step_landing_is_clear(current, probe, obstacle_height, beside)
-            })
-        })
-    }
-
-    fn step_landing_is_clear(
-        &self,
-        current: Vec3,
-        probe: Vec3,
-        obstacle_height: f32,
-        beside: bool,
-    ) -> bool {
-        let landing = self
+    fn step_support(&self, probe: Vec3) -> Option<(f32, f32)> {
+        let walkable = self
             .static_ground(probe, true, PLAYER_STEP_UP_HEIGHT)
             .into_iter()
             .chain(self.m2_ground(probe, true, PLAYER_STEP_UP_HEIGHT))
-            .max_by(|a, b| a.height.total_cmp(&b.height));
-        let Some(landing) = landing else {
-            return false;
-        };
-        if (landing.height - current.y).abs() > PLAYER_STEP_UP_HEIGHT
-            || (obstacle_height - landing.height).abs() > PLAYER_STEP_UP_HEIGHT
-            || (beside && landing.height < obstacle_height)
-            || self
-                .sample(probe)
-                .is_none_or(|solid| solid.height > landing.height)
-        {
-            return false;
-        }
-        let raised = current.with_y(landing.height);
-        let destination = probe.with_y(landing.height);
-        let clear = clamp_movement_to_walls(raised, destination, self.walls) == destination;
-        clear && !(self.step_wall_blocked)(raised, destination, current.y + PLAYER_STEP_UP_HEIGHT)
+            .max_by(|a, b| a.height.total_cmp(&b.height))?;
+        Some((walkable.height, self.sample(probe)?.height))
     }
 
     pub(crate) fn probe_admission(&self, current: Vec3, direction: Vec3) -> serde_json::Value {
@@ -490,19 +442,48 @@ impl TerrainGround<'_> {
         )
     }
 
-    fn wmo_connected_contact_is_clear(&self, current: Vec3, target: Vec3, contact: f32) -> bool {
-        if !shared::ground::connected_wmo_step(self.wmos(), current, target, contact) {
-            return false;
-        }
-        let Some(top) = self.wmo_obstacle_top(current, target) else {
-            return false;
-        };
-        let raised = current.with_y(top.max(contact));
-        let across = target.with_y(raised.y);
-        let landing = target.with_y(contact);
+    fn step_contact_is_clear(&self, current: Vec3, target: Vec3, contact: f32) -> bool {
+        let (min, max) = shared::ground::step_bounds(current, target);
+        let mut faces = shared::ground::wmo_faces_in_bounds(self.wmos(), min, max);
+        faces.extend(
+            self.m2_floor_tiles()
+                .chain(self.m2_solid_tiles())
+                .flat_map(|tile| tile.triangles_in_bounds(min, max)),
+        );
+        shared::ground::step_paths(self.wmos(), &faces, current, target, contact)
+            .into_iter()
+            .any(|path| {
+                let Some(top) = game_engine_core::step_clearance::step_obstacle_top(
+                    faces.iter().copied(),
+                    current,
+                    path.end(),
+                    current.y + PLAYER_STEP_UP_HEIGHT,
+                ) else {
+                    return false;
+                };
+                let support = path
+                    .landing_probe()
+                    .and_then(|probe| self.step_support(probe));
+                let Some(crossing) = path.crossing(current, contact, top, support) else {
+                    return false;
+                };
+                self.step_crossing_is_clear(current, crossing)
+            })
+    }
+
+    fn step_crossing_is_clear(
+        &self,
+        current: Vec3,
+        crossing: shared::ground::StepCrossing,
+    ) -> bool {
+        let shared::ground::StepCrossing {
+            raised,
+            across,
+            landing,
+        } = crossing;
         clamp_movement_to_walls(raised, across, self.walls) == across
             && !(self.step_wall_blocked)(raised, across, current.y + PLAYER_STEP_UP_HEIGHT)
-            && !(self.step_wall_blocked)(landing, landing, contact)
+            && !(self.step_wall_blocked)(landing, landing, landing.y)
     }
 
     /// Only a wall-blocked move attempts a step: unobstructed ramps keep their
@@ -1027,6 +1008,84 @@ mod tests {
             }
         }
         assert!(blocked.is_empty(), "captured steps blocked: {blocked:?}");
+    }
+
+    #[test]
+    fn player_step_crosses_real_academy_banner_and_murder_row_m2() {
+        use game_engine_core::asset::m2_format::{self, m2_collision};
+        use glam::Quat;
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        for (map, tile, start, goal, fdid, position, rotation, scale, expected_y) in [
+            (
+                "2526",
+                (37, 28),
+                Vec3::new(1651.6862, 899.94464, 2956.511),
+                Vec3::new(1651.3021, 900.1326, 2957.812),
+                4034270,
+                Vec3::new(1652.7168, 899.94855, 2957.0801),
+                Quat::from_xyzw(0.0, 0.7716243, 0.0, -0.6360786),
+                1.0,
+                900.09296,
+            ),
+            (
+                "2813",
+                (40, 15),
+                Vec3::new(8872.657, 30.72636, 4739.721),
+                Vec3::new(8873.4375, 31.261337, 4740.364),
+                6009494,
+                Vec3::new(8872.926, 30.6741, 4740.0103),
+                Quat::from_xyzw(0.0, 0.030043049, 0.0, 0.9995486),
+                0.99999887,
+                31.15268,
+            ),
+        ] {
+            let assets = crate::terrain::NativeTerrainAssets::new(root.clone());
+            let mut terrain = StreamedTerrain::new(root.clone());
+            terrain.map_wdt = Some(assets.read_map_wdt(map).unwrap());
+            terrain
+                .parsed_tiles
+                .insert(tile, assets.read_tile(map, tile.0, tile.1).unwrap());
+            // Placement records in data/los/{map}/m2-walls/{tile}.m2w, with full MD20 hulls.
+            let bytes = std::fs::read(root.join(format!("models/{fdid}.m2"))).unwrap();
+            let md20 = m2_format::parse_chunks(&bytes).unwrap().md20;
+            let hull = m2_collision::parse_collision_mesh(md20).unwrap().unwrap();
+            let mut faces = wmo_faces(&terrain);
+            faces.extend(
+                crate::terrain::doodad_collision::collision_triangles(&hull)
+                    .into_iter()
+                    .map(|face| face.map(|point| position + rotation * (point * scale))),
+            );
+            let walls = LosTile::build(
+                32,
+                32,
+                faces.iter().flatten().copied().collect(),
+                (0..faces.len() as u32)
+                    .map(|i| [3 * i, 3 * i + 1, 3 * i + 2])
+                    .collect(),
+            );
+            let ground = TerrainGround {
+                terrain: &terrain,
+                walls: &|origin, direction, length| {
+                    walls
+                        .first_hit(origin, origin + direction * length)
+                        .map(|fraction| fraction * length)
+                },
+                step_wall_blocked: &|from, to, top| {
+                    game_engine_core::step_clearance::step_wall_blocked(
+                        &faces,
+                        from,
+                        to,
+                        top,
+                        shared::ground::min_walkable_normal_y(),
+                    )
+                },
+                game_object_floor: &|_, _| None,
+            };
+            let target = start + (goal - start).with_y(0.0).normalize() * 0.1;
+            let (moved, reason) = ground.validate_move_with_reason(start, target, true);
+            assert_eq!(moved.with_y(0.0), target.with_y(0.0), "{map}: {reason:?}");
+            assert!((moved.y - expected_y).abs() < 0.002, "{map}: {moved:?}");
+        }
     }
 
     fn wmo_faces(terrain: &StreamedTerrain) -> Vec<[Vec3; 3]> {
