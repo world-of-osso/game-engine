@@ -288,7 +288,21 @@ class ClosureTests(unittest.TestCase):
         npc_graph = self.tool.RawByteGraph(self.data, self.paths, "wow", "fixture")
         npc_graph.seeds = dict(graph.seeds)
         closure_seeds.seed_npc_appearance(npc_graph, [123])
-        self.assertEqual([a["fdid"] for a in npc_graph.run()["assets"]], [8])
+        manifest = npc_graph.run()
+        self.assertEqual([a["fdid"] for a in manifest["assets"]], [8])
+
+        # A bundle reconstructed solely from manifest inputs must still derive
+        # the NPC's choice-dependent texture, without a player seed.
+        bundle = self.data / "bundle"
+        for row in manifest["inputs"]:
+            source = self.data / row["path"]
+            destination = bundle / row["path"]
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(source.read_bytes())
+        restored = self.tool.RawByteGraph(bundle, self.paths, "wow", "fixture")
+        restored.seeds = dict(graph.seeds)
+        closure_seeds.seed_npc_appearance(restored, [123])
+        self.assertEqual(restored.run()["assets"], manifest["assets"])
 
     def test_catalog_size_census_labels_missing_bytes_as_estimates(self):
         self.put("textures/8.blp", b"BLP2fixture")
