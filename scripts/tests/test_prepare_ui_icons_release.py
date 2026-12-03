@@ -35,6 +35,38 @@ def write_fixture(root: Path, exceptions: list[int]) -> None:
 
 
 class ReleaseIconExceptions(unittest.TestCase):
+    def test_missing_icons_are_extracted_once_from_their_source_product(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_fixture(root, exceptions=[])
+            forever = root / "data/db2/1.60.1.70205/items"
+            forever.mkdir(parents=True)
+            (forever / "manifest.json").write_text(json.dumps({
+                "product": "wow_classic_beta", "build": "1.60.1.70205",
+            }))
+            (forever / "Item.csv").write_text("ID,IconFileDataID\n271655,7813752\n2,102\n")
+            (forever / "ItemAppearance.csv").write_text("ID,DefaultIconFileDataID\n130040,7813752\n")
+            extractor = root / "casc-local"
+            extractor.write_text(f"#!{sys.executable}\n" + """\
+import json, os, sys
+from pathlib import Path
+product = os.environ['WOW_PRODUCT']
+fdids = sys.argv[1:-2]
+with Path('requests.jsonl').open('a') as log:
+    log.write(json.dumps([product, fdids]) + '\\n')
+available = {'wow': {'102', '103'}, 'wowf': {'7813752'}}[product]
+for fdid in fdids:
+    if fdid in available:
+        (Path(sys.argv[-1]) / f'{fdid}.blp').write_bytes(b'BLP2' + bytes(16))
+""")
+            prepare_ui_icons(root, extractor)
+            requests = [json.loads(line) for line in (root / "requests.jsonl").read_text().splitlines()]
+            self.assertEqual(requests, [["wow", ["102", "103"]], ["wowf", ["7813752"]]])
+            self.assertTrue((root / "data/textures/7813752.blp").is_file())
+            provenance = json.loads((root / "data/cache/ui-icon-provenance.json").read_text())
+            self.assertEqual(provenance["status"], "complete")
+            self.assertEqual(provenance["missing_fdids"], [])
+
     def test_listed_exceptions_ship_absent_and_are_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
