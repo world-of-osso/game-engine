@@ -30,7 +30,7 @@
 - [Offline BLS shader research](reference/bls-shaders.md) — exact GXSH extraction, SM5 assembly, declared slots and liquid t5 candidates; no runtime loading.
 - [World ribbon cost](investigations/godot-stormwind-fps.md#world-ribbon-cost-2026-11-01) — matched indoor CPU timings, hidden world ribbons, and an active NPC equipment check.
 - [Ruby Life Pools flame wall](investigations/ruby-flame-wall.md) — GO377194 open-state animation, observed particle drain and matched views.
-- [M2 animation transform errors](investigations/m2-nonfinite-transforms.md) — sequence alias parsing and zero-scale full bone override causes, fixes, and qualified live samples.
+- [M2 animation transform errors](investigations/m2-nonfinite-transforms.md) — sequence aliases, zero-scale full bone overrides, and Murder Row's small invertible WMO doodad bases; fixes and qualified native samples.
 - [Godot audio bus-details cleanup](investigations/godot-audio-bus-graveyard.md) — `AudioServer::_cleanup_lists` erased retired playback bus details one by one from a SafeList, quadratic in playing 3D sounds (12.7-24.2 % of crowd main-thread samples); patched Godot pin `-audiobus` retires them in O(n) with identical audio.
 - [Display Mode](systems/display-mode.md) — Retail's two choices, persisted native borderless fullscreen, and the Windows Vulkan presentation boundary.
 - [Settings rows and sliders](../specs/game-menu-settings.md) — shared label and control columns, authored MinimalSlider art, and 14-category Forever proof.
