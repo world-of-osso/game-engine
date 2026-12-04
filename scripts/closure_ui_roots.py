@@ -86,12 +86,15 @@ WORLD_UI_TEXTURES = (
 )
 
 
-def seed_world_ui_textures(graph):
+def seed_world_ui_assets(graph):
     previous = graph.product
     try:
         for product, fdid, reason in WORLD_UI_TEXTURES:
             graph.product = product
             graph.add_flat(fdid, "blp", reason, exact_path=f"textures/{fdid}.blp")
+        graph.product = "wow"
+        graph.add_flat(567407, "ogg", "native UI click SoundKits 856 and 857",
+                       exact_path="sounds/ui/567407.ogg")
     finally:
         graph.product = previous
 

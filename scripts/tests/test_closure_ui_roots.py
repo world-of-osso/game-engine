@@ -12,7 +12,7 @@ from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
 from closure_ui_roots import (
     LOADING_ART, record_character_select_metadata, record_world_class_shields,
-    record_world_ui_metadata, seed_loading_art, seed_world_ui_textures,
+    record_world_ui_metadata, seed_loading_art, seed_world_ui_assets,
 )
 
 
@@ -89,8 +89,8 @@ class UiRootsTests(unittest.TestCase):
         missing_path = 'textures/8311977.blp'
         (self.data / missing_path).unlink()
         graph = ReceiptClosure(self.data, {}, 'wow_classic_beta', 'active')
-        seed_world_ui_textures(graph)
-        rows = graph.run()['assets']
+        seed_world_ui_assets(graph)
+        rows = [row for row in graph.run()['assets'] if row['type'] == 'blp']
         self.assertEqual({(a['requested_product'], a['fdid']) for a in rows},
                          {(product, fdid) for product, fdids in expected.items() for fdid in fdids})
         for asset in rows:
@@ -98,6 +98,19 @@ class UiRootsTests(unittest.TestCase):
             self.assertEqual(asset['locations'], [path])
             self.assertEqual(asset['present'], path != missing_path)
             self.assertFalse(asset['receipt_selected'])
+
+    def test_native_ui_click_requires_its_own_exact_sound_path(self):
+        path = 'sounds/ui/567407.ogg'
+        self.put('sounds/567407.ogg', b'OggS same sound in the world path')
+        for present in (False, True):
+            if present:
+                self.put(path, b'OggS same sound in the world path')
+            graph = ReceiptClosure(self.data, {}, 'wow_classic_beta', 'active')
+            seed_world_ui_assets(graph)
+            click, = [row for row in graph.run()['assets'] if row['type'] == 'ogg']
+            self.assertEqual(click['requested_product'], 'wow')
+            self.assertEqual(click['locations'], [path])
+            self.assertEqual(click['present'], present)
 
     def test_selected_class_shields_hash_generated_bytes_and_report_exact_omission(self):
         left = 'ui/endcaps/left/warrior.ktx2'

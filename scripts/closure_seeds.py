@@ -995,7 +995,7 @@ def seed_runtime_fonts(graph):
 def seed_catalogs(graph, world_path, config):
     from closure_ui_roots import (
         record_character_select_metadata, record_world_class_shields, record_world_ui_metadata,
-        seed_loading_art, seed_world_ui_textures,
+        seed_loading_art, seed_world_ui_assets,
     )
 
     catalogs = Catalogs(graph)
@@ -1010,7 +1010,7 @@ def seed_catalogs(graph, world_path, config):
         record_runtime_player_catalogs(graph)
     maps = config["maps"]
     if maps:
-        seed_world_ui_textures(graph)
+        seed_world_ui_assets(graph)
         record_world_class_shields(graph, config["characters"])
         record_world_ui_metadata(graph)
         record_runtime_terrain_and_spell_metadata(graph)
