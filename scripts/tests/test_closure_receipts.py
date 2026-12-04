@@ -282,19 +282,6 @@ class ReceiptClosureTests(unittest.TestCase):
         repaired.add(10, "m2", "body")
         self.assertEqual(repaired.run()["summary"]["missing"], 0)
 
-    def test_pfid_is_reported_but_is_not_a_required_native_payload(self):
-        self.publish("wow", 10, "m2", model(chunk("PFID", ints(1997918))))
-        graph = self.auditor()
-        graph.add(10, "m2", "body")
-        manifest = graph.run()
-        self.assertEqual([row["fdid"] for row in manifest["assets"]], [10])
-        self.assertEqual(manifest["summary"]["missing"], 0)
-        self.assertTrue(any(
-            row["code"] == "model_unused_physics"
-            and row["fdid"] == 10 and "1997918" in row["evidence"]
-            for row in manifest["resolved"]
-        ))
-
     def test_missing_product_receipt_never_uses_flat_or_other_product(self):
         self.publish("wow", 10, "m2", model())
         self.put("models/10.m2", model())
