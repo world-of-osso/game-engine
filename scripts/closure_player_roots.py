@@ -18,8 +18,15 @@ def record_runtime_player_catalogs(graph):
     # eagerly, even when the selected character is Retail Human.
     tables = {"ChrRaceXChrModel", "ChrModel", "CreatureDisplayInfo", "CreatureModelData",
               "ChrRaces", "ChrCustomizationReq", "ChrCustomizationReqChoice"}
+    # Native startup prewarms the full Retail owned outfit reader, even for an
+    # unequipped character. Its active CSVs include helmet and component rules.
+    retail_outfit_tables = {"ItemModifiedAppearance", "ItemAppearance", "ItemDisplayInfo",
+                            "TextureFileData", "ItemDisplayInfoMaterialRes", "ModelFileData",
+                            "HelmetGeosetData", "ComponentTextureFileData",
+                            "ComponentModelFileData", "ItemDisplayInfoModelMatRes"}
     for product, directory in SOURCES.items():
-        for name in sorted(tables):
+        required = tables | retail_outfit_tables if product == "wow" else tables
+        for name in sorted(required):
             path = graph.data / directory / (name + ".csv")
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))

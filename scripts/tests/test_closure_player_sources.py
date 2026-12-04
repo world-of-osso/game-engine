@@ -111,6 +111,11 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         for directory in ('active', '1.60.1.70205'):
             for name in ('ChrRaces', 'ChrCustomizationReqChoice'):
                 self.files.put(f'db2/{directory}/{name}.csv', b'ID,Value\n1,2\n')
+        for name in ('ItemModifiedAppearance', 'ItemAppearance', 'ItemDisplayInfo',
+                     'TextureFileData', 'ItemDisplayInfoMaterialRes', 'ModelFileData',
+                     'HelmetGeosetData', 'ComponentTextureFileData', 'ComponentModelFileData',
+                     'ItemDisplayInfoModelMatRes'):
+            self.files.put(f'db2/active/{name}.csv', b'ID,Value\n1,2\n')
         for relative in ('cache/char_texture-v2.sqlite', 'db2/1.60.1.70205/cache/char_texture-v2.sqlite'):
             self.cache(relative, 'CREATE TABLE layouts(id); INSERT INTO layouts VALUES(103);')
         graph = ReceiptClosure(self.data, {}, 'wow', 'active')
@@ -118,14 +123,21 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         forever_body = 'db2/1.60.1.70205/CreatureModelData.csv'
         self.assertEqual(graph.inputs[forever_body]['source_product'], 'wow_classic_beta')
         self.assertIn('db2/active/ChrCustomizationReqChoice.csv', graph.inputs)
+        helmet = 'db2/active/HelmetGeosetData.csv'
+        self.assertEqual(graph.inputs[helmet]['source_product'], 'wow')
+        self.assertIn('db2/active/ComponentTextureFileData.csv', graph.inputs)
+        self.assertIn('db2/active/ComponentModelFileData.csv', graph.inputs)
         self.assertIn('cache/char_texture-v2.sqlite', graph.inputs)
         self.assertIn('db2/1.60.1.70205/cache/customization-v6.sqlite', graph.inputs)
         # Importer-only CSVs may be absent in an immutable staged player bundle.
         self.assertFalse(any(code == 'missing_metadata_file' for code, _, _ in graph.unresolved))
         (self.data / forever_body).unlink()
+        (self.data / helmet).unlink()
+        self.files.put('db2/HelmetGeosetData.db2', b'stale raw helmet data')
         graph = ReceiptClosure(self.data, {}, 'wow', 'active')
         record_runtime_player_catalogs(graph)
         self.assertIn(('missing_metadata_file', forever_body, None), graph.unresolved)
+        self.assertIn(('missing_metadata_file', helmet, None), graph.unresolved)
 
     def test_all_skyborne_pairs_use_forever_body_and_customizations_only(self):
         result = self.run_graph()
