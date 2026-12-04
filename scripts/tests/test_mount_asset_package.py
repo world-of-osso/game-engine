@@ -1,4 +1,6 @@
+from contextlib import redirect_stderr
 import importlib.util
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -98,6 +100,72 @@ class PublicationTests(unittest.TestCase):
             self.assertFalse((canonical / 'addition').exists())
             self.assertEqual((root / 'batch-canonical-before/first').read_bytes(), b'old-first')
             self.assertEqual((root / 'batch-canonical-before/late').read_bytes(), b'old-late')
+            self.assertEqual(sorted(path.name for path in canonical.iterdir()), ['first', 'late'])
+
+    def test_keyboard_interrupt_after_rename_restores_every_attempted_file(self):
+        module = load_publisher()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canonical = root / 'canonical'
+            canonical.mkdir()
+            (canonical / 'first').write_bytes(b'old-first')
+            (canonical / 'late').write_bytes(b'old-late')
+            package = make_package(module, root / 'batch', canonical, {
+                'first': b'new-first', 'addition': b'new-file', 'late': b'new-late',
+            })
+            replace = Path.replace
+
+            def interrupt_after_rename(temporary, target):
+                content = temporary.read_bytes()
+                result = replace(temporary, target)
+                if target == canonical / 'late' and content == b'new-late':
+                    raise KeyboardInterrupt('after rename')
+                return result
+
+            with patch.object(Path, 'replace', interrupt_after_rename):
+                with self.assertRaisesRegex(KeyboardInterrupt, 'after rename'):
+                    module.publish(package)
+            self.assertEqual((canonical / 'first').read_bytes(), b'old-first')
+            self.assertEqual((canonical / 'late').read_bytes(), b'old-late')
+            self.assertFalse((canonical / 'addition').exists())
+            self.assertEqual(sorted(path.name for path in canonical.iterdir()), ['first', 'late'])
+
+    def test_failed_rollback_reports_actual_bytes_and_recovery_paths(self):
+        module = load_publisher()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canonical = root / 'canonical'
+            canonical.mkdir()
+            (canonical / 'first').write_bytes(b'old-first')
+            (canonical / 'late').write_bytes(b'old-late')
+            package = make_package(module, root / 'batch', canonical, {
+                'first': b'new-first', 'addition': b'new-file', 'late': b'new-late',
+            })
+            backup = root / 'batch-canonical-before'
+            replace = Path.replace
+
+            def fail_publication_and_rollback(temporary, target):
+                content = temporary.read_bytes()
+                if target == canonical / 'late' and content == b'new-late':
+                    raise KeyboardInterrupt('publication interrupted')
+                if target == canonical / 'first' and content == b'old-first':
+                    raise OSError('rollback blocked')
+                return replace(temporary, target)
+
+            output = io.StringIO()
+            with redirect_stderr(output), patch.object(Path, 'replace', fail_publication_and_rollback):
+                with self.assertRaises(BaseExceptionGroup) as error:
+                    module.publish(package)
+            self.assertIsInstance(error.exception.exceptions[0], KeyboardInterrupt)
+            self.assertIsInstance(error.exception.exceptions[1], OSError)
+            self.assertEqual((canonical / 'first').read_bytes(), b'new-first')
+            self.assertEqual((canonical / 'late').read_bytes(), b'old-late')
+            self.assertFalse((canonical / 'addition').exists())
+            self.assertEqual((backup / 'first').read_bytes(), b'old-first')
+            self.assertEqual((backup / 'late').read_bytes(), b'old-late')
+            self.assertIn(f'new: {canonical / "first"}; backup: {backup / "first"}', output.getvalue())
+            self.assertIn(f'old: {canonical / "late"}; backup: {backup / "late"}', output.getvalue())
+            self.assertIn(f'old: {canonical / "addition"}; backup: none (original absent)', output.getvalue())
             self.assertEqual(sorted(path.name for path in canonical.iterdir()), ['first', 'late'])
 
     def test_two_artifacts_cannot_target_same_canonical_file_through_alias(self):

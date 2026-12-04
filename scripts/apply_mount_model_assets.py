@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import sqlite3
+import sys
 import tempfile
 
 
@@ -98,7 +99,7 @@ def stage_copy(source, target, expected):
         if sha(temporary) != expected:
             raise ValueError(f'copy hash differs: {source}')
         return temporary
-    except Exception:
+    except BaseException:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
         raise
@@ -107,6 +108,10 @@ def stage_copy(source, target, expected):
 def restore_published(published, records):
     for target in reversed(published):
         saved, link, expected = records[target]
+        current_link = target.readlink() if target.is_symlink() else None
+        before = sha(target) if target.exists() else None
+        if current_link == link and before == expected:
+            continue
         if link is not None:
             target.unlink()
             target.symlink_to(link)
@@ -118,6 +123,26 @@ def restore_published(published, records):
                 temporary.replace(target)
             finally:
                 temporary.unlink(missing_ok=True)
+
+
+def report_failed_rollback(canonical, artifacts, records, backup):
+    print(f'ROLLBACK FAILED; recovery backups: {backup}', file=sys.stderr)
+    for artifact in artifacts:
+        target = canonical / artifact['path']
+        saved, _, before = records[target]
+        try:
+            actual = sha(target) if target.exists() else None
+            if actual == before == artifact['source_sha256']:
+                state = 'old/new (identical bytes)'
+            elif actual == before:
+                state = 'old'
+            elif actual == artifact['source_sha256']:
+                state = 'new'
+            else:
+                state = f'other ({actual})'
+        except OSError as error:
+            state = f'unreadable ({error})'
+        print(f'  {state}: {target}; backup: {saved if saved is not None else "none (original absent)"}', file=sys.stderr)
 
 
 def publish(package):
@@ -138,16 +163,18 @@ def publish(package):
             check_before(target, artifact['expected_before_sha256'])
         for temporary, target, artifact in staged:
             check_before(target, artifact['expected_before_sha256'])
-            temporary.replace(target)
+            # Record the attempt before rename, including an interrupt after the rename.
             published.append(target)
+            temporary.replace(target)
         for _, target, artifact in staged:
             if sha(target) != artifact['source_sha256']:
                 raise ValueError(f'published hash differs: {target}')
-    except Exception as failure:
+    except BaseException as failure:
         try:
             restore_published(published, records)
-        except Exception as rollback:
-            raise ExceptionGroup(f'publication and rollback failed; recovery data: {backup}', [failure, rollback]) from failure
+        except BaseException as rollback:
+            report_failed_rollback(canonical, artifacts, records, backup)
+            raise BaseExceptionGroup(f'publication and rollback failed; recovery data: {backup}', [failure, rollback]) from failure
         raise
     finally:
         for temporary, _, _ in staged:
