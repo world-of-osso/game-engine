@@ -76,6 +76,8 @@ WORLD_UI_TEXTURES = (
     ("wowf", 8069120, "Forever game menu corners and horizontal edges"),
     ("wowf", 8069122, "Forever game menu vertical edges"),
     ("wowf", 8069124, "Forever game menu title sheet"),
+    ("wow", 7367529, "Modern game menu buttons and shared highlight"),
+    ("wowf", 8063723, "Forever game menu button states"),
     ("wow", 4505182, "Modern nameplate cast sheet"),
     ("wow", 1300837, "nameplate interrupt shield sheet"),
     ("wow", 959719, "nameplate cast glow"),
