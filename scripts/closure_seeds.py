@@ -856,7 +856,7 @@ def record_runtime_terrain_and_spell_metadata(graph):
         (
             "db2/active", "wow",
             (*liquid_tables, *spell_tables, *spellbook_tables, "FootstepTerrainLookup", "TerrainType",
-             "GroundEffectTexture", "AnimationData", "ChrRaces",
+             "GroundEffectTexture", "GroundEffectDoodad", "AnimationData", "ChrRaces",
              "ComponentModelFileData", "ComponentTextureFileData", "HelmetGeosetData"),
         ),
         # NPC borrowed equipment reads the historical mixed component/helmet

@@ -271,6 +271,7 @@ class RootProductTests(unittest.TestCase):
             "AnimationData": b"ID,Fallback\n1,0\n",
             "FootstepTerrainLookup": b"ID,SoundID\n1,50\n",
             "GroundEffectTexture": b"ID,TerrainType\n1,2\n",
+            "GroundEffectDoodad": b"ID,ModelFileID,Flags\n20,200,1\n",
             "SpellEffect": b"ID,SpellID,Effect\n1,100,2\n",
             "SoundKitEntry": b"ID,SoundKitID,FileDataID\n1,50,60\n",
             "SpecializationSpells": b"ID,SpecID,SpellID\n1,71,100\n",
@@ -314,11 +315,13 @@ class RootProductTests(unittest.TestCase):
             relative = f"db2/active/{name}.csv"
             self.assertEqual(inputs[relative]["identity_status"], "verified_export")
             self.assertEqual((bundle / relative).read_bytes(), raw)
-        absent = 'db2/active/SpecializationSpells.csv'
-        (bundle / absent).unlink()
-        graph = ReceiptClosure(bundle, {}, 'wow', 'fixture')
-        record_runtime_terrain_and_spell_metadata(graph)
-        self.assertIn(('missing_metadata_file', absent, None), graph.unresolved)
+        for name in ('SpecializationSpells', 'GroundEffectDoodad'):
+            absent = f'db2/active/{name}.csv'
+            (bundle / absent).unlink()
+            graph = ReceiptClosure(bundle, {}, 'wow', 'fixture')
+            record_runtime_terrain_and_spell_metadata(graph)
+            self.assertIn(('missing_metadata_file', absent, None), graph.unresolved)
+            (bundle / absent).write_bytes(startup_tables[name])
 
     def test_npc_outfit_runtime_records_legacy_material_and_forever_overlays(self):
         from closure_seeds import record_runtime_terrain_and_spell_metadata

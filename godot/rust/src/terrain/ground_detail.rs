@@ -175,7 +175,9 @@ impl GroundDetail {
         if self.effects.is_none() {
             let dir = self.data_root.join(DB2_DIR);
             let read = |name: &str| {
-                std::fs::read_to_string(dir.join(name)).map_err(|error| format!("{name}: {error}"))
+                let path = dir.join(name);
+                std::fs::read_to_string(&path)
+                    .map_err(|error| format!("read {}: {error}", path.display()))
             };
             let effects = GroundEffects::parse(
                 &read("GroundEffectTexture.csv")?,
