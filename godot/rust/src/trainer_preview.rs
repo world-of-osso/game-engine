@@ -110,7 +110,7 @@ fn load_preview_class_tooltip(root: &std::path::Path, id: u32) -> Result<GameToo
         SpellCatalogPaths, SpellTextContext, load_spell_catalog,
     };
     use game_engine_ui_model::game_tooltip::spell::{SpellTooltipInput, spell_tooltip};
-    let paths = SpellCatalogPaths::for_data_dir(root, &crate::user_cache::directory());
+    let paths = SpellCatalogPaths::for_data_dir(root, &crate::user_data::cache_directory());
     let catalog = load_spell_catalog(&paths)?;
     let spell = catalog
         .get(id)

@@ -34,10 +34,11 @@ Server-side (redb tables):
 - `PASSWORDS`: account_id (u64) -> argon2 hash (bytes)
 - `ACCOUNT_CHARACTERS`: account_id (u64) -> character_id list
 
-Client-side engine tokens are plaintext files under the build's `CARGO_MANIFEST_DIR/data`:
+Client-side engine tokens are plaintext files in Godot's writable `user://` directory, outside the shipped data tree:
 - `worldofosso.com` and its subdomains share `auth_token`.
 - Other server strings use `auth_token.<server>`, replacing `:` with `_` and `/` with `_`; for example, `auth_token.127.0.0.1_5000`.
-- `XDG_CONFIG_HOME` does not relocate engine tokens. The headless `game-cli` uses a separate config-directory token cache.
+- On Linux, `XDG_DATA_HOME` isolates engine tokens through Godot's user-data directory. `XDG_CONFIG_HOME` stores other per-user settings; it does not relocate the engine tokens. The headless `game-cli` uses a separate config-directory token cache.
+- The client never reads or migrates tokens from an old shipped `data/` directory. Direct starts without a user token require login.
 
 Initial login/registration is queued when the network worker is created, rather than waiting for main-thread connection handling. Lightyear buffers it until connected. Responses, token persistence, UI transitions, and world mutation remain main-thread work; sender readiness is prepared before dispatching responses so immediate character selection is not dropped.
 

@@ -82,13 +82,23 @@ fn launcher_handoff_stale_token_reject_over_udp_clears_saved_token_and_returns_t
             .expect("system clock")
             .as_nanos()
     ));
-    fs::create_dir_all(&root).unwrap();
+    let data_root = root.join("data");
+    let token_root = root.join("user");
+    fs::create_dir_all(&data_root).unwrap();
+    fs::create_dir_all(&token_root).unwrap();
     let (mut server, address) = start_auth_server();
     let hostname = address.to_string();
-    let path = token_path(&root, Some(&hostname));
+    let path = token_path(&token_root, Some(&hostname));
+    let ignored_bundle_path = token_path(&data_root, Some(&hostname));
     fs::write(&path, STALE_TOKEN).unwrap();
+    fs::write(&ignored_bundle_path, "unrelated-bundle-token").unwrap();
 
-    let mut account = Account::new(root.clone());
+    let mut account = Account::new_with_token_root(data_root, token_root);
+    account.hostname = hostname.clone();
+    assert_eq!(account.read_token().unwrap().as_deref(), Some(STALE_TOKEN));
+    fs::remove_file(&path).unwrap();
+    assert_eq!(account.read_token().unwrap(), None);
+    fs::write(&path, STALE_TOKEN).unwrap();
     assert_eq!(
         account
             .connect_launcher(&hostname, STALE_TOKEN, Some("launcher-user"))
@@ -124,6 +134,10 @@ fn launcher_handoff_stale_token_reject_over_udp_clears_saved_token_and_returns_t
         "rejected token retained in memory"
     );
     assert!(!path.exists(), "rejected saved token retained on disk");
+    assert_eq!(
+        fs::read_to_string(ignored_bundle_path).unwrap(),
+        "unrelated-bundle-token"
+    );
     assert!(
         events
             .iter()

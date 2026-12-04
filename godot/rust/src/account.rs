@@ -154,6 +154,7 @@ pub struct Account {
     /// The running bridge's endpoint and Netcode client, for `status network`.
     pub link: Option<NetworkLink>,
     data_root: PathBuf,
+    token_root: PathBuf,
     hostname: String,
     layout_username: Option<String>,
     pending_layout_username: Option<String>,
@@ -500,7 +501,12 @@ impl Account {
         self.session.screen == SessionScreen::Login && self.bridge.is_some() && !self.reply_received
     }
 
-    pub fn new(data_root: PathBuf) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(data_root: PathBuf) -> Self {
+        Self::new_with_token_root(data_root, PathBuf::from("/unused-auth-token-test-root"))
+    }
+
+    pub fn new_with_token_root(data_root: PathBuf, token_root: PathBuf) -> Self {
         Self {
             session: Session::default(),
             reply_received: false,
@@ -508,6 +514,7 @@ impl Account {
             bridge: None,
             link: None,
             data_root,
+            token_root,
             hostname: String::new(),
             layout_username: None,
             pending_layout_username: None,
@@ -2111,8 +2118,12 @@ impl Account {
         Ok(())
     }
 
+    fn saved_token_path(&self) -> PathBuf {
+        token_path(&self.token_root, Some(&self.hostname))
+    }
+
     fn read_token(&self) -> Result<Option<String>, String> {
-        let path = token_path(&self.data_root, Some(&self.hostname));
+        let path = self.saved_token_path();
         match fs::read_to_string(&path) {
             Ok(token) => Ok(normalize_auth_token(&token)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -3292,12 +3303,7 @@ impl Account {
     ) -> Result<(), String> {
         for effect in effects {
             match effect {
-                SessionEffect::PersistToken(token) => {
-                    let path = token_path(&self.data_root, Some(&self.hostname));
-                    self.persist_layout_username(&token)?;
-                    fs::write(&path, token)
-                        .map_err(|error| format!("Save session {}: {error}", path.display()))?;
-                }
+                SessionEffect::PersistToken(token) => self.persist_token(&token)?,
                 SessionEffect::RemoveSavedToken => self.remove_saved_token()?,
                 SessionEffect::SelectCharacter(request) => {
                     self.connected_bridge()?.send::<_, AuthChannel>(request)?
@@ -3329,8 +3335,20 @@ impl Account {
         Ok(())
     }
 
+    fn persist_token(&mut self, token: &str) -> Result<(), String> {
+        self.persist_layout_username(token)?;
+        fs::create_dir_all(&self.token_root).map_err(|error| {
+            format!(
+                "Create token directory {}: {error}",
+                self.token_root.display()
+            )
+        })?;
+        let path = self.saved_token_path();
+        fs::write(&path, token).map_err(|error| format!("Save session {}: {error}", path.display()))
+    }
+
     fn remove_saved_token(&self) -> Result<(), String> {
-        let path = token_path(&self.data_root, Some(&self.hostname));
+        let path = self.saved_token_path();
         match fs::remove_file(&path) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),

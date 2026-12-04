@@ -12,6 +12,8 @@ func run_test() -> void:
 	root.add_child(client)
 	if not await wait_screen(client, "Loading", 15000):
 		return
+	var token_path := ProjectSettings.globalize_path("user://auth_token." + server.replace(":", "_"))
+	print("FIXTURE LOGOUT_TOKEN_PATH " + token_path)
 	print("FIXTURE LOGOUT_LOADING")
 	if not await wait_world(client):
 		return

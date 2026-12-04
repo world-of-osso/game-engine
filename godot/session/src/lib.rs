@@ -35,15 +35,15 @@ pub fn normalize_auth_token(token: &str) -> Option<String> {
     Some(token.to_owned())
 }
 
-/// Build the original server-keyed token filename within the host-provided data directory.
-/// The old host used `<engine CARGO_MANIFEST_DIR>/data`; this crate does no disk I/O.
-pub fn token_path(data_dir: &Path, server: Option<&str>) -> PathBuf {
+/// Build the original server-keyed token filename within the host-provided writable directory.
+/// This crate does no disk I/O.
+pub fn token_path(token_dir: &Path, server: Option<&str>) -> PathBuf {
     match server {
         Some(address) if !is_worldofosso_host(address) => {
             let sanitized = address.replace(':', "_").replace('/', "_");
-            data_dir.join(format!("{TOKEN_FILE}.{sanitized}"))
+            token_dir.join(format!("{TOKEN_FILE}.{sanitized}"))
         }
-        _ => data_dir.join(TOKEN_FILE),
+        _ => token_dir.join(TOKEN_FILE),
     }
 }
 
