@@ -3,8 +3,8 @@
 
 Only the layouts listed in TABLES are accepted: pinned retail layouts, plus
 Forever build 1.60.1.70205 LightData layout 360DA016. Sections whose
-TACT key is unknown arrive zero-filled from casc-local; their records are dropped and
-counted on stderr.
+TACT key is unknown arrive zero-filled from casc-local. The shared decoder drops
+those sections and counts their records; valid decrypted zero-packed fields are kept.
 
 Usage: export_db2_csv.py <table> <file.db2> <out.csv>
   ChrCustomizationReq          FDID 3450453

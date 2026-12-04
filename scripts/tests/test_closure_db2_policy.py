@@ -187,6 +187,30 @@ class EncryptedDb2PolicyTests(unittest.TestCase):
             ],
         )
 
+    def test_decrypted_zero_record_with_id_and_relation_is_not_an_exclusion(self):
+        self.prepare([(MISSING_KEY, 1), (SECOND_KEY, 1)])
+        raw = bytearray((self.data / self.raw_path).read_bytes())
+        # Last section's packed record is zero, but its decrypted external ID
+        # and relationship map identify a real row.
+        struct.pack_into('<II', raw, 284 + 24, 4, 20)
+        raw.extend(struct.pack('<6I', 43, 1, 1000, 1000, 1000, 0))
+        table = self.document['tables']['Map']
+        table['db2_sha256'] = self.put(self.raw_path, raw)['sha256']
+        table['unreadable_records'] = 1
+        table['rows'] = 2
+        table['csv_sha256'] = self.put('db2/fixture/Map.csv',
+            self.csv + b'43,DecryptedMap,1000\n')['sha256']
+        table['extraction_warnings'] = table['extraction_warnings'][:1]
+        census = table['readable_section_policy']['key_census']
+        census['external'] = self.put('provenance/keys/WoW.txt',
+            f'{SECOND_KEY} 33333333333333333333333333333333\n'.encode())
+        self.save()
+        graph = self.graph()
+        self.assertEqual(set(self.rows(graph)), {42, 43})
+        proof = graph.run()['db2_policy_exclusions'][0]
+        self.assertEqual(proof['excluded_records'], 1)
+        self.assertEqual(proof['sections'][0]['key_id'], MISSING_KEY)
+
     def test_newly_available_key_refuses_exclusion_even_with_updated_census_hash(self):
         raw = f"{MISSING_KEY} 33333333333333333333333333333333\n".encode()
         census = self.document["tables"]["Map"]["readable_section_policy"]["key_census"]

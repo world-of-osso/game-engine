@@ -119,11 +119,8 @@ def sparse_rows(data, fields, reader):
     expected = len(columns(fields))
     if any(len(row) != expected for row in rows):
         raise ValueError(f'sparse schema column count differs from decoded row ({expected})')
-    dropped = len(header.get('unreadable_record_ids', []))
-    for section in range(header['section_count']):
-        key, start, count, _, end, *_ = struct.unpack_from('<Q8I', data, 204 + section * 40)
-        if key and count and not any(data[start:end]):
-            dropped += count
+    dropped = (len(header.get('unreadable_record_ids', []))
+               + header.get('unreadable_section_records', 0))
     return rows, dropped
 
 

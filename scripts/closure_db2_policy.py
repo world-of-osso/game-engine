@@ -123,29 +123,33 @@ def read_excluded_sections(raw, table, available_keys):
         raise ValueError(f"unsupported DB2 section flags {flags:#x}")
     excluded = []
     for index in range(section_count):
-        key, start, count, strings, end, ids, _, _, copies = struct.unpack_from(
+        key, start, count, strings, end, ids, relations, map_count, copies = struct.unpack_from(
             "<Q8I", raw, 204 + index * 40
         )
         if flags in {0, 4}:
             end = start + count * record_size
-        if not 0 <= start <= end <= len(raw):
-            raise ValueError(f"section {index} record span exceeds pinned bytes")
-        if not count or any(raw[start:end]):
+            zero_end = end + strings + ids + 8 * copies + relations
+            section_end = zero_end
+        else:
+            # Match the sparse decoder: valid sparse offsets prove readability,
+            # while a trailing sparse ID alone can survive a zero-filled map.
+            zero_end = end + ids + 8 * copies + 6 * map_count
+            section_end = zero_end + relations + 4 * map_count
+        if not 0 <= start <= end <= zero_end <= section_end <= len(raw):
+            raise ValueError(f"section {index} span exceeds pinned bytes")
+        if not key or not count or any(raw[start:zero_end]):
             continue
-        if not key or end == start:
+        if zero_end == start:
             raise ValueError(
                 f"section {index} has unreadable bytes without proven encryption"
             )
-        copy_end = end + strings + ids + 8 * copies
-        if copy_end > len(raw):
-            raise ValueError(f"section {index} copy-table span exceeds pinned bytes")
         section = {
             "index": index,
             "key_id": f"{key:016X}",
             "records": count,
             "copy_records": copies,
             "start": start,
-            "end": copy_end,
+            "end": zero_end,
         }
         prove_missing_key(table, section, available_keys)
         excluded.append(
