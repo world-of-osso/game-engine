@@ -17,6 +17,12 @@ import sqlite3
 
 ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 EXPANDABLE = {"adt", "m2", "wmo", "skel", "wdt"}
+# The native FontString widget opens these exact paths, not numeric filenames.
+RUNTIME_FONT_PATHS = {
+    615958: "fonts/ARIALN.ttf",
+    615960: "fonts/FRIZQT__.TTF",
+    615962: "fonts/MORPHEUS.TTF",
+}
 DIRECTORIES = {
     "adt": "terrain",
     "wdt": "terrain",
@@ -203,7 +209,10 @@ class RawByteGraph:
             self.queue.append(key)
         asset = self.assets[key]
         asset["edges"].add((parent, reason))
-        asset["locations"].add(f"{DIRECTORIES.get(kind, 'models')}/{fdid}.{kind}")
+        if kind == "ttf":
+            asset["locations"].add(RUNTIME_FONT_PATHS[int(fdid)])
+        else:
+            asset["locations"].add(f"{DIRECTORIES.get(kind, 'models')}/{fdid}.{kind}")
         if alias and alias not in asset["locations"]:
             asset["locations"].add(alias)
             if (

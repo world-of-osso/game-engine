@@ -761,10 +761,22 @@ def record_runtime_metadata(graph):
                 graph.input_file(path)
 
 
+def seed_runtime_fonts(graph):
+    from asset_closure import RUNTIME_FONT_PATHS
+
+    for fdid, path in RUNTIME_FONT_PATHS.items():
+        reason = f"native FontString {path}"
+        if graph.receipt_audit:
+            graph.add(fdid, "ttf", reason, product="wow")
+        else:
+            graph.add(fdid, "ttf", reason)
+
+
 def seed_catalogs(graph, world_path, config):
     catalogs = Catalogs(graph)
     graph.seeds = dict(config)
     record_runtime_metadata(graph)
+    seed_runtime_fonts(graph)
     maps = config["maps"]
     if maps == "all" and not graph.receipt_audit:
         maps = [
