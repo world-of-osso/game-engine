@@ -3153,7 +3153,6 @@ name = "game-engine-core"
 version = "0.1.0"
 dependencies = [
  "bincode",
- "binrw",
  "directories",
  "glam",
  "half",
