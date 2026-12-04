@@ -876,6 +876,45 @@ def seed_runtime_sky(graph):
         graph.product = previous
 
 
+# LoginRoot reads these filenames directly, not the numeric texture cache.
+LOGIN_BLP_PATHS = {
+    131907: "glues/mainmenu/Glues-BlizzardLogo.blp",
+    374201: "ui/Common-Input-Border-B.blp",
+    374202: "ui/Common-Input-Border-BL.blp",
+    374203: "ui/Common-Input-Border-BR.blp",
+    374204: "ui/Common-Input-Border-L.blp",
+    374205: "ui/Common-Input-Border-M.blp",
+    374206: "ui/Common-Input-Border-R.blp",
+    374207: "ui/Common-Input-Border-T.blp",
+    374208: "ui/Common-Input-Border-TL.blp",
+    374209: "ui/Common-Input-Border-TR.blp",
+}
+LOGIN_CUSTOM_ART = (
+    "glues/common/world-of-osso-background.ktx2",
+    "glues/common/world-of-osso-logo.ktx2",
+    # ui-toolkit's defaultbutton-nineslice-* overrides are shared file art.
+    *(f"ui/login-button-generated-regular-{state}.ktx2"
+      for state in ("normal", "pressed", "highlight", "disabled")),
+)
+
+
+def seed_runtime_login_art(graph):
+    previous = graph.product
+    graph.product = "wow"
+    try:
+        for fdid, path in LOGIN_BLP_PATHS.items():
+            graph.add_flat(fdid, "blp", f"native login UI {path}", exact_path=path)
+    finally:
+        graph.product = previous
+    for relative in LOGIN_CUSTOM_ART:
+        path = graph.data / relative
+        if not path.is_file():
+            graph.issue("missing_generated_ui_art", relative)
+            continue
+        graph.input_file(path)
+        graph.inputs[relative]["identity_status"] = "unverified_generated_artifact"
+
+
 def seed_runtime_fonts(graph):
     from asset_closure import RUNTIME_FONT_PATHS
 
@@ -891,6 +930,7 @@ def seed_catalogs(graph, world_path, config):
     catalogs = Catalogs(graph)
     graph.seeds = dict(config)
     record_runtime_metadata(graph)
+    seed_runtime_login_art(graph)
     seed_runtime_fonts(graph)
     maps = config["maps"]
     if maps:

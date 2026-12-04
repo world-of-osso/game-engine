@@ -84,6 +84,48 @@ class NonModelReceiptTests(unittest.TestCase):
         self.put("db2/fixture/receipt.json", json.dumps(document).encode())
         return document
 
+    def test_login_art_never_substitutes_numeric_path_for_named_runtime_file(self):
+        from closure_seeds import LOGIN_BLP_PATHS, LOGIN_CUSTOM_ART, seed_runtime_login_art
+
+        for fdid, relative in LOGIN_BLP_PATHS.items():
+            raw = f"BLP2{fdid}".encode()
+            self.put(relative, raw)
+            self.receipt(relative, fdid, "blp", raw)
+        for relative in LOGIN_CUSTOM_ART:
+            self.put(relative, b"custom texture artifact")
+        raw = b"BLP2131907"
+        self.put("textures/131907.blp", raw)
+        self.receipt("textures/131907.blp", 131907, "blp", raw)
+        graph = self.graph(product="wow_classic_beta")
+        seed_runtime_login_art(graph)
+        graph.add_flat(131907, "blp", "independent numeric request")
+        result = graph.run()
+        named = {row["locations"][0]: row for row in result["assets"]}
+        for fdid, relative in LOGIN_BLP_PATHS.items():
+            self.assertEqual(named[relative]["fdid"], fdid)
+            self.assertEqual(named[relative]["identity_status"], "verified_receipt")
+            self.assertEqual(named[relative]["requested_product"], "wow")
+            self.assertEqual(named[relative]["locations"], [relative])
+        self.assertEqual(named["textures/131907.blp"]["requested_product"], "wow_classic_beta")
+        for relative in LOGIN_CUSTOM_ART:
+            self.assertIn(relative, {entry["path"] for entry in result["inputs"]})
+        missing_path = LOGIN_BLP_PATHS[131907]
+        (self.data / missing_path).unlink()
+        (self.data / LOGIN_CUSTOM_ART[0]).unlink()
+        graph = self.graph()
+        seed_runtime_login_art(graph)
+        graph.add_flat(131907, "blp", "independent numeric request")
+        result = graph.run()
+        rows = {row["locations"][0]: row for row in result["assets"]}
+        self.assertFalse(rows[missing_path]["present"])
+        self.assertEqual(rows[missing_path]["identity_status"], "unverified")
+        self.assertTrue(rows["textures/131907.blp"]["present"])
+        self.assertEqual(rows["textures/131907.blp"]["identity_status"], "verified_receipt")
+        self.assertIn(
+            ("missing_generated_ui_art", LOGIN_CUSTOM_ART[0]),
+            {(row["code"], row["reason"]) for row in result["unresolved"]},
+        )
+
     def test_flat_adt_wmo_wdt_keep_exact_paths_and_historical_receipt_identity(self):
         for fdid, kind, directory, version in [
             (10, "adt", "terrain", 18),

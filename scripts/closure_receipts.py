@@ -126,7 +126,7 @@ class ReceiptClosure(RawByteGraph):
     def wmo_context_key(self, fdid):
         return self.asset_key(fdid, "wmo")
 
-    def add(self, fdid, kind, reason, parent=None, alias=None, *, product=None):
+    def add(self, fdid, kind, reason, parent=None, alias=None, *, product=None, exact_path=None):
         if not fdid:
             return
         previous = self.adding_product
@@ -134,7 +134,11 @@ class ReceiptClosure(RawByteGraph):
         try:
             requested, build_key, scoped, path = self.request(fdid, kind)
             key = self.asset_key(fdid, kind)
-            super().add(fdid, kind, reason, parent, alias if not scoped else None)
+            if exact_path is not None:
+                if scoped:
+                    raise ValueError("Exact native flat path cannot select a scoped receipt")
+                key = (*key, exact_path)
+            super().add(fdid, kind, reason, parent, alias if not scoped else None, exact_path=exact_path)
         finally:
             self.adding_product = previous
         asset = self.assets[key]
@@ -162,11 +166,11 @@ class ReceiptClosure(RawByteGraph):
         if source_edge not in edges:
             edges.append(source_edge)
 
-    def add_flat(self, fdid, kind, reason, parent=None):
+    def add_flat(self, fdid, kind, reason, parent=None, *, exact_path=None):
         previous = self.adding_flat
         self.adding_flat = True
         try:
-            self.add(fdid, kind, reason, parent)
+            self.add(fdid, kind, reason, parent, exact_path=exact_path)
         finally:
             self.adding_flat = previous
 

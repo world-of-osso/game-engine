@@ -192,10 +192,12 @@ class RawByteGraph:
     def wmo_context_key(self, fdid):
         return fdid
 
-    def add(self, fdid, kind, reason, parent=None, alias=None):
+    def add(self, fdid, kind, reason, parent=None, alias=None, *, exact_path=None):
         if not fdid:
             return
         key = self.asset_key(fdid, kind)
+        if exact_path is not None:
+            key = (*key, exact_path)
         if key not in self.assets:
             self.assets[key] = {
                 "fdid": int(fdid),
@@ -212,7 +214,9 @@ class RawByteGraph:
             self.queue.append(key)
         asset = self.assets[key]
         asset["edges"].add((parent, reason))
-        if kind == "ttf":
+        if exact_path is not None:
+            asset["locations"].add(exact_path)
+        elif kind == "ttf":
             asset["locations"].add(RUNTIME_FONT_PATHS[int(fdid)])
         else:
             asset["locations"].add(f"{DIRECTORIES.get(kind, 'models')}/{fdid}.{kind}")
@@ -225,8 +229,8 @@ class RawByteGraph:
             ):
                 self.queue.append(key)
 
-    def add_flat(self, fdid, kind, reason, parent=None):
-        self.add(fdid, kind, reason, parent)
+    def add_flat(self, fdid, kind, reason, parent=None, *, exact_path=None):
+        self.add(fdid, kind, reason, parent, exact_path=exact_path)
 
     def named(self, logical, kind, reason, parent):
         canonical = normalized(logical)
