@@ -288,6 +288,10 @@ class TerrainReferences:
                 unknown.update(u)
                 ignored.update(unused)
                 mcnks += 1
+        if root or effects:
+            from closure_footsteps import seed_footsteps
+
+            seed_footsteps(self.graph, fdid, effects=effects)
         before_mcnk = len(self.graph.unresolved)
         needs_models = False
         for effect in sorted(effects):
