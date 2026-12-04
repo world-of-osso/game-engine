@@ -418,7 +418,7 @@ def light_data_fixture():
 
 
 class ExportLightingTests(unittest.TestCase):
-    def export_rows(self, table, raw):
+    def export_rows(self, table, raw, definitions):
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
@@ -430,20 +430,22 @@ class ExportLightingTests(unittest.TestCase):
             with patch.object(
                 export.sys,
                 "argv",
-                ["export_db2_csv.py", table, str(source), str(output)],
+                ["export_db2_csv.py", table, str(source), str(output), "--definitions", str(definitions)],
             ):
                 export.main()
             text = output.read_text()
             return text, list(csv.DictReader(io.StringIO(text)))
 
     def test_export_real_forever_light_slots_and_coordinates(self):
+        import os
         from pathlib import Path
 
         data = Path(__file__).resolve().parents[2] / "data"
         source = data / "cache/forever-skyborne-extract/1375579.db2"
-        if not source.exists():
-            self.skipTest("local Forever Light fixture unavailable")
-        text, rows = self.export_rows("Light", source.read_bytes())
+        definitions = os.environ.get("FOREVER_DB2_DEFINITIONS")
+        if not source.exists() or not definitions:
+            self.skipTest("local Forever Light fixture requires raw data and FOREVER_DB2_DEFINITIONS")
+        text, rows = self.export_rows("Light", source.read_bytes(), Path(definitions))
         self.assertEqual(len(rows), 626)
         zephras = {int(row["ID"]): row for row in rows if row["ContinentID"] == "2991"}
         self.assertEqual(len(zephras), 6)
@@ -459,7 +461,8 @@ class ExportLightingTests(unittest.TestCase):
     def test_export_forever_light_data_inline_relation_and_late_coefficients(self):
         from pathlib import Path
 
-        text, rows = self.export_rows("LightData", light_data_fixture())
+        definitions = Path(__file__).resolve().parent / "fixtures/forever-lighting"
+        text, rows = self.export_rows("LightData", light_data_fixture(), definitions)
         self.assertEqual(len(rows), 1)
         self.assertEqual(
             (rows[0]["ID"], rows[0]["LightParamID"], rows[0]["Time"]),

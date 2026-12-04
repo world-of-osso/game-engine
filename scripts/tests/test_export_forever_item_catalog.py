@@ -34,18 +34,14 @@ class ForeverItemExportTests(unittest.TestCase):
         scripts = self.server / "scripts"
         scripts.mkdir(parents=True)
         live_scripts = sibling_repo(ROOT, "game-server") / "scripts"
-        for name in ("db2_casc.py", "skyborne_data.py", "zephras_creatures.py"):
-            shutil.copyfile(live_scripts / name, scripts / name)
+        for name in ("db2_casc.py", "skyborne_data.py", "zephras_creatures.py",
+                     "forever_70205_policy.py", "reference/forever-1.60.1.70205/db2-legacy-classification.json"):
+            destination = scripts / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(live_scripts / name, destination)
         schema = FIXTURE / "server/scripts/db2_schema.sql.gz"
         (scripts / "db2_schema.sql").write_bytes(gzip.decompress(schema.read_bytes()))
         self.pins = self.prepare_scaling()
-        # Exercise the pinned clear subset, not the original extractor's availability.
-        (self.source / "db2-key-census.json").write_text(json.dumps({
-            "schema_version": 1,
-            "available_keys": [],
-            "files": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-                      for path in self.source.glob("*.db2")},
-        }))
         self.output = self.root / "db2/1.60.1.70205/items"
         self.retail = self.root / "db2/12.1.0.69933/items"
         self.retail.mkdir(parents=True)
