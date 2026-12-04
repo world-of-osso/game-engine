@@ -75,6 +75,7 @@ class TerrainReferences:
         self.indices = {}
         self.groups = {}
         self.liquid_catalogs = {}
+        self.zone_music = None
 
     def liquid_catalog(self):
         if not self.graph.receipt_audit:
@@ -272,6 +273,12 @@ class TerrainReferences:
         table = dict(stream)
         effects, sounds, unknown, ignored = set(), set(), set(), set()
         root = "MHDR" in table
+        if root and self.graph.seeds.get("maps"):
+            if self.zone_music is None:
+                from closure_music import ZoneMusic
+
+                self.zone_music = ZoneMusic(self.graph)
+            self.zone_music.expand(fdid, stream)
         mcnks = 0
         for tag, payload in stream:
             if tag == "MCNK":
