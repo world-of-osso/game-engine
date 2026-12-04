@@ -1,6 +1,7 @@
 """Actual flat bytes and exported DB2 receipt qualification; no CASC/network."""
 
 import hashlib
+import io
 import json
 from pathlib import Path
 import struct
@@ -10,6 +11,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+from asset_closure import write_manifest
 from closure_receipts import ReceiptClosure
 from closure_seeds import Catalogs, seed_icons, seed_runtime_fonts, seed_runtime_sky
 from test_asset_closure import chunk, model, wdt_fixture
@@ -83,6 +85,33 @@ class NonModelReceiptTests(unittest.TestCase):
         }
         self.put("db2/fixture/receipt.json", json.dumps(document).encode())
         return document
+
+    def test_streamed_manifest_matches_materialized_bytes_and_receipt_results(self):
+        self.receipt("textures/12.blp", 12, "blp", b"BLP2legacy")
+        self.receipt("models/20.wmo", 20, "wmo", b"wrong recorded bytes")
+
+        def seeded_graph():
+            graph = self.flat_texture_graph()
+            graph.add(22, "wdt", "Missing WDT — authored map")
+            graph.add(20, "m2", "same FDID, other product", product="wow_classic_beta")
+            return graph
+
+        expected = seeded_graph().run()
+        result = seeded_graph().run(stream=True)
+        output = io.StringIO()
+        write_manifest(output, result)
+        self.assertEqual(output.getvalue(), json.dumps(expected, indent=2, sort_keys=True) + "\n")
+        rows = {(row["requested_product"], row["type"]): row for row in expected["assets"]}
+        self.assertEqual(rows["wow", "blp"]["identity_status"], "verified_receipt")
+        self.assertEqual(rows["wow", "wmo"]["identity_status"], "unverified")
+        self.assertFalse(rows["wow_classic_beta", "m2"]["present"])
+        self.assertEqual(expected["summary"]["missing"], 2)
+        self.assertTrue(any(row["code"] == "file_receipt_mismatch" for row in expected["unresolved"]))
+
+    def test_streamed_empty_asset_array_keeps_the_json_format(self):
+        output = io.StringIO()
+        write_manifest(output, self.graph().run(stream=True))
+        self.assertEqual(output.getvalue(), json.dumps(self.graph().run(), indent=2, sort_keys=True) + "\n")
 
     def test_login_art_never_substitutes_numeric_path_for_named_runtime_file(self):
         from closure_seeds import LOGIN_BLP_PATHS, LOGIN_CUSTOM_ART, seed_runtime_login_art

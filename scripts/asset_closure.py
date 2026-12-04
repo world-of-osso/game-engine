@@ -282,7 +282,7 @@ class RawByteGraph:
             return None
         return self.data / found[0]["path"] if found else None
 
-    def run(self):
+    def discover(self):
         while self.queue:
             key = self.queue.popleft()
             asset = self.assets[key]
@@ -303,20 +303,32 @@ class RawByteGraph:
                 self.expand(asset, path.read_bytes())
             except (ValueError, struct.error, UnicodeError) as error:
                 self.issue("parse_error", f"{asset['type']}: {error}", asset["fdid"])
-        assets = []
-        for key in sorted(self.assets):
-            asset = self.assets[key]
-            # An edge discovered after expansion can supply a runtime skin/skel alias.
-            self.inspect(asset)
-            row = dict(asset)
-            row["locations"] = sorted(asset["locations"])
-            row["edges"] = [
-                {"parent_fdid": p, "reason": r}
-                for p, r in sorted(
-                    asset["edges"], key=lambda edge: (edge[0] or 0, edge[1])
-                )
-            ]
-            assets.append(row)
+
+    def reinspect_assets(self):
+        keys = sorted(self.assets)
+        # An edge discovered after expansion can supply a runtime skin/skel alias.
+        for key in keys:
+            self.inspect(self.assets[key])
+        return keys
+
+    def asset_row(self, asset):
+        row = dict(asset)
+        row["locations"] = sorted(asset["locations"])
+        row["edges"] = [
+            {"parent_fdid": parent, "reason": reason}
+            for parent, reason in sorted(
+                asset["edges"], key=lambda edge: (edge[0] or 0, edge[1])
+            )
+        ]
+        return row
+
+    def run(self):
+        self.discover()
+        keys = self.reinspect_assets()
+        return self.manifest([self.asset_row(self.assets[key]) for key in keys])
+
+    def manifest(self, asset_rows):
+        assets = self.assets.values()
         issues = self.unresolved_records()
         return {
             "schema_version": 1,
@@ -339,7 +351,7 @@ class RawByteGraph:
             },
             "seeds": self.seeds,
             "inputs": sorted(self.inputs.values(), key=lambda row: row["path"]),
-            "assets": assets,
+            "assets": asset_rows,
             "unresolved": issues,
             "resolved": [
                 {"code": code, "fdid": fdid, "status": status, "evidence": evidence}
@@ -639,6 +651,36 @@ def estimate_catalog(data, paths):
     }
 
 
+def write_manifest(stream, result):
+    """Emit the stable indent=2 JSON envelope without materializing the asset array."""
+    encoder = json.JSONEncoder(indent=2, sort_keys=True)
+    stream.write("{")
+    for index, key in enumerate(sorted(result)):
+        stream.write(",\n  " if index else "\n  ")
+        stream.write(encoder.encode(key) + ": ")
+        if key == "assets":
+            write_asset_rows(stream, encoder, result[key])
+        else:
+            write_indented_value(stream, encoder, result[key], 2)
+    stream.write("\n}\n")
+
+
+def write_asset_rows(stream, encoder, rows):
+    stream.write("[")
+    wrote_row = False
+    for row in rows:
+        stream.write(",\n    " if wrote_row else "\n    ")
+        write_indented_value(stream, encoder, row, 4)
+        wrote_row = True
+    stream.write("\n  ]" if wrote_row else "]")
+
+
+def write_indented_value(stream, encoder, value, indent):
+    prefix = "\n" + " " * indent
+    for chunk in encoder.iterencode(value):
+        stream.write(chunk.replace("\n", prefix))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
@@ -669,6 +711,7 @@ def main():
         runtime_paths=runtime_paths,
         path_cache=args.path_resolution_cache,
     )
+    del paths, runtime_paths
     graph.input_file(args.data / "community-listfile.csv")
     if args.estimate_output:
         estimate = estimate_catalog(args.data, graph.paths)
@@ -677,7 +720,7 @@ def main():
             json.dumps(estimate, indent=2, sort_keys=True) + "\n"
         )
     seed_catalogs(graph, args.world_db, config)
-    result = graph.run()
+    result = graph.run(stream=True)
     result["config_sha256"] = digest(args.config)
     result["seed_tool_sha256"] = digest(Path(__file__).with_name("closure_seeds.py"))
     result["spell_seed_tool_sha256"] = digest(
@@ -688,8 +731,7 @@ def main():
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w") as stream:
-        json.dump(result, stream, indent=2, sort_keys=True)
-        stream.write("\n")
+        write_manifest(stream, result)
     print(json.dumps(result["summary"], sort_keys=True))
     # Audit output always written; unknown identity is deliberately not a certificate.
     return (
