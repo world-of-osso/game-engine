@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from closure_db2_policy import read_excluded_sections
 from closure_receipts import ReceiptClosure
 from closure_seeds import Catalogs
 
@@ -68,6 +69,47 @@ def partial_db2(excluded, copies=0):
         )
         start += size
     return bytes(raw), warnings
+
+
+def sparse_proof():
+    raw = bytearray(284)
+    raw[:4] = b"WDC5"
+    struct.pack_into("<I", raw, 156, 0x12345678)
+    struct.pack_into("<H", raw, 172, 5)
+    struct.pack_into("<I", raw, 200, 2)
+    for index, key in enumerate((SECOND_KEY, MISSING_KEY)):
+        start = len(raw)
+        struct.pack_into("<Q8I", raw, 204 + 40 * index,
+                         int(key, 16), start, 1, 0, start + 4, 0, 0, 1, 0)
+        raw.extend(struct.pack("<IIHI", 0, start, 4, 42 + index))
+    table = {"layout": "12345678", "unreadable_records": 1,
+             "extraction_warnings": [f"{MISSING_KEY} (chunk 1, 10 bytes at offset 298)"]}
+    return raw, table
+
+
+class SparseDb2PolicyTests(unittest.TestCase):
+    def test_valid_sparse_offsets_and_missing_key_qualify(self):
+        raw, table = sparse_proof()
+        self.assertEqual(read_excluded_sections(raw, table, {SECOND_KEY}), [
+            {"index": 1, "key_id": MISSING_KEY, "records": 1, "copy_records": 0},
+        ])
+
+    def test_unavailable_key_does_not_hide_bad_sparse_declarations(self):
+        for offset, value, message in (
+            (16, 1, "section shape"), (24, 1, "section shape"),
+            (28, 1, "relationship map size"), (32, 0, "section shape"),
+        ):
+            with self.subTest(offset=offset):
+                raw, table = sparse_proof()
+                struct.pack_into("<I", raw, 244 + offset, value)
+                with self.assertRaisesRegex(ValueError, message):
+                    read_excluded_sections(raw, table, {SECOND_KEY})
+
+    def test_available_section_offset_entries_are_validated(self):
+        raw, table = sparse_proof()
+        struct.pack_into("<I", raw, 288, 298)
+        with self.assertRaisesRegex(ValueError, "row 42: invalid offset/size"):
+            read_excluded_sections(raw, table, {SECOND_KEY})
 
 
 class EncryptedDb2PolicyTests(unittest.TestCase):

@@ -8,6 +8,7 @@ import re
 import struct
 
 from closure_nonmodel_receipts import is_hex, record_input
+from server_db2 import db2_casc
 
 POLICY = "DB2_ENCRYPTED_SECTION_KEY_UNAVAILABLE"
 
@@ -124,27 +125,25 @@ def read_excluded_sections(raw, table, available_keys):
     excluded = []
     warnings = "\n".join(table.get("extraction_warnings", []))
     for index in range(section_count):
-        key, start, count, strings, end, ids, relations, map_count, copies = struct.unpack_from(
-            "<Q8I", raw, 204 + index * 40
-        )
-        if flags in {0, 4}:
-            end = start + count * record_size
-            proof_end = end + strings + ids + 8 * copies + relations
-            section_end = proof_end
+        section_header = struct.unpack_from("<Q8I", raw, 204 + index * 40)
+        key, start, count, strings, _, ids, relations, _, copies = section_header
+        sparse = flags in {5, 7}
+        if sparse:
+            # Trailing sparse IDs can be outside the missing-key BLTE chunk.
+            _, map_at, proof_end = db2_casc.validate_sparse_section(raw, section_header)
         else:
-            # The sparse payload includes a declared offset map; trailing sparse
-            # ID metadata can be outside the missing-key BLTE chunk.
-            proof_end = end + ids + 8 * copies + 6 * map_count
-            section_end = proof_end + relations + 4 * map_count
-        if not 0 <= start <= end <= proof_end <= section_end <= len(raw):
-            raise ValueError(f"section {index} span exceeds pinned bytes")
-        if not key or not count:
+            db2_casc.validate_fixed_section(raw, section_header, record_size)
+            proof_end = start + count * record_size + strings + ids + 8 * copies + relations
+        if not db2_casc.key_is_unavailable(key, available_keys):
+            key_id = f"{key:016X}"
+            if key and re.search(key_id + r" \(chunk \d+, \d+ bytes at offset " + str(start) + r"\)", warnings):
+                raise ValueError(f"section {index} key {key_id} is available; decrypting re-export required")
+            if sparse:
+                db2_casc.read_sparse_offset_map(raw, section_header, flags, map_at, proof_end)
+            continue
+        if not count:
             continue
         key_id = f"{key:016X}"
-        if key_id in available_keys:
-            if re.search(key_id + r" \(chunk \d+, \d+ bytes at offset " + str(start) + r"\)", warnings):
-                raise ValueError(f"section {index} key {key_id} is available; decrypting re-export required")
-            continue
         section = {
             "index": index,
             "key_id": key_id,

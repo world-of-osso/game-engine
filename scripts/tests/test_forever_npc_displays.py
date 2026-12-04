@@ -524,7 +524,12 @@ class ForeverNpcDisplayTests(unittest.TestCase):
         struct.pack_into("<Q8I", raw, 204, 0, 300, 1, 0, 304, 0, 0, 0, 0)
         struct.pack_into("<Q8I", raw, 244, 123, 304, 1, 0, 308, 0, 0, 0, 0)
         struct.pack_into("<2I", raw, 284, 1, 12345)
-        self.assertEqual(importer.encrypted_record_ids(bytes(raw)), [12345])
+        available = {"000000000000007B"}
+        self.assertEqual(importer.encrypted_record_ids(raw, available_keys=available), [])
+        self.assertEqual(importer.unavailable_section_key_ids(raw, available), [])
+        struct.pack_into("<I", raw, 304, 101)
+        self.assertEqual(importer.encrypted_record_ids(raw, available_keys=set()), [12345])
+        self.assertEqual(importer.unavailable_section_key_ids(raw, set()), ["000000000000007B"])
 
 
 if __name__ == "__main__":

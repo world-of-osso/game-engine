@@ -310,7 +310,17 @@ def extracted_path(staging, fdid):
     return paths[0]
 
 
-def import_tables(data, staging):
+def unavailable_section_key_ids(raw, available_keys):
+    sections = struct.unpack_from("<I", raw, 200)[0]
+    keys = []
+    for index in range(sections):
+        key, _, count, *_ = struct.unpack_from("<Q8I", raw, 204 + index * 40)
+        if count and export.db2_casc.key_is_unavailable(key, available_keys):
+            keys.append(f"{key:016X}")
+    return keys
+
+
+def import_tables(data, staging, *, available_keys):
     out = data / "db2" / BUILD
     out.mkdir(parents=True, exist_ok=True)
     extract_missing(staging, TABLES.values())
@@ -336,7 +346,7 @@ def import_tables(data, staging):
                 definition.read_text(), layout
             )
             rows, dropped = decode_rows(raw, layout, columns, id_field,
-                                        available_keys=export.db2_casc.configured_key_census())
+                                        available_keys=available_keys)
             header_path = (
                 active_directory(data) / f"{table}.csv"
                 if table in RETAIL_TABLES
@@ -355,13 +365,6 @@ def import_tables(data, staging):
             digest = hashlib.md5(raw).hexdigest()
             if content_key != digest and not dropped:
                 raise ValueError(f"content-key MD5 mismatch {content_key} != {digest}")
-            sections = struct.unpack_from("<I", raw, 200)[0]
-            unknown = []
-            size = struct.unpack_from("<I", raw, 144)[0]
-            for i in range(sections):
-                key, start, count, *_ = struct.unpack_from("<Q8I", raw, 204 + i * 40)
-                if key and count and not any(raw[start : start + count * size]):
-                    unknown.append(f"{key:016X}")
             provenance[table] = {
                 "fdid": fdid,
                 "content_key": content_key,
@@ -382,8 +385,8 @@ def import_tables(data, staging):
                 "layout_match": "explicit-build" if explicit else "hash-match",
                 "rows_decoded": len(rows),
                 "encrypted_rows_dropped": dropped,
-                "encrypted_record_ids": encrypted_record_ids(raw),
-                "unknown_tact_key_ids": unknown,
+                "encrypted_record_ids": encrypted_record_ids(raw, available_keys=available_keys),
+                "unknown_tact_key_ids": unavailable_section_key_ids(raw, available_keys),
                 "absent_forever_columns": missing,
                 **({"export_float_columns": 38} if table == "LiquidType" else {}),
             }
@@ -727,7 +730,8 @@ def main():
     )
     staging = args.data / "cache/forever-skyborne-extract"
     staging.mkdir(parents=True, exist_ok=True)
-    tables, failures = import_tables(args.data, staging)
+    available_keys = export.db2_casc.configured_key_census()
+    tables, failures = import_tables(args.data, staging, available_keys=available_keys)
     npc_roots, npc_errors, retail_ids = {}, {}, set()
     if args.display_ids:
         requested = {int(value) for value in args.display_ids.read_text().split()}
@@ -747,7 +751,8 @@ def main():
             "ordinary_coverage_rows": sum(not row[1] for row in profiles[3]),
             "metadata_failures": npc_errors,
             "encrypted_cdi_ids": encrypted_record_ids(
-                extracted_path(staging, TABLES["CreatureDisplayInfo"]).read_bytes()
+                extracted_path(staging, TABLES["CreatureDisplayInfo"]).read_bytes(),
+                available_keys=available_keys,
             ),
         }
         (args.data / "db2" / BUILD / "npc-displays.json").write_text(

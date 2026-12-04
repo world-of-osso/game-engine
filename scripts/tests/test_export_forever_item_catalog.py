@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 
+from scripts.siblings import sibling_repo
 from scripts.tests.forever_fixture import csv_wdc5, FIXTURE_LAYOUT
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,9 +31,16 @@ class ForeverItemExportTests(unittest.TestCase):
         self.definitions = self.root / "fixture-definitions"
         shutil.copytree(FIXTURE / "definitions", self.definitions)
         self.server = self.root / "server"
-        shutil.copytree(FIXTURE / "server", self.server)
-        schema = self.server / "scripts/db2_schema.sql.gz"
-        schema.with_suffix("").write_bytes(gzip.decompress(schema.read_bytes()))
+        scripts = self.server / "scripts"
+        scripts.mkdir(parents=True)
+        live_scripts = sibling_repo(ROOT, "game-server") / "scripts"
+        for name in ("db2_casc.py", "skyborne_data.py", "zephras_creatures.py"):
+            shutil.copyfile(live_scripts / name, scripts / name)
+        schema = FIXTURE / "server/scripts/db2_schema.sql.gz"
+        (scripts / "db2_schema.sql").write_bytes(gzip.decompress(schema.read_bytes()))
+        # Exercise the pinned clear subset; this test does not claim an extractor census.
+        self.keys = self.root / "available-keys.json"
+        self.keys.write_text("[]\n")
         self.pins = self.prepare_scaling()
         self.output = self.root / "db2/1.60.1.70205/items"
         self.retail = self.root / "db2/12.1.0.69933/items"
@@ -107,7 +115,8 @@ class ForeverItemExportTests(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
-            env={**os.environ, "SIBLING_GAME_SERVER": str(self.server)},
+            env={**os.environ, "SIBLING_GAME_SERVER": str(self.server),
+                 "DB2_TACT_KEY_CENSUS": str(self.keys)},
         )
 
     def rows(self, name):
