@@ -731,16 +731,29 @@ def seed_characters(graph, catalogs, selector):
 
 
 def record_runtime_metadata(graph):
-    # Native startup reads these Retail tables from db2/active, independently
-    # of the metadata-build selector used for catalog joins.
-    for name in ("UiTextureAtlas", "Emotes"):
-        path = graph.data / "db2" / "active" / (name + ".csv")
-        if not path.is_file():
-            graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
-        elif graph.receipt_audit:
-            graph.verify_metadata(path, name)
-        else:
-            graph.input_file(path)
+    # Both native UI skins initialize at startup, regardless of the map product.
+    atlas_tables = ("UiTextureAtlas", "UiTextureAtlasElement", "UiTextureAtlasMember")
+    item_tables = ("Item", "ItemSparse", "ItemSubClass")
+    icon_tables = ("ItemAppearance", "ItemModifiedAppearance")
+    sources = (
+        (
+            "db2/active",
+            "wow",
+            (*atlas_tables, "Emotes", "NPCModelItemSlotDisplayInfo", *item_tables),
+        ),
+        ("db2/1.60.1.70938", "wowf", atlas_tables),
+        ("db2/1.60.1.70205/items", "wow_classic_beta", (*item_tables, *icon_tables)),
+        ("", "wow", icon_tables),
+    )
+    for directory, product, names in sources:
+        for name in names:
+            path = graph.data / directory / (name + ".csv")
+            if not path.is_file():
+                graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+            elif graph.receipt_audit:
+                graph.verify_metadata(path, name, product=product)
+            else:
+                graph.input_file(path)
 
 
 def seed_catalogs(graph, world_path, config):
