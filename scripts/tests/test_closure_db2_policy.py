@@ -94,6 +94,26 @@ class SparseDb2PolicyTests(unittest.TestCase):
             {"index": 1, "key_id": MISSING_KEY, "records": 1, "copy_records": 0},
         ])
 
+    def test_only_contiguous_chunks_for_the_missing_key_cover_a_section(self):
+        raw, table = sparse_proof()
+        for second_offset, second_key, qualifies in (
+            (302, MISSING_KEY, True),
+            (303, MISSING_KEY, False),
+            (302, SECOND_KEY, False),
+        ):
+            with self.subTest(offset=second_offset, key=second_key):
+                table["extraction_warnings"] = [
+                    f"{MISSING_KEY} (chunk 1, 4 bytes at offset 298)",
+                    f"{second_key} (chunk 2, 6 bytes at offset {second_offset})",
+                ]
+                if qualifies:
+                    self.assertEqual(read_excluded_sections(raw, table, {SECOND_KEY}), [
+                        {"index": 1, "key_id": MISSING_KEY, "records": 1, "copy_records": 0},
+                    ])
+                else:
+                    with self.assertRaisesRegex(ValueError, "no matching encrypted-chunk evidence"):
+                        read_excluded_sections(raw, table, {SECOND_KEY})
+
     def test_unavailable_key_does_not_hide_bad_sparse_declarations(self):
         for offset, value, message in (
             (16, 1, "section shape"), (24, 1, "section shape"),
@@ -214,6 +234,30 @@ class EncryptedDb2PolicyTests(unittest.TestCase):
                 for row in result["unresolved"]
             )
         )
+
+    def test_build_info_controls_whether_the_census_has_a_keyring(self):
+        census = self.document["tables"]["Map"]["readable_section_policy"]["key_census"]
+        ring = census.pop("keyring")
+        self.save()
+        graph = self.graph()
+        self.assertEqual(self.rows(graph), {})
+        self.assertTrue(any("omits the declared keyring" in row[1] for row in graph.unresolved))
+
+        info_path = census["build_info"]["path"]
+        header, row = (self.data / info_path).read_text().splitlines()
+        fields = row.split("|")
+        fields[3] = ""
+        census["build_info"] = self.put(info_path, (header + "\n" + "|".join(fields) + "\n").encode())
+        self.save()
+        graph = self.graph()
+        self.assertEqual(set(self.rows(graph)), {42})
+        self.assertEqual(graph.run()["db2_policy_exclusions"][0]["excluded_records"], 1)
+
+        census["keyring"] = ring
+        self.save()
+        graph = self.graph()
+        self.assertEqual(self.rows(graph), {})
+        self.assertTrue(any("supplies an undeclared keyring" in row[1] for row in graph.unresolved))
 
     def test_each_excluded_section_keeps_its_key_and_record_count(self):
         self.prepare([(MISSING_KEY, 1), (SECOND_KEY, 2)])

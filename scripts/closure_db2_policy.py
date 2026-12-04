@@ -55,7 +55,6 @@ def parse_keyring_ids(raw):
 
 def read_key_census(graph, census, source):
     info = read_census_input(graph, census["build_info"])
-    ring = read_census_input(graph, census["keyring"])
     external = read_census_input(graph, census["external"])
     rows = [
         {key.split("!")[0]: value for key, value in row.items()}
@@ -82,9 +81,17 @@ def read_key_census(graph, census, source):
         row["Version"].split(".")[-1]
     ) < int(source["build"].split(".")[-1]):
         raise ValueError("key census must be the same or later source build")
+    keys = parse_external_key_ids(external)
+    if row["KeyRing"] == "":
+        if "keyring" in census:
+            raise ValueError("key census supplies an undeclared keyring")
+        return keys
+    if "keyring" not in census:
+        raise ValueError("key census omits the declared keyring")
+    ring = read_census_input(graph, census["keyring"])
     if hashlib.md5(ring).hexdigest() != row["KeyRing"]:
         raise ValueError("keyring bytes differ from build-info content key")
-    return parse_keyring_ids(ring) | parse_external_key_ids(external)
+    return keys | parse_keyring_ids(ring)
 
 
 def prove_missing_key(table, section, available_keys):
@@ -94,19 +101,25 @@ def prove_missing_key(table, section, available_keys):
             f"section {section['index']} key {key} is available; decrypting re-export required"
         )
     warnings = "\n".join(table.get("extraction_warnings", []))
-    chunks = [
-        (int(size), int(offset))
+    chunks = sorted(
+        (int(offset), int(size))
         for size, offset in re.findall(
-            key + r" \(chunk \d+, (\d+) bytes at offset (\d+)\)", warnings
+            r"(?<![0-9A-F])" + key + r" \(chunk \d+, (\d+) bytes at offset (\d+)\)",
+            warnings,
         )
-    ]
-    if not any(
-        offset == section["start"] and offset + size >= section["end"]
-        for size, offset in chunks
-    ):
-        raise ValueError(
-            f"section {section['index']} key {key} has no matching encrypted-chunk evidence"
-        )
+    )
+    cursor = section["start"]
+    for offset, size in chunks:
+        if offset < cursor:
+            continue
+        if offset > cursor:
+            break
+        cursor += size
+        if cursor >= section["end"]:
+            return
+    raise ValueError(
+        f"section {section['index']} key {key} has no matching encrypted-chunk evidence"
+    )
 
 
 def read_excluded_sections(raw, table, available_keys):
