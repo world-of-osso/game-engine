@@ -75,7 +75,8 @@ class UiRootsTests(unittest.TestCase):
             'wow': {131028, 4505182, 1300837, 959719, 137057, 312922,
                     130949, 131129, 1537274, 5390329, 4691255, 133633, 130924,
                     2406979, 2406984, 2406987, 4700695, 4701874, 4701877,
-                    6725697, 237699, 237700, 4613342, 4708813, 5228950},
+                    6725697, 237699, 237700, 4613342, 4708813, 5228950,
+                    136431, 136477, 136484, 4618651, 4618654, 4618663},
             'wowf': {8311977, 8165538, 8069114, 8069116, 8069118, 8086476, 8187737},
         }
         for fdids in expected.values():
@@ -98,6 +99,7 @@ class UiRootsTests(unittest.TestCase):
         names = {
             'Vignette', 'ChrRaces', 'QuestPOIPoint', 'QuestPOIBlob', 'JournalInstance',
             'Map', 'JournalInstanceEntrance', 'MapDifficulty', 'DungeonEncounter', 'Difficulty',
+            'GlobalStrings',
         }
         for index, name in enumerate(sorted(names - {'QuestPOIBlob'}), 1):
             self.put(f'db2/active/{name}.csv', f'ID,Value\n{index},2\n'.encode())

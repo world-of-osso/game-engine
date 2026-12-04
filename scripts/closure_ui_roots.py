@@ -45,6 +45,13 @@ WORLD_UI_TEXTURES = (
     ("wow", 4613342, "Modern action bar sheet preload"),
     ("wow", 4708813, "character micro-button sheet preload"),
     ("wow", 5228950, "character micro-button portrait mask"),
+    # minimap_texture_fdids for the startup cluster, before any blips.
+    ("wow", 136431, "minimap player arrow"),
+    ("wow", 136477, "minimap launcher highlight"),
+    ("wow", 136484, "Forever minimap day and night dial"),
+    ("wow", 4618651, "minimap HUD frame sheet"),
+    ("wow", 4618654, "minimap vertical trim sheet"),
+    ("wow", 4618663, "minimap calendar day sheet"),
     ("wow", 4505182, "Modern nameplate cast sheet"),
     ("wow", 1300837, "nameplate interrupt shield sheet"),
     ("wow", 959719, "nameplate cast glow"),
@@ -67,6 +74,7 @@ WORLD_UI_TABLES = (
     # Minimap, QuestPoiCatalog, and EntranceCatalog read these before interacting.
     "Vignette", "ChrRaces", "QuestPOIPoint", "QuestPOIBlob", "JournalInstance",
     "Map", "JournalInstanceEntrance", "MapDifficulty", "DungeonEncounter", "Difficulty",
+    "GlobalStrings",
 )
 
 
