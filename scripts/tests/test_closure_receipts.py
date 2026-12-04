@@ -496,6 +496,17 @@ class ReceiptClosureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported model asset index version"):
             self.auditor()
 
+    def test_dangling_index_fragment_is_rejected(self):
+        self.publish("wow", 20, "wmo", chunk("MVER", ints(17), True))
+        dangling = self.data / "cache/model-asset-index-missing.json"
+        dangling.symlink_to("absent.json")
+        for base_present in (True, False):
+            with self.subTest(base_present=base_present):
+                if not base_present:
+                    (self.data / "cache/model-asset-index.json").unlink()
+                with self.assertRaisesRegex(FileNotFoundError, dangling.name):
+                    self.auditor()
+
     def test_duplicate_receipts_are_rejected_before_selecting_bytes(self):
         self.publish("wow", 10, "m2", model())
         self.publish("wow", 10, "m2", model())

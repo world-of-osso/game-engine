@@ -37,17 +37,16 @@ def validate_refresh(previous, incoming):
 def read_indexes(data):
     cache = data / "cache"
     documents = {}
-    for path in [
-        cache / "model-asset-index.json",
-        *sorted(cache.glob("model-asset-index-*.json")),
-    ]:
-        if path.exists():
-            document = json.loads(path.read_text())
-            if document["version"] != 1:
-                raise ValueError(
-                    f"Unsupported model asset index version {document['version']}"
-                )
-            documents[path] = document
+    base = cache / "model-asset-index.json"
+    paths = [base] if base.exists() else []
+    paths.extend(sorted(cache.glob("model-asset-index-*.json")))
+    for path in paths:
+        document = json.loads(path.read_text())
+        if document["version"] != 1:
+            raise ValueError(
+                f"Unsupported model asset index version {document['version']}"
+            )
+        documents[path] = document
     return documents
 
 
