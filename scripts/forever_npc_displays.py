@@ -292,7 +292,7 @@ def read_npc_import_inputs(data, requested, tables):
         }
     retail_gear = {}
     for table in GEAR_KEYS:
-        with open_csv(data / f"{table}.csv") as handle:
+        with open_csv(data / 'db2/active' / f"{table}.csv") as handle:
             retail_gear[table] = list(csv.DictReader(handle))
     merged = overlay_gear_tables(tables, retail_gear)
     roots, errors = npc_asset_roots(merged, requested, retail_ids, paths)

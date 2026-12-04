@@ -2,6 +2,24 @@
 
 import hashlib
 import json
+from pathlib import Path
+import shutil
+import tempfile
+
+
+def stage_retail_csv_fixture(source, data):
+    active = data / 'db2/active'
+    active.mkdir(parents=True)
+    for path in source.glob('*.csv'):
+        shutil.copy2(path, active / path.name)
+    write_retail_csv_routes(data)
+    return active
+
+
+def temporary_retail_csv_fixture(source, cleanup):
+    directory = tempfile.TemporaryDirectory()
+    cleanup(directory.cleanup)
+    return stage_retail_csv_fixture(source, Path(directory.name))
 
 
 def write_retail_csv_routes(data, directory=None, build='12.1.5.70448'):

@@ -1,4 +1,6 @@
+import csv
 import hashlib
+import json
 import sqlite3
 import struct
 import tempfile
@@ -97,6 +99,55 @@ class ForeverNpcDisplayTests(unittest.TestCase):
             "ChrCustomizationMaterial": [{"ID": 90, "MaterialResourcesID": 405}],
             "ChrCustomizationSkinnedModel": [{"ID": 91, "CollectionsFileDataID": 701}],
         }
+
+    def test_npc_asset_selection_requires_active_gear_routes_and_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            active = data / 'db2/active'
+            active.mkdir(parents=True)
+            tables = self.ailee_tables()
+            (active / 'CreatureDisplayInfo.csv').write_text('ID\n10\n')
+            for name in importer.npc.GEAR_KEYS:
+                path = active / f'{name}.csv'
+                rows = tables[name]
+                with path.open('w', newline='') as stream:
+                    writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+                    writer.writeheader()
+                    writer.writerows(rows)
+                (data / path.name).write_bytes(path.read_bytes())
+            (data / 'community-listfile.csv').write_text('7478494;creature/example.m2\n')
+            write_retail_csv_routes(data)
+
+            def selected_assets():
+                roots, errors, _, _ = importer.npc.read_npc_import_inputs(data, {136968}, tables)
+                self.assertEqual(errors, {})
+                return roots[136968]
+
+            expected = selected_assets()
+            self.assertIn((700, 'm2'), expected)
+            self.assertIn((803, 'blp'), expected)
+            loose = data / 'ModelFileData.csv'
+            loose.write_text(loose.read_text().replace('700', '1700'))
+            loose = data / 'TextureFileData.csv'
+            loose.write_text(loose.read_text().replace('803', '1803'))
+            self.assertEqual(selected_assets(), expected)
+
+            index = active / 'receipt-routes.json'
+            saved_index = index.read_text()
+            for name in importer.npc.GEAR_KEYS:
+                path = active / f'{name}.csv'
+                with self.subTest(table=name):
+                    routes = json.loads(saved_index)
+                    del routes['tables'][path.name]
+                    index.write_text(json.dumps(routes))
+                    with self.assertRaisesRegex(ValueError, f'no tables route for {path.name}'):
+                        selected_assets()
+                    index.write_text(saved_index)
+                    saved = path.read_bytes()
+                    path.write_bytes(saved + b'\n')
+                    with self.assertRaisesRegex(ValueError, f'{path.name}: SHA-256 differs'):
+                        selected_assets()
+                    path.write_bytes(saved)
 
     def ailee_tables(self):
         tables = self.tables()

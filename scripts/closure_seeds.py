@@ -12,7 +12,7 @@ import sqlite3
 from collections import defaultdict
 from contextlib import closing, contextmanager
 
-from db2_source import open_csv
+from db2_source import is_pinned_export, open_csv, open_pinned_csv
 
 
 def number(row, key):
@@ -69,7 +69,18 @@ class Catalogs:
             else:
                 self.graph.input_file(path)
                 try:
-                    with open_csv(path) as stream:
+                    relative = path.relative_to(self.graph.data)
+                    # A graph explicitly selecting a versioned/fixture catalog may
+                    # parse that catalog, after its graph qualification when enabled.
+                    parts = relative.parts
+                    if is_pinned_export(path):
+                        opener = open_pinned_csv
+                    elif parts[:2] == ('db2', 'fixture') and self.graph.metadata_build == 'fixture':
+                        # Synthetic explicitly named test catalog, not an active projection.
+                        opener = lambda p: p.open(encoding='utf-8-sig', newline='')
+                    else:
+                        opener = open_csv
+                    with opener(path) as stream:
                         self.tables[name] = list(csv.DictReader(stream))
                 except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
                     self.graph.issue('metadata_receipt_mismatch', f'{path}: {error}')

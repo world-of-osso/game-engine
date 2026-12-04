@@ -9,9 +9,13 @@ from db2_source import open_csv
 EXTENSIONS = ("flac", "mp3", "ogg", "wav")
 
 
-def rows(path):
-    with open_csv(path) as stream:
+def rows(path, opener):
+    with opener(path) as stream:
         yield from csv.DictReader(stream)
+
+
+def generated_csv(path):
+    return path.open(encoding='utf-8-sig', newline='')
 
 
 def root_area(parents, area):
@@ -44,15 +48,15 @@ class ZoneMusic:
         try:
             self.parents = {
                 int(row["ID"]): int(row["ParentAreaID"])
-                for row in rows(area) if int(row["ParentAreaID"])
+                for row in rows(area, open_csv) if int(row["ParentAreaID"])
             }
         except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
             self.graph.issue('metadata_receipt_mismatch', f'AreaTable.csv: {error}')
             return
-        for row in rows(music):
+        for row in rows(music, generated_csv):
             if row["extracted"] == "1":
                 self.add_track(int(row["area_id"]), row, "music")
-        for row in rows(ambient):
+        for row in rows(ambient, generated_csv):
             if row["extracted"] != "1" or "ambient" not in row["wow_path"].lower():
                 continue
             for area_id in row["area_ids"].split("|"):

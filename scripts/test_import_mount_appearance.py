@@ -10,6 +10,7 @@ from pathlib import Path
 from import_mount_appearance import main
 from import_npc_appearance import write_database
 from test_import_npc_appearance import fixture
+from scripts.tests.db2_route_fixture import write_retail_csv_routes
 
 
 class MountAppearanceTests(unittest.TestCase):
@@ -23,18 +24,21 @@ class MountAppearanceTests(unittest.TestCase):
         (db2 / "3692043.db2").write_bytes(fixture(layout=0x2F331C33, related=True))
         (db2 / "1720141.db2").write_bytes(fixture(layout=0x5E539080, related=True))
         data = self.root / "data"
-        data.mkdir()
+        active = data / 'db2/active'
+        active.mkdir(parents=True)
         # Mount18 Chestnut Mare and Mount6 Brown Horse are ordinary creature displays.
-        (data / "CreatureDisplayInfo.csv").write_text("ID,ExtendedDisplayInfoID\n2404,0\n2405,0\n")
-        (data / "TextureFileData.csv").write_text("MaterialResourcesID,FileDataID,UsageType\n")
+        (active / "CreatureDisplayInfo.csv").write_text("ID,ExtendedDisplayInfoID\n2404,0\n2405,0\n")
+        (active / "TextureFileData.csv").write_text("MaterialResourcesID,FileDataID,UsageType\n")
         (data / "community-listfile.csv").write_text("")
         with sqlite3.connect(self.root / "models.sqlite") as conn:
             conn.execute("CREATE TABLE creature_displays(display_id INTEGER,model_fdid INTEGER)")
         write_database(self.root / "base.sqlite", ([], [], [], [(2404, 0)]))
-        (self.root / "MountXDisplay.csv").write_text("ID,MountID,CreatureDisplayInfoID\n16,18,2405\n17,18,2405\n")
+        self.mount = active / 'MountXDisplay.csv'
+        self.mount.write_text("ID,MountID,CreatureDisplayInfoID\n16,18,2405\n17,18,2405\n")
+        write_retail_csv_routes(data)
 
     def run_import(self):
-        argv = ["--mount-catalog", str(self.root / "MountXDisplay.csv"),
+        argv = ["--mount-catalog", str(self.mount),
                 "--db2-dir", str(self.root / "db2"), "--data-dir", str(self.root / "data"),
                 "--model-cache", str(self.root / "models.sqlite"),
                 "--base-cache", str(self.root / "base.sqlite"), "--output", str(self.root / "output.sqlite")]
@@ -56,7 +60,8 @@ class MountAppearanceTests(unittest.TestCase):
         self.assertFalse((self.root / "output.sqlite").exists())
 
     def test_empty_mount_catalog_cannot_produce_cache(self):
-        (self.root / "MountXDisplay.csv").write_text("ID,MountID,CreatureDisplayInfoID\n")
+        self.mount.write_text("ID,MountID,CreatureDisplayInfoID\n")
+        write_retail_csv_routes(self.root / 'data')
         self.assertEqual(self.run_import(), 1)
         self.assertFalse((self.root / "output.sqlite").exists())
 

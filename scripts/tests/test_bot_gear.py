@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db2_route_fixture import temporary_retail_csv_fixture
 import bot_gear
 import bot_roster
 
@@ -17,6 +18,7 @@ class BotGearTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
+        self.db2 = temporary_retail_csv_fixture(FIXTURES / "db2", self.addCleanup)
         self.database = Path(self.directory.name) / "world.db"
         rows = json.loads((FIXTURES / "gear-source-rows.json").read_text())
         with closing(sqlite3.connect(self.database)) as connection:
@@ -30,7 +32,7 @@ class BotGearTests(unittest.TestCase):
             connection.commit()
 
     def test_retribution_has_source_two_hand_weapon_and_equal_budget_plate(self):
-        plan = bot_gear.load_plan(self.database, FIXTURES / "db2", 70)
+        plan = bot_gear.load_plan(self.database, self.db2, 70)
         items = {item["slot"]: item for item in plan["items"]}
         self.assertIn("Head", items, "source armor must replace unequal starter kits")
         self.assertEqual(items["Head"]["item_id"], 24930)
@@ -43,7 +45,7 @@ class BotGearTests(unittest.TestCase):
         self.assertIn("Two-Handed", plan["source_specialization"]["Description_lang"])
 
     def test_fury_requires_both_source_two_hand_weapons_without_one_hand_fallback(self):
-        plan = bot_gear.load_plan(self.database, FIXTURES / "db2", 72)
+        plan = bot_gear.load_plan(self.database, self.db2, 72)
         weapons = [item for item in plan["items"] if item["slot"] in ("MainHand", "OffHand")]
         self.assertEqual([item["slot"] for item in weapons], ["MainHand", "OffHand"])
         self.assertTrue(all(item["inventory_type"] == 17 for item in weapons))
@@ -67,9 +69,9 @@ class BotGearTests(unittest.TestCase):
         self.assertEqual(bot_gear.required_grants(plan, equipped, []), {25129: 1, 24930: 1})
 
     def test_every_installed_playable_spec_has_a_sourced_fixture(self):
-        bots = bot_roster.build_roster(FIXTURES / "db2", 32)
+        bots = bot_roster.build_roster(self.db2, 32)
         for bot in bots:
-            plan = bot_gear.load_plan(self.database, FIXTURES / "db2", bot["spec"])
+            plan = bot_gear.load_plan(self.database, self.db2, bot["spec"])
             expected = json.loads((FIXTURES / "gear-equal-budget-plans.json").read_text())["plans"][str(bot["spec"])]
             self.assertEqual(plan.get("fixture_budget"), {"item_level": 30, "quality": 2, "item_squish_era": 0})
             self.assertEqual({item["slot"]: item["item_id"] for item in plan["items"]}, expected["items"])
@@ -77,17 +79,17 @@ class BotGearTests(unittest.TestCase):
             self.assertEqual(plan["armor_subclass"], expected["armor_subclass"])
             self.assertTrue(all(item["item_level"] == 30 and item["quality"] == 2 for item in plan["items"]))
         with self.assertRaises(ValueError):
-            bot_gear.load_plan(self.database, FIXTURES / "db2", 999999)
+            bot_gear.load_plan(self.database, self.db2, 999999)
 
     def test_missing_plate_head_budget_blocks_instead_of_retaining_starter_armor(self):
         with closing(sqlite3.connect(self.database)) as connection:
             connection.execute('DELETE FROM item_sparse WHERE InventoryType=1 AND ID IN (SELECT ID FROM item WHERE ClassID=4 AND SubclassID=4)')
             connection.commit()
         with self.assertRaisesRegex(ValueError, "Head.*budget"):
-            bot_gear.load_plan(self.database, FIXTURES / "db2", 70)
+            bot_gear.load_plan(self.database, self.db2, 70)
 
     def test_native_owner_snapshot_is_required_before_budget_receipt(self):
-        plan = bot_gear.load_plan(self.database, FIXTURES / "db2", 70)
+        plan = bot_gear.load_plan(self.database, self.db2, 70)
         native = {"equipment": [{"slot": item["slot"], "item_id": item["item_id"],
                                  "item_guid": index, "count": 1}
                                 for index, item in enumerate(plan["items"], 100)]}
@@ -100,7 +102,7 @@ class BotGearTests(unittest.TestCase):
             bot_gear.equipment_receipt(plan, native, {"Strength:": "70"})
 
     def test_unbudgeted_ring_or_missing_primary_stat_blocks_comparison(self):
-        plan = bot_gear.load_plan(self.database, FIXTURES / "db2", 70)
+        plan = bot_gear.load_plan(self.database, self.db2, 70)
         native = {"equipment": [{"slot": item["slot"], "item_id": item["item_id"], "item_guid": index}
                                 for index, item in enumerate(plan["items"], 100)]}
         with self.assertRaisesRegex(ValueError, "primary stat"):
@@ -110,7 +112,7 @@ class BotGearTests(unittest.TestCase):
             bot_gear.equipment_receipt(plan, native, {"Strength:": "70"})
 
     def test_empty_jewelry_baseline_retains_four_native_storage_bags(self):
-        plan = bot_gear.load_plan(self.database, FIXTURES / "db2", 577)
+        plan = bot_gear.load_plan(self.database, self.db2, 577)
         self.assertEqual(plan.get("empty_slots"), ["Neck", "Finger1", "Finger2", "Trinket1", "Trinket2"])
         native = {"equipment": [{"slot": item["slot"], "item_id": item["item_id"], "item_guid": index}
                                 for index, item in enumerate(plan["items"], 100)]}
@@ -129,7 +131,7 @@ class BotGearTests(unittest.TestCase):
                 native["equipment"].pop()
 
     def test_holy_paladin_uses_plate_with_intellect_not_strength_only_armor(self):
-        plan = bot_gear.load_plan(self.database, FIXTURES / "db2", 65)
+        plan = bot_gear.load_plan(self.database, self.db2, 65)
         self.assertEqual(plan.get("primary_stat"), 5)
         self.assertEqual(plan.get("armor_subclass"), 4)
         for item in plan["items"]:

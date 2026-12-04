@@ -241,19 +241,24 @@ class ClosureTests(unittest.TestCase):
             any(u["code"] == "missing_dependency_bytes" for u in result["unresolved"])
         )
 
-    def test_explicit_metadata_sources_do_not_require_a_pinned_copy(self):
+    def test_explicit_metadata_sources_require_a_routed_runtime_path(self):
         sys.path.insert(0, str(Path(__file__).parents[1]))
         self.addCleanup(sys.path.pop, 0)
         import closure_seeds
 
-        self.put("ModelFileData.csv", b"FileDataID,ModelResourcesID\n9,40\n")
-        graph = self.tool.RawByteGraph(self.data, self.paths, "wow", "fixture")
-        graph.seeds = {"table_paths": {"ModelFileData": "ModelFileData.csv"}}
-        rows = closure_seeds.Catalogs(graph).rows("ModelFileData")
-        self.assertEqual(rows, [{"FileDataID": "9", "ModelResourcesID": "40"}])
-        self.assertTrue(
-            any(code == "unverified_metadata_build" for code, _, _ in graph.unresolved)
-        )
+        from db2_route_fixture import write_retail_csv_routes
+
+        self.put('ModelFileData.csv', b'FileDataID,ModelResourcesID\n99,40\n')
+        self.put('db2/active/ModelFileData.csv', b'FileDataID,ModelResourcesID\n9,40\n')
+        write_retail_csv_routes(self.data)
+        graph = self.tool.RawByteGraph(self.data, self.paths, 'wow', 'fixture')
+        graph.seeds = {'table_paths': {'ModelFileData': 'ModelFileData.csv'}}
+        self.assertEqual(closure_seeds.Catalogs(graph).rows('ModelFileData'), [])
+        self.assertTrue(any('no aliases route for ModelFileData.csv' in reason
+                            for _, reason, _ in graph.unresolved))
+        graph.seeds = {'table_paths': {'ModelFileData': 'db2/active/ModelFileData.csv'}}
+        rows = closure_seeds.Catalogs(graph).rows('ModelFileData')
+        self.assertEqual(rows, [{'FileDataID': '9', 'ModelResourcesID': '40'}])
 
     def test_player_requirement_gates_select_a_real_human_choice(self):
         sys.path.insert(0, str(Path(__file__).parents[1]))

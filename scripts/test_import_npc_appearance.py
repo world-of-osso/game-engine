@@ -235,15 +235,18 @@ class ImportTests(unittest.TestCase):
                 ("1720141.db2", fixture(0x5E539080, True)),
             ]:
                 (root / filename).write_bytes(data)
-            (root / "CreatureDisplayInfo.csv").write_text(
+            active = root / 'db2/active'
+            active.mkdir(parents=True)
+            (active / "CreatureDisplayInfo.csv").write_text(
                 "ID,ExtendedDisplayInfoID\n17,17\n18,0\n19,0\n"
             )
             (root / "community-listfile.csv").write_text(
                 "100;character/human/male/humanmale_hd.m2\n"
             )
-            (root / "TextureFileData.csv").write_text(
+            (active / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n500,0,31\n501,0,32\n"
             )
+            write_retail_csv_routes(root)
             with (
                 contextlib.closing(sqlite3.connect(root / "models.sqlite")) as conn,
                 conn,
@@ -266,6 +269,20 @@ class ImportTests(unittest.TestCase):
                 "--output",
                 str(root / "result.sqlite"),
             ]
+            # A loose projection and matching active receipt cannot replace a missing route.
+            (root / 'CreatureDisplayInfo.csv').write_bytes((active / 'CreatureDisplayInfo.csv').read_bytes())
+            index = active / 'receipt-routes.json'
+            saved = index.read_text()
+            document = json.loads(saved)
+            del document['tables']['CreatureDisplayInfo.csv']
+            index.write_text(json.dumps(document))
+            with contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(self.m.main(args), 1)
+            self.assertIn('no tables route for CreatureDisplayInfo.csv', errors.getvalue())
+            self.assertFalse((root / 'result.sqlite').exists())
+            index.write_text(saved)
+            (root / 'CreatureDisplayInfo.csv').write_text('ID,ExtendedDisplayInfoID\n17,0\n')
+            (root / 'TextureFileData.csv').write_text('FileDataID,UsageType,MaterialResourcesID\n999,0,32\n')
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 self.assertEqual(self.m.main(args), 0)
@@ -316,9 +333,15 @@ class ImportTests(unittest.TestCase):
                 (root / "result.sqlite").read_bytes(),
                 (root / "cached.sqlite").read_bytes(),
             )
-            (root / "TextureFileData.csv").write_text(
+            (active / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n501,0,32\n502,0,32\n"
             )
+            args[-1] = str(root / 'bad-digest.sqlite')
+            with contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(self.m.main(args), 1)
+            self.assertIn('SHA-256 differs', errors.getvalue())
+            self.assertFalse((root / 'bad-digest.sqlite').exists())
+            write_retail_csv_routes(root)
             args[-1] = str(root / "failed.sqlite")
             with contextlib.redirect_stderr(io.StringIO()) as errors:
                 self.assertEqual(self.m.main(args), 1)
@@ -334,22 +357,22 @@ class ImportTests(unittest.TestCase):
                 ("1720141.db2", fixture(layout=0x5E539080, related=True)),
             ]:
                 (root / name).write_bytes(raw)
-            (root / "CreatureDisplayInfo.csv").write_text(
+            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
+            forms_path.parent.mkdir(parents=True)
+            (forms_path.parent / "CreatureDisplayInfo.csv").write_text(
                 "ID,ExtendedDisplayInfoID\n"
                 "22132,0\n4203,0\n13031,0\n21774,0\n115607,0\n55287,0\n"
             )
-            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
-            forms_path.parent.mkdir(parents=True)
             forms_path.write_text(
                 "ID,Name_lang,CreatureDisplayID\n"
                 "31,Moonkin Form,115607\n"
                 "16,Ghost Wolf,55287\n"
                 "99,No Display,0\n"
             )
-            write_retail_csv_routes(root)
-            (root / "TextureFileData.csv").write_text(
+            (forms_path.parent / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n"
             )
+            write_retail_csv_routes(root)
             (root / "community-listfile.csv").write_text("")
             with contextlib.closing(sqlite3.connect(root / "models.sqlite")) as db:
                 db.execute("CREATE TABLE creature_displays(display_id, model_fdid)")
@@ -474,17 +497,17 @@ class LocalFormDisplayCoverageTests(unittest.TestCase):
                 ("1720141.db2", fixture(0x5E539080, True)),
             ]:
                 (root / name).write_bytes(raw)
-            with (root / "CreatureDisplayInfo.csv").open("w") as output:
+            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
+            forms_path.parent.mkdir(parents=True)
+            with (forms_path.parent / "CreatureDisplayInfo.csv").open("w") as output:
                 output.write("ID,ExtendedDisplayInfoID\n")
                 for display in sorted(form_displays):
                     output.write(f"{display},0\n")
-            forms_path = root / "db2/active/SpellShapeshiftForm.csv"
-            forms_path.parent.mkdir(parents=True)
             forms_path.write_bytes(form_path.read_bytes())
-            write_retail_csv_routes(root)
-            (root / "TextureFileData.csv").write_text(
+            (forms_path.parent / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n"
             )
+            write_retail_csv_routes(root)
             (root / "community-listfile.csv").write_text("")
             with contextlib.closing(sqlite3.connect(root / "models.sqlite")) as db:
                 db.execute("CREATE TABLE creature_displays(display_id, model_fdid)")
@@ -537,9 +560,13 @@ class RetailLocalDataTests(unittest.TestCase):
         cls.m = load_importer()
         cls.tmp = tempfile.TemporaryDirectory()
         out = Path(cls.tmp.name) / "retail.sqlite"
+        pinned = out.parent / 'db2/12.1.0.69933'
+        pinned.parent.mkdir()
+        pinned.symlink_to(RETAIL_INPUTS / 'csv', target_is_directory=True)
         args = [
             "--db2-dir", str(RETAIL_INPUTS / "importdb2"),
             "--data-dir", str(RETAIL_INPUTS / "csv"),
+            '--historical-csv-dir', str(pinned),
             "--model-cache",
             str(RETAIL_DATA / "cache/creature_display-retail-20260926.sqlite"),
             "--output", str(out),

@@ -64,10 +64,14 @@ def table_receipt_route(graph, relative, requested):
         allowed = {"wow_classic_beta", "wowf"}
         if requested != "wow_classic_beta":
             raise ValueError(f"wrong Forever catalog product {requested}")
-    elif relative.startswith("db2/active/") and requested == "wow":
+    elif relative.startswith("db2/active/"):
+        if requested != 'wow':
+            raise ValueError(f'wrong Retail catalog product {requested}')
         directory, key = "db2/active", relative.removeprefix("db2/active/")
         section, allowed = "tables", {"wow"}
-    elif relative in RETAIL_ROOT_ALIASES and requested == "wow":
+    elif Path(relative).parent == Path('.') and Path(relative).suffix == '.csv':
+        if requested != 'wow':
+            raise ValueError(f'wrong Retail alias product {requested}')
         directory, key = "db2/active", relative
         section, allowed = "aliases", {"wow"}
     else:

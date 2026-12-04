@@ -127,14 +127,11 @@ NEW_TABLES = set(npc.TABLES) | {
     "UiTextureAtlasMember",
     "Map",
 }
-RETAIL_TABLES = {
-    "ChrRaces",
-    "CreatureDisplayInfo",
-    "CreatureModelData",
-    "LightParams",
-    "LightSkybox",
-    *liquids.TABLES,
-}
+def previous_csv_header(data, table):
+    if table in NEW_TABLES:
+        return b''
+    with open_csv_bytes(data / 'db2/active' / f'{table}.csv') as previous:
+        return previous.readline()
 
 
 def parse_definition(text, layout):
@@ -347,15 +344,7 @@ def import_tables(data, staging, *, available_keys):
             )
             rows, dropped = decode_rows(raw, layout, columns, id_field,
                                         available_keys=available_keys)
-            header_path = (
-                data / "db2/active" / f"{table}.csv"
-                if table in RETAIL_TABLES
-                else data / f"{table}.csv"
-            )
-            header = b""
-            if table not in NEW_TABLES:
-                with open_csv_bytes(header_path) as previous:
-                    header = previous.readline()
+            header = previous_csv_header(data, table)
             encoded, missing = encode_csv(header, columns, rows, table=table)
             (out / f"{table}.csv").write_bytes(encoded)
             tables[table] = rows

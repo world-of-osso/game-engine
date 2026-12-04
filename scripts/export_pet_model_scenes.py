@@ -15,7 +15,7 @@ from pathlib import Path
 import struct
 
 from adventure_guide_import import TABLES, read_table
-from db2_source import open_csv
+from db2_source import open_selected_csv
 
 SOURCES = {'UiModelSceneCamera': 1548213, 'UiModelSceneActor': 1548214,
            'UiModelScene': 1548215, 'UiModelSceneActorDisplay': 1548216}
@@ -95,7 +95,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     tables, receipts = read_sources(args.db2, args.definitions)
-    with open_csv(args.species) as handle:
+    with open_selected_csv(args.species) as handle:
         scene_ids = {int(row[field]) for row in csv.DictReader(handle)
                      for field in ['CardUIModelSceneID', 'LoadoutUIModelSceneID']}
     scenes = build_scenes(tables, scene_ids)

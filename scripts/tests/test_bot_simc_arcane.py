@@ -7,10 +7,16 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db2_route_fixture import temporary_retail_csv_fixture
 from bot_controller import PlayerController, requested_snapshot
 from bot_simc_arcane import ArcaneSimcProvider
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures/bot_harness/simc_arcane32"
+def setUpModule():
+    global DB2
+    DB2 = temporary_retail_csv_fixture(FIXTURES / "db2", unittest.addModuleCleanup)
+
+
 COMMIT = "515f4a3fe9d1f35e1dbaf253745b6105fba906fb"
 APL_SHA256 = "b1d85887ec62431864cc2db45b95993868bc02a0c0852b5189997542f47cabd4"
 
@@ -39,7 +45,7 @@ def provider(receipt=None, apl=FIXTURES / "mage_arcane.simc", kit=None, initial=
     return ArcaneSimcProvider(
         receipt=load("source-receipt.json") if receipt is None else receipt, apl_path=apl,
         captured_kit=load("native-spells-state.json") if kit is None else kit,
-        db2_dir=FIXTURES / "db2", initial_snapshot=captured_snapshot() if initial is None else initial,
+        db2_dir=DB2, initial_snapshot=captured_snapshot() if initial is None else initial,
         context=dungeon_route() if context is None else context)
 
 

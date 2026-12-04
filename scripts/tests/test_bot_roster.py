@@ -3,14 +3,18 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db2_route_fixture import temporary_retail_csv_fixture
 import bot_roster
 
 DATA = Path(__file__).parent / "fixtures/bot_harness/db2"
 
 
 class BotRosterTests(unittest.TestCase):
+    def setUp(self):
+        self.db2 = temporary_retail_csv_fixture(DATA, self.addCleanup)
+
     def test_one_character_per_actual_specialization_and_valid_race(self):
-        bots = bot_roster.build_roster(DATA, 32)
+        bots = bot_roster.build_roster(self.db2, 32)
         self.assertEqual(len(bots), 40)
         self.assertEqual(len({bot["spec"] for bot in bots}), 40)
         self.assertEqual(len({bot["name"] for bot in bots}), 40)

@@ -7,12 +7,12 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from db2_source import open_csv
+from db2_source import open_selected_csv
 from import_npc_appearance import import_files
 
 
 def read_mount_displays(path):
-    with open_csv(path) as handle:
+    with open_selected_csv(path) as handle:
         displays = {int(row["CreatureDisplayInfoID"]) for row in csv.DictReader(handle)}
     displays.discard(0)
     if not displays:
@@ -25,6 +25,7 @@ def parse_arguments(argv):
     for name in ("mount-catalog", "db2-dir", "data-dir", "model-cache", "base-cache", "output"):
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--outfit-cache", type=Path)
+    parser.add_argument('--historical-csv-dir', type=Path)
     return parser.parse_args(argv)
 
 

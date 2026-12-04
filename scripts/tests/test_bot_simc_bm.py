@@ -9,9 +9,15 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db2_route_fixture import temporary_retail_csv_fixture
 from bot_simc_bm import BeastMasterySimcProvider, charge_clock
 
 FIXTURE = Path(__file__).parent / "fixtures/bot_harness/simc_bm"
+
+
+def setUpModule():
+    global DB2
+    DB2 = temporary_retail_csv_fixture(FIXTURE, unittest.addModuleCleanup)
 
 
 class BeastMasteryTests(unittest.TestCase):
@@ -31,7 +37,7 @@ class BeastMasteryTests(unittest.TestCase):
         return BeastMasterySimcProvider(
             receipt or json.loads((FIXTURE / "source.json").read_text()),
             FIXTURE / "hunter_beast_mastery.simc", self.state["spells"],
-            FIXTURE, self.state, self.context)
+            DB2, self.state, self.context)
 
     def start_auto_shot(self):
         self.state["spells"]["cast_success_events"].append({
@@ -116,7 +122,7 @@ class BeastMasteryTests(unittest.TestCase):
     def test_collector_requires_explicit_provider_selection_and_keeps_source_receipt(self):
         from types import SimpleNamespace
         from run_dummy_bots import load_priority_provider
-        args = SimpleNamespace(priority_provider="simc-bm", db2=FIXTURE,
+        args = SimpleNamespace(priority_provider="simc-bm", db2=DB2,
                                simc_receipt=FIXTURE / "source.json",
                                simc_apl=FIXTURE / "hunter_beast_mastery.simc")
         loaded = load_priority_provider(args, {"priority": self.state, "spells": self.state["spells"],

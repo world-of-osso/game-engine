@@ -12,7 +12,7 @@ from pathlib import Path
 
 # Callers also load this module by path; resolve its sibling helper from here.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from db2_source import open_csv
+from db2_source import is_pinned_export, open_selected_csv
 from server_db2 import db2_casc
 
 # WoWDBDefs: only the three locally observed layouts, not a general DB2 reader.
@@ -345,7 +345,7 @@ def write_database(path, rows):
 
 
 def read_csv(path):
-    with open_csv(path) as handle:
+    with open_selected_csv(path) as handle:
         yield from csv.DictReader(handle)
 
 
@@ -470,8 +470,12 @@ def import_files(args):
                                        available_keys=db2_casc.configured_key_census())
         except ValueError as error:
             raise ValueError(f"{path}: {error}") from error
+    historical = getattr(args, 'historical_csv_dir', None)
+    if historical is not None and not is_pinned_export(historical / 'CreatureDisplayInfo.csv'):
+        raise ValueError(f'{historical}: expected an explicit versioned DB2 export')
+    csv_dir = historical if historical is not None else args.data_dir / 'db2/active'
     displays = {}
-    for row in read_csv(args.data_dir / "CreatureDisplayInfo.csv"):
+    for row in read_csv(csv_dir / "CreatureDisplayInfo.csv"):
         display = int(row["ID"])
         if display in displays:
             raise ValueError(f"duplicate display {display}")
@@ -480,7 +484,7 @@ def import_files(args):
     world_missing = sorted(world_displays - displays.keys()) if world_displays is not None else []
     shapeshift_displays = (
         referenced_shapeshift_displays(
-            args.data_dir / "db2/active/SpellShapeshiftForm.csv"
+            csv_dir / "SpellShapeshiftForm.csv"
         )
         if world_displays is not None
         else set()
@@ -506,7 +510,7 @@ def import_files(args):
             if material != 0:
                 materials.add(material)
     textures = load_textures(
-        args.data_dir / "TextureFileData.csv", args.outfit_cache, materials
+        csv_dir / "TextureFileData.csv", args.outfit_cache, materials
     )
     rows = join_appearances(
         displays,
@@ -560,8 +564,10 @@ def main(argv=None):
         "--data-dir",
         required=True,
         type=Path,
-        help="Existing CreatureDisplayInfo/TextureFileData CSVs and community listfile",
+        help="Data root containing routed db2/active CSVs and community listfile",
     )
+    parser.add_argument('--historical-csv-dir', type=Path,
+                        help='Explicit versioned db2/<build> export instead of the active catalog')
     parser.add_argument(
         "--model-cache",
         required=True,

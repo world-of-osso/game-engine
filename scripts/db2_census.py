@@ -6,13 +6,13 @@ import json
 import math
 from pathlib import Path
 
-from db2_source import open_csv
+from db2_source import open_selected_csv
 import re
 import sqlite3
 
 
 def read_rows(path, id_column='ID'):
-    with open_csv(path) as stream:
+    with open_selected_csv(path) as stream:
         return {row[id_column]: row for row in csv.DictReader(stream)}
 
 

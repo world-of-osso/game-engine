@@ -29,23 +29,18 @@ def route_receipt_path(data, index, name, route):
 
 def runtime_csv_location(path):
     """Identify a stable table or root alias without resolving symlinks."""
-    if path.suffix != '.csv':
-        return None
+    if path.suffix != '.csv' or '..' in path.parts:
+        raise ValueError(f'{path}: expected a DB2 CSV without parent traversal')
     for catalog in path.parents:
         if catalog.name in RUNTIME_PRODUCTS and catalog.parent.name == 'db2':
             return catalog, 'tables', path.relative_to(catalog).as_posix()
-    # An explicit historical export under db2 is not a root projection.
-    if path.name in RETAIL_ROOT_ALIASES and not any(parent.name == 'db2' for parent in path.parents):
-        return path.parent / 'db2/active', 'aliases', path.name
-    return None
+    # All loose names must select an alias route, not just known projections.
+    return path.parent / 'db2/active', 'aliases', path.name
 
 
 def routed_csv_source(path):
     path = Path(path)
-    location = runtime_csv_location(path)
-    if location is None:
-        return None
-    catalog, section, name = location
+    catalog, section, name = runtime_csv_location(path)
     index = catalog / 'receipt-routes.json'
     route = json.loads(index.read_text()).get(section, {}).get(name)
     if route is None:
@@ -66,16 +61,14 @@ def routed_csv_source(path):
 
 @contextmanager
 def open_csv_bytes(path):
-    """Check routed runtime CSV bytes before reading; explicit historical paths are pinned."""
+    """Require a route and check the opened CSV bytes before reading."""
     path = Path(path)
-    selected = routed_csv_source(path)
+    _, expected = routed_csv_source(path)
     with path.open('rb') as source:
-        if selected is not None:
-            _, expected = selected
-            actual = hashlib.file_digest(source, 'sha256').hexdigest()
-            if actual != expected:
-                raise ValueError(f'{path}: SHA-256 differs from routed receipt')
-            source.seek(0)
+        actual = hashlib.file_digest(source, 'sha256').hexdigest()
+        if actual != expected:
+            raise ValueError(f'{path}: SHA-256 differs from routed receipt')
+        source.seek(0)
         yield source
 
 
@@ -83,6 +76,28 @@ def open_csv_bytes(path):
 def open_csv(path, *, encoding='utf-8-sig'):
     with open_csv_bytes(path) as source, io.TextIOWrapper(source, encoding=encoding, newline='') as text:
         yield text
+
+
+def is_pinned_export(path):
+    """A versioned db2 directory is an explicit historical source, not a runtime route."""
+    path = Path(path)
+    if '..' in path.parts:
+        raise ValueError(f'{path}: parent traversal in DB2 input')
+    for parent in path.parents:
+        if parent.parent.name == 'db2':
+            return bool(re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', parent.name))
+    return False
+
+
+def open_pinned_csv(path):
+    if not is_pinned_export(path):
+        raise ValueError(f'{path}: expected an explicit versioned DB2 export')
+    return Path(path).open(encoding='utf-8-sig', newline='')
+
+
+def open_selected_csv(path):
+    """For tools that explicitly accept versioned historical exports as inputs."""
+    return open_pinned_csv(path) if is_pinned_export(path) else open_csv(path)
 
 
 def source_identity(directory):

@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from db2_route_fixture import route_fixture_table, write_retail_csv_routes
-from db2_source import RETAIL_ROOT_ALIASES, open_csv
+from db2_source import RETAIL_ROOT_ALIASES, open_csv, open_pinned_csv, open_selected_csv
 import generate_music_manifest as music
 
 
@@ -44,8 +44,29 @@ class RoutedAliases(unittest.TestCase):
             historical.mkdir()
             table = historical / 'ItemAppearance.csv'
             table.write_text('ID,Value\n2,historical\n')
-            with open_csv(table) as source:
+            with self.assertRaises(FileNotFoundError):
+                with open_csv(table):
+                    self.fail('strict opener accepted an unrouted historical path')
+            with open_pinned_csv(table) as source:
                 self.assertEqual(source.read(), 'ID,Value\n2,historical\n')
+
+    def test_any_loose_table_name_requires_an_alias_even_if_the_active_table_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            active = data / 'db2/active'
+            active.mkdir(parents=True)
+            for name in ('ModelFileData.csv', 'CreatureDisplayInfo.csv', 'ArbitraryTable.csv'):
+                (data / name).write_text('ID,Value\n1,original\n')
+                (active / name).write_bytes((data / name).read_bytes())
+            write_retail_csv_routes(data)
+            for name in ('ModelFileData.csv', 'CreatureDisplayInfo.csv', 'ArbitraryTable.csv'):
+                with self.subTest(name=name):
+                    for opener in (open_csv, open_selected_csv):
+                        with self.assertRaisesRegex(ValueError, f'no aliases route for {name}'):
+                            with opener(data / name):
+                                self.fail('loose CSV had no route')
+                    with self.assertRaisesRegex(ValueError, 'expected an explicit versioned'):
+                        open_pinned_csv(data / name)
 
     def test_music_generator_requires_area_alias_and_active_sound_routes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -75,12 +96,20 @@ class RoutedAliases(unittest.TestCase):
                 area.write_text('ID,ZoneMusic\n9,43\n')
                 with self.assertRaisesRegex(ValueError, 'AreaTable.csv: SHA-256 differs'):
                     music.load_areas()
-                kits.write_text('FileDataID,SoundKitID\n301,7\n')
-                with self.assertRaisesRegex(ValueError, 'SoundKitEntry.csv: SHA-256 differs'):
-                    music.load_sound_kit_entries()
-                zone.write_text('ID,Sounds_0,Sounds_1\n43,7,0\n')
-                with self.assertRaisesRegex(ValueError, 'ZoneMusic.csv: SHA-256 differs'):
-                    music.load_zone_music(by_kit)
+                saved = index.read_text()
+                for path, loader, changed in (
+                    (kits, music.load_sound_kit_entries, 'FileDataID,SoundKitID\n301,7\n'),
+                    (zone, lambda: music.load_zone_music(by_kit), 'ID,Sounds_0,Sounds_1\n43,7,0\n'),
+                ):
+                    document = json.loads(saved)
+                    del document['tables'][path.name]
+                    index.write_text(json.dumps(document))
+                    with self.assertRaisesRegex(ValueError, f'no tables route for {path.name}'):
+                        loader()
+                    index.write_text(saved)
+                    path.write_text(changed)
+                    with self.assertRaisesRegex(ValueError, f'{path.name}: SHA-256 differs'):
+                        loader()
 
 
 if __name__ == '__main__':

@@ -2,6 +2,9 @@ import csv
 import io
 import struct
 import unittest
+import json
+import tempfile
+from pathlib import Path
 
 from scripts import export_db2_csv as export
 from scripts.tests.db2_route_fixture import write_retail_csv_routes
@@ -24,6 +27,39 @@ def string_fixture(encrypted=False):
     data[354:356] = b"C\0"
     struct.pack_into("<I", data, 356, 11)
     return bytes(data)
+
+
+class PriorHeaderTests(unittest.TestCase):
+    def test_all_existing_schemas_use_routed_active_headers(self):
+        from scripts import import_forever_skyborne as importer
+
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            active = data / 'db2/active'
+            active.mkdir(parents=True)
+            names = sorted(set(importer.TABLES) - importer.NEW_TABLES)
+            for name in names:
+                (data / f'{name}.csv').write_bytes(b'ID,Loose\n')
+                (active / f'{name}.csv').write_bytes(b'ID,Routed\n')
+            write_retail_csv_routes(data)
+            index = active / 'receipt-routes.json'
+            saved = index.read_text()
+            for name in names:
+                with self.subTest(table=name):
+                    path = active / f'{name}.csv'
+                    self.assertEqual(importer.previous_csv_header(data, name), b'ID,Routed\n')
+                    doc = json.loads(saved)
+                    del doc['tables'][path.name]
+                    index.write_text(json.dumps(doc))
+                    with self.assertRaisesRegex(ValueError, 'no tables route'):
+                        importer.previous_csv_header(data, name)
+                    index.write_text(saved)
+                    path.write_bytes(b'ID,Modified\n')
+                    with self.assertRaisesRegex(ValueError, 'SHA-256 differs'):
+                        importer.previous_csv_header(data, name)
+                    path.write_bytes(b'ID,Routed\n')
+            for name in importer.NEW_TABLES:
+                self.assertEqual(importer.previous_csv_header(data, name), b'')
 
 
 class StringTests(unittest.TestCase):

@@ -8,6 +8,7 @@ from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db2_route_fixture import write_retail_csv_routes
 from bot_pets import owned_pet, tame_plan, verified_tame_target, assist_plan, verified_assist
 
 
@@ -15,11 +16,13 @@ class PetPreparationTests(unittest.TestCase):
     def test_nearest_source_spawn_requires_beast_tame_flag_and_db2_family(self):
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)
-            family = root / 'CreatureFamily.csv'
+            family = root / 'db2/active/CreatureFamily.csv'
+            family.parent.mkdir(parents=True)
             with family.open('w') as stream:
                 writer = csv.writer(stream)
                 writer.writerow(['ID', 'Name_lang'])
                 writer.writerow([1, 'Wolf'])
+            write_retail_csv_routes(root)
             path = root / 'world.db'
             with closing(sqlite3.connect(path)) as db, db:
                 db.executescript('CREATE TABLE content_creature(guid INTEGER,id1 INTEGER,map INTEGER,position_x REAL,position_y REAL,position_z REAL);'
@@ -39,6 +42,7 @@ class PetPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'learned|1515'):
                 tame_plan(path,family,0,32,[-8971,81,161],[])
             family.write_text('ID,Name_lang\n2,Cat\n')
+            write_retail_csv_routes(root)
             with self.assertRaisesRegex(ValueError,'family'):
                 tame_plan(path,family,0,32,[-8971,81,161],[1515])
 
