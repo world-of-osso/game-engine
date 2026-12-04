@@ -95,6 +95,10 @@ WORLD_UI_TABLES = (
     # SpellCategories and PlayerCondition are already rooted with the spell metadata.
     "CooldownSet", "CooldownSetSpell", "CooldownSetLinkedSpell", "AssistedCombat",
     "AssistedCombatStep", "AssistedCombatRule", "ModifierTree",
+    # RecipeCatalog::load also initializes crafting quality and reagent choices.
+    "SkillLineXTraitTree", "TradeSkillCategory", "SpellReagents", "CraftingQualityAtlasSet",
+    "CraftingQuality", "CraftingReagentQuality", "MCRSlotXMCRCategory",
+    "ModifiedCraftingReagentSlot", "ModifiedCraftingSpellSlot",
 )
 
 

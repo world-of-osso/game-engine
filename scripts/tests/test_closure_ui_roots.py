@@ -110,12 +110,15 @@ class UiRootsTests(unittest.TestCase):
         self.assertEqual(graph.inputs[left]['identity_status'], 'unverified_generated_artifact')
         self.assertEqual(graph.unresolved, {('missing_generated_ui_art', right, None)})
 
-    def test_world_minimap_quest_and_entrance_read_active_catalogs(self):
+    def test_world_ui_reads_active_catalogs(self):
         names = {
             'Vignette', 'ChrRaces', 'QuestPOIPoint', 'QuestPOIBlob', 'JournalInstance',
             'Map', 'JournalInstanceEntrance', 'MapDifficulty', 'DungeonEncounter', 'Difficulty',
             'GlobalStrings', 'CooldownSet', 'CooldownSetSpell', 'CooldownSetLinkedSpell',
             'AssistedCombat', 'AssistedCombatStep', 'AssistedCombatRule', 'ModifierTree',
+            'SkillLineXTraitTree', 'TradeSkillCategory', 'SpellReagents', 'CraftingQualityAtlasSet',
+            'CraftingQuality', 'CraftingReagentQuality', 'MCRSlotXMCRCategory',
+            'ModifiedCraftingReagentSlot', 'ModifiedCraftingSpellSlot',
         }
         for index, name in enumerate(sorted(names - {'QuestPOIBlob'}), 1):
             self.put(f'db2/active/{name}.csv', f'ID,Value\n{index},2\n'.encode())
