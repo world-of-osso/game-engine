@@ -84,7 +84,7 @@ class RootProductTests(unittest.TestCase):
             receipt.write_text(json.dumps(document))
             route_fixture_table(self.data, path, receipt, product)
             if relative in {'ItemAppearance.csv', 'ItemDisplayInfoModelMatRes.csv'}:
-                route_fixture_table(self.data, path, receipt, product, 'aliases')
+                route_fixture_table(self.data, path, self.data / 'db2/active/receipt.json', product, 'aliases')
         return path
 
     def cache(self, name, sql):

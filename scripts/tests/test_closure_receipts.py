@@ -169,7 +169,10 @@ class ReceiptClosureTests(unittest.TestCase):
             b"ID,ItemID,ItemAppearanceID\n1,1,2\n",
         )
         self.put("db2/fixture/ItemAppearance.csv", b"ID,ItemDisplayInfoID\n2,40\n")
-        (self.data / "db2/active").symlink_to("fixture", target_is_directory=True)
+        active = self.data / 'db2/active'
+        active.symlink_to('fixture', target_is_directory=True)
+        for path in active.glob('*.csv'):
+            route_fixture_table(self.data, path, self.data / 'db2/fixture/receipt.json', 'wow')
         config = {
             "product": "wow",
             "metadata_build": "fixture",
