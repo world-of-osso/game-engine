@@ -311,6 +311,30 @@ class RootProductTests(unittest.TestCase):
             self.assertEqual(inputs[relative]["identity_status"], "verified_export")
             self.assertEqual((bundle / relative).read_bytes(), raw)
 
+    def test_npc_outfit_runtime_records_legacy_material_and_forever_overlays(self):
+        from closure_seeds import record_runtime_terrain_and_spell_metadata
+
+        material = 'ItemDisplayInfoModelMatRes.csv'
+        self.put('db2/active/' + material, b'ID,Value\n1,20\n')
+        self.put(material, b'ID,Value\n1,10\n')
+        directories = {'active': 'wow', '1.60.1.70205': 'wow_classic_beta'}
+        names = ('ChrRaces', 'ComponentModelFileData', 'ComponentTextureFileData', 'HelmetGeosetData')
+        for directory in directories:
+            for name in names:
+                self.put(f'db2/{directory}/{name}.csv', b'ID,Value\n1,2\n')
+        self.put('db2/1.60.1.70205/ItemDisplayInfo.csv', b'ID,Value\n1,3\n')
+        graph = self.graph()
+        record_runtime_terrain_and_spell_metadata(graph)
+        self.assertEqual(graph.inputs[material]['identity_status'], 'unverified')
+        for directory, product in directories.items():
+            for name in names:
+                self.assertEqual(graph.inputs[f'db2/{directory}/{name}.csv']['source_product'], product)
+        missing = 'db2/1.60.1.70205/HelmetGeosetData.csv'
+        (self.data / missing).unlink()
+        graph = self.graph()
+        record_runtime_terrain_and_spell_metadata(graph)
+        self.assertIn(('missing_metadata_file', missing, None), graph.unresolved)
+
     def test_generated_music_catalogs_are_exact_runtime_bundle_inputs(self):
         from closure_seeds import record_runtime_music_catalogs
 

@@ -171,6 +171,17 @@ fn skyborne_imported_forever_catalog_and_retail_share_the_player_path() {
     }
 }
 
+fn change_source_mtime(path: &Path) {
+    let modified = std::fs::metadata(path).unwrap().modified().unwrap();
+    let changed = modified + std::time::Duration::from_secs(5);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(changed))
+        .unwrap();
+}
+
 #[test]
 fn skyborne_compositor_uses_forever_layouts_without_replacing_retail() {
     let fixture = CatalogFixture::new();
@@ -209,7 +220,12 @@ fn skyborne_compositor_uses_forever_layouts_without_replacing_retail() {
         }
     }
     crate::char_texture_cache::import_char_texture_cache(&fixture.root).unwrap();
+    let forever_cache =
+        crate::char_texture_cache::import_forever_char_texture_cache(&forever).unwrap();
+    let cache_bytes = std::fs::read(&forever_cache).unwrap();
+    change_source_mtime(&forever.join("ChrModelMaterial.csv"));
     let compositor = crate::npc_appearance_assets::load_compositor(&fixture.root).unwrap();
+    assert_eq!(std::fs::read(&forever_cache).unwrap(), cache_bytes);
     for (id, dimensions) in [(1, (2, 1)), (201, (2048, 1024)), (202, (2048, 1024))] {
         let (pixels, width, height) = compositor
             .composite_with(&[(6, 99)], id, |_| Some((vec![9, 18, 27, 255], 1, 1)))
@@ -221,6 +237,13 @@ fn skyborne_compositor_uses_forever_layouts_without_replacing_retail() {
                 .all(|pixel| pixel == [9, 18, 27, 255])
         );
     }
+    std::fs::remove_file(&forever_cache).unwrap();
+    let error = crate::npc_appearance_assets::load_compositor(&fixture.root).unwrap_err();
+    assert!(
+        error.contains(&forever_cache.display().to_string()),
+        "{error}"
+    );
+    assert!(!forever_cache.exists());
 }
 
 #[test]
@@ -311,7 +334,11 @@ fn skyborne_catalog_overlays_models_effects_and_colliding_requirements() {
     )
     .unwrap();
     import_customization_cache(&retail.root).unwrap();
+    let cache = super::import_forever_customization_cache(&forever).unwrap();
+    let cache_bytes = std::fs::read(&cache).unwrap();
+    change_source_mtime(&forever.join("ChrCustomizationChoice.csv"));
     let db = crate::npc_appearance_assets::load_customization_db(&retail.root).unwrap();
+    assert_eq!(std::fs::read(&cache).unwrap(), cache_bytes);
     assert_eq!(db.chr_model_id(1, 0), Some(1));
     assert_eq!(db.options_for(1, 0).unwrap()[0].id, 890);
     for (race, sex, model, layout, option) in [
@@ -340,7 +367,6 @@ fn skyborne_catalog_overlays_models_effects_and_colliding_requirements() {
     }
     assert!(db.offered_choices(1, 0, 8, 500).is_empty());
     assert!(!db.offered_choices(1, 0, 8, 890).is_empty());
-    let cache = super::import_forever_customization_cache(&forever).unwrap();
     let conn = Connection::open(&cache).unwrap();
     assert_eq!(
         conn.query_row(
@@ -374,6 +400,10 @@ fn skyborne_catalog_overlays_models_effects_and_colliding_requirements() {
     drop(conn);
     let error = crate::npc_appearance_assets::load_customization_db(&retail.root).unwrap_err();
     assert!(error.contains("read skinned_models row"), "{error}");
+    std::fs::remove_file(&cache).unwrap();
+    let error = crate::npc_appearance_assets::load_customization_db(&retail.root).unwrap_err();
+    assert!(error.contains(&cache.display().to_string()), "{error}");
+    assert!(!cache.exists());
 }
 
 #[test]

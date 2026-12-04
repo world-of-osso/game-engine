@@ -90,17 +90,9 @@ pub(super) fn import_outfit_links_cache(data_dir: &Path) -> Result<PathBuf, Stri
 
 pub(super) fn imported_outfit_links_cache_path(data_dir: &Path) -> Result<PathBuf, String> {
     let cache_path = super::outfit_links_cache_path(data_dir);
-    if !cache_path.exists() {
+    if !cache_path.is_file() {
         return Err(format!(
             "{} missing; run `cargo run --bin outfit_links_cache_import` to build it",
-            cache_path.display()
-        ));
-    }
-    let csv_paths = outfit_source_paths(data_dir)?;
-    let conn = super::open_read_only(&cache_path)?;
-    if !super::outfit_cache_is_fresh(&conn, data_dir, &csv_paths)? {
-        return Err(format!(
-            "{} is stale; run `cargo run --bin outfit_links_cache_import` to rebuild it",
             cache_path.display()
         ));
     }

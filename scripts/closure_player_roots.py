@@ -11,6 +11,34 @@ SKYBORNE_RACE_MASK_BITS = {95: 32, 96: 33}
 SKYBORNE_RACES = set(SKYBORNE_RACE_MASK_BITS)
 
 
+def record_runtime_player_catalogs(graph):
+    from closure_cache_receipts import CHAR_TEXTURE_CACHE, CUSTOMIZATION_CACHE, record_player_cache
+
+    # Native player_model_fdids, RaceModels and requirements load both products
+    # eagerly, even when the selected character is Retail Human.
+    tables = {"ChrRaceXChrModel", "ChrModel", "CreatureDisplayInfo", "CreatureModelData",
+              "ChrRaces", "ChrCustomizationReq", "ChrCustomizationReqChoice"}
+    # Native startup prewarms the full Retail owned outfit reader, even for an
+    # unequipped character. Its active CSVs include helmet and component rules.
+    retail_outfit_tables = {"ItemModifiedAppearance", "ItemAppearance", "ItemDisplayInfo",
+                            "TextureFileData", "ItemDisplayInfoMaterialRes", "ModelFileData",
+                            "HelmetGeosetData", "ComponentTextureFileData",
+                            "ComponentModelFileData", "ItemDisplayInfoModelMatRes"}
+    for product, directory in SOURCES.items():
+        required = tables | retail_outfit_tables if product == "wow" else tables
+        for name in sorted(required):
+            path = graph.data / directory / (name + ".csv")
+            if not path.is_file():
+                graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+            elif graph.receipt_audit:
+                graph.verify_metadata(path, name, product=product)
+            else:
+                graph.input_file(path)
+    for cache in (CUSTOMIZATION_CACHE, CHAR_TEXTURE_CACHE):
+        record_player_cache(graph, graph.data / cache)
+        record_player_cache(graph, graph.data / SOURCES["wow_classic_beta"] / cache)
+
+
 def player_product(race):
     return "wow_classic_beta" if race in SKYBORNE_RACES else "wow"
 

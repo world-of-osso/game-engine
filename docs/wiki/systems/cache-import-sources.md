@@ -2,6 +2,10 @@
 
 Verified: 2026-11-13. Retail cache imports use `db2/12.1.0.69933`, not unversioned CSV copies. The [contract](../../specs/cache-import-sources.md) owns requirements.
 
+## Read-only runtime appearance caches — 2026-12-04
+
+A no-install native player request failed opening the Forever `customization-v6.sqlite.lock` when only the source CSV mtime changed; all source/cache bytes were unchanged. Runtime previously called the Forever importers while loading player customization and texture composition. Both product caches are now prebuilt inputs and runtime reads them directly. The NPC outfit reader likewise opens the prebuilt outfit-links SQLite without source freshness checks or importer calls. Explicit offline regeneration is defined by the [cache import contract](../../specs/cache-import-sources.md). Missing cache files fail rather than rebuild into shipped data. Receipt qualification remains a separate source-identity decision.
+
 ## Sources and receipts
 
 Creature displays combine pinned Retail tables with the existing Forever `1.60.1.70205` overlay. Customization and character-texture importers have separate explicit Forever entrypoints; selecting Forever is not a missing-Retail fallback. Runtime race/model requirements, creation backgrounds and owned Retail equipment/resource catalogs select pinned Retail tables while retaining product-local Forever catalogs. Owned equipment does not require `CharStartOutfit`, so it is independent of the outfit-cache workaround.

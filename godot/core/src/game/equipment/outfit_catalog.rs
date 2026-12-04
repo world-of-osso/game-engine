@@ -6,7 +6,7 @@ use std::sync::{Mutex, OnceLock};
 use crate::asset_product::AssetTexture;
 use crate::component_file_data::ComponentFileData;
 use crate::helmet_geoset_data::{
-    HelmetGeosetRule, load_forever_helmet_rules, load_helmet_geoset_rules, load_retail_helmet_rules,
+    HelmetGeosetRule, load_helmet_geoset_rules, load_helmet_rules_csv,
 };
 #[path = "item_model_material_data.rs"]
 mod item_model_material_data;
@@ -67,7 +67,6 @@ struct LoadedOutfitData {
 pub struct OutfitData {
     data_dir: PathBuf,
     loaded: OnceLock<Result<LoadedOutfitData, String>>,
-    helmet_cache: Option<fn(&Path) -> Result<(), String>>,
     retail_items: OnceLock<Result<Box<OutfitData>, String>>,
     forever_items: OnceLock<Result<Box<OutfitData>, String>>,
 }
@@ -77,19 +76,9 @@ impl OutfitData {
         Self {
             data_dir: data_dir.to_path_buf(),
             loaded: OnceLock::new(),
-            helmet_cache: None,
             retail_items: OnceLock::new(),
             forever_items: OnceLock::new(),
         }
-    }
-
-    pub fn with_root_loaders(
-        data_dir: &Path,
-        helmet_cache: fn(&Path) -> Result<(), String>,
-    ) -> Self {
-        let mut catalog = Self::load(data_dir);
-        catalog.helmet_cache = Some(helmet_cache);
-        catalog
     }
 
     /// Isolated Retail item/display/resource groups, without borrowed NPC rows.
@@ -133,11 +122,7 @@ impl OutfitData {
         };
         let connection =
             crate::outfit_catalog_db::load_owned_outfit_connection(&items_dir, &gear_dir, product)?;
-        let helmet_geoset_rules = if forever {
-            load_forever_helmet_rules(&gear_dir.join("HelmetGeosetData.csv"))?
-        } else {
-            load_retail_helmet_rules(&self.data_dir)?
-        };
+        let helmet_geoset_rules = load_helmet_rules_csv(&gear_dir.join("HelmetGeosetData.csv"))?;
         let data = LoadedOutfitData {
             source_connection: Some(Mutex::new(connection)),
             components: ComponentFileData::load_source(components_dir)?,
@@ -198,10 +183,7 @@ impl OutfitData {
 
     fn try_load(&self) -> Result<LoadedOutfitData, String> {
         let data_dir = &self.data_dir;
-        let cache_path = crate::outfit_catalog_db::import_outfit_links_cache(data_dir)?;
-        if let Some(cache_helmet) = self.helmet_cache {
-            cache_helmet(data_dir)?;
-        }
+        let cache_path = crate::outfit_catalog_db::imported_outfit_links_cache_path(data_dir)?;
         let data = LoadedOutfitData {
             cache_path,
             source_connection: None,

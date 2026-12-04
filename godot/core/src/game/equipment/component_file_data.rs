@@ -41,10 +41,15 @@ impl ComponentFileData {
     /// export directory.
     pub fn load(db2_dir: &Path) -> Result<Self, String> {
         let mut data = Self::load_source(db2_dir)?;
-        let forever = db2_dir.parent().map(|dir| dir.join("1.60.1.70205"));
-        if let Some(dir) = forever.filter(|dir| dir.join("ItemDisplayInfo.csv").is_file()) {
-            data.import_missing_owners(&dir)?;
+        let forever = db2_dir
+            .parent()
+            .ok_or_else(|| format!("{}: missing DB2 parent directory", db2_dir.display()))?
+            .join("1.60.1.70205");
+        let displays = forever.join("ItemDisplayInfo.csv");
+        if !displays.is_file() {
+            return Err(format!("{} missing", displays.display()));
         }
+        data.import_missing_owners(&forever)?;
         Ok(data)
     }
 

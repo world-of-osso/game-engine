@@ -34,14 +34,17 @@ fn forever_npc_gear_helmet_rules_preserve_retail_visibility_groups() {
         std::fs::remove_dir_all(&fixture).unwrap();
     }
     std::fs::create_dir_all(fixture.join("db2/1.60.1.70205")).unwrap();
+    std::fs::create_dir_all(fixture.join("db2/active")).unwrap();
+    let active_csv = fixture.join("db2/active/HelmetGeosetData.csv");
     std::os::unix::fs::symlink(
         source
-            .join("db2/HelmetGeosetData.db2")
+            .join("db2/active/HelmetGeosetData.csv")
             .canonicalize()
             .unwrap(),
-        fixture.join("db2/HelmetGeosetData.db2"),
+        &active_csv,
     )
     .unwrap();
+    std::fs::write(fixture.join("db2/HelmetGeosetData.db2"), b"stale raw table").unwrap();
     std::fs::write(fixture.join("db2/1.60.1.70205/HelmetGeosetData.csv"), "ID,RaceID,HideGeosetGroup,RaceBitSelection,HelmetGeosetVisDataID\n1,95,2,0,2000000000\n2,95,44,0,2000000000\n3,95,99,0,245\n").unwrap();
     let rules = load_helmet_geoset_rules(&fixture).unwrap();
     assert_eq!(
@@ -63,6 +66,9 @@ fn forever_npc_gear_helmet_rules_preserve_retail_visibility_groups() {
             },
         ])
     );
+    std::fs::remove_file(&active_csv).unwrap();
+    let error = load_helmet_geoset_rules(&fixture).unwrap_err();
+    assert!(error.contains(&active_csv.display().to_string()), "{error}");
     std::fs::remove_dir_all(fixture).unwrap();
 }
 
@@ -71,13 +77,11 @@ fn authored_helmet_rules_group_every_row_by_visibility_id() {
     let data_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
     let started = std::time::Instant::now();
     let rules = load_helmet_geoset_rules(&data_root).unwrap();
-    // Loaded for every character preview; the quadratic parser took ~4 s. The bound
-    // catches that regression with room for a loaded machine running the whole suite in
-    // parallel (a linear parse measured 545 ms there against a 500 ms bound).
+    // Loaded for character previews; keep a bounded linear read of the complete active export.
     let elapsed = started.elapsed();
     assert!(elapsed.as_millis() < 2000, "helmet rules took {elapsed:?}");
-    assert_eq!(rules.len(), 122);
-    assert_eq!(rules.values().map(Vec::len).sum::<usize>(), 18302);
+    assert_eq!(rules.len(), 129);
+    assert_eq!(rules.values().map(Vec::len).sum::<usize>(), 19336);
     assert_eq!(
         rules[&245],
         [
@@ -93,5 +97,5 @@ fn authored_helmet_rules_group_every_row_by_visibility_id() {
             },
         ]
     );
-    assert_eq!(fingerprint(&rules), 0xcfd6_8687_0f5a_f4d8);
+    assert_eq!(fingerprint(&rules), 0x9efa_fee2_3206_2ee8);
 }

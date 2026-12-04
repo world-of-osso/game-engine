@@ -622,9 +622,9 @@ def seed_customizations(graph, chr_model, selector, race=1, class_id=1):
     if not path.is_file():
         graph.issue("missing_metadata_file", cache)
         return []
-    from closure_cache_receipts import record_customization_cache
+    from closure_cache_receipts import record_player_cache
 
-    record_customization_cache(graph, path)
+    record_player_cache(graph, path)
     requirements = (
         Catalogs(graph).index("ChrCustomizationReq") if selector != "all" else {}
     )
@@ -846,9 +846,15 @@ def record_runtime_terrain_and_spell_metadata(graph):
         (
             "db2/active", "wow",
             (*liquid_tables, *spell_tables, "FootstepTerrainLookup", "TerrainType",
-             "GroundEffectTexture", "AnimationData"),
+             "GroundEffectTexture", "AnimationData", "ChrRaces",
+             "ComponentModelFileData", "ComponentTextureFileData", "HelmetGeosetData"),
         ),
-        ("db2/1.60.1.70205", "wow_classic_beta", liquid_tables),
+        # NPC borrowed equipment reads the historical mixed component/helmet
+        # catalogs as currently shipped, separate from owned player gear.
+        ("db2/1.60.1.70205", "wow_classic_beta", (*liquid_tables,
+            "ItemDisplayInfo", "ChrRaces", "ComponentModelFileData",
+            "ComponentTextureFileData", "HelmetGeosetData")),
+        ("", "wow", ("ItemDisplayInfoModelMatRes",)),
     )
     for directory, product, names in sources:
         for name in names:
@@ -856,7 +862,8 @@ def record_runtime_terrain_and_spell_metadata(graph):
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
-                graph.verify_metadata(path, name, product=product)
+                receipt = graph.data / "db2/active/receipt.json" if not directory else None
+                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
             else:
                 graph.input_file(path)
 
@@ -984,7 +991,10 @@ def seed_catalogs(graph, world_path, config):
     seed_runtime_login_art(graph)
     seed_runtime_fonts(graph)
     if config["characters"]:
+        from closure_player_roots import record_runtime_player_catalogs
+
         record_character_select_metadata(graph)
+        record_runtime_player_catalogs(graph)
     maps = config["maps"]
     if maps:
         record_runtime_terrain_and_spell_metadata(graph)

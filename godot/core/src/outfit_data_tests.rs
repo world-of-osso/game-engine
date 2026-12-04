@@ -231,11 +231,11 @@ mod baked_display {
         ] {
             std::fs::copy(forever.join(name), components.join(name)).unwrap();
         }
-        // Empty WDC5 helmet table; no external assets or shared cache needed.
-        let mut helmet = vec![0; 356];
-        helmet[..4].copy_from_slice(b"WDC5");
-        helmet[176..180].copy_from_slice(&4u32.to_le_bytes());
-        std::fs::write(root.join("db2/HelmetGeosetData.db2"), helmet).unwrap();
+        std::fs::write(
+            components.join("HelmetGeosetData.csv"),
+            "ID,RaceID,HideGeosetGroup,RaceBitSelection,HelmetGeosetVisDataID\n",
+        )
+        .unwrap();
         std::fs::write(
             components.join("TextureFileData.csv"),
             "FileDataID,UsageType,MaterialResourcesID\n4000,0,200\n4001,0,201\n",
@@ -409,16 +409,12 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         .unwrap();
     }
     std::os::unix::fs::symlink(source.join("db2/active"), fixture.join("db2/active")).unwrap();
-    std::os::unix::fs::symlink(
-        source.join("db2/HelmetGeosetData.db2"),
-        fixture.join("db2/HelmetGeosetData.db2"),
-    )
-    .unwrap();
     let dir = fixture.join("db2/1.60.1.70205");
     for name in [
         "ChrRaces",
         "ComponentModelFileData",
         "ComponentTextureFileData",
+        "HelmetGeosetData",
     ] {
         std::os::unix::fs::symlink(
             source.join("db2/1.60.1.70205").join(format!("{name}.csv")),
@@ -443,6 +439,16 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         "ItemDisplayInfoID,ComponentSection,MaterialResourcesID\n2000000004,5,2000000005\n",
     )
     .unwrap();
+    let cache = crate::outfit_catalog_db::import_outfit_links_cache(&fixture).unwrap();
+    let original = std::fs::read(&cache).unwrap();
+    let lock = cache.with_extension("sqlite.lock");
+    std::fs::remove_file(&lock).unwrap();
+    let source = dir.join("ItemDisplayInfo.csv");
+    let modified = std::fs::metadata(&source).unwrap().modified().unwrap();
+    std::fs::File::open(source)
+        .unwrap()
+        .set_modified(modified + std::time::Duration::from_secs(5))
+        .unwrap();
     let outfit = OutfitData::load(&fixture);
     for (display, resource) in [
         (2000000000, "2000000001"),
@@ -452,6 +458,30 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         let error = outfit.try_resolve_display_info(display, 4, 0).unwrap_err();
         assert!(error.contains(resource), "{error}");
     }
+    assert_eq!(std::fs::read(&cache).unwrap(), original);
+    assert!(!lock.exists());
+    // Successful queries also use the immutable prebuilt catalog.
+    let retail = outfit.load_display_info(1542).unwrap().unwrap();
+    assert_eq!(retail.model_resource_columns, [16810, 0]);
+    for name in ["ItemDisplayInfo.csv", "HelmetGeosetData.csv"] {
+        let path = dir.join(name);
+        let saved = path.with_extension("saved");
+        std::fs::rename(&path, &saved).unwrap();
+        let error = OutfitData::load(&fixture)
+            .load_display_info(1542)
+            .unwrap_err();
+        assert!(error.contains(&path.display().to_string()), "{error}");
+        std::fs::rename(saved, path).unwrap();
+    }
+    std::fs::remove_file(&cache).unwrap();
+    let error = OutfitData::load(&fixture)
+        .load_display_info(1542)
+        .unwrap_err();
+    assert!(error.contains(&cache.display().to_string()), "{error}");
+    assert_eq!(
+        std::fs::read_dir(cache.parent().unwrap()).unwrap().count(),
+        0
+    );
     std::fs::remove_dir_all(fixture).unwrap();
 }
 
@@ -659,11 +689,8 @@ fn concurrent_first_imports_share_one_complete_local_catalog() {
         .unwrap();
     }
     std::os::unix::fs::symlink(
-        source
-            .join("db2/HelmetGeosetData.db2")
-            .canonicalize()
-            .unwrap(),
-        fixture.join("db2/HelmetGeosetData.db2"),
+        source.join("db2/1.60.1.70205").canonicalize().unwrap(),
+        fixture.join("db2/1.60.1.70205"),
     )
     .unwrap();
     let barrier = Arc::new(Barrier::new(2));

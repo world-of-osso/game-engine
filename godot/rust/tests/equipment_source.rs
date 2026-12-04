@@ -153,11 +153,11 @@ fn source_fixture(name: &str) -> PathBuf {
         "ComponentTextureFileData",
         "ID,GenderIndex,ClassID,RaceID\n212,0,0,1\n",
     );
-    std::fs::copy(
-        data_dir().join("db2/HelmetGeosetData.db2"),
-        root.join("db2/HelmetGeosetData.db2"),
-    )
-    .unwrap();
+    write(
+        &retail,
+        "HelmetGeosetData",
+        "HelmetGeosetVisDataID,RaceID,HideGeosetGroup,RaceBitSelection\n",
+    );
     root
 }
 
@@ -334,6 +334,7 @@ fn owned_forever_missing_source_never_substitutes_retail() {
 #[test]
 fn owned_item_requires_paired_definition_source_but_display_only_remains_legacy() {
     let root = source_fixture("pairing");
+    game_engine_core::outfit_catalog_db::import_outfit_links_cache(&root).unwrap();
     let catalog = OutfitData::load(&root);
     let unpaired = EquippedAppearanceEntry {
         definition_source: None,
