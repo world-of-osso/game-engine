@@ -259,28 +259,50 @@ class ReceiptClosureTests(unittest.TestCase):
         # Other authored LODs/textures were deliberately not supplied: never call this full closure.
         self.assertGreater(manifest["summary"]["missing"], 0)
 
-    def test_companion_requires_the_model_namespace_not_another_receipt_build(self):
-        self.publish("wow", 10, "m2", model(chunk("SFID", ints(11))))
-        self.publish("wow", 11, "skin", b"SKINsame", key="c" * 32)
-        self.put("models/11.skin", b"SKINtempting")
+    def test_companions_use_their_own_product_receipt_build(self):
+        self.publish("wow", 10, "m2", model(
+            chunk("SFID", ints(11)), chunk("TXID", ints(12)),
+            chunk("SKID", ints(13)), chunk("AFID", struct.pack("<HHI", 4, 0, 14)),
+            chunk("BFID", ints(15)),
+        ))
+        owners = [
+            self.publish("wow", 11, "skin", b"SKINowner", key="c" * 32),
+            self.publish("wow", 12, "blp", b"BLP2owner", key="d" * 32),
+            self.publish("wow", 13, "skel", chunk("SKL1", b""), key="e" * 32),
+            self.publish("wow", 14, "anim", b"AFM2owner", key="f" * 32),
+            self.publish("wow", 15, "bone", b"BIDAowner", key="c" * 32),
+        ]
+        self.put(f"products/wow/{self.keys['wow']}/models/11.skin", b"SKINold")
+        self.put("models/11.skin", b"SKINflat")
+        self.publish("wow_classic_beta", 11, "skin", b"SKINother")
         result = self.auditor()
         result.add(10, "m2", "body")
         manifest = result.run()
-        skin = next(row for row in manifest["assets"] if row["type"] == "skin")
+        assets = {row["fdid"]: row for row in manifest["assets"]}
+        for owner in owners:
+            asset = assets[owner["fdid"]]
+            self.assertEqual(asset["locations"], [owner["path"]])
+            self.assertEqual(asset["sha256"], owner["sha256"])
+            self.assertEqual(asset["identity_status"], "verified_receipt")
+        (self.data / owners[0]["path"]).unlink()
+        missing = self.auditor()
+        missing.add(10, "m2", "body")
+        skin = next(row for row in missing.run()["assets"] if row["type"] == "skin")
         self.assertFalse(skin["present"])
-        self.assertEqual(
-            skin["locations"], [f"products/wow/{self.keys['wow']}/models/11.skin"]
-        )
-        self.assertTrue(
-            any(
-                row["code"] == "missing_scoped_receipt"
-                for row in manifest["unresolved"]
-            )
-        )
-        self.publish("wow", 11, "skin", b"SKINsame", alias=True)
-        repaired = self.auditor()
-        repaired.add(10, "m2", "body")
-        self.assertEqual(repaired.run()["summary"]["missing"], 0)
+        self.assertEqual(skin["locations"], [owners[0]["path"]])
+
+    def test_pfid_is_reported_but_is_not_a_required_native_payload(self):
+        self.publish("wow", 10, "m2", model(chunk("PFID", ints(1997918))))
+        graph = self.auditor()
+        graph.add(10, "m2", "body")
+        manifest = graph.run()
+        self.assertEqual([row["fdid"] for row in manifest["assets"]], [10])
+        self.assertEqual(manifest["summary"]["missing"], 0)
+        self.assertTrue(any(
+            row["code"] == "model_unused_physics"
+            and row["fdid"] == 10 and "1997918" in row["evidence"]
+            for row in manifest["resolved"]
+        ))
 
     def test_missing_product_receipt_never_uses_flat_or_other_product(self):
         self.publish("wow", 10, "m2", model())
@@ -376,7 +398,7 @@ class ReceiptClosureTests(unittest.TestCase):
         self.assertEqual(sorted(row["present"] for row in textures), [False, True])
         self.assertTrue(all(row["identity_status"] == "unverified" for row in textures))
 
-    def test_same_product_shared_skin_retains_each_owning_model_namespace(self):
+    def test_same_product_shared_skin_has_one_owner_and_both_source_edges(self):
         for fdid, key in [(10, "a" * 32), (20, "c" * 32)]:
             self.publish("wow", fdid, "m2", model(chunk("SFID", ints(11))), key=key)
         self.publish("wow", 11, "skin", b"SKINsame")
@@ -386,9 +408,11 @@ class ReceiptClosureTests(unittest.TestCase):
         graph.add(20, "m2", "second body")
         manifest = graph.run()
         skins = [row for row in manifest["assets"] if row["type"] == "skin"]
-        self.assertEqual(len(skins), 2)
+        self.assertEqual(len(skins), 1)
+        self.assertEqual(skins[0]["asset_build_key"], "a" * 32)
         self.assertEqual(
-            {row["asset_build_key"] for row in skins}, {"a" * 32, "c" * 32}
+            {(edge["parent_fdid"], edge["parent_build_key"]) for edge in skins[0]["source_edges"]},
+            {(10, "a" * 32), (20, "c" * 32)},
         )
         self.assertEqual(manifest["summary"]["missing"], 0)
 
@@ -410,21 +434,17 @@ class ReceiptClosureTests(unittest.TestCase):
             )
         )
 
-    def test_alias_bytes_must_match_the_same_product_receipt_owner(self):
+    def test_alias_with_different_bytes_is_not_the_runtime_owner(self):
         self.publish("wow", 10, "m2", model(chunk("SFID", ints(11))))
-        self.publish("wow", 11, "skin", b"SKINauthentic", key="c" * 32)
+        owner = self.publish("wow", 11, "skin", b"SKINauthentic", key="c" * 32)
         self.publish("wow", 11, "skin", b"SKINdifferent", alias=True)
         graph = self.auditor()
         graph.add(10, "m2", "body")
         manifest = graph.run()
         skin = next(row for row in manifest["assets"] if row["type"] == "skin")
-        self.assertEqual(skin["identity_status"], "unverified")
-        self.assertTrue(
-            any(
-                issue["code"] == "alias_receipt_mismatch"
-                for issue in manifest["unresolved"]
-            )
-        )
+        self.assertEqual(skin["identity_status"], "verified_receipt")
+        self.assertEqual(skin["locations"], [owner["path"]])
+        self.assertEqual(skin["sha256"], owner["sha256"])
 
     def test_unused_modelnamed_alias_without_owner_fields_does_not_poison_index(self):
         product = "wow_classic_beta"
@@ -455,7 +475,7 @@ class ReceiptClosureTests(unittest.TestCase):
         self.assertEqual(skin["locations"], [owner["path"]])
         self.assertFalse((self.data / alias["path"]).exists())
 
-    def test_selected_numeric_alias_derives_build_and_md5_from_unique_owner(self):
+    def test_numeric_alias_is_not_a_runtime_input(self):
         self.publish("wow", 10, "m2", model(chunk("SFID", ints(11))))
         owner = self.publish("wow", 11, "skin", b"SKINsame", key="c" * 32)
         alias = {
@@ -479,6 +499,7 @@ class ReceiptClosureTests(unittest.TestCase):
         self.assertEqual(skin["identity_status"], "verified_receipt")
         self.assertEqual(skin["actual_build"], owner["build"])
         self.assertEqual(skin["sha256"], owner["sha256"])
+        self.assertEqual(skin["locations"], [owner["path"]])
 
     def test_fragment_only_index_is_rejected_before_owner_selection(self):
         owner = self.publish("wow", 20, "wmo", chunk("MVER", ints(17), True))
