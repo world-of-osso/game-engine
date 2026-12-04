@@ -86,7 +86,7 @@ impl OutfitData {
         self.load_owned_catalog(false)
     }
 
-    /// Isolated Forever 70205 item/display/resource groups; no Retail substitution.
+    /// Product-owned catalog for Forever70205 equipment sources; no Retail substitution.
     pub fn load_owned_forever_70205(&self) -> Result<&Self, String> {
         self.load_owned_catalog(true)
     }
@@ -105,7 +105,8 @@ impl OutfitData {
 
     fn read_owned_catalog(&self, forever: bool) -> Result<Box<Self>, String> {
         let gear_dir = if forever {
-            self.data_dir.join("db2/1.60.1.70205")
+            self.data_dir
+                .join(crate::player_model_data::FOREVER_DB2_DIR)
         } else {
             self.data_dir.join(crate::player_model_data::RETAIL_DB2_DIR)
         };

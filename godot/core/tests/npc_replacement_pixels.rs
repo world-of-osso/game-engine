@@ -38,7 +38,7 @@ fn ailee_selected_type20_composes_authentic_pixels_on_256_canvas() {
     assert_eq!((appearance.race, appearance.sex), (95, 1));
     assert_eq!(appearance.baked_texture_fdid, Some(7352105));
     assert!(appearance.choice_ids.contains(&61137));
-    let forever = data.join("db2/1.60.1.70205");
+    let forever = data.join("db2/forever");
     let customization = open_catalog(&import_forever_customization_cache(&forever).unwrap());
     let mut stmt = customization
         .prepare(

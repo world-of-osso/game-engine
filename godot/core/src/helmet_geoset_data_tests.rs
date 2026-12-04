@@ -33,7 +33,7 @@ fn forever_npc_gear_helmet_rules_preserve_retail_visibility_groups() {
     if fixture.exists() {
         std::fs::remove_dir_all(&fixture).unwrap();
     }
-    std::fs::create_dir_all(fixture.join("db2/1.60.1.70205")).unwrap();
+    std::fs::create_dir_all(fixture.join("db2/forever")).unwrap();
     std::fs::create_dir_all(fixture.join("db2/active")).unwrap();
     let active_csv = fixture.join("db2/active/HelmetGeosetData.csv");
     std::os::unix::fs::symlink(
@@ -45,7 +45,7 @@ fn forever_npc_gear_helmet_rules_preserve_retail_visibility_groups() {
     )
     .unwrap();
     std::fs::write(fixture.join("db2/HelmetGeosetData.db2"), b"stale raw table").unwrap();
-    std::fs::write(fixture.join("db2/1.60.1.70205/HelmetGeosetData.csv"), "ID,RaceID,HideGeosetGroup,RaceBitSelection,HelmetGeosetVisDataID\n1,95,2,0,2000000000\n2,95,44,0,2000000000\n3,95,99,0,245\n").unwrap();
+    std::fs::write(fixture.join("db2/forever/HelmetGeosetData.csv"), "ID,RaceID,HideGeosetGroup,RaceBitSelection,HelmetGeosetVisDataID\n1,95,2,0,2000000000\n2,95,44,0,2000000000\n3,95,99,0,245\n").unwrap();
     let rules = load_helmet_geoset_rules(&fixture).unwrap();
     assert_eq!(
         rules[&245],

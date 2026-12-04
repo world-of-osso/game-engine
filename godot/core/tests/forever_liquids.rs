@@ -10,7 +10,7 @@ fn forever_liquids_resolve_observed_objects_and_preserve_every_retail_material()
     let data = data_root();
     let catalogs = MapLiquidCatalog::read(&data).unwrap();
     let retail = LiquidCatalog::read(&data.join("db2/active")).unwrap();
-    let forever = LiquidCatalog::read(&data.join("db2/1.60.1.70205")).unwrap();
+    let forever = LiquidCatalog::read(&data.join("db2/forever")).unwrap();
     for (kind, object) in [(1251, 18420), (1279, 18563), (1279, 18615), (1279, 21229)] {
         let actual = catalogs.liquid_material(2991, kind, object).unwrap();
         assert_eq!(actual, forever.liquid_material(kind, object).unwrap());
@@ -63,7 +63,7 @@ fn pbr_material_renders_its_own_six_textures_and_38_floats() {
     let data = data_root();
     let mut maps = MapLiquidCatalog::read(&data).unwrap();
     maps.set_pbr_water(true);
-    let forever = LiquidCatalog::read(&data.join("db2/1.60.1.70205")).unwrap();
+    let forever = LiquidCatalog::read(&data.join("db2/forever")).unwrap();
     for (kind, object) in [(1251, 18420), (1279, 21229)] {
         let source = maps.liquid_material(2991, kind, object).unwrap();
         assert_eq!(source.floats.len(), 38);
@@ -133,7 +133,7 @@ fn default_material130_keeps_the_liquidtype5_fallback() {
     let data = data_root();
     let maps = MapLiquidCatalog::read(&data).unwrap();
     assert!(!maps.pbr_water());
-    let forever = LiquidCatalog::read(&data.join("db2/1.60.1.70205")).unwrap();
+    let forever = LiquidCatalog::read(&data.join("db2/forever")).unwrap();
     let legacy = forever.liquid_material(5, 0).unwrap();
     for (kind, object) in [(1251, 18420), (1279, 21229)] {
         let source = maps.liquid_material(2991, kind, object).unwrap();
@@ -167,7 +167,7 @@ fn forever_liquids_are_isolated_from_colliding_retail_ids_and_missing_tables() {
     let data = data_root();
     let scratch = std::env::temp_dir().join(format!("forever-liquids-{}", std::process::id()));
     let retail_dir = scratch.join("db2/active");
-    let forever_dir = scratch.join("db2/1.60.1.70205");
+    let forever_dir = scratch.join("db2/forever");
     fs::create_dir_all(&retail_dir).unwrap();
     fs::create_dir_all(&forever_dir).unwrap();
     for table in [
@@ -227,7 +227,7 @@ fn forever_liquids_are_isolated_from_colliding_retail_ids_and_missing_tables() {
 /// slot-3/slot-4 pair with the modal pair, because our Forever export carries no path table.
 #[test]
 fn material130_depth_art_slot_follows_the_row_order() {
-    let forever = LiquidCatalog::read(&data_root().join("db2/1.60.1.70205")).unwrap();
+    let forever = LiquidCatalog::read(&data_root().join("db2/forever")).unwrap();
     let canonical = forever.liquid_material(1240, 0).unwrap();
     assert_eq!(canonical.pbr_depth_slot, 4);
     assert_eq!(canonical.pbr_mask_slots(), [0, 1, 2, 3, 4, 5]);
@@ -267,7 +267,7 @@ fn forever_ocean_object_42_takes_the_layer_liquid_type() {
 #[test]
 fn liquid_object_is_a_hybrid_of_format_key_and_sentinel() {
     let data = data_root();
-    let forever = LiquidCatalog::read(&data.join("db2/1.60.1.70205")).unwrap();
+    let forever = LiquidCatalog::read(&data.join("db2/forever")).unwrap();
     let retail = LiquidCatalog::read(&data.join("db2/active")).unwrap();
     // Ocean layers store the sentinel with LiquidType 2 and take the hard-coded format 2.
     let ocean = forever.surface(LiquidFamily::Terrain, 2, 42).unwrap();

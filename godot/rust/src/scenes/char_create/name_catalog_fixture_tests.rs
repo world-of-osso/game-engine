@@ -4,7 +4,7 @@ fn with_catalog_fixture(test: impl FnOnce(&Path)) {
     static NEXT_FIXTURE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let sequence = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let root = std::env::temp_dir().join(format!("name-catalog-{}-{sequence}", std::process::id()));
-    let overlay = root.join("db2/1.60.1.70205");
+    let overlay = root.join("db2/forever");
     std::fs::create_dir_all(&overlay).unwrap();
     std::fs::write(
         root.join("NameGen.csv"),
@@ -77,7 +77,7 @@ fn forever_fixture_preserves_retail_names_and_pandaren_aliases() {
 #[test]
 fn forever_fixture_missing_or_malformed_export_fails_explicitly() {
     with_catalog_fixture(|root| {
-        let path = root.join("db2/1.60.1.70205/NameGen.csv");
+        let path = root.join("db2/forever/NameGen.csv");
         std::fs::remove_file(&path).unwrap();
         assert!(NameCatalog::load(&root.join("NameGen.csv")).is_err());
         for csv in [

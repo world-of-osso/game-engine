@@ -31,7 +31,7 @@ func expect(condition: bool, message: String) -> bool:
 
 func rows(table: String) -> Array[Dictionary]:
 	var file := FileAccess.open(
-		data_root.path_join("db2/1.60.1.70205/" + table + ".csv"), FileAccess.READ
+		data_root.path_join("db2/forever/" + table + ".csv"), FileAccess.READ
 	)
 	if not expect(file != null, "Missing Forever table " + table):
 		return []

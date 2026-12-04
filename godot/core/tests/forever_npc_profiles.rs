@@ -11,7 +11,7 @@ use game_engine_core::{
 use rusqlite::{Connection, OpenFlags};
 
 fn read_armor_ids(data: &Path, extra: u32) -> Vec<u32> {
-    let path = data.join("db2/1.60.1.70205/NPCModelItemSlotDisplayInfo.csv");
+    let path = data.join("db2/forever/NPCModelItemSlotDisplayInfo.csv");
     let mut items = Vec::new();
     game_engine_core::csv_util::read_numeric_rows(
         &path,

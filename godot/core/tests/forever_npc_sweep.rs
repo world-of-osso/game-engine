@@ -487,7 +487,7 @@ fn forever_display136974_binds_its_authored_cape_to_type2() {
 fn sweep_skyborn_forever_npc_appearances() {
     let data = data_root();
     let world = open(&data.join(WORLD));
-    let forever = data.join("db2/1.60.1.70205/CreatureDisplayInfo.csv");
+    let forever = data.join("db2/forever/CreatureDisplayInfo.csv");
     let mut source_ids = HashSet::new();
     game_engine_core::csv_util::read_numeric_rows(&forever, ["ID"], |[id]| {
         source_ids.insert(id as u32);

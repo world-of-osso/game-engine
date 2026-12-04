@@ -44,7 +44,7 @@ impl ComponentFileData {
         let forever = db2_dir
             .parent()
             .ok_or_else(|| format!("{}: missing DB2 parent directory", db2_dir.display()))?
-            .join("1.60.1.70205");
+            .join("forever");
         let displays = forever.join("ItemDisplayInfo.csv");
         if !displays.is_file() {
             return Err(format!("{} missing", displays.display()));

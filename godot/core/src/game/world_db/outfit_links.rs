@@ -141,7 +141,7 @@ fn outfit_source_paths(data_dir: &Path) -> Result<Vec<PathBuf>, String> {
     for path in &paths {
         super::csv_mtime(path)?;
     }
-    let dir = data_dir.join("db2/1.60.1.70205");
+    let dir = data_dir.join(crate::player_model_data::FOREVER_DB2_DIR);
     if !dir.join("ItemDisplayInfo.csv").exists() {
         return Ok(paths);
     }

@@ -33,7 +33,7 @@ impl LightingFixture {
         let root =
             std::env::temp_dir().join(format!("zephras-lighting-{name}-{}", std::process::id()));
         copy_retail_fixture(&source, &root);
-        write_forever_fixture(&source, &root.join("db2/1.60.1.70205"));
+        write_forever_fixture(&source, &root.join("db2/forever"));
         Self(root)
     }
 }
@@ -46,7 +46,7 @@ impl Drop for LightingFixture {
 
 fn copy_retail_fixture(source: &Path, root: &Path) {
     fs::create_dir_all(root.join("db2/active")).unwrap();
-    fs::create_dir_all(root.join("db2/1.60.1.70205")).unwrap();
+    fs::create_dir_all(root.join("db2/forever")).unwrap();
     for directory in ["models", "textures"] {
         std::os::unix::fs::symlink(source.join(directory), root.join(directory)).unwrap();
     }
@@ -145,7 +145,7 @@ fn forever_lighting_samples_zephras_without_changing_retail() {
 #[test]
 fn forever_lighting_missing_keyframes_fails_without_retail_substitution() {
     let fixture = LightingFixture::new("missing");
-    fs::remove_file(fixture.0.join("db2/1.60.1.70205/LightData.csv")).unwrap();
+    fs::remove_file(fixture.0.join("db2/forever/LightData.csv")).unwrap();
     let catalog = LightingCatalog::read(&fixture.0).unwrap();
     let sample = catalog.sample(2991, [2933.3333, 1333.3333, 746.1154], 1440.0);
     let error = match sample {

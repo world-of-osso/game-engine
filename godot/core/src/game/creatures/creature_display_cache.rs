@@ -972,7 +972,7 @@ mod tests {
     #[test]
     fn forever_npc_displays_keep_retail_collisions_and_product_model_chain() {
         let dir = std::env::temp_dir().join(format!("forever-npc-displays-{}", std::process::id()));
-        let forever = dir.join("db2/1.60.1.70205");
+        let forever = dir.join(crate::player_model_data::FOREVER_DB2_DIR);
         std::fs::create_dir_all(&forever).unwrap();
         std::fs::create_dir_all(dir.join(crate::player_model_data::RETAIL_DB2_DIR)).unwrap();
         write_empty_form_sources(&dir);

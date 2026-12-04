@@ -210,7 +210,7 @@ impl NpcGearData {
         let db2_parent = db2_dir
             .parent()
             .ok_or_else(|| format!("No DB2 parent directory for {}", db2_dir.display()))?;
-        data.import_forever_armor(&db2_parent.join("1.60.1.70205"))?;
+        data.import_forever_armor(&db2_parent.join("forever"))?;
         Ok(data)
     }
 

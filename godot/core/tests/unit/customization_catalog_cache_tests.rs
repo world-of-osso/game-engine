@@ -185,7 +185,7 @@ fn change_source_mtime(path: &Path) {
 #[test]
 fn skyborne_compositor_uses_forever_layouts_without_replacing_retail() {
     let fixture = CatalogFixture::new();
-    let forever = fixture.root.join("db2/1.60.1.70205");
+    let forever = fixture.root.join("db2/forever");
     std::fs::create_dir_all(&forever).unwrap();
     for (dir, ids) in [
         (&fixture.retail(), &[1][..]),
@@ -250,7 +250,7 @@ fn skyborne_compositor_uses_forever_layouts_without_replacing_retail() {
 fn skyborne_catalog_overlays_models_effects_and_colliding_requirements() {
     let retail = CatalogFixture::new();
     let source = CatalogFixture::new();
-    let forever = retail.root.join("db2/1.60.1.70205");
+    let forever = retail.root.join("db2/forever");
     std::fs::create_dir_all(&forever).unwrap();
     for entry in std::fs::read_dir(source.retail()).unwrap() {
         let entry = entry.unwrap();

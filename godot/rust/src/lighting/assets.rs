@@ -29,6 +29,7 @@ use crate::assets::creature::{
     authored_asset_resolver, cache_model_files, cache_required, local_resolver,
 };
 use game_engine_core::asset_product::AssetProduct;
+use game_engine_core::player_model_data::FOREVER_DB2_DIR;
 use osso_asset_resolver::CascListfileResolver;
 
 pub(crate) struct LightingCatalog {
@@ -110,7 +111,7 @@ impl LightingCatalog {
         let mut catalog = Self::read_tables(data_root, data_root, &db2)?;
         catalog.forever_maps = read_forever_map_ids(data_root)?;
         if !catalog.forever_maps.is_empty() {
-            let tables = data_root.join("db2/1.60.1.70205");
+            let tables = data_root.join(FOREVER_DB2_DIR);
             let forever = Self::read_tables(data_root, &tables, &tables).map(Box::new);
             if let Err(error) = &forever {
                 eprintln!("Failed to read Forever lighting: {error}");
@@ -448,7 +449,7 @@ fn read_keyframes(path: &Path) -> Result<(LightKeyframes, FogKeyframes), String>
 
 fn read_forever_map_ids(data_root: &Path) -> Result<HashSet<u32>, String> {
     let retail = read_text(&data_root.join("db2/active/Map.csv"))?;
-    let forever = read_text(&data_root.join("db2/1.60.1.70205/Map.csv"))?;
+    let forever = read_text(&data_root.join(FOREVER_DB2_DIR).join("Map.csv"))?;
     forever_only_map_ids(&retail, &forever)
 }
 

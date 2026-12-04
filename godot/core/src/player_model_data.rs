@@ -10,7 +10,8 @@ use crate::csv_util::read_numeric_rows;
 /// Forever 1.60.1.70205 ChrRaces: High Order Skyborne / Windshaper Skyborne.
 /// Retail defines only TBD NPC Race placeholders for these IDs.
 pub(crate) const FOREVER_RACES: [u8; 2] = [95, 96];
-pub(crate) const FOREVER_DB2_DIR: &str = "db2/1.60.1.70205";
+/// Stable client catalog for the product-owned Forever rows.
+pub const FOREVER_DB2_DIR: &str = "db2/forever";
 /// Authoritative Retail CSV export used by client cache importers and runtime catalogs.
 pub const RETAIL_DB2_DIR: &str = "db2/active";
 
@@ -37,7 +38,7 @@ pub fn player_model_fdids(db2_dir: &Path) -> Result<HashMap<(u8, u8), u32>, Stri
     let forever_dir = db2_dir
         .parent()
         .ok_or("DB2 directory has no parent")?
-        .join("1.60.1.70205");
+        .join("forever");
     let forever = read_model_chain(&forever_dir)?;
     for race in FOREVER_RACES {
         for sex in [0, 1] {
@@ -126,7 +127,7 @@ mod tests {
             std::fs::write(dir.join(format!("{table}.csv")), csv).unwrap();
         }
         let retail = dir.join("12.1.0.69933");
-        let forever = dir.join("1.60.1.70205");
+        let forever = dir.join("forever");
         std::fs::create_dir(&retail).unwrap();
         std::fs::rename(&dir.join("ChrRaceXChrModel.csv"), dir.join("links.csv")).unwrap();
         std::fs::create_dir(&forever).unwrap();
@@ -165,7 +166,7 @@ mod tests {
         assert!(incomplete.contains("race 95 sex 1"), "{incomplete}");
         std::fs::remove_dir_all(&forever).unwrap();
         let missing = player_model_fdids(&retail).unwrap_err();
-        assert!(missing.contains("1.60.1.70205"), "{missing}");
+        assert!(missing.contains("forever"), "{missing}");
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(
             result.unwrap(),

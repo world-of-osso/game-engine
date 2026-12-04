@@ -385,7 +385,7 @@ pub struct MapLiquidCatalog {
 impl MapLiquidCatalog {
     pub fn read(data: &Path) -> Result<Self, String> {
         let retail_dir = data.join("db2/active");
-        let forever_dir = data.join("db2/1.60.1.70205");
+        let forever_dir = data.join(crate::player_model_data::FOREVER_DB2_DIR);
         let retail_text = std::fs::read_to_string(retail_dir.join("Map.csv"))
             .map_err(|error| format!("Retail Map.csv: {error}"))?;
         let retail_maps = crate::map_catalog::MapCatalog::parse(&retail_text, &retail_text)?;

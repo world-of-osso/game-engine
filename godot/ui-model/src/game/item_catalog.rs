@@ -10,7 +10,7 @@ use shared::item_data::ItemDefinitionSource;
 
 use crate::spell_catalog::SPELL_DB2_BUILD;
 
-pub const FOREVER_ITEM_DIR: &str = "db2/1.60.1.70205/items";
+pub const FOREVER_ITEM_DIR: &str = "db2/forever/items";
 use crate::spell_catalog::csv_records::CsvTable;
 
 #[derive(Clone, Debug, Default, PartialEq)]

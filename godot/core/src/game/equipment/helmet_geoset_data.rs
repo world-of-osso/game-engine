@@ -16,7 +16,9 @@ pub(crate) fn load_helmet_geoset_rules(
         .join(crate::player_model_data::RETAIL_DB2_DIR)
         .join("HelmetGeosetData.csv");
     let mut rules = load_helmet_rules_csv(&retail)?;
-    let forever = data_dir.join("db2/1.60.1.70205/HelmetGeosetData.csv");
+    let forever = data_dir
+        .join(crate::player_model_data::FOREVER_DB2_DIR)
+        .join("HelmetGeosetData.csv");
     for (id, group) in load_helmet_rules_csv(&forever)? {
         rules.entry(id).or_insert(group);
     }

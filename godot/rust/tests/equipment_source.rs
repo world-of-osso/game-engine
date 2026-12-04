@@ -27,7 +27,7 @@ fn source_fixture(name: &str) -> PathBuf {
     if root.exists() {
         std::fs::remove_dir_all(&root).unwrap();
     }
-    let forever = root.join("db2/1.60.1.70205");
+    let forever = root.join("db2/forever");
     let retail = root.join("db2/active");
     std::fs::create_dir_all(forever.join("items")).unwrap();
     std::fs::create_dir_all(&retail).unwrap();
@@ -317,7 +317,7 @@ fn owned_mixed_sources_keep_body_geosets_in_each_display_namespace() {
 #[test]
 fn owned_forever_missing_source_never_substitutes_retail() {
     let root = source_fixture("missing-source");
-    std::fs::remove_dir_all(root.join("db2/1.60.1.70205")).unwrap();
+    std::fs::remove_dir_all(root.join("db2/forever")).unwrap();
     let result = resolve_equipment_appearance(
         &EquipmentAppearance {
             entries: vec![forever_entry(EquipmentVisualSlot::MainHand)],
@@ -327,7 +327,7 @@ fn owned_forever_missing_source_never_substitutes_retail() {
         0,
     );
     let error = result.unwrap_err();
-    assert!(error.contains("1.60.1.70205"), "{error}");
+    assert!(error.contains("forever"), "{error}");
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -395,7 +395,7 @@ fn owned_retail_missing_material_never_borrows_forever_group() {
 fn owned_forever_missing_item_never_substitutes_retail() {
     let root = source_fixture("missing-item");
     std::fs::write(
-        root.join("db2/1.60.1.70205/items/ItemModifiedAppearance.csv"),
+        root.join("db2/forever/items/ItemModifiedAppearance.csv"),
         "ItemID,ItemAppearanceID,OrderIndex\n",
     )
     .unwrap();
@@ -418,7 +418,7 @@ fn owned_forever_missing_item_never_substitutes_retail() {
 fn owned_forever_missing_material_never_substitutes_retail_group() {
     let root = source_fixture("missing-material");
     std::fs::write(
-        root.join("db2/1.60.1.70205/TextureFileData.csv"),
+        root.join("db2/forever/TextureFileData.csv"),
         "FileDataID,UsageType,MaterialResourcesID\n",
     )
     .unwrap();

@@ -20,7 +20,7 @@ mod baked_display {
     fn owned_item_catalog_rejects_malformed_display_instead_of_no_visual() {
         let root = write_catalog("invalid-display");
         std::fs::write(
-            root.join("db2/1.60.1.70205/items/ItemAppearance.csv"),
+            root.join("db2/forever/items/ItemAppearance.csv"),
             "ID,ItemDisplayInfoID\n1,not-a-number\n",
         )
         .unwrap();
@@ -37,7 +37,7 @@ mod baked_display {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../target")
             .join(format!("baked-display-{}-{label}", std::process::id()));
-        let gear = root.join("db2/1.60.1.70205");
+        let gear = root.join("db2/forever");
         std::fs::create_dir_all(gear.join("items")).unwrap();
         for (name, content) in [
             (
@@ -206,7 +206,7 @@ mod baked_display {
     #[test]
     fn model_asset_owned_equipment_columns_keep_model_and_material_products() {
         let root = write_catalog("owned-replacements");
-        let forever = root.join("db2/1.60.1.70205");
+        let forever = root.join("db2/forever");
         let components = root.join("db2/active");
         std::fs::create_dir_all(&components).unwrap();
         for name in [
@@ -331,7 +331,7 @@ mod baked_display {
 #[test]
 fn forever_npc_gear_resolves_zephras_shoulders_and_preserves_retail() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    let forever = data.join("db2/1.60.1.70205");
+    let forever = data.join("db2/forever");
     let mut extra = 0;
     crate::csv_util::read_numeric_rows(
         &forever.join("CreatureDisplayInfo.csv"),
@@ -392,7 +392,7 @@ fn forever_npc_gear_reports_declared_missing_resources() {
     if fixture.exists() {
         std::fs::remove_dir_all(&fixture).unwrap();
     }
-    std::fs::create_dir_all(fixture.join("db2/1.60.1.70205")).unwrap();
+    std::fs::create_dir_all(fixture.join("db2/forever")).unwrap();
     for name in [
         "ItemModifiedAppearance",
         "ItemAppearance",
@@ -409,7 +409,7 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         .unwrap();
     }
     std::os::unix::fs::symlink(source.join("db2/active"), fixture.join("db2/active")).unwrap();
-    let dir = fixture.join("db2/1.60.1.70205");
+    let dir = fixture.join("db2/forever");
     for name in [
         "ChrRaces",
         "ComponentModelFileData",
@@ -417,7 +417,7 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         "HelmetGeosetData",
     ] {
         std::os::unix::fs::symlink(
-            source.join("db2/1.60.1.70205").join(format!("{name}.csv")),
+            source.join("db2/forever").join(format!("{name}.csv")),
             dir.join(format!("{name}.csv")),
         )
         .unwrap();
@@ -540,8 +540,8 @@ fn model_asset_forever_npc_gear_cache_keeps_retail_groups_and_their_sources() {
     };
     let cache = crate::outfit_catalog_db::import_outfit_links_cache(&fixture).unwrap();
     let retail = snapshot(&cache);
-    let overlay = fixture.join("db2/1.60.1.70205");
-    std::os::unix::fs::symlink(source.join("db2/1.60.1.70205"), &overlay).unwrap();
+    let overlay = fixture.join("db2/forever");
+    std::os::unix::fs::symlink(source.join("db2/forever"), &overlay).unwrap();
     crate::outfit_catalog_db::import_outfit_links_cache(&fixture).unwrap();
     let merged = snapshot(&cache);
     let connection = Connection::open(&cache).unwrap();
@@ -689,8 +689,8 @@ fn concurrent_first_imports_share_one_complete_local_catalog() {
         .unwrap();
     }
     std::os::unix::fs::symlink(
-        source.join("db2/1.60.1.70205").canonicalize().unwrap(),
-        fixture.join("db2/1.60.1.70205"),
+        source.join("db2/forever").canonicalize().unwrap(),
+        fixture.join("db2/forever"),
     )
     .unwrap();
     let barrier = Arc::new(Barrier::new(2));

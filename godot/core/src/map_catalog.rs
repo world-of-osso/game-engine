@@ -1,5 +1,7 @@
 //! Explicit retail + Forever map identities. Retail wins ID and directory conflicts.
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use crate::player_model_data::{FOREVER_DB2_DIR, RETAIL_DB2_DIR};
 
 use crate::{
     asset_product::AssetProduct,
@@ -23,13 +25,12 @@ pub struct MapCatalog {
 
 impl MapCatalog {
     pub fn read(data: &Path) -> Result<Self, String> {
-        let read = |relative: &str| {
-            let path = data.join(relative);
+        let read = |path: PathBuf| {
             std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))
         };
         Self::parse(
-            &read("db2/active/Map.csv")?,
-            &read("db2/1.60.1.70205/Map.csv")?,
+            &read(data.join(RETAIL_DB2_DIR).join("Map.csv"))?,
+            &read(data.join(FOREVER_DB2_DIR).join("Map.csv"))?,
         )
     }
 

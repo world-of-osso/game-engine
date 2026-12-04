@@ -2,13 +2,13 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use game_engine_core::player_model_data::FOREVER_DB2_DIR;
 use shared::protocol::SurvivalBackground;
 
 use crate::csv_records::CsvTable;
 use crate::survival_races::survival_race_text;
 
 const RETAIL_DIR: &str = "db2/active";
-const FOREVER_DIR: &str = "db2/1.60.1.70205";
 const SKYBORNE_RACES: [u32; 2] = [95, 96];
 
 pub struct CharSelectNames {
@@ -23,7 +23,7 @@ impl CharSelectNames {
         let retail = data_root.join(RETAIL_DIR);
         let mut races = read_names(&retail.join("ChrRaces.csv"))?;
         let classes = read_names(&retail.join("ChrClasses.csv"))?;
-        let forever = read_names(&data_root.join(FOREVER_DIR).join("ChrRaces.csv"))?;
+        let forever = read_names(&data_root.join(FOREVER_DB2_DIR).join("ChrRaces.csv"))?;
         for race in SKYBORNE_RACES {
             races.insert(race, lookup(&forever, race, "Forever race")?.to_owned());
         }

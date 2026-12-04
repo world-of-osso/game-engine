@@ -886,7 +886,7 @@ mod tests {
         let scratch =
             std::env::temp_dir().join(format!("native-forever-liquid-{}", std::process::id()));
         // Match the catalog namespaces: installed Retail export and isolated Forever data.
-        for directory in ["db2/active", "db2/1.60.1.70205"] {
+        for directory in ["db2/active", "db2/forever"] {
             let destination = scratch.join(directory);
             fs::create_dir_all(&destination).unwrap();
             for table in [

@@ -24,7 +24,7 @@ mod tests {
     fn private_override_keeps_same_named_retail_and_forever_caches_separate() {
         let cache_root = Path::new("/private/cache");
         let retail_root = Path::new("/private/data");
-        let forever_root = retail_root.join("db2/1.60.1.70205");
+        let forever_root = retail_root.join(crate::player_model_data::FOREVER_DB2_DIR);
         let cache_name = Path::new("customization-v6.sqlite");
 
         let retail_cache = cache_file_in(cache_root, retail_root, cache_name);
@@ -37,9 +37,7 @@ mod tests {
         );
         assert_eq!(
             forever_cache,
-            cache_root
-                .join("1.60.1.70205")
-                .join("customization-v6.sqlite")
+            cache_root.join("forever").join("customization-v6.sqlite")
         );
     }
 }

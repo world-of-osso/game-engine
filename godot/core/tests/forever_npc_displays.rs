@@ -9,7 +9,7 @@ use rusqlite::Connection;
 fn forever_npc_displays_resolve_real_ailee_and_ventaari_without_retail_changes() {
     let source = Path::new("data");
     let root = std::env::temp_dir().join(format!("forever-npc-real-{}", std::process::id()));
-    let forever = root.join("db2/1.60.1.70205");
+    let forever = root.join("db2/forever");
     let retail_dir = root.join("db2/active");
     std::fs::create_dir_all(&forever).unwrap();
     std::fs::create_dir_all(root.join("db2")).unwrap();
@@ -27,11 +27,7 @@ fn forever_npc_displays_resolve_real_ailee_and_ventaari_without_retail_changes()
     }
     for table in ["CreatureDisplayInfo", "CreatureModelData"] {
         let name = format!("{table}.csv");
-        std::fs::copy(
-            source.join("db2/1.60.1.70205").join(&name),
-            forever.join(&name),
-        )
-        .unwrap();
+        std::fs::copy(source.join("db2/forever").join(&name), forever.join(&name)).unwrap();
     }
     // First capture the real Retail cache, then enable the product overlay.
     let held = root.join("forever-held");

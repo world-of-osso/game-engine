@@ -16,7 +16,9 @@ impl NameCatalog {
         let data = path
             .parent()
             .ok_or_else(|| "Name catalog has no data directory".to_string())?;
-        let forever = data.join("db2/1.60.1.70205/NameGen.csv");
+        let forever = data
+            .join(game_engine_core::player_model_data::FOREVER_DB2_DIR)
+            .join("NameGen.csv");
         let overlay = Self::parse_source(&read_catalog(&forever)?, true)
             .map_err(|err| format!("Invalid {}: {err}", forever.display()))?;
         for (key, names) in overlay.names {

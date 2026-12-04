@@ -20,7 +20,7 @@ fn data() -> &'static NpcGearData {
 fn forever_npc_gear_keeps_retail_displays_and_scopes_extra_collisions() {
     let fixture = std::env::temp_dir().join(format!("forever-gear-{}", std::process::id()));
     let retail = fixture.join("12.1.0.69933");
-    let forever = fixture.join("1.60.1.70205");
+    let forever = fixture.join("forever");
     std::fs::create_dir_all(&retail).unwrap();
     std::fs::create_dir_all(&forever).unwrap();
     for (name, contents) in [
@@ -78,7 +78,7 @@ fn assert_missing_gear_table(retail: &Path, missing: &Path) {
 fn db2_follow_install_npc_gear_preserves_ids_with_quoted_emote_names() {
     let fixture = std::env::temp_dir().join(format!("quoted-emotes-{}", std::process::id()));
     let directory = fixture.join("active");
-    let forever = fixture.join("1.60.1.70205");
+    let forever = fixture.join("forever");
     std::fs::create_dir_all(&directory).unwrap();
     std::fs::create_dir_all(&forever).unwrap();
     std::fs::write(
