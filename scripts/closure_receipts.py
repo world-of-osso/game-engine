@@ -250,6 +250,7 @@ class ReceiptClosure(RawByteGraph):
         result = super().run()
         if footsteps := getattr(self, "footstep_roots", None):
             result["footstep_surface_sources"] = footsteps.surface_sources()
+            footsteps.record_audio_metadata_build(result["assets"])
         for row in result["assets"]:
             row["source_edges"] = [
                 {

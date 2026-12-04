@@ -32,6 +32,7 @@ class FootstepRoots:
         self.ready = all((graph.data / "db2/active" / f"{table}.csv").is_file() for table in TABLES)
         self.files = defaultdict(list)
         self.parents_by_surface = {}
+        self.audio_fdids = set()
         if not self.ready:
             # Runtime metadata seeding diagnoses missing required inputs.
             return
@@ -131,19 +132,31 @@ class FootstepRoots:
                     self.add_kit(kit, reason, parent)
 
     def add_kit(self, kit, reason, parent):
+        # Only factored diagnostics need the terrain join. Raw diagnostics still
+        # attach to the actual parent and deduplicate by its original message.
+        diagnostic_prefix = f"{reason} " if self.graph.receipt_audit else ""
         if kit not in self.kits or kit not in self.files:
-            self.graph.issue("missing_footstep_source", f"{reason} SoundKit {kit}: required kit or nonzero-frequency entries unavailable", parent)
+            self.graph.issue("missing_footstep_source", f"{diagnostic_prefix}SoundKit {kit}: required kit or nonzero-frequency entries unavailable", parent)
             return
         for row in self.files[kit]:
             fdid = number(row, "FileDataID")
             if not fdid:
-                self.graph.issue("missing_footstep_source", f"{reason} SoundKit {kit} entry {row['ID']}: FDID zero", parent)
+                self.graph.issue("missing_footstep_source", f"{diagnostic_prefix}SoundKit {kit} entry {row['ID']}: FDID zero", parent)
                 continue
             edge = f"{reason} SoundKit {kit} entry {row['ID']}"
             if self.graph.receipt_audit:
+                self.audio_fdids.add(fdid)
                 self.graph.add(fdid, "ogg", edge, parent, product="wow")
             else:
                 self.graph.add_flat(fdid, "ogg", edge, parent)
+
+    def record_audio_metadata_build(self, assets):
+        if not self.audio_fdids:
+            return
+        build = self.graph.inputs["db2/active/SoundKitEntry.csv"]["actual_build"]
+        for asset in assets:
+            if (asset["type"], asset["requested_product"]) == ("ogg", "wow") and asset["fdid"] in self.audio_fdids:
+                asset["metadata_build"] = build
 
 
 def seed_footsteps(graph, parent, *, effects=None, surface=None):

@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
+from closure_root_products import source_catalog
 from test_asset_closure import chunk
 
 
@@ -87,7 +88,7 @@ class FootstepRootsTests(unittest.TestCase):
     def test_receipt_census_shares_surface_joins_without_losing_adt_or_wmo_sources(self):
         active = self.data / 'db2/active'
         (active / 'receipt.json').write_text(json.dumps({
-            'identity': {'product': 'wow', 'build': 'fixture', 'build_key': 'a' * 32},
+            'identity': {'product': 'wow', 'build': '12.1.5.70448', 'build_key': 'a' * 32},
             'tables': {path.stem: {'fdid': 1, 'content_authenticated': True,
                                   'csv_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                        for path in active.glob('*.csv')},
@@ -96,27 +97,50 @@ class FootstepRootsTests(unittest.TestCase):
         self.put('terrain/101.adt', (self.data / 'terrain/100.adt').read_bytes())
         wmo = bytearray((self.data / 'models/200.wmo').read_bytes())
         struct.pack_into('<I', wmo, 8 + 64 + 8 + 64 + 32, 5)
-        self.put('models/200.wmo', wmo)
+        classic_build = 'b' * 32
+        wmo_path = f'products/wow_classic_beta/{classic_build}/models/200.wmo'
+        self.put(wmo_path, wmo)
+        self.put('cache/model-asset-index.json', json.dumps({'version': 1, 'assets': [{
+            'product': 'wow_classic_beta', 'build_key': classic_build, 'build': '1.60.1.70205',
+            'path': wmo_path, 'fdid': 200, 'kind': 'wmo', 'bytes': len(wmo),
+            'sha256': hashlib.sha256(wmo).hexdigest(), 'content_key': hashlib.md5(wmo).hexdigest(),
+        }]}).encode())
         graph = ReceiptClosure(self.data, {}, 'wow', 'active')
         graph.seeds = {'maps': [{'id': 0}], 'characters': [{'race': 1, 'sex': 0}]}
         for fdid in [100, 101]:
             graph.add(fdid, 'adt', 'selected tile')
-        graph.add(200, 'wmo', 'placed WMO')
+        with source_catalog(graph, 'wow_classic_beta'):
+            graph.add(200, 'wmo', 'placed Classic WMO')
         result = graph.run()
         expected_sources = [
             {'product': 'wow', 'build_key': '', 'type': 'adt', 'fdids': [100, 101]},
-            {'product': 'wow', 'build_key': '', 'type': 'wmo', 'fdids': [200]},
+            {'product': 'wow_classic_beta', 'build_key': classic_build, 'type': 'wmo', 'fdids': [200]},
         ]
         shared_surface = next(row for row in result['footstep_surface_sources']
                               if row['terrain_type'] == 5)
         self.assertEqual(shared_surface['sources'], expected_sources)
         audio = {row['fdid']: row for row in result['assets'] if row['type'] == 'ogg'}
         self.assertEqual(set(audio), {101, 103, 106})
+        self.assertEqual({row['metadata_build'] for row in audio.values()}, {'12.1.5.70448'})
         self.assertEqual(audio[103]['source_edges'], [{
             'parent_product': None, 'parent_build_key': None, 'parent_fdid': None,
             'reason': 'footstep selector 7 terrain 5 dry SoundKit 42567 entry 3',
         }])
         self.assertTrue(audio[103]['present'])
+
+    def test_raw_malformed_kit_diagnostics_stay_per_parent(self):
+        active = self.data / 'db2/active'
+        kits = active / 'SoundKit.csv'
+        kits.write_text(kits.read_text().replace('42572\n', ''))
+        with (active / 'SoundKitEntry.csv').open('a') as stream:
+            stream.write('8,42787,0,1\n')
+        issues = {(row['fdid'], row['reason']) for row in self.audit()['unresolved']
+                  if row['code'] == 'missing_footstep_source'}
+        self.assertEqual(issues, {
+            (100, 'SoundKit 42787 entry 8: FDID zero'),
+            (200, 'SoundKit 42787 entry 8: FDID zero'),
+            (200, 'SoundKit 42572: required kit or nonzero-frequency entries unavailable'),
+        })
 
     def test_missing_nonzero_variant_remains_an_exact_native_file_request(self):
         (self.data / 'sounds/105.ogg').unlink()
