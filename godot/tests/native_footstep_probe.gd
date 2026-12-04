@@ -4,8 +4,9 @@ var kit_gain := {}
 var entry_gain := {}
 
 func check(tree: SceneTree, client: Node, locomotion: RefCounted) -> String:
-	read_kit_gains()
-	read_entry_gains()
+	var error := read_gains(ProjectSettings.globalize_path("res://../data/db2/active"))
+	if error != "":
+		return error
 	var sound := client.get_node_or_null("NativeSound")
 	var footsteps := sound.get_node_or_null("Footsteps") if sound != null else null
 	if footsteps == null:
@@ -14,7 +15,7 @@ func check(tree: SceneTree, client: Node, locomotion: RefCounted) -> String:
 		await tree.process_frame
 	if footsteps.get_child_count() != 0:
 		return "Idle Stand emitted a footstep"
-	var error: String = await check_run(tree, locomotion, footsteps, 0.8, true)
+	error = await check_run(tree, locomotion, footsteps, 0.8, true)
 	if error != "":
 		return error
 	var camera := client.get_node_or_null("WorldCamera") as Camera3D
@@ -59,9 +60,19 @@ func check_run(tree: SceneTree, locomotion: RefCounted, footsteps: Node, gain: f
 		return "Repeated Run contacts did not yield multiple independent emitters: " + str(observed_ids.size())
 	return ""
 
-func read_kit_gains() -> void:
-	var root := ProjectSettings.globalize_path("res://../data/db2/active/")
-	var kits := FileAccess.open(root.path_join("SoundKit.csv"), FileAccess.READ)
+func read_gains(directory: String) -> String:
+	var catalogs: Array[FileAccess] = []
+	for name in ["SoundKit.csv", "FootstepTerrainLookup.csv", "SoundKitEntry.csv"]:
+		var path := directory.path_join(name)
+		var catalog := FileAccess.open(path, FileAccess.READ)
+		if catalog == null:
+			return "Cannot open footstep catalog %s: %s" % [path, error_string(FileAccess.get_open_error())]
+		catalogs.append(catalog)
+	read_kit_gains(catalogs[0])
+	read_entry_gains(catalogs[1], catalogs[2])
+	return ""
+
+func read_kit_gains(kits: FileAccess) -> void:
 	var headers := kits.get_csv_line()
 	var id_col := headers.find("ID")
 	var gain_col := headers.find("VolumeFloat")
@@ -70,9 +81,7 @@ func read_kit_gains() -> void:
 		if row.size() > gain_col:
 			kit_gain[int(row[id_col])] = float(row[gain_col])
 
-func read_entry_gains() -> void:
-	var root := ProjectSettings.globalize_path("res://../data/db2/active/")
-	var lookup := FileAccess.open(root.path_join("FootstepTerrainLookup.csv"), FileAccess.READ)
+func read_entry_gains(lookup: FileAccess, entries: FileAccess) -> void:
 	var headers := lookup.get_csv_line()
 	var dry_col := headers.find("SoundID")
 	var wet_col := headers.find("SoundIDSplash")
@@ -82,7 +91,6 @@ func read_entry_gains() -> void:
 		if row.size() > maxi(dry_col, wet_col):
 			footstep_kits[int(row[dry_col])] = true
 			footstep_kits[int(row[wet_col])] = true
-	var entries := FileAccess.open(root.path_join("SoundKitEntry.csv"), FileAccess.READ)
 	headers = entries.get_csv_line()
 	var kit_col := headers.find("SoundKitID")
 	var fdid_col := headers.find("FileDataID")
