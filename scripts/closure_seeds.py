@@ -414,55 +414,110 @@ def seed_game_objects(graph, catalogs, db, selector, tiles):
     return templates
 
 
-def starting_items(graph, catalogs, db, character):
-    from closure_player_roots import (
-        player_item_definition_source,
-        player_race_mask_bit,
+LOADOUT_COLUMNS = ("ID", "ChrClassID", "Purpose", "ModID", "RaceMasks_0", "RaceMasks_1")
+LOADOUT_MEMBER_COLUMNS = ("ID", "CharacterLoadoutID", "ItemID")
+
+
+def read_world_loadout(db, character, masks, product):
+    from closure_root_products import SOURCES
+
+    forever = product == "wow_classic_beta"
+    forever_build = SOURCES["wow_classic_beta"].removeprefix("db2/")
+    where = (
+        "WHERE l.Purpose=9 AND l.ChrClassID=? "
+        "AND ((l.RaceMasks_0 & ?)!=0 OR (l.RaceMasks_1 & ?)!=0) "
+        "AND EXISTS (SELECT 1 FROM db2_row_source p "
+        "WHERE p.table_name='character_loadout' AND p.row_id=l.ID AND p.build=?)=?"
     )
-    from closure_root_products import ITEM_SOURCES, SOURCES
+    params = (character["class"], *masks, forever_build, forever)
+    loads = db.execute(
+        "SELECT " + ",".join(f"l.{name}" for name in LOADOUT_COLUMNS)
+        + " FROM character_loadout l " + where + " ORDER BY l.ID", params,
+    )
+    members = db.execute(
+        "SELECT li.ID,li.CharacterLoadoutID,li.ItemID FROM character_loadout l "
+        "JOIN character_loadout_item li ON li.CharacterLoadoutID=l.ID "
+        + where + " ORDER BY li.ID", params,
+    )
+    overrides = [] if forever else [tuple(row) for row in db.execute(
+        "SELECT race,class,itemid,amount FROM tdb_playercreateinfo_item "
+        "WHERE race IN (0,?) AND class IN (0,?) "
+        "AND itemid IN (SELECT ID FROM content_item) ORDER BY race,class,itemid",
+        (character["race"], character["class"]),
+    )]
+    return {
+        "race": character["race"], "class": character["class"], "product": product,
+        "loadouts": [tuple(row) for row in loads],
+        "memberships": [tuple(row) for row in members],
+        "tdb_overrides": overrides,
+    }
+
+
+def verify_world_loadout(graph, cohort, masks):
+    from closure_root_products import SOURCES, source_catalog
+
+    product = cohort["product"]
+    directory = SOURCES[product]
+    with source_catalog(graph, product) as catalogs:
+        loads = catalogs.rows("CharacterLoadout")
+        members = catalogs.rows("CharacterLoadoutItem")
+    sources = [f"{directory}/{name}.csv" for name in ("CharacterLoadout", "CharacterLoadoutItem")]
+    reason = f"{product} race {cohort['race']} class {cohort['class']} starting loadout"
+    if any(graph.inputs.get(path, {}).get("identity_status") != "verified_export" for path in sources):
+        graph.issue("world_loadout_source_identity", f"{reason}: complete authenticated export unavailable")
+        return
+    try:
+        source_loads = (tuple(int(row[name]) for name in LOADOUT_COLUMNS) for row in loads)
+        expected_loads = sorted(
+            row for row in source_loads if row[2] == 9 and row[1] == cohort["class"]
+            and any(bits & mask for bits, mask in zip(row[4:], masks))
+        )
+        load_ids = {row[0] for row in expected_loads}
+        expected_members = sorted(
+            tuple(int(row[name]) for name in LOADOUT_MEMBER_COLUMNS)
+            for row in members if int(row["CharacterLoadoutID"]) in load_ids
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        graph.issue("world_loadout_source_identity", f"{reason}: invalid source rows: {error}")
+        return
+    if cohort["loadouts"] != expected_loads or cohort["memberships"] != expected_members:
+        graph.issue("world_loadout_source_identity", f"{reason}: selected world rows differ from authenticated export")
+    elif any(row[3] for row in cohort["tdb_overrides"]):
+        graph.issue("world_loadout_source_identity", f"{reason}: contributing TDB override source is unauthenticated")
+    else:
+        graph.resolve("world_loadout_source_identity", None, "verified_source_rows",
+                      f"{reason}: {len(expected_loads)} loadouts and {len(expected_members)} memberships match {directory}")
+
+
+def starting_items(graph, catalogs, db, character):
+    from closure_player_roots import player_item_definition_source, player_race_mask_bit
+    from closure_root_products import ITEM_SOURCES
 
     source = player_item_definition_source(character["race"])
     product = ITEM_SOURCES[source]
-    forever = product == "wow_classic_beta"
     race_bit = player_race_mask_bit(graph, catalogs, character["race"])
     if race_bit is None:
         return []
-    race_mask_low = 1 << race_bit if race_bit < 32 else 0
-    race_mask_high = 1 << (race_bit - 32) if race_bit >= 32 else 0
-    item_table = "skyborne_content_item" if forever else "content_item"
-    forever_build = SOURCES["wow_classic_beta"].removeprefix("db2/")
-    items = [
-        row[0]
-        for row in db.execute(
-            f"SELECT li.ItemID FROM character_loadout l "
-            f"JOIN character_loadout_item li ON li.CharacterLoadoutID=l.ID "
-            f"JOIN {item_table} i ON i.ID=li.ItemID "
-            "WHERE l.Purpose=9 AND l.ChrClassID=? "
-            "AND ((l.RaceMasks_0 & ?)!=0 OR (l.RaceMasks_1 & ?)!=0) "
-            "AND EXISTS (SELECT 1 FROM db2_row_source p "
-            "WHERE p.table_name='character_loadout' AND p.row_id=l.ID AND p.build=?)=? "
-            "ORDER BY l.ID,li.ID",
-            (
-                character["class"],
-                race_mask_low,
-                race_mask_high,
-                forever_build,
-                forever,
-            ),
-        )
-    ]
-    if not forever:
-        for row in db.execute(
-            "SELECT itemid,amount FROM tdb_playercreateinfo_item "
-            "WHERE race IN (0,?) AND class IN (0,?) "
-            "AND itemid IN (SELECT ID FROM content_item) ORDER BY race,class,itemid",
-            (character["race"], character["class"]),
-        ):
-            if row[1] > 0:
-                items.append(row[0])
-            elif row[1] < 0:
-                items = [item for item in items if item != row[0]]
-    return [(item, source) for item in sorted(set(items))]
+    masks = (1 << race_bit, 0) if race_bit < 32 else (0, 1 << (race_bit - 32))
+    cohort = read_world_loadout(db, character, masks, product)
+    graph.seeds.setdefault("starting_loadout_rows", []).append(cohort)
+    if graph.receipt_audit:
+        verify_world_loadout(graph, cohort, masks)
+
+    item_table = "skyborne_content_item" if product == "wow_classic_beta" else "content_item"
+    member_ids = sorted({row[2] for row in cohort["memberships"]})
+    items = set()
+    if member_ids:
+        placeholders = ",".join("?" for _ in member_ids)
+        items.update(row[0] for row in db.execute(
+            f"SELECT ID FROM {item_table} WHERE ID IN ({placeholders})", member_ids,
+        ))
+    for _, _, item, amount in cohort["tdb_overrides"]:
+        if amount > 0:
+            items.add(item)
+        elif amount < 0:
+            items.discard(item)
+    return [(item, source) for item in sorted(items)]
 
 
 def human_warrior_spellbook(db, level):
@@ -997,11 +1052,11 @@ def seed_catalogs(graph, world_path, config):
                 {"id": item, "definition_source": source}
                 for item, source in sorted(item_sources)
             ]
-            graph.issue(
-                "world_loadout_source_identity",
-                "world.db lacks/does not validate per-row product receipts; loadout Purpose=9 union audited, not authenticated",
-            )
             if not graph.receipt_audit:
+                graph.issue(
+                    "world_loadout_source_identity",
+                    "RawByteGraph does not authenticate the selected world loadout rows",
+                )
                 graph.issue(
                     "world_item_display_source_identity",
                     "RawByteGraph does not validate ItemModifiedAppearance/ItemAppearance source-table receipts; display traversal is candidate-only",
@@ -1044,6 +1099,8 @@ def seed_catalogs(graph, world_path, config):
             "items": items,
             "spells": spells,
         }
+        if config["items"] == "starting":
+            selected["starting_loadouts"] = graph.seeds.pop("starting_loadout_rows", [])
         graph.seeds["world_selection"] = selected
         graph.seeds["world_selection_sha256"] = hashlib.sha256(
             json.dumps(selected, sort_keys=True).encode()

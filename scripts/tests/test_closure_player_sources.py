@@ -200,6 +200,54 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
             result["seeds"]["character_sources"][0]["selected_choices"], [400]
         )
 
+    def test_starting_loadout_source_requires_exact_selected_world_rows(self):
+        self.files.put("db2/active/ChrRaces.csv", b"ID,PlayableRaceBit\n1,0\n")
+        self.files.put("db2/active/CharacterLoadout.csv", b"ID,ChrClassID,Purpose,ModID,RaceMasks_0,RaceMasks_1\n1301,1,9,75,1,0\n1302,1,9,75,2,0\n")
+        self.files.put("db2/active/CharacterLoadoutItem.csv", b"ID,CharacterLoadoutID,ItemID\n16593,1301,2362\n16594,1301,25\n16595,1302,6948\n")
+        with closing(sqlite3.connect(self.world)) as db:
+            db.executescript(
+                "CREATE TABLE content_item(ID INTEGER PRIMARY KEY,DisplayInfoID);"
+                "INSERT INTO content_item VALUES(2362,1),(25,2),(6948,3);"
+                "CREATE TABLE character_loadout(ID INTEGER PRIMARY KEY,ChrClassID,Purpose,ModID,RaceMasks_0,RaceMasks_1);"
+                "INSERT INTO character_loadout VALUES(1301,1,9,75,1,0),(1302,1,9,75,2,0);"
+                "CREATE TABLE character_loadout_item(ID INTEGER PRIMARY KEY,CharacterLoadoutID,ItemID);"
+                "INSERT INTO character_loadout_item VALUES(16593,1301,2362),(16594,1301,25),(16595,1302,6948);"
+                "CREATE TABLE db2_row_source(table_name,row_id,build,file_data_id,layout_hash,sha256);"
+                "CREATE TABLE tdb_playercreateinfo_item(race,class,itemid,amount);"
+            )
+            db.commit()
+        config = dict(self.config, characters=[{"race": 1, "sex": 0, "class": 1, "level": 1, "choices": "default"}], items="starting")
+
+        def audit():
+            graph = ReceiptClosure(self.data, {}, "wow", "active")
+            seed_catalogs(graph, self.world, config)
+            return graph.run()
+
+        verified = audit()
+        self.assertTrue(any(row["code"] == "world_loadout_source_identity" and row["status"] == "verified_source_rows" for row in verified["resolved"]))
+        self.assertFalse(any(row["code"] == "world_loadout_source_identity" for row in verified["unresolved"]))
+        self.assertEqual(verified["seeds"]["world_selection"]["starting_loadouts"][0]["loadouts"], [(1301, 1, 9, 75, 1, 0)])
+        with closing(sqlite3.connect(self.world)) as db:
+            db.execute("UPDATE character_loadout_item SET ID=16596 WHERE ID=16593")
+            db.commit()
+        mismatched = audit()
+        self.assertEqual(mismatched["seeds"]["world_selection"]["items"], verified["seeds"]["world_selection"]["items"])
+        self.assertNotEqual(mismatched["seeds"]["world_selection_sha256"], verified["seeds"]["world_selection_sha256"])
+        self.assertTrue(any(row["code"] == "world_loadout_source_identity" and "differ" in row["reason"] for row in mismatched["unresolved"]))
+        with closing(sqlite3.connect(self.world)) as db:
+            db.execute("UPDATE character_loadout_item SET ID=16593 WHERE ID=16596")
+            db.execute("INSERT INTO tdb_playercreateinfo_item VALUES(1,1,6948,1)")
+            db.commit()
+        overridden = audit()
+        self.assertTrue(any(row["code"] == "world_loadout_source_identity" and "TDB override" in row["reason"] for row in overridden["unresolved"]))
+        self.assertIn({"id": 6948, "definition_source": "Retail"}, overridden["seeds"]["world_selection"]["items"])
+        with closing(sqlite3.connect(self.world)) as db:
+            db.execute("DELETE FROM tdb_playercreateinfo_item")
+            db.commit()
+        (self.data / "db2/active/CharacterLoadoutItem.csv").unlink()
+        refused = audit()
+        self.assertTrue(any(row["code"] == "world_loadout_source_identity" and "authenticated export unavailable" in row["reason"] for row in refused["unresolved"]))
+
     def test_zandalari_troll_shaman_items_follow_native_source_and_mask_rules(self):
         self.files.put(
             "db2/active/ChrRaces.csv",
