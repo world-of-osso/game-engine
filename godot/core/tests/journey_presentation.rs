@@ -1,3 +1,6 @@
+#[path = "support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
 use game_engine_core::adventure_guide::read_journey_presentation;
 use std::path::PathBuf;
 
@@ -38,6 +41,7 @@ fn missing_authored_texture_kit_reports_the_covenant_and_kit() {
         "ID,KitPrefix\n5477,Expedition\n",
     )
     .unwrap();
+    routed_db2_fixture::write_routes(&directory, &db2, "wow", "12.1.5.70448");
     let error = read_journey_presentation(&directory).unwrap_err();
     std::fs::remove_dir_all(directory).unwrap();
     assert!(error.contains("12"), "{error}");

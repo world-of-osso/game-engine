@@ -34,6 +34,20 @@ impl LightingFixture {
             std::env::temp_dir().join(format!("zephras-lighting-{name}-{}", std::process::id()));
         copy_retail_fixture(&source, &root);
         write_forever_fixture(&source, &root.join("db2/forever"));
+        use crate::routed_db2_fixture::{write_routes, write_routes_with_aliases};
+        write_routes_with_aliases(
+            &root,
+            &root.join("db2/active"),
+            "wow",
+            "12.1.5.70448",
+            &[
+                "Light.csv",
+                "LightData.csv",
+                "ZoneLight.csv",
+                "ZoneLightPoint.csv",
+            ],
+        );
+        write_routes(&root, &root.join("db2/forever"), "wowf", "1.60.1.71139");
         Self(root)
     }
 }
@@ -152,7 +166,7 @@ fn forever_lighting_missing_keyframes_fails_without_retail_substitution() {
         Ok(_) => panic!("missing Forever keyframes silently took retail lighting"),
         Err(error) => error,
     };
-    assert!(error.contains("1.60.1.70205/LightData.csv"), "{error}");
+    assert!(error.contains("db2/forever/LightData.csv"), "{error}");
     assert!(catalog.sample(0, [0.0; 3], 1440.0).is_ok());
 }
 

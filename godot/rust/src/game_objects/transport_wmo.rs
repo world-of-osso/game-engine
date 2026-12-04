@@ -299,6 +299,12 @@ pub(crate) mod tests {
             "ID,FileDataID\n9002,307812\n",
         )
         .unwrap();
+        crate::routed_db2_fixture::write_routes(
+            &data,
+            &data.join("db2/active"),
+            "wow",
+            "12.1.5.70448",
+        );
         let source = data_root();
         let resolver = crate::assets::creature::local_resolver(&source);
         let original = crate::wmo::assets::read_wmo(&resolver, &source, 307812).unwrap();

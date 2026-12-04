@@ -117,6 +117,9 @@ mod render_surface;
 mod replicated;
 mod reputation_status_bar;
 mod ribbons;
+#[cfg(test)]
+#[path = "../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
 mod scene;
 mod scene_export;
 mod selection_debug;

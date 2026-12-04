@@ -1,3 +1,6 @@
+#[path = "support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
 use game_engine_core::liquid_data::{LiquidCatalog, LiquidFamily, LiquidShader, MapLiquidCatalog};
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
@@ -200,6 +203,8 @@ fn forever_liquids_are_isolated_from_colliding_retail_ids_and_missing_tables() {
     permissions.set_mode(permissions.mode() | 0o200);
     fs::set_permissions(&object_file, permissions).unwrap();
     fs::write(object_file, objects).unwrap();
+    routed_db2_fixture::write_routes(&scratch, &retail_dir, "wow", "12.1.5.70448");
+    routed_db2_fixture::write_routes(&scratch, &forever_dir, "wowf", "1.60.1.71139");
     let catalog = MapLiquidCatalog::read(&scratch).unwrap();
     assert_eq!(catalog.liquid_material(0, 5, 427).unwrap().flow_speed, 0.0);
     assert_eq!(

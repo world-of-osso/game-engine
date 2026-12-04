@@ -27,6 +27,7 @@ fn with_catalog_fixture(test: impl FnOnce(&Path)) {
         ),
     )
     .unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &overlay, "wowf", "1.60.1.71139");
     test(&root);
     std::fs::remove_dir_all(root).unwrap();
 }
@@ -86,6 +87,12 @@ fn forever_fixture_missing_or_malformed_export_fails_explicitly() {
             "ID,Name,RaceID,Sex,NameType\n1,Sunstrider,95,0,1\n",
         ] {
             std::fs::write(&path, csv).unwrap();
+            crate::routed_db2_fixture::write_routes(
+                root,
+                path.parent().unwrap(),
+                "wowf",
+                "1.60.1.71139",
+            );
             assert!(NameCatalog::load(&root.join("NameGen.csv")).is_err());
         }
     });

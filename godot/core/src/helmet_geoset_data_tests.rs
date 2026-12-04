@@ -46,11 +46,17 @@ fn forever_npc_gear_helmet_rules_preserve_retail_visibility_groups() {
     .unwrap();
     std::fs::write(fixture.join("db2/HelmetGeosetData.db2"), b"stale raw table").unwrap();
     std::fs::write(fixture.join("db2/forever/HelmetGeosetData.csv"), "ID,RaceID,HideGeosetGroup,RaceBitSelection,HelmetGeosetVisDataID\n1,95,2,0,2000000000\n2,95,44,0,2000000000\n3,95,99,0,245\n").unwrap();
-    let rules = load_helmet_geoset_rules(&fixture).unwrap();
-    assert_eq!(
-        rules[&245],
-        load_helmet_geoset_rules(&source).unwrap()[&245]
+    use crate::routed_db2_fixture::write_routes;
+    write_routes(&fixture, &fixture.join("db2/active"), "wow", "12.1.5.70448");
+    write_routes(
+        &fixture,
+        &fixture.join("db2/forever"),
+        "wowf",
+        "1.60.1.71139",
     );
+    let rules = load_helmet_geoset_rules(&fixture).unwrap();
+    let retail_rules = crate::helmet_geoset_data::load_helmet_rules_csv(&active_csv).unwrap();
+    assert_eq!(rules[&245], retail_rules[&245]);
     assert_eq!(
         rules.get(&2000000000),
         Some(&vec![

@@ -886,7 +886,10 @@ mod tests {
         let scratch =
             std::env::temp_dir().join(format!("native-forever-liquid-{}", std::process::id()));
         // Match the catalog namespaces: installed Retail export and isolated Forever data.
-        for directory in ["db2/active", "db2/forever"] {
+        for (directory, product, build) in [
+            ("db2/active", "wow", "12.1.5.70448"),
+            ("db2/forever", "wowf", "1.60.1.71139"),
+        ] {
             let destination = scratch.join(directory);
             fs::create_dir_all(&destination).unwrap();
             for table in [
@@ -899,6 +902,7 @@ mod tests {
                 let name = format!("{table}.csv");
                 fs::copy(data.join(directory).join(&name), destination.join(name)).unwrap();
             }
+            crate::routed_db2_fixture::write_routes(&scratch, &destination, product, build);
         }
         let assets = NativeTerrainAssets::new(scratch.clone());
         let error = assets
