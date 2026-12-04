@@ -330,6 +330,7 @@ class RawByteGraph:
                     "closure_emitters.py",
                     "closure_appearance.py",
                     "closure_cache_receipts.py",
+                    "closure_music.py",
                     "closure_terrain.py",
                     "closure_wmo_liquid.py",
                 ]
