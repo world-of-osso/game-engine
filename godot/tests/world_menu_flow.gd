@@ -258,15 +258,18 @@ func wait_screen(client: Node, wanted: String, timeout_ms: int) -> bool:
 	return false
 
 func wait_world(client: Node) -> bool:
+	return await wait_world_with_units(client, 2)
+
+func wait_world_with_units(client: Node, unit_count: int) -> bool:
 	var deadline := Time.get_ticks_msec() + WORLD_WAIT_MS
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var state: Dictionary = client.account_state()
-		if state.screen == "InWorld" and state.selected_character_name == NAME and state.unit_count == 2:
+		if state.screen == "InWorld" and state.selected_character_name == NAME and state.unit_count == unit_count:
 			var terrain: Dictionary = state.terrain
 			if terrain.map == "azeroth" and terrain.pending_count == 0 and terrain.failures.is_empty() and not terrain.parsed_tiles.is_empty() and client.get_node_or_null("WorldUnits/" + NAME) != null:
 				return true
-	fail("Timed out waiting for native world and terrain: " + str(client.account_state()))
+	fail("Timed out waiting for native world and terrain with %d units: %s" % [unit_count, client.account_state()])
 	return false
 
 func push_key(code: Key, pressed: bool, echo: bool = false) -> void:

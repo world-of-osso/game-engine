@@ -11,7 +11,8 @@ func run_test() -> void:
 	if not await wait_screen(client, "Loading", 15000):
 		return
 	print("FIXTURE FOOTSTEPS_LOADING")
-	if not await wait_world(client):
+	# The owned footstep peer replicates only the selected Warrior.
+	if not await wait_world_with_units(client, 1):
 		return
 	var player := client.get_node_or_null("WorldUnits/" + NAME) as Node3D
 	var locomotion = load("res://tests/player_locomotion_probe.gd").new()
