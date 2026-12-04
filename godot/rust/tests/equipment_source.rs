@@ -153,11 +153,11 @@ fn source_fixture(name: &str) -> PathBuf {
         "ComponentTextureFileData",
         "ID,GenderIndex,ClassID,RaceID\n212,0,0,1\n",
     );
-    std::fs::copy(
-        data_dir().join("db2/HelmetGeosetData.db2"),
-        root.join("db2/HelmetGeosetData.db2"),
-    )
-    .unwrap();
+    write(
+        &retail,
+        "HelmetGeosetData",
+        "HelmetGeosetVisDataID,RaceID,HideGeosetGroup,RaceBitSelection\n",
+    );
     root
 }
 

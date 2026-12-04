@@ -6,7 +6,7 @@ use std::sync::{Mutex, OnceLock};
 use crate::asset_product::AssetTexture;
 use crate::component_file_data::ComponentFileData;
 use crate::helmet_geoset_data::{
-    HelmetGeosetRule, load_forever_helmet_rules, load_helmet_geoset_rules, load_retail_helmet_rules,
+    HelmetGeosetRule, load_helmet_geoset_rules, load_helmet_rules_csv,
 };
 #[path = "item_model_material_data.rs"]
 mod item_model_material_data;
@@ -133,11 +133,7 @@ impl OutfitData {
         };
         let connection =
             crate::outfit_catalog_db::load_owned_outfit_connection(&items_dir, &gear_dir, product)?;
-        let helmet_geoset_rules = if forever {
-            load_forever_helmet_rules(&gear_dir.join("HelmetGeosetData.csv"))?
-        } else {
-            load_retail_helmet_rules(&self.data_dir)?
-        };
+        let helmet_geoset_rules = load_helmet_rules_csv(&gear_dir.join("HelmetGeosetData.csv"))?;
         let data = LoadedOutfitData {
             source_connection: Some(Mutex::new(connection)),
             components: ComponentFileData::load_source(components_dir)?,

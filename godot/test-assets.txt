@@ -877,7 +877,7 @@ terrain/6252664.adt
 terrain/791060.wdt
 terrain/6120027.wdt
 community-listfile.csv
-db2/HelmetGeosetData.db2
+db2/active/HelmetGeosetData.csv
 CharStartOutfit.csv
 ItemModifiedAppearance.csv
 ItemAppearance.csv

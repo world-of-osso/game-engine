@@ -231,11 +231,11 @@ mod baked_display {
         ] {
             std::fs::copy(forever.join(name), components.join(name)).unwrap();
         }
-        // Empty WDC5 helmet table; no external assets or shared cache needed.
-        let mut helmet = vec![0; 356];
-        helmet[..4].copy_from_slice(b"WDC5");
-        helmet[176..180].copy_from_slice(&4u32.to_le_bytes());
-        std::fs::write(root.join("db2/HelmetGeosetData.db2"), helmet).unwrap();
+        std::fs::write(
+            components.join("HelmetGeosetData.csv"),
+            "ID,RaceID,HideGeosetGroup,RaceBitSelection,HelmetGeosetVisDataID\n",
+        )
+        .unwrap();
         std::fs::write(
             components.join("TextureFileData.csv"),
             "FileDataID,UsageType,MaterialResourcesID\n4000,0,200\n4001,0,201\n",
@@ -409,11 +409,6 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         .unwrap();
     }
     std::os::unix::fs::symlink(source.join("db2/active"), fixture.join("db2/active")).unwrap();
-    std::os::unix::fs::symlink(
-        source.join("db2/HelmetGeosetData.db2"),
-        fixture.join("db2/HelmetGeosetData.db2"),
-    )
-    .unwrap();
     let dir = fixture.join("db2/1.60.1.70205");
     for name in [
         "ChrRaces",
@@ -658,14 +653,6 @@ fn concurrent_first_imports_share_one_complete_local_catalog() {
         )
         .unwrap();
     }
-    std::os::unix::fs::symlink(
-        source
-            .join("db2/HelmetGeosetData.db2")
-            .canonicalize()
-            .unwrap(),
-        fixture.join("db2/HelmetGeosetData.db2"),
-    )
-    .unwrap();
     let barrier = Arc::new(Barrier::new(2));
     std::thread::scope(|scope| {
         let workers = (0..2)
