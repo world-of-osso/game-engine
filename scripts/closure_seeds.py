@@ -730,9 +730,23 @@ def seed_characters(graph, catalogs, selector):
     return characters, player_displays
 
 
+def record_runtime_metadata(graph):
+    # Native startup reads these Retail tables from db2/active, independently
+    # of the metadata-build selector used for catalog joins.
+    for name in ("UiTextureAtlas", "Emotes"):
+        path = graph.data / "db2" / "active" / (name + ".csv")
+        if not path.is_file():
+            graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+        elif graph.receipt_audit:
+            graph.verify_metadata(path, name)
+        else:
+            graph.input_file(path)
+
+
 def seed_catalogs(graph, world_path, config):
     catalogs = Catalogs(graph)
     graph.seeds = dict(config)
+    record_runtime_metadata(graph)
     maps = config["maps"]
     if maps == "all" and not graph.receipt_audit:
         maps = [
