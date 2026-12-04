@@ -286,11 +286,16 @@ class RootProductTests(unittest.TestCase):
         }
         for name, content in catalogs.items():
             self.put(name, content)
+        areas = b"ID,ParentAreaID\n9,1\n"
+        self.put("db2/active/AreaTable.csv", areas)
+        (self.data / "AreaTable.csv").write_bytes(areas)
         graph = self.graph()
         record_runtime_music_catalogs(graph)
         inputs = {row["path"]: row for row in graph.run()["inputs"]}
         bundle = self.data / "bundle"
         bundle.mkdir()
+        self.assertEqual(inputs["AreaTable.csv"]["identity_status"], "verified_export")
+        self.assertEqual(inputs["AreaTable.csv"]["source_product"], "wow")
         for name, content in catalogs.items():
             entry = inputs[name]
             self.assertEqual(entry["size"], len(content))
@@ -308,6 +313,12 @@ class RootProductTests(unittest.TestCase):
                 {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
             )
             target.write_bytes(catalogs[name])
+        missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+        record_runtime_music_catalogs(missing)
+        self.assertIn(
+            ("missing_metadata_file", "AreaTable.csv"),
+            {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+        )
 
     def test_lighting_runtime_root_exports_use_active_receipt_not_other_path(self):
         from closure_seeds import record_runtime_lighting

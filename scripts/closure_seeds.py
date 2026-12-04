@@ -822,6 +822,17 @@ def record_runtime_music_catalogs(graph):
         graph.input_file(path)
         graph.inputs[name]["generator"] = "scripts/generate_music_manifest.py"
         graph.inputs[name]["identity_status"] = "unverified_generated_artifact"
+    # Native sound_client also reads the root-level area parent catalog.
+    areas = graph.data / "AreaTable.csv"
+    if not areas.is_file():
+        graph.issue("missing_metadata_file", "AreaTable.csv")
+    elif graph.receipt_audit:
+        graph.verify_metadata(
+            areas, "AreaTable", product="wow",
+            receipt_path=graph.data / "db2/active/receipt.json",
+        )
+    else:
+        graph.input_file(areas)
 
 
 def record_runtime_lighting(graph):
