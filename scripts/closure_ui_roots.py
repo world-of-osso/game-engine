@@ -26,6 +26,7 @@ WORLD_UI_TEXTURES = (
     # Bags projects the closed backpack too: HeldBag metal, search, money and slots.
     ("wow", 4691255, "shared Retail bag bar sheet"),
     ("wow", 133633, "backpack portrait"),
+    ("wow", 130924, "shared circular portrait alpha mask"),
     ("wow", 2406979, "Modern bag window metal corners"),
     ("wow", 2406984, "Modern bag window vertical metal edges"),
     ("wow", 2406987, "Modern bag window horizontal metal edges"),
