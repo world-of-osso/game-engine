@@ -291,7 +291,7 @@ class ReceiptClosure(RawByteGraph):
             self.receipts.clear()
         qualify_flat_assets(self, (self.assets[key] for key in keys))
         rows = self.asset_rows(keys, consume=stream)
-        result = self.manifest(rows if stream else list(rows))
+        result = self.manifest(rows if stream else list(rows), stream=stream)
         if surfaces is not None:
             result["footstep_surface_sources"] = surfaces
         return self.add_receipt_manifest_fields(result)

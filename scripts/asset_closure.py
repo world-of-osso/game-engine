@@ -327,9 +327,10 @@ class RawByteGraph:
         keys = self.reinspect_assets()
         return self.manifest([self.asset_row(self.assets[key]) for key in keys])
 
-    def manifest(self, asset_rows):
+    def manifest(self, asset_rows, *, stream=False):
         assets = self.assets.values()
-        issues = self.unresolved_records()
+        unresolved_rows = self.unresolved_records()
+        resolved_rows = self.resolved_records()
         return {
             "schema_version": 1,
             "tool_sha256": digest(Path(__file__)),
@@ -352,20 +353,15 @@ class RawByteGraph:
             "seeds": self.seeds,
             "inputs": sorted(self.inputs.values(), key=lambda row: row["path"]),
             "assets": asset_rows,
-            "unresolved": issues,
-            "resolved": [
-                {"code": code, "fdid": fdid, "status": status, "evidence": evidence}
-                for code, fdid, status, evidence in sorted(
-                    self.resolved, key=lambda row: (row[0], row[1] or 0, row[2], row[3])
-                )
-            ],
+            "unresolved": unresolved_rows if stream else list(unresolved_rows),
+            "resolved": resolved_rows if stream else list(resolved_rows),
             "summary": {
                 "files": len(assets),
                 "present": sum(a["present"] for a in assets),
                 "missing": sum(not a["present"] for a in assets),
-                "unresolved": len(issues),
+                "unresolved": len(self.unresolved),
                 "unresolved_by_code": dict(
-                    sorted(Counter(i["code"] for i in issues).items())
+                    sorted(Counter(row[0] for row in self.unresolved).items())
                 ),
                 "resolved_by_code": dict(
                     sorted(Counter(r[0] for r in self.resolved).items())
@@ -377,12 +373,16 @@ class RawByteGraph:
         }
 
     def unresolved_records(self):
-        return [
-            {"code": code, "reason": reason, "fdid": fdid}
-            for code, reason, fdid in sorted(
-                self.unresolved, key=lambda issue: (issue[0], issue[2] or 0, issue[1])
-            )
-        ]
+        for code, reason, fdid in sorted(
+            self.unresolved, key=lambda issue: (issue[0], issue[2] or 0, issue[1])
+        ):
+            yield {"code": code, "reason": reason, "fdid": fdid}
+
+    def resolved_records(self):
+        for code, fdid, status, evidence in sorted(
+            self.resolved, key=lambda row: (row[0], row[1] or 0, row[2], row[3])
+        ):
+            yield {"code": code, "fdid": fdid, "status": status, "evidence": evidence}
 
     def expand(self, asset, data):
         kind, fdid = asset["type"], asset["fdid"]
@@ -652,20 +652,20 @@ def estimate_catalog(data, paths):
 
 
 def write_manifest(stream, result):
-    """Emit the stable indent=2 JSON envelope without materializing the asset array."""
+    """Emit the stable indent=2 JSON envelope with streamed asset and diagnostic arrays."""
     encoder = json.JSONEncoder(indent=2, sort_keys=True)
     stream.write("{")
     for index, key in enumerate(sorted(result)):
         stream.write(",\n  " if index else "\n  ")
         stream.write(encoder.encode(key) + ": ")
-        if key == "assets":
-            write_asset_rows(stream, encoder, result[key])
+        if key in {"assets", "resolved", "unresolved"}:
+            write_manifest_rows(stream, encoder, result[key])
         else:
             write_indented_value(stream, encoder, result[key], 2)
     stream.write("\n}\n")
 
 
-def write_asset_rows(stream, encoder, rows):
+def write_manifest_rows(stream, encoder, rows):
     stream.write("[")
     wrote_row = False
     for row in rows:

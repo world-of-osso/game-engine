@@ -94,6 +94,8 @@ class NonModelReceiptTests(unittest.TestCase):
             graph = self.flat_texture_graph()
             graph.add(22, "wdt", "Missing WDT — authored map")
             graph.add(20, "m2", "same FDID, other product", product="wow_classic_beta")
+            graph.resolve("resolved_fixture", 20, "resolved", "WMO material")
+            graph.resolve("resolved_fixture", 12, "resolved", "Texture receipt")
             return graph
 
         expected = seeded_graph().run()
@@ -106,6 +108,7 @@ class NonModelReceiptTests(unittest.TestCase):
         self.assertEqual(rows["wow", "wmo"]["identity_status"], "unverified")
         self.assertFalse(rows["wow_classic_beta", "m2"]["present"])
         self.assertEqual(expected["summary"]["missing"], 2)
+        self.assertEqual([row["fdid"] for row in expected["resolved"]], [12, 20])
         self.assertTrue(any(row["code"] == "file_receipt_mismatch" for row in expected["unresolved"]))
 
     def test_streamed_empty_asset_array_keeps_the_json_format(self):
