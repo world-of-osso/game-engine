@@ -125,6 +125,33 @@ class SparseDb2PolicyTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     read_excluded_sections(raw, table, {SECOND_KEY})
 
+    def test_only_observed_invalid_utf8_in_a_readable_row_is_an_exclusion(self):
+        raw, table = sparse_proof()
+        raw[284:288] = b"A\xa0\0\0"
+        table["db2_sha256"] = digest(raw)
+        table["unreadable_records"] = 2
+        claim = {
+            "record_id": 42,
+            "section": 0,
+            "field": "Description_lang",
+            "field_start": 284,
+            "field_end": 286,
+            "offset": 285,
+            "bytes_hex": "a0",
+            "reason": "invalid UTF-8 in source",
+            "raw_sha256": table["db2_sha256"],
+        }
+        table["invalid_utf8_rows"] = [claim]
+        self.assertEqual(read_excluded_sections(raw, table, {SECOND_KEY}), [
+            {"index": 1, "key_id": MISSING_KEY, "records": 1, "copy_records": 0},
+        ])
+        for change in ({"record_id": 99}, {"offset": 284}, {"bytes_hex": "80"},
+                       {"section": 1}, {"raw_sha256": "0" * 64}):
+            with self.subTest(change=change):
+                table["invalid_utf8_rows"] = [{**claim, **change}]
+                with self.assertRaisesRegex(ValueError, "invalid UTF-8 claim"):
+                    read_excluded_sections(raw, table, {SECOND_KEY})
+
     def test_available_section_offset_entries_are_validated(self):
         raw, table = sparse_proof()
         struct.pack_into("<I", raw, 288, 298)

@@ -122,6 +122,42 @@ def prove_missing_key(table, section, available_keys):
     )
 
 
+def invalid_utf8_claims(table):
+    by_section = {}
+    seen_ids = set()
+    for claim in table.get("invalid_utf8_rows", []):
+        record_id = claim["record_id"]
+        if (
+            claim["raw_sha256"] != table["db2_sha256"]
+            or claim["reason"] != "invalid UTF-8 in source"
+            or not claim["field"]
+            or record_id in seen_ids
+        ):
+            raise ValueError(f"row {record_id}: invalid UTF-8 claim lacks unique source identity")
+        seen_ids.add(record_id)
+        by_section.setdefault(claim["section"], []).append(claim)
+    return by_section
+
+
+def validate_invalid_utf8(raw, claim, bounds):
+    record_id = claim["record_id"]
+    if bounds is not None:
+        start, size = bounds
+        field_start, field_end = claim["field_start"], claim["field_end"]
+        if start <= field_start < field_end < start + size and raw[field_end] == 0:
+            field = raw[field_start:field_end]
+            if b"\0" not in field:
+                try:
+                    field.decode("utf-8")
+                except UnicodeDecodeError as error:
+                    if (
+                        field_start + error.start == claim["offset"]
+                        and field[error.start:error.end].hex() == claim["bytes_hex"]
+                    ):
+                        return
+    raise ValueError(f"row {record_id}: invalid UTF-8 claim differs from readable source bytes")
+
+
 def read_excluded_sections(raw, table, available_keys):
     # WDC5 metadata offsets/Q8I section layout match game-server db2_casc.read_header.
     # This inspects encryption boundaries only; the existing decoder owns row export.
@@ -136,6 +172,8 @@ def read_excluded_sections(raw, table, available_keys):
     if flags not in {0, 4, 5, 7}:
         raise ValueError(f"unsupported DB2 section flags {flags:#x}")
     excluded = []
+    invalid_rows = invalid_utf8_claims(table)
+    invalid_count = sum(map(len, invalid_rows.values()))
     warnings = "\n".join(table.get("extraction_warnings", []))
     for index in range(section_count):
         section_header = struct.unpack_from("<Q8I", raw, 204 + index * 40)
@@ -152,7 +190,12 @@ def read_excluded_sections(raw, table, available_keys):
             if key and re.search(key_id + r" \(chunk \d+, \d+ bytes at offset " + str(start) + r"\)", warnings):
                 raise ValueError(f"section {index} key {key_id} is available; decrypting re-export required")
             if sparse:
-                db2_casc.read_sparse_offset_map(raw, section_header, flags, map_at, proof_end)
+                ids, entries = db2_casc.read_sparse_offset_map(raw, section_header, flags, map_at, proof_end)
+                claims = invalid_rows.pop(index, [])
+                if claims:
+                    bounds_by_id = dict(zip(ids, entries))
+                    for claim in claims:
+                        validate_invalid_utf8(raw, claim, bounds_by_id.get(claim["record_id"]))
             continue
         if not count:
             continue
@@ -172,10 +215,12 @@ def read_excluded_sections(raw, table, available_keys):
                 for name in ["index", "key_id", "records", "copy_records"]
             }
         )
+    if invalid_rows:
+        raise ValueError("invalid UTF-8 claims lack readable sparse section evidence")
     count = sum(section["records"] for section in excluded)
-    if not excluded or count != table["unreadable_records"]:
+    if not excluded or count + invalid_count != table["unreadable_records"]:
         raise ValueError(
-            "not every unreadable export row has unavailable-key section proof"
+            "not every unreadable export row has a documented source exclusion"
         )
     return excluded
 
@@ -198,6 +243,7 @@ def verify_readable_sections(graph, path, table, source):
         "excluded_copy_records": sum(section["copy_records"] for section in sections),
         "excluded_rows": sum(
             section["records"] + section["copy_records"] for section in sections
-        ),
+        ) + len(table.get("invalid_utf8_rows", [])),
+        "invalid_utf8_rows": table.get("invalid_utf8_rows", []),
         "sections": sections,
     }
