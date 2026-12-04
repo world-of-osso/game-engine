@@ -56,6 +56,14 @@ def record_input(graph, path):
     )
 
 
+RETAIL_ROOT_ALIASES = {
+    'AreaTable.csv', 'ItemAppearance.csv', 'ItemDisplayInfoModelMatRes.csv',
+    'ItemModifiedAppearance.csv', 'Light.csv', 'LightData.csv', 'ZoneLight.csv',
+    'ZoneLightPoint.csv', 'WarbandScene.csv', 'WarbandScenePlacement.csv',
+    'WarbandScenePlacementOption.csv',
+}
+
+
 def table_receipt_route(graph, relative, requested):
     if relative.startswith("db2/forever/"):
         directory, key = "db2/forever", relative.removeprefix("db2/forever/")
@@ -66,7 +74,7 @@ def table_receipt_route(graph, relative, requested):
     elif relative.startswith("db2/active/") and requested == "wow":
         directory, key = "db2/active", relative.removeprefix("db2/active/")
         section, allowed = "tables", {"wow"}
-    elif relative in {"ItemAppearance.csv", "ItemDisplayInfoModelMatRes.csv"} and requested == "wow":
+    elif relative in RETAIL_ROOT_ALIASES and requested == "wow":
         directory, key = "db2/active", relative
         section, allowed = "aliases", {"wow"}
     else:

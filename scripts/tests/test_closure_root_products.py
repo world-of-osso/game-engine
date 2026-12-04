@@ -13,6 +13,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_receipts import ReceiptClosure
+from closure_nonmodel_receipts import RETAIL_ROOT_ALIASES
 from db2_route_fixture import route_fixture_table
 from closure_seeds import (
     Catalogs,
@@ -83,7 +84,7 @@ class RootProductTests(unittest.TestCase):
             }
             receipt.write_text(json.dumps(document))
             route_fixture_table(self.data, path, receipt, product)
-            if relative in {'ItemAppearance.csv', 'ItemDisplayInfoModelMatRes.csv'}:
+            if relative in RETAIL_ROOT_ALIASES:
                 route_fixture_table(self.data, path, self.data / 'db2/active/receipt.json', product, 'aliases')
         return path
 
@@ -420,8 +421,7 @@ class RootProductTests(unittest.TestCase):
 
         raw = b"ID,ContinentID\n1,0\n"
         self.put("db2/active/Light.csv", raw)
-        root = self.data / "Light.csv"
-        root.write_bytes(raw)
+        root = self.put('Light.csv', raw)
         graph = self.graph()
         record_runtime_lighting(graph)
         result = graph.run()

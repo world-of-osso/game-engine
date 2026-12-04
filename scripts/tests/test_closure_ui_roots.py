@@ -42,10 +42,13 @@ class UiRootsTests(unittest.TestCase):
             tables[name] = {'content_authenticated': True, 'unreadable_records': 0,
                             'csv_sha256': hashlib.sha256(content).hexdigest()}
         self.put('db2/active/receipt.json', json.dumps({'identity': {'product': 'wow', 'build': '12.1.5.70448', 'build_key': 'ab'*16}, 'tables': tables}).encode())
+        receipt = self.data / 'db2/active/receipt.json'
         for name in tables:
-            path = self.data / 'db2/active' / f'{name}.csv'
+            path = receipt.with_name(f'{name}.csv')
             if path.is_file():
-                route_fixture_table(self.data, path, path.with_name('receipt.json'), 'wow')
+                route_fixture_table(self.data, path, receipt, 'wow')
+            else:
+                route_fixture_table(self.data, self.data / f'{name}.csv', receipt, 'wow', 'aliases')
         self.put('db2/forever/ChrRaces.csv', b'ID,Value\n95,2\n')
 
     def put(self, relative, data):

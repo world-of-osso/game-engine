@@ -820,8 +820,7 @@ def record_runtime_metadata(graph):
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
-                receipt = graph.data / "db2/active/receipt.json" if not directory else None
-                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
+                graph.verify_metadata(path, name, product=product)
             else:
                 graph.input_file(path)
 
@@ -871,8 +870,7 @@ def record_runtime_terrain_and_spell_metadata(graph):
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
-                receipt = graph.data / "db2/active/receipt.json" if not directory else None
-                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
+                graph.verify_metadata(path, name, product=product)
             else:
                 graph.input_file(path)
 
@@ -892,10 +890,7 @@ def record_runtime_music_catalogs(graph):
     if not areas.is_file():
         graph.issue("missing_metadata_file", "AreaTable.csv")
     elif graph.receipt_audit:
-        graph.verify_metadata(
-            areas, "AreaTable", product="wow",
-            receipt_path=graph.data / "db2/active/receipt.json",
-        )
+        graph.verify_metadata(areas, 'AreaTable', product='wow')
     else:
         graph.input_file(areas)
 
@@ -906,23 +901,17 @@ def record_runtime_lighting(graph):
     light_tables = ("Light", "LightData", "ZoneLight", "ZoneLightPoint")
     param_tables = ("LightParams", "LightSkybox")
     sources = (
-        ("", "wow", light_tables, "db2/active"),
-        ("db2/active", "wow", param_tables, "db2/active"),
-        (
-            "db2/forever", "wow_classic_beta",
-            (*light_tables, *param_tables), "db2/forever",
-        ),
+        ('', 'wow', light_tables),
+        ('db2/active', 'wow', param_tables),
+        ('db2/forever', 'wow_classic_beta', (*light_tables, *param_tables)),
     )
-    for directory, product, names, receipt_dir in sources:
+    for directory, product, names in sources:
         for name in names:
             path = graph.data / directory / (name + ".csv")
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
-                graph.verify_metadata(
-                    path, name, product=product,
-                    receipt_path=graph.data / receipt_dir / "receipt.json",
-                )
+                graph.verify_metadata(path, name, product=product)
             else:
                 graph.input_file(path)
 

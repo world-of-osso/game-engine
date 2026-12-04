@@ -171,8 +171,7 @@ def record_character_select_metadata(graph):
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
-                receipt = None if directory else graph.data / "db2/active/receipt.json"
-                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
+                graph.verify_metadata(path, name, product=product)
             else:
                 graph.input_file(path)
 
