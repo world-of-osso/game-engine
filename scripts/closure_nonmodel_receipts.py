@@ -27,7 +27,7 @@ def is_hex(value, size):
 def family(kind):
     if kind in SOUND_KINDS:
         return "sound"
-    if kind in {"adt", "wmo", "wdt", "ttf", "m2", "skin"}:
+    if kind in {"adt", "wmo", "wdt", "ttf", "m2", "skin", "phys"}:
         return kind
     return "texture" if kind in {"blp", "blob"} else None
 
@@ -156,6 +156,13 @@ def verify_table(graph, path, name, *, product=None, receipt_path=None):
 def native_flat_asset(row):
     if row["receipt_selected"] or not family(row["type"]):
         return False
+    # PFID satellites have opaque byte provenance only; native physics does not
+    # consume them and they are not model-index assets.
+    if row["type"] == "phys":
+        return row["locations"] == [f"models/{row['fdid']}.phys"] and any(
+            edge["parent_fdid"] is not None and edge["reason"] == "PFID[0]"
+            for edge in row["source_edges"]
+        )
     # LightingCatalog still reads the shared Retail stars model and its primary
     # SFID from flat paths. This does not admit ordinary model-chain receipts.
     if row["type"] == "m2":
