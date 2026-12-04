@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from asset_closure import RawByteGraph
-from test_asset_closure import chunk, ints, model
+from test_asset_closure import chunk, ints, model, wdt_fixture
 
 
 class TerrainTests(unittest.TestCase):
@@ -103,10 +103,32 @@ class TerrainTests(unittest.TestCase):
         self.assertTrue(any(r['code'] == 'terrain_auxiliary_edges' for r in result['unresolved']))
 
     def test_wdt_maid_preserves_all_eight_explicit_id_columns(self):
-        self.put('terrain/1.wdt', chunk('MAID', ints(2, 3, 4, 5, 6, 7, 8, 9), True))
+        self.put('terrain/1.wdt', wdt_fixture([0], {0: (2, 3, 4, 5, 6, 7, 8, 9)}))
         self.graph.add(1, 'wdt', 'test')
         result = self.graph.run()
         self.assertEqual({(a['fdid'], a['type']) for a in result['assets']}, {(1, 'wdt'), (2, 'adt'), (3, 'adt'), (4, 'adt'), (5, 'adt'), (6, 'adt'), (7, 'blp'), (8, 'blp'), (9, 'blp')})
+
+    def test_wdt_refuses_malformed_main_and_maid_before_traversal(self):
+        main = ints(1, 0) * 4097
+        maid = bytes(4096 * 32) + ints(20, 0, 0, 0, 0, 0, 0, 0)
+        cases = [
+            ('missing MAIN', chunk('MAID', ints(20, 0, 0, 0, 0, 0, 0, 0) + bytes(4095 * 32), True)),
+            ('MAIN requires 32768', chunk('MAIN', main, True) + chunk('MAID', maid, True)),
+            ('MAID requires 131072', chunk('MAIN', main[:4096 * 8], True) + chunk('MAID', maid, True)),
+            ('MAIN requires 32768', chunk('MAIN', ints(1, 0), True)),
+            ('MAID requires 131072', wdt_fixture([0]) + chunk('MAID', ints(20), True)),
+        ]
+        for expected, payload in cases:
+            with self.subTest(expected=expected):
+                self.put('terrain/1.wdt', payload)
+                graph = RawByteGraph(self.data, {}, 'wow', 'fixture')
+                graph.add(1, 'wdt', 'root')
+                result = graph.run()
+                self.assertEqual([row['fdid'] for row in result['assets']], [1])
+                self.assertTrue(any(
+                    row['code'] == 'parse_error' and expected in row['reason']
+                    for row in result['unresolved']
+                ))
 
 
 if __name__ == '__main__':

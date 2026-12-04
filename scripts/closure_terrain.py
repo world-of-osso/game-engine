@@ -12,11 +12,27 @@ from asset_closure import chunks, integers, records, string_at, u32
 from closure_seeds import Catalogs, number, seed_named_tiles
 
 
+WDT_GRID_SIZE = 64
+WDT_SLOT_COUNT = WDT_GRID_SIZE * WDT_GRID_SIZE
 WDT_TILE_KINDS = ("adt", "adt", "adt", "adt", "adt", "blp", "blp", "blp")
+
+
+def wdt_tile_tables(table):
+    main = table.get("MAIN")
+    if main is None:
+        raise ValueError("WDT missing MAIN")
+    if len(main) != WDT_SLOT_COUNT * 8:
+        raise ValueError(f"WDT MAIN requires {WDT_SLOT_COUNT * 8} bytes, got {len(main)}")
+    maid = table.get("MAID")
+    if maid is not None and len(maid) != WDT_SLOT_COUNT * 32:
+        raise ValueError(f"WDT MAID requires {WDT_SLOT_COUNT * 32} bytes, got {len(maid)}")
+    active = {i for i, row in enumerate(records(main, 8)) if u32(row) & 1}
+    return active, records(maid, 32) if maid is not None else None
 
 
 def expand_wdt(graph, fdid, data):
     table = dict(chunks(data, True))
+    active, maid = wdt_tile_tables(table)
     for i, row in enumerate(records(table.get("MODF", b""), 64)):
         value = u32(row)
         flags = struct.unpack_from("<H", row, 56)[0]
@@ -26,40 +42,27 @@ def expand_wdt(graph, fdid, data):
         else:
             graph.named(string_at(table.get("MWMO", b""), value), "wmo", reason, fdid)
     selection = graph.wdt_selections.get(graph.asset_key(fdid, "wdt"))
-    main = list(records(table["MAIN"], 8)) if "MAIN" in table else None
-    active = (
-        {i for i, row in enumerate(main) if u32(row) & 1}
-        if main is not None else None
-    )
     if selection is not None:
         map_spec, named_tiles = selection
         if map_spec["tiles"] != "all":
-            wanted = {y * 64 + x for x, y in named_tiles}
-            if active is not None:
-                for i in sorted(wanted - active):
-                    graph.issue(
-                        "inactive_wdt_tile", f"WDT MAIN tile {i % 64},{i // 64} inactive", fdid
-                    )
-                active = active & wanted
-            else:
-                active = wanted
-        if "MAID" not in table:
-            tiles = (
-                named_tiles if active is None
-                else [(i % 64, i // 64) for i in sorted(active)]
-            )
+            if any(
+                not (0 <= x < WDT_GRID_SIZE and 0 <= y < WDT_GRID_SIZE)
+                for x, y in named_tiles
+            ):
+                raise ValueError("selected WDT tile outside 64x64 grid")
+            wanted = {y * WDT_GRID_SIZE + x for x, y in named_tiles}
+            for i in sorted(wanted - active):
+                graph.issue(
+                    "inactive_wdt_tile", f"WDT MAIN tile {i % 64},{i // 64} inactive", fdid
+                )
+            active &= wanted
+        if maid is None:
+            tiles = [(i % WDT_GRID_SIZE, i // WDT_GRID_SIZE) for i in sorted(active)]
             seed_named_tiles(graph, map_spec, tiles, fdid)
-    if "MAID" not in table:
+    if maid is None:
         return
-    maid = records(table["MAID"], 32)
-    if main is not None and len(main) != len(maid):
-        raise ValueError("WDT MAIN and MAID slot counts differ")
-    if active is not None and any(i >= len(maid) for i in active):
-        raise ValueError("selected WDT tile missing MAID slot")
-    for i, row in enumerate(maid):
-        if active is not None and i not in active:
-            continue
-        for column, (kind, value) in enumerate(zip(WDT_TILE_KINDS, integers(row))):
+    for i in sorted(active):
+        for column, (kind, value) in enumerate(zip(WDT_TILE_KINDS, integers(maid[i]))):
             if column == 0 and not value:
                 graph.issue("missing_wdt_tile_root", f"WDT MAID tile {i % 64},{i // 64} root FDID zero", fdid)
             graph.add(value, kind, f"WDT MAID tile {i % 64},{i // 64} field {column}", fdid)

@@ -20,7 +20,7 @@ from closure_seeds import (
     seed_item_displays,
     seed_items,
 )
-from test_asset_closure import chunk, model
+from test_asset_closure import chunk, model, wdt_fixture
 
 
 class RootProductTests(unittest.TestCase):
@@ -254,7 +254,7 @@ class RootProductTests(unittest.TestCase):
         for wdt, adt in [(101, 501), (301, 601)]:
             self.put(
                 f"terrain/{wdt}.wdt",
-                chunk("MAID", struct.pack("<8I", adt, 0, 0, 0, 0, 0, 0, 0), True),
+                wdt_fixture([0], {0: (adt, 0, 0, 0, 0, 0, 0, 0)}),
             )
             placement = bytearray(36)
             struct.pack_into("<I", placement, 0, 10)

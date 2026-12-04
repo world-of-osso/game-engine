@@ -12,7 +12,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_receipts import ReceiptClosure
 from closure_seeds import Catalogs, seed_icons, seed_runtime_fonts, seed_runtime_sky
-from test_asset_closure import chunk, model
+from test_asset_closure import chunk, model, wdt_fixture
 
 
 class NonModelReceiptTests(unittest.TestCase):
@@ -91,7 +91,7 @@ class NonModelReceiptTests(unittest.TestCase):
             (30, "wdt", "terrain", 18),
         ]:
             with self.subTest(kind=kind):
-                raw = chunk("MVER", struct.pack("<I", version), True)
+                raw = wdt_fixture() if kind == "wdt" else chunk("MVER", struct.pack("<I", version), True)
                 relative = f"{directory}/{fdid}.{kind}"
                 self.put(relative, raw)
                 receipt = self.receipt(relative, fdid, kind, raw, build="12.1.0.69933")
@@ -126,7 +126,7 @@ class NonModelReceiptTests(unittest.TestCase):
                 ("disposition", "unverified"),
             ]:
                 with self.subTest(kind=kind, field=field):
-                    raw = chunk("MVER", struct.pack("<I", 18), True)
+                    raw = wdt_fixture() if kind == "wdt" else chunk("MVER", struct.pack("<I", 18), True)
                     relative = f"{directory}/{fdid}.{kind}"
                     self.put(relative, raw)
                     self.ledger = []

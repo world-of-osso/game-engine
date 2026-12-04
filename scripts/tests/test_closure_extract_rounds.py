@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_extract_rounds import fixed_point, count_retryable
+from test_asset_closure import wdt_fixture
 
 
 class FixedPointTests(unittest.TestCase):
@@ -50,7 +51,7 @@ class FixedPointTests(unittest.TestCase):
                 return tag + struct.pack("<I", len(payload)) + payload
 
             payloads = {
-                1: chunk(b"DIAM", struct.pack("<8I", 2, 0, 0, 0, 0, 0, 0, 0)),
+                1: wdt_fixture([0], {0: (2, 0, 0, 0, 0, 0, 0, 0)}),
                 2: chunk(b"DIDM", struct.pack("<I", 3)),
                 3: b"BLP2fixture",
             }
