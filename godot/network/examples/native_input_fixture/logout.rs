@@ -39,6 +39,7 @@ struct Progress {
     saw_cancel_input: bool,
     saw_token_login: bool,
     saved_token: Option<Vec<u8>>,
+    token_path: Option<PathBuf>,
 }
 
 pub(super) fn run(
@@ -56,12 +57,11 @@ pub(super) fn run(
         saw_cancel_input: false,
         saw_token_login: false,
         saved_token: None,
+        token_path: None,
     };
-    // Production persists tokens under data; the endpoint-keyed filename belongs only to this fixture.
-    let token_path = root.join(format!(
-        "data/auth_token.{}",
-        address.to_string().replace(':', "_")
-    ));
+    let user_data_home = std::env::var_os("GODOT_TEST_USER_DATA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("user-data"));
     let mut readers = Some(readers);
     let deadline = Instant::now() + TIMEOUT;
     while Instant::now() < deadline {
@@ -80,7 +80,15 @@ pub(super) fn run(
             }
         }
         for line in lines.after_selection(progress.selected.is_some()) {
-            advance_marker(app, &mut progress, line.trim(), &token_path)?;
+            let line = line.trim();
+            if let Some(path) = line.strip_prefix("FIXTURE LOGOUT_TOKEN_PATH ") {
+                if progress.stage != Stage::Loading || progress.token_path.is_some() {
+                    return Err("Out-of-order logout token path".into());
+                }
+                progress.token_path = Some(checked_token_path(path, &user_data_home, address)?);
+            } else {
+                advance_marker(app, &mut progress, line)?;
+            }
         }
         check_inputs(app, &mut progress)?;
         if let Some(status) = status {
@@ -94,8 +102,12 @@ pub(super) fn run(
                     progress.stage, progress.saw_cancel_input, progress.saw_token_login
                 ));
             }
-            verify_token(&token_path, progress.saved_token.as_deref())?;
-            fs::remove_file(&token_path)
+            let token_path = progress
+                .token_path
+                .as_deref()
+                .ok_or("No saved token path")?;
+            verify_token(token_path, progress.saved_token.as_deref())?;
+            fs::remove_file(token_path)
                 .map_err(|error| format!("Remove fixture-only saved token: {error}"))?;
             println!(
                 "PASS: replicated combat/rest, cancelled and retained 20s countdown, token re-entry and prestige reset with detached character select over UDP"
@@ -108,6 +120,27 @@ pub(super) fn run(
         "Timed out waiting for native logout at {:?}",
         progress.stage
     ))
+}
+
+fn checked_token_path(
+    path: &str,
+    user_data_home: &Path,
+    address: SocketAddr,
+) -> Result<PathBuf, String> {
+    let path = Path::new(path)
+        .canonicalize()
+        .map_err(|error| format!("No fixture token at {path}: {error}"))?;
+    let home = user_data_home
+        .canonicalize()
+        .map_err(|error| format!("Read fixture user data home: {error}"))?;
+    let expected = format!("auth_token.{}", address.to_string().replace(':', "_"));
+    if !path.starts_with(home) || path.file_name() != Some(std::ffi::OsStr::new(&expected)) {
+        return Err(format!(
+            "Fixture token outside owned user data: {}",
+            path.display()
+        ));
+    }
+    Ok(path)
 }
 
 fn check_login_requests(app: &mut App, progress: &mut Progress) -> Result<(), String> {
@@ -223,12 +256,7 @@ fn verify_token(path: &Path, expected: Option<&[u8]>) -> Result<(), String> {
     Ok(())
 }
 
-fn advance_marker(
-    app: &mut App,
-    progress: &mut Progress,
-    line: &str,
-    token_path: &Path,
-) -> Result<(), String> {
+fn advance_marker(app: &mut App, progress: &mut Progress, line: &str) -> Result<(), String> {
     if line.starts_with("GODOT_STDERR: ERROR:") || line.starts_with("GODOT_STDERR: SCRIPT ERROR:") {
         return Err(format!("Godot logout runtime error: {line}"));
     }
@@ -286,6 +314,10 @@ fn advance_marker(
             progress.stage = Stage::ClearRest;
         }
         (Stage::ClearRest, "FIXTURE LOGOUT_COUNTDOWN") => {
+            let token_path = progress
+                .token_path
+                .as_deref()
+                .ok_or("No saved token path")?;
             let saved = fs::read(token_path).map_err(|error| {
                 format!(
                     "Read fixture-only saved token {}: {error}",
@@ -306,6 +338,10 @@ fn advance_marker(
             progress.stage = Stage::Repeated;
         }
         (Stage::Repeated, "FIXTURE LOGOUT_EXPIRED") => {
+            let token_path = progress
+                .token_path
+                .as_deref()
+                .ok_or("No saved token path")?;
             verify_token(token_path, progress.saved_token.as_deref())?;
             if !progress.saw_token_login {
                 return Err("Character select was not authenticated with the saved token".into());

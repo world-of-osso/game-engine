@@ -46,7 +46,7 @@ impl RegistryUi {
                 _ => return Err(format!("Unknown offline PlayerSpells page: {page}")),
             };
             let data = game_engine_ui_model::paths::resolve_data_path("");
-            let cache = crate::user_cache::directory();
+            let cache = crate::user_data::cache_directory();
             let mut state = match read_preview_selection()? {
                 Some((class, spec)) => load_class_preview_state(&data, &cache, tab, class, spec)?,
                 None => load_preview_state(&data, &cache, tab)?,
@@ -146,7 +146,7 @@ fn load_talent_preview_tooltip(
         SpellCatalogPaths, SpellTextContext, load_spell_catalog,
     };
     use game_engine_ui_model::game_tooltip::spell::{SpellTooltipInput, spell_tooltip};
-    let paths = SpellCatalogPaths::for_data_dir(data, &crate::user_cache::directory());
+    let paths = SpellCatalogPaths::for_data_dir(data, &crate::user_data::cache_directory());
     let catalog = load_spell_catalog(&paths)?;
     let spell = catalog
         .get(id)

@@ -1,0 +1,89 @@
+"""Exact native character-select and selected-map loading UI input roots."""
+
+from collections import defaultdict
+
+from closure_seeds import Catalogs, number
+
+LOADING_ART = (
+    "ui/loading-bar-steel-shell-left.png",
+    "ui/loading-bar-steel-shell-center.png",
+    "ui/loading-bar-steel-shell-right.png",
+    "ui/loading-bar-fill-v3-alchemical.png",
+)
+
+
+def record_character_select_metadata(graph):
+    sources = (
+        ("db2/active", "wow", ("ChrRaces", "ChrClasses", "UiTextureKit")),
+        ("db2/1.60.1.70205", "wow_classic_beta", ("ChrRaces",)),
+        ("", "wow", ("WarbandScene", "WarbandScenePlacement", "WarbandScenePlacementOption")),
+    )
+    for directory, product, names in sources:
+        for name in names:
+            path = graph.data / directory / (name + ".csv")
+            if not path.is_file():
+                graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+            elif graph.receipt_audit:
+                receipt = None if directory else graph.data / "db2/active/receipt.json"
+                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
+            else:
+                graph.input_file(path)
+
+
+def record_loading_chrome(graph):
+    for relative in LOADING_ART:
+        path = graph.data / relative
+        if not path.is_file():
+            graph.issue("missing_generated_ui_art", relative)
+            continue
+        graph.input_file(path)
+        graph.inputs[relative]["identity_status"] = "unverified_generated_artifact"
+
+
+def loading_ids(row):
+    main = number(row, "MainImageFileDataID")
+    if main:
+        return {main}
+    return {number(row, column) for column in (
+        "NarrowScreenFileDataID", "WideScreenFileDataID", "WideScreen169FileDataID",
+    )} - {0}
+
+
+def selected_loading_screens(graph, maps, regions):
+    catalogs = {}
+    by_map = defaultdict(set)
+    for region in regions:
+        by_map[number(region, "MapID")].add(number(region, "LoadingScreenID"))
+    for spec in maps:
+        product = spec.get("product", graph.product)
+        if product not in catalogs:
+            directory = "db2/active" if product == "wow" else "db2/1.60.1.70205"
+            catalogs[product] = Catalogs(graph, source=(directory, product))
+        row = catalogs[product].index("Map").get(spec["id"])
+        screens = set(by_map[spec["id"]])
+        if row is not None:
+            screens.add(number(row, "LoadingScreenID"))
+        for screen in sorted(screens - {0}):
+            yield spec["id"], screen
+
+
+def seed_loading_art(graph, maps):
+    if not maps:
+        return
+    record_loading_chrome(graph)
+    catalog = Catalogs(graph, source=("db2/active", "wow"))
+    artwork = catalog.index("LoadingScreens")
+    regions = catalog.rows("MapLoadingScreen")
+    for map_id, screen in selected_loading_screens(graph, maps, regions):
+        row = artwork.get(screen)
+        if row is None:
+            graph.issue("missing_metadata_row", f"LoadingScreens ID={screen} for map {map_id}")
+            continue
+        previous = graph.product
+        graph.product = "wow"
+        try:
+            for fdid in sorted(loading_ids(row)):
+                reason = f"native map {map_id} LoadingScreens {screen} artwork"
+                graph.add_flat(fdid, "blp", reason)
+        finally:
+            graph.product = previous

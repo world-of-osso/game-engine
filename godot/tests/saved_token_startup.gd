@@ -37,7 +37,7 @@ func _initialize() -> void:
 	if mode != "rejected" and character.is_empty():
 		fail("expected authoritative roster character name")
 		return
-	endpoint_token = ProjectSettings.globalize_path("res://../data/auth_token." + server.replace(":", "_"))
+	endpoint_token = ProjectSettings.globalize_path("user://auth_token." + server.replace(":", "_"))
 	if not FileAccess.file_exists(endpoint_token):
 		fail("expected a saved token at launch")
 		return

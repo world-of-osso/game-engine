@@ -366,7 +366,7 @@ impl WowNameplateDebug {
 }
 
 fn spell_catalog_loader(data_root: &std::path::Path) -> Receiver<Result<SpellCatalogData, String>> {
-    let paths = SpellCatalogPaths::for_data_dir(data_root, &crate::user_cache::directory());
+    let paths = SpellCatalogPaths::for_data_dir(data_root, &crate::user_data::cache_directory());
     let (send, receive) = mpsc::channel();
     game_engine_core::worker_shutdown::track(std::thread::spawn(move || {
         let _ = send.send(load_spell_catalog(&paths));

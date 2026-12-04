@@ -65,7 +65,7 @@ Current scope:
 - Failed login script:
   Run the same command with an invalid password and confirm the state does not reach `CharSelect`
 - Reconnect script:
-  Add a script that clicks `ReconnectButton` after a saved `data/auth_token` exists
+  Add a script that clicks `ReconnectButton` after a saved `user://auth_token` exists
 - Login UI tree dump:
   Use a script that stops after `ui.dumpUiTree()`
 - Post-login node tree dump:

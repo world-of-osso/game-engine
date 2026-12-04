@@ -34,7 +34,7 @@ cp -a --reflink=auto "$RESOLVER_SOURCE" "$RESOLVER"
 
 Use a fresh destination for that copy. Reusing an existing owned warm cache is fine; do not nest another cache copy inside it. Set `ASSET_RESOLVER_CACHE_DIR=$RESOLVER` and `ASSET_RESOLVER_SHARED_DATA_DIR=$W/data` for the client.
 
-Before launch, follow the [warm-slot data-link setup](remote-builds.md#shared-worktree-data). Keep `$W/data` itself local for endpoint auth tokens and tracked art; untracked asset directories are shared links. Extraction to `$W/data/textures`, models, terrain, DB2, sounds and cache writes go through those links into canonical data. Do not isolate or copy those directories into the slot. Preserve existing assets and caches; do not delete `target/`, CASC tables or the resolver cache to obtain a cold run. The resolver cache above remains run-owned. [Asset pipeline](wiki/systems/asset-pipeline.md) owns extraction details. For isolated creature-display tests, set `GAME_ENGINE_CREATURE_DISPLAY_CACHE_PATH` to a private SQLite file; this overrides only that catalog and leaves the shared default unchanged when unset.
+Before launch, follow the [warm-slot data-link setup](remote-builds.md#shared-worktree-data). Keep `$W/data` itself local for tracked art; untracked asset directories are shared links. Endpoint auth tokens use private user data, not this tree. Extraction to `$W/data/textures`, models, terrain, DB2, sounds and cache writes go through those links into canonical data. Do not isolate or copy those directories into the slot. Preserve existing assets and caches; do not delete `target/`, CASC tables or the resolver cache to obtain a cold run. The resolver cache above remains run-owned. [Asset pipeline](wiki/systems/asset-pipeline.md) owns extraction details. For isolated creature-display tests, set `GAME_ENGINE_CREATURE_DISPLAY_CACHE_PATH` to a private SQLite file; this overrides only that catalog and leaves the shared default unchanged when unset.
 
 ## 2. Stage and start the private server
 
@@ -95,7 +95,7 @@ Write `(username: "<fb_account>", password: "<password>")` to `$CONFIG/world-of-
 
 ### Login-token gotcha
 
-`$W/data/auth_token.127.0.0.1_<port>` belongs to the account/database in which it was issued. Reusing a port with a different redb copy can yield `Account not found` or pending authentication even when credentials exist. Remove only that private endpoint's token from the **owned** data directory and authenticate with the disposable credentials, or create the account in the private database first. Never remove the `:5000` token or shared tokens. Isolated XDG directories alone do not isolate this data-directory token.
+The endpoint's `auth_token.127.0.0.1_<port>` in Godot's writable `user://` belongs to the account/database in which it was issued. Reusing a port with a different redb copy can yield `Account not found` or pending authentication even when credentials exist. Use a separate `XDG_DATA_HOME` for each disposable client, or remove only the private endpoint's token from its owned user-data directory before login. Never remove shared tokens. See [authentication storage](authentication.md#storage).
 
 ## 4. Start rendering and drive the real client
 

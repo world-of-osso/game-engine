@@ -455,11 +455,6 @@ def run_bot(args, bot):
     provision(args, bot)
     equipment = admin(args, "list-equipment", bot["name"])
     (output / "equipment-before.txt").write_text(equipment)
-    token = args.engine / f"data/auth_token.127.0.0.1_{args.server_port}"
-    if token.is_symlink():
-        raise RuntimeError("Private token unexpectedly links outside the owned data root")
-    if token.exists():
-        raise RuntimeError("Private port has an unclaimed saved token; preserve/identify it before login")
     for name in ("config", "userdata", "cache", "runtime"):
         (output / name).mkdir(mode=0o700)
     credentials = output / "config/world-of-osso/credentials.ron"
@@ -532,8 +527,6 @@ def run_bot(args, bot):
             stop_client(pid, output)
             time.sleep(2)
             shutil.copy2(args.engine / "target/headless-client.log", output / "client.log")
-            if token.exists():
-                token.rename(output / token.name)
 
 
 def main():

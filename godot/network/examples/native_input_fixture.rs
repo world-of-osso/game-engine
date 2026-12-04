@@ -34,6 +34,8 @@ use shared::{
     },
 };
 
+#[path = "native_input_fixture/auth_storage.rs"]
+mod auth_storage;
 #[path = "native_input_fixture/bags.rs"]
 mod bags;
 #[path = "native_input_fixture/bags_actions.rs"]
@@ -1611,12 +1613,16 @@ fn stage_isolated_project(
 }
 
 fn main() {
-    let screen = StartupScreen::from_example_args();
-    let (mut app, address) = start_server(screen);
-    println!("FIXTURE ENDPOINT {address}");
     let checkout = fixture_support::checkout_root_from_executable("native_input_fixture")
         .expect("locate originating fixture checkout");
     let root = checkout.as_path();
+    if std::env::args().nth(1).as_deref() == Some("auth-storage") {
+        auth_storage::run(root).expect("native auth-storage fixture");
+        return;
+    }
+    let screen = StartupScreen::from_example_args();
+    let (mut app, address) = start_server(screen);
+    println!("FIXTURE ENDPOINT {address}");
     let launcher = root.join("target/debug/game-engine-launcher");
     if !matches!(
         screen,

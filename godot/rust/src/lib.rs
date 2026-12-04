@@ -171,7 +171,7 @@ mod ui_scale;
 mod unit_menu;
 mod unit_pick;
 mod unit_portraits;
-mod user_cache;
+mod user_data;
 mod vignettes;
 mod vigor;
 mod waypoint_path;
@@ -593,7 +593,7 @@ impl INode3D for GameClient {
             in_rest_area: false,
             rest: None,
             reputation: None,
-            account: Account::new(data_root.clone()),
+            account: Account::new_with_token_root(data_root.clone(), user_data::directory()),
             sound: None,
             area_parents: None,
             sound_data: Some(sound_client::start_sound_data(&data_root)),

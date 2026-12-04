@@ -36,7 +36,7 @@ impl INode for ReadyCheckDifficultyFixture {
         Self {
             base,
             hud: GroupFramesHud::default(),
-            account: Account::new(data_root.clone()),
+            account: Account::new_with_token_root(data_root.clone(), crate::user_data::directory()),
             catalog: None,
             data_root,
         }
