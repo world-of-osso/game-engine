@@ -14,6 +14,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+from closure_seeds import LOGIN_BLP_PATHS
 from test_asset_closure import chunk, ints, model
 
 
@@ -161,13 +162,14 @@ class ReceiptClosureTests(unittest.TestCase):
                 for row in manifest["assets"]
                 if row["type"] != "ttf"
             ],
-            [
+            [("wow", fdid, "blp", False) for fdid in LOGIN_BLP_PATHS]
+            + [
                 ("wow", 10, "m2", True),
                 ("wow", 11, "skin", True),
                 ("wow", 12, "blp", True),
             ],
         )
-        self.assertEqual(manifest["summary"]["missing"], 3)
+        self.assertEqual(manifest["summary"]["missing"], 3 + len(LOGIN_BLP_PATHS))
         self.assertEqual(
             next(row for row in manifest["assets"] if row["fdid"] == 10)["actual_build"],
             "12.1.5.70448",
