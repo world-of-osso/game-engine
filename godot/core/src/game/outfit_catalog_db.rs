@@ -467,7 +467,7 @@ fn insert_model_to_fdid_rows(
     Ok(())
 }
 
-fn imported_outfit_links_cache_path(data_dir: &Path) -> Result<PathBuf, String> {
+pub(crate) fn imported_outfit_links_cache_path(data_dir: &Path) -> Result<PathBuf, String> {
     outfit_links_cache::imported_outfit_links_cache_path(data_dir)
 }
 

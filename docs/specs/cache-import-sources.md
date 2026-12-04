@@ -4,14 +4,14 @@ Client cache importers consume the authenticated active Retail DB2 export at `da
 
 ## What it must do
 
-- Creature displays, customization, character textures and outfit links read Retail inputs only from the active export. Helmet visibility rules also read `db2/active/HelmetGeosetData.csv`, not the legacy raw DB2. Missing sources fail even when root CSVs or usable caches remain.
+- Creature display, customization, character texture and outfit link importers read Retail inputs only from the active export. Missing importer sources fail even when root CSVs or usable caches remain. Native helmet visibility rules read `db2/active/HelmetGeosetData.csv`, not the legacy raw DB2.
 - For shapeshift forms, first eligible race/class customization materials may fill only all-zero CDI texture slots. Creature-display freshness includes the form/display mapping, requirement CSVs and both customization and character-texture cache receipts.
 - Source receipts identify the resolved build-relative directory, invalidating cached results after an active alias swap even when CSV sizes and coarse mtimes match.
 - Spell cache keys read the actual source build receipt; visual cache filenames include that build and format version.
 - Forever inputs stay product-local. `GAME_ENGINE_CACHE_DIR` namespaces cache files by data-root basename, so same-named Retail-root and Forever-build caches stay separate. Cache-source receipts support override paths outside the data root without recording absolute paths. Existing Retail collision precedence and the Skyborne overlay remain unchanged.
 - Importers accept a diagnostic data root and never require canonical cache mutation to verify a new export.
 - Native player appearance reads the prebuilt Retail and Forever customization/character-texture caches, without invoking an importer or comparing source mtimes. An absent required cache fails at its exact path. Regenerate the two Forever caches explicitly with `cargo run -p game-engine-tools --bin forever_appearance_cache_import -- <Forever DB2 directory>` before staging or publication.
-- Outfit links v5 uses six active gear tables. Retired `CharStartOutfit` starter-cache APIs and the discarded native warm-up are removed; equipped items retain their owned-item/resource path. Server starting items remain `CharacterLoadout` Purpose9 plus TDB adjustments.
+- Outfit links v6 uses six active gear tables. Native NPC outfit lookups read the prebuilt `cache/outfit_links-v6.sqlite` without checking source mtimes or creating locks. Missing caches fail explicitly. Rebuild through `cargo run -p game-engine-tools --bin outfit_links_cache_import` before staging. Equipped player items retain their separate owned-item/resource path. Server starting items remain `CharacterLoadout` Purpose9 plus TDB adjustments.
 - `SpellCastingRequirements` and `AreaGroupMember` exports preserve source region/facing fields and parent-linked membership, count encrypted omissions and reject layout drift before output.
 
 ## CSV parsing contract

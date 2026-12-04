@@ -438,6 +438,16 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         "ItemDisplayInfoID,ComponentSection,MaterialResourcesID\n2000000004,5,2000000005\n",
     )
     .unwrap();
+    let cache = crate::outfit_catalog_db::import_outfit_links_cache(&fixture).unwrap();
+    let original = std::fs::read(&cache).unwrap();
+    let lock = cache.with_extension("sqlite.lock");
+    std::fs::remove_file(&lock).unwrap();
+    let source = dir.join("ItemDisplayInfo.csv");
+    let modified = std::fs::metadata(&source).unwrap().modified().unwrap();
+    std::fs::File::open(source)
+        .unwrap()
+        .set_modified(modified + std::time::Duration::from_secs(5))
+        .unwrap();
     let outfit = OutfitData::load(&fixture);
     for (display, resource) in [
         (2000000000, "2000000001"),
@@ -447,6 +457,20 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         let error = outfit.try_resolve_display_info(display, 4, 0).unwrap_err();
         assert!(error.contains(resource), "{error}");
     }
+    assert_eq!(std::fs::read(&cache).unwrap(), original);
+    assert!(!lock.exists());
+    // Successful queries also use the immutable prebuilt catalog.
+    let retail = outfit.load_display_info(1542).unwrap().unwrap();
+    assert_eq!(retail.model_resource_columns, [16810, 0]);
+    std::fs::remove_file(&cache).unwrap();
+    let error = OutfitData::load(&fixture)
+        .load_display_info(1542)
+        .unwrap_err();
+    assert!(error.contains(&cache.display().to_string()), "{error}");
+    assert_eq!(
+        std::fs::read_dir(cache.parent().unwrap()).unwrap().count(),
+        0
+    );
     std::fs::remove_dir_all(fixture).unwrap();
 }
 
