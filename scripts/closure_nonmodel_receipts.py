@@ -162,16 +162,10 @@ def native_flat_asset(row):
         return row["requested_product"] == "wow" and row["fdid"] == RUNTIME_STARS_FDID
     if row["type"] == "skin":
         return row["requested_product"] == "wow" and any(
-            edge["parent_fdid"] == RUNTIME_STARS_FDID
-            and edge["parent_product"] == "wow"
-            and edge["reason"] == "SFID[0]"
-            for edge in row["source_edges"]
+            parent == RUNTIME_STARS_FDID and product == "wow" and reason == "SFID[0]"
+            for product, _, parent, reason in row["source_edges"]
         )
     return True
-
-
-def flat_assets(result):
-    return [row for row in result["assets"] if native_flat_asset(row)]
 
 
 def file_md5(data, relative, cache):
@@ -220,8 +214,8 @@ def valid_file_identity(row):
     )
 
 
-def qualify_flat_assets(graph, result):
-    assets = flat_assets(result)
+def qualify_flat_assets(graph, asset_rows):
+    assets = [row for row in asset_rows if native_flat_asset(row)]
     if not assets:
         return
     wanted = defaultdict(list)
@@ -262,6 +256,6 @@ def qualify_flat_assets(graph, result):
             code = "file_receipt_mismatch" if matched[index] else "missing_file_receipt"
             graph.issue(
                 code,
-                f"{asset['requested_product']} {asset['fdid']}.{asset['type']}: actual flat paths {asset['locations']}; no matching size/SHA256/content-key source receipt",
+                f"{asset['requested_product']} {asset['fdid']}.{asset['type']}: actual flat paths {sorted(asset['locations'])}; no matching size/SHA256/content-key source receipt",
                 asset["fdid"],
             )

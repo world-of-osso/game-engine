@@ -5,7 +5,6 @@ cache_model_textures. Model children select each asset's unique product receipt.
 Native WMO roots, groups and materials also select each asset's own receipt before IO.
 """
 
-from collections import Counter
 import hashlib
 from pathlib import Path
 
@@ -71,18 +70,18 @@ class ReceiptClosure(RawByteGraph):
         self.receipts = {
             key: row for key, (_, row) in index_asset_receipts(documents).items()
         }
-        self.scoped_receipts = {}
+        scoped_receipts = {}
         for path, document in documents.items():
             self.input_file(path)
             for row, alias in receipt_rows(document):
                 validate_receipt(row, alias)
-                previous = self.scoped_receipts.get(row["path"])
+                previous = scoped_receipts.get(row["path"])
                 if previous and any(
                     previous[field] != row[field]
                     for field in ["product", "fdid", "kind", "bytes", "sha256"]
                 ):
                     raise ValueError(f"Conflicting scoped receipt: {row['path']}")
-                self.scoped_receipts[row["path"]] = row
+                scoped_receipts[row["path"]] = row
 
     def request(self, fdid, kind):
         parent = self.active_asset
@@ -197,6 +196,14 @@ class ReceiptClosure(RawByteGraph):
 
     def inspect(self, asset):
         if not asset["receipt_selected"]:
+            if "receipt_family" in asset:
+                for name in (
+                    "receipt_family", "verified_builds", "file_receipt_build_keys"
+                ):
+                    del asset[name]
+                asset.update(
+                    source_product=None, actual_build=None, identity_status="unverified"
+                )
             return super().inspect(asset)
         asset.update(
             source_product=None, actual_build=None, identity_status="unverified"
@@ -245,32 +252,57 @@ class ReceiptClosure(RawByteGraph):
         finally:
             self.active_asset = previous
 
-    def run(self):
+    def asset_row(self, asset):
+        row = super().asset_row(asset)
+        row["source_edges"] = [
+            {
+                "parent_product": product,
+                "parent_build_key": build,
+                "parent_fdid": parent,
+                "reason": reason,
+            }
+            for product, build, parent, reason in asset["source_edges"]
+        ]
+        return row
+
+    def asset_rows(self, keys, *, consume):
+        for key in keys:
+            asset = self.assets.pop(key) if consume else self.assets[key]
+            yield self.asset_row(asset)
+
+    def release_discovery_state(self):
+        self.paths = self.by_path = self.runtime_paths = {}
+        self.local_paths = self.local_bindings = {}
+        self.source_appearances.clear()
+        self.source_catalogs.clear()
+        self.wdt_selections.clear()
+        self.wmo_root_flags.clear()
+        self.appearance = self.terrain = self.footstep_roots = None
+
+    def run(self, *, stream=False):
         from closure_nonmodel_receipts import qualify_flat_assets
 
-        result = super().run()
+        self.discover()
+        surfaces = self.record_footstep_sources()
+        if stream:
+            self.release_discovery_state()
+        keys = self.reinspect_assets()
+        if stream:
+            self.receipts.clear()
+        qualify_flat_assets(self, (self.assets[key] for key in keys))
+        rows = self.asset_rows(keys, consume=stream)
+        result = self.manifest(rows if stream else list(rows), stream=stream)
+        if surfaces is not None:
+            result["footstep_surface_sources"] = surfaces
+        return self.add_receipt_manifest_fields(result)
+
+    def record_footstep_sources(self):
         if footsteps := getattr(self, "footstep_roots", None):
-            result["footstep_surface_sources"] = footsteps.surface_sources()
-            footsteps.record_audio_metadata_build(result["assets"])
-        for row in result["assets"]:
-            row["source_edges"] = [
-                {
-                    "parent_product": product,
-                    "parent_build_key": build,
-                    "parent_fdid": parent,
-                    "reason": reason,
-                }
-                for product, build, parent, reason in row["source_edges"]
-            ]
-        qualify_flat_assets(self, result)
-        result["inputs"] = sorted(self.inputs.values(), key=lambda row: row["path"])
-        result["unresolved"] = self.unresolved_records()
-        result["summary"].update(
-            unresolved=len(result["unresolved"]),
-            unresolved_by_code=dict(
-                sorted(Counter(row["code"] for row in result["unresolved"]).items())
-            ),
-        )
+            footsteps.record_audio_metadata_build(self.assets.values())
+            return footsteps.surface_sources()
+        return None
+
+    def add_receipt_manifest_fields(self, result):
         result["schema_version"] = 2
         result["db2_policy_exclusions"] = [
             self.db2_policy_exclusions[path]
@@ -291,7 +323,7 @@ class ReceiptClosure(RawByteGraph):
                 Path(__file__).with_name(name).read_bytes()
             ).hexdigest()
         result["summary"]["unverified_identity"] = sum(
-            row["identity_status"] != "verified_receipt" for row in result["assets"]
+            row["identity_status"] != "verified_receipt" for row in self.assets.values()
         )
         result["io_policy"] = (
             "Receipt-selected model roots and independent dependency owners; actual flat ADT/WMO/texture/sound bytes require separate matching source receipts, never scoped substitution. DB2 exports require matching table receipts. RawByteGraph is producer discovery, not audit."
