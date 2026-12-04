@@ -154,9 +154,10 @@ class ReceiptClosure(RawByteGraph):
         )
         if scoped:
             asset["locations"] = {path} if path else set()
+        source = self.active_asset if parent is not None else None
         source_edge = (
-            self.active_asset["requested_product"] if self.active_asset else None,
-            self.active_asset["asset_build_key"] if self.active_asset else None,
+            source["requested_product"] if source else None,
+            source["asset_build_key"] if source else None,
             parent,
             reason,
         )
@@ -247,6 +248,9 @@ class ReceiptClosure(RawByteGraph):
         from closure_nonmodel_receipts import qualify_flat_assets
 
         result = super().run()
+        if footsteps := getattr(self, "footstep_roots", None):
+            result["footstep_surface_sources"] = footsteps.surface_sources()
+            footsteps.record_audio_metadata_build(result["assets"])
         for row in result["assets"]:
             row["source_edges"] = [
                 {
