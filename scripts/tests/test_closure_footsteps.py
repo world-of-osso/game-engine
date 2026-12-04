@@ -1,6 +1,8 @@
 """The selected player and ADT/WMO surface requests select native Ogg roots."""
 
 import csv
+import hashlib
+import json
 from pathlib import Path
 import struct
 import sys
@@ -9,6 +11,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
+from closure_receipts import ReceiptClosure
 from test_asset_closure import chunk
 
 
@@ -80,6 +83,40 @@ class FootstepRootsTests(unittest.TestCase):
         self.assertTrue(any('terrain 5 splash' in edge['reason'] for edge in audio[106]['edges']))
         self.assertEqual(audio[105]['locations'], ['sounds/105.ogg'])
         self.assertTrue(any(edge['parent_fdid'] == 200 for edge in audio[105]['edges']))
+
+    def test_receipt_census_shares_surface_joins_without_losing_adt_or_wmo_sources(self):
+        active = self.data / 'db2/active'
+        (active / 'receipt.json').write_text(json.dumps({
+            'identity': {'product': 'wow', 'build': 'fixture', 'build_key': 'a' * 32},
+            'tables': {path.stem: {'fdid': 1, 'content_authenticated': True,
+                                  'csv_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+                       for path in active.glob('*.csv')},
+        }))
+        # Two ADTs and one WMO all report surface 5, but request only one set of files.
+        self.put('terrain/101.adt', (self.data / 'terrain/100.adt').read_bytes())
+        wmo = bytearray((self.data / 'models/200.wmo').read_bytes())
+        struct.pack_into('<I', wmo, 8 + 64 + 8 + 64 + 32, 5)
+        self.put('models/200.wmo', wmo)
+        graph = ReceiptClosure(self.data, {}, 'wow', 'active')
+        graph.seeds = {'maps': [{'id': 0}], 'characters': [{'race': 1, 'sex': 0}]}
+        for fdid in [100, 101]:
+            graph.add(fdid, 'adt', 'selected tile')
+        graph.add(200, 'wmo', 'placed WMO')
+        result = graph.run()
+        expected_sources = [
+            {'product': 'wow', 'build_key': '', 'type': 'adt', 'fdids': [100, 101]},
+            {'product': 'wow', 'build_key': '', 'type': 'wmo', 'fdids': [200]},
+        ]
+        shared_surface = next(row for row in result['footstep_surface_sources']
+                              if row['terrain_type'] == 5)
+        self.assertEqual(shared_surface['sources'], expected_sources)
+        audio = {row['fdid']: row for row in result['assets'] if row['type'] == 'ogg'}
+        self.assertEqual(set(audio), {101, 103, 106})
+        self.assertEqual(audio[103]['source_edges'], [{
+            'parent_product': None, 'parent_build_key': None, 'parent_fdid': None,
+            'reason': 'footstep selector 7 terrain 5 dry SoundKit 42567 entry 3',
+        }])
+        self.assertTrue(audio[103]['present'])
 
     def test_missing_nonzero_variant_remains_an_exact_native_file_request(self):
         (self.data / 'sounds/105.ogg').unlink()
