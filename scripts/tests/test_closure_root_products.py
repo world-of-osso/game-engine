@@ -384,7 +384,7 @@ class RootProductTests(unittest.TestCase):
             self.put(name, content)
         areas = b"ID,ParentAreaID\n9,1\n"
         self.put("db2/active/AreaTable.csv", areas)
-        (self.data / "AreaTable.csv").write_bytes(areas)
+        self.put('AreaTable.csv', areas)
         graph = self.graph()
         record_runtime_music_catalogs(graph)
         inputs = {row["path"]: row for row in graph.run()["inputs"]}
