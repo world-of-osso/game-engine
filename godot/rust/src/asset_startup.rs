@@ -1,4 +1,4 @@
-//! Nonblocking startup boundary for process-wide CASC initialization.
+//! Nonblocking startup boundary for the shipped index or development CASC.
 use std::{
     path::PathBuf,
     thread::{self, JoinHandle},
@@ -6,38 +6,27 @@ use std::{
 
 pub(crate) struct AssetStartup {
     worker: Option<JoinHandle<Result<(), String>>>,
-    ready: bool,
 }
 
 impl AssetStartup {
     pub(crate) fn start(data_root: PathBuf) -> Result<Self, String> {
-        let mode = osso_asset_resolver::configure_runtime_mode_from_env()?;
-        if mode == osso_asset_resolver::AssetRuntimeMode::ExtractedOnly {
-            return Ok(Self {
-                worker: None,
-                ready: true,
-            });
-        }
+        osso_asset_resolver::configure_runtime_mode_from_env()?;
         Self::spawn(move || crate::assets::creature::local_resolver(&data_root).initialize())
-            .map_err(|error| format!("Cannot spawn CASC initialization worker: {error}"))
+            .map_err(|error| format!("Cannot spawn asset initialization worker: {error}"))
     }
 
     fn spawn(
         initialize: impl FnOnce() -> Result<(), String> + Send + 'static,
     ) -> std::io::Result<Self> {
         let worker = thread::Builder::new()
-            .name("casc-startup".into())
+            .name("asset-startup".into())
             .spawn(initialize)?;
         Ok(Self {
             worker: Some(worker),
-            ready: false,
         })
     }
 
     pub(crate) fn poll(&mut self) -> Option<Result<(), String>> {
-        if std::mem::take(&mut self.ready) {
-            return Some(Ok(()));
-        }
         if !self.worker.as_ref()?.is_finished() {
             return None;
         }
@@ -45,7 +34,7 @@ impl AssetStartup {
             self.worker
                 .take()?
                 .join()
-                .map_err(|_| "CASC initialization worker panicked".to_string())
+                .map_err(|_| "Asset initialization worker panicked".to_string())
                 .and_then(|result| result),
         )
     }
@@ -85,23 +74,33 @@ mod tests {
             let root = std::path::PathBuf::from(std::env::var_os("SHIPPED_ASSETS_ROOT").unwrap());
             osso_asset_resolver::set_casc_access_hook(|error| panic!("{error}")).unwrap();
             let mut startup = AssetStartup::start(root.clone()).unwrap();
-            assert_eq!(
-                startup.poll(),
-                Some(Ok(())),
-                "extracted-only startup is immediately ready"
-            );
+            assert_eq!(finish(&mut startup), Ok(()));
             assert_eq!(startup.poll(), None);
             assert_shipped_fixtures(&root);
             assert_eq!(osso_asset_resolver::forbidden_casc_access_count(), 0);
-            assert!(
-                !root.join("cache").exists(),
-                "CASC cache must not be created"
+            let resolver = crate::assets::creature::local_resolver(&root);
+            assert_eq!(resolver.lookup_path("interface/test.blp"), Some(896467));
+            assert_eq!(
+                resolver.resolve_path(896467).as_deref(),
+                Some("Interface/Test.blp")
             );
+            assert_eq!(std::fs::read_dir(root.join("cache")).unwrap().count(), 2);
             return;
         }
         let root = std::env::temp_dir().join(format!("shipped-assets-{}", std::process::id()));
         std::fs::create_dir_all(root.join("home")).unwrap();
         copy_shipped_fixtures(&root);
+        let source = root.join("listfile-input.csv");
+        let index = root.join(osso_asset_resolver::SHIPPED_LISTFILE_PATH);
+        std::fs::create_dir_all(index.parent().unwrap()).unwrap();
+        std::fs::write(&source, "896467;Interface/Test.blp\n").unwrap();
+        let digest = osso_asset_resolver::build_shipped_listfile(&source, &index).unwrap();
+        std::fs::write(
+            root.join(osso_asset_resolver::SHIPPED_LISTFILE_DIGEST_PATH),
+            digest,
+        )
+        .unwrap();
+        std::fs::remove_file(source).unwrap();
         let result = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
@@ -380,7 +379,7 @@ mod tests {
         let mut startup = AssetStartup::spawn(|| panic!("broken initialization")).unwrap();
         assert_eq!(
             finish(&mut startup),
-            Err("CASC initialization worker panicked".into())
+            Err("Asset initialization worker panicked".into())
         );
     }
 }

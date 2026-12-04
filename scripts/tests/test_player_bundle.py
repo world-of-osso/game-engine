@@ -74,7 +74,22 @@ def write_housing_catalog(data, map_ids=()):
             )
 
 
+def write_runtime_listfile(data):
+    source = data / 'community-listfile.csv'
+    source.write_text('123;Interface/Proof.blp\n')
+    index = data / 'cache/runtime-listfile.sqlite'
+    index.parent.mkdir(exist_ok=True)
+    with closing(sqlite3.connect(index)) as connection, connection:
+        connection.execute('CREATE TABLE shipped_listfile(source_sha256 TEXT NOT NULL)')
+        connection.execute('INSERT INTO shipped_listfile VALUES (?)', (hashlib.sha256(source.read_bytes()).hexdigest(),))
+        connection.execute('CREATE TABLE listfile_entries(fdid INTEGER PRIMARY KEY, path TEXT, lower_path TEXT UNIQUE)')
+        connection.execute("INSERT INTO listfile_entries VALUES (123,'Interface/Proof.blp','interface/proof.blp')")
+        connection.execute('PRAGMA user_version = 1')
+    (data / 'cache/runtime-listfile.sha256').write_text(hashlib.sha256(index.read_bytes()).hexdigest() + '\n')
+
+
 def write_empty_ui_db2(data):
+    write_runtime_listfile(data)
     tables = {
         'UiMap': 'ID,System,Type,ParentUiMapID\n',
         'UiMapAssignment': 'UiMapID,MapID,WMOGroupID\n',
@@ -101,18 +116,40 @@ def write_empty_ui_db2(data):
     (forever_atlas / 'UiTextureAtlas.csv').write_text(
         'ID,FileDataID,UiTextureAtlasSetID\n'
     )
-    forever_map = data / 'db2/1.60.1.70205'
+    forever_map = data / 'db2/forever'
     forever_map.mkdir(parents=True, exist_ok=True)
     (forever_map / 'Map.csv').write_text(tables['Map'])
     write_housing_catalog(data)
 
 
+sys.path.insert(0, str(Path(__file__).parents[1]))
 spec = importlib.util.spec_from_file_location('player_bundle', Path(__file__).parents[1] / 'player_bundle.py')
 bundle = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bundle)
 
 
 class PlayerBundleTest(unittest.TestCase):
+    def test_shipped_listfile_is_bound_to_the_csv_and_keeps_its_exact_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_runtime_listfile(root)
+            index = root / 'cache/runtime-listfile.sqlite'
+            snapshot = bundle.snapshot_sqlite_sources({'data/cache/runtime-listfile.sqlite': index}, root / 'snapshots')
+            self.assertEqual(snapshot, {'data/cache/runtime-listfile.sqlite': index})
+            bundle.verify_runtime_listfile(root)
+            source = root / 'community-listfile.csv'
+            original = source.read_bytes()
+            source.write_bytes(b'123;Interface/Different.blp\n')
+            with self.assertRaisesRegex(ValueError, 'was not built from.*community-listfile.csv'):
+                bundle.verify_runtime_listfile(root)
+            source.write_bytes(original)
+            index.write_bytes(b'changed SQLite bytes')
+            with self.assertRaisesRegex(ValueError, 'SHA-256 differs:.*runtime-listfile.sqlite'):
+                bundle.verify_runtime_listfile(root)
+            index.unlink()
+            with self.assertRaisesRegex(FileNotFoundError, 'runtime-listfile.sqlite'):
+                bundle.verify_runtime_listfile(root)
+
     def test_source_map_matches_assembled_bundle_and_drops_removed_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'root'
@@ -302,12 +339,15 @@ class PlayerBundleTest(unittest.TestCase):
             index = {'version': 1, 'assets': [{'product': 'wow', 'build_key': 'dcfc90fffd79ba00406ae46f5f657592', 'path': 'products/wow/dcfc90fffd79ba00406ae46f5f657592/models/1011653.m2'}]}
             (data / 'cache/model-asset-index.json').write_text(json.dumps(index))
             expected = {'cache/model-asset-index.json', 'cache/catalog.sqlite', 'cache/housing.sqlite', 'textures/12.blp', 'Map.csv', 'battle-pet-model-scenes.json', 'battle-pets.json',
-                        'local-listfile-cache.sqlite', *{f'db2/active/{name}.csv' for name in (
+                        'community-listfile.csv', 'cache/runtime-listfile.sqlite', 'cache/runtime-listfile.sha256',
+                        *{f'db2/active/{name}.csv' for name in (
                             'UiMap', 'UiMapAssignment', 'UiMapXMapArt', 'UiMapArt',
                             'UiMapArtStyleLayer', 'UiMapArtTile', 'WorldMapOverlay',
                             'WorldMapOverlayTile',
                             'UiTextureAtlasMember', 'UiTextureAtlas',
+                            'Map', 'MapLoadingScreen', 'LoadingScreens',
                         )},
+                        'db2/forever/Map.csv',
                         'db2/1.60.1.70938/UiTextureAtlasMember.csv',
                         'db2/1.60.1.70938/UiTextureAtlas.csv',
                         'forever-1.60.1.70205/models/a.m2',
@@ -386,7 +426,7 @@ class PlayerBundleTest(unittest.TestCase):
                 (tables / f'{name}.csv').write_text(content)
 
             (tables / 'Map.csv').write_text('ID,Directory,LoadingScreenID\n0,Azeroth,4\n')
-            (data / 'db2/1.60.1.70205/Map.csv').write_text(
+            (data / 'db2/forever/Map.csv').write_text(
                 'ID,Directory,LoadingScreenID\n0,Azeroth,7\n2,NewMap,9\n'
             )
             (tables / 'MapLoadingScreen.csv').write_text('MapID,LoadingScreenID\n0,8\n')
@@ -524,7 +564,7 @@ class PlayerBundleTest(unittest.TestCase):
                 path = data / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
-            catalogs = ['cache/catalog.sqlite', 'local-listfile-cache.sqlite']
+            catalogs = ['cache/catalog.sqlite', 'db2/catalog.sqlite']
             for name in catalogs:
                 with closing(sqlite3.connect(data / name)) as connection, connection:
                     connection.execute('CREATE TABLE names (name TEXT)')

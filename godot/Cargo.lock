@@ -415,6 +415,7 @@ dependencies = [
  "cascette-crypto",
  "cascette-formats",
  "rusqlite",
+ "sha2",
  "tokio",
 ]
 

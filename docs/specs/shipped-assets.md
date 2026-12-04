@@ -10,8 +10,12 @@ require a WoW install or CASC.
 
 `asset-resolver::AssetRuntimeMode::{LocalCasc, ExtractedOnly}` and
 `AssetResolverConfig::with_runtime_mode` are shared with model/appearance isolation.
-Extracted-only skips the startup CASC worker. Resolver initialization is a no-op;
-local cache hits load normally, without loading a listfile for extraction.
+Extracted-only initialization verifies the bundle's `cache/runtime-listfile.sqlite`
+against `cache/runtime-listfile.sha256`. It opens the exact index read-only for
+both path-to-FDID and FDID-to-path lookups. If the index is missing or corrupt,
+startup fails with the expected path. Do not open the CSV, local cache, or an
+alternate index in this mode. Development mapping caches belong in the resolver
+cache root.
 The single `guard_casc_access` policy check protects low-level CASC entry and
 install discovery, including direct resolver construction and terrain raw DB2
 requests. No archive, root, encoding, keyring or listfile-driven extraction occurs.

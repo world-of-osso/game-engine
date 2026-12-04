@@ -692,24 +692,25 @@ def main():
     )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--estimate-output", type=Path)
-    parser.add_argument(
-        "--path-resolution-cache",
-        type=Path,
-        help="read-only snapshot of the shipped runtime local-listfile cache, under data/",
-    )
     args = parser.parse_args()
     from closure_seeds import seed_catalogs
     from closure_receipts import ReceiptClosure
+    from runtime_listfile_bundle import RUNTIME_LISTFILE_FILES, verify_runtime_listfile
 
     config = json.loads(args.config.read_text())
-    paths, runtime_paths = read_listfile(args.data / "community-listfile.csv")
+    paths, _ = read_listfile(args.data / "community-listfile.csv")
+    listfile_error = None
+    try:
+        runtime_paths = verify_runtime_listfile(args.data, read_paths=True)
+    except (OSError, ValueError) as error:
+        listfile_error = str(error)
+        runtime_paths = {}
     graph = ReceiptClosure(
         args.data,
         paths,
         config["product"],
         config["metadata_build"],
         runtime_paths=runtime_paths,
-        path_cache=args.path_resolution_cache,
     )
     del paths, runtime_paths
     graph.input_file(args.data / "community-listfile.csv")
@@ -719,6 +720,11 @@ def main():
         args.estimate_output.write_text(
             json.dumps(estimate, indent=2, sort_keys=True) + "\n"
         )
+    if listfile_error is not None:
+        graph.issue("runtime_listfile_invalid", listfile_error)
+    else:
+        for relative in sorted(RUNTIME_LISTFILE_FILES):
+            graph.input_file(args.data / relative)
     seed_catalogs(graph, args.world_db, config)
     result = graph.run(stream=True)
     result["config_sha256"] = digest(args.config)
