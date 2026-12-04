@@ -114,7 +114,7 @@ def write_empty_ui_db2(data):
     (forever_atlas / 'UiTextureAtlas.csv').write_text(
         'ID,FileDataID,UiTextureAtlasSetID\n'
     )
-    forever_map = data / 'db2/forever'
+    forever_map = data / 'db2/1.60.1.70205'
     forever_map.mkdir(parents=True, exist_ok=True)
     (forever_map / 'Map.csv').write_text(tables['Map'])
     write_housing_catalog(data)
@@ -349,7 +349,7 @@ class PlayerBundleTest(unittest.TestCase):
                             'UiTextureAtlasMember', 'UiTextureAtlas',
                             'Map', 'MapLoadingScreen', 'LoadingScreens',
                         )},
-                        'db2/forever/Map.csv',
+                        'db2/1.60.1.70205/Map.csv',
                         'db2/1.60.1.70938/UiTextureAtlasMember.csv',
                         'db2/1.60.1.70938/UiTextureAtlas.csv',
                         'forever-1.60.1.70205/models/a.m2',
@@ -428,7 +428,7 @@ class PlayerBundleTest(unittest.TestCase):
                 (tables / f'{name}.csv').write_text(content)
 
             (tables / 'Map.csv').write_text('ID,Directory,LoadingScreenID\n0,Azeroth,4\n')
-            (data / 'db2/forever/Map.csv').write_text(
+            (data / 'db2/1.60.1.70205/Map.csv').write_text(
                 'ID,Directory,LoadingScreenID\n0,Azeroth,7\n2,NewMap,9\n'
             )
             (tables / 'MapLoadingScreen.csv').write_text('MapID,LoadingScreenID\n0,8\n')
