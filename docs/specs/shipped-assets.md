@@ -15,7 +15,9 @@ against `cache/runtime-listfile.sha256`. It opens the exact index read-only for
 both path-to-FDID and FDID-to-path lookups. If the index is missing or corrupt,
 startup fails with the expected path. Do not open the CSV, local cache, or an
 alternate index in this mode. Development mapping caches belong in the resolver
-cache root.
+cache root. The closure audit uses the same index for both lookup directions.
+A selected map's declared horizon WDL is required even when only one tile is
+in scope.
 The single `guard_casc_access` policy check protects low-level CASC entry and
 install discovery, including direct resolver construction and terrain raw DB2
 requests. No archive, root, encoding, keyring or listfile-driven extraction occurs.

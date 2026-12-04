@@ -246,10 +246,10 @@ def seed_terrain(graph, config):
         elif "wdt_fdid" not in map_spec:
             # Raw discovery of a map with no declared WDT identity.
             seed_named_tiles(graph, map_spec, named_tiles)
-        if tiles == "all":
-            logical = f"world/maps/{directory}/{directory}.wdl"
-            if logical in graph.by_path:
-                graph.named(logical, "wdl", f"map {map_spec['id']} wdl", None)
+        logical = f"world/maps/{directory}/{directory}.wdl"
+        horizon = graph.runtime_paths.get(logical)
+        if horizon is not None:
+            graph.add_flat(horizon, 'wdl', f"map {map_spec['id']} horizon ({logical})")
         selected.update((map_spec["id"], x, y) for x, y in named_tiles)
     return selected
 

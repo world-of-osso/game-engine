@@ -698,13 +698,12 @@ def main():
     from runtime_listfile_bundle import RUNTIME_LISTFILE_FILES, verify_runtime_listfile
 
     config = json.loads(args.config.read_text())
-    paths, _ = read_listfile(args.data / "community-listfile.csv")
     listfile_error = None
     try:
-        runtime_paths = verify_runtime_listfile(args.data, read_paths=True)
+        paths, runtime_paths = verify_runtime_listfile(args.data, read_paths=True)
     except (OSError, ValueError) as error:
         listfile_error = str(error)
-        runtime_paths = {}
+        paths, runtime_paths = {}, {}
     graph = ReceiptClosure(
         args.data,
         paths,

@@ -27,7 +27,16 @@ def verify_runtime_listfile(data, *, read_paths=False):
             source = data / SOURCE
             if sources != [(sha256(source),)]:
                 raise ValueError(f'Shipped listfile {index} was not built from {source}')
-            if read_paths:
-                return dict(connection.execute('SELECT lower_path, fdid FROM listfile_entries'))
+            if connection.execute('PRAGMA user_version').fetchone() != (1,):
+                raise ValueError(f'Unsupported shipped listfile schema: {index}')
+            select = 'SELECT fdid, lower_path FROM listfile_entries'
+            if not read_paths:
+                connection.execute(select + ' LIMIT 0')
+                return None
+            by_fdid, by_path = {}, {}
+            for fdid, path in connection.execute(select):
+                by_fdid[fdid] = path
+                by_path[path] = fdid
+            return by_fdid, by_path
     except sqlite3.Error as error:
         raise ValueError(f'Cannot read shipped listfile {index}: {error}') from error

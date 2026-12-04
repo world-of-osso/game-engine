@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import closing
+from runtime_listfile_fixture import write_runtime_listfile
 from pathlib import Path
 
 
@@ -74,20 +75,6 @@ def write_housing_catalog(data, map_ids=()):
             )
 
 
-def write_runtime_listfile(data):
-    source = data / 'community-listfile.csv'
-    source.write_text('123;Interface/Proof.blp\n')
-    index = data / 'cache/runtime-listfile.sqlite'
-    index.parent.mkdir(exist_ok=True)
-    with closing(sqlite3.connect(index)) as connection, connection:
-        connection.execute('CREATE TABLE shipped_listfile(source_sha256 TEXT NOT NULL)')
-        connection.execute('INSERT INTO shipped_listfile VALUES (?)', (hashlib.sha256(source.read_bytes()).hexdigest(),))
-        connection.execute('CREATE TABLE listfile_entries(fdid INTEGER PRIMARY KEY, path TEXT, lower_path TEXT UNIQUE)')
-        connection.execute("INSERT INTO listfile_entries VALUES (123,'Interface/Proof.blp','interface/proof.blp')")
-        connection.execute('PRAGMA user_version = 1')
-    (data / 'cache/runtime-listfile.sha256').write_text(hashlib.sha256(index.read_bytes()).hexdigest() + '\n')
-
-
 DIRECT_UI_TEXTURES = (
     130757, 423808, 423811, 516763, 516764, 796423, 796424,
     235399, 1342533, 1342537, 1342538, 131139,
@@ -147,7 +134,9 @@ class PlayerBundleTest(unittest.TestCase):
             index = root / 'cache/runtime-listfile.sqlite'
             snapshot = bundle.snapshot_sqlite_sources({'data/cache/runtime-listfile.sqlite': index}, root / 'snapshots')
             self.assertEqual(snapshot, {'data/cache/runtime-listfile.sqlite': index})
-            bundle.verify_runtime_listfile(root)
+            by_fdid, by_path = bundle.verify_runtime_listfile(root, read_paths=True)
+            self.assertEqual(by_fdid, {123: 'interface/proof.blp'})
+            self.assertEqual(by_path, {'interface/proof.blp': 123})
             source = root / 'community-listfile.csv'
             original = source.read_bytes()
             source.write_bytes(b'123;Interface/Different.blp\n')
