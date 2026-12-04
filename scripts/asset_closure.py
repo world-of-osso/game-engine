@@ -414,20 +414,22 @@ class RawByteGraph:
                 if len(payload) != 16:
                     raise ValueError("SKPD requires 16 bytes")
                 self.add(u32(payload, 8), "skel", "SKPD parent skeleton", fdid)
-            elif tag in {"BFID", "PFID"}:
-                # wowdev/pywowlib m2_file.py / file_formats/m2_format.py:
-                # BFID lists .bone poses; PFID is one .phys satellite FDID.
+            elif tag == "BFID":
                 # Player customization uses the selected BFID; collect all alternatives.
-                # PFID is inventoried here without claiming runtime physics support.
-                if tag == "PFID" and len(payload) != 4:
-                    raise ValueError("PFID requires one 4-byte physics FDID")
                 for index, value in enumerate(integers(payload)):
-                    self.add(
-                        value,
-                        "bone" if tag == "BFID" else "phys",
-                        f"{tag}[{index}]",
-                        fdid,
+                    self.add(value, "bone", f"BFID[{index}]", fdid)
+            elif tag == "PFID":
+                if len(payload) != 4:
+                    raise ValueError("PFID requires one 4-byte physics FDID")
+                physics_fdid = u32(payload)
+                if self.receipt_audit and physics_fdid:
+                    # The native M2 model/collision readers do not open .phys files.
+                    self.resolve(
+                        "model_unused_physics", fdid, "not_needed",
+                        f"PFID[0] FDID {physics_fdid}: no native PHYS reader",
                     )
+                else:
+                    self.add(physics_fdid, "phys", "PFID[0]", fdid)
         if kind == "m2":
             if raw is None or raw[:4] != b"MD20":
                 raise ValueError("no MD20/MD21 model header")

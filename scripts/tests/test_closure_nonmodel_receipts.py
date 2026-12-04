@@ -198,28 +198,6 @@ class NonModelReceiptTests(unittest.TestCase):
                 asset = graph.run()["assets"][0]
                 self.assertEqual(asset["identity_status"], "unverified")
 
-    def test_only_reachable_pfid_satellite_qualifies_opaque_bytes(self):
-        relative = 'models/102.phys'
-        payload = b'opaque physics bytes'
-        parent = model(chunk('PFID', struct.pack('<I', 102)))
-        self.put('models/130629.m2', parent)
-        self.receipt('models/130629.m2', 130629, 'm2', parent)
-        self.put(relative, payload)
-        self.receipt(relative, 102, 'phys', payload)
-        graph = self.graph()
-        graph.add_flat(130629, 'm2', 'native stars root')
-        physics = next(row for row in graph.run()['assets'] if row['type'] == 'phys')
-        self.assertEqual(physics['identity_status'], 'verified_receipt')
-        self.assertFalse(physics['receipt_selected'])
-        self.assertEqual(physics['locations'], [relative])
-        self.put(relative, b'tampered physics data')
-        graph = self.graph()
-        graph.add_flat(130629, 'm2', 'native stars root')
-        result = graph.run()
-        physics = next(row for row in result['assets'] if row['type'] == 'phys')
-        self.assertEqual(physics['identity_status'], 'unverified')
-        self.assertTrue(any(row['code'] == 'file_receipt_mismatch' for row in result['unresolved']))
-
     def test_native_shared_stars_only_use_flat_primary_skin_and_retail_receipts(self):
         for path, fdid, kind, raw in [
             ("models/130629.m2", 130629, "m2", model(chunk("SFID", struct.pack("<I", 42)))),
