@@ -416,6 +416,25 @@ class ReceiptClosureTests(unittest.TestCase):
         )
         self.assertEqual(manifest["summary"]["missing"], 0)
 
+    def test_shared_flat_sound_preserves_every_distinct_source_edge_once(self):
+        graph = self.auditor()
+        parents = [100, 102, 101, 102, 100, 103]
+        for parent in parents:
+            graph.add_flat(200, "ogg", "footstep SoundKit 9", parent)
+        graph.add_flat(200, "ogg", "footstep SoundKit 10", 100)
+        self.put("sounds/200.ogg", b"OggSfixture")
+        sound = graph.run()["assets"][0]
+        self.assertEqual(sound["fdid"], 200)
+        self.assertEqual(sound["source_edges"], [
+            {"parent_product": None, "parent_build_key": None,
+             "parent_fdid": parent, "reason": reason}
+            for parent, reason in [
+                (100, "footstep SoundKit 9"), (102, "footstep SoundKit 9"),
+                (101, "footstep SoundKit 9"), (103, "footstep SoundKit 9"),
+                (100, "footstep SoundKit 10"),
+            ]
+        ])
+
     def test_changed_payload_cannot_retain_verified_identity_on_graph_recheck(self):
         row = self.publish("wow", 10, "m2", model())
         graph = self.auditor()
