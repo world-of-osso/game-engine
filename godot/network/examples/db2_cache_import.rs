@@ -34,7 +34,7 @@ fn import_caches(data: &std::path::Path) -> Result<(), String> {
         "{}",
         outfit_catalog_db::import_outfit_links_cache(data)?.display()
     );
-    let paths = spell_catalog::SpellCatalogPaths::for_data_dir(data);
+    let paths = spell_catalog::SpellCatalogPaths::for_data_dir(data, &data.join("cache"));
     spell_catalog::load_spell_catalog(&paths)?;
     println!("{}", paths.cache_path.display());
     let db2 = data.join("db2/active");

@@ -14,7 +14,8 @@ fn retail_war_mode_control_exists_but_requires_authoritative_context_in_both_ski
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let mut state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+        let mut state =
+            load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
         let mut shared = SharedContext::new();
         shared.insert(state.clone());
         let mut registry = FrameRegistry::new(1920.0, 1080.0);
@@ -134,7 +135,8 @@ fn three_source_pvp_slots_and_authoritative_choice_actions_render_in_both_skins(
     };
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let mut state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+        let mut state =
+            load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
         state.talents.as_mut().unwrap().pvp = Some(talents.clone());
         state.talents.as_mut().unwrap().pvp_slot = Some(1);
         let mut shared = SharedContext::new();

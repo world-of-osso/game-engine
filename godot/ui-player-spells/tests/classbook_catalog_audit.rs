@@ -8,7 +8,8 @@ use game_engine_ui_player_spells::spellbook_preview::load_class_preview_state;
 #[ignore = "data-only coverage report, run explicitly with --nocapture"]
 fn emit_classbook_catalog_coverage() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let mut classes: Vec<_> = catalog.tabs.class_names.iter().collect();
     classes.sort_by_key(|(id, _)| **id);
     for (&class, name) in classes {
@@ -60,14 +61,24 @@ fn emit_classbook_catalog_coverage() {
                         .is_some_and(|spell| spell.spellbook.lists(true))
                 })
                 .count();
-            let book_error =
-                load_class_preview_state(&data, PlayerSpellsTab::Spellbook, class, spec)
-                    .err()
-                    .unwrap_or_default();
-            let talent_error =
-                load_class_preview_state(&data, PlayerSpellsTab::Talents, class, spec)
-                    .err()
-                    .unwrap_or_default();
+            let book_error = load_class_preview_state(
+                &data,
+                &data.join("cache"),
+                PlayerSpellsTab::Spellbook,
+                class,
+                spec,
+            )
+            .err()
+            .unwrap_or_default();
+            let talent_error = load_class_preview_state(
+                &data,
+                &data.join("cache"),
+                PlayerSpellsTab::Talents,
+                class,
+                spec,
+            )
+            .err()
+            .unwrap_or_default();
             let graph = load_talent_page(
                 &data
                     .join("db2")

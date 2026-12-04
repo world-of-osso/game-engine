@@ -46,9 +46,10 @@ impl RegistryUi {
                 _ => return Err(format!("Unknown offline PlayerSpells page: {page}")),
             };
             let data = game_engine_ui_model::paths::resolve_data_path("");
+            let cache = crate::user_cache::directory();
             let mut state = match read_preview_selection()? {
-                Some((class, spec)) => load_class_preview_state(&data, tab, class, spec)?,
-                None => load_preview_state(&data, tab)?,
+                Some((class, spec)) => load_class_preview_state(&data, &cache, tab, class, spec)?,
+                None => load_preview_state(&data, &cache, tab)?,
             };
             if tab == PlayerSpellsTab::Talents
                 && std::env::var("GODOT_TALENT_PENDING").as_deref() == Ok("1")
@@ -145,7 +146,8 @@ fn load_talent_preview_tooltip(
         SpellCatalogPaths, SpellTextContext, load_spell_catalog,
     };
     use game_engine_ui_model::game_tooltip::spell::{SpellTooltipInput, spell_tooltip};
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(data))?;
+    let paths = SpellCatalogPaths::for_data_dir(data, &crate::user_cache::directory());
+    let catalog = load_spell_catalog(&paths)?;
     let spell = catalog
         .get(id)
         .ok_or_else(|| format!("Talents preview lacks local spell {id}"))?;

@@ -13,7 +13,8 @@ const UNDEFINED_MONK_ENTRIES: &[u32] = &[124870, 124883, 125051];
 #[test]
 fn every_specialization_talent_entry_has_authentic_shipped_icon() {
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let mut decoded = BTreeMap::<u32, Result<(), String>>::new();
     let mut failures = Vec::new();
     let mut specs = 0;

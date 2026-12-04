@@ -40,6 +40,7 @@ fn load_sidebarbinds_state() -> Result<MainActionBarState, String> {
     let data = game_engine_ui_model::paths::resolve_data_path("");
     let book = game_engine_ui_player_spells::spellbook_preview::load_preview_state(
         &data,
+        &crate::user_cache::directory(),
         PlayerSpellsTab::Spellbook,
     )?;
     let icons: Vec<_> = book

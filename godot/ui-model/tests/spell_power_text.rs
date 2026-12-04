@@ -21,7 +21,7 @@ fn data_dir() -> PathBuf {
 fn catalog() -> &'static SpellCatalogData {
     static CATALOG: OnceLock<SpellCatalogData> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        let mut paths = SpellCatalogPaths::for_data_dir(&data_dir());
+        let mut paths = SpellCatalogPaths::for_data_dir(&data_dir(), &std::env::temp_dir());
         paths.cache_path = std::env::temp_dir().join(format!(
             "ui_model_spell_power_text_{}.bin",
             std::process::id()

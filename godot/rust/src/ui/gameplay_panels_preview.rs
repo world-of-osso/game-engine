@@ -288,6 +288,7 @@ impl RegistryUi {
                 let mut state =
                     game_engine_ui_player_spells::spellbook_preview::load_preview_state(
                         &data,
+                        &crate::user_cache::directory(),
                         game_engine_ui_model::player_spells_data::PlayerSpellsTab::Talents,
                     )?;
                 let talents = state

@@ -292,10 +292,7 @@ fn load_catalog(data_root: &std::path::Path) -> BackgroundLoad<Result<SpellVisua
     let db2 = data_root.join(DB2_DIR);
     let cache_root = std::env::var_os(SPELL_VISUAL_CACHE_DIR_OVERRIDE)
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let path = godot::classes::ProjectSettings::singleton().globalize_path("user://cache");
-            PathBuf::from(path.to_string())
-        });
+        .unwrap_or_else(crate::user_cache::directory);
     BackgroundLoad::start("spell-visuals", move || {
         let cache = cache_root.join(SpellVisualCatalog::cache_file_name(&db2)?);
         SpellVisualCatalog::load(&db2, &cache).map_err(|error| format!("Spell visuals: {error}"))

@@ -20,9 +20,10 @@ const KNOWN_SPELLS: [u32; 11] = [
 
 pub fn load_preview_state(
     data: &std::path::Path,
+    cache_dir: &std::path::Path,
     tab: PlayerSpellsTab,
 ) -> Result<SpellbookFrameState, String> {
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(data))?;
+    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(data, cache_dir))?;
     for id in KNOWN_SPELLS {
         if catalog.get(id).is_none() {
             return Err(format!("Spellbook preview requires local spell {id}"));
@@ -60,11 +61,12 @@ pub fn load_preview_state(
 /// Explicit class/spec catalog preview, independent of the legacy Mage snapshot.
 pub fn load_class_preview_state(
     data: &std::path::Path,
+    cache_dir: &std::path::Path,
     tab: PlayerSpellsTab,
     class: u32,
     spec: u32,
 ) -> Result<SpellbookFrameState, String> {
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(data))?;
+    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(data, cache_dir))?;
     let class_name = catalog
         .tabs
         .class_names

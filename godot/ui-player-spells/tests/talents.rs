@@ -14,7 +14,8 @@ fn arcane_talents_render_real_icons_positions_edges_and_staged_choices_in_both_s
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+        let state =
+            load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
         let mut shared = SharedContext::new();
         shared.insert(state.clone());
         let mut registry = FrameRegistry::new(1920.0, 1080.0);
@@ -84,7 +85,7 @@ fn arcane_talents_render_real_icons_positions_edges_and_staged_choices_in_both_s
 fn cached_spellbook_talents_rebuild_forever_rank_art_on_skin_change() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let state = load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let mut shared = SharedContext::new();
     shared.insert(state);
     shared.insert(ActiveSkin::Modern);
@@ -108,7 +109,8 @@ fn talent_tree3_available_icons_and_spec_background_are_authored_in_both_skins()
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+        let state =
+            load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
         let view = state.talents.as_ref().unwrap();
         let (node, entry) = view
             .graph
@@ -176,7 +178,8 @@ fn talent_tree3_available_icons_and_spec_background_are_authored_in_both_skins()
 fn talent_tree3_choice_flyout_is_a_horizontal_authored_icon_row_above_its_node() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let mut state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let mut state =
+        load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let view = state.talents.as_mut().unwrap();
     let mut editor = view.editor.clone();
     // Project the choice popup independently of its locked-node purchase gate.
@@ -221,7 +224,8 @@ fn talent_tree3_headers_separate_spec_name_and_green32px_points_and_forever_skin
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+        let state =
+            load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
         let mut shared = SharedContext::new();
         shared.insert(state.clone());
         let mut registry = FrameRegistry::new(1920.0, 1080.0);
@@ -275,7 +279,7 @@ fn talent_tree3_headers_separate_spec_name_and_green32px_points_and_forever_skin
 fn talent_tree3_edges_and_node_hover_use_authored_atlases() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let state = load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let mut shared = SharedContext::new();
     shared.insert(state.clone());
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
@@ -321,7 +325,7 @@ fn talent_tree3_edges_and_node_hover_use_authored_atlases() {
 fn talent_tree3_hero_selector_has_retail_headline_and_available_currency() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let state = load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let mut shared = SharedContext::new();
     shared.insert(state.clone());
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
@@ -361,7 +365,8 @@ fn talent_tree3_hero_dialog_anchors_to_ui_parent_and_covers_the_underlying_windo
     use ui_toolkit::layout_values::Val;
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let mut state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let mut state =
+        load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let view = state.talents.as_mut().unwrap();
     view.editor.choice_node = Some(view.graph.hero_selection.as_ref().unwrap().id);
     let mut shared = SharedContext::new();
@@ -403,7 +408,8 @@ fn talent_tree3_hero_staging_keeps_dialog_apply_and_authored_close_control() {
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let mut state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+        let mut state =
+            load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
         let view = state.talents.as_mut().unwrap();
         let selector = view.graph.hero_selection.as_ref().unwrap();
         let (node, entry, subtree) = (
@@ -472,7 +478,7 @@ fn talent_tree3_hero_staging_keeps_dialog_apply_and_authored_close_control() {
 fn talent_tree3_gate_badge_uses_retail_numeric_text_instead_of_overlapping_hero_nodes() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let state = load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let view = state.talents.as_ref().unwrap();
     let gate = view
         .gates_for_nodes(&view.graph.spec.nodes)
@@ -508,7 +514,7 @@ fn talent_tree3_gate_badge_uses_retail_numeric_text_instead_of_overlapping_hero_
 fn talent_tree3_entry_tooltips_show_actual_choice_rank_and_never_route_navigation_as_a_spell() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let state = load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let view = state.talents.unwrap();
     let tooltip = view
         .entry_tooltip(108654, 134183, Default::default())
@@ -535,7 +541,7 @@ fn talent_tree3_entry_tooltips_show_actual_choice_rank_and_never_route_navigatio
 fn talent_tree3_real_gates_show_remaining_earlier_row_cost() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+    let state = load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
     let mut shared = SharedContext::new();
     shared.insert(state.clone());
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
@@ -587,7 +593,8 @@ fn talents_pending_ranks_counters_apply_and_choice_elements_match_both_skins() {
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let mut state = load_preview_state(&data, PlayerSpellsTab::Talents).unwrap();
+        let mut state =
+            load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap();
         stage_talent_preview(&mut state).unwrap();
         let view = state.talents.as_mut().unwrap();
         assert!(view.editor.dirty());
@@ -648,7 +655,8 @@ fn shaman_initial_spec_shows_unlock_state_and_elemental_background_is_authored()
 
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
 
     assert_eq!(catalog.tabs.specs[&1444].class_id, 7);
     assert!(game_engine_ui_model::talents::is_initial_specialization(&catalog, 1444).unwrap());
@@ -664,6 +672,7 @@ fn shaman_initial_spec_shows_unlock_state_and_elemental_background_is_authored()
     set_thread_skin(ActiveSkin::Forever);
     let mut state = game_engine_ui_player_spells::spellbook_preview::load_class_preview_state(
         &data,
+        &data.join("cache"),
         PlayerSpellsTab::Talents,
         7,
         262,
@@ -691,6 +700,7 @@ fn shaman_initial_spec_shows_unlock_state_and_elemental_background_is_authored()
 
     let state = game_engine_ui_player_spells::spellbook_preview::load_class_preview_state(
         &data,
+        &data.join("cache"),
         PlayerSpellsTab::Talents,
         7,
         262,

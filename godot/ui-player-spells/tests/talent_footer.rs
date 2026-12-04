@@ -14,7 +14,7 @@ use ui_toolkit::{
 fn state() -> game_engine_ui_player_spells::spellbook_frame_component::SpellbookFrameState {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    load_preview_state(&data, PlayerSpellsTab::Talents).unwrap()
+    load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents).unwrap()
 }
 
 #[test]

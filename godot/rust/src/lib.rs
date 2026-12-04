@@ -171,6 +171,7 @@ mod ui_scale;
 mod unit_menu;
 mod unit_pick;
 mod unit_portraits;
+mod user_cache;
 mod vignettes;
 mod vigor;
 mod waypoint_path;

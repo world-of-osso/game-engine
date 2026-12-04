@@ -7,13 +7,10 @@ use crate::rebuild_guard::ThemeOverrides;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use game_engine_core::spell_catalog::{
-    SPELL_DB2_BUILD, SpellCatalogData, SpellCatalogPaths, load_spell_catalog,
-};
+use game_engine_core::spell_catalog::{SpellCatalogData, SpellCatalogPaths, load_spell_catalog};
 use godot::{
     classes::{
         Camera3D, CanvasLayer, INode3D, InputEvent, InputEventKey, InputEventMouseButton, Label,
-        ProjectSettings,
     },
     global::{Key, MouseButton},
     prelude::*,
@@ -369,12 +366,7 @@ impl WowNameplateDebug {
 }
 
 fn spell_catalog_loader(data_root: &std::path::Path) -> Receiver<Result<SpellCatalogData, String>> {
-    let mut paths = SpellCatalogPaths::for_data_dir(data_root);
-    paths.cache_path = PathBuf::from(
-        ProjectSettings::singleton()
-            .globalize_path(&format!("user://spell_catalog-{SPELL_DB2_BUILD}.bin"))
-            .to_string(),
-    );
+    let paths = SpellCatalogPaths::for_data_dir(data_root, &crate::user_cache::directory());
     let (send, receive) = mpsc::channel();
     game_engine_core::worker_shutdown::track(std::thread::spawn(move || {
         let _ = send.send(load_spell_catalog(&paths));

@@ -401,7 +401,7 @@ fn specialization_page_uses_class_data_and_marks_only_server_active_spec() {
     use game_engine_ui_model::player_spells_data::PlayerSpellsTab;
     use game_engine_ui_player_spells::spellbook_frame_component::specialization_choices;
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/data");
-    let mut paths = SpellCatalogPaths::for_data_dir(&root);
+    let mut paths = SpellCatalogPaths::for_data_dir(&root, &root.join("cache"));
     paths.cache_path = std::env::temp_dir().join(format!("spelltabs-{}.bin", std::process::id()));
     let catalog = load_spell_catalog(&paths).unwrap();
     std::fs::remove_file(paths.cache_path).unwrap();

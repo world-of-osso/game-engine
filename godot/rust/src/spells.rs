@@ -20,12 +20,9 @@ mod spellbook;
 mod survival_bar;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use game_engine_core::spell_catalog::{
-    SPELL_DB2_BUILD, SpellCatalogData, SpellCatalogPaths, load_spell_catalog,
-};
+use game_engine_core::spell_catalog::{SpellCatalogData, SpellCatalogPaths, load_spell_catalog};
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::main_action_bar_component::{
     ActionBar, MAIN_BAR_BUTTONS, pressed_action_buttons,
@@ -33,7 +30,6 @@ use game_engine_ui_model::main_action_bar_component::{
 use game_engine_ui_player_spells::spellbook_frame_component::{
     SpellbookFrameState, pressed_player_spells_tab,
 };
-use godot::classes::ProjectSettings;
 use godot::prelude::*;
 
 use crate::frame_error::{FrameError, report_once};
@@ -241,12 +237,8 @@ impl SpellsHud {
     fn poll_catalog(&mut self, data_root: &std::path::Path) {
         match &self.catalog {
             CatalogLoad::Idle => {
-                let mut paths = SpellCatalogPaths::for_data_dir(data_root);
-                paths.cache_path = PathBuf::from(
-                    ProjectSettings::singleton()
-                        .globalize_path(&format!("user://spell_catalog-{SPELL_DB2_BUILD}.bin"))
-                        .to_string(),
-                );
+                let paths =
+                    SpellCatalogPaths::for_data_dir(data_root, &crate::user_cache::directory());
                 let (send, receive) = mpsc::channel();
                 game_engine_core::worker_shutdown::track(std::thread::spawn(move || {
                     let _ = send.send(load_spell_catalog(&paths));

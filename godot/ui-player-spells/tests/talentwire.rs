@@ -7,7 +7,7 @@ use shared::protocol::{
 
 fn view() -> TalentView {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    load_preview_state(&data, PlayerSpellsTab::Talents)
+    load_preview_state(&data, &data.join("cache"), PlayerSpellsTab::Talents)
         .unwrap()
         .talents
         .unwrap()

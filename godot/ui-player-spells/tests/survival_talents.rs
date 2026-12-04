@@ -26,7 +26,8 @@ const LEVEL: u8 = 20;
 fn medic_view() -> TalentView {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let mut view = load_survival_talent_view(&data, MEDIC_TREE, &catalog).unwrap();
     view.level = LEVEL;
     view.editor.receive_snapshot(TraitConfigSnapshot {

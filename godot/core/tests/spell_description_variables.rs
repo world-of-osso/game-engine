@@ -187,7 +187,7 @@ fn arithmetic_honours_its_decimal_suffix() {
 #[test]
 fn crusader_strike_reads_its_attack_power_damage_variable() {
     let data_dir: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
-    let mut paths = SpellCatalogPaths::for_data_dir(&data_dir);
+    let mut paths = SpellCatalogPaths::for_data_dir(&data_dir, &std::env::temp_dir());
     paths.cache_path = std::env::temp_dir().join(format!(
         "spell_description_variables_{}.bin",
         std::process::id()
