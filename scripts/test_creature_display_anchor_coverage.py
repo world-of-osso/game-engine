@@ -10,6 +10,8 @@ import sqlite3
 import struct
 from pathlib import Path
 
+from db2_source import open_selected_csv
+
 # VERIFIED: These are the only spawned IDs absent from Retail 12.1.5.70448 and Forever
 # 1.60.1.70205 DB2 exports; the lead excludes this exact set as a separate Wrath content gap.
 # The coverage check requires the actual missing set to equal this list exactly.
@@ -26,7 +28,7 @@ WRATH_ONLY_DISPLAY_IDS = frozenset(
 
 
 def read_table(path: Path) -> dict[int, dict[str, str]]:
-    with path.open(newline="", encoding="utf-8") as source:
+    with open_selected_csv(path) as source:
         return {int(row["ID"]): row for row in csv.DictReader(source)}
 
 

@@ -68,6 +68,23 @@ class RoutedAliases(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'expected an explicit versioned'):
                         open_pinned_csv(data / name)
 
+    def test_spawn_anchor_cli_reader_checks_active_bytes(self):
+        from test_creature_display_anchor_coverage import read_table
+
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            active = data / 'db2/active'
+            active.mkdir(parents=True)
+            path = active / 'CreatureModelData.csv'
+            path.write_text('ID,FileDataID\n1,100\n')
+            with self.assertRaises(FileNotFoundError):
+                read_table(path)
+            write_retail_csv_routes(data)
+            self.assertEqual(read_table(path)[1]['FileDataID'], '100')
+            path.write_text('ID,FileDataID\n1,200\n')
+            with self.assertRaisesRegex(ValueError, 'SHA-256 differs'):
+                read_table(path)
+
     def test_music_generator_requires_area_alias_and_active_sound_routes(self):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory)

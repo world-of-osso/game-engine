@@ -3,6 +3,8 @@
 import csv
 import struct
 
+from db2_source import open_pinned_csv
+
 TABLES = {
     "LiquidType": 1371380,
     "LiquidMaterial": 1132538,
@@ -14,7 +16,7 @@ TABLES = {
 def read_tables(data, build):
     tables = {}
     for name in TABLES:
-        with (data / "db2" / build / f"{name}.csv").open(newline="") as handle:
+        with open_pinned_csv(data / 'db2' / build / f'{name}.csv') as handle:
             tables[name] = list(csv.DictReader(handle))
     return tables
 
