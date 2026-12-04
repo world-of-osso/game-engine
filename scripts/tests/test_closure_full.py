@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from asset_closure import RawByteGraph
 from closure_seeds import seed_terrain, seed_catalogs
+from test_asset_closure import wdt_fixture
 
 
 def chunk(tag, payload):
@@ -22,8 +23,9 @@ class FullRootsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)
             (data / "terrain").mkdir()
-            maid = struct.pack("<8I", 20, 0, 0, 0, 0, 21, 0, 0)
-            (data / "terrain/10.wdt").write_bytes(chunk("MAID", maid))
+            (data / "terrain/10.wdt").write_bytes(
+                wdt_fixture([0], {0: (20, 0, 0, 0, 0, 21, 0, 0)})
+            )
             (data / "terrain/20.adt").write_bytes(chunk("MVER", struct.pack("<I", 18)))
             graph = RawByteGraph(
                 data, {10: "world/maps/newmap/newmap.wdt"}, "wow", "fixture"
@@ -39,13 +41,41 @@ class FullRootsTests(unittest.TestCase):
             self.assertEqual(result["summary"]["present"], 2)
             self.assertEqual(result["summary"]["missing"], 1)
 
+    def test_selected_wdt_uses_maid_ids_and_only_active_selected_tiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            (data / "terrain").mkdir()
+            (data / "terrain/10.wdt").write_bytes(wdt_fixture([0, 1], {
+                0: (20, 21, 22, 23, 24, 25, 26, 27),
+                1: (30, 0, 0, 0, 0, 0, 0, 0),
+                2: (40, 0, 0, 0, 0, 0, 0, 0),
+            }))
+            paths = {99: "world/maps/fixture/fixture_0_0.adt"}
+            graph = RawByteGraph(data, paths, "wow", "fixture")
+            seed_terrain(graph, {"maps": [{
+                "id": 1, "directory": "fixture", "tiles": [[0, 0], [2, 0]],
+                "wdt_fdid": 10,
+            }]})
+            result = graph.run()
+            self.assertEqual(
+                {row["fdid"] for row in result["assets"]}, {10, *range(20, 28)}
+            )
+            self.assertTrue(any(
+                row["code"] == "inactive_wdt_tile" and "2,0" in row["reason"]
+                for row in result["unresolved"]
+            ))
+            self.assertTrue(all(
+                any(edge["parent_fdid"] == 10 for edge in row["edges"])
+                for row in result["assets"] if row["fdid"] != 10
+            ))
+
     def test_wdt_global_wmo_is_a_required_dependency(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)
             (data / "terrain").mkdir()
             placement = bytes(64)
             (data / "terrain/10.wdt").write_bytes(
-                chunk("MWMO", b"world/global.wmo\0") + chunk("MODF", placement)
+                wdt_fixture() + chunk("MWMO", b"world/global.wmo\0") + chunk("MODF", placement)
             )
             graph = RawByteGraph(
                 data,

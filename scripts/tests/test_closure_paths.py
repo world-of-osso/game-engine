@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from asset_closure import RawByteGraph, read_listfile
-from test_asset_closure import chunk, ints, model
+from test_asset_closure import chunk, ints, model, wdt_fixture
 
 
 class PathTests(unittest.TestCase):
@@ -72,7 +72,7 @@ class PathTests(unittest.TestCase):
 
     def test_declared_map_wdt_fdid_wins_over_named_duplicates(self):
         from closure_seeds import seed_terrain
-        self.put('terrain/10.wdt', chunk('MVER', ints(18), True))
+        self.put('terrain/10.wdt', wdt_fixture())
         graph = RawByteGraph(self.data, {10: 'world/maps/fixture/fixture.wdt', 9: 'world/maps/fixture/fixture.wdt'}, 'wow', 'fixture')
         seed_terrain(graph, {'maps': [{'id': 1, 'directory': 'fixture', 'tiles': 'all', 'wdt_fdid': 10}]})
         result = graph.run()

@@ -194,7 +194,10 @@ fn local_catalog() -> &'static game_engine_core::spell_catalog::SpellCatalogData
         game_engine_ui_model::paths::set_data_root(root.clone()).unwrap();
         game_engine_ui_model::item_catalog::wait_for_item_catalog();
         game_engine_core::spell_catalog::load_spell_catalog(
-            &game_engine_core::spell_catalog::SpellCatalogPaths::for_data_dir(&root),
+            &game_engine_core::spell_catalog::SpellCatalogPaths::for_data_dir(
+                &root,
+                &root.join("cache"),
+            ),
         )
         .unwrap()
     })

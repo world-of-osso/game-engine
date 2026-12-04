@@ -29,15 +29,19 @@ def readonly(path):
 
 
 class Catalogs:
-    def __init__(self, graph):
+    def __init__(self, graph, *, source=None):
         self.graph = graph
+        self.source = source
         self.tables = {}
         self.indices = {}
 
     def rows(self, name):
         if name not in self.tables:
             overrides = self.graph.seeds.get("table_paths", {})
-            if name in overrides:
+            if self.source is not None:
+                directory, _ = self.source
+                path = self.graph.data / directory / (name + ".csv")
+            elif name in overrides:
                 path = self.graph.data / overrides[name]
                 if not self.graph.receipt_audit:
                     self.graph.issue(
@@ -57,7 +61,7 @@ class Catalogs:
                 )
                 self.tables[name] = []
             elif self.graph.receipt_audit and not self.graph.verify_metadata(
-                path, name
+                path, name, product=self.source[1] if self.source else None
             ):
                 self.tables[name] = []
             else:
@@ -233,37 +237,50 @@ def seed_terrain(graph, config):
     for map_spec in config["maps"]:
         directory = map_spec["directory"].lower()
         tiles = map_spec["tiles"]
+        named_tiles = sorted(tiles_by_directory[directory]) if tiles == "all" else tiles
+        fdid = seed_map_wdt(graph, map_spec, directory)
+        if fdid:
+            graph.wdt_selections[graph.asset_key(fdid, "wdt")] = (
+                map_spec, named_tiles
+            )
+        elif "wdt_fdid" not in map_spec:
+            # Raw discovery of a map with no declared WDT identity.
+            seed_named_tiles(graph, map_spec, named_tiles)
         if tiles == "all":
-            tiles = sorted(tiles_by_directory[directory])
-            for kind in ["wdt", "wdl"]:
-                logical = f"world/maps/{directory}/{directory}.{kind}"
-                if kind == "wdt" and "wdt_fdid" in map_spec:
-                    graph.add(
-                        map_spec["wdt_fdid"],
-                        "wdt",
-                        f"Map {map_spec['id']} WdtFileDataID",
-                    )
-                    if not map_spec["wdt_fdid"]:
-                        graph.resolve(
-                            "map_declared_wdt",
-                            None,
-                            "not_needed",
-                            f"Map {map_spec['id']} WdtFileDataID=0; native read_fdid_file rejects zero before file IO, not a supported-map certification",
-                        )
-                elif logical in graph.by_path:
-                    graph.named(logical, kind, f"map {map_spec['id']} {kind}", None)
-        for x, y in tiles:
-            selected.add((map_spec["id"], x, y))
-            for suffix in ["", "_tex0", "_obj0", "_obj1"]:
-                logical = f"world/maps/{directory}/{directory}_{x}_{y}{suffix}.adt"
-                # obj1 is not present in every supported map's format. Enumerate it
-                # only when authored; root/tex0/obj0 are required for this slice.
-                if suffix == "_obj1" and logical not in graph.by_path:
-                    continue
-                graph.named(
-                    logical, "adt", f"map {map_spec['id']} tile {x},{y}{suffix}", None
-                )
+            logical = f"world/maps/{directory}/{directory}.wdl"
+            if logical in graph.by_path:
+                graph.named(logical, "wdl", f"map {map_spec['id']} wdl", None)
+        selected.update((map_spec["id"], x, y) for x, y in named_tiles)
     return selected
+
+
+def seed_map_wdt(graph, map_spec, directory):
+    if "wdt_fdid" in map_spec:
+        fdid = map_spec["wdt_fdid"]
+        if fdid:
+            graph.add(fdid, "wdt", f"Map {map_spec['id']} WdtFileDataID")
+        else:
+            graph.resolve(
+                "map_declared_wdt", None, "not_needed",
+                f"Map {map_spec['id']} WdtFileDataID=0; native read_fdid_file rejects zero before file IO, not a supported-map certification",
+            )
+        return fdid
+    logical = f"world/maps/{directory}/{directory}.wdt"
+    if logical in graph.by_path:
+        return graph.named(logical, "wdt", f"map {map_spec['id']} wdt", None)
+    return None
+
+
+def seed_named_tiles(graph, map_spec, tiles, parent=None):
+    directory = map_spec["directory"].lower()
+    for x, y in tiles:
+        for suffix in ["", "_tex0", "_obj0", "_obj1"]:
+            logical = f"world/maps/{directory}/{directory}_{x}_{y}{suffix}.adt"
+            if suffix == "_obj1" and logical not in graph.by_path:
+                continue
+            graph.named(
+                logical, "adt", f"map {map_spec['id']} tile {x},{y}{suffix}", parent
+            )
 
 
 def seed_skyboxes(graph, catalogs, map_ids):
@@ -715,11 +732,6 @@ def seed_characters(graph, catalogs, selector):
                 graph.issue("missing_metadata_row", f"ChrModel ID={model_id}")
                 continue
             player_displays.add(number(model, "DisplayID"))
-            graph.add(
-                number(model, "SkeletonFileDataID"),
-                "skel",
-                f"ChrModel {model_id} SkeletonFileDataID",
-            )
             character["selected_choices"] = seed_customizations(
                 graph,
                 model_id,
@@ -756,9 +768,147 @@ def record_runtime_metadata(graph):
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
+                receipt = graph.data / "db2/active/receipt.json" if not directory else None
+                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
+            else:
+                graph.input_file(path)
+
+
+def record_runtime_terrain_and_spell_metadata(graph):
+    # MapLiquidCatalog::read reads both products' entire liquid catalogs.
+    liquid_tables = ("LiquidType", "LiquidObject", "LiquidMaterial", "LiquidTypeXTexture")
+    # SpellVisualCatalog::SOURCE_TABLES is the native cache fingerprint contract.
+    spell_tables = (
+        "SpellEffect", "ChrSpecialization", "SpellXSpellVisual", "SpellVisual",
+        "SpellVisualEvent", "SpellVisualKitEffect", "ShadowyEffect",
+        "SpellProceduralEffect", "SpellVisualKitModelAttach", "Positioner",
+        "PositionerState", "PositionerStateEntry", "SpellVisualEffectName",
+        "SpellVisualAnim", "SpellVisualMissile", "AnimKitSegment", "PlayerCondition",
+        "SpellMisc", "SoundKit", "SoundKitEntry", "CreatureSoundData",
+        "CreatureDisplayInfo", "CreatureModelData", "ChrModel", "ChrRaceXChrModel",
+        "WeaponSwingSounds2", "WeaponImpactSounds", "ItemSubClass", "Item",
+        "ItemDisplayInfo", "Material",
+    )
+    sources = (
+        (
+            "db2/active", "wow",
+            (*liquid_tables, *spell_tables, "FootstepTerrainLookup", "TerrainType",
+             "GroundEffectTexture", "AnimationData"),
+        ),
+        ("db2/1.60.1.70205", "wow_classic_beta", liquid_tables),
+    )
+    for directory, product, names in sources:
+        for name in names:
+            path = graph.data / directory / (name + ".csv")
+            if not path.is_file():
+                graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+            elif graph.receipt_audit:
                 graph.verify_metadata(path, name, product=product)
             else:
                 graph.input_file(path)
+
+
+def record_runtime_music_catalogs(graph):
+    # Native sound reads these generated CSVs, not the generator's source tables.
+    for name in ("music_zone_links.csv", "music_manifest.csv"):
+        path = graph.data / name
+        if not path.is_file():
+            graph.issue("missing_generated_catalog", name)
+            continue
+        graph.input_file(path)
+        graph.inputs[name]["generator"] = "scripts/generate_music_manifest.py"
+        graph.inputs[name]["identity_status"] = "unverified_generated_artifact"
+    # Native sound_client also reads the root-level area parent catalog.
+    areas = graph.data / "AreaTable.csv"
+    if not areas.is_file():
+        graph.issue("missing_metadata_file", "AreaTable.csv")
+    elif graph.receipt_audit:
+        graph.verify_metadata(
+            areas, "AreaTable", product="wow",
+            receipt_path=graph.data / "db2/active/receipt.json",
+        )
+    else:
+        graph.input_file(areas)
+
+
+def record_runtime_lighting(graph):
+    # LightingCatalog reads four Retail exports at the data root, parameters
+    # from db2/active, and the separate Forever table set.
+    light_tables = ("Light", "LightData", "ZoneLight", "ZoneLightPoint")
+    param_tables = ("LightParams", "LightSkybox")
+    sources = (
+        ("", "wow", light_tables, "db2/active"),
+        ("db2/active", "wow", param_tables, "db2/active"),
+        (
+            "db2/1.60.1.70205", "wow_classic_beta",
+            (*light_tables, *param_tables), "db2/1.60.1.70205",
+        ),
+    )
+    for directory, product, names, receipt_dir in sources:
+        for name in names:
+            path = graph.data / directory / (name + ".csv")
+            if not path.is_file():
+                graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+            elif graph.receipt_audit:
+                graph.verify_metadata(
+                    path, name, product=product,
+                    receipt_path=graph.data / receipt_dir / "receipt.json",
+                )
+            else:
+                graph.input_file(path)
+
+
+def seed_runtime_sky(graph):
+    from asset_closure import RUNTIME_PLANET_FDIDS, RUNTIME_STARS_FDID
+
+    # LightingCatalog uses an unscoped Retail resolver for these shared assets.
+    previous = graph.product
+    graph.product = "wow"
+    try:
+        graph.add_flat(RUNTIME_STARS_FDID, "m2", "native stars model")
+        for fdid in RUNTIME_PLANET_FDIDS:
+            graph.add_flat(fdid, "blp", "native planet texture")
+    finally:
+        graph.product = previous
+
+
+# LoginRoot reads these filenames directly, not the numeric texture cache.
+LOGIN_BLP_PATHS = {
+    131907: "glues/mainmenu/Glues-BlizzardLogo.blp",
+    374201: "ui/Common-Input-Border-B.blp",
+    374202: "ui/Common-Input-Border-BL.blp",
+    374203: "ui/Common-Input-Border-BR.blp",
+    374204: "ui/Common-Input-Border-L.blp",
+    374205: "ui/Common-Input-Border-M.blp",
+    374206: "ui/Common-Input-Border-R.blp",
+    374207: "ui/Common-Input-Border-T.blp",
+    374208: "ui/Common-Input-Border-TL.blp",
+    374209: "ui/Common-Input-Border-TR.blp",
+}
+LOGIN_CUSTOM_ART = (
+    "glues/common/world-of-osso-background.ktx2",
+    "glues/common/world-of-osso-logo.ktx2",
+    # ui-toolkit's defaultbutton-nineslice-* overrides are shared file art.
+    *(f"ui/login-button-generated-regular-{state}.ktx2"
+      for state in ("normal", "pressed", "highlight", "disabled")),
+)
+
+
+def seed_runtime_login_art(graph):
+    previous = graph.product
+    graph.product = "wow"
+    try:
+        for fdid, path in LOGIN_BLP_PATHS.items():
+            graph.add_flat(fdid, "blp", f"native login UI {path}", exact_path=path)
+    finally:
+        graph.product = previous
+    for relative in LOGIN_CUSTOM_ART:
+        path = graph.data / relative
+        if not path.is_file():
+            graph.issue("missing_generated_ui_art", relative)
+            continue
+        graph.input_file(path)
+        graph.inputs[relative]["identity_status"] = "unverified_generated_artifact"
 
 
 def seed_runtime_fonts(graph):
@@ -776,8 +926,14 @@ def seed_catalogs(graph, world_path, config):
     catalogs = Catalogs(graph)
     graph.seeds = dict(config)
     record_runtime_metadata(graph)
+    seed_runtime_login_art(graph)
     seed_runtime_fonts(graph)
     maps = config["maps"]
+    if maps:
+        record_runtime_terrain_and_spell_metadata(graph)
+        record_runtime_music_catalogs(graph)
+        record_runtime_lighting(graph)
+        seed_runtime_sky(graph)
     if maps == "all" and not graph.receipt_audit:
         maps = [
             {
@@ -790,7 +946,7 @@ def seed_catalogs(graph, world_path, config):
             if row.get("Directory")
         ]
     if graph.receipt_audit:
-        from closure_root_products import seed_map_roots
+        from closure_root_products import seed_map_roots, source_catalog
 
         tiles = seed_map_roots(graph, config)
     else:
@@ -872,9 +1028,15 @@ def seed_catalogs(graph, world_path, config):
                 }
             )
         seed_items(graph, catalogs, db, items)
-        game_objects = seed_game_objects(
-            graph, catalogs, db, config["game_objects"], tiles
-        )
+        if graph.receipt_audit:
+            with source_catalog(graph, "wow") as runtime_catalogs:
+                game_objects = seed_game_objects(
+                    graph, runtime_catalogs, db, config["game_objects"], tiles
+                )
+        else:
+            game_objects = seed_game_objects(
+                graph, catalogs, db, config["game_objects"], tiles
+            )
         selected = {
             "spawns": spawns,
             "displays": npc_ids,
@@ -888,7 +1050,11 @@ def seed_catalogs(graph, world_path, config):
         ).hexdigest()
     seed_displays(graph, catalogs, sorted(player_displays | set(npc_ids)))
     seed_npc_appearance(graph, npc_ids)
-    seed_icons(graph, catalogs, spells)
+    if graph.receipt_audit:
+        with source_catalog(graph, "wow") as runtime_catalogs:
+            seed_icons(graph, runtime_catalogs, spells)
+    else:
+        seed_icons(graph, catalogs, spells)
     if config["spells"] == "all":
         from closure_spell_seeds import seed_spell_visuals
 

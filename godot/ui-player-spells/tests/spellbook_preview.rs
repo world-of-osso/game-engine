@@ -11,10 +11,12 @@ use ui_toolkit::screen::{Screen, SharedContext};
 fn mage_preview_projects_visible_player_spells_in_both_skins_and_all_pages() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
+    let cache = std::env::temp_dir().join(format!("spellbook-preview-{}", std::process::id()));
+    std::fs::create_dir(&cache).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
         for tab in PlayerSpellsTab::ALL {
-            let state = load_preview_state(&data, tab).unwrap();
+            let state = load_preview_state(&data, &cache, tab).unwrap();
             assert_eq!(state.tab, tab);
             assert_eq!(
                 state.categories.first().map(|c| c.name.as_str()),
@@ -51,4 +53,7 @@ fn mage_preview_projects_visible_player_spells_in_both_skins_and_all_pages() {
             assert!(matches!(frame.height, ui_toolkit::frame::Dimension::Fixed(h) if h > 0.0));
         }
     }
+    let paths = game_engine_core::spell_catalog::SpellCatalogPaths::for_data_dir(&data, &cache);
+    assert!(paths.cache_path.is_file());
+    std::fs::remove_dir_all(cache).unwrap();
 }

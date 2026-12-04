@@ -20,7 +20,7 @@ from closure_seeds import (
     seed_item_displays,
     seed_items,
 )
-from test_asset_closure import chunk, model
+from test_asset_closure import chunk, model, wdt_fixture
 
 
 class RootProductTests(unittest.TestCase):
@@ -92,6 +92,8 @@ class RootProductTests(unittest.TestCase):
         return path
 
     def publish(self, product, fdid, kind, raw):
+        if not (self.data / "cache/model-asset-index.json").exists():
+            self.put("cache/model-asset-index.json", b'{"version":1,"assets":[]}')
         key = self.keys[product]
         folder = "textures" if kind == "blp" else "models"
         relative = f"products/{product}/{key}/{folder}/{fdid}.{kind}"
@@ -165,8 +167,11 @@ class RootProductTests(unittest.TestCase):
             },
             **{f"{name}.csv": raw for name, raw in icons.items()},
         }
+        for name, raw in icons.items():
+            self.put(f"db2/active/{name}.csv", raw)
         for relative, raw in tables.items():
             self.put(relative, raw)
+        (self.data / "receipt.json").unlink()
         world = self.empty_world()
         graph = self.graph()
         seed_catalogs(graph, world, self.config)
@@ -215,6 +220,170 @@ class RootProductTests(unittest.TestCase):
             )
         )
 
+    def test_runtime_game_object_and_spell_icon_roots_use_active_retail_tables(self):
+        world = self.empty_world()
+        with closing(sqlite3.connect(world)) as db:
+            db.execute("INSERT INTO content_gameobject_template VALUES(5, 1, 7)")
+            db.commit()
+        for directory, model_id, icon_id in [("active", 123, 456), ("fixture", 999, 888)]:
+            self.put(f"db2/{directory}/GameObjectDisplayInfo.csv", f"ID,FileDataID\n7,{model_id}\n".encode())
+            self.put(f"db2/{directory}/SpellMisc.csv", f"ID,SpellID,DifficultyID,SpellIconFileDataID,ActiveIconFileDataID\n1,100,0,{icon_id},0\n".encode())
+        self.publish("wow", 123, "m2", model())
+        self.put("textures/456.blp", b"BLP2spell")
+        config = dict(self.config, spells=[100])
+        graph = self.graph()
+        seed_catalogs(graph, world, config)
+        result = graph.run()
+        rows = {row["fdid"]: row for row in result["assets"]}
+        self.assertTrue(rows[123]["present"])
+        self.assertTrue(rows[456]["present"])
+        self.assertNotIn(999, rows)
+        self.assertNotIn(888, rows)
+        inputs = {row["path"] for row in result["inputs"]}
+        for name in ("GameObjectDisplayInfo", "SpellMisc"):
+            self.assertIn(f"db2/active/{name}.csv", inputs)
+            self.assertNotIn(f"db2/fixture/{name}.csv", inputs)
+            (self.data / f"db2/active/{name}.csv").unlink()
+        missing = self.graph()
+        seed_catalogs(missing, world, config)
+        refused = missing.run()
+        self.assertFalse({123, 456, 999, 888} & {row["fdid"] for row in refused["assets"]})
+        missing_files = {row["reason"] for row in refused["unresolved"] if row["code"] == "missing_metadata_file"}
+        self.assertTrue({"db2/active/GameObjectDisplayInfo.csv", "db2/active/SpellMisc.csv"} <= missing_files)
+
+    def test_runtime_liquid_catalogs_preserve_paths_and_select_source_rows(self):
+        from closure_seeds import record_runtime_terrain_and_spell_metadata
+        from test_closure_wmo_liquid import root, group
+
+        for directory, texture in [("active", 101), ("1.60.1.70205", 102), ("fixture", 999)]:
+            tables = {
+                "LiquidType": b"ID,MaterialID\n13,1\n",
+                "LiquidMaterial": b"ID\n1\n",
+                "LiquidObject": b"ID,LiquidTypeID\n",
+                "LiquidTypeXTexture": f"ID,LiquidTypeID,FileDataID\n1,13,{texture}\n".encode(),
+            }
+            for name, raw in tables.items():
+                self.put(f"db2/{directory}/{name}.csv", raw)
+        for product in self.keys:
+            self.publish(product, 20, "wmo", root(21, 0))
+            self.publish(product, 21, "wmo", group(0))
+        startup_tables = {
+            "AnimationData": b"ID,Fallback\n1,0\n",
+            "FootstepTerrainLookup": b"ID,SoundID\n1,50\n",
+            "GroundEffectTexture": b"ID,TerrainType\n1,2\n",
+            "SpellEffect": b"ID,SpellID,Effect\n1,100,2\n",
+            "SoundKitEntry": b"ID,SoundKitID,FileDataID\n1,50,60\n",
+        }
+        for name, raw in startup_tables.items():
+            self.put(f"db2/active/{name}.csv", raw)
+        graph = self.graph()
+        record_runtime_terrain_and_spell_metadata(graph)
+        for product in self.keys:
+            graph.add(20, "wmo", "map liquid fixture", product=product)
+        result = graph.run()
+        inputs = {row["path"]: row for row in result["inputs"]}
+        self.assertEqual(
+            {(row["requested_product"], row["fdid"]) for row in result["assets"] if row["type"] == "blp"},
+            {("wow", 101), ("wow_classic_beta", 102)},
+        )
+        bundle = self.data / "bundle"
+        for relative in inputs:
+            destination = bundle / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes((self.data / relative).read_bytes())
+        for directory, product in [("active", "wow"), ("1.60.1.70205", "wow_classic_beta")]:
+            for name in tables:
+                relative = f"db2/{directory}/{name}.csv"
+                self.assertEqual(inputs[relative]["identity_status"], "verified_export")
+                self.assertEqual(inputs[relative]["source_product"], product)
+                path = bundle / relative
+                raw = path.read_bytes()
+                path.unlink()
+                missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+                record_runtime_terrain_and_spell_metadata(missing)
+                self.assertIn(
+                    ("missing_metadata_file", relative),
+                    {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+                )
+                path.write_bytes(raw)
+        for name, raw in startup_tables.items():
+            relative = f"db2/active/{name}.csv"
+            self.assertEqual(inputs[relative]["identity_status"], "verified_export")
+            self.assertEqual((bundle / relative).read_bytes(), raw)
+
+    def test_generated_music_catalogs_are_exact_runtime_bundle_inputs(self):
+        from closure_seeds import record_runtime_music_catalogs
+
+        catalogs = {
+            "music_zone_links.csv": b"fdid,area_id\n123,9\n",
+            "music_manifest.csv": b"fdid,wow_path\n123,sound/music/forest.ogg\n",
+        }
+        for name, content in catalogs.items():
+            self.put(name, content)
+        areas = b"ID,ParentAreaID\n9,1\n"
+        self.put("db2/active/AreaTable.csv", areas)
+        (self.data / "AreaTable.csv").write_bytes(areas)
+        graph = self.graph()
+        record_runtime_music_catalogs(graph)
+        inputs = {row["path"]: row for row in graph.run()["inputs"]}
+        bundle = self.data / "bundle"
+        bundle.mkdir()
+        self.assertEqual(inputs["AreaTable.csv"]["identity_status"], "verified_export")
+        self.assertEqual(inputs["AreaTable.csv"]["source_product"], "wow")
+        for name, content in catalogs.items():
+            entry = inputs[name]
+            self.assertEqual(entry["size"], len(content))
+            self.assertEqual(entry["identity_status"], "unverified_generated_artifact")
+            target = bundle / name
+            target.write_bytes((self.data / name).read_bytes())
+            self.assertEqual(target.read_bytes(), content)
+        for name in catalogs:
+            target = bundle / name
+            target.unlink()
+            missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+            record_runtime_music_catalogs(missing)
+            self.assertIn(
+                ("missing_generated_catalog", name),
+                {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+            )
+            target.write_bytes(catalogs[name])
+        missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+        record_runtime_music_catalogs(missing)
+        self.assertIn(
+            ("missing_metadata_file", "AreaTable.csv"),
+            {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+        )
+
+    def test_lighting_runtime_root_exports_use_active_receipt_not_other_path(self):
+        from closure_seeds import record_runtime_lighting
+
+        raw = b"ID,ContinentID\n1,0\n"
+        self.put("db2/active/Light.csv", raw)
+        root = self.data / "Light.csv"
+        root.write_bytes(raw)
+        graph = self.graph()
+        record_runtime_lighting(graph)
+        result = graph.run()
+        inputs = {row["path"]: row for row in result["inputs"]}
+        self.assertEqual(inputs["Light.csv"]["identity_status"], "verified_export")
+        self.assertEqual(inputs["Light.csv"]["export_receipt"], "db2/active/receipt.json")
+        self.assertNotIn("db2/active/Light.csv", inputs)
+        root.write_bytes(b"ID,ContinentID\n2,0\n")
+        graph = self.graph()
+        record_runtime_lighting(graph)
+        result = graph.run()
+        self.assertTrue(any(
+            row["code"] == "metadata_receipt_mismatch" and "Light.csv" in row["reason"]
+            for row in result["unresolved"]
+        ))
+        root.unlink()
+        graph = self.graph()
+        record_runtime_lighting(graph)
+        self.assertTrue(any(
+            row["code"] == "missing_metadata_file" and row["reason"] == "Light.csv"
+            for row in graph.run()["unresolved"]
+        ))
+
     def test_map_catalog_retail_id_and_casefolded_directory_conflicts_win(self):
         retail = b"ID,Directory,MapName_lang,WdtFileDataID\n1,retail,Retail,101\n"
         forever = b"ID,Directory,MapName_lang,WdtFileDataID\n1,replaced,ID collision,201\n2,RETAIL,Directory collision,202\n3,forever,Forever,301\n"
@@ -224,7 +393,7 @@ class RootProductTests(unittest.TestCase):
         for wdt, adt in [(101, 501), (301, 601)]:
             self.put(
                 f"terrain/{wdt}.wdt",
-                chunk("MAID", struct.pack("<8I", adt, 0, 0, 0, 0, 0, 0, 0), True),
+                wdt_fixture([0], {0: (adt, 0, 0, 0, 0, 0, 0, 0)}),
             )
             placement = bytearray(36)
             struct.pack_into("<I", placement, 0, 10)
@@ -248,7 +417,7 @@ class RootProductTests(unittest.TestCase):
             {
                 (row["requested_product"], row["fdid"])
                 for row in result["assets"]
-                if row["type"] == "m2"
+                if row["type"] == "m2" and row["receipt_selected"]
             },
             {("wow", 10), ("wow_classic_beta", 10)},
         )

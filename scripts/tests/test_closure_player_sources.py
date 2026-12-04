@@ -10,8 +10,8 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
-from closure_seeds import seed_catalogs
-from test_asset_closure import model
+from closure_seeds import LOGIN_BLP_PATHS, seed_catalogs
+from test_asset_closure import chunk, ints, model
 import test_closure_root_products as fixtures
 
 CUSTOMIZATION_SCHEMA = """
@@ -22,6 +22,14 @@ CREATE TABLE materials(id,material_resources_id);
 CREATE TABLE texture_fdids(material_resources_id,file_data_id);
 CREATE TABLE skinned_models(id,collection_fdid);
 """
+
+
+def player_assets(result):
+    return [
+        row for row in result["assets"]
+        if row["type"] != "ttf"
+        and not set(row["locations"]).intersection(LOGIN_BLP_PATHS.values())
+    ]
 
 
 class PlayerSourceTests(unittest.TestCase):
@@ -101,8 +109,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         result = self.run_graph()
         actual = {
             (row["requested_product"], row["fdid"])
-            for row in result["assets"]
-            if row["type"] != "ttf"
+            for row in player_assets(result)
         }
         self.assertEqual(
             actual,
@@ -129,8 +136,19 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
             next(row["model_fdid"] for row in profiles if row["race"] == 1), 10
         )
         self.assertTrue(
-            all(row["present"] for row in result["assets"] if row["type"] != "ttf")
+            all(row["present"] for row in player_assets(result))
         )
+
+    def test_body_skeleton_comes_from_model_skid_not_unused_chrmodel_field(self):
+        self.files.put("db2/active/ChrModel.csv", b"ID,DisplayID,SkeletonFileDataID\n1,100,4690413\n")
+        self.files.put("db2/active/CreatureModelData.csv", b"ID,FileDataID\n1,123\n")
+        self.files.publish("wow", 123, "m2", model(chunk("SKID", ints(42))))
+        self.files.publish("wow", 42, "skel", chunk("SKL1", b""))
+        result = self.run_graph([{"race": 1, "sex": 0, "choices": "all"}])
+        rows = {(row["fdid"], row["type"]): row for row in player_assets(result)}
+        self.assertTrue(rows[(123, "m2")]["present"])
+        self.assertTrue(rows[(42, "skel")]["present"])
+        self.assertNotIn((4690413, "skel"), rows)
 
     def test_missing_forever_body_mapping_never_uses_retail_placeholder(self):
         self.files.put(
@@ -138,7 +156,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
             b"ID,ChrRacesID,ChrModelID,Sex\n1,1,218,0\n",
         )
         result = self.run_graph([{"race": 95, "sex": 0, "choices": "all"}])
-        self.assertEqual([row for row in result["assets"] if row["type"] != "ttf"], [])
+        self.assertEqual(player_assets(result), [])
         self.assertTrue(
             any(
                 issue["code"] == "missing_player_source_row"
@@ -151,8 +169,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         result = self.run_graph([{"race": 95, "sex": 0, "choices": "all"}])
         actual = {
             (row["requested_product"], row["fdid"])
-            for row in result["assets"]
-            if row["type"] != "ttf"
+            for row in player_assets(result)
         }
         self.assertEqual(actual, {("wow_classic_beta", 20)})
         self.assertTrue(
@@ -169,8 +186,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         )
         actual = {
             (row["requested_product"], row["fdid"])
-            for row in result["assets"]
-            if row["type"] != "ttf"
+            for row in player_assets(result)
         }
         self.assertEqual(
             actual,

@@ -18,6 +18,8 @@ import sqlite3
 ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 EXPANDABLE = {"adt", "m2", "wmo", "skel", "wdt"}
 # The native FontString widget opens these exact paths, not numeric filenames.
+RUNTIME_STARS_FDID = 130629
+RUNTIME_PLANET_FDIDS = (186220, 4629581, 4629582)
 RUNTIME_FONT_PATHS = {
     615958: "fonts/ARIALN.ttf",
     615960: "fonts/FRIZQT__.TTF",
@@ -153,6 +155,7 @@ class RawByteGraph:
         self.unresolved = set()
         self.resolved = set()
         self.terrain = None
+        self.wdt_selections = {}
         self.wmo_root_flags = {}
         self.inputs = {}
         self.seeds = {}
@@ -189,10 +192,12 @@ class RawByteGraph:
     def wmo_context_key(self, fdid):
         return fdid
 
-    def add(self, fdid, kind, reason, parent=None, alias=None):
+    def add(self, fdid, kind, reason, parent=None, alias=None, *, exact_path=None):
         if not fdid:
             return
         key = self.asset_key(fdid, kind)
+        if exact_path is not None:
+            key = (*key, exact_path)
         if key not in self.assets:
             self.assets[key] = {
                 "fdid": int(fdid),
@@ -209,7 +214,9 @@ class RawByteGraph:
             self.queue.append(key)
         asset = self.assets[key]
         asset["edges"].add((parent, reason))
-        if kind == "ttf":
+        if exact_path is not None:
+            asset["locations"].add(exact_path)
+        elif kind == "ttf":
             asset["locations"].add(RUNTIME_FONT_PATHS[int(fdid)])
         else:
             asset["locations"].add(f"{DIRECTORIES.get(kind, 'models')}/{fdid}.{kind}")
@@ -222,8 +229,8 @@ class RawByteGraph:
             ):
                 self.queue.append(key)
 
-    def add_flat(self, fdid, kind, reason, parent=None):
-        self.add(fdid, kind, reason, parent)
+    def add_flat(self, fdid, kind, reason, parent=None, *, exact_path=None):
+        self.add(fdid, kind, reason, parent, exact_path=exact_path)
 
     def named(self, logical, kind, reason, parent):
         canonical = normalized(logical)
@@ -370,39 +377,9 @@ class RawByteGraph:
         elif kind == "wmo":
             self.expand_wmo(asset, data)
         elif kind == "wdt":
-            table = dict(chunks(data, True))
-            for i, row in enumerate(records(table.get("MODF", b""), 64)):
-                value = u32(row)
-                flags = struct.unpack_from("<H", row, 56)[0]
-                if flags & 0x8:
-                    self.add(value, "wmo", f"WDT MODF[{i}]", fdid)
-                else:
-                    self.named(
-                        string_at(table.get("MWMO", b""), value),
-                        "wmo",
-                        f"WDT MODF[{i}]",
-                        fdid,
-                    )
-            for tag, payload in table.items():
-                if tag == "MAID":
-                    for i, row in enumerate(records(payload, 32)):
-                        for column, value in enumerate(integers(row)):
-                            kinds = [
-                                "adt",
-                                "adt",
-                                "adt",
-                                "adt",
-                                "adt",
-                                "blp",
-                                "blp",
-                                "blp",
-                            ]
-                            self.add(
-                                value,
-                                kinds[column],
-                                f"WDT MAID tile {i % 64},{i // 64} field {column}",
-                                fdid,
-                            )
+            from closure_terrain import expand_wdt
+
+            expand_wdt(self, fdid, data)
 
     def expand_model(self, fdid, kind, data):
         raw = data if data[:4] == b"MD20" else None
@@ -416,7 +393,11 @@ class RawByteGraph:
                 if tag == "TXID":
                     texture_fdids = values
                 for i, value in enumerate(values):
-                    alias = f"models/{fdid}{i:02}.skin" if tag == "SFID" else None
+                    alias = (
+                        f"models/{fdid}{i:02}.skin"
+                        if tag == "SFID" and fdid != RUNTIME_STARS_FDID
+                        else None
+                    )
                     if tag == "SKID":
                         alias = f"models/{fdid}.skel"
                     self.add(value, child_kind, f"{tag}[{i}]", fdid, alias)

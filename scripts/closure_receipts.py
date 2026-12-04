@@ -1,8 +1,8 @@
 """Receipt-selected auditor model IO, separate from raw producer byte discovery.
 
 Native references: assets/creature.rs authored_asset_resolver/cache_model_files/
-cache_model_textures. Model children use the owning model's namespace; native
-terrain WMO/ADT readers still use flat files with separate provenance checks.
+cache_model_textures. Model children use the owning model's namespace.
+Native WMO roots, groups and materials select each asset's own receipt before IO.
 """
 
 from collections import Counter
@@ -63,6 +63,11 @@ class ReceiptClosure(RawByteGraph):
         self.source_catalogs = {}
         self.db2_policy_exclusions = {}
         documents = read_indexes(self.data)
+        base = self.data / "cache/model-asset-index.json"
+        # Native ModelAssetIndex::load reads the base first, then fragments.
+        # WMO/material resolution also gates index selection on the base file.
+        if documents and base not in documents:
+            raise ValueError(f"Missing required model asset base index: {base}")
         self.receipts = {
             key: row for key, (_, row) in index_asset_receipts(documents).items()
         }
@@ -84,23 +89,31 @@ class ReceiptClosure(RawByteGraph):
         product = self.adding_product or (
             parent["requested_product"] if parent else self.product
         )
-        # WMO/ADT children have no model resolver: their textures stay flat.
+        if product not in PRODUCTS and not (
+            product == "wowf" and kind in {"ogg", "mp3", "wav", "audio"}
+        ):
+            raise ValueError(f"Unsupported requested product {product}")
+        receipt = self.receipts.get((product, int(fdid), kind))
+        wmo_parent = parent is not None and parent["type"] == "wmo"
+        # WMO geometry and materials select independently by receipt identity,
+        # never by the WMO root's build or by which payload happens to exist.
+        if kind == "wmo" or (wmo_parent and kind == "blp"):
+            scoped = not self.adding_flat and receipt is not None
+            return (
+                product,
+                receipt["build_key"] if scoped else "",
+                scoped,
+                receipt["path"] if scoped else None,
+            )
         scoped = bool(
             not self.adding_flat
             and kind in MODEL_KINDS
             and (not parent or parent["receipt_selected"] or kind == "m2")
         )
-        if product not in PRODUCTS and not (
-            product == "wowf"
-            and not scoped
-            and kind in {"ogg", "mp3", "wav", "audio"}
-        ):
-            raise ValueError(f"Unsupported requested product {product}")
-        receipt = self.receipts.get((product, int(fdid), kind)) if scoped else None
         build_key = (
             parent["asset_build_key"]
-            if scoped and parent and parent["receipt_selected"]
-            else (receipt["build_key"] if receipt else "")
+            if scoped and parent and parent["receipt_selected"] and not wmo_parent
+            else (receipt["build_key"] if scoped and receipt else "")
         )
         path = asset_path(product, build_key, fdid, kind) if build_key else None
         return product, build_key, scoped, path
@@ -113,7 +126,7 @@ class ReceiptClosure(RawByteGraph):
     def wmo_context_key(self, fdid):
         return self.asset_key(fdid, "wmo")
 
-    def add(self, fdid, kind, reason, parent=None, alias=None, *, product=None):
+    def add(self, fdid, kind, reason, parent=None, alias=None, *, product=None, exact_path=None):
         if not fdid:
             return
         previous = self.adding_product
@@ -121,7 +134,11 @@ class ReceiptClosure(RawByteGraph):
         try:
             requested, build_key, scoped, path = self.request(fdid, kind)
             key = self.asset_key(fdid, kind)
-            super().add(fdid, kind, reason, parent, alias if not scoped else None)
+            if exact_path is not None:
+                if scoped:
+                    raise ValueError("Exact native flat path cannot select a scoped receipt")
+                key = (*key, exact_path)
+            super().add(fdid, kind, reason, parent, alias if not scoped else None, exact_path=exact_path)
         finally:
             self.adding_product = previous
         asset = self.assets[key]
@@ -149,18 +166,18 @@ class ReceiptClosure(RawByteGraph):
         if source_edge not in edges:
             edges.append(source_edge)
 
-    def add_flat(self, fdid, kind, reason, parent=None):
+    def add_flat(self, fdid, kind, reason, parent=None, *, exact_path=None):
         previous = self.adding_flat
         self.adding_flat = True
         try:
-            self.add(fdid, kind, reason, parent)
+            self.add(fdid, kind, reason, parent, exact_path=exact_path)
         finally:
             self.adding_flat = previous
 
-    def verify_metadata(self, path, name, *, product=None):
+    def verify_metadata(self, path, name, *, product=None, receipt_path=None):
         from closure_nonmodel_receipts import verify_table
 
-        return verify_table(self, path, name, product=product)
+        return verify_table(self, path, name, product=product, receipt_path=receipt_path)
 
     def add_model_texture(self, model_fdid, texture_fdid, reason):
         model_asset = self.assets.get(self.asset_key(model_fdid, "m2"))

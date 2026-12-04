@@ -12,7 +12,8 @@ const ICON_EXCEPTIONS: &[(u32, &str)] = &[];
 #[test]
 fn every_class_spellbook_entry_has_nonempty_real_icon() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     // The user's concrete missing icon must resolve independently of the chosen build.
     let avenging = catalog.get(31884).unwrap();
     assert_eq!(avenging.icon_fdid, 135875);
@@ -36,8 +37,14 @@ fn every_class_spellbook_entry_has_nonempty_real_icon() {
             .filter(|(_, s)| s.class_id == class && !s.initial)
             .min_by_key(|(id, s)| (s.order_index, **id))
             .unwrap();
-        let state =
-            load_class_preview_state(&data, PlayerSpellsTab::Spellbook, class, spec).unwrap();
+        let state = load_class_preview_state(
+            &data,
+            &data.join("cache"),
+            PlayerSpellsTab::Spellbook,
+            class,
+            spec,
+        )
+        .unwrap();
         for item in state
             .categories
             .iter()

@@ -162,13 +162,14 @@ fn data_dir() -> PathBuf {
 fn catalog() -> &'static SpellCatalogData {
     static CATALOG: OnceLock<SpellCatalogData> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        let mut paths = SpellCatalogPaths::for_data_dir(&data_dir());
-        paths.cache_path = std::env::temp_dir().join(format!(
-            "godot_spell_catalog_test_{}.bin",
-            std::process::id()
-        ));
+        let cache =
+            std::env::temp_dir().join(format!("godot_spell_catalog_test_{}", std::process::id()));
+        std::fs::create_dir(&cache).expect("create external cache directory");
+        let paths = SpellCatalogPaths::for_data_dir(&data_dir(), &cache);
         let catalog = load_spell_catalog(&paths).expect("spell catalog loads");
-        let _ = std::fs::remove_file(&paths.cache_path);
+        assert!(paths.cache_path.is_file());
+        assert_eq!(paths.cache_path.parent(), Some(cache.as_path()));
+        std::fs::remove_dir_all(&cache).expect("remove test cache directory");
         catalog
     })
 }

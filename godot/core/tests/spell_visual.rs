@@ -27,6 +27,27 @@ fn catalog() -> &'static SpellVisualCatalog {
     CATALOG.get_or_init(|| SpellVisualCatalog::build(&db2_dir()).expect("spell visual CSVs load"))
 }
 
+#[test]
+fn spell_visual_cache_builds_and_reloads_in_external_user_directory() {
+    let cache_dir =
+        std::env::temp_dir().join(format!("spell-visual-user-cache-{}", std::process::id()));
+    std::fs::create_dir_all(&cache_dir).unwrap();
+    let db2 = db2_dir();
+    let cache = cache_dir.join(SpellVisualCatalog::cache_file_name(&db2).unwrap());
+    let first = SpellVisualCatalog::load(&db2, &cache).unwrap();
+    assert!(cache.is_file());
+    let caster = warrior(Some(SWORD_1H));
+    let visual = first.visual_for_spell(SLAM, &caster).unwrap();
+    let stamp = std::fs::metadata(&cache).unwrap().modified().unwrap();
+    let second = SpellVisualCatalog::load(&db2, &cache).unwrap();
+    assert_eq!(second.visual_for_spell(SLAM, &caster), Some(visual));
+    assert_eq!(
+        std::fs::metadata(&cache).unwrap().modified().unwrap(),
+        stamp
+    );
+    std::fs::remove_dir_all(cache_dir).unwrap();
+}
+
 fn warrior(main_hand_subclass: Option<u8>) -> CasterContext {
     CasterContext {
         race: 1,

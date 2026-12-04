@@ -150,7 +150,8 @@ fn assert_headers_and_baseline(view: &TalentView, registry: &FrameRegistry) {
 fn arms_currency_headers_align_above_nodes_in_both_skins() {
     let data = data();
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let view = load_talent_view(&data, 1, 71, &catalog).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
@@ -162,7 +163,8 @@ fn arms_spend_badges_and_disabled_apply_remain_legible() {
     use ui_toolkit::{frame::WidgetData, widgets::font_string::Outline};
     let data = data();
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let view = load_talent_view(&data, 1, 71, &catalog).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
@@ -235,7 +237,8 @@ fn arms_spend_badges_and_disabled_apply_remain_legible() {
 fn mainline_spend_anchor_and_capstone_atlas_draw_bounds_match_retail() {
     let data = data();
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let view = load_talent_view(&data, 8, 62, &catalog).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
@@ -252,7 +255,8 @@ fn mainline_spend_anchor_and_capstone_atlas_draw_bounds_match_retail() {
 fn mainline_capstone_keeps_84px_padded_art_around_64px_hit_target() {
     let data = data();
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let view = load_talent_view(&data, 8, 62, &catalog).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
@@ -267,7 +271,8 @@ fn mainline_capstone_keeps_84px_padded_art_around_64px_hit_target() {
 fn retail_reset_uses_20px_icon_inside_25px_footer_hit_rect() {
     let data = data();
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let view = load_talent_view(&data, 1, 71, &catalog).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
@@ -282,7 +287,8 @@ fn retail_reset_uses_20px_icon_inside_25px_footer_hit_rect() {
 #[test]
 fn hero_selector_excludes_unconditioned_nodes_from_other_specializations() {
     let data = data();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     for (class, spec) in [(11, 105), (5, 257), (10, 270)] {
         let view = load_talent_view(&data, class, spec, &catalog).unwrap();
         assert_hero_eligibility(&view, spec);
@@ -292,7 +298,8 @@ fn hero_selector_excludes_unconditioned_nodes_from_other_specializations() {
 fn worst_three_specs_keep_nodes_above_footer_and_only_eligible_hero_options() {
     let data = data();
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     // Baseline PNGs: restoration has third-tree overflow, Holy/Monk reach below footer.
     for (class, spec, expected) in [(11, 105, [22, 23]), (5, 257, [19, 20]), (10, 270, [64, 66])] {
         let view = load_talent_view(&data, class, spec, &catalog).unwrap();
@@ -313,7 +320,8 @@ fn worst_three_specs_keep_nodes_above_footer_and_only_eligible_hero_options() {
 fn all40_specs_main_rects_and_hero_dialog_columns_fit_both_skins() {
     let data = data();
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     let specs: Vec<_> = catalog
         .tabs
         .specs

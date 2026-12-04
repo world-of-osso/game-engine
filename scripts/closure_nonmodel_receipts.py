@@ -10,6 +10,8 @@ import hashlib
 import json
 import struct
 
+from asset_closure import RUNTIME_STARS_FDID
+
 
 SOUND_KINDS = {"ogg", "mp3", "wav", "audio"}
 
@@ -25,7 +27,7 @@ def is_hex(value, size):
 def family(kind):
     if kind in SOUND_KINDS:
         return "sound"
-    if kind in {"adt", "wmo", "ttf"}:
+    if kind in {"adt", "wmo", "wdt", "ttf", "m2", "skin"}:
         return kind
     return "texture" if kind in {"blp", "blob"} else None
 
@@ -52,14 +54,15 @@ def record_input(graph, path):
     )
 
 
-def verify_table(graph, path, name, *, product=None):
+def verify_table(graph, path, name, *, product=None, receipt_path=None):
     relative = str(path.relative_to(graph.data))
     graph.db2_policy_exclusions.pop(relative, None)
     entry = record_input(graph, path)
     if entry is None:
         return False
     entry.update(identity_status="unverified", source_product=None, actual_build=None)
-    receipt_path = path.parent / "receipt.json"
+    if receipt_path is None:
+        receipt_path = path.parent / "receipt.json"
     if not receipt_path.is_file():
         graph.issue(
             "missing_metadata_receipt",
@@ -150,12 +153,25 @@ def verify_table(graph, path, name, *, product=None):
     return True
 
 
+def native_flat_asset(row):
+    if row["receipt_selected"] or not family(row["type"]):
+        return False
+    # LightingCatalog still reads the shared Retail stars model and its primary
+    # SFID from flat paths. This does not admit ordinary model-chain receipts.
+    if row["type"] == "m2":
+        return row["requested_product"] == "wow" and row["fdid"] == RUNTIME_STARS_FDID
+    if row["type"] == "skin":
+        return row["requested_product"] == "wow" and any(
+            edge["parent_fdid"] == RUNTIME_STARS_FDID
+            and edge["parent_product"] == "wow"
+            and edge["reason"] == "SFID[0]"
+            for edge in row["source_edges"]
+        )
+    return True
+
+
 def flat_assets(result):
-    return [
-        row
-        for row in result["assets"]
-        if not row["receipt_selected"] and family(row["type"])
-    ]
+    return [row for row in result["assets"] if native_flat_asset(row)]
 
 
 def file_md5(data, relative, cache):

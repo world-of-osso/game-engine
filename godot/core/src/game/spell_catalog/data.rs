@@ -295,12 +295,10 @@ pub struct SpellCatalogPaths {
 }
 
 impl SpellCatalogPaths {
-    pub fn for_data_dir(data_dir: &Path) -> Self {
+    pub fn for_data_dir(data_dir: &Path, cache_dir: &Path) -> Self {
         Self {
             source_dir: data_dir.join("db2").join(SPELL_DB2_BUILD),
-            cache_path: data_dir
-                .join("cache")
-                .join(format!("spell_catalog-{SPELL_DB2_BUILD}.bin")),
+            cache_path: cache_dir.join(format!("spell_catalog-{SPELL_DB2_BUILD}.bin")),
         }
     }
 }

@@ -59,7 +59,8 @@ fn tree_center(registry: &FrameRegistry, tree: &TalentTree) -> [f32; 2] {
 fn retail_ret_and_arcane_centers_use_db2_pan_without_fit_zoom_in_both_skins() {
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     game_engine_ui_model::paths::set_data_root(data.clone()).unwrap();
-    let catalog = load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data)).unwrap();
+    let catalog =
+        load_spell_catalog(&SpellCatalogPaths::for_data_dir(&data, &data.join("cache"))).unwrap();
     // Ret class X3000..6604 Y1499..6900; spec X11400..15000 Y1500..7650.
     // Arcane class X2100..5700 Y1500..6900; spec X10500..14100 Y1500..7650.
     for (class, spec, pan, class_center, spec_center, hero_x) in [

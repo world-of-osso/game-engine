@@ -27,6 +27,19 @@ def ints(*values):
     return struct.pack("<" + "I" * len(values), *values)
 
 
+def wdt_fixture(active=(), maid_rows=None):
+    main = bytearray(4096 * 8)
+    for index in active:
+        struct.pack_into("<I", main, index * 8, 1)
+    payload = chunk("MAIN", main, True)
+    if maid_rows is not None:
+        maid = bytearray(4096 * 32)
+        for index, row in maid_rows.items():
+            struct.pack_into("<8I", maid, index * 32, *row)
+        payload += chunk("MAID", maid, True)
+    return payload
+
+
 def model(*chunks):
     return chunk("MD21", b"MD20" + bytes(0x134)) + b"".join(chunks)
 

@@ -14,6 +14,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+from closure_seeds import LOGIN_BLP_PATHS
 from test_asset_closure import chunk, ints, model
 
 
@@ -54,6 +55,8 @@ class ReceiptClosureTests(unittest.TestCase):
         return path
 
     def publish(self, product, fdid, kind, raw, key=None, alias=False):
+        if not (self.data / "cache/model-asset-index.json").exists():
+            self.put("cache/model-asset-index.json", b'{"version":1,"assets":[]}')
         key = key or self.keys[product]
         directory = "textures" if kind == "blp" else "models"
         relative = f"products/{product}/{key}/{directory}/{fdid}.{kind}"
@@ -159,13 +162,14 @@ class ReceiptClosureTests(unittest.TestCase):
                 for row in manifest["assets"]
                 if row["type"] != "ttf"
             ],
-            [
+            [("wow", fdid, "blp", False) for fdid in LOGIN_BLP_PATHS]
+            + [
                 ("wow", 10, "m2", True),
                 ("wow", 11, "skin", True),
                 ("wow", 12, "blp", True),
             ],
         )
-        self.assertEqual(manifest["summary"]["missing"], 3)
+        self.assertEqual(manifest["summary"]["missing"], 3 + len(LOGIN_BLP_PATHS))
         self.assertEqual(
             next(row for row in manifest["assets"] if row["fdid"] == 10)["actual_build"],
             "12.1.5.70448",
@@ -305,19 +309,59 @@ class ReceiptClosureTests(unittest.TestCase):
             )
         )
 
-    def test_flat_wmo_material_is_not_falsely_replaced_by_scoped_current_texture(self):
+    def test_wmo_material_uses_its_own_receipt_even_when_root_is_flat(self):
         material = bytearray(64)
         struct.pack_into("<I", material, 12, 12)
         self.put("models/20.wmo", chunk("MOMT", material, True))
         self.put("textures/12.blp", b"BLP2legacy")
-        self.publish("wow", 12, "blp", b"BLP2current")
+        receipt = self.publish("wow", 12, "blp", b"BLP2current")
         graph = self.auditor()
         graph.add(20, "wmo", "native flat WMO")
         manifest = graph.run()
         texture = next(row for row in manifest["assets"] if row["fdid"] == 12)
-        self.assertEqual(texture["present_files"][0]["path"], "textures/12.blp")
-        self.assertIsNone(texture["actual_build"])
-        self.assertEqual(texture["identity_status"], "unverified")
+        self.assertEqual(texture["present_files"][0]["path"], receipt["path"])
+        self.assertEqual(texture["identity_status"], "verified_receipt")
+
+    def test_adt_wmo_uses_independent_root_group_material_and_doodad_receipts(self):
+        placement = bytearray(64)
+        struct.pack_into("<I", placement, 0, 20)
+        struct.pack_into("<H", placement, 56, 8)
+        self.put("terrain/1.adt", chunk("MODF", placement, True))
+        material = bytearray(64)
+        struct.pack_into("<I", material, 12, 22)
+        root = chunk("GFID", ints(21), True) + chunk("MOMT", material, True)
+        root += chunk("MODI", ints(23), True)
+        group = chunk("MVER", ints(17), True)
+        self.put("models/20.wmo", chunk("GFID", ints(99), True))
+        self.put("models/21.wmo", group)
+        self.put("textures/22.blp", b"BLP2flat")
+        self.publish("wow_classic_beta", 20, "wmo", chunk("GFID", ints(98), True))
+        receipts = [
+            self.publish("wow", 20, "wmo", root, key="1" * 32),
+            self.publish("wow", 21, "wmo", group, key="2" * 32),
+            self.publish("wow", 22, "blp", b"BLP2scoped", key="3" * 32),
+            self.publish("wow", 23, "m2", model(), key="4" * 32),
+        ]
+        graph = self.auditor()
+        graph.add(1, "adt", "selected tile")
+        assets = {row["fdid"]: row for row in graph.run()["assets"]}
+        self.assertEqual(set(assets), {1, 20, 21, 22, 23})
+        for receipt in receipts:
+            asset = assets[receipt["fdid"]]
+            self.assertEqual(asset["locations"], [receipt["path"]])
+            self.assertEqual(asset["identity_status"], "verified_receipt")
+        # A receipt-selected miss does not fall back to an existing flat file.
+        for receipt in receipts[:3]:
+            with self.subTest(fdid=receipt["fdid"]):
+                path = self.data / receipt["path"]
+                raw = path.read_bytes()
+                path.unlink()
+                graph = self.auditor()
+                graph.add(1, "adt", "selected tile")
+                asset = next(row for row in graph.run()["assets"] if row["fdid"] == receipt["fdid"])
+                self.assertEqual(asset["locations"], [receipt["path"]])
+                self.assertFalse(asset["present"])
+                path.write_bytes(raw)
 
     def test_unreceipted_model_texture_cannot_be_satisfied_by_flat_wmo_texture(self):
         material = bytearray(64)
@@ -435,6 +479,35 @@ class ReceiptClosureTests(unittest.TestCase):
         self.assertEqual(skin["identity_status"], "verified_receipt")
         self.assertEqual(skin["actual_build"], owner["build"])
         self.assertEqual(skin["sha256"], owner["sha256"])
+
+    def test_fragment_only_index_is_rejected_before_owner_selection(self):
+        owner = self.publish("wow", 20, "wmo", chunk("MVER", ints(17), True))
+        base = self.data / "cache/model-asset-index.json"
+        base.unlink()
+        for flat in (False, True):
+            with self.subTest(flat=flat):
+                if flat:
+                    self.put("models/20.wmo", chunk("MVER", ints(17), True))
+                with self.assertRaisesRegex(ValueError, "Missing required model asset base index"):
+                    self.auditor()
+        self.put("cache/model-asset-index.json", b'{"version":1,"assets":[]}')
+        graph = self.auditor()
+        graph.add(20, "wmo", "selected WMO")
+        self.assertEqual(graph.run()["assets"][0]["locations"], [owner["path"]])
+        self.put("cache/model-asset-index.json", b'{"version":999,"assets":[]}')
+        with self.assertRaisesRegex(ValueError, "Unsupported model asset index version"):
+            self.auditor()
+
+    def test_dangling_index_fragment_is_rejected(self):
+        self.publish("wow", 20, "wmo", chunk("MVER", ints(17), True))
+        dangling = self.data / "cache/model-asset-index-missing.json"
+        dangling.symlink_to("absent.json")
+        for base_present in (True, False):
+            with self.subTest(base_present=base_present):
+                if not base_present:
+                    (self.data / "cache/model-asset-index.json").unlink()
+                with self.assertRaisesRegex(FileNotFoundError, dangling.name):
+                    self.auditor()
 
     def test_duplicate_receipts_are_rejected_before_selecting_bytes(self):
         self.publish("wow", 10, "m2", model())

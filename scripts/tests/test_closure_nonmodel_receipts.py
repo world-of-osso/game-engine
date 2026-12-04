@@ -11,8 +11,8 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_receipts import ReceiptClosure
-from closure_seeds import Catalogs, seed_icons, seed_runtime_fonts
-from test_asset_closure import chunk
+from closure_seeds import Catalogs, seed_icons, seed_runtime_fonts, seed_runtime_sky
+from test_asset_closure import chunk, model, wdt_fixture
 
 
 class NonModelReceiptTests(unittest.TestCase):
@@ -84,13 +84,56 @@ class NonModelReceiptTests(unittest.TestCase):
         self.put("db2/fixture/receipt.json", json.dumps(document).encode())
         return document
 
-    def test_flat_adt_wmo_keep_exact_paths_and_historical_receipt_identity(self):
+    def test_login_art_never_substitutes_numeric_path_for_named_runtime_file(self):
+        from closure_seeds import LOGIN_BLP_PATHS, LOGIN_CUSTOM_ART, seed_runtime_login_art
+
+        for fdid, relative in LOGIN_BLP_PATHS.items():
+            raw = f"BLP2{fdid}".encode()
+            self.put(relative, raw)
+            self.receipt(relative, fdid, "blp", raw)
+        for relative in LOGIN_CUSTOM_ART:
+            self.put(relative, b"custom texture artifact")
+        raw = b"BLP2131907"
+        self.put("textures/131907.blp", raw)
+        self.receipt("textures/131907.blp", 131907, "blp", raw)
+        graph = self.graph(product="wow_classic_beta")
+        seed_runtime_login_art(graph)
+        graph.add_flat(131907, "blp", "independent numeric request")
+        result = graph.run()
+        named = {row["locations"][0]: row for row in result["assets"]}
+        for fdid, relative in LOGIN_BLP_PATHS.items():
+            self.assertEqual(named[relative]["fdid"], fdid)
+            self.assertEqual(named[relative]["identity_status"], "verified_receipt")
+            self.assertEqual(named[relative]["requested_product"], "wow")
+            self.assertEqual(named[relative]["locations"], [relative])
+        self.assertEqual(named["textures/131907.blp"]["requested_product"], "wow_classic_beta")
+        for relative in LOGIN_CUSTOM_ART:
+            self.assertIn(relative, {entry["path"] for entry in result["inputs"]})
+        missing_path = LOGIN_BLP_PATHS[131907]
+        (self.data / missing_path).unlink()
+        (self.data / LOGIN_CUSTOM_ART[0]).unlink()
+        graph = self.graph()
+        seed_runtime_login_art(graph)
+        graph.add_flat(131907, "blp", "independent numeric request")
+        result = graph.run()
+        rows = {row["locations"][0]: row for row in result["assets"]}
+        self.assertFalse(rows[missing_path]["present"])
+        self.assertEqual(rows[missing_path]["identity_status"], "unverified")
+        self.assertTrue(rows["textures/131907.blp"]["present"])
+        self.assertEqual(rows["textures/131907.blp"]["identity_status"], "verified_receipt")
+        self.assertIn(
+            ("missing_generated_ui_art", LOGIN_CUSTOM_ART[0]),
+            {(row["code"], row["reason"]) for row in result["unresolved"]},
+        )
+
+    def test_flat_adt_wmo_wdt_keep_exact_paths_and_historical_receipt_identity(self):
         for fdid, kind, directory, version in [
             (10, "adt", "terrain", 18),
             (20, "wmo", "models", 17),
+            (30, "wdt", "terrain", 18),
         ]:
             with self.subTest(kind=kind):
-                raw = chunk("MVER", struct.pack("<I", version), True)
+                raw = wdt_fixture() if kind == "wdt" else chunk("MVER", struct.pack("<I", version), True)
                 relative = f"{directory}/{fdid}.{kind}"
                 self.put(relative, raw)
                 receipt = self.receipt(relative, fdid, kind, raw, build="12.1.0.69933")
@@ -110,7 +153,9 @@ class NonModelReceiptTests(unittest.TestCase):
                 self.assertEqual(result["summary"]["unverified_identity"], 0)
 
     def test_structural_receipts_refuse_wrong_identity_path_and_payload(self):
-        for fdid, kind, directory in [(10, "adt", "terrain"), (20, "wmo", "models")]:
+        for fdid, kind, directory in [
+            (10, "adt", "terrain"), (20, "wmo", "models"), (30, "wdt", "terrain")
+        ]:
             for field, value in [
                 ("product", "wow_classic_beta"),
                 ("fdid", 999),
@@ -123,7 +168,7 @@ class NonModelReceiptTests(unittest.TestCase):
                 ("disposition", "unverified"),
             ]:
                 with self.subTest(kind=kind, field=field):
-                    raw = chunk("MVER", struct.pack("<I", 18), True)
+                    raw = wdt_fixture() if kind == "wdt" else chunk("MVER", struct.pack("<I", 18), True)
                     relative = f"{directory}/{fdid}.{kind}"
                     self.put(relative, raw)
                     self.ledger = []
@@ -141,7 +186,7 @@ class NonModelReceiptTests(unittest.TestCase):
                     )
 
     def test_generic_structural_eligibility_does_not_admit_other_flat_families(self):
-        for kind in ["skin", "skel", "anim", "bone", "wdt", "wdl", "phys"]:
+        for kind in ["skin", "skel", "anim", "bone", "wdl", "phys"]:
             with self.subTest(kind=kind):
                 raw = chunk("MVER", struct.pack("<I", 18), True)
                 directory = "terrain" if kind in {"wdt", "wdl"} else "models"
@@ -152,6 +197,30 @@ class NonModelReceiptTests(unittest.TestCase):
                 graph.add_flat(30, kind, "outside approved structural families")
                 asset = graph.run()["assets"][0]
                 self.assertEqual(asset["identity_status"], "unverified")
+
+    def test_native_shared_stars_only_use_flat_primary_skin_and_retail_receipts(self):
+        for path, fdid, kind, raw in [
+            ("models/130629.m2", 130629, "m2", model(chunk("SFID", struct.pack("<I", 42)))),
+            ("models/42.skin", 42, "skin", b"SKINfixture"),
+            ("textures/186220.blp", 186220, "blp", b"BLP2sun"),
+            ("textures/4629581.blp", 4629581, "blp", b"BLP2moon1"),
+            ("textures/4629582.blp", 4629582, "blp", b"BLP2moon2"),
+        ]:
+            self.put(path, raw)
+            self.receipt(path, fdid, kind, raw)
+        graph = self.graph("wow_classic_beta")
+        seed_runtime_sky(graph)
+        result = graph.run()
+        self.assertEqual(result["summary"]["missing"], 0)
+        self.assertEqual(result["summary"]["unverified_identity"], 0)
+        self.assertTrue(all(row["source_product"] == "wow" for row in result["assets"]))
+        skin = self.data / "models/42.skin"
+        skin.rename(self.data / "models/13062900.skin")
+        graph = self.graph()
+        seed_runtime_sky(graph)
+        asset = next(row for row in graph.run()["assets"] if row["fdid"] == 42)
+        self.assertFalse(asset["present"])
+        self.assertEqual(asset["locations"], ["models/42.skin"])
 
     def test_generic_receipt_cannot_replace_required_model_owner(self):
         raw = b"MD20model"
