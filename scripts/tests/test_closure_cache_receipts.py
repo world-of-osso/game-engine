@@ -10,7 +10,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from closure_cache_receipts import CUSTOMIZATION_CACHE, CUSTOMIZATION_TABLES, record_customization_cache
+from closure_cache_receipts import (CHAR_TEXTURE_CACHE, CHAR_TEXTURE_TABLES, CUSTOMIZATION_CACHE,
+                                    CUSTOMIZATION_TABLES, record_player_cache)
 from closure_receipts import ReceiptClosure
 
 
@@ -59,7 +60,7 @@ class CustomizationCacheReceiptTests(unittest.TestCase):
 
     def audit(self):
         graph = ReceiptClosure(self.data, {}, "wow", "active")
-        record_customization_cache(graph, self.cache)
+        record_player_cache(graph, self.cache)
         return graph
 
     def assert_refused(self):
@@ -73,6 +74,35 @@ class CustomizationCacheReceiptTests(unittest.TestCase):
         self.assertEqual(graph.inputs[CUSTOMIZATION_CACHE]["actual_build"], self.identity["build"])
         self.assertTrue(set(self.sources).issubset(graph.inputs))
         self.assertIn(str(self.receipt.relative_to(self.data)), graph.inputs)
+
+    def test_character_texture_receipt_requires_its_own_four_table_cohort(self):
+        texture_sources = {}
+        for name in CHAR_TEXTURE_TABLES:
+            path = self.export / (name + '.csv')
+            path.write_text('ID,Width,Height\n103,1024,1024\n')
+            texture_sources[str(path.relative_to(self.data))] = sha(path)
+            self.export_receipt['tables'][name] = {
+                'csv_sha256': sha(path), 'content_authenticated': True, 'unreadable_records': 0,
+            }
+        self.write_export_receipt()
+        texture_cache = self.data / CHAR_TEXTURE_CACHE
+        with closing(sqlite3.connect(texture_cache)) as db:
+            db.executescript('CREATE TABLE source_files(source TEXT,mtime_secs INTEGER); CREATE TABLE layouts(id INTEGER,width INTEGER,height INTEGER); INSERT INTO layouts VALUES(103,1024,1024);')
+            db.executemany('INSERT INTO source_files VALUES(?,5)', [(path,) for path in texture_sources])
+            db.commit()
+        receipt = texture_cache.with_name(texture_cache.name + '.receipt.json')
+        document = dict(self.document, cache_path=CHAR_TEXTURE_CACHE, cache_sha256=sha(texture_cache),
+                        rebuilt_cache_sha256=sha(texture_cache), sources=texture_sources)
+        receipt.write_text(json.dumps(document))
+        graph = ReceiptClosure(self.data, {}, 'wow', 'active')
+        record_player_cache(graph, texture_cache)
+        self.assertEqual(graph.inputs[CHAR_TEXTURE_CACHE]['identity_status'], 'verified_reproduced_cache')
+        self.assertTrue(set(texture_sources).issubset(graph.inputs))
+        document['sources'] = self.sources
+        receipt.write_text(json.dumps(document))
+        graph = ReceiptClosure(self.data, {}, 'wow', 'active')
+        record_player_cache(graph, texture_cache)
+        self.assertTrue(any(code == 'unverified_cache_build' for code, _, _ in graph.unresolved))
 
     def test_changed_cache_refused(self):
         with closing(sqlite3.connect(self.cache)) as db:

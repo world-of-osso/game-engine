@@ -622,9 +622,9 @@ def seed_customizations(graph, chr_model, selector, race=1, class_id=1):
     if not path.is_file():
         graph.issue("missing_metadata_file", cache)
         return []
-    from closure_cache_receipts import record_customization_cache
+    from closure_cache_receipts import record_player_cache
 
-    record_customization_cache(graph, path)
+    record_player_cache(graph, path)
     requirements = (
         Catalogs(graph).index("ChrCustomizationReq") if selector != "all" else {}
     )
@@ -984,7 +984,10 @@ def seed_catalogs(graph, world_path, config):
     seed_runtime_login_art(graph)
     seed_runtime_fonts(graph)
     if config["characters"]:
+        from closure_player_roots import record_runtime_player_catalogs
+
         record_character_select_metadata(graph)
+        record_runtime_player_catalogs(graph)
     maps = config["maps"]
     if maps:
         record_runtime_terrain_and_spell_metadata(graph)

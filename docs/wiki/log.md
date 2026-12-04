@@ -1,3 +1,7 @@
+## Read-only player runtime state — 2026-12-04
+
+[Authentication storage](../authentication.md#storage) records writable Godot user-data tokens and the no-bundle-fallback contract. [Appearance caches](systems/cache-import-sources.md#read-only-runtime-appearance-caches--2026-12-04) records the stale-mtime Forever importer write failure and prebuilt-cache boundary.
+
 ## Murder Row momentum basis — 2026-12-03
 
 [Small WMO doodad bases](investigations/m2-nonfinite-transforms.md#small-invertible-wmo-doodad-bases--2026-12-03) records the actual MODF/MODD identities, scale-independent momentum projection, six focused test passes and zero panics at the matched native pose.
