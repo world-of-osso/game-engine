@@ -8,6 +8,7 @@ Approved acceptance criteria:
 
 - [x] A model request carries its authored product/build identity; identical FDIDs from Retail and Forever coexist without overwriting or borrowing bytes.
 - [x] `cache/model-asset-index-<name>.json` fragments publish authenticated offline assets. Runtime validates every fragment and rejects duplicate product/FDID/kind mappings; it never resolves competing receipts by fragment precedence. New-build publication updates the owning index instead of adding a duplicate mapping.
+- [x] `apply_mount_model_assets.py` uses an exclusive `<package>-canonical-before` backup directory. Validate every destination and stage all backups/replacements before publishing; a failed publication restores earlier replaced files and removes earlier additions.
 - [x] Disk files, parsed models and offline CASC resolution state honor that identity. Converted model/appearance paths in `extracted-only` mode read shipped files only. Missing matching assets error explicitly; no local-CASC or unqualified legacy fallback.
 - [ ] A dependent asset uses the single index owner for its product, FDID and kind, even when that owner's build differs from the model's build. Missing receipts or owner files fail explicitly; do not substitute an unqualified file or publish a second owner.
 - [ ] Resolve SFID skins, SKID skeletons, external animations and referenced textures by their own owner receipts. Numbered skin and model-named skeleton aliases are not loader inputs. Preserve owner selection through decoding and material publication.

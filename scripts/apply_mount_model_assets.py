@@ -29,11 +29,16 @@ def validate(package):
     canonical = Path(plan['canonical_data'])
     if index_hashes(canonical) != plan['expected_index_inputs']:
         raise ValueError('canonical receipt inputs changed; rebase package')
+    targets = set()
     for artifact in plan['artifacts']:
         relative = Path(artifact['path'])
         if relative.is_absolute() or '..' in relative.parts:
             raise ValueError(f'unsafe artifact path: {relative}')
         source, target = package / relative, canonical / relative
+        destination = target.resolve()
+        if destination in targets:
+            raise ValueError(f'duplicate canonical artifact destination: {target}')
+        targets.add(destination)
         if sha(source) != artifact['source_sha256'] or source.stat().st_size != artifact['bytes']:
             raise ValueError(f'source hash/size changed: {source}')
         before = sha(target) if target.exists() else None
@@ -54,34 +59,100 @@ def validate(package):
     return plan
 
 
-def publish(package):
-    plan = validate(package)
-    canonical = Path(plan['canonical_data'])
-    backup = package.parent / 'canonical-before'
-    for artifact in plan['artifacts']:
-        source = package / artifact['path']
-        target = canonical / artifact['path']
-        target.parent.mkdir(parents=True, exist_ok=True)
-        # Recheck at the mutation boundary, not only at package validation.
-        before = sha(target) if target.exists() else None
-        if before != artifact['expected_before_sha256']:
-            raise ValueError(f'canonical before hash changed during apply: {target}')
-        if target.exists():
-            saved = backup / artifact['path']
+def check_before(target, expected):
+    before = sha(target) if target.exists() else None
+    if before != expected:
+        raise ValueError(f'canonical before hash changed during apply: {target}')
+
+
+def back_up_artifacts(artifacts, canonical, backup):
+    records = {}
+    for artifact in artifacts:
+        relative = artifact['path']
+        target = canonical / relative
+        expected = artifact['expected_before_sha256']
+        check_before(target, expected)
+        saved = None
+        link = target.readlink() if target.is_symlink() else None
+        if expected is not None:
+            saved = backup / relative
             saved.parent.mkdir(parents=True, exist_ok=True)
             with saved.open('xb') as out, target.open('rb') as original:
                 shutil.copyfileobj(original, out)
+            if sha(saved) != expected:
+                raise ValueError(f'backup hash differs: {target}')
+        records[target] = (saved, link, expected)
+    return records
+
+
+def stage_copy(source, target, expected):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
         with tempfile.NamedTemporaryFile(dir=target.parent, prefix='.mount-model-assets-', delete=False) as out:
             temporary = Path(out.name)
             with source.open('rb') as original:
                 shutil.copyfileobj(original, out)
             out.flush()
             os.fsync(out.fileno())
-        if sha(temporary) != artifact['source_sha256']:
-            temporary.unlink()
+        if sha(temporary) != expected:
             raise ValueError(f'copy hash differs: {source}')
-        temporary.replace(target)
-    print(f'PUBLISHED {len(plan["artifacts"])} artifacts')
+        return temporary
+    except Exception:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+        raise
+
+
+def restore_published(published, records):
+    for target in reversed(published):
+        saved, link, expected = records[target]
+        if link is not None:
+            target.unlink()
+            target.symlink_to(link)
+        elif saved is None:
+            target.unlink()
+        else:
+            temporary = stage_copy(saved, target, expected)
+            try:
+                temporary.replace(target)
+            finally:
+                temporary.unlink(missing_ok=True)
+
+
+def publish(package):
+    plan = validate(package)
+    canonical = Path(plan['canonical_data'])
+    artifacts = plan['artifacts']
+    backup = package.parent / f'{package.name}-canonical-before'
+    # Exclusive package-specific recovery directory, before even staging files.
+    backup.mkdir(exist_ok=False)
+    records = back_up_artifacts(artifacts, canonical, backup)
+    staged, published = [], []
+    try:
+        for artifact in artifacts:
+            target = canonical / artifact['path']
+            temporary = stage_copy(package / artifact['path'], target, artifact['source_sha256'])
+            staged.append((temporary, target, artifact))
+        for _, target, artifact in staged:
+            check_before(target, artifact['expected_before_sha256'])
+        for temporary, target, artifact in staged:
+            check_before(target, artifact['expected_before_sha256'])
+            temporary.replace(target)
+            published.append(target)
+        for _, target, artifact in staged:
+            if sha(target) != artifact['source_sha256']:
+                raise ValueError(f'published hash differs: {target}')
+    except Exception as failure:
+        try:
+            restore_published(published, records)
+        except Exception as rollback:
+            raise ExceptionGroup(f'publication and rollback failed; recovery data: {backup}', [failure, rollback]) from failure
+        raise
+    finally:
+        for temporary, _, _ in staged:
+            temporary.unlink(missing_ok=True)
+    print(f'PUBLISHED {len(artifacts)} artifacts; backup: {backup}')
 
 
 def main():
