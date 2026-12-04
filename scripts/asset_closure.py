@@ -331,6 +331,7 @@ class RawByteGraph:
                     "closure_appearance.py",
                     "closure_cache_receipts.py",
                     "closure_music.py",
+                    "closure_footsteps.py",
                     "closure_terrain.py",
                     "closure_wmo_liquid.py",
                 ]
@@ -511,6 +512,11 @@ class RawByteGraph:
         root_flags = None
         if "MOHD" in table:
             root_flags = struct.unpack_from("<H", table["MOHD"], 60)[0]
+            from closure_footsteps import seed_footsteps, wmo_surface
+
+            surface = wmo_surface(table)
+            if surface is not None:
+                seed_footsteps(self, fdid, surface=surface)
         groups = integers(table.get("GFID", b""))
         for i, value in enumerate(groups):
             if root_flags is not None:
