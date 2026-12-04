@@ -469,7 +469,7 @@ struct Table {
 impl Table {
     fn read(dir: &Path, name: &str) -> Result<Self, String> {
         let path = dir.join(format!("{name}.csv"));
-        let text = std::fs::read_to_string(&path)
+        let text = crate::csv_util::read_csv_text(&path)
             .map_err(|error| format!("read {}: {error}", path.display()))?;
         // Condition failure text and specialization descriptions span quoted lines.
         let mut rows = if matches!(name, "PlayerCondition" | "ChrSpecialization") {

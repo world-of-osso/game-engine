@@ -12,7 +12,7 @@ pub(crate) struct CsvTable {
 
 impl CsvTable {
     pub(crate) fn read(path: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(path)
+        let text = crate::csv_util::read_csv_text(path)
             .map_err(|err| format!("read {}: {err}", path.display()))?;
         Self::parse(path, &text)
     }

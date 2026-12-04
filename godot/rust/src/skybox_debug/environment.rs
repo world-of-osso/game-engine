@@ -16,7 +16,7 @@
 //! original M2 material does. Camera reflection/IBL stays disabled; the original gradient
 //! cubemap is retained as a resource, not misrepresented as camera image-based lighting.
 
-use std::{fs, path::Path};
+use std::path::Path;
 
 use game_engine_core::{
     lighting_assets::{linear_to_authored_rgb, parse_light_data_csv},
@@ -98,7 +98,7 @@ pub(super) fn create(
 
 fn read_noon_colors(data_root: &Path) -> Result<SkyColors, String> {
     let path = data_root.join("LightData.csv");
-    let source = fs::read_to_string(&path)
+    let source = game_engine_core::csv_util::read_retail_alias_text(&path)
         .map_err(|error| format!("SkyboxDebug read {}: {error}", path.display()))?;
     let keyframes = parse_light_data_csv(&source)
         .map_err(|error| format!("SkyboxDebug parse {}: {error}", path.display()))?;

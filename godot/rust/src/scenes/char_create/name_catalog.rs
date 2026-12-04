@@ -111,7 +111,7 @@ impl NameCatalog {
 }
 
 fn read_catalog(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|err| {
+    game_engine_core::csv_util::read_csv_text(path).map_err(|err| {
         format!(
             "Cannot read authored name catalog {}: {err}",
             path.display()

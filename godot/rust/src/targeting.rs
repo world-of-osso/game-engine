@@ -135,7 +135,7 @@ impl Targeting {
         self.health_by_level
             .get_or_insert_with(|| {
                 let path = self.data_root.join(EXPECTED_STAT_CSV);
-                std::fs::read_to_string(&path)
+                game_engine_core::csv_util::read_csv_text(&path)
                     .map_err(|error| format!("Read {}: {error}", path.display()))
                     .and_then(|text| CreatureHealthByLevel::parse_expected_stat_csv(&text))
             })

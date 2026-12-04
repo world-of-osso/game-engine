@@ -372,7 +372,7 @@ fn flight_pins(data: &WorldMapData, map_id: u32, faction: Option<Faction>) -> Ve
 
 fn csv_rows(dir: &Path, name: &str) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
     let path = dir.join(format!("{name}.csv"));
-    let text = std::fs::read_to_string(&path)
+    let text = game_engine_core::csv_util::read_csv_text(&path)
         .map_err(|error| format!("read {}: {error}", path.display()))?;
     let mut lines = text.lines();
     let headers = parse_csv_line(lines.next().unwrap_or_default());

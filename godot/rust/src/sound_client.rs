@@ -1,6 +1,6 @@
 //! Connect local-player terrain areas and persisted options to native audio.
 
-use std::{collections::HashMap, fs::File, io::BufReader, path::Path};
+use std::{collections::HashMap, io::BufReader, path::Path};
 
 use game_engine_core::area_zone_data::{load_area_parents, root_area};
 use game_engine_session::SessionScreen;
@@ -33,8 +33,8 @@ pub(crate) fn start_sound_data(data_root: &Path) -> BackgroundLoad<SoundData> {
 
 fn read_area_parents(data_root: &Path) -> Result<HashMap<u32, u32>, String> {
     let path = data_root.join("AreaTable.csv");
-    let file =
-        File::open(&path).map_err(|error| format!("Cannot open {}: {error}", path.display()))?;
+    let file = game_engine_core::csv_util::open_retail_alias(&path)
+        .map_err(|error| format!("Cannot open {}: {error}", path.display()))?;
     load_area_parents(BufReader::new(file), &path)
 }
 

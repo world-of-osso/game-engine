@@ -301,8 +301,8 @@ fn read_base_members(
 
 /// The named `columns` of every data row of CSV `path`, in the given order.
 fn read_columns(path: &Path, columns: &[&str]) -> Result<Vec<Vec<String>>, String> {
-    let contents =
-        std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let contents = crate::csv_util::read_csv_text(path)
+        .map_err(|err| format!("read {}: {err}", path.display()))?;
     let mut lines = contents.lines();
     let headers = parse_csv_fields(lines.next().unwrap_or_default());
     let indices = columns
@@ -341,7 +341,7 @@ fn read_rows<T>(
     parse: fn(&crate::csv_util::Db2Row<'_>) -> Result<Option<T>, String>,
 ) -> Result<Vec<T>, String> {
     let mut rows = Vec::new();
-    crate::csv_util::read_db2_rows(path, |row| {
+    crate::csv_util::read_retail_alias_rows(path, |row| {
         if let Some(value) = parse(row)? {
             rows.push(value);
         }

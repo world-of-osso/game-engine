@@ -1,8 +1,5 @@
 //! Authored debug sources. Never substitute a different model for a missing source.
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use game_engine_core::{
     light_lookup_data::{LightEntry, LightParamsSlot, score_light_row},
@@ -87,7 +84,7 @@ fn read_default_source(data_root: &Path) -> Result<DefaultSource, String> {
 
 fn read_scene_light_params_id(data_root: &Path, scene: &WarbandSceneEntry) -> Result<u32, String> {
     let path = data_root.join("Light.csv");
-    let text = fs::read_to_string(&path)
+    let text = game_engine_core::csv_util::read_retail_alias_text(&path)
         .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
     let lights = parse_light_csv(&text)?;
     let row = select_scene_light_row(&lights, scene)?;
@@ -179,7 +176,7 @@ mod tests {
         let selected = catalog.scenes.first().unwrap();
         assert_eq!(selected.id, 1);
         assert_eq!(selected.map_id, 2703);
-        let csv = fs::read_to_string(root.join("Light.csv")).unwrap();
+        let csv = std::fs::read_to_string(root.join("Light.csv")).unwrap();
         let lights = parse_light_csv(&csv).unwrap();
         assert!(!lights.iter().any(|row| row.map_id == selected.map_id));
         let error = read_source(&root, &StartupArgs::default()).err().unwrap();

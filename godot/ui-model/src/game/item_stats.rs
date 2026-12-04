@@ -220,8 +220,8 @@ fn load_game_table<const N: usize>(
     path: &Path,
     columns: &[&str; N],
 ) -> Result<Vec<[f32; N]>, String> {
-    let text =
-        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let text = game_engine_core::csv_util::read_csv_text(path)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
     let mut lines = text.lines();
     let headers: Vec<_> = lines
         .next()

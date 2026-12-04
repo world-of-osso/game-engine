@@ -733,7 +733,7 @@ impl Nameplates {
         self.templates
             .get_or_insert_with(|| {
                 let path = data_root.join(FACTION_TEMPLATE_CSV);
-                std::fs::read_to_string(&path)
+                game_engine_core::csv_util::read_csv_text(&path)
                     .map_err(|error| format!("Read {}: {error}", path.display()))
                     .and_then(|text| parse_faction_template_csv(&text))
             })

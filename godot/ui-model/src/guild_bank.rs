@@ -39,7 +39,7 @@ pub fn load_guild_tab_icons() -> Result<Vec<u32>, String> {
         "ManifestInterfaceItemIcon.csv",
     ] {
         let path = crate::paths::resolve_data_path("db2/active").join(file);
-        let text = std::fs::read_to_string(&path)
+        let text = game_engine_core::csv_util::read_csv_text(&path)
             .map_err(|error| format!("read {}: {error}", path.display()))?;
         for (index, line) in text.lines().enumerate().skip(1) {
             let icon: u32 = line.trim().parse().map_err(|error| {

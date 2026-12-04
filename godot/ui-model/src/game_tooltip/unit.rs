@@ -344,7 +344,7 @@ pub struct FactionNames(HashMap<u32, String>);
 
 impl FactionNames {
     pub fn load(path: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(path)
+        let text = game_engine_core::csv_util::read_csv_text(path)
             .map_err(|err| format!("read {}: {err}", path.display()))?;
         parse_faction_csv(&text)
             .map(Self)

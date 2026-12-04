@@ -1,5 +1,7 @@
 //! Read source identity from table export receipts, not the runtime directory name.
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::{self, Seek};
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
@@ -73,6 +75,10 @@ impl<'a> TableReceipts<'a> {
     }
 
     pub(crate) fn key(&mut self, table: &Path, section: &str) -> Result<String, String> {
+        self.stamp(table, section).map(|stamp| stamp.key)
+    }
+
+    fn stamp(&mut self, table: &Path, section: &str) -> Result<TableStamp, String> {
         let name = table
             .to_str()
             .ok_or_else(|| format!("invalid DB2 table {}", table.display()))?;
@@ -113,7 +119,12 @@ fn validate_route<'a>(route: &'a Value, allowed: &[&str]) -> Option<(&'a str, &'
         .then_some((product, path))
 }
 
-fn stamp(receipt: &Value, product: &str, table: &Path) -> Option<String> {
+struct TableStamp {
+    key: String,
+    csv_sha256: String,
+}
+
+fn stamp(receipt: &Value, product: &str, table: &Path) -> Option<TableStamp> {
     let identity = &receipt["identity"];
     if identity["product"].as_str()? != product {
         return None;
@@ -128,9 +139,69 @@ fn stamp(receipt: &Value, product: &str, table: &Path) -> Option<String> {
     let sha = receipt["tables"][table_name]["csv_sha256"]
         .as_str()
         .filter(|sha| is_hex(sha, 64))?;
-    Some(format!(
-        "db2/{product}/{build}/{build_key}/{sha}/{table_name}.csv"
-    ))
+    Some(TableStamp {
+        key: format!("db2/{product}/{build}/{build_key}/{sha}/{table_name}.csv"),
+        csv_sha256: sha.to_owned(),
+    })
+}
+
+/// Open the exact CSV and authenticate it before giving the reader access to bytes.
+pub(crate) fn open_routed_csv(path: &Path) -> io::Result<File> {
+    if let Some(catalog) = runtime_catalog(path) {
+        let table = path.strip_prefix(catalog).expect("ancestor of the CSV");
+        let receipts = TableReceipts::for_catalog(catalog).map_err(io::Error::other)?;
+        return open_verified_csv(path, receipts, table, "tables");
+    }
+    File::open(path)
+}
+
+/// Open a root-level Retail projection using the index's alias map.
+pub(crate) fn open_retail_alias(path: &Path) -> io::Result<File> {
+    let (Some(root), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a DB2 CSV alias path",
+        ));
+    };
+    let receipts = TableReceipts::retail(root).map_err(io::Error::other)?;
+    open_verified_csv(path, receipts, Path::new(name), "aliases")
+}
+
+fn open_verified_csv(
+    path: &Path,
+    mut receipts: TableReceipts<'_>,
+    table: &Path,
+    section: &str,
+) -> io::Result<File> {
+    let stamp = receipts.stamp(table, section).map_err(io::Error::other)?;
+    let mut file = File::open(path)?;
+    verify_csv_sha256(&mut file, path, &stamp.csv_sha256)?;
+    Ok(file)
+}
+
+fn runtime_catalog(path: &Path) -> Option<&Path> {
+    if path.extension().is_none_or(|ext| ext != "csv") {
+        return None;
+    }
+    path.ancestors()
+        .skip(1)
+        .find(|dir| dir.ends_with(RETAIL_DB2_DIR) || dir.ends_with(FOREVER_DB2_DIR))
+}
+
+fn verify_csv_sha256(file: &mut File, path: &Path, expected: &str) -> io::Result<()> {
+    let mut digest = Sha256::new();
+    io::copy(file, &mut digest)?;
+    let actual = format!("{:x}", digest.finalize());
+    if !actual.eq_ignore_ascii_case(expected) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "DB2 CSV {}: SHA-256 differs from routed receipt (expected {expected}, got {actual})",
+                path.display(),
+            ),
+        ));
+    }
+    file.rewind()
 }
 
 fn valid_build(build: &str) -> bool {

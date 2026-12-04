@@ -4,6 +4,7 @@ use shared::{
     guild_tabards::GuildTabardCatalog,
     protocol::{GuildTabardReply, GuildTabardRequest, GuildTabardVendorSnapshot},
 };
+use std::path::Path;
 use std::sync::OnceLock;
 
 static CATALOG: OnceLock<Result<GuildTabardCatalog, String>> = OnceLock::new();
@@ -11,9 +12,17 @@ static CATALOG: OnceLock<Result<GuildTabardCatalog, String>> = OnceLock::new();
 /// Data root is fixed for the client process. Missing source data fails, never substitutes a design.
 pub fn load_catalog() -> Result<&'static GuildTabardCatalog, String> {
     CATALOG
-        .get_or_init(|| GuildTabardCatalog::load(&crate::paths::resolve_data_path("db2/active")))
+        .get_or_init(|| load_catalog_from(&crate::paths::resolve_data_path("db2/active")))
         .as_ref()
         .map_err(Clone::clone)
+}
+
+pub fn load_catalog_from(directory: &Path) -> Result<GuildTabardCatalog, String> {
+    GuildTabardCatalog::load_with(|name| {
+        let path = directory.join(name);
+        game_engine_core::csv_util::open_csv(&path)
+            .map_err(|error| format!("{}: {error}", path.display()))
+    })
 }
 
 pub(crate) struct PortraitArt {

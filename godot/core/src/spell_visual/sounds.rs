@@ -77,7 +77,7 @@ pub(super) fn read_sound_files(
 
     let path = dir.join("SoundKitEntry.csv");
     let open_error = |error| format!("read {}: {error}", path.display());
-    let file = std::fs::File::open(&path).map_err(open_error)?;
+    let file = crate::csv_util::open_csv(&path).map_err(open_error)?;
     let mut lines = BufReader::new(file).lines();
     let header = lines
         .next()

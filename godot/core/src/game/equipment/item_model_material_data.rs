@@ -9,10 +9,12 @@ use std::{
 
 pub(super) type ModelMaterials = HashMap<(u32, usize), Vec<(u32, u32)>>;
 
-pub(super) fn load_model_materials(data_dir: &Path) -> Result<ModelMaterials, String> {
+pub(super) fn load_model_materials(
+    data_dir: &Path,
+    open_csv: impl FnOnce(&Path) -> std::io::Result<std::fs::File>,
+) -> Result<ModelMaterials, String> {
     let path = data_dir.join("ItemDisplayInfoModelMatRes.csv");
-    let file =
-        std::fs::File::open(&path).map_err(|error| format!("open {}: {error}", path.display()))?;
+    let file = open_csv(&path).map_err(|error| format!("open {}: {error}", path.display()))?;
     let mut lines = BufReader::new(file).lines();
     let header = lines
         .next()

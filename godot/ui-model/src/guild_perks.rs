@@ -15,7 +15,17 @@ static CATALOG: OnceLock<Result<Vec<GuildPerk>, String>> = OnceLock::new();
 pub fn load_catalog() -> Result<&'static [GuildPerk], String> {
     CATALOG
         .get_or_init(|| {
-            shared::guild_perks::load_guild_perks(&crate::paths::resolve_data_path("db2/active"))
+            let dir = crate::paths::resolve_data_path("db2/active");
+            let open = |name| {
+                let path = dir.join(name);
+                crate::csv_util::open_csv(&path)
+                    .map_err(|error| format!("Read {}: {error}", path.display()))
+            };
+            shared::guild_perks::read_guild_perks(
+                open("GuildPerkSpells.csv")?,
+                open("SpellName.csv")?,
+                open("SpellMisc.csv")?,
+            )
         })
         .as_ref()
         .map(Vec::as_slice)

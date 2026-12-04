@@ -310,7 +310,7 @@ pub(crate) fn prepare_player_parts(
             .any(|entry| crate::equipment_appearance_data::guild_tabard_tier(entry).is_some())
     }) {
         let catalog =
-            shared::guild_tabards::GuildTabardCatalog::load(&data_root.join("db2/active"))?;
+            game_engine_ui_model::guild_tabards::load_catalog_from(&data_root.join("db2/active"))?;
         crate::equipment_appearance_data::resolve_equipment_with_guild_tabard(
             equipment,
             &outfit,

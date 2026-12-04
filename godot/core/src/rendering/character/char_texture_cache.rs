@@ -29,7 +29,7 @@ fn source_paths(data_dir: &Path) -> [PathBuf; 4] {
 
 fn open_reader(path: &Path) -> Result<BufReader<std::fs::File>, String> {
     let file =
-        std::fs::File::open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
+        crate::csv_util::open_csv(path).map_err(|err| format!("open {}: {err}", path.display()))?;
     Ok(BufReader::new(file))
 }
 

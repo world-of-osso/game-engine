@@ -945,7 +945,7 @@ impl GameObjects {
         let displays = self
             .displays
             .get_or_insert_with(|| {
-                std::fs::read_to_string(&path)
+                game_engine_core::csv_util::read_csv_text(&path)
                     .map_err(|e| format!("Read {}: {e}", path.display()))
                     .and_then(|text| parse_displays(&text))
             })

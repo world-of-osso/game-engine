@@ -63,7 +63,7 @@ fn read_texture_kits(path: &Path) -> Result<BTreeMap<u32, String>, String> {
 }
 
 fn read_columns(path: &Path, columns: &[&str]) -> Result<Vec<Vec<String>>, String> {
-    let source = std::fs::read_to_string(path)
+    let source = crate::csv_util::read_csv_text(path)
         .map_err(|error| format!("read {}: {error}", path.display()))?;
     let mut records = parse_csv_records(&source).into_iter();
     let header = records

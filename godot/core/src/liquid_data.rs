@@ -386,7 +386,7 @@ impl MapLiquidCatalog {
     pub fn read(data: &Path) -> Result<Self, String> {
         let retail_dir = data.join("db2/active");
         let forever_dir = data.join(crate::player_model_data::FOREVER_DB2_DIR);
-        let retail_text = std::fs::read_to_string(retail_dir.join("Map.csv"))
+        let retail_text = crate::csv_util::read_csv_text(retail_dir.join("Map.csv"))
             .map_err(|error| format!("Retail Map.csv: {error}"))?;
         let retail_maps = crate::map_catalog::MapCatalog::parse(&retail_text, &retail_text)?;
         let merged_maps = crate::map_catalog::MapCatalog::read(data)?;
@@ -831,7 +831,7 @@ fn read_table<T>(
     parse: impl Fn(&CsvRow) -> Result<T, String>,
 ) -> Result<HashMap<u32, T>, String> {
     let path = dir.join(format!("{table}.csv"));
-    let text = std::fs::read_to_string(&path)
+    let text = crate::csv_util::read_csv_text(&path)
         .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
     let mut records = parse_csv_records_with_lines(&text).into_iter();
     let (_, headers) = records

@@ -4,7 +4,6 @@ use crate::asset::m2_format::m2_camera::M2CameraSnapshot;
 use crate::csv_util::{header_index, parse_csv_line_trimmed};
 use glam::{Quat, Vec3};
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
@@ -18,12 +17,13 @@ impl CreationSceneCatalog {
         let path = data_root
             .join(crate::player_model_data::RETAIL_DB2_DIR)
             .join("ChrRaces.csv");
-        let file = File::open(&path).map_err(|err| format!("open {}: {err}", path.display()))?;
+        let file = crate::csv_util::open_csv(&path)
+            .map_err(|err| format!("open {}: {err}", path.display()))?;
         let mut catalog = Self::parse(BufReader::new(file), &path)?;
         let forever_path = data_root
             .join(crate::player_model_data::FOREVER_DB2_DIR)
             .join("ChrRaces.csv");
-        let forever_file = File::open(&forever_path)
+        let forever_file = crate::csv_util::open_csv(&forever_path)
             .map_err(|err| format!("open {}: {err}", forever_path.display()))?;
         let forever = Self::parse(BufReader::new(forever_file), &forever_path)?;
         for race in crate::player_model_data::FOREVER_RACES {

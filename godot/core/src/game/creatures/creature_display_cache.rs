@@ -695,7 +695,7 @@ fn combine_scale_milli(display_scale_milli: u32, model_scale_milli: u32) -> u32 
 
 fn open_reader(path: &Path) -> Result<BufReader<std::fs::File>, String> {
     let file =
-        std::fs::File::open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
+        crate::csv_util::open_csv(path).map_err(|err| format!("open {}: {err}", path.display()))?;
     Ok(BufReader::new(file))
 }
 

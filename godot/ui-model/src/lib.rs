@@ -157,8 +157,7 @@ pub mod trash_button_component;
 #[path = "ui/screens/selection_debug_component.rs"]
 pub mod selection_debug_component;
 
-#[path = "../../core/src/csv_util.rs"]
-pub mod csv_util;
+pub use game_engine_core::csv_util;
 #[path = "dungeon_entrance_data.rs"]
 pub mod dungeon_entrance_data;
 #[path = "ui_map_data.rs"]

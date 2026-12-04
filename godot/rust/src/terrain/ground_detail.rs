@@ -179,7 +179,7 @@ impl GroundDetail {
             let dir = self.data_root.join(DB2_DIR);
             let read = |name: &str| {
                 let path = dir.join(name);
-                std::fs::read_to_string(&path)
+                game_engine_core::csv_util::read_csv_text(&path)
                     .map_err(|error| format!("read {}: {error}", path.display()))
             };
             let effects = GroundEffects::parse(

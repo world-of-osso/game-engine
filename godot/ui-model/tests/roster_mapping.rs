@@ -1,3 +1,6 @@
+#[path = "../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
 use game_engine_ui_model::char_select_component::{SELECTED_NAME_TEXT, STATUS_TEXT};
 use game_engine_ui_model::char_select_data::CharSelectNames;
 use game_engine_ui_model::{
@@ -161,6 +164,8 @@ fn catalog_names_are_not_hardcoded_and_missing_ids_are_explicit_errors() {
         "ID,Name_lang\n95,Localized High Order\n96,Localized Windshaper\n",
     )
     .unwrap();
+    routed_db2_fixture::write_routes(&root, &retail, "wow", "12.1.5.70448");
+    routed_db2_fixture::write_routes(&root, &forever, "wowf", "1.60.1.71139");
     let names = CharSelectNames::load(&root).unwrap();
     assert_eq!(
         names.info(1, 95, 11).unwrap(),
@@ -175,6 +180,18 @@ fn catalog_names_are_not_hardcoded_and_missing_ids_are_explicit_errors() {
             .info(1, 96, 99)
             .unwrap_err()
             .contains("class name for ID 99")
+    );
+    write(
+        forever.join("ChrRaces.csv"),
+        "ID,Name_lang\n95,Wrong name\n96,Windshaper\n",
+    )
+    .unwrap();
+    let error = CharSelectNames::load(&root)
+        .err()
+        .expect("tampered Forever table must fail");
+    assert!(
+        error.contains("db2/forever/ChrRaces.csv") && error.contains("SHA-256"),
+        "{error}"
     );
     remove_dir_all(root).unwrap();
 }

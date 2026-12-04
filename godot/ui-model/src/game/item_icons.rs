@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use shared::item_data::ItemDefinitionSource;
 
-use crate::csv_util::{header_index, parse_csv_line};
+use crate::csv_util::{header_index, open_csv, open_retail_alias, parse_csv_line};
 use crate::spell_catalog::SPELL_DB2_BUILD;
 
 #[derive(Debug)]
@@ -55,9 +55,13 @@ fn load_source_item_icon_catalog_once() -> Option<&'static SourceItemIconCatalog
 fn load_source_item_icon_catalog() -> Result<SourceItemIconCatalogs, String> {
     let data_dir = crate::paths::resolve_data_path("");
     let retail_item_dir = data_dir.join("db2").join(SPELL_DB2_BUILD);
-    let retail = load_item_icon_map_from(&retail_item_dir, &data_dir)?;
+    let retail = load_item_icon_map_from(&retail_item_dir, || {
+        load_item_icons_from(&data_dir, open_retail_alias)
+    })?;
     let forever_dir = data_dir.join(crate::item_catalog::FOREVER_ITEM_DIR);
-    let forever = load_item_icon_map_from(&forever_dir, &forever_dir);
+    let forever = load_item_icon_map_from(&forever_dir, || {
+        load_item_icons_from(&forever_dir, open_csv)
+    });
     if let Err(error) = &forever {
         eprintln!("Forever70205 item icon catalog unavailable: {error}");
     }
@@ -65,13 +69,17 @@ fn load_source_item_icon_catalog() -> Result<SourceItemIconCatalogs, String> {
 }
 
 pub(crate) fn load_item_icons() -> Result<HashMap<u32, u32>, String> {
-    load_item_icons_from(&crate::paths::resolve_data_path(""))
+    load_item_icons_from(&crate::paths::resolve_data_path(""), open_retail_alias)
 }
 
-pub(crate) fn load_item_icons_from(dir: &Path) -> Result<HashMap<u32, u32>, String> {
+pub(crate) fn load_item_icons_from(
+    dir: &Path,
+    open: impl Fn(&Path) -> std::io::Result<std::fs::File>,
+) -> Result<HashMap<u32, u32>, String> {
     let appearance_icons = read_columns(
         &dir.join("ItemAppearance.csv"),
         ["ID", "DefaultIconFileDataID", "ID"],
+        &open,
     )?;
     let appearance_icon: HashMap<u32, u32> = appearance_icons
         .into_iter()
@@ -80,20 +88,25 @@ pub(crate) fn load_item_icons_from(dir: &Path) -> Result<HashMap<u32, u32>, Stri
     let modified = read_columns(
         &dir.join("ItemModifiedAppearance.csv"),
         ["ItemID", "ItemAppearanceID", "OrderIndex"],
+        &open,
     )?;
     Ok(item_icons(modified, &appearance_icon))
 }
 
 fn load_item_icon_map_from(
     item_dir: &Path,
-    appearance_dir: &Path,
+    load_appearance_icons: impl FnOnce() -> Result<HashMap<u32, u32>, String>,
 ) -> Result<HashMap<u32, u32>, String> {
-    let item_rows = read_columns(&item_dir.join("Item.csv"), ["ID", "IconFileDataID", "ID"])?;
+    let item_rows = read_columns(
+        &item_dir.join("Item.csv"),
+        ["ID", "IconFileDataID", "ID"],
+        &open_csv,
+    )?;
     let mut icons: HashMap<u32, u32> = item_rows
         .into_iter()
         .filter_map(|[item_id, icon, _]| (icon != 0).then_some((item_id, icon)))
         .collect();
-    icons.extend(load_item_icons_from(appearance_dir)?);
+    icons.extend(load_appearance_icons()?);
     Ok(icons)
 }
 
@@ -117,9 +130,12 @@ fn item_icons(modified: Vec<[u32; 3]>, appearance_icon: &HashMap<u32, u32>) -> H
         .collect()
 }
 
-fn read_columns(path: &Path, columns: [&str; 3]) -> Result<Vec<[u32; 3]>, String> {
-    let file =
-        std::fs::File::open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
+fn read_columns(
+    path: &Path,
+    columns: [&str; 3],
+    open: &impl Fn(&Path) -> std::io::Result<std::fs::File>,
+) -> Result<Vec<[u32; 3]>, String> {
+    let file = open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
     let mut lines = BufReader::new(file).lines();
     let header = lines
         .next()
@@ -189,13 +205,15 @@ mod db2_header_tests {
     #[test]
     fn db2_header_item_icons_reject_invalid_canonical_row() {
         let fixture = crate::db2_test_support::ExportFixture::copy("ItemAppearance", Some("ID"));
-        let error = read_columns(&fixture.0, ["ID", "DefaultIconFileDataID", "ID"]).unwrap_err();
+        let error =
+            read_columns(&fixture.0, ["ID", "DefaultIconFileDataID", "ID"], &open_csv).unwrap_err();
         assert!(error.contains("ItemAppearance.csv:2:"), "{error}");
     }
     #[test]
     fn db2_header_item_icons_read_canonical_count() {
         let fixture = crate::db2_test_support::ExportFixture::copy("ItemAppearance", None);
-        let rows = read_columns(&fixture.0, ["ID", "DefaultIconFileDataID", "ID"]).unwrap();
+        let rows =
+            read_columns(&fixture.0, ["ID", "DefaultIconFileDataID", "ID"], &open_csv).unwrap();
         assert_eq!(
             rows.len(),
             std::fs::read_to_string(&fixture.0).unwrap().lines().count() - 1

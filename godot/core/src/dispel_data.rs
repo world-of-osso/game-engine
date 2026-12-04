@@ -156,8 +156,8 @@ impl DispelCatalog {
 /// Read `SpellID,Effect,EffectMiscValue_0` from a `SpellEffect.csv` export. The file has
 /// 600k+ rows and no localized text, so it is streamed one line at a time.
 fn read_dispel_effects(path: &Path) -> Result<HashMap<u32, u8>, String> {
-    let file =
-        std::fs::File::open(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let file = crate::csv_util::open_csv(path)
+        .map_err(|error| format!("read {}: {error}", path.display()))?;
     let mut reader = BufReader::new(file);
     let mut line = String::new();
     reader

@@ -10,9 +10,13 @@ static DATA_ROOT: OnceLock<PathBuf> = OnceLock::new();
 /// Set the data directory; a second call must name the same directory.
 pub fn set_data_root(root: PathBuf) -> Result<(), String> {
     ui_toolkit::widgets::font_string::set_font_directory(root.join("fonts"))?;
-    ui_toolkit::atlas::set_atlas_directories(
+    ui_toolkit::atlas::set_atlas_directories_with(
         &root.join("db2/active"),
         &root.join("db2/1.60.1.70938"),
+        |path| {
+            game_engine_core::csv_util::read_csv_text(path)
+                .map_err(|error| format!("{}: {error}", path.display()))
+        },
     )?;
     let current = DATA_ROOT.get_or_init(|| root.clone());
     if *current == root {

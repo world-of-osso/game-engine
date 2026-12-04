@@ -344,7 +344,7 @@ struct Table {
 impl Table {
     fn read(dir: &Path, name: &str) -> Result<Self, String> {
         let path = dir.join(format!("{name}.csv"));
-        let text = std::fs::read_to_string(&path)
+        let text = game_engine_core::csv_util::read_csv_text(&path)
             .map_err(|error| format!("read {}: {error}", path.display()))?;
         let mut lines = text.lines();
         let headers = parse_csv_line(lines.next().unwrap_or_default());

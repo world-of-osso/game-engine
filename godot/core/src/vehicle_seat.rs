@@ -29,8 +29,8 @@ pub struct VehicleSeat {
 
 pub fn read_vehicle_seat(data_root: &Path, id: u32) -> Result<VehicleSeat, String> {
     let path = data_root.join("db2/active/VehicleSeat.csv");
-    let text =
-        std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let text = crate::csv_util::read_csv_text(&path)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
     let mut lines = text.lines();
     let header = crate::csv_util::parse_csv_line(lines.next().ok_or("VehicleSeat CSV is empty")?);
     let id_column = crate::csv_util::header_index(&header, "ID", &path)?;

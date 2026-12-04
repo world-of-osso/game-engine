@@ -26,7 +26,8 @@ pub struct MapCatalog {
 impl MapCatalog {
     pub fn read(data: &Path) -> Result<Self, String> {
         let read = |path: PathBuf| {
-            std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))
+            crate::csv_util::read_csv_text(&path)
+                .map_err(|error| format!("{}: {error}", path.display()))
         };
         Self::parse(
             &read(data.join(RETAIL_DB2_DIR).join("Map.csv"))?,

@@ -48,7 +48,7 @@ fn print_size(print: u16) -> Result<[f32; 2], String> {
 /// FootprintTextures.db2 FileDataID of `print` (`db2/active/FootprintTextures.csv`).
 fn print_texture_fdid(data_root: &Path, print: u16) -> Result<u32, String> {
     let path = data_root.join("db2/active/FootprintTextures.csv");
-    let text = std::fs::read_to_string(&path)
+    let text = game_engine_core::csv_util::read_csv_text(&path)
         .map_err(|error| format!("Read {}: {error}", path.display()))?;
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();

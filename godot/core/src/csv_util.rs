@@ -1,5 +1,31 @@
-use std::io::BufRead;
+use std::fs::File;
+use std::io::{self, BufRead, Read};
 use std::path::Path;
+
+/// Open a CSV. Runtime DB2 catalogs require a selected receipt and matching bytes.
+pub fn open_csv(path: &Path) -> io::Result<File> {
+    crate::db2_source::open_routed_csv(path)
+}
+
+/// Open a root-level Retail CSV with its explicit alias receipt.
+pub fn open_retail_alias(path: &Path) -> io::Result<File> {
+    crate::db2_source::open_retail_alias(path)
+}
+
+/// Read a CSV as UTF-8 with the same receipt checks as a streaming reader.
+pub fn read_csv_text(path: impl AsRef<Path>) -> io::Result<String> {
+    read_utf8(open_csv(path.as_ref())?)
+}
+
+pub fn read_retail_alias_text(path: &Path) -> io::Result<String> {
+    read_utf8(open_retail_alias(path)?)
+}
+
+fn read_utf8(mut reader: File) -> io::Result<String> {
+    let mut text = String::new();
+    reader.read_to_string(&mut text)?;
+    Ok(text)
+}
 
 pub fn parse_csv_line(line: &str) -> Vec<String> {
     let mut fields = Vec::new();
@@ -129,11 +155,27 @@ where
 /// Read every exported record, retaining physical line numbers for diagnostics.
 pub fn read_db2_rows(
     path: &Path,
+    consume: impl FnMut(&Db2Row<'_>) -> Result<(), String>,
+) -> Result<(), String> {
+    let text = read_csv_text(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    parse_db2_rows(path, &text, consume)
+}
+
+pub(crate) fn read_retail_alias_rows(
+    path: &Path,
+    consume: impl FnMut(&Db2Row<'_>) -> Result<(), String>,
+) -> Result<(), String> {
+    let text = read_retail_alias_text(path)
+        .map_err(|error| format!("read {}: {error}", path.display()))?;
+    parse_db2_rows(path, &text, consume)
+}
+
+fn parse_db2_rows(
+    path: &Path,
+    text: &str,
     mut consume: impl FnMut(&Db2Row<'_>) -> Result<(), String>,
 ) -> Result<(), String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("read {}: {error}", path.display()))?;
-    let mut records = parse_csv_records(&text).into_iter();
+    let mut records = parse_csv_records(text).into_iter();
     let headers = records
         .next()
         .ok_or_else(|| format!("{}:1: missing header", path.display()))?;
@@ -225,8 +267,7 @@ pub fn read_numeric_rows<const N: usize>(
     columns: [&str; N],
     mut row: impl FnMut([i64; N]),
 ) -> Result<(), String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("read {}: {error}", path.display()))?;
+    let text = read_csv_text(path).map_err(|error| format!("read {}: {error}", path.display()))?;
     let mut records = parse_csv_records_with_lines(&text).into_iter();
     let (_, headers) = records
         .next()

@@ -192,8 +192,8 @@ fn for_each_csv_row(
     path: &Path,
     mut visit: impl FnMut(&CsvRow<'_>) -> Result<(), String>,
 ) -> Result<(), String> {
-    let text =
-        std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let text = crate::csv_util::read_csv_text(path)
+        .map_err(|err| format!("read {}: {err}", path.display()))?;
     let mut lines = text.trim_start_matches('\u{feff}').lines();
     let headers = crate::csv_util::parse_csv_line_trimmed(lines.next().unwrap_or(""));
     for line in lines.filter(|line| !line.is_empty()) {

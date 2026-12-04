@@ -7,7 +7,6 @@
 //! A left click pings the spot for the group (`MinimapMixin:OnClick`, `ui_model::minimap::ping`).
 
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -294,12 +293,15 @@ fn load_tile(
 
 fn load_catalogs(data_root: &std::path::Path) -> Result<Catalogs, String> {
     let open = |path: PathBuf| {
-        File::open(&path)
+        game_engine_core::csv_util::open_csv(&path)
             .map(BufReader::new)
             .map_err(|error| format!("Cannot open {}: {error}", path.display()))
             .map(|reader| (reader, path))
     };
-    let (areas, areas_path) = open(data_root.join("AreaTable.csv"))?;
+    let areas_path = data_root.join("AreaTable.csv");
+    let areas = game_engine_core::csv_util::open_retail_alias(&areas_path)
+        .map(BufReader::new)
+        .map_err(|error| format!("Cannot open {}: {error}", areas_path.display()))?;
     let (races, races_path) = open(data_root.join(DB2_DIR).join("ChrRaces.csv"))?;
     let (vignettes, vignettes_path) = open(data_root.join(DB2_DIR).join("Vignette.csv"))?;
     Ok(Catalogs {

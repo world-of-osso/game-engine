@@ -200,8 +200,10 @@ pub fn warm_item_catalog() {
                     let dir = crate::paths::resolve_data_path(FOREVER_ITEM_DIR);
                     let forever = load_item_catalog_for(&dir, ItemDefinitionSource::Forever70205)
                         .and_then(|mut catalog| {
-                            catalog.appearance_icons =
-                                crate::item_icons::load_item_icons_from(&dir)?;
+                            catalog.appearance_icons = crate::item_icons::load_item_icons_from(
+                                &dir,
+                                crate::csv_util::open_csv,
+                            )?;
                             validate_named_items(&catalog, &dir)?;
                             Ok(catalog)
                         });

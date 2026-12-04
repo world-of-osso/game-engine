@@ -2,7 +2,6 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    fs,
     path::{Path, PathBuf},
 };
 
@@ -122,13 +121,23 @@ impl LightingCatalog {
     }
 
     fn read_tables(data_root: &Path, tables: &Path, params: &Path) -> Result<Self, String> {
+        let read = |path: &Path| {
+            use game_engine_core::csv_util::{read_csv_text, read_retail_alias_text};
+            let text = if tables == data_root {
+                read_retail_alias_text(path)
+            } else {
+                read_csv_text(path)
+            };
+            text.map_err(|error| format!("Cannot read {}: {error}", path.display()))
+        };
         let lights_path = tables.join("Light.csv");
-        let lights = parse_light_csv(&read_text(&lights_path)?)
+        let lights = parse_light_csv(&read(&lights_path)?)
             .map_err(|error| format!("{}: {error}", lights_path.display()))?;
-        let (keyframes, fog_keyframes) = read_keyframes(&tables.join("LightData.csv"))?;
+        let keyframe_path = tables.join("LightData.csv");
+        let (keyframes, fog_keyframes) = parse_keyframes(&keyframe_path, &read(&keyframe_path)?)?;
         let zone_lights = parse_zone_lights(
-            &read_text(&tables.join("ZoneLight.csv"))?,
-            &read_text(&tables.join("ZoneLightPoint.csv"))?,
+            &read(&tables.join("ZoneLight.csv"))?,
+            &read(&tables.join("ZoneLightPoint.csv"))?,
         )
         .map_err(|error| format!("{}: {error}", tables.display()))?;
         let (liquid_alphas, light_params_flags, params_skybox) =
@@ -439,11 +448,10 @@ impl LightingCatalog {
     }
 }
 
-fn read_keyframes(path: &Path) -> Result<(LightKeyframes, FogKeyframes), String> {
-    let text = read_text(path)?;
+fn parse_keyframes(path: &Path, text: &str) -> Result<(LightKeyframes, FogKeyframes), String> {
     let keyframes =
-        parse_light_data_csv(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-    let fog = parse_fog_keyframes(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+        parse_light_data_csv(text).map_err(|error| format!("{}: {error}", path.display()))?;
+    let fog = parse_fog_keyframes(text).map_err(|error| format!("{}: {error}", path.display()))?;
     Ok((keyframes, fog))
 }
 
@@ -633,7 +641,8 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|error| format!("Cannot read {}: {error}", path.display()))
+    game_engine_core::csv_util::read_csv_text(path)
+        .map_err(|error| format!("Cannot read {}: {error}", path.display()))
 }
 
 fn retail_colors(sky: &SkyColorSet<[f32; 3]>) -> RetailLightColors {
@@ -670,7 +679,7 @@ mod db2_header_tests {
             .unwrap();
         let path = cache_sky_model(&data, AssetProduct::Retail, 5412968).unwrap();
         assert_eq!(path, data.join(&model.path));
-        let model_bytes = fs::read(&path).unwrap();
+        let model_bytes = std::fs::read(&path).unwrap();
         let references = game_engine_core::m2::parse_asset_references(&model_bytes).unwrap();
         assert_eq!(references.skin_fdids.first(), Some(&5412970));
         let skin_path = crate::assets::read_primary_skin_path(path.to_str().unwrap()).unwrap();

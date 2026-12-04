@@ -130,7 +130,7 @@ impl OutfitData {
             model_materials: if forever {
                 ModelMaterials::new()
             } else {
-                load_model_materials(&gear_dir)?
+                load_model_materials(&gear_dir, crate::csv_util::open_csv)?
             },
             helmet_geoset_rules,
             ..LoadedOutfitData::default()
@@ -192,7 +192,7 @@ impl OutfitData {
             material_textures_cache: Mutex::new(HashMap::new()),
             model_to_fdids_cache: Mutex::new(HashMap::new()),
             components: ComponentFileData::load(&data_dir.join("db2/active"))?,
-            model_materials: load_model_materials(data_dir)?,
+            model_materials: load_model_materials(data_dir, crate::csv_util::open_retail_alias)?,
             helmet_geoset_rules: load_helmet_geoset_rules(data_dir)?,
         };
         Ok(data)
