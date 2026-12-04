@@ -12,6 +12,35 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class InstallExportTest(unittest.TestCase):
+    def test_active_extraction_snapshots_exact_external_and_keyring_census(self):
+        import hashlib
+        import json
+        from refresh_db2_install import active_key_sources, snapshot_key_census
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            identity = {'product': 'wow', 'build': '12.1.5.70448', 'build_key': 'a' * 32}
+            ring = b'key-0100000000000000 = 11111111111111111111111111111111\n'
+            ring_key = hashlib.md5(ring).hexdigest()
+            ring_path = root / 'Data/config' / ring_key[:2] / ring_key[2:4] / ring_key
+            ring_path.parent.mkdir(parents=True)
+            ring_path.write_bytes(ring)
+            (root / '.build.info').write_text(
+                'Active!DEC:1|Product!STRING:0|Build Key!HEX:16|Version!STRING:0|KeyRing!HEX:16\n'
+                f'1|wow|{identity["build_key"]}|{identity["build"]}|{ring_key}\n')
+            data = root / 'data'
+            (data / 'tactkeys').mkdir(parents=True)
+            (data / 'tactkeys/WoW.txt').write_text('0000000000000002 22222222222222222222222222222222\n')
+            sources = active_key_sources(root, data, identity)
+            payloads = {name: path.read_bytes() for name, path in sources.items()}
+            output = root / 'private'
+            census, keys = snapshot_key_census(output, identity, payloads)
+            self.assertEqual(keys, {'0000000000000001', '0000000000000002'})
+            self.assertEqual(json.loads((output / 'key-census/available-key-ids.json').read_text()), sorted(keys))
+            for name, raw in payloads.items():
+                self.assertEqual((output / census[name]['path']).read_bytes(), raw)
+                self.assertEqual(census[name]['sha256'], hashlib.sha256(raw).hexdigest())
+
     def test_new_layout_reorders_fields_and_preserves_signed_array_values(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -82,6 +111,8 @@ class InstallExportTest(unittest.TestCase):
         import gzip
         import hashlib
         import json
+        import os
+        import struct
 
         fixture_root = ROOT / 'scripts/tests/fixtures/playercondition-12.1.5.70391'
         receipt = json.loads((fixture_root / 'receipt.json').read_text())
@@ -91,10 +122,18 @@ class InstallExportTest(unittest.TestCase):
             source = Path(directory) / 'PlayerCondition.db2'
             source.write_bytes(payload)
             output = Path(directory) / 'PlayerCondition.csv'
+            # The exact fixture receipt records these two unavailable section keys.
+            missing = {'CF9022A9913B1B4D', 'EB00B02AC6ADD077'}
+            count = struct.unpack_from('<I', payload, 200)[0]
+            keys = {f'{struct.unpack_from("<Q", payload, 204 + 40*i)[0]:016X}'
+                    for i in range(count)} - missing - {'0000000000000000'}
+            census = Path(directory) / 'available-key-ids.json'
+            census.write_text(json.dumps(sorted(keys)))
             result = subprocess.run([
                 sys.executable, str(ROOT / 'scripts/export_db2_csv.py'),
                 'PlayerCondition', str(source), str(output),
-                '--definitions', str(fixture_root)], capture_output=True, text=True)
+                '--definitions', str(fixture_root)], capture_output=True, text=True,
+                env={**os.environ, 'DB2_TACT_KEY_CENSUS': str(census)})
             self.assertEqual(result.returncode, 0, result.stderr)
             with output.open() as stream:
                 row = next(row for row in csv.DictReader(stream) if row['ID'] == '923')

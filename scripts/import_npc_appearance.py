@@ -87,15 +87,15 @@ def validate_relations(data, offset, size, count):
     return indexes
 
 
-def read_skipped_sections(data, metadata_end, sections, record_size, noninline):
+def read_skipped_sections(data, metadata_end, sections, noninline, available_keys):
     keyed = []
     unknown = set()
     for section in range(sections):
-        key, start, count, *_ = unpack(data, "Q8I", 204 + section * 40)
+        key, _, count, *_ = unpack(data, "Q8I", 204 + section * 40)
         if not key:
             continue
         keyed.append((section, key, count))
-        if count and not any(block(data, start, count * record_size)):
+        if count and db2_casc.key_is_unavailable(key, available_keys):
             unknown.add(section)
     if not unknown:
         return {}
@@ -114,14 +114,14 @@ def read_skipped_sections(data, metadata_end, sections, record_size, noninline):
                 "key_name": f"{key:016X}",
                 "record_ids": ids,
                 "parent": (
-                    "unknown (zero-filled)" if noninline
+                    "unknown (TACT key unavailable)" if noninline
                     else "not applicable (inline Extra)"
                 ),
             }
     return skipped
 
 
-def read_wdc5(data, kind, *, skipped=None):
+def read_wdc5(data, kind, *, skipped=None, available_keys=None):
     """{record id: (field values, parent)} decoded by db2_casc.read_fixed after strict
     shape checks. Copy rows resolve common-storage fields by their own ID."""
     layout, count, noninline = LAYOUTS[kind]
@@ -167,7 +167,7 @@ def read_wdc5(data, kind, *, skipped=None):
     metadata_end = validate_storage(
         data, count, sections, record_size, palette_size, common_size
     )
-    omitted = read_skipped_sections(data, metadata_end, sections, record_size, noninline)
+    omitted = read_skipped_sections(data, metadata_end, sections, noninline, available_keys)
     if not noninline and unpack(data, "HH5I", 204 + sections * 40 + count * 4)[3] == 2:
         raise ValueError("unsupported common storage for inline ID")
     seen_records = 0
@@ -208,7 +208,7 @@ def read_wdc5(data, kind, *, skipped=None):
     if seen_records != records:
         raise ValueError("header/section record count mismatch")
     try:
-        header, infos, table_sections = db2_casc.read_fixed(data)
+        header, infos, table_sections = db2_casc.read_fixed(data, available_keys=available_keys)
         _, commons = db2_casc.read_field_storage(
             data, header, infos, metadata_end - palette_size - common_size
         )
@@ -465,7 +465,8 @@ def import_files(args):
         path = args.db2_dir / filename
         try:
             skipped[table] = []
-            decoded[kind] = read_wdc5(path.read_bytes(), kind, skipped=skipped[table])
+            decoded[kind] = read_wdc5(path.read_bytes(), kind, skipped=skipped[table],
+                                       available_keys=db2_casc.configured_key_census())
         except ValueError as error:
             raise ValueError(f"{path}: {error}") from error
     displays = {}

@@ -6,6 +6,8 @@ import struct
 from collections import defaultdict
 from contextlib import closing
 
+from server_db2 import db2_casc
+
 try:
     from scripts import import_npc_appearance
 except ModuleNotFoundError:
@@ -26,8 +28,8 @@ TABLES = {
 }
 
 
-def encrypted_record_ids(raw):
-    """Read cleartext encrypted-ID metadata, not zero-filled record bodies.
+def encrypted_record_ids(raw, *, available_keys):
+    """Read cleartext ID metadata for sections with unavailable TACT keys.
 
     WDC5 stores one counted ID list per keyed section after palette/common data;
     see wowless tools/db2.lua (encpos). These IDs identify omissions only.
@@ -35,17 +37,16 @@ def encrypted_record_ids(raw):
     fields = struct.unpack_from("<I", raw, 176)[0]
     common, palette, sections = struct.unpack_from("<3I", raw, 192)
     position = 204 + sections * 40 + fields * 28 + common + palette
-    size = struct.unpack_from("<I", raw, 144)[0]
     dropped = []
     for index in range(sections):
-        key, start, count, *_ = struct.unpack_from("<Q8I", raw, 204 + index * 40)
+        key = struct.unpack_from("<Q", raw, 204 + index * 40)[0]
         if not key:
             continue
         ids_count = struct.unpack_from("<I", raw, position)[0]
         position += 4
         ids = struct.unpack_from(f"<{ids_count}I", raw, position)
         position += ids_count * 4
-        if count and not any(raw[start : start + count * size]):
+        if db2_casc.key_is_unavailable(key, available_keys):
             dropped.extend(ids)
     return sorted(set(dropped))
 

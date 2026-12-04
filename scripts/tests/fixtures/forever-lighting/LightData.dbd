@@ -1,0 +1,130 @@
+COLUMNS
+int ID
+int<LightParams::ID> LightParamID
+int Time
+int DirectColor
+int AmbientColor
+int SkyTopColor
+int SkyMiddleColor
+int SkyBand1Color
+int SkyBand2Color
+int SkySmogColor
+int SkyFogColor
+int SunColor
+int CloudSunColor
+int CloudEmissiveColor
+int CloudLayer1AmbientColor
+int CloudLayer2AmbientColor
+int OceanCloseColor
+int OceanFarColor
+int RiverCloseColor
+int RiverFarColor
+int ShadowOpacity
+float FogEnd
+float FogScaler
+float CloudDensity
+float FogDensity
+int<FileData::ID> ColorGradingFileDataID
+int EndFogColor
+float EndFogColorDistance
+float FogHeight
+int FogHeightColor
+float FogHeightDensity
+float FogHeightScaler
+int GroundAmbientColor
+int HorizonAmbientColor
+float SunFogAngle
+int SunFogColor
+float SunFogStrength
+float FogHeightCoefficients
+float FogZScalar
+int<FileData::ID> DarkerColorGradingFileDataID?
+float MainFogCoefficients
+float MainFogStartDist
+float MainFogEndDist
+float FogStartOffset
+int EndFogHeightColor
+float HeightDensityFogCoeff
+int Field_10_0_0_44649_042?
+float Field_12_0_0_63854_043?
+int Field_1_60_1_69876_045?
+int Field_1_60_1_69876_046?
+int Field_1_60_1_69876_047?
+float Field_1_60_1_69876_048?
+float Field_1_60_1_69876_049?
+float Field_1_60_1_69876_050?
+float Field_1_60_1_69876_051?
+float Field_1_60_1_69876_052?
+float Field_1_60_1_69876_053?
+int Field_1_60_1_69876_054?
+int Field_1_60_1_69876_055?
+int Field_1_60_1_69876_056?
+int Field_1_60_1_69876_057?
+float Field_1_60_1_69876_058?
+float Field_1_60_1_69876_059?
+
+LAYOUT 360DA016
+BUILD 1.60.1.69876, 1.60.1.69893, 1.60.1.69913, 1.60.1.69977, 1.60.1.70009, 1.60.1.70058, 1.60.1.70094, 1.60.1.70124, 1.60.1.70170, 1.60.1.70178, 1.60.1.70205, 1.60.1.70235, 1.60.1.70245, 1.60.1.70291, 1.60.1.70334, 1.60.1.70338
+$id$ID<32>
+$relation$LightParamID<u16>
+Time<u16>
+DirectColor<32>
+AmbientColor<32>
+SkyTopColor<32>
+SkyMiddleColor<32>
+SkyBand1Color<32>
+SkyBand2Color<32>
+SkySmogColor<32>
+SkyFogColor<32>
+SunColor<32>
+CloudSunColor<32>
+CloudEmissiveColor<32>
+CloudLayer1AmbientColor<32>
+CloudLayer2AmbientColor<32>
+OceanCloseColor<32>
+OceanFarColor<32>
+RiverCloseColor<32>
+RiverFarColor<32>
+ShadowOpacity<32>
+FogEnd
+FogScaler
+FogDensity
+FogHeight
+FogHeightScaler
+FogHeightDensity
+FogZScalar
+MainFogStartDist
+MainFogEndDist
+SunFogAngle
+CloudDensity
+ColorGradingFileDataID<u32>
+DarkerColorGradingFileDataID<u32>
+HorizonAmbientColor<32>
+GroundAmbientColor<32>
+EndFogColor<32>
+EndFogColorDistance
+FogStartOffset
+SunFogColor<32>
+SunFogStrength
+FogHeightColor<32>
+EndFogHeightColor<32>
+Field_10_0_0_44649_042<32>
+Field_12_0_0_63854_043
+Field_1_60_1_69876_045<32>
+Field_1_60_1_69876_046<32>
+Field_1_60_1_69876_047<32>
+Field_1_60_1_69876_048
+Field_1_60_1_69876_049
+Field_1_60_1_69876_050
+Field_1_60_1_69876_051
+Field_1_60_1_69876_052
+Field_1_60_1_69876_053
+Field_1_60_1_69876_054<32>
+Field_1_60_1_69876_055<32>
+Field_1_60_1_69876_056<32>
+Field_1_60_1_69876_057<32>
+Field_1_60_1_69876_058
+Field_1_60_1_69876_059
+FogHeightCoefficients[4]
+MainFogCoefficients[4]
+HeightDensityFogCoeff[4]

@@ -3,8 +3,8 @@
 
 Only the layouts listed in TABLES are accepted: pinned retail layouts, plus
 Forever build 1.60.1.70205 LightData layout 360DA016. Sections whose
-TACT key is unknown arrive zero-filled from casc-local; their records are dropped and
-counted on stderr.
+TACT key is unknown arrive zero-filled from casc-local. The shared decoder drops
+those sections and counts their records; valid decrypted zero-packed fields are kept.
 
 Usage: export_db2_csv.py <table> <file.db2> <out.csv>
   ChrCustomizationReq          FDID 3450453
@@ -1176,7 +1176,7 @@ INLINE_ID_FIELD = {
 }
 
 
-def read_wdc5(data, layout, id_field=0):
+def read_wdc5(data, layout, id_field=0, *, available_keys=None):
     """({id: (field values, parent or None, record offset)}, dropped, field infos, sections).
 
     Decoding is the server's db2_casc.read_fixed; this keeps the exporter's checks
@@ -1204,7 +1204,7 @@ def read_wdc5(data, layout, id_field=0):
         and len(data) == 204 + field_count * 4
     ):
         return {}, 0, [], 0
-    _, fields, table_sections = db2_casc.read_fixed(data, id_field)
+    _, fields, table_sections = db2_casc.read_fixed(data, id_field, available_keys=available_keys)
     if sum(f[2] for f in fields if f[3] == 2) != common_size:
         raise ValueError("common data size mismatch")
     rows, dropped = {}, 0
@@ -1234,7 +1234,8 @@ def main():
     args = parser.parse_args()
     result = db2_dbd.export(args.db2_path.read_bytes(),
                             args.definitions / f'{args.table}.dbd', args.out_path,
-                            sys.modules[__name__], db2_casc)
+                            sys.modules[__name__], db2_casc,
+                            available_keys=db2_casc.configured_key_census())
     print(f'{args.table}: {result}', file=sys.stderr)
 
 

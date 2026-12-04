@@ -85,12 +85,6 @@ impl std::ops::BitOrAssign for LightSkyboxFlags {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct LightSkyboxMetadata {
-    pub(super) fdid: u32,
-    pub(super) flags: LightSkyboxFlags,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedLightSkyboxModel {
     pub light_params_id: Option<u32>,

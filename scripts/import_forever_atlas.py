@@ -124,6 +124,7 @@ def export_local_atlas_tables(db2_files: dict[str, Path], output: Path) -> dict[
 
     output.mkdir(parents=True, exist_ok=True)
     exported = {}
+    available_keys = db2_casc.configured_key_census()
     for name, table in TABLES.items():
         relationship_column = table.get("relationship_column")
         db2_bytes = db2_files[name].read_bytes()
@@ -131,6 +132,7 @@ def export_local_atlas_tables(db2_files: dict[str, Path], output: Path) -> dict[
             db2_bytes,
             text_columns=table["text_columns"],
             relationship_column=relationship_column,
+            available_keys=available_keys,
         )
         if header["layout_hash"] != table["layout"] or header["field_count"] != table["fields"]:
             raise RuntimeError(

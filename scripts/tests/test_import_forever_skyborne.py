@@ -46,26 +46,26 @@ class StringTests(unittest.TestCase):
     def test_zero_filled_encrypted_records_are_dropped(self):
         data = bytearray(string_fixture(True))
         data[350:354] = bytes(4)
-        rows, dropped, _, _ = export.read_wdc5(bytes(data), 123)
+        rows, dropped, _, _ = export.read_wdc5(bytes(data), 123, available_keys=set())
         self.assertEqual(list(rows), [10])
         self.assertEqual(dropped, 1)
 
     def test_decrypted_keyed_string_block_is_read(self):
         data = string_fixture(True)
-        rows, _, fields, _ = export.read_wdc5(data, 123)
+        keys = {"0000000000000001"}
+        rows, _, fields, _ = export.read_wdc5(data, 123, available_keys=keys)
         self.assertEqual(
-            export.read_string(data, rows[11][2], fields[0], rows[11][0][0]), "C"
+            export.read_string(data, rows[11][2], fields[0], rows[11][0][0],
+                               available_keys=keys), "C"
         )
 
     def test_unreadable_encrypted_string_block_rejected(self):
         data = string_fixture(True)
-        rows, _, fields, _ = export.read_wdc5(data, 123)
+        rows, _, fields, _ = export.read_wdc5(data, 123,
+                                             available_keys={"0000000000000001"})
         record_offset, value = rows[11][2], rows[11][0][0]
-        # A keyed section whose records and strings are all zero was never decrypted.
-        unreadable = bytearray(data)
-        unreadable[350:356] = bytes(6)
         with self.assertRaisesRegex(ValueError, "unreadable encrypted"):
-            export.read_string(bytes(unreadable), record_offset, fields[0], value)
+            export.read_string(data, record_offset, fields[0], value, available_keys=set())
 
 
 class ImportTests(unittest.TestCase):
@@ -85,7 +85,8 @@ class ImportTests(unittest.TestCase):
             columns, id_field, _ = importer.parse_definition(
                 importer.find_definition(data, table).read_text(), layout
             )
-            rows, _ = importer.decode_rows(raw, layout, columns, id_field)
+            rows, _ = importer.decode_rows(raw, layout, columns, id_field,
+                                           available_keys=export.db2_casc.configured_key_census())
             decoded[table] = {int(row["ID"]): row for row in rows}
         with (data / "forever-1.60.1.70205/metadata/ChrRaces-95-96.csv").open(
             newline=""
@@ -417,7 +418,7 @@ def light_data_fixture():
 
 
 class ExportLightingTests(unittest.TestCase):
-    def export_rows(self, table, raw):
+    def export_rows(self, table, raw, definitions):
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
@@ -429,20 +430,22 @@ class ExportLightingTests(unittest.TestCase):
             with patch.object(
                 export.sys,
                 "argv",
-                ["export_db2_csv.py", table, str(source), str(output)],
+                ["export_db2_csv.py", table, str(source), str(output), "--definitions", str(definitions)],
             ):
                 export.main()
             text = output.read_text()
             return text, list(csv.DictReader(io.StringIO(text)))
 
     def test_export_real_forever_light_slots_and_coordinates(self):
+        import os
         from pathlib import Path
 
         data = Path(__file__).resolve().parents[2] / "data"
         source = data / "cache/forever-skyborne-extract/1375579.db2"
-        if not source.exists():
-            self.skipTest("local Forever Light fixture unavailable")
-        text, rows = self.export_rows("Light", source.read_bytes())
+        definitions = os.environ.get("FOREVER_DB2_DEFINITIONS")
+        if not source.exists() or not definitions:
+            self.skipTest("local Forever Light fixture requires raw data and FOREVER_DB2_DEFINITIONS")
+        text, rows = self.export_rows("Light", source.read_bytes(), Path(definitions))
         self.assertEqual(len(rows), 626)
         zephras = {int(row["ID"]): row for row in rows if row["ContinentID"] == "2991"}
         self.assertEqual(len(zephras), 6)
@@ -458,7 +461,8 @@ class ExportLightingTests(unittest.TestCase):
     def test_export_forever_light_data_inline_relation_and_late_coefficients(self):
         from pathlib import Path
 
-        text, rows = self.export_rows("LightData", light_data_fixture())
+        definitions = Path(__file__).resolve().parent / "fixtures/forever-lighting"
+        text, rows = self.export_rows("LightData", light_data_fixture(), definitions)
         self.assertEqual(len(rows), 1)
         self.assertEqual(
             (rows[0]["ID"], rows[0]["LightParamID"], rows[0]["Time"]),

@@ -69,7 +69,7 @@ The registered-system regression covers initial color propagation and a later ti
 
 ## LightSkybox Flags
 
-`LightSkybox.db2` carries more than just the skybox FDID. The current debug-path reading is:
+The debug screen reads `SkyboxFileDataID` and `Flags` from `data/db2/active/LightSkybox.csv`. It does not read the raw DB2, which can contain TACT-keyed sections. The flags control composition:
 
 - `field[1]` = `LightSkybox::Flags`
 - `field[2]` = `SkyboxFileDataID`
@@ -81,9 +81,7 @@ The engine now decodes these flags in `light_lookup.rs` and uses them in `skybox
 
 ## LightParams Flags
 
-`LightParams.db2` also carries sky-affecting flags that alter how authored skybox + procedural baseline compose.
-
-The engine now decodes `LightParams::Flags` from the same layout hash used for local data (`0xCAE394E7`) and applies the following in `skyboxdebug` default mode:
+The debug screen reads `LightSkyboxID` and `Flags` from `data/db2/active/LightParams.csv`. It applies these flags in `skyboxdebug` default mode:
 
 - `DontInheritSkybox` suppresses procedural celestial baseline for authored composition, and blocks fallback skybox display when the local clear-slot params explicitly request no inherited skybox.
 - `HideSun`, `HideMoon`, `HideStars`, `HideCelestialObject`, `OverrideCelestialSphere` suppress procedural celestial baseline so authored skybox output is not mixed with hidden procedural celestial visuals.

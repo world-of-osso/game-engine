@@ -18,6 +18,7 @@ import sqlite3
 
 import db2_dbd
 import export_db2_csv as wdc
+from closure_db2_policy import parse_external_key_ids, parse_keyring_ids
 from server_db2 import SERVER_SCRIPTS, db2_casc
 from stage_mount_model_assets import authenticate_install
 
@@ -78,6 +79,33 @@ def validate_definitions(checkout, commit):
     return checkout / 'definitions'
 
 
+def active_key_sources(install, data, identity):
+    from closure_casc import installed_products
+
+    rows = [row for row in installed_products(install) if row['Product'] == identity['product']]
+    if len(rows) != 1 or rows[0]['Build Key'] != identity['build_key']:
+        raise ValueError('key census does not match the active source build')
+    ring = rows[0]['KeyRing']
+    ring_path = install / 'Data/config' / ring[:2] / ring[2:4] / ring
+    if hashlib.md5(ring_path.read_bytes()).hexdigest() != ring:
+        raise ValueError('active KeyRing content key mismatch')
+    return {'build_info': install / '.build.info', 'keyring': ring_path,
+            'external': data / 'tactkeys/WoW.txt'}
+
+
+def snapshot_key_census(output, identity, payloads):
+    directory = output / 'key-census'
+    directory.mkdir(parents=True, exist_ok=True)
+    census = {name: identity[name] for name in ('product', 'build', 'build_key')}
+    for name, raw in payloads.items():
+        path = directory / name
+        path.write_bytes(raw)
+        census[name] = {'path': str(path.relative_to(output)), 'sha256': sha(path)}
+    keys = parse_external_key_ids(payloads['external']) | parse_keyring_ids(payloads['keyring'])
+    (directory / 'available-key-ids.json').write_text(json.dumps(sorted(keys)) + '\n')
+    return census, keys
+
+
 def export_tables(args):
     definitions = validate_definitions(args.definitions, args.schema_commit)
     identity, roots = authenticate_install(args.install)
@@ -93,7 +121,11 @@ def export_tables(args):
     if SERVER_SCRIPTS != (args.server / 'scripts').resolve():
         raise ValueError(f'--server {args.server} is not the DB2 decoder checkout {SERVER_SCRIPTS.parent}; '
                          'set SIBLING_GAME_SERVER')
-    receipt = {'identity': identity, 'schema_commit': args.schema_commit, 'tables': {}, 'unavailable': {}}
+    key_paths = active_key_sources(args.install, args.engine / 'data', identity)
+    key_payloads = {name: path.read_bytes() for name, path in key_paths.items()}
+    census, available_keys = snapshot_key_census(output, identity, key_payloads)
+    receipt = {'identity': identity, 'schema_commit': args.schema_commit, 'key_census': census,
+               'tables': {}, 'unavailable': {}}
     pending = []
     for fdid in tables.values():
         expected = roots.get(fdid)
@@ -104,6 +136,8 @@ def export_tables(args):
             pending.append(str(fdid))
     result = subprocess.run([str(args.resolver), *pending, '-o', str(raw)], cwd=args.engine,
                             env={**os.environ, 'WOW_INSTALL_PATH': str(args.install), 'WOW_PRODUCT': 'wow',
+                                 'ASSET_RESOLVER_DATA_DIR': str(args.engine / 'data'),
+                                 'ASSET_RESOLVER_SHARED_DATA_DIR': str(args.engine / 'data'),
                                  'ASSET_RESOLVER_CACHE_DIR': str(args.resolver_cache)}, capture_output=True, text=True) if pending else None
     if result is not None:
         with (output / 'extraction.log').open('a') as log:
@@ -121,7 +155,8 @@ def export_tables(args):
         data = source.read_bytes()
         authenticated = hashlib.md5(data).digest() == expected
         try:
-            details = db2_dbd.export(data, definition, directory / f'{table}.csv', wdc, db2_casc)
+            details = db2_dbd.export(data, definition, directory / f'{table}.csv', wdc, db2_casc,
+                                     available_keys=available_keys)
             receipt['tables'][table] = {**details, 'fdid': fdid, 'db2_sha256': sha(source),
                                        'schema_sha256': sha(definition), 'csv_sha256': sha(directory / f'{table}.csv'),
                                        'content_authenticated': authenticated}
@@ -133,6 +168,8 @@ def export_tables(args):
     active = [row for row in installed_products(args.install) if row['Product'] == 'wow']
     if len(active) != 1 or active[0]['Build Key'] != identity['build_key'] or active[0]['Version'] != identity['build']:
         raise ValueError('active install changed during DB2 export; private outputs have no valid receipt')
+    if any(path.read_bytes() != key_payloads[name] for name, path in key_paths.items()):
+        raise ValueError('TACT key inputs changed during DB2 export; private outputs have no valid receipt')
     (directory / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     (raw / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     (output / 'active-build.json').write_text(json.dumps(identity, indent=2) + '\n')

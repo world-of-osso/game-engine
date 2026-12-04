@@ -62,11 +62,11 @@ def layout_fields(definition, layout):
     return fields
 
 
-def decode_value(data, offset, descriptor, raw, kind, width, element):
+def decode_value(data, offset, descriptor, raw, kind, width, element, available_keys):
     import db2_dbd
     if kind in ('string', 'locstring'):
         value = db2_dbd.number(raw, 'int', 'u32', element)
-        return WDC.read_string(data, offset, descriptor, value)
+        return WDC.read_string(data, offset, descriptor, value, available_keys=available_keys)
     value = db2_dbd.number(raw, kind, width, element)
     return float(value) if kind == 'float' else value
 
@@ -78,7 +78,9 @@ def read_table(table, path, definition):
     fields = db2_dbd.layout_fields(definition, layout)
     inline = [field for field in fields if 'noninline' not in field[2]]
     id_field = next((i for i, field in enumerate(inline) if 'id' in field[2]), 0)
-    records, dropped, descriptors, _ = WDC.read_wdc5(data, layout, id_field)
+    available_keys = WDC.db2_casc.configured_key_census()
+    records, dropped, descriptors, _ = WDC.read_wdc5(data, layout, id_field,
+                                                    available_keys=available_keys)
     columns = [(name if count == 1 else f'{name}_{i}', 'TEXT' if kind in ('string', 'locstring') else 'REAL' if kind == 'float' else 'INTEGER')
                for name, kind, _, _, count in fields for i in range(count)]
     rows = []
@@ -96,7 +98,7 @@ def read_table(table, path, definition):
             if 'id' in tags:
                 row.append(row_id)
             else:
-                row.extend(decode_value(data, offset, descriptors[index], values[index], kind, width, i) for i in range(count))
+                row.extend(decode_value(data, offset, descriptors[index], values[index], kind, width, i, available_keys) for i in range(count))
             index += 1
         rows.append(row)
     return columns, rows, dropped

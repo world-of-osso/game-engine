@@ -1,3 +1,7 @@
+## Keyed skybox metadata — 2026-12-04
+
+[Skybox](systems/skybox.md#lightskybox-flags) records the switch from a raw keyed DB2 reader to the active CSV export.
+
 ## Read-only player runtime state — 2026-12-04
 
 [Authentication storage](../authentication.md#storage) records writable Godot user-data tokens and the no-bundle-fallback contract. [Appearance caches](systems/cache-import-sources.md#read-only-runtime-appearance-caches--2026-12-04) records the stale-mtime Forever importer write failure and prebuilt-cache boundary.

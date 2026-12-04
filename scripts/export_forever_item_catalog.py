@@ -229,9 +229,10 @@ def build_catalog(source, definitions, reader):
         name: kit[ITEM_TABLES[name]]
         for name in ("Item", "ItemSparse", "ItemAppearance", "ItemModifiedAppearance")
     }
+    available_keys = reader.db2_casc.configured_key_census()
     for name in SCALING_SOURCES:
         raw, layout, columns, id_field = snapshots[name]
-        rows, dropped = decode_rows(raw, layout, columns, id_field)
+        rows, dropped = decode_rows(raw, layout, columns, id_field, available_keys=available_keys)
         if dropped:
             raise ValueError(
                 f"{name}: {dropped} unreadable rows; complete clear source required"
