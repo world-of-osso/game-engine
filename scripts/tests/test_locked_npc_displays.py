@@ -47,11 +47,14 @@ class LockedNpcDisplayTests(unittest.TestCase):
 
     def test_hidden_option_parent_is_reported_unknown_not_invented(self):
         skipped = []
-        rows = importer.read_wdc5(mixed_sections("option"), "option", skipped=skipped,
+        raw = bytearray(mixed_sections("option"))
+        start = struct.unpack_from("<I", raw, 244 + 8)[0]
+        raw[start:] = bytes([0xA5]) * (len(raw) - start)
+        rows = importer.read_wdc5(raw, "option", skipped=skipped,
                                    available_keys=set())
         self.assertEqual(rows, {101: ((3, 9), 17), 102: ((4, 10), 18)})
         self.assertEqual(skipped[0]["record_ids"], [1088419])
-        self.assertEqual(skipped[0]["parent"], "unknown (zero-filled)")
+        self.assertEqual(skipped[0]["parent"], "unknown (TACT key unavailable)")
 
     def test_explicitly_required_hidden_extra_still_fails(self):
         extras = importer.read_wdc5(mixed_sections(), "extra", skipped=[],

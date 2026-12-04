@@ -91,7 +91,7 @@ def read_skipped_sections(data, metadata_end, sections, noninline, available_key
     keyed = []
     unknown = set()
     for section in range(sections):
-        key, start, count, *_ = unpack(data, "Q8I", 204 + section * 40)
+        key, _, count, *_ = unpack(data, "Q8I", 204 + section * 40)
         if not key:
             continue
         keyed.append((section, key, count))
@@ -114,7 +114,7 @@ def read_skipped_sections(data, metadata_end, sections, noninline, available_key
                 "key_name": f"{key:016X}",
                 "record_ids": ids,
                 "parent": (
-                    "unknown (zero-filled)" if noninline
+                    "unknown (TACT key unavailable)" if noninline
                     else "not applicable (inline Extra)"
                 ),
             }
