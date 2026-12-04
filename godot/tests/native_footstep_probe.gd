@@ -1,10 +1,11 @@
 extends RefCounted
 
-# The observed kit, not the filename, defines the emitter's gain.
 var kit_gain := {}
+var entry_gain := {}
 
 func check(tree: SceneTree, client: Node, locomotion: RefCounted) -> String:
 	read_kit_gains()
+	read_entry_gains()
 	var sound := client.get_node_or_null("NativeSound")
 	var footsteps := sound.get_node_or_null("Footsteps") if sound != null else null
 	if footsteps == null:
@@ -42,7 +43,7 @@ func check_run(tree: SceneTree, locomotion: RefCounted, footsteps: Node, gain: f
 				elif not child.stream is AudioStreamOggVorbis:
 					error = "Footstep did not decode an authored Ogg: " + str(child.stream)
 				elif not step_has_expected_gain(child, gain):
-					error = "Run footstep ignored SoundKit/entry/master/effects gain: " + str(child.volume_linear)
+					error = "Run footstep gain mismatch: kit=%s FDID=%s actual=%s scale=%s" % [child.get_meta("sound_kit_id", 0), child.stream.resource_name, child.volume_linear, gain]
 				observed_ids[child.get_instance_id()] = true
 		if error != "":
 			break
@@ -69,7 +70,31 @@ func read_kit_gains() -> void:
 		if row.size() > gain_col:
 			kit_gain[int(row[id_col])] = float(row[gain_col])
 
+func read_entry_gains() -> void:
+	var root := ProjectSettings.globalize_path("res://../data/db2/active/")
+	var lookup := FileAccess.open(root.path_join("FootstepTerrainLookup.csv"), FileAccess.READ)
+	var headers := lookup.get_csv_line()
+	var dry_col := headers.find("SoundID")
+	var wet_col := headers.find("SoundIDSplash")
+	var footstep_kits := {}
+	while not lookup.eof_reached():
+		var row := lookup.get_csv_line()
+		if row.size() > maxi(dry_col, wet_col):
+			footstep_kits[int(row[dry_col])] = true
+			footstep_kits[int(row[wet_col])] = true
+	var entries := FileAccess.open(root.path_join("SoundKitEntry.csv"), FileAccess.READ)
+	headers = entries.get_csv_line()
+	var kit_col := headers.find("SoundKitID")
+	var fdid_col := headers.find("FileDataID")
+	var volume_col := headers.find("Volume")
+	while not entries.eof_reached():
+		var row := entries.get_csv_line()
+		if row.size() > maxi(kit_col, maxi(fdid_col, volume_col)) and footstep_kits.has(int(row[kit_col])):
+			entry_gain[Vector2i(int(row[kit_col]), int(row[fdid_col]))] = float(row[volume_col])
+
 func step_has_expected_gain(player: AudioStreamPlayer, gain: float) -> bool:
-	var kit_id := str(player.name).trim_prefix("FootstepKit").to_int()
-	# 70448 FootstepTerrainLookup's dry kit entries all carry Volume=1.
-	return kit_gain.has(kit_id) and absf(player.volume_linear - gain * kit_gain[kit_id]) < 0.001
+	var kit_id := int(player.get_meta("sound_kit_id", 0))
+	var key := Vector2i(kit_id, int(player.stream.resource_name))
+	if not kit_gain.has(kit_id) or not entry_gain.has(key):
+		return false
+	return absf(player.volume_linear - gain * kit_gain[kit_id] * entry_gain[key]) < 0.001
