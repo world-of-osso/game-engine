@@ -233,37 +233,50 @@ def seed_terrain(graph, config):
     for map_spec in config["maps"]:
         directory = map_spec["directory"].lower()
         tiles = map_spec["tiles"]
+        named_tiles = sorted(tiles_by_directory[directory]) if tiles == "all" else tiles
+        fdid = seed_map_wdt(graph, map_spec, directory)
+        if fdid:
+            graph.wdt_selections[graph.asset_key(fdid, "wdt")] = (
+                map_spec, named_tiles
+            )
+        elif "wdt_fdid" not in map_spec:
+            # Raw discovery of a map with no declared WDT identity.
+            seed_named_tiles(graph, map_spec, named_tiles)
         if tiles == "all":
-            tiles = sorted(tiles_by_directory[directory])
-            for kind in ["wdt", "wdl"]:
-                logical = f"world/maps/{directory}/{directory}.{kind}"
-                if kind == "wdt" and "wdt_fdid" in map_spec:
-                    graph.add(
-                        map_spec["wdt_fdid"],
-                        "wdt",
-                        f"Map {map_spec['id']} WdtFileDataID",
-                    )
-                    if not map_spec["wdt_fdid"]:
-                        graph.resolve(
-                            "map_declared_wdt",
-                            None,
-                            "not_needed",
-                            f"Map {map_spec['id']} WdtFileDataID=0; native read_fdid_file rejects zero before file IO, not a supported-map certification",
-                        )
-                elif logical in graph.by_path:
-                    graph.named(logical, kind, f"map {map_spec['id']} {kind}", None)
-        for x, y in tiles:
-            selected.add((map_spec["id"], x, y))
-            for suffix in ["", "_tex0", "_obj0", "_obj1"]:
-                logical = f"world/maps/{directory}/{directory}_{x}_{y}{suffix}.adt"
-                # obj1 is not present in every supported map's format. Enumerate it
-                # only when authored; root/tex0/obj0 are required for this slice.
-                if suffix == "_obj1" and logical not in graph.by_path:
-                    continue
-                graph.named(
-                    logical, "adt", f"map {map_spec['id']} tile {x},{y}{suffix}", None
-                )
+            logical = f"world/maps/{directory}/{directory}.wdl"
+            if logical in graph.by_path:
+                graph.named(logical, "wdl", f"map {map_spec['id']} wdl", None)
+        selected.update((map_spec["id"], x, y) for x, y in named_tiles)
     return selected
+
+
+def seed_map_wdt(graph, map_spec, directory):
+    if "wdt_fdid" in map_spec:
+        fdid = map_spec["wdt_fdid"]
+        if fdid:
+            graph.add(fdid, "wdt", f"Map {map_spec['id']} WdtFileDataID")
+        else:
+            graph.resolve(
+                "map_declared_wdt", None, "not_needed",
+                f"Map {map_spec['id']} WdtFileDataID=0; native read_fdid_file rejects zero before file IO, not a supported-map certification",
+            )
+        return fdid
+    logical = f"world/maps/{directory}/{directory}.wdt"
+    if logical in graph.by_path:
+        return graph.named(logical, "wdt", f"map {map_spec['id']} wdt", None)
+    return None
+
+
+def seed_named_tiles(graph, map_spec, tiles, parent=None):
+    directory = map_spec["directory"].lower()
+    for x, y in tiles:
+        for suffix in ["", "_tex0", "_obj0", "_obj1"]:
+            logical = f"world/maps/{directory}/{directory}_{x}_{y}{suffix}.adt"
+            if suffix == "_obj1" and logical not in graph.by_path:
+                continue
+            graph.named(
+                logical, "adt", f"map {map_spec['id']} tile {x},{y}{suffix}", parent
+            )
 
 
 def seed_skyboxes(graph, catalogs, map_ids):

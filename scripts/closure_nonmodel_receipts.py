@@ -25,7 +25,7 @@ def is_hex(value, size):
 def family(kind):
     if kind in SOUND_KINDS:
         return "sound"
-    if kind in {"adt", "wmo", "ttf"}:
+    if kind in {"adt", "wmo", "wdt", "ttf"}:
         return kind
     return "texture" if kind in {"blp", "blob"} else None
 

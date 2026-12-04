@@ -39,6 +39,38 @@ class FullRootsTests(unittest.TestCase):
             self.assertEqual(result["summary"]["present"], 2)
             self.assertEqual(result["summary"]["missing"], 1)
 
+    def test_selected_wdt_uses_maid_ids_and_only_active_selected_tiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            (data / "terrain").mkdir()
+            main = struct.pack("<6I", 1, 0, 1, 0, 0, 0)
+            maid = struct.pack(
+                "<24I", 20, 21, 22, 23, 24, 25, 26, 27,
+                30, 0, 0, 0, 0, 0, 0, 0,
+                40, 0, 0, 0, 0, 0, 0, 0,
+            )
+            (data / "terrain/10.wdt").write_bytes(
+                chunk("MAIN", main) + chunk("MAID", maid)
+            )
+            paths = {99: "world/maps/fixture/fixture_0_0.adt"}
+            graph = RawByteGraph(data, paths, "wow", "fixture")
+            seed_terrain(graph, {"maps": [{
+                "id": 1, "directory": "fixture", "tiles": [[0, 0], [2, 0]],
+                "wdt_fdid": 10,
+            }]})
+            result = graph.run()
+            self.assertEqual(
+                {row["fdid"] for row in result["assets"]}, {10, *range(20, 28)}
+            )
+            self.assertTrue(any(
+                row["code"] == "inactive_wdt_tile" and "2,0" in row["reason"]
+                for row in result["unresolved"]
+            ))
+            self.assertTrue(all(
+                any(edge["parent_fdid"] == 10 for edge in row["edges"])
+                for row in result["assets"] if row["fdid"] != 10
+            ))
+
     def test_wdt_global_wmo_is_a_required_dependency(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)

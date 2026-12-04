@@ -8,8 +8,61 @@ Resolution evidence replaces blanket MCNK/MH2O warnings, not missing bytes.
 from collections import defaultdict
 import struct
 
-from asset_closure import chunks, integers, records, u32
-from closure_seeds import Catalogs, number
+from asset_closure import chunks, integers, records, string_at, u32
+from closure_seeds import Catalogs, number, seed_named_tiles
+
+
+WDT_TILE_KINDS = ("adt", "adt", "adt", "adt", "adt", "blp", "blp", "blp")
+
+
+def expand_wdt(graph, fdid, data):
+    table = dict(chunks(data, True))
+    for i, row in enumerate(records(table.get("MODF", b""), 64)):
+        value = u32(row)
+        flags = struct.unpack_from("<H", row, 56)[0]
+        reason = f"WDT MODF[{i}]"
+        if flags & 0x8:
+            graph.add(value, "wmo", reason, fdid)
+        else:
+            graph.named(string_at(table.get("MWMO", b""), value), "wmo", reason, fdid)
+    selection = graph.wdt_selections.get(graph.asset_key(fdid, "wdt"))
+    main = list(records(table["MAIN"], 8)) if "MAIN" in table else None
+    active = (
+        {i for i, row in enumerate(main) if u32(row) & 1}
+        if main is not None else None
+    )
+    if selection is not None:
+        map_spec, named_tiles = selection
+        if map_spec["tiles"] != "all":
+            wanted = {y * 64 + x for x, y in named_tiles}
+            if active is not None:
+                for i in sorted(wanted - active):
+                    graph.issue(
+                        "inactive_wdt_tile", f"WDT MAIN tile {i % 64},{i // 64} inactive", fdid
+                    )
+                active = active & wanted
+            else:
+                active = wanted
+        if "MAID" not in table:
+            tiles = (
+                named_tiles if active is None
+                else [(i % 64, i // 64) for i in sorted(active)]
+            )
+            seed_named_tiles(graph, map_spec, tiles, fdid)
+    if "MAID" not in table:
+        return
+    maid = records(table["MAID"], 32)
+    if main is not None and len(main) != len(maid):
+        raise ValueError("WDT MAIN and MAID slot counts differ")
+    if active is not None and any(i >= len(maid) for i in active):
+        raise ValueError("selected WDT tile missing MAID slot")
+    for i, row in enumerate(maid):
+        if active is not None and i not in active:
+            continue
+        for column, (kind, value) in enumerate(zip(WDT_TILE_KINDS, integers(row))):
+            if column == 0 and not value:
+                graph.issue("missing_wdt_tile_root", f"WDT MAID tile {i % 64},{i // 64} root FDID zero", fdid)
+            graph.add(value, kind, f"WDT MAID tile {i % 64},{i // 64} field {column}", fdid)
 
 
 class TerrainReferences:

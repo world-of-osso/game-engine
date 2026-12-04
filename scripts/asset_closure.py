@@ -153,6 +153,7 @@ class RawByteGraph:
         self.unresolved = set()
         self.resolved = set()
         self.terrain = None
+        self.wdt_selections = {}
         self.wmo_root_flags = {}
         self.inputs = {}
         self.seeds = {}
@@ -370,39 +371,9 @@ class RawByteGraph:
         elif kind == "wmo":
             self.expand_wmo(asset, data)
         elif kind == "wdt":
-            table = dict(chunks(data, True))
-            for i, row in enumerate(records(table.get("MODF", b""), 64)):
-                value = u32(row)
-                flags = struct.unpack_from("<H", row, 56)[0]
-                if flags & 0x8:
-                    self.add(value, "wmo", f"WDT MODF[{i}]", fdid)
-                else:
-                    self.named(
-                        string_at(table.get("MWMO", b""), value),
-                        "wmo",
-                        f"WDT MODF[{i}]",
-                        fdid,
-                    )
-            for tag, payload in table.items():
-                if tag == "MAID":
-                    for i, row in enumerate(records(payload, 32)):
-                        for column, value in enumerate(integers(row)):
-                            kinds = [
-                                "adt",
-                                "adt",
-                                "adt",
-                                "adt",
-                                "adt",
-                                "blp",
-                                "blp",
-                                "blp",
-                            ]
-                            self.add(
-                                value,
-                                kinds[column],
-                                f"WDT MAID tile {i % 64},{i // 64} field {column}",
-                                fdid,
-                            )
+            from closure_terrain import expand_wdt
+
+            expand_wdt(self, fdid, data)
 
     def expand_model(self, fdid, kind, data):
         raw = data if data[:4] == b"MD20" else None

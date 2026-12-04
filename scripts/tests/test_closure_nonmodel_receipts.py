@@ -84,10 +84,11 @@ class NonModelReceiptTests(unittest.TestCase):
         self.put("db2/fixture/receipt.json", json.dumps(document).encode())
         return document
 
-    def test_flat_adt_wmo_keep_exact_paths_and_historical_receipt_identity(self):
+    def test_flat_adt_wmo_wdt_keep_exact_paths_and_historical_receipt_identity(self):
         for fdid, kind, directory, version in [
             (10, "adt", "terrain", 18),
             (20, "wmo", "models", 17),
+            (30, "wdt", "terrain", 18),
         ]:
             with self.subTest(kind=kind):
                 raw = chunk("MVER", struct.pack("<I", version), True)
@@ -110,7 +111,9 @@ class NonModelReceiptTests(unittest.TestCase):
                 self.assertEqual(result["summary"]["unverified_identity"], 0)
 
     def test_structural_receipts_refuse_wrong_identity_path_and_payload(self):
-        for fdid, kind, directory in [(10, "adt", "terrain"), (20, "wmo", "models")]:
+        for fdid, kind, directory in [
+            (10, "adt", "terrain"), (20, "wmo", "models"), (30, "wdt", "terrain")
+        ]:
             for field, value in [
                 ("product", "wow_classic_beta"),
                 ("fdid", 999),
@@ -141,7 +144,7 @@ class NonModelReceiptTests(unittest.TestCase):
                     )
 
     def test_generic_structural_eligibility_does_not_admit_other_flat_families(self):
-        for kind in ["skin", "skel", "anim", "bone", "wdt", "wdl", "phys"]:
+        for kind in ["skin", "skel", "anim", "bone", "wdl", "phys"]:
             with self.subTest(kind=kind):
                 raw = chunk("MVER", struct.pack("<I", 18), True)
                 directory = "terrain" if kind in {"wdt", "wdl"} else "models"
