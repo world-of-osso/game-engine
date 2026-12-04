@@ -14,6 +14,7 @@ fn wdc5(layout: u32, record_size: u32, records: &[u8], strings: &[u8], ids: &[u3
     bytes[header + 8..header + 12].copy_from_slice(&record_size.to_le_bytes());
     bytes[header + 12..header + 16].copy_from_slice(&(strings.len() as u32).to_le_bytes());
     bytes[header + 20..header + 24].copy_from_slice(&layout.to_le_bytes());
+    bytes[header + 64..header + 68].copy_from_slice(&1u32.to_le_bytes());
     bytes[section + 8..section + 12].copy_from_slice(&(file as u32).to_le_bytes());
     bytes[section + 16..section + 20].copy_from_slice(&(strings.len() as u32).to_le_bytes());
     bytes[file..file + records.len()].copy_from_slice(records);
@@ -52,6 +53,19 @@ fn terrain_sounds_accepts_all_layouts_and_skips_empty_strings() {
         assert_eq!(names[&2], "Stone");
         assert_eq!(names[&5], "Mud / Lava");
     }
+}
+
+#[test]
+fn raw_ground_and_terrain_tables_reject_tact_keys_without_a_census() {
+    const SECTION_HEADER: usize = 204;
+    let key = 0xd105_5199_767f_b373u64.to_le_bytes();
+    let mut ground = wdc5(0xD93D_5678, 5, &[7, 0, 0, 0, 3], &[], &[42]);
+    let mut terrain = wdc5(0xB99F_5777, 4, &[0; 4], b"Stone\0", &[2]);
+    ground[SECTION_HEADER..SECTION_HEADER + key.len()].copy_from_slice(&key);
+    terrain[SECTION_HEADER..SECTION_HEADER + key.len()].copy_from_slice(&key);
+    let expected = "WDC5 section TACT key D1055199767FB373 requires an explicit key census";
+    assert_eq!(parse_ground_effect_entries(&ground).unwrap_err(), expected);
+    assert_eq!(parse_terrain_type_sounds(&terrain).unwrap_err(), expected);
 }
 
 #[test]

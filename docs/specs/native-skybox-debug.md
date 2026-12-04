@@ -36,7 +36,7 @@ Offline Godot `--screen skyboxdebug` must preserve the original authored-sky deb
 ## Implementation inventory
 
 - `godot/core/src/startup_args_data.rs` — shared flat `StartupArgs` fields and explicit CLI parsing.
-- `godot/core/src/skybox_debug_data.rs` — strict cached LightSkybox/LightParams reads through the original WDC5 decoder and shared flags; missing rows fail explicitly.
+- `godot/core/src/skybox_debug_data.rs` — reads LightSkybox and LightParams from `data/db2/active/` CSV exports. Missing files or rows fail explicitly; the scene does not decode raw DB2 sections.
 - `godot/rust/src/skybox_debug/source.rs` — same-map clear-Light lookup and cached M2 selection; no other-map or hardcoded-model substitution. Existing legacy light priority uses the same shared pure function.
 - `launcher/src/main.rs` — original options routed to Godot user arguments.
 - `src/main.rs` — preserved Bevy skybox resource insertion.

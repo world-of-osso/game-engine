@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::footstep_data::FootstepSurface;
-use crate::little_endian::read_le_u32;
+use crate::little_endian::{read_le, read_le_u32};
 
 const GROUND_EFFECT_LAYOUT_HASHES: &[u32] = &[0xD93D_5678, 0x3DEC_72D8];
 const TERRAIN_TYPE_SOUNDS_LAYOUT_HASHES: &[u32] = &[0xB99F_5777, 0x5462_668A, 0x3AF6_B1EA];
@@ -218,17 +218,31 @@ fn parse_wdc5_header(bytes: &[u8]) -> Result<Wdc5Header, String> {
         return Err("expected WDC5 DB2".to_string());
     }
     let offset = 136usize;
+    let section_offset = offset + 68;
+    if bytes.len() < section_offset {
+        return Err("truncated WDC5 header".to_string());
+    }
+    let section_count = read_le_u32(bytes, offset + 64);
+    if section_count != 1 {
+        return Err(format!("expected one WDC5 section, found {section_count}"));
+    }
     Ok(Wdc5Header {
         record_count: read_le_u32(bytes, offset) as usize,
         record_size: read_le_u32(bytes, offset + 8) as usize,
         layout_hash: read_le_u32(bytes, offset + 20),
-        section_offset: offset + 68,
+        section_offset,
     })
 }
 
 fn parse_wdc5_section(bytes: &[u8], offset: usize) -> Result<Wdc5Section, String> {
     if bytes.get(offset..offset + 40).is_none() {
         return Err("truncated WDC5 section header".to_string());
+    }
+    let tact_key = read_le(bytes, offset, size_of::<u64>());
+    if tact_key != 0 {
+        return Err(format!(
+            "WDC5 section TACT key {tact_key:016X} requires an explicit key census"
+        ));
     }
     Ok(Wdc5Section {
         file_offset: read_le_u32(bytes, offset + 8) as usize,
