@@ -12,6 +12,17 @@ LOADING_ART = (
 )
 
 
+def seed_world_cursor(graph):
+    # ActiveWowCursor::Default uses this flat texture before any hover override.
+    previous = graph.product
+    graph.product = "wow"
+    try:
+        graph.add_flat(131028, "blp", "native default world cursor",
+                       exact_path="textures/131028.blp")
+    finally:
+        graph.product = previous
+
+
 def record_character_select_metadata(graph):
     sources = (
         ("db2/active", "wow", ("ChrRaces", "ChrClasses", "UiTextureKit")),

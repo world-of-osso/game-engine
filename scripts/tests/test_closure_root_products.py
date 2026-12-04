@@ -272,6 +272,7 @@ class RootProductTests(unittest.TestCase):
             "FootstepTerrainLookup": b"ID,SoundID\n1,50\n",
             "GroundEffectTexture": b"ID,TerrainType\n1,2\n",
             "GroundEffectDoodad": b"ID,ModelFileID,Flags\n20,200,1\n",
+            "FactionTemplate": b"ID,Faction,Flags\n16,72,2\n",
             "SpellEffect": b"ID,SpellID,Effect\n1,100,2\n",
             "SoundKitEntry": b"ID,SoundKitID,FileDataID\n1,50,60\n",
             "SpecializationSpells": b"ID,SpecID,SpellID\n1,71,100\n",
@@ -315,7 +316,7 @@ class RootProductTests(unittest.TestCase):
             relative = f"db2/active/{name}.csv"
             self.assertEqual(inputs[relative]["identity_status"], "verified_export")
             self.assertEqual((bundle / relative).read_bytes(), raw)
-        for name in ('SpecializationSpells', 'GroundEffectDoodad'):
+        for name in ('SpecializationSpells', 'GroundEffectDoodad', 'FactionTemplate'):
             absent = f'db2/active/{name}.csv'
             (bundle / absent).unlink()
             graph = ReceiptClosure(bundle, {}, 'wow', 'fixture')

@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
-from closure_ui_roots import LOADING_ART, record_character_select_metadata, seed_loading_art
+from closure_ui_roots import LOADING_ART, record_character_select_metadata, seed_loading_art, seed_world_cursor
 
 
 class UiRootsTests(unittest.TestCase):
@@ -66,6 +66,20 @@ class UiRootsTests(unittest.TestCase):
         self.assertEqual({row['fdid'] for row in assets}, {301, 302, 303})
         self.assertTrue(all(row['present'] and not row['receipt_selected'] for row in assets))
         self.assertEqual({row['locations'][0] for row in assets}, {'textures/301.blp', 'textures/302.blp', 'textures/303.blp'})
+
+    def test_world_cursor_uses_retail_flat_path_even_on_forever_map(self):
+        path = 'textures/131028.blp'
+        self.put(path, b'BLP2 cursor fixture')
+        for present in (True, False):
+            with self.subTest(present=present):
+                graph = ReceiptClosure(self.data, {}, 'wow_classic_beta', 'active')
+                seed_world_cursor(graph)
+                [cursor] = graph.run()['assets']
+                self.assertEqual((cursor['requested_product'], cursor['locations']), ('wow', [path]))
+                self.assertEqual(cursor['present'], present)
+                self.assertFalse(cursor['receipt_selected'])
+                if present:
+                    (self.data / path).unlink()
 
     def test_missing_loading_texture_and_chrome_remain_exact_requests(self):
         (self.data / 'textures/303.blp').unlink()
