@@ -323,6 +323,26 @@ class RootProductTests(unittest.TestCase):
             self.assertIn(('missing_metadata_file', absent, None), graph.unresolved)
             (bundle / absent).write_bytes(startup_tables[name])
 
+    def test_forever_terrain_uses_retail_ground_detail_catalog_and_model_receipt(self):
+        from test_asset_closure import ints
+
+        for directory, doodad, fdid in [("active", 20, 200), ("1.60.1.70205", 21, 201)]:
+            self.put(f"db2/{directory}/GroundEffectTexture.csv",
+                     f"ID,DoodadID_0\n10,{doodad}\n".encode())
+            self.put(f"db2/{directory}/GroundEffectDoodad.csv",
+                     f"ID,ModelFileID\n{doodad},{fdid}\n".encode())
+        self.publish("wow", 200, "m2", model(b""))
+        self.publish("wow_classic_beta", 200, "m2", model(chunk("TXID", ints(400))))
+        effects = chunk("MCLY", ints(0, 0, 0, 10), True)
+        self.put("terrain/100.adt", chunk("MCNK", effects, True))
+        graph = self.graph()
+        graph.add(100, "adt", "Forever terrain", product="wow_classic_beta")
+        result = graph.run()
+        [asset] = [row for row in result["assets"] if row["type"] == "m2"]
+        self.assertEqual((asset["requested_product"], asset["fdid"]), ("wow", 200))
+        self.assertEqual(asset["present_files"][0]["path"],
+                         f"products/wow/{self.keys['wow']}/models/200.m2")
+
     def test_npc_outfit_runtime_records_legacy_material_and_forever_overlays(self):
         from closure_seeds import record_runtime_terrain_and_spell_metadata
 
