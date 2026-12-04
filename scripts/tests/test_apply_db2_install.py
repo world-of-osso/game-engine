@@ -23,13 +23,38 @@ class ApplyTest(unittest.TestCase):
             new = root / 'package/Table.csv'
             new.parent.mkdir()
             new.write_text('ID,Name\n1,After\n')
+            db2 = old.parent / 'db2'
+            before = db2 / '12.1.5.70339'
+            before.mkdir(parents=True)
+            active = db2 / 'active'
+            active.symlink_to(before.name)
+            target = db2 / '12.1.5.70340'
             manifest = root / 'manifest.json'
-            manifest.write_text(json.dumps({'files': [{'source': str(new), 'destination': str(old),
-                                                      'before': digest(old), 'after': digest(new)}],
-                                             'links': [{'path': str(root / 'engine/data/db2/active'),
-                                                        'before': None, 'after': '12.1.5.70340'}]}))
+            document = {'files': [{'source': str(new), 'destination': str(old),
+                                   'before': digest(old), 'after': digest(new)},
+                                  {'source': str(new), 'destination': str(target / 'Table.csv'),
+                                   'before': None, 'after': digest(new)}],
+                        'links': [{'path': str(active), 'before': before.name, 'after': target.name}]}
+            manifest.write_text(json.dumps(document))
             backup = root / 'backup'
+            with self.assertRaisesRegex(ValueError, 'activation manifest does not supply a route index'):
+                apply(manifest, backup)
+            self.assertEqual(active.readlink(), Path(before.name))
+            self.assertFalse(backup.exists())
+            self.assertEqual(old.read_text(), 'ID,Name\n1,Before\n')
+
+            index = new.parent / 'receipt-routes.json'
+            index.write_text(json.dumps({'tables': {'Table.csv': {
+                'product': 'wow', 'receipt': f'db2/{target.name}/receipt.json'}}}))
+            receipt = new.parent / 'receipt.json'
+            receipt.write_text(json.dumps({'identity': {'product': 'wow', 'build': target.name,
+                'build_key': 'a' * 32}, 'tables': {'Table': {'csv_sha256': digest(new)}}}))
+            for source in (index, receipt):
+                document['files'].append({'source': str(source), 'destination': str(target / source.name),
+                                          'before': None, 'after': digest(source)})
+            manifest.write_text(json.dumps(document))
             apply(manifest, backup)
+            self.assertEqual((active / 'receipt-routes.json').read_bytes(), index.read_bytes())
             self.assertEqual(old.read_text(), new.read_text())
             self.assertEqual(next((backup / 'files').iterdir()).read_text(), 'ID,Name\n1,Before\n')
             self.assertEqual((root / 'engine/data/db2/active').readlink(), Path('12.1.5.70340'))

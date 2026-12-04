@@ -103,8 +103,28 @@ def restore_published(published, records, links):
             temporary.replace(destination)
 
 
+def require_active_route_indexes(document):
+    """Reject older reviewed manifests that would activate a catalog without routes."""
+    files = {Path(entry['destination']): entry for entry in document['files']}
+    for entry in document['links']:
+        active = Path(entry['path'])
+        if (active.parent.name, active.name) != ('db2', 'active'):
+            continue
+        snapshot = active.parent / entry['after']
+        index = snapshot / 'receipt-routes.json'
+        if index not in files:
+            raise ValueError(f'{index}: activation manifest does not supply a route index')
+        source = Path(files[index]['source'])
+        routes = json.loads(source.read_text()).get('tables')
+        tables = {path.relative_to(snapshot).as_posix() for path in files
+                  if path.is_relative_to(snapshot) and path.suffix == '.csv'}
+        if not isinstance(routes, dict) or not tables or routes.keys() != tables:
+            raise ValueError(f'{index}: route index does not cover the activation CSVs')
+
+
 def apply(manifest, backup):
     document = json.loads(manifest.read_text())
+    require_active_route_indexes(document)
     diff = inspect_manifest(document)
     valid = all(row['matches'] for group in diff.values() for row in group)
     if valid and all(row['already_current'] for group in diff.values() for row in group):

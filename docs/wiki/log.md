@@ -1,6 +1,6 @@
 ## Per-table DB2 cache identity — 2026-12-04
 
-[Cache sources and receipts](systems/cache-import-sources.md#sources-and-receipts) records the switch from directory-based cache keys to explicit Retail and Forever table receipts.
+[Cache sources and receipts](systems/cache-import-sources.md#sources-and-receipts) records explicit Retail and Forever table receipts, SHA-256 checks before parsing and the host-provided CSV inputs for atlas and guild data.
 
 ## Keyed skybox metadata — 2026-12-04
 

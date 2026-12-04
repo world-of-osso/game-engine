@@ -507,7 +507,7 @@ The Bevy client was retired on 2026-10-02 ([log](log.md#2026-10-02--bevy-client-
 - [Quest sharing, resets and timers](systems/quest-share-resets.md) — party offer/result relays, sampled clock countdown and inspected both-skin private proof.
 - [Native battleground lifecycle](systems/battlegrounds.md) — WSG lifecycle plus source PvP wallet/talent/War Mode private both-skin proof; lifetime honor and reward/rating policies remain explicit gaps.
 
-- [Client cache import sources](systems/cache-import-sources.md) — Retail and Forever table receipts, cache identity and prebuilt read-only appearance catalogs.
+- [Client cache import sources](systems/cache-import-sources.md) — authenticated Retail and Forever CSV opens, cache identity and prebuilt read-only appearance catalogs.
 
 - [Toy-live2](systems/toy-box.md#toy-live2-catalog-lifetime-and-later-effects-2026-10-10) — catalog-before-world lifetime RED/GREEN; both-skin learning/account reset,15 sampled identities per skin and explicit visual/audio/mortar limits.
 
