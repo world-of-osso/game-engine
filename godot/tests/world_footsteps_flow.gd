@@ -34,7 +34,7 @@ func run_test() -> void:
 	var footsteps := sound.get_node("Footsteps")
 	if not await open_sound_options(client):
 		return
-	if not await click_sound_option(client, "ToggleSwitchmusic_enabledLeftHit") or not await close_sound_options(client):
+	if not await set_sound_checkbox(client, "music_enabled", false) or not await close_sound_options(client):
 		return
 	var music := sound.get_node("Music") as AudioStreamPlayer
 	if music.is_playing():
@@ -46,7 +46,7 @@ func run_test() -> void:
 		return
 	if not await open_sound_options(client):
 		return
-	if not await click_sound_option(client, "ToggleSwitchmutedRightHit") or not await close_sound_options(client):
+	if not await set_sound_checkbox(client, "muted", true) or not await close_sound_options(client):
 		return
 	error = await probe.check_run(self, locomotion, footsteps, 0.0, false)
 	if error != "":
@@ -54,7 +54,7 @@ func run_test() -> void:
 		return
 	if not await open_sound_options(client):
 		return
-	if not await click_sound_option(client, "ToggleSwitchmutedLeftHit"):
+	if not await set_sound_checkbox(client, "muted", false):
 		return
 	if not await set_master_volume(client, 0.25) or not await close_sound_options(client):
 		return
@@ -85,18 +85,36 @@ func close_sound_options(client: Node) -> bool:
 		await click_menu_action(client, "MenuBtnResume")
 	return await wait_menu_closed(client, null)
 
-func click_sound_option(client: Node, name: String) -> bool:
+func sound_option(client: Node, name: String) -> Control:
 	var menu := client.get_node_or_null("GameMenuUI")
-	var control := menu.find_child(name, true, false) as Control if menu != null else null
+	return menu.find_child(name, true, false) as Control if menu != null else null
+
+func click_sound_option(client: Node, name: String) -> bool:
+	var control := sound_option(client, name)
 	if control == null:
 		fail("Missing authored sound option: " + name)
 		return false
 	await click(control)
 	return true
 
+func set_sound_checkbox(client: Node, key: String, enabled: bool) -> bool:
+	var button_name := "ToggleSwitch" + key
+	var check_name := button_name + "Checked"
+	var check := sound_option(client, check_name)
+	if check == null:
+		fail("Missing authored sound option check: " + check_name)
+		return false
+	if check.is_visible_in_tree() != enabled:
+		if not await click_sound_option(client, button_name):
+			return false
+		check = sound_option(client, check_name)
+	if check == null or check.is_visible_in_tree() != enabled:
+		fail("Sound option %s did not change to %s" % [key, enabled])
+		return false
+	return true
+
 func set_master_volume(client: Node, value: float) -> bool:
-	var menu := client.get_node_or_null("GameMenuUI")
-	var slider := menu.find_child("Slidermaster_volume", true, false) as Control if menu != null else null
+	var slider := sound_option(client, "Slidermaster_volume")
 	if slider == null:
 		fail("Missing authored master-volume slider")
 		return false
