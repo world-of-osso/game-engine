@@ -273,6 +273,10 @@ class RootProductTests(unittest.TestCase):
             "GroundEffectTexture": b"ID,TerrainType\n1,2\n",
             "SpellEffect": b"ID,SpellID,Effect\n1,100,2\n",
             "SoundKitEntry": b"ID,SoundKitID,FileDataID\n1,50,60\n",
+            "SpecializationSpells": b"ID,SpecID,SpellID\n1,71,100\n",
+            "SpellName": b"ID,Name_lang\n100,Charge\n",
+            "SpellLevels": b"ID,SpellID,DifficultyID,SpellLevel\n1,100,0,1\n",
+            "SkillLineAbility": b"ID,SkillLine,Spell\n1,26,100\n",
         }
         for name, raw in startup_tables.items():
             self.put(f"db2/active/{name}.csv", raw)
@@ -310,6 +314,11 @@ class RootProductTests(unittest.TestCase):
             relative = f"db2/active/{name}.csv"
             self.assertEqual(inputs[relative]["identity_status"], "verified_export")
             self.assertEqual((bundle / relative).read_bytes(), raw)
+        absent = 'db2/active/SpecializationSpells.csv'
+        (bundle / absent).unlink()
+        graph = ReceiptClosure(bundle, {}, 'wow', 'fixture')
+        record_runtime_terrain_and_spell_metadata(graph)
+        self.assertIn(('missing_metadata_file', absent, None), graph.unresolved)
 
     def test_npc_outfit_runtime_records_legacy_material_and_forever_overlays(self):
         from closure_seeds import record_runtime_terrain_and_spell_metadata
