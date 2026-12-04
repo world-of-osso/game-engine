@@ -75,10 +75,11 @@ def number(raw, kind, width, element=0):
     return value
 
 
-def fixed_rows(data, fields, layout, reader):
+def fixed_rows(data, fields, layout, reader, available_keys):
     inline = [f for f in fields if 'noninline' not in f[2]]
     id_field = next((i for i, f in enumerate(inline) if 'id' in f[2]), 0)
-    records, dropped, descriptors, _ = reader.read_wdc5(data, layout, id_field)
+    records, dropped, descriptors, _ = reader.read_wdc5(
+        data, layout, id_field, available_keys=available_keys)
     rows = []
     for row_id, (values, parent, offset) in sorted(records.items()):
         row, index = [], 0
@@ -97,7 +98,8 @@ def fixed_rows(data, fields, layout, reader):
                 for element in range(count):
                     value = number(values[index], 'int', 'u32', element)
                     descriptor = (descriptors[index][0] + element * 32, *descriptors[index][1:])
-                    row.append(reader.read_string(data, offset, descriptor, value))
+                    row.append(reader.read_string(data, offset, descriptor, value,
+                                                  available_keys=available_keys))
             else:
                 row.extend(number(values[index], kind, width, i) for i in range(count))
             index += 1
@@ -105,7 +107,7 @@ def fixed_rows(data, fields, layout, reader):
     return rows, dropped
 
 
-def sparse_rows(data, fields, reader):
+def sparse_rows(data, fields, reader, available_keys):
     if reader is None:
         raise ValueError('sparse DB2 requires the server db2_casc sparse reader')
     inline = [f for f in fields if 'noninline' not in f[2]]
@@ -114,7 +116,8 @@ def sparse_rows(data, fields, reader):
     arrays = {i: f[4] for i, f in enumerate(inline) if f[4] > 1}
     types = {i: 'REAL' if f[1] == 'float' else 'UNSIGNED' if (f[3] or '').startswith('u') else 'INTEGER'
              for i, f in enumerate(inline) if f[1] not in ('string', 'locstring')}
-    header, records = reader.decode(data, strings, inline_arrays=arrays, field_types=types)
+    header, records = reader.decode(data, strings, inline_arrays=arrays, field_types=types,
+                                    available_keys=available_keys)
     rows = [records[k] for k in sorted(records)]
     expected = len(columns(fields))
     if any(len(row) != expected for row in rows):
@@ -124,14 +127,14 @@ def sparse_rows(data, fields, reader):
     return rows, dropped
 
 
-def export(data, definition, output, fixed_reader, sparse_reader=None):
+def export(data, definition, output, fixed_reader, sparse_reader=None, *, available_keys=None):
     if data[:4] != b'WDC5':
         raise ValueError('expected WDC5 payload')
     layout = struct.unpack_from('<I', data, 156)[0]
     fields = layout_fields(definition, layout)
     flags = struct.unpack_from('<H', data, 172)[0]
-    rows, dropped = (sparse_rows(data, fields, sparse_reader) if flags & 1
-                     else fixed_rows(data, fields, layout, fixed_reader))
+    rows, dropped = (sparse_rows(data, fields, sparse_reader, available_keys) if flags & 1
+                     else fixed_rows(data, fields, layout, fixed_reader, available_keys))
     names = columns(fields)
     if Path(definition).stem == 'DungeonEncounter':
         # Existing server CSV contract exposes the relationship column separately.

@@ -211,6 +211,17 @@ class EncryptedDb2PolicyTests(unittest.TestCase):
         self.assertEqual(proof['excluded_records'], 1)
         self.assertEqual(proof['sections'][0]['key_id'], MISSING_KEY)
 
+    def test_unavailable_key_exclusion_does_not_depend_on_record_bytes(self):
+        raw = bytearray((self.data / self.raw_path).read_bytes())
+        start = struct.unpack_from('<I', raw, 244 + 8)[0]
+        struct.pack_into('<I', raw, start, 12345)
+        table = self.document['tables']['Map']
+        table['db2_sha256'] = self.put(self.raw_path, raw)['sha256']
+        self.save()
+        graph = self.graph()
+        self.assertEqual(set(self.rows(graph)), {42})
+        self.assertEqual(graph.run()['db2_policy_exclusions'][0]['excluded_records'], 1)
+
     def test_newly_available_key_refuses_exclusion_even_with_updated_census_hash(self):
         raw = f"{MISSING_KEY} 33333333333333333333333333333333\n".encode()
         census = self.document["tables"]["Map"]["readable_section_policy"]["key_census"]

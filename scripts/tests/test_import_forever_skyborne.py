@@ -46,26 +46,26 @@ class StringTests(unittest.TestCase):
     def test_zero_filled_encrypted_records_are_dropped(self):
         data = bytearray(string_fixture(True))
         data[350:354] = bytes(4)
-        rows, dropped, _, _ = export.read_wdc5(bytes(data), 123)
+        rows, dropped, _, _ = export.read_wdc5(bytes(data), 123, available_keys=set())
         self.assertEqual(list(rows), [10])
         self.assertEqual(dropped, 1)
 
     def test_decrypted_keyed_string_block_is_read(self):
         data = string_fixture(True)
-        rows, _, fields, _ = export.read_wdc5(data, 123)
+        keys = {"0000000000000001"}
+        rows, _, fields, _ = export.read_wdc5(data, 123, available_keys=keys)
         self.assertEqual(
-            export.read_string(data, rows[11][2], fields[0], rows[11][0][0]), "C"
+            export.read_string(data, rows[11][2], fields[0], rows[11][0][0],
+                               available_keys=keys), "C"
         )
 
     def test_unreadable_encrypted_string_block_rejected(self):
         data = string_fixture(True)
-        rows, _, fields, _ = export.read_wdc5(data, 123)
+        rows, _, fields, _ = export.read_wdc5(data, 123,
+                                             available_keys={"0000000000000001"})
         record_offset, value = rows[11][2], rows[11][0][0]
-        # A keyed section whose records and strings are all zero was never decrypted.
-        unreadable = bytearray(data)
-        unreadable[350:356] = bytes(6)
         with self.assertRaisesRegex(ValueError, "unreadable encrypted"):
-            export.read_string(bytes(unreadable), record_offset, fields[0], value)
+            export.read_string(data, record_offset, fields[0], value, available_keys=set())
 
 
 class ImportTests(unittest.TestCase):
@@ -85,7 +85,8 @@ class ImportTests(unittest.TestCase):
             columns, id_field, _ = importer.parse_definition(
                 importer.find_definition(data, table).read_text(), layout
             )
-            rows, _ = importer.decode_rows(raw, layout, columns, id_field)
+            rows, _ = importer.decode_rows(raw, layout, columns, id_field,
+                                           available_keys=export.db2_casc.configured_key_census())
             decoded[table] = {int(row["ID"]): row for row in rows}
         with (data / "forever-1.60.1.70205/metadata/ChrRaces-95-96.csv").open(
             newline=""

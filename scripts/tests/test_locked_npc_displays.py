@@ -36,7 +36,8 @@ def mixed_sections(kind="extra"):
 class LockedNpcDisplayTests(unittest.TestCase):
     def test_readable_extra_survives_unknown_section_and_reports_its_key_and_id(self):
         skipped = []
-        rows = importer.read_wdc5(mixed_sections(), "extra", skipped=skipped)
+        rows = importer.read_wdc5(mixed_sections(), "extra", skipped=skipped,
+                                   available_keys=set())
         self.assertEqual(rows, importer.read_wdc5(fixture(), "extra"))
         self.assertNotIn(165799, rows)
         self.assertEqual(skipped, [{
@@ -46,13 +47,15 @@ class LockedNpcDisplayTests(unittest.TestCase):
 
     def test_hidden_option_parent_is_reported_unknown_not_invented(self):
         skipped = []
-        rows = importer.read_wdc5(mixed_sections("option"), "option", skipped=skipped)
+        rows = importer.read_wdc5(mixed_sections("option"), "option", skipped=skipped,
+                                   available_keys=set())
         self.assertEqual(rows, {101: ((3, 9), 17), 102: ((4, 10), 18)})
         self.assertEqual(skipped[0]["record_ids"], [1088419])
         self.assertEqual(skipped[0]["parent"], "unknown (zero-filled)")
 
     def test_explicitly_required_hidden_extra_still_fails(self):
-        extras = importer.read_wdc5(mixed_sections(), "extra", skipped=[])
+        extras = importer.read_wdc5(mixed_sections(), "extra", skipped=[],
+                                     available_keys=set())
         with self.assertRaisesRegex(ValueError, "display 42: missing Extra 165799"):
             importer.join_appearances(
                 {42: 165799}, extras, {}, {}, {42: "character/test_hd.m2"}, {},

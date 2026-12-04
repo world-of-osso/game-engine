@@ -135,7 +135,8 @@ class ImportTests(unittest.TestCase):
                 )
 
     def test_decrypted_keyed_section_is_read(self):
-        self.assertEqual(len(self.m.read_wdc5(fixture(encrypted=True), "extra")), 2)
+        self.assertEqual(len(self.m.read_wdc5(fixture(encrypted=True), "extra",
+                                             available_keys={"0000000000000001"})), 2)
 
     def test_rejects_unsupported_or_corrupt_inputs(self):
         cases = []

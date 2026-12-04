@@ -122,34 +122,36 @@ def read_excluded_sections(raw, table, available_keys):
     if flags not in {0, 4, 5, 7}:
         raise ValueError(f"unsupported DB2 section flags {flags:#x}")
     excluded = []
+    warnings = "\n".join(table.get("extraction_warnings", []))
     for index in range(section_count):
         key, start, count, strings, end, ids, relations, map_count, copies = struct.unpack_from(
             "<Q8I", raw, 204 + index * 40
         )
         if flags in {0, 4}:
             end = start + count * record_size
-            zero_end = end + strings + ids + 8 * copies + relations
-            section_end = zero_end
+            proof_end = end + strings + ids + 8 * copies + relations
+            section_end = proof_end
         else:
-            # Match the sparse decoder: valid sparse offsets prove readability,
-            # while a trailing sparse ID alone can survive a zero-filled map.
-            zero_end = end + ids + 8 * copies + 6 * map_count
-            section_end = zero_end + relations + 4 * map_count
-        if not 0 <= start <= end <= zero_end <= section_end <= len(raw):
+            # The sparse payload includes a declared offset map; trailing sparse
+            # ID metadata can be outside the missing-key BLTE chunk.
+            proof_end = end + ids + 8 * copies + 6 * map_count
+            section_end = proof_end + relations + 4 * map_count
+        if not 0 <= start <= end <= proof_end <= section_end <= len(raw):
             raise ValueError(f"section {index} span exceeds pinned bytes")
-        if not key or not count or any(raw[start:zero_end]):
+        if not key or not count:
             continue
-        if zero_end == start:
-            raise ValueError(
-                f"section {index} has unreadable bytes without proven encryption"
-            )
+        key_id = f"{key:016X}"
+        if key_id in available_keys:
+            if re.search(key_id + r" \(chunk \d+, \d+ bytes at offset " + str(start) + r"\)", warnings):
+                raise ValueError(f"section {index} key {key_id} is available; decrypting re-export required")
+            continue
         section = {
             "index": index,
-            "key_id": f"{key:016X}",
+            "key_id": key_id,
             "records": count,
             "copy_records": copies,
             "start": start,
-            "end": zero_end,
+            "end": proof_end,
         }
         prove_missing_key(table, section, available_keys)
         excluded.append(

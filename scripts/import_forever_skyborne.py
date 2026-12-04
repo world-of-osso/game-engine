@@ -193,8 +193,9 @@ def parse_definition(text, layout):
     return columns, id_field, BUILD in block
 
 
-def decode_rows(data, layout, columns, id_field):
-    rows, dropped, fields, _ = export.read_wdc5(data, layout, id_field)
+def decode_rows(data, layout, columns, id_field, *, available_keys=None):
+    rows, dropped, fields, _ = export.read_wdc5(data, layout, id_field,
+                                                available_keys=available_keys)
     output = []
     for row_id, (values, parent, offset) in sorted(rows.items()):
         row = {}
@@ -217,7 +218,8 @@ def decode_rows(data, layout, columns, id_field):
                     )
                     field = list(fields[index])
                     field[0] += 32 * element
-                    value = export.read_string(data, offset, field, bits & 0xFFFFFFFF)
+                    value = export.read_string(data, offset, field, bits & 0xFFFFFFFF,
+                                               available_keys=available_keys)
                 else:
                     width = 32 if kind == "float" else int(kind[1:])
                     element = elements[0]
@@ -333,7 +335,8 @@ def import_tables(data, staging):
             columns, id_field, explicit = parse_definition(
                 definition.read_text(), layout
             )
-            rows, dropped = decode_rows(raw, layout, columns, id_field)
+            rows, dropped = decode_rows(raw, layout, columns, id_field,
+                                        available_keys=export.db2_casc.configured_key_census())
             header_path = (
                 active_directory(data) / f"{table}.csv"
                 if table in RETAIL_TABLES
