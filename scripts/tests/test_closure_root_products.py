@@ -148,7 +148,7 @@ class RootProductTests(unittest.TestCase):
         tables = {
             **{
                 f"db2/active/{name}.csv": raw
-                for name, raw in {**atlas, **items, **icons}.items()
+                for name, raw in {**atlas, **items}.items()
             },
             "db2/active/Emotes.csv": b"ID,AnimID\n7,66\n",
             "db2/active/NPCModelItemSlotDisplayInfo.csv": (
@@ -167,6 +167,8 @@ class RootProductTests(unittest.TestCase):
             },
             **{f"{name}.csv": raw for name, raw in icons.items()},
         }
+        for name, raw in icons.items():
+            self.put(f"db2/active/{name}.csv", raw)
         for relative, raw in tables.items():
             self.put(relative, raw)
         (self.data / "receipt.json").unlink()
