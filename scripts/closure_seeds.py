@@ -416,13 +416,12 @@ def seed_game_objects(graph, catalogs, db, selector, tiles):
 
 LOADOUT_COLUMNS = ("ID", "ChrClassID", "Purpose", "ModID", "RaceMasks_0", "RaceMasks_1")
 LOADOUT_MEMBER_COLUMNS = ("ID", "CharacterLoadoutID", "ItemID")
+FOREVER_LOADOUT_BUILD = "1.60.1.70205"
 
 
 def read_world_loadout(db, character, masks, product):
-    from closure_root_products import SOURCES
-
     forever = product == "wow_classic_beta"
-    forever_build = SOURCES["wow_classic_beta"].removeprefix("db2/")
+    forever_build = FOREVER_LOADOUT_BUILD
     where = (
         "WHERE l.Purpose=9 AND l.ChrClassID=? "
         "AND ((l.RaceMasks_0 & ?)!=0 OR (l.RaceMasks_1 & ?)!=0) "

@@ -14,6 +14,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+from closure_receipts import ReceiptClosure
 from closure_seeds import LOGIN_BLP_PATHS
 from test_asset_closure import chunk, ints, model
 from runtime_listfile_fixture import write_runtime_listfile
