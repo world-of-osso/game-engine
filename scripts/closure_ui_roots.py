@@ -79,9 +79,11 @@ def seed_loading_art(graph, maps):
         if row is None:
             graph.issue("missing_metadata_row", f"LoadingScreens ID={screen} for map {map_id}")
             continue
-        for fdid in sorted(loading_ids(row)):
-            reason = f"native map {map_id} LoadingScreens {screen} artwork"
-            if graph.receipt_audit:
-                graph.add(fdid, "blp", reason, product="wow")
-            else:
+        previous = graph.product
+        graph.product = "wow"
+        try:
+            for fdid in sorted(loading_ids(row)):
+                reason = f"native map {map_id} LoadingScreens {screen} artwork"
                 graph.add_flat(fdid, "blp", reason)
+        finally:
+            graph.product = previous

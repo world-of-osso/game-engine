@@ -33,6 +33,10 @@ class UiRootsTests(unittest.TestCase):
             self.put(path, content)
             tables[Path(path).stem] = {'content_authenticated': True, 'unreadable_records': 0,
                                        'csv_sha256': hashlib.sha256(content).hexdigest()}
+        for name in ('Map', 'LoadingScreens', 'MapLoadingScreen'):
+            content = (self.data / 'db2/active' / f'{name}.csv').read_bytes()
+            tables[name] = {'content_authenticated': True, 'unreadable_records': 0,
+                            'csv_sha256': hashlib.sha256(content).hexdigest()}
         self.put('db2/active/receipt.json', json.dumps({'identity': {'product': 'wow', 'build': '12.1.5.70448', 'build_key': 'ab'*16}, 'tables': tables}).encode())
         self.put('db2/1.60.1.70205/ChrRaces.csv', b'ID,Value\n95,2\n')
 
@@ -54,6 +58,14 @@ class UiRootsTests(unittest.TestCase):
         for name in LOADING_ART:
             self.assertEqual(inputs[name]['identity_status'], 'unverified_generated_artifact')
         self.assertIn('db2/active/MapLoadingScreen.csv', inputs)
+
+    def test_loading_receipt_graph_uses_native_flat_numeric_path(self):
+        graph = ReceiptClosure(self.data, {}, 'wow', 'active')
+        seed_loading_art(graph, [{'id': 0, 'product': 'wow'}])
+        assets = graph.run()['assets']
+        self.assertEqual({row['fdid'] for row in assets}, {301, 302, 303})
+        self.assertTrue(all(row['present'] and not row['receipt_selected'] for row in assets))
+        self.assertEqual({row['locations'][0] for row in assets}, {'textures/301.blp', 'textures/302.blp', 'textures/303.blp'})
 
     def test_missing_loading_texture_and_chrome_remain_exact_requests(self):
         (self.data / 'textures/303.blp').unlink()
