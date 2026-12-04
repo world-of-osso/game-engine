@@ -7,6 +7,7 @@
   "source_file": "/home/osso/.worktrees/bot-harness-2026-10-15/native-retry-gear3/105/native-state.json",
   "source_sha256": "2656f7e243a75b9a87cece350291bbb05cc135bcf1e554fd508f7dcfc4350f25",
   "expected_replay": {
-    "Err": "AssistedCombatRule 2305: condition 11 has unverified numeric/predictive semantics"
-  }
+    "Err": "rule 2305: active enemies not received"
+  },
+  "expected_replay_source": "893a00f9b implements type 11 from SimC 76f8118 player.cpp:3901-3909; the original capture has no active_enemies reading, so rule 2305 still refuses without inventing a count."
 }
