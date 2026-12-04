@@ -329,6 +329,7 @@ class RawByteGraph:
                     "closure_kit_effects.py",
                     "closure_emitters.py",
                     "closure_appearance.py",
+                    "closure_cache_receipts.py",
                     "closure_terrain.py",
                     "closure_wmo_liquid.py",
                 ]
