@@ -812,6 +812,18 @@ def record_runtime_terrain_and_spell_metadata(graph):
                 graph.input_file(path)
 
 
+def record_runtime_music_catalogs(graph):
+    # Native sound reads these generated CSVs, not the generator's source tables.
+    for name in ("music_zone_links.csv", "music_manifest.csv"):
+        path = graph.data / name
+        if not path.is_file():
+            graph.issue("missing_generated_catalog", name)
+            continue
+        graph.input_file(path)
+        graph.inputs[name]["generator"] = "scripts/generate_music_manifest.py"
+        graph.inputs[name]["identity_status"] = "unverified_generated_artifact"
+
+
 def record_runtime_lighting(graph):
     # LightingCatalog reads four Retail exports at the data root, parameters
     # from db2/active, and the separate Forever table set.
@@ -872,6 +884,7 @@ def seed_catalogs(graph, world_path, config):
     maps = config["maps"]
     if maps:
         record_runtime_terrain_and_spell_metadata(graph)
+        record_runtime_music_catalogs(graph)
         record_runtime_lighting(graph)
         seed_runtime_sky(graph)
     if maps == "all" and not graph.receipt_audit:

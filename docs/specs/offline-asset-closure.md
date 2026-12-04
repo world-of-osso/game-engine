@@ -89,6 +89,7 @@ Round 4 reached the locally recoverable fixed point on2026-10-10. [Current datas
 - [x] Join extended displays through authored Extra HD/SD material selection, raw customization element choices/conditional models and NPC item-display materials. Never replace a zero HD bake with SD. Resolve legacy unsupported-choice flags through mandatory raw element rows, not an assumed effect type. Missing joins, unknown voice semantics and cache/provenance boundaries remain explicit.
 - [x] Collect explicit BFID bone/PFID physics satellite identities and identify unlisted sound formats from actual extracted headers. Preserve unknown bytes and malformed identities; do not claim runtime satellite support.
 - [x] Resolve WMO MLIQ through owning MOHD flags and MOGP liquid fields using the core liquid-type translation, including shared/late root contexts. Reuse LiquidType/Material/XTexture and renderer-global inputs. Do not mistake the MLIQ MOMT index for a liquid DB2 identity or skip the material request for hidden tiles.
+- [x] Map startup closure records both root-level generated music CSV artifacts (`music_zone_links.csv`, `music_manifest.csv`) by exact path, size and SHA256; missing outputs remain explicit. Their presence does not authenticate generator inputs or prove audio payload closure.
 - [ ] Full spell selector is a conservative catalog superset; complete server reachability needs content policy.
 - [ ] Full character selector includes modeled placeholder races; supported playable-pair policy and customization requirement evaluation remain unresolved.
 

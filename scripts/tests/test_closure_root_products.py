@@ -277,6 +277,38 @@ class RootProductTests(unittest.TestCase):
             self.assertEqual(inputs[relative]["identity_status"], "verified_export")
             self.assertEqual((bundle / relative).read_bytes(), raw)
 
+    def test_generated_music_catalogs_are_exact_runtime_bundle_inputs(self):
+        from closure_seeds import record_runtime_music_catalogs
+
+        catalogs = {
+            "music_zone_links.csv": b"fdid,area_id\n123,9\n",
+            "music_manifest.csv": b"fdid,wow_path\n123,sound/music/forest.ogg\n",
+        }
+        for name, content in catalogs.items():
+            self.put(name, content)
+        graph = self.graph()
+        record_runtime_music_catalogs(graph)
+        inputs = {row["path"]: row for row in graph.run()["inputs"]}
+        bundle = self.data / "bundle"
+        bundle.mkdir()
+        for name, content in catalogs.items():
+            entry = inputs[name]
+            self.assertEqual(entry["size"], len(content))
+            self.assertEqual(entry["identity_status"], "unverified_generated_artifact")
+            target = bundle / name
+            target.write_bytes((self.data / name).read_bytes())
+            self.assertEqual(target.read_bytes(), content)
+        for name in catalogs:
+            target = bundle / name
+            target.unlink()
+            missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+            record_runtime_music_catalogs(missing)
+            self.assertIn(
+                ("missing_generated_catalog", name),
+                {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+            )
+            target.write_bytes(catalogs[name])
+
     def test_lighting_runtime_root_exports_use_active_receipt_not_other_path(self):
         from closure_seeds import record_runtime_lighting
 
