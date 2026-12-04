@@ -16,6 +16,8 @@ WORLD_UI_TEXTURES = (
     # ActiveWowCursor::Default before hover, and eager CastArt/LevelArt loaders.
     # Sheet choices are covered by godot/rust/src/nameplate_skin_tests.rs.
     ("wow", 131028, "native default world cursor"),
+    ("wow", 137057, "Forever HUD flare_panel tooltip border"),
+    ("wow", 312922, "Forever HUD flare_panel dark backdrop"),
     ("wow", 4505182, "Modern nameplate cast sheet"),
     ("wow", 1300837, "nameplate interrupt shield sheet"),
     ("wow", 959719, "nameplate cast glow"),
@@ -32,6 +34,25 @@ def seed_world_ui_textures(graph):
             graph.add_flat(fdid, "blp", reason, exact_path=f"textures/{fdid}.blp")
     finally:
         graph.product = previous
+
+
+WORLD_UI_TABLES = (
+    # Minimap, QuestPoiCatalog, and EntranceCatalog read these before interacting.
+    "Vignette", "ChrRaces", "QuestPOIPoint", "QuestPOIBlob", "JournalInstance",
+    "Map", "JournalInstanceEntrance", "MapDifficulty", "DungeonEncounter", "Difficulty",
+)
+
+
+def record_world_ui_metadata(graph):
+    directory = graph.data / "db2/active"
+    for name in WORLD_UI_TABLES:
+        path = directory / f"{name}.csv"
+        if not path.is_file():
+            graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+        elif graph.receipt_audit:
+            graph.verify_metadata(path, name, product="wow")
+        else:
+            graph.input_file(path)
 
 
 def record_character_select_metadata(graph):
