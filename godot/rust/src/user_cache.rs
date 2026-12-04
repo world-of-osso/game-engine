@@ -2,6 +2,7 @@
 use std::path::PathBuf;
 
 use godot::classes::ProjectSettings;
+use godot::obj::Singleton;
 
 pub(crate) fn directory() -> PathBuf {
     PathBuf::from(
