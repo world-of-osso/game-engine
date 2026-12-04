@@ -88,8 +88,19 @@ def write_runtime_listfile(data):
     (data / 'cache/runtime-listfile.sha256').write_text(hashlib.sha256(index.read_bytes()).hexdigest() + '\n')
 
 
+DIRECT_UI_TEXTURES = (
+    130757, 423808, 423811, 516763, 516764, 796423, 796424,
+    235399, 1342533, 1342537, 1342538, 131139,
+    132077, 132078, 132079, 132080, 132081, 132082, 136809,
+)
+
+
 def write_empty_ui_db2(data):
     write_runtime_listfile(data)
+    textures = data / 'textures'
+    textures.mkdir(exist_ok=True)
+    for fdid in DIRECT_UI_TEXTURES:
+        (textures / f'{fdid}.blp').write_bytes(b'BLP2 fixture')
     tables = {
         'UiMap': 'ID,System,Type,ParentUiMapID\n',
         'UiMapAssignment': 'UiMapID,MapID,WMOGroupID\n',
@@ -338,8 +349,10 @@ class PlayerBundleTest(unittest.TestCase):
                 path.write_text(name)
             index = {'version': 1, 'assets': [{'product': 'wow', 'build_key': 'dcfc90fffd79ba00406ae46f5f657592', 'path': 'products/wow/dcfc90fffd79ba00406ae46f5f657592/models/1011653.m2'}]}
             (data / 'cache/model-asset-index.json').write_text(json.dumps(index))
+            (data / 'terrain/775970.wdl').write_bytes(b'REVM\x04\x00\x00\x00\x12\x00\x00\x00')
             expected = {'cache/model-asset-index.json', 'cache/catalog.sqlite', 'cache/housing.sqlite', 'textures/12.blp', 'Map.csv', 'battle-pet-model-scenes.json', 'battle-pets.json',
                         'community-listfile.csv', 'cache/runtime-listfile.sqlite', 'cache/runtime-listfile.sha256',
+                        'terrain/775970.wdl', *{f'textures/{fdid}.blp' for fdid in DIRECT_UI_TEXTURES},
                         *{f'db2/active/{name}.csv' for name in (
                             'UiMap', 'UiMapAssignment', 'UiMapXMapArt', 'UiMapArt',
                             'UiMapArtStyleLayer', 'UiMapArtTile', 'WorldMapOverlay',
