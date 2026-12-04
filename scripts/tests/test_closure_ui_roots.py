@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
-from closure_ui_roots import LOADING_ART, record_character_select_metadata, seed_loading_art
+from closure_ui_roots import LOADING_ART, record_character_select_metadata, seed_loading_art, seed_world_ui_textures
 
 
 class UiRootsTests(unittest.TestCase):
@@ -66,6 +66,24 @@ class UiRootsTests(unittest.TestCase):
         self.assertEqual({row['fdid'] for row in assets}, {301, 302, 303})
         self.assertTrue(all(row['present'] and not row['receipt_selected'] for row in assets))
         self.assertEqual({row['locations'][0] for row in assets}, {'textures/301.blp', 'textures/302.blp', 'textures/303.blp'})
+
+    def test_world_ui_sheets_use_exact_flat_paths_and_both_skin_products(self):
+        expected = {'wow': {131028, 4505182, 1300837, 959719}, 'wowf': {8311977, 8165538}}
+        for fdids in expected.values():
+            for fdid in fdids:
+                self.put(f'textures/{fdid}.blp', b'BLP2 sheet fixture')
+        missing_path = 'textures/8311977.blp'
+        (self.data / missing_path).unlink()
+        graph = ReceiptClosure(self.data, {}, 'wow_classic_beta', 'active')
+        seed_world_ui_textures(graph)
+        rows = graph.run()['assets']
+        self.assertEqual({(a['requested_product'], a['fdid']) for a in rows},
+                         {(product, fdid) for product, fdids in expected.items() for fdid in fdids})
+        for asset in rows:
+            path = f"textures/{asset['fdid']}.blp"
+            self.assertEqual(asset['locations'], [path])
+            self.assertEqual(asset['present'], path != missing_path)
+            self.assertFalse(asset['receipt_selected'])
 
     def test_missing_loading_texture_and_chrome_remain_exact_requests(self):
         (self.data / 'textures/303.blp').unlink()

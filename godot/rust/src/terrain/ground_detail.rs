@@ -10,10 +10,22 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    assets::{
+        creature::{
+            DecodedTextures, TextureAddress, authored_model_resolver, cache_authored_texture,
+            decode_unpublished_textures, load_model_files, publish_decoded_texture,
+        },
+        material::shared_texture,
+    },
+    frame_error,
+    lighting::TerrainLight,
+    terrain::streaming::StreamedTerrain,
+};
 use game_engine_core::{
     adt,
     asset_loader::{AssetLoader, Priority},
-    blp,
+    asset_product::{AssetProduct, AssetTexture},
     ground_detail::{
         self, DEFAULT_DENSITY, DEFAULT_DISTANCE, DetailChunk, DetailMesh, DetailModel,
         DetailVertex, GroundEffects, Placement, chunk_origin, chunk_seed, wow_to_engine,
@@ -25,17 +37,6 @@ use godot::{
         geometry_instance_3d::ShadowCastingSetting, mesh,
     },
     prelude::*,
-};
-use osso_asset_resolver::CascListfileResolver;
-
-use crate::{
-    assets::{
-        creature::{decode_new_textures, load_model_files, local_resolver},
-        material::shared_texture,
-    },
-    frame_error,
-    lighting::TerrainLight,
-    terrain::streaming::StreamedTerrain,
 };
 
 const SHADER_PATH: &str = "res://shaders/ground_detail.gdshader";
@@ -53,11 +54,12 @@ type Tile = (u32, u32);
 /// A tile and the index of the chunk in its root's chunk list.
 type ChunkKey = (Tile, usize);
 
-/// A worker's detail model and its decoded first texture, when not decoded before.
-type LoadedModel = (
-    Arc<DetailModel>,
-    Option<(crate::assets::creature::TextureAddress, blp::GpuImage)>,
-);
+/// The model, the first texture's owner path, and any new pixels for that texture.
+struct LoadedModel {
+    model: Arc<DetailModel>,
+    texture: TextureAddress,
+    decoded: DecodedTextures,
+}
 
 enum ChunkDetail {
     /// Scattered; waiting for the placements' models (these FDIDs).
@@ -73,6 +75,7 @@ pub(crate) struct GroundDetail {
     effects: Option<Arc<GroundEffects>>,
     loader: AssetLoader<u32, LoadedModel>,
     models: HashMap<u32, Result<Arc<DetailModel>, String>>,
+    textures: HashMap<u32, TextureAddress>,
     materials: HashMap<u32, Gd<ShaderMaterial>>,
     chunks: HashMap<ChunkKey, ChunkDetail>,
     root: Option<Gd<Node3D>>,
@@ -84,11 +87,10 @@ pub(crate) struct GroundDetail {
 
 impl GroundDetail {
     pub fn new(data_root: PathBuf) -> Self {
-        let resolver = Arc::new(local_resolver(&data_root));
         let loader = {
             let data_root = data_root.clone();
             AssetLoader::new("ground-detail", 1, move |&fdid: &u32| {
-                load_detail_model(&resolver, &data_root, fdid)
+                load_detail_model(&data_root, fdid)
             })
         };
         Self {
@@ -96,6 +98,7 @@ impl GroundDetail {
             effects: None,
             loader,
             models: HashMap::new(),
+            textures: HashMap::new(),
             materials: HashMap::new(),
             chunks: HashMap::new(),
             root: None,
@@ -175,7 +178,9 @@ impl GroundDetail {
         if self.effects.is_none() {
             let dir = self.data_root.join(DB2_DIR);
             let read = |name: &str| {
-                std::fs::read_to_string(dir.join(name)).map_err(|error| format!("{name}: {error}"))
+                let path = dir.join(name);
+                std::fs::read_to_string(&path)
+                    .map_err(|error| format!("read {}: {error}", path.display()))
             };
             let effects = GroundEffects::parse(
                 &read("GroundEffectTexture.csv")?,
@@ -202,11 +207,12 @@ impl GroundDetail {
 
     fn receive_models(&mut self) {
         for (fdid, loaded) in self.loader.poll() {
-            let model = loaded.and_then(|(model, texture)| {
-                if let Some((texture, image)) = texture {
-                    crate::assets::creature::publish_decoded_texture(texture, image)?;
+            let model = loaded.and_then(|loaded| {
+                for (address, image) in loaded.decoded {
+                    publish_decoded_texture(address, image)?;
                 }
-                Ok(model)
+                self.textures.insert(loaded.texture.fdid, loaded.texture);
+                Ok(loaded.model)
             });
             self.models.insert(fdid, model);
         }
@@ -315,10 +321,18 @@ impl GroundDetail {
         if let Some(material) = self.materials.get(&texture_fdid) {
             return Ok(material.clone());
         }
-        let dir = self.data_root.join("textures");
+        let address = self
+            .textures
+            .get(&texture_fdid)
+            .ok_or_else(|| format!("missing receipt address for detail texture {texture_fdid}"))?;
         let mut missing = PackedInt32Array::new();
-        let texture = shared_texture(texture_fdid, &dir, &mut missing)?
-            .ok_or_else(|| format!("detail texture {texture_fdid} missing in {}", dir.display()))?;
+        let texture =
+            shared_texture(address.fdid, &address.dir, &mut missing)?.ok_or_else(|| {
+                format!(
+                    "detail texture {texture_fdid} missing in {}",
+                    address.dir.display()
+                )
+            })?;
         let mut material = crate::rebuild_guard::new_shader_material();
         material.set_shader(self.shader.as_ref().expect("prepared"));
         material.set_shader_parameter("detail_texture", &texture.to_variant());
@@ -431,18 +445,23 @@ fn vertex_arrays(vertices: &[DetailVertex]) -> VarArray {
 }
 
 /// Worker: the detail model `fdid` and its first texture.
-fn load_detail_model(
-    resolver: &CascListfileResolver,
-    data_root: &Path,
-    fdid: u32,
-) -> Result<LoadedModel, String> {
-    let cached = load_model_files(resolver, data_root, fdid)?;
-    let model = DetailModel::from_model(&cached.model)?;
-    let texture = model.texture_fdid;
-    resolver.ensure_cached(
-        texture,
-        &data_root.join("textures").join(format!("{texture}.blp")),
+fn load_detail_model(data_root: &Path, fdid: u32) -> Result<LoadedModel, String> {
+    // GroundEffects reads the Retail DB2 export even when the terrain map is Forever.
+    let product = AssetProduct::Retail;
+    let resolver = authored_model_resolver(data_root, product, fdid)?;
+    let cached = load_model_files(&resolver, data_root, fdid)?;
+    let model = Arc::new(DetailModel::from_model(&cached.model)?);
+    let texture = cache_authored_texture(
+        data_root,
+        AssetTexture {
+            product,
+            fdid: model.texture_fdid,
+        },
     )?;
-    let decoded = decode_new_textures(data_root, &BTreeSet::from([texture]))?;
-    Ok((Arc::new(model), decoded.into_iter().next()))
+    let decoded = decode_unpublished_textures([texture.clone()])?;
+    Ok(LoadedModel {
+        model,
+        texture,
+        decoded,
+    })
 }

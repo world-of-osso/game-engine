@@ -89,9 +89,10 @@ class ReceiptClosure(RawByteGraph):
         product = self.adding_product or (
             parent["requested_product"] if parent else self.product
         )
-        if product not in PRODUCTS and not (
-            product == "wowf" and kind in {"ogg", "mp3", "wav", "audio"}
-        ):
+        wowf_flat = kind in {"ogg", "mp3", "wav", "audio"} or (
+            kind == "blp" and self.adding_flat
+        )
+        if product not in PRODUCTS and not (product == "wowf" and wowf_flat):
             raise ValueError(f"Unsupported requested product {product}")
         receipt = self.receipts.get((product, int(fdid), kind))
         wmo_parent = parent is not None and parent["type"] == "wmo"

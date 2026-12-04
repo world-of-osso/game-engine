@@ -72,7 +72,7 @@ class TerrainReferences:
     def __init__(self, graph):
         self.graph = graph
         self.catalogs = Catalogs(graph)
-        self.indices = {}
+        self.ground_catalog = Catalogs(graph, source=("db2/active", "wow")) if graph.receipt_audit else self.catalogs
         self.groups = {}
         self.liquid_catalogs = {}
         self.zone_music = None
@@ -90,11 +90,6 @@ class TerrainReferences:
                 self.graph, source=(directory, product)
             )
         return self.liquid_catalogs[product]
-
-    def index(self, name):
-        if name not in self.indices:
-            self.indices[name] = self.catalogs.index(name)
-        return self.indices[name]
 
     def grouped(self, name, key, catalogs=None):
         catalogs = self.catalogs if catalogs is None else catalogs
@@ -116,10 +111,14 @@ class TerrainReferences:
         return row
 
     def optional_ground_row(self, name, key, parent):
-        row = self.index(name).get(key)
-        source = self.graph.seeds.get("table_paths", {}).get(
-            name, f"db2/{self.graph.metadata_build}/{name}.csv"
-        )
+        row = self.ground_catalog.index(name).get(key)
+        if self.ground_catalog.source:
+            directory, _ = self.ground_catalog.source
+            source = f"{directory}/{name}.csv"
+        else:
+            source = self.graph.seeds.get("table_paths", {}).get(
+                name, f"db2/{self.graph.metadata_build}/{name}.csv"
+            )
         if row is None and source in self.graph.inputs:
             self.graph.resolve(
                 "terrain_optional_effect",
@@ -142,6 +141,7 @@ class TerrainReferences:
         if row is None:
             return False
         needed = False
+        ownership = {"product": "wow"} if self.graph.receipt_audit else {}
         for column in range(4):
             doodad = number(row, f"DoodadID_{column}")
             if not doodad:
@@ -154,6 +154,7 @@ class TerrainReferences:
                     "m2",
                     f"MCLY effect {effect} -> GroundEffectDoodad {doodad}",
                     parent,
+                    **ownership,
                 )
                 needed = needed or bool(model)
         return needed

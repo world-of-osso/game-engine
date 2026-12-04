@@ -856,7 +856,7 @@ def record_runtime_terrain_and_spell_metadata(graph):
         (
             "db2/active", "wow",
             (*liquid_tables, *spell_tables, *spellbook_tables, "FootstepTerrainLookup", "TerrainType",
-             "GroundEffectTexture", "AnimationData", "ChrRaces",
+             "GroundEffectTexture", "GroundEffectDoodad", "AnimationData", "ChrRaces", "FactionTemplate",
              "ComponentModelFileData", "ComponentTextureFileData", "HelmetGeosetData"),
         ),
         # NPC borrowed equipment reads the historical mixed component/helmet
@@ -993,7 +993,7 @@ def seed_runtime_fonts(graph):
 
 
 def seed_catalogs(graph, world_path, config):
-    from closure_ui_roots import record_character_select_metadata, seed_loading_art
+    from closure_ui_roots import record_character_select_metadata, seed_loading_art, seed_world_ui_textures
 
     catalogs = Catalogs(graph)
     graph.seeds = dict(config)
@@ -1007,6 +1007,7 @@ def seed_catalogs(graph, world_path, config):
         record_runtime_player_catalogs(graph)
     maps = config["maps"]
     if maps:
+        seed_world_ui_textures(graph)
         record_runtime_terrain_and_spell_metadata(graph)
         record_runtime_music_catalogs(graph)
         record_runtime_lighting(graph)

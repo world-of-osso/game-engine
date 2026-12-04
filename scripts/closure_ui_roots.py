@@ -12,6 +12,28 @@ LOADING_ART = (
 )
 
 
+WORLD_UI_TEXTURES = (
+    # ActiveWowCursor::Default before hover, and eager CastArt/LevelArt loaders.
+    # Sheet choices are covered by godot/rust/src/nameplate_skin_tests.rs.
+    ("wow", 131028, "native default world cursor"),
+    ("wow", 4505182, "Modern nameplate cast sheet"),
+    ("wow", 1300837, "nameplate interrupt shield sheet"),
+    ("wow", 959719, "nameplate cast glow"),
+    ("wowf", 8311977, "Forever nameplate cast sheet"),
+    ("wowf", 8165538, "Forever nameplate level sheet"),
+)
+
+
+def seed_world_ui_textures(graph):
+    previous = graph.product
+    try:
+        for product, fdid, reason in WORLD_UI_TEXTURES:
+            graph.product = product
+            graph.add_flat(fdid, "blp", reason, exact_path=f"textures/{fdid}.blp")
+    finally:
+        graph.product = previous
+
+
 def record_character_select_metadata(graph):
     sources = (
         ("db2/active", "wow", ("ChrRaces", "ChrClasses", "UiTextureKit")),
