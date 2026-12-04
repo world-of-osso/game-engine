@@ -38,10 +38,14 @@ class ForeverItemExportTests(unittest.TestCase):
             shutil.copyfile(live_scripts / name, scripts / name)
         schema = FIXTURE / "server/scripts/db2_schema.sql.gz"
         (scripts / "db2_schema.sql").write_bytes(gzip.decompress(schema.read_bytes()))
-        # Exercise the pinned clear subset; this test does not claim an extractor census.
-        self.keys = self.root / "available-keys.json"
-        self.keys.write_text("[]\n")
         self.pins = self.prepare_scaling()
+        # Exercise the pinned clear subset, not the original extractor's availability.
+        (self.source / "db2-key-census.json").write_text(json.dumps({
+            "schema_version": 1,
+            "available_keys": [],
+            "files": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                      for path in self.source.glob("*.db2")},
+        }))
         self.output = self.root / "db2/1.60.1.70205/items"
         self.retail = self.root / "db2/12.1.0.69933/items"
         self.retail.mkdir(parents=True)
@@ -115,8 +119,7 @@ class ForeverItemExportTests(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
-            env={**os.environ, "SIBLING_GAME_SERVER": str(self.server),
-                 "DB2_TACT_KEY_CENSUS": str(self.keys)},
+            env={**os.environ, "SIBLING_GAME_SERVER": str(self.server)},
         )
 
     def rows(self, name):
