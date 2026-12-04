@@ -127,6 +127,39 @@ class RootProductTests(unittest.TestCase):
             )
         return path
 
+    def test_manifest_only_bundle_preserves_runtime_metadata(self):
+        tables = {
+            "UiTextureAtlas": b"ID,FileDataID,AtlasWidth,AtlasHeight\n1,123,64,64\n",
+            "Emotes": b"ID,AnimID\n7,66\n",
+        }
+        for name, raw in tables.items():
+            self.put(f"db2/active/{name}.csv", raw)
+        world = self.empty_world()
+        graph = self.graph()
+        seed_catalogs(graph, world, self.config)
+        result = graph.run()
+        inputs = {row["path"]: row for row in result["inputs"]}
+        bundle = self.data / "bundle"
+        for path in inputs:
+            destination = bundle / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes((self.data / path).read_bytes())
+        restored = ReceiptClosure(bundle, {}, "wow", "fixture")
+        seed_catalogs(restored, world, self.config)
+        self.assertEqual(restored.run()["inputs"], result["inputs"])
+
+        for name, raw in tables.items():
+            relative = f"db2/active/{name}.csv"
+            self.assertEqual((bundle / relative).read_bytes(), raw)
+            self.assertEqual(inputs[relative]["identity_status"], "verified_export")
+        (bundle / "db2/active/Emotes.csv").unlink()
+        missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+        seed_catalogs(missing, world, self.config)
+        self.assertIn(
+            ("missing_metadata_file", "db2/active/Emotes.csv"),
+            {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+        )
+
     def test_map_catalog_retail_id_and_casefolded_directory_conflicts_win(self):
         retail = b"ID,Directory,MapName_lang,WdtFileDataID\n1,retail,Retail,101\n"
         forever = b"ID,Directory,MapName_lang,WdtFileDataID\n1,replaced,ID collision,201\n2,RETAIL,Directory collision,202\n3,forever,Forever,301\n"
