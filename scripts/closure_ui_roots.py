@@ -16,6 +16,56 @@ WORLD_UI_TEXTURES = (
     # ActiveWowCursor::Default before hover, and eager CastArt/LevelArt loaders.
     # Sheet choices are covered by godot/rust/src/nameplate_skin_tests.rs.
     ("wow", 131028, "native default world cursor"),
+    ("wow", 137057, "Forever HUD flare_panel tooltip border"),
+    ("wow", 312922, "Forever HUD flare_panel dark backdrop"),
+    # FOREVER_CHAT_HEADER_FDIDS and the eager Bags UI mount.
+    ("wow", 130949, "Forever chat menu glyph"),
+    ("wow", 131129, "Forever chat channel glyph"),
+    ("wow", 1537274, "Forever chat social glyph sheet"),
+    ("wow", 5390329, "Forever chat volume glyph sheet"),
+    # Bags projects the closed backpack too: HeldBag metal, search, money and slots.
+    ("wow", 4691255, "shared Retail bag bar sheet"),
+    ("wow", 133633, "backpack portrait"),
+    ("wow", 130924, "shared circular portrait alpha mask"),
+    ("wow", 2406979, "Modern bag window metal corners"),
+    ("wow", 2406984, "Modern bag window vertical metal edges"),
+    ("wow", 2406987, "Modern bag window horizontal metal edges"),
+    ("wow", 4700695, "shared flat panel background corners"),
+    ("wow", 4701874, "Modern bag window empty slot"),
+    ("wow", 4701877, "shared backpack money strip"),
+    ("wow", 6725697, "shared backpack search glyphs and Modern border"),
+    ("wowf", 8069114, "Forever bag window vertical metal edges"),
+    ("wowf", 8069116, "Forever bag window metal corners"),
+    ("wowf", 8069118, "Forever bag window horizontal metal edges"),
+    ("wowf", 8086476, "Forever backpack search border"),
+    ("wowf", 8187737, "Forever bag window empty slot"),
+    # ACTION_BAR_ART_FDIDS and the character micro-button's explicit preloads.
+    ("wow", 237699, "vehicle exit pressed texture"),
+    ("wow", 237700, "vehicle exit normal texture"),
+    ("wow", 4613342, "Modern action bar sheet preload"),
+    ("wow", 4708813, "character micro-button sheet preload"),
+    ("wow", 5228950, "character micro-button portrait mask"),
+    # minimap_texture_fdids for the startup cluster, before any blips.
+    ("wow", 136431, "minimap player arrow"),
+    ("wow", 136477, "minimap launcher highlight"),
+    ("wow", 136484, "Forever minimap day and night dial"),
+    ("wow", 4618651, "minimap HUD frame sheet"),
+    ("wow", 4618654, "minimap vertical trim sheet"),
+    ("wow", 4618663, "minimap calendar day sheet"),
+    # QuestAreaArt::load reads both map variants on the first in-world update.
+    ("wow", 342529, "shared quest area fill"),
+    ("wow", 342531, "world map quest area rim"),
+    ("wow", 533895, "minimap quest area rim"),
+    ("wow", 1083696, "minimap selected quest area rim"),
+    # cache_objective_tracker_textures preloads these before showing the tracker.
+    ("wow", 137012, "objective tracker status bar"),
+    ("wow", 1113812, "objective tracker bonus objective sheet"),
+    ("wow", 1339312, "objective tracker world quest sheet"),
+    ("wow", 3509168, "objective tracker quest turn-in sheet"),
+    ("wow", 5320671, "objective tracker chrome sheet"),
+    ("wow", 5320914, "objective tracker quest POI sheet"),
+    ("wow", 5423566, "objective tracker in-progress quest sheet"),
+    ("wow", 5735970, "shared objective tracker scenario header"),
     ("wow", 4505182, "Modern nameplate cast sheet"),
     ("wow", 1300837, "nameplate interrupt shield sheet"),
     ("wow", 959719, "nameplate cast glow"),
@@ -32,6 +82,26 @@ def seed_world_ui_textures(graph):
             graph.add_flat(fdid, "blp", reason, exact_path=f"textures/{fdid}.blp")
     finally:
         graph.product = previous
+
+
+WORLD_UI_TABLES = (
+    # Minimap, QuestPoiCatalog, and EntranceCatalog read these before interacting.
+    "Vignette", "ChrRaces", "QuestPOIPoint", "QuestPOIBlob", "JournalInstance",
+    "Map", "JournalInstanceEntrance", "MapDifficulty", "DungeonEncounter", "Difficulty",
+    "GlobalStrings",
+)
+
+
+def record_world_ui_metadata(graph):
+    directory = graph.data / "db2/active"
+    for name in WORLD_UI_TABLES:
+        path = directory / f"{name}.csv"
+        if not path.is_file():
+            graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+        elif graph.receipt_audit:
+            graph.verify_metadata(path, name, product="wow")
+        else:
+            graph.input_file(path)
 
 
 def record_character_select_metadata(graph):

@@ -10,7 +10,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
-from closure_ui_roots import LOADING_ART, record_character_select_metadata, seed_loading_art, seed_world_ui_textures
+from closure_ui_roots import (
+    LOADING_ART, record_character_select_metadata, record_world_ui_metadata, seed_loading_art,
+    seed_world_ui_textures,
+)
 
 
 class UiRootsTests(unittest.TestCase):
@@ -68,7 +71,16 @@ class UiRootsTests(unittest.TestCase):
         self.assertEqual({row['locations'][0] for row in assets}, {'textures/301.blp', 'textures/302.blp', 'textures/303.blp'})
 
     def test_world_ui_sheets_use_exact_flat_paths_and_both_skin_products(self):
-        expected = {'wow': {131028, 4505182, 1300837, 959719}, 'wowf': {8311977, 8165538}}
+        expected = {
+            'wow': {131028, 4505182, 1300837, 959719, 137057, 312922,
+                    130949, 131129, 1537274, 5390329, 4691255, 133633, 130924,
+                    2406979, 2406984, 2406987, 4700695, 4701874, 4701877,
+                    6725697, 237699, 237700, 4613342, 4708813, 5228950,
+                    136431, 136477, 136484, 4618651, 4618654, 4618663,
+                    342529, 342531, 533895, 1083696, 137012, 1113812, 1339312,
+                    3509168, 5320671, 5320914, 5423566, 5735970},
+            'wowf': {8311977, 8165538, 8069114, 8069116, 8069118, 8086476, 8187737},
+        }
         for fdids in expected.values():
             for fdid in fdids:
                 self.put(f'textures/{fdid}.blp', b'BLP2 sheet fixture')
@@ -84,6 +96,22 @@ class UiRootsTests(unittest.TestCase):
             self.assertEqual(asset['locations'], [path])
             self.assertEqual(asset['present'], path != missing_path)
             self.assertFalse(asset['receipt_selected'])
+
+    def test_world_minimap_quest_and_entrance_read_active_catalogs(self):
+        names = {
+            'Vignette', 'ChrRaces', 'QuestPOIPoint', 'QuestPOIBlob', 'JournalInstance',
+            'Map', 'JournalInstanceEntrance', 'MapDifficulty', 'DungeonEncounter', 'Difficulty',
+            'GlobalStrings',
+        }
+        for index, name in enumerate(sorted(names - {'QuestPOIBlob'}), 1):
+            self.put(f'db2/active/{name}.csv', f'ID,Value\n{index},2\n'.encode())
+        self.put('db2/fixture/QuestPOIBlob.csv', b'ID,Value\n1,99\n')
+        graph = RawByteGraph(self.data, {}, 'wow', 'fixture')
+        record_world_ui_metadata(graph)
+        result = graph.run()
+        self.assertEqual({row['path'] for row in result['inputs']},
+                         {f'db2/active/{name}.csv' for name in names - {'QuestPOIBlob'}})
+        self.assertIn(('missing_metadata_file', 'db2/active/QuestPOIBlob.csv', None), graph.unresolved)
 
     def test_missing_loading_texture_and_chrome_remain_exact_requests(self):
         (self.data / 'textures/303.blp').unlink()
