@@ -8,12 +8,10 @@ use rusqlite::{Connection, OpenFlags};
 
 use crate::{
     char_texture_data::CharTextureData,
-    char_texture_query_data::{
-        char_texture_cache_file, query_char_texture_data, query_model_material_sizes,
-    },
+    char_texture_query_data::{query_char_texture_data, query_model_material_sizes},
     customization_data::{CustomizationDb, RaceModels},
     customization_query_data::{
-        customization_cache_file, query_customization_raw_data, query_npc_customization_raw_data,
+        query_customization_raw_data, query_npc_customization_raw_data,
         query_skyborne_customization_raw_data,
     },
 };
@@ -103,7 +101,9 @@ fn load_forever_npc_customization_db(
     race: u8,
     sex: u8,
 ) -> Result<CustomizationDb, String> {
-    let connection = open_catalog(data_root, &customization_cache_file())?;
+    let connection = open_catalog(&crate::customization_cache::cache_path(
+        data_root, data_root,
+    )?)?;
     let races = RaceModels::load(data_root)?.for_npc(race, sex)?;
     let raw = query_npc_customization_raw_data(&connection, races)?;
     let mut db = CustomizationDb::from_raw(&raw);
@@ -111,9 +111,8 @@ fn load_forever_npc_customization_db(
     Ok(db)
 }
 
-fn open_catalog(data_root: &Path, name: &str) -> Result<Connection, String> {
-    let path = crate::cache_paths::cache_file(data_root, name);
-    Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| {
+fn open_catalog(path: &Path) -> Result<Connection, String> {
+    Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| {
         format!(
             "Cannot open NPC appearance catalog {}: {error}",
             path.display()
@@ -157,9 +156,9 @@ fn needs_forever(data_root: &Path, forever: &Path) -> Result<bool, String> {
 }
 
 fn read_customization_db(data_root: &Path, skyborne_only: bool) -> Result<CustomizationDb, String> {
-    let connection = open_catalog(data_root, &customization_cache_file())?;
     let retail = data_root.join(crate::player_model_data::RETAIL_DB2_DIR);
     let csv_dir = if skyborne_only { data_root } else { &retail };
+    let connection = open_catalog(&crate::customization_cache::cache_path(data_root, csv_dir)?)?;
     let races = RaceModels::load(csv_dir)?;
     let raw = if skyborne_only {
         query_skyborne_customization_raw_data(&connection, races)?
@@ -217,7 +216,13 @@ pub fn load_compositor(data_root: &Path) -> Result<CharTextureData, String> {
 }
 
 fn read_compositor(data_root: &Path) -> Result<CharTextureData, String> {
-    let connection = open_catalog(data_root, char_texture_cache_file())?;
+    let retail = data_root.join(crate::player_model_data::RETAIL_DB2_DIR);
+    let csv_dir = if data_root.ends_with(crate::player_model_data::FOREVER_DB2_DIR) {
+        data_root
+    } else {
+        &retail
+    };
+    let connection = open_catalog(&crate::char_texture_cache::cache_path(data_root, csv_dir)?)?;
     let (layers, sections, layouts) = query_char_texture_data(&connection)?;
     Ok(CharTextureData::from_parts(layers, sections, layouts)
         .with_material_sizes(query_model_material_sizes(&connection)?))

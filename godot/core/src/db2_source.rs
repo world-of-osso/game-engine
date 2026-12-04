@@ -1,69 +1,150 @@
-//! Identity of an exported DB2 snapshot, independent of the client installation.
-use std::io::ErrorKind;
-use std::path::{Component, Path};
+//! Read source identity from table export receipts, not the runtime directory name.
+use std::collections::HashMap;
+use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
-use crate::player_model_data::RETAIL_DB2_DIR;
+use crate::player_model_data::{FOREVER_DB2_DIR, RETAIL_DB2_DIR};
 
-/// Read the actual source build from the export receipt. Missing receipts fail.
+/// Read the source build from an intentionally pinned, single-build export.
 pub fn read_build(directory: &Path) -> Result<String, String> {
-    read_receipt_build(&directory.join("receipt.json"))
-}
-
-fn read_receipt_build(path: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("read DB2 receipt {}: {error}", path.display()))?;
-    let receipt: Value = serde_json::from_str(&text)
-        .map_err(|error| format!("parse DB2 receipt {}: {error}", path.display()))?;
+    let path = directory.join("receipt.json");
+    let receipt = read_json(&path)?;
     receipt["identity"]["build"]
         .as_str()
-        .filter(|build| !build.is_empty())
+        .filter(|build| valid_build(build))
         .map(str::to_owned)
-        .ok_or_else(|| format!("DB2 receipt {} has no build", path.display()))
+        .ok_or_else(|| format!("DB2 receipt {} has no valid build", path.display()))
 }
 
-/// Read the export identity for a table in the active Retail catalog.
-pub(crate) fn read_active_table_build(data_dir: &Path, table: &Path) -> Result<String, String> {
-    let active = data_dir.join(RETAIL_DB2_DIR);
-    let index = active.join("receipt-routes.json");
-    let text = match std::fs::read_to_string(&index) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return read_build(&active),
-        Err(error) => {
-            return Err(format!(
-                "read DB2 receipt routes {}: {error}",
-                index.display()
-            ));
-        }
-    };
-    let document: Value = serde_json::from_str(&text)
-        .map_err(|error| format!("parse DB2 receipt routes {}: {error}", index.display()))?;
-    let tables = document["tables"]
-        .as_object()
-        .ok_or_else(|| format!("DB2 receipt routes {} has no tables", index.display()))?;
-    let Some(route) = tables.get(table.to_string_lossy().as_ref()) else {
-        return read_build(&active);
-    };
-    let relative = route["receipt"]
-        .as_str()
-        .filter(|_| route["product"] == "wow")
-        .map(Path::new)
-        .filter(|path| is_build_receipt(path))
-        .ok_or_else(|| {
+fn read_json(path: &Path) -> Result<Value, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("read DB2 receipt {}: {error}", path.display()))?;
+    serde_json::from_str(&text)
+        .map_err(|error| format!("parse DB2 receipt {}: {error}", path.display()))
+}
+
+pub(crate) struct TableReceipts<'a> {
+    root: &'a Path,
+    index: PathBuf,
+    routes: Value,
+    allowed_products: &'static [&'static str],
+    receipts: HashMap<PathBuf, Value>,
+}
+
+impl<'a> TableReceipts<'a> {
+    pub(crate) fn retail(root: &'a Path) -> Result<Self, String> {
+        Self::open(root, RETAIL_DB2_DIR, &["wow"])
+    }
+
+    pub(crate) fn for_catalog(catalog: &'a Path) -> Result<Self, String> {
+        let (directory, products): (&str, &[_]) = if catalog.ends_with(FOREVER_DB2_DIR) {
+            (FOREVER_DB2_DIR, &["wowf", "wow_classic_beta"])
+        } else {
+            (RETAIL_DB2_DIR, &["wow"])
+        };
+        let parent = catalog.parent().and_then(Path::parent);
+        let root = parent
+            .filter(|root| root.join(directory) == catalog)
+            .ok_or_else(|| format!("invalid routed DB2 catalog {}", catalog.display()))?;
+        Self::open(root, directory, products)
+    }
+
+    fn open(
+        root: &'a Path,
+        directory: &str,
+        allowed_products: &'static [&str],
+    ) -> Result<Self, String> {
+        let index = root.join(directory).join("receipt-routes.json");
+        let routes = read_json(&index)?;
+        Ok(Self {
+            root,
+            index,
+            routes,
+            allowed_products,
+            receipts: HashMap::new(),
+        })
+    }
+
+    pub(crate) fn key(&mut self, table: &Path, section: &str) -> Result<String, String> {
+        let name = table
+            .to_str()
+            .ok_or_else(|| format!("invalid DB2 table {}", table.display()))?;
+        let route = self.routes[section].get(name).ok_or_else(|| {
             format!(
-                "invalid DB2 receipt route for {} in {}",
-                table.display(),
-                index.display()
+                "DB2 receipt index {} has no {section} route for {name}",
+                self.index.display()
             )
         })?;
-    read_receipt_build(&data_dir.join(relative))
+        let (product, relative) =
+            validate_route(route, self.allowed_products).ok_or_else(|| {
+                format!(
+                    "invalid DB2 receipt route for {name} in {}",
+                    self.index.display()
+                )
+            })?;
+        let path = self.root.join(relative);
+        if !self.receipts.contains_key(&path) {
+            let receipt = read_json(&path)?;
+            self.receipts.insert(path.clone(), receipt);
+        }
+        stamp(&self.receipts[&path], product, table)
+            .ok_or_else(|| format!("invalid DB2 table receipt for {name} in {}", path.display()))
+    }
 }
 
-fn is_build_receipt(path: &Path) -> bool {
-    let mut parts = path.components();
-    matches!(parts.next(), Some(Component::Normal(name)) if name == "db2")
-        && matches!(parts.next(), Some(Component::Normal(_)))
-        && matches!(parts.next(), Some(Component::Normal(name)) if name == "receipt.json")
-        && parts.next().is_none()
+fn validate_route<'a>(route: &'a Value, allowed: &[&str]) -> Option<(&'a str, &'a Path)> {
+    let product = route["product"]
+        .as_str()
+        .filter(|product| allowed.contains(product))?;
+    let path = Path::new(route["receipt"].as_str()?);
+    let allowed_location = path.starts_with("db2") || path.starts_with("provenance/db2-migration");
+    (allowed_location
+        && path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+        && path.file_name()? == "receipt.json")
+        .then_some((product, path))
+}
+
+fn stamp(receipt: &Value, product: &str, table: &Path) -> Option<String> {
+    let identity = &receipt["identity"];
+    if identity["product"].as_str()? != product {
+        return None;
+    }
+    let build = identity["build"]
+        .as_str()
+        .filter(|build| valid_build(build))?;
+    let build_key = identity["build_key"]
+        .as_str()
+        .filter(|key| is_hex(key, 32))?;
+    let table_name = table.file_stem()?.to_str()?;
+    let sha = receipt["tables"][table_name]["csv_sha256"]
+        .as_str()
+        .filter(|sha| is_hex(sha, 64))?;
+    Some(format!(
+        "db2/{product}/{build}/{build_key}/{sha}/{table_name}.csv"
+    ))
+}
+
+fn valid_build(build: &str) -> bool {
+    let parts = build.split('.');
+    parts.clone().count() == 4
+        && parts
+            .into_iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+fn is_hex(value: &str, len: usize) -> bool {
+    value.len() == len && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+pub(crate) fn namespace(keys: &[String]) -> String {
+    let mut hash = Sha256::new();
+    for key in keys {
+        hash.update(key.as_bytes());
+        hash.update([0]);
+    }
+    format!("{:x}", hash.finalize())
 }

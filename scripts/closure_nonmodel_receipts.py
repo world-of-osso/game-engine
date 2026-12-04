@@ -59,27 +59,23 @@ def record_input(graph, path):
 def table_receipt_route(graph, relative, requested):
     if relative.startswith("db2/forever/"):
         directory, key = "db2/forever", relative.removeprefix("db2/forever/")
-        section, mandatory = "tables", True
+        section = "tables"
         allowed = {"wow_classic_beta", "wowf"}
         if requested != "wow_classic_beta":
             raise ValueError(f"wrong Forever catalog product {requested}")
     elif relative.startswith("db2/active/") and requested == "wow":
         directory, key = "db2/active", relative.removeprefix("db2/active/")
-        section, mandatory, allowed = "tables", False, {"wow"}
-    elif "/" not in relative and requested == "wow":
+        section, allowed = "tables", {"wow"}
+    elif relative in {"ItemAppearance.csv", "ItemDisplayInfoModelMatRes.csv"} and requested == "wow":
         directory, key = "db2/active", relative
-        section, mandatory, allowed = "aliases", False, {"wow"}
+        section, allowed = "aliases", {"wow"}
     else:
         return None
     index = graph.data / directory / "receipt-routes.json"
-    if not index.is_file() and not mandatory:
-        return None
-    graph.input_file(index)
     routes = json.loads(index.read_text()).get(section, {})
+    graph.input_file(index)
     if key not in routes:
-        if mandatory:
-            raise ValueError(f"{index.relative_to(graph.data)} has no route for {key}")
-        return None
+        raise ValueError(f"{index.relative_to(graph.data)} has no route for {key}")
     route = routes[key]
     path = Path(route["receipt"])
     if path.is_absolute() or ".." in path.parts or path.name != "receipt.json" or route["product"] not in allowed:

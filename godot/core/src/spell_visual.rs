@@ -610,21 +610,35 @@ pub fn replays_kit(start: VisualEvent, end: VisualEvent) -> bool {
     end == VisualEvent::OneShot && !NOT_REPLAYED_START.contains(&start)
 }
 
+fn visual_cache_sources(db2_dir: &Path) -> Result<Vec<(String, std::path::PathBuf)>, String> {
+    let mut receipts = crate::db2_source::TableReceipts::for_catalog(db2_dir)?;
+    SOURCE_TABLES
+        .iter()
+        .map(|table| {
+            let name = format!("{table}.csv");
+            Ok((
+                receipts.key(Path::new(&name), "tables")?,
+                db2_dir.join(name),
+            ))
+        })
+        .collect()
+}
+
 impl SpellVisualCatalog {
-    /// The cache file name, per layout: checkouts sharing one data directory can run
-    /// different layouts without rebuilding over each other's cache.
+    /// The cache file name for these exact routed DB2 exports.
     pub fn cache_file_name(db2_dir: &Path) -> Result<String, String> {
-        let build = crate::db2_source::read_build(db2_dir)?;
-        Ok(format!("spell_visuals-{build}-v{CACHE_FORMAT}.bin"))
+        let keys: Vec<_> = visual_cache_sources(db2_dir)?
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
+        let identity = crate::db2_source::namespace(&keys);
+        Ok(format!("spell_visuals-{identity}-v{CACHE_FORMAT}.bin"))
     }
 
     /// The catalog of `db2_dir`'s CSVs, cached (bincode) at `cache_path`.
     pub fn load(db2_dir: &Path, cache_path: &Path) -> Result<Self, String> {
-        let sources = SOURCE_TABLES
-            .iter()
-            .map(|table| (table.to_string(), db2_dir.join(format!("{table}.csv"))));
-        let build = crate::db2_source::read_build(db2_dir)?;
-        let key = CacheKey::new(CACHE_FORMAT, &build, sources)?;
+        let sources = visual_cache_sources(db2_dir)?;
+        let key = CacheKey::new(CACHE_FORMAT, "routed", sources)?;
         load_or_build(cache_path, &key, || Self::build(db2_dir))
     }
 

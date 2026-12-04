@@ -11,10 +11,6 @@ use crate::customization_data::RaceModels;
 use crate::customization_query_data::{CACHE_SCHEMA_VERSION, customization_cache_file};
 use crate::sqlite_util::is_missing_table_error;
 
-fn cache_path(data_dir: &Path) -> PathBuf {
-    crate::cache_paths::cache_file(data_dir, customization_cache_file())
-}
-
 fn required_csv_paths(data_dir: &Path) -> [PathBuf; 9] {
     [
         data_dir.join("ChrModel.csv"),
@@ -604,54 +600,73 @@ fn populate_texture_fdids(conn: &Connection, path: &Path) -> Result<(), String> 
 /// Import the pinned Retail customization catalog for `data_dir`.
 /// Reuse it when its recorded sources remain unchanged.
 pub fn import_customization_cache(data_dir: &Path) -> Result<PathBuf, String> {
-    import_customization_cache_at(data_dir, &cache_path(data_dir))
+    let csv_dir = data_dir.join(crate::player_model_data::RETAIL_DB2_DIR);
+    import_customization_sources(data_dir, &csv_dir, None)
 }
 
+#[cfg(test)]
 fn import_customization_cache_at(data_dir: &Path, cache_path: &Path) -> Result<PathBuf, String> {
     let csv_dir = data_dir.join(crate::player_model_data::RETAIL_DB2_DIR);
-    let bone_sets = csv_dir.join(BONE_SET_CSV);
-    import_customization_sources(data_dir, &csv_dir, cache_path, Some(bone_sets))
+    import_customization_sources(data_dir, &csv_dir, Some(cache_path))
 }
 
 /// Import a product-local catalog (used only for the explicitly selected Forever overlay).
 pub fn import_forever_customization_cache(data_dir: &Path) -> Result<PathBuf, String> {
-    let path = data_dir.join(BONE_SET_CSV);
-    // Some older Forever exports omit this table. Retain those element references
-    // as unsupported; they must not resolve against the Retail table.
-    let present = path
-        .try_exists()
-        .map_err(|err| format!("stat {}: {err}", path.display()))?;
-    import_customization_sources(
+    import_customization_sources(data_dir, data_dir, None)
+}
+
+fn source_paths(data_dir: &Path, csv_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut paths = required_csv_paths(csv_dir).to_vec();
+    let bone_sets = csv_dir.join(BONE_SET_CSV);
+    // Older Forever exports omit this table and cannot resolve Retail bone sets.
+    if data_dir != csv_dir
+        || bone_sets
+            .try_exists()
+            .map_err(|err| format!("stat {}: {err}", bone_sets.display()))?
+    {
+        paths.push(bone_sets);
+    }
+    paths.extend([
+        texture_file_data_path(csv_dir),
+        csv_dir.join("ChrRaceXChrModel.csv"),
+        csv_dir.join("ChrRaces.csv"),
+    ]);
+    Ok(paths)
+}
+
+pub(crate) fn cache_path(data_dir: &Path, csv_dir: &Path) -> Result<PathBuf, String> {
+    crate::cache_paths::db2_cache_file(
         data_dir,
-        data_dir,
-        &cache_path(data_dir),
-        present.then_some(path),
+        csv_dir,
+        &customization_cache_file(),
+        &source_paths(data_dir, csv_dir)?,
     )
 }
 
 fn import_customization_sources(
     data_dir: &Path,
     csv_dir: &Path,
-    cache_path: &Path,
-    bone_sets: Option<PathBuf>,
+    cache_path_override: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    let mut csv_paths = required_csv_paths(csv_dir).to_vec();
-    csv_paths.extend(bone_sets);
-    csv_paths.extend([
-        texture_file_data_path(csv_dir),
-        csv_dir.join("ChrRaceXChrModel.csv"),
-        csv_dir.join("ChrRaces.csv"),
-    ]);
-    // Validate before freshness: missing sources must never reuse a cached result.
+    let csv_paths = source_paths(data_dir, csv_dir)?;
+    let cache_path = match cache_path_override {
+        Some(path) => path.to_path_buf(),
+        None => crate::cache_paths::db2_cache_file(
+            data_dir,
+            csv_dir,
+            &customization_cache_file(),
+            &csv_paths,
+        )?,
+    };
     for path in &csv_paths {
         csv_mtime(path)?;
     }
     rebuild_unless_fresh(
-        cache_path,
+        &cache_path,
         |conn| cache_is_fresh(conn, data_dir, &csv_paths),
         |conn| build_cache(conn, data_dir, csv_dir, &csv_paths),
     )?;
-    Ok(cache_path.to_path_buf())
+    Ok(cache_path)
 }
 
 #[cfg(test)]

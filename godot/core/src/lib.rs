@@ -107,6 +107,9 @@ pub mod m2_material;
 mod m2_material_transition;
 pub mod m2_particles;
 pub mod m2_ribbons;
+#[cfg(test)]
+#[path = "../tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
 pub mod spell_binding_holds;
 pub use wow_m2::m2_texture_composite_data;
 pub mod loading_screen_data;

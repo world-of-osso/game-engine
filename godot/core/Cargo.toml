@@ -24,6 +24,8 @@ half = "2"
 serde = { version = "1", features = ["derive"] }
 # Preserve the original public scene-snapshot JSON export/import contract.
 serde_json = "1"
+# Stable namespaces for caches built from declared per-table export receipts.
+sha2 = "0.10"
 # Persist the original client options RON at the same platform config location.
 ron = "0.8"
 directories = "6"

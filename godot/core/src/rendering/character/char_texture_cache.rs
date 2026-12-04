@@ -9,8 +9,13 @@ use crate::char_texture_query_data;
 use crate::csv_util::{header_index, parse_csv_line_trimmed as parse_csv_line};
 use crate::sqlite_util::is_missing_table_error;
 
-fn cache_path(data_dir: &Path) -> PathBuf {
-    crate::cache_paths::cache_file(data_dir, char_texture_query_data::char_texture_cache_file())
+pub(crate) fn cache_path(data_dir: &Path, csv_dir: &Path) -> Result<PathBuf, String> {
+    crate::cache_paths::db2_cache_file(
+        data_dir,
+        csv_dir,
+        char_texture_query_data::char_texture_cache_file(),
+        &source_paths(csv_dir),
+    )
 }
 
 fn source_paths(data_dir: &Path) -> [PathBuf; 4] {
@@ -276,7 +281,7 @@ pub fn import_forever_char_texture_cache(data_dir: &Path) -> Result<PathBuf, Str
 }
 
 fn import_texture_sources(data_dir: &Path, csv_dir: &Path) -> Result<PathBuf, String> {
-    let cache_path = cache_path(data_dir);
+    let cache_path = cache_path(data_dir, csv_dir)?;
     let csv_paths = source_paths(csv_dir);
     for path in &csv_paths {
         csv_mtime(path)?;
@@ -303,11 +308,6 @@ mod tests {
         }
         let retail = root.join(crate::player_model_data::RETAIL_DB2_DIR);
         std::fs::create_dir_all(&retail).unwrap();
-        std::fs::copy(
-            Path::new("data/db2/active/receipt.json"),
-            retail.join("receipt.json"),
-        )
-        .unwrap();
         for source in
             super::source_paths(&Path::new("data").join(crate::player_model_data::RETAIL_DB2_DIR))
         {
@@ -317,6 +317,7 @@ mod tests {
             )
             .unwrap();
         }
+        crate::routed_db2_fixture::write_routes(&root, &retail, "wow", "12.1.5.70448");
         root
     }
 

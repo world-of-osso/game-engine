@@ -23,13 +23,22 @@ fn source_key_from_roots(
                 data_dir.display()
             )
         })?;
-    if let Ok(table) = relative.strip_prefix("db2/active") {
-        let build = crate::db2_source::read_active_table_build(data_dir, table)?;
-        return Ok(Path::new("db2")
-            .join(build)
-            .join(table)
-            .to_string_lossy()
-            .into_owned());
+    use crate::db2_source::TableReceipts;
+    use crate::player_model_data::{FOREVER_DB2_DIR, RETAIL_DB2_DIR};
+    if let Ok(table) = relative.strip_prefix(RETAIL_DB2_DIR) {
+        return TableReceipts::retail(data_dir)?.key(table, "tables");
+    }
+    if let Ok(table) = relative.strip_prefix(FOREVER_DB2_DIR) {
+        return TableReceipts::for_catalog(&data_dir.join(FOREVER_DB2_DIR))?.key(table, "tables");
+    }
+    if data_dir.ends_with(FOREVER_DB2_DIR) && relative.extension().is_some_and(|ext| ext == "csv") {
+        return TableReceipts::for_catalog(data_dir)?.key(&relative, "tables");
+    }
+    if matches!(
+        relative.to_str(),
+        Some("ItemAppearance.csv" | "ItemDisplayInfoModelMatRes.csv")
+    ) {
+        return TableReceipts::retail(data_dir)?.key(&relative, "aliases");
     }
     Ok(relative.to_string_lossy().into_owned())
 }
@@ -39,43 +48,88 @@ mod tests {
     use super::source_key_from_roots;
     use std::path::Path;
 
+    use crate::cache_paths::db2_cache_file_in;
+    use serde_json::json;
+    use std::fs;
+
+    fn write_receipt(root: &Path, product: &str, build: &str, hash_byte: &str) -> String {
+        let directory = root.join("db2").join(build);
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(
+            directory.join("receipt.json"),
+            json!({
+                "identity": {"product":product,"build":build,"build_key":"a".repeat(32)},
+                "tables":{"ChrModel":{"csv_sha256":hash_byte.repeat(64)}},
+            })
+            .to_string(),
+        )
+        .unwrap();
+        format!("db2/{build}/receipt.json")
+    }
+
     #[test]
-    fn active_source_keys_follow_the_receipt_not_the_catalog_directory_name() {
+    fn routed_sources_and_override_caches_follow_table_receipts() {
         let root = std::env::temp_dir().join(format!("active-db2-receipt-{}", std::process::id()));
         let neutral = root.join("db2/retail-runtime-p3");
-        let new_build = root.join("db2/12.1.5.70961");
-        std::fs::create_dir_all(&neutral).unwrap();
-        std::fs::create_dir_all(&new_build).unwrap();
         let active = root.join("db2/active");
+        let forever = root.join("db2/forever");
+        fs::create_dir_all(&neutral).unwrap();
+        fs::create_dir_all(&forever).unwrap();
         std::os::unix::fs::symlink("retail-runtime-p3", &active).unwrap();
-        std::fs::write(
-            neutral.join("receipt.json"),
-            r#"{"identity":{"build":"12.1.5.70448"}}"#,
-        )
-        .unwrap();
-        std::fs::write(
-            new_build.join("receipt.json"),
-            r#"{"identity":{"build":"12.1.5.70961"}}"#,
-        )
-        .unwrap();
-        std::fs::write(neutral.join("receipt-routes.json"), r#"{"tables":{"ItemAppearance.csv":{"product":"wow","receipt":"db2/12.1.5.70961/receipt.json"}}}"#).unwrap();
-
-        let key = |name| source_key_from_roots(&root, &active.join(name), None);
-        assert_eq!(
-            key("ChrModel.csv").unwrap(),
-            "db2/12.1.5.70448/ChrModel.csv"
-        );
-        assert_eq!(
-            key("ItemAppearance.csv").unwrap(),
-            "db2/12.1.5.70961/ItemAppearance.csv"
-        );
-        std::fs::remove_file(new_build.join("receipt.json")).unwrap();
+        let retail_receipt = write_receipt(&root, "wow", "12.1.5.70448", "b");
+        let forever_receipt = write_receipt(&root, "wowf", "1.60.1.71139", "c");
+        let catalog_index = |catalog: &Path, product: &str, receipt: &str| {
+            fs::write(
+                catalog.join("receipt-routes.json"),
+                json!({
+                    "tables":{"ChrModel.csv":{"product":product,"receipt":receipt}},
+                })
+                .to_string(),
+            )
+            .unwrap();
+        };
+        let table = "ChrModel.csv";
+        let key = |catalog: &Path| source_key_from_roots(&root, &catalog.join(table), None);
+        let cache = |catalog: &Path| {
+            db2_cache_file_in(
+                &root,
+                catalog,
+                "customization-v6.sqlite",
+                &[catalog.join(table)],
+                Some(&root.join("private-cache")),
+            )
+        };
+        fs::copy(root.join(&retail_receipt), active.join("receipt.json")).unwrap();
         assert!(
-            key("ItemAppearance.csv")
+            key(&active)
                 .unwrap_err()
-                .contains("db2/12.1.5.70961/receipt.json")
+                .contains("db2/active/receipt-routes.json")
         );
-        std::fs::remove_dir_all(root).unwrap();
+        catalog_index(&active, "wow", &retail_receipt);
+        catalog_index(&forever, "wowf", &forever_receipt);
+        assert!(key(&active).unwrap().starts_with("db2/wow/12.1.5.70448/"));
+        assert!(key(&forever).unwrap().starts_with("db2/wowf/1.60.1.71139/"));
+        assert_eq!(
+            key(&forever),
+            source_key_from_roots(&forever, &forever.join(table), None)
+        );
+        let before = cache(&forever).unwrap();
+        assert_ne!(cache(&active).unwrap(), before);
+        write_receipt(&root, "wowf", "1.60.1.71139", "d");
+        assert_ne!(cache(&forever).unwrap(), before);
+        catalog_index(&forever, "wow", &retail_receipt);
+        assert!(
+            key(&forever)
+                .unwrap_err()
+                .contains("invalid DB2 receipt route")
+        );
+        fs::write(active.join("receipt-routes.json"), r#"{"tables":{}}"#).unwrap();
+        assert!(
+            key(&active)
+                .unwrap_err()
+                .contains("no tables route for ChrModel.csv")
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

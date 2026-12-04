@@ -15,11 +15,6 @@ impl CatalogFixture {
         ));
         std::fs::create_dir_all(root.join(crate::player_model_data::RETAIL_DB2_DIR)).unwrap();
         let fixture = Self { root };
-        std::fs::write(
-            fixture.retail().join("receipt.json"),
-            r#"{"identity":{"build":"12.1.5.70448"}}"#,
-        )
-        .unwrap();
         for (name, contents) in [
             (
                 "ChrModel",
@@ -70,7 +65,12 @@ impl CatalogFixture {
         ] {
             std::fs::write(fixture.retail().join(format!("{name}.csv")), contents).unwrap();
         }
+        fixture.write_routes();
         fixture
+    }
+
+    fn write_routes(&self) {
+        crate::routed_db2_fixture::write_routes(&self.root, &self.retail(), "wow", "12.1.5.70448");
     }
 
     fn retail(&self) -> PathBuf {
@@ -101,11 +101,8 @@ fn pinned_customization_tracks_race_model_inputs_and_ignores_root_csvs() {
             .unwrap(),
         3
     );
-    conn.execute(
-        "UPDATE source_files SET source = replace(source, 'db2/active/', '')",
-        [],
-    )
-    .unwrap();
+    conn.execute("UPDATE source_files SET source = 'old-root/' || source", [])
+        .unwrap();
     conn.execute("DELETE FROM choices", []).unwrap();
     drop(conn);
     import_customization_cache_at(&fixture.root, &fixture.cache_path()).unwrap();
@@ -224,6 +221,8 @@ fn skyborne_compositor_uses_forever_layouts_without_replacing_retail() {
             std::fs::write(dir.join(format!("{name}.csv")), csv).unwrap();
         }
     }
+    fixture.write_routes();
+    crate::routed_db2_fixture::write_routes(&fixture.root, &forever, "wowf", "1.60.1.71139");
     crate::char_texture_cache::import_char_texture_cache(&fixture.root).unwrap();
     let forever_cache =
         crate::char_texture_cache::import_forever_char_texture_cache(&forever).unwrap();
@@ -338,6 +337,8 @@ fn skyborne_catalog_overlays_models_effects_and_colliding_requirements() {
         "ChrCustomizationReqID,ChrCustomizationChoiceID\n19,95002\n",
     )
     .unwrap();
+    retail.write_routes();
+    crate::routed_db2_fixture::write_routes(&retail.root, &forever, "wowf", "1.60.1.71139");
     import_customization_cache(&retail.root).unwrap();
     let cache = super::import_forever_customization_cache(&forever).unwrap();
     let cache_bytes = std::fs::read(&cache).unwrap();

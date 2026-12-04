@@ -1,6 +1,6 @@
 # Client cache import sources
 
-Verified: 2026-11-13. Retail cache imports use `db2/12.1.0.69933`, not unversioned CSV copies. The [contract](../../specs/cache-import-sources.md) owns requirements.
+The [cache input contract](../../specs/cache-import-sources.md) defines the active Retail and Forever routes.
 
 ## Read-only runtime appearance caches — 2026-12-04
 
@@ -10,9 +10,9 @@ A no-install native player request failed opening the Forever `customization-v6.
 
 Creature displays combine pinned Retail tables with the existing Forever `1.60.1.70205` overlay. Customization and character-texture importers have separate explicit Forever entrypoints; selecting Forever is not a missing-Retail fallback. Runtime race/model requirements, creation backgrounds and owned Retail equipment/resource catalogs select pinned Retail tables while retaining product-local Forever catalogs. Owned equipment does not require `CharStartOutfit`, so it is independent of the outfit-cache workaround.
 
-Freshness compares source paths relative to the data root and source mtimes. Build-qualified keys invalidate old root-source receipts even when timestamps match. Customization additionally records `ChrRaceXChrModel` and `ChrRaces`, which affect imported hair geosets.
+Cache freshness compares per-table export keys and mtimes. `db2_source::TableReceipts` resolves the runtime path through the explicit table route, then validates the selected receipt identity. The shipped appearance cache stays at its fixed runtime path; override paths and spell-visual filenames include a SHA-256 of the ordered table keys. Identical source receipts can reuse the same override after a data-root move. Customization also records `ChrRaceXChrModel` and `ChrRaces`, which affect imported hair geosets.
 
-Each tool accepts an optional `DATA_DIR`: `cargo run -p game-engine-tools --bin creature_display_cache_import -- <diagnostic-data-root>`. Without an override, output remains `<DATA_DIR>/cache/`. `GAME_ENGINE_CACHE_DIR` stores each data root's cache under a directory named for its basename, so same-named Retail and Forever catalogs do not collide. Cache-source receipts use a path relative to that override, not an absolute checkout path. No canonical cache needs to be touched for regeneration or comparison.
+Each tool accepts an optional `DATA_DIR`: `cargo run -p game-engine-tools --bin creature_display_cache_import -- <diagnostic-data-root>`. Without an override, output remains `<DATA_DIR>/cache/`. No canonical cache needs to be touched for regeneration or comparison.
 
 ## Export boundary
 

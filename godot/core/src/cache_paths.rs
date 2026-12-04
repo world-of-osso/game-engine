@@ -1,43 +1,49 @@
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Resolve a client cache file; overrides namespace files by data-root basename.
+/// Resolve an authored cache that does not derive from runtime DB2 CSVs.
 pub fn cache_file(data_root: &Path, file_name: impl AsRef<Path>) -> PathBuf {
-    let file_name = file_name.as_ref();
-    std::env::var_os("GAME_ENGINE_CACHE_DIR")
-        .map(PathBuf::from)
-        .map(|cache_root| cache_file_in(&cache_root, data_root, file_name))
-        .unwrap_or_else(|| data_root.join("cache").join(file_name))
+    cache_override()
+        .unwrap_or_else(|| data_root.join("cache"))
+        .join(file_name)
 }
 
-fn cache_file_in(cache_root: &Path, data_root: &Path, file_name: &Path) -> PathBuf {
-    let namespace = data_root.file_name().unwrap_or_else(|| OsStr::new("root"));
-    cache_root.join(namespace).join(file_name)
+pub(crate) fn db2_cache_file(
+    data_root: &Path,
+    catalog: &Path,
+    file_name: &str,
+    sources: &[PathBuf],
+) -> Result<PathBuf, String> {
+    db2_cache_file_in(
+        data_root,
+        catalog,
+        file_name,
+        sources,
+        cache_override().as_deref(),
+    )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::cache_file_in;
-    use std::path::Path;
-
-    #[test]
-    fn private_override_keeps_same_named_retail_and_forever_caches_separate() {
-        let cache_root = Path::new("/private/cache");
-        let retail_root = Path::new("/private/data");
-        let forever_root = retail_root.join(crate::player_model_data::FOREVER_DB2_DIR);
-        let cache_name = Path::new("customization-v6.sqlite");
-
-        let retail_cache = cache_file_in(cache_root, retail_root, cache_name);
-        let forever_cache = cache_file_in(cache_root, &forever_root, cache_name);
-
-        assert_ne!(retail_cache, forever_cache);
-        assert_eq!(
-            retail_cache,
-            cache_root.join("data").join("customization-v6.sqlite")
-        );
-        assert_eq!(
-            forever_cache,
-            cache_root.join("forever").join("customization-v6.sqlite")
-        );
+pub(crate) fn db2_cache_file_in(
+    data_root: &Path,
+    catalog: &Path,
+    file_name: &str,
+    sources: &[PathBuf],
+    cache_root: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let mut receipts = crate::db2_source::TableReceipts::for_catalog(catalog)?;
+    let mut keys = Vec::with_capacity(sources.len());
+    for source in sources {
+        let table = source
+            .strip_prefix(catalog)
+            .map_err(|error| format!("{} is not a catalog source: {error}", source.display()))?;
+        keys.push(receipts.key(table, "tables")?);
     }
+    let directory = match cache_root {
+        Some(root) => root.join(crate::db2_source::namespace(&keys)),
+        None => data_root.join("cache"),
+    };
+    Ok(directory.join(file_name))
+}
+
+fn cache_override() -> Option<PathBuf> {
+    std::env::var_os("GAME_ENGINE_CACHE_DIR").map(PathBuf::from)
 }

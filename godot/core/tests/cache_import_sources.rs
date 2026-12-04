@@ -3,6 +3,9 @@ use rusqlite::Connection;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[path = "support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
@@ -14,17 +17,20 @@ impl Fixture {
         ));
         std::fs::create_dir_all(root.join("db2/active")).unwrap();
         std::fs::write(
-            root.join("db2/active/receipt.json"),
-            r#"{"identity":{"build":"12.1.5.70448"}}"#,
-        )
-        .unwrap();
-        std::fs::write(
             root.join("db2/active/SpellShapeshiftForm.csv"),
             "ID,CreatureDisplayID\n",
         )
         .unwrap();
         std::fs::write(root.join("db2/active/ChrModel.csv"), "ID,DisplayID\n").unwrap();
         Self(root)
+    }
+    fn write_routes(&self) {
+        routed_db2_fixture::write_routes(
+            &self.0,
+            &self.0.join("db2/active"),
+            "wow",
+            "12.1.5.70448",
+        );
     }
     fn write(&self, name: &str, root: &str, retail: &str) {
         std::fs::write(self.0.join(name), root).unwrap();
@@ -46,11 +52,6 @@ fn creature_import_follows_active_export_after_patch() {
         let source = base.join(build);
         std::fs::create_dir_all(&source).unwrap();
         std::fs::write(
-            source.join("receipt.json"),
-            serde_json::json!({"identity":{"build":build}}).to_string(),
-        )
-        .unwrap();
-        std::fs::write(
             source.join("SpellShapeshiftForm.csv"),
             "ID,CreatureDisplayID\n",
         )
@@ -69,6 +70,7 @@ fn creature_import_follows_active_export_after_patch() {
             std::fs::remove_file(&active).unwrap();
         }
         std::os::unix::fs::symlink(build, &active).unwrap();
+        routed_db2_fixture::write_routes(&fixture.0, &base.join(build), "wow", build);
         let cache = creature_display_cache::import_creature_display_cache(&fixture.0).unwrap();
         let conn = Connection::open(cache).unwrap();
         let actual: u32 = conn
@@ -96,6 +98,7 @@ fn outfit_import_uses_active_gear_without_a_legacy_starter_table() {
         )
         .unwrap();
     }
+    fixture.write_routes();
     let path = game_engine_core::outfit_catalog_db::import_outfit_links_cache(&fixture.0).unwrap();
     let conn = Connection::open(path).unwrap();
     let display: u32 = conn.query_row("SELECT iam.display_info_id FROM item_modified_appearance_map ima JOIN item_appearance_map iam ON iam.appearance_id=ima.appearance_id WHERE ima.item_id=25", [], |r| r.get(0)).unwrap();
@@ -118,6 +121,7 @@ fn creature_import_uses_pinned_rows_and_invalidates_root_source_receipts() {
         "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n7,9001,1,0,-1,-1,-0.5,1,1,2\n",
         "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n7,9002,1.25,0,-1,-1,-0.5,1,1,2\n",
     );
+    fixture.write_routes();
     let path = creature_display_cache::import_creature_display_cache(&fixture.0).unwrap();
     let conn = Connection::open(&path).unwrap();
     let rows: Vec<(u32, u32, u32, u32)> = conn.prepare("SELECT display_id, model_fdid, scale_milli, pet_instance_scale_milli FROM creature_displays ORDER BY display_id").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect();
@@ -126,11 +130,8 @@ fn creature_import_uses_pinned_rows_and_invalidates_root_source_receipts() {
         vec![(145204, 9002, 2500, 700), (145205, 9002, 1250, 1000)]
     );
     // Emulate a cache produced by the old root-path importer, even with matching mtimes.
-    conn.execute(
-        "UPDATE source_files SET path = replace(path, 'db2/active/', '')",
-        [],
-    )
-    .unwrap();
+    conn.execute("UPDATE source_files SET path = 'old-root/' || path", [])
+        .unwrap();
     conn.execute(
         "DELETE FROM creature_displays WHERE display_id = 145205",
         [],
@@ -182,6 +183,7 @@ fn texture_import_ignores_root_rows_and_invalidates_root_source_receipts() {
     ] {
         fixture.write(name, header, &format!("{header}{row}"));
     }
+    fixture.write_routes();
     let path = char_texture_cache::import_char_texture_cache(&fixture.0).unwrap();
     let conn = Connection::open(&path).unwrap();
     let size: (u32, u32) = conn
@@ -192,11 +194,8 @@ fn texture_import_ignores_root_rows_and_invalidates_root_source_receipts() {
         )
         .unwrap();
     assert_eq!(size, (2048, 1024));
-    conn.execute(
-        "UPDATE source_files SET source = replace(source, 'db2/active/', '')",
-        [],
-    )
-    .unwrap();
+    conn.execute("UPDATE source_files SET source = 'old-root/' || source", [])
+        .unwrap();
     conn.execute("DELETE FROM layouts", []).unwrap();
     drop(conn);
     char_texture_cache::import_char_texture_cache(&fixture.0).unwrap();

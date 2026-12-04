@@ -1,14 +1,14 @@
 # Client cache import sources
 
-Client cache importers consume the authenticated active Retail DB2 export at `data/db2/active`. The publication alias points to a build-version directory with `receipt.json`; no unqualified/root CSV fallback exists.
+Client cache importers consume the active Retail DB2 catalog at `data/db2/active`. Each CSV has an explicit `receipt-routes.json` entry for its export receipt. Missing or invalid routes fail without reading a base receipt or another CSV.
 
 ## What it must do
 
 - Creature display, customization, character texture and outfit link importers read Retail inputs only from the active export. Missing importer sources fail even when root CSVs or usable caches remain. Native helmet visibility rules read `db2/active/HelmetGeosetData.csv`, not the legacy raw DB2.
 - For shapeshift forms, first eligible race/class customization materials may fill only all-zero CDI texture slots. Creature-display freshness includes the form/display mapping, requirement CSVs and both customization and character-texture cache receipts.
-- Source receipts identify the resolved build-relative directory, invalidating cached results after an active alias swap even when CSV sizes and coarse mtimes match.
-- Spell cache keys read the actual source build receipt; visual cache filenames include that build and format version.
-- Forever inputs stay product-local. `GAME_ENGINE_CACHE_DIR` namespaces cache files by data-root basename, so same-named Retail-root and Forever-build caches stay separate. Cache-source receipts support override paths outside the data root without recording absolute paths. Existing Retail collision precedence and the Skyborne overlay remain unchanged.
+- Source keys identify the table's export product, build, build key and CSV SHA-256. A different source receipt invalidates a cache even when CSV size and mtime match.
+- Active spell-visual caches use the ordered table source keys and the format version. Intentionally pinned spell catalogs retain their pinned source.
+- Forever inputs stay product-local and require explicit routes. `GAME_ENGINE_CACHE_DIR` separates derived appearance caches by their table source keys, not by directory names. Existing Retail collision precedence and the Skyborne overlay remain unchanged.
 - Importers accept a diagnostic data root and never require canonical cache mutation to verify a new export.
 - Native player appearance reads the prebuilt Retail and Forever customization/character-texture caches, without invoking an importer or comparing source mtimes. An absent required cache fails at its exact path. Regenerate the two Forever caches explicitly with `cargo run -p game-engine-tools --bin forever_appearance_cache_import -- <Forever DB2 directory>` before staging or publication.
 - Outfit links v6 uses six active gear tables. Native NPC outfit lookups read the prebuilt `cache/outfit_links-v6.sqlite` without checking source mtimes or creating locks. Missing caches fail explicitly. The mixed NPC catalog requires both Retail and Forever component/helmet inputs; a missing Forever overlay file fails rather than silently dropping it. Rebuild through `cargo run -p game-engine-tools --bin outfit_links_cache_import` before staging. Equipped player items retain their separate owned-item/resource path. Server starting items remain `CharacterLoadout` Purpose9 plus TDB adjustments.
@@ -23,8 +23,7 @@ Client cache importers consume the authenticated active Retail DB2 export at `da
 ## Proof
 
 - `godot/core/tests/cache_import_sources.rs`: actual active-alias patch ordering, explicit root-only rejection, concrete item25/display1542/model148132 without legacy starter inputs.
-- `godot/core/src/cache_paths.rs`: `private_override_keeps_same_named_retail_and_forever_caches_separate` asserts distinct paths for the same catalog filename.
-- `godot/core/src/cache_source_mtime.rs`: `external_cache_sources_have_stable_relative_keys` asserts stable receipt keys for target-root and data-root cache paths.
+- `godot/core/src/cache_source_mtime.rs`: mixed-product source keys, same-build CSV revision invalidation, override isolation, missing and wrong-product route refusal, and stable override-relative keys.
 - `godot/core/src/outfit_data_tests.rs`: owned item/model/material behavior and concurrent first import.
 - `scripts/tests/test_db2_install_export.py`: exact new layout, stable CSV symbols and narrow pallet-array decoding.
 - `scripts/tests/test_toy_cast_limit_exports.py`: genuine source cast/group snapshots and layout refusal.
