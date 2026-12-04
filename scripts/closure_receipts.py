@@ -154,19 +154,15 @@ class ReceiptClosure(RawByteGraph):
         )
         if scoped:
             asset["locations"] = {path} if path else set()
-        source_edge = {
-            "parent_product": self.active_asset["requested_product"]
-            if self.active_asset
-            else None,
-            "parent_build_key": self.active_asset["asset_build_key"]
-            if self.active_asset
-            else None,
-            "parent_fdid": parent,
-            "reason": reason,
-        }
-        edges = asset.setdefault("source_edges", [])
-        if source_edge not in edges:
-            edges.append(source_edge)
+        source_edge = (
+            self.active_asset["requested_product"] if self.active_asset else None,
+            self.active_asset["asset_build_key"] if self.active_asset else None,
+            parent,
+            reason,
+        )
+        # Shared sounds/textures can have thousands of referring ADTs. Preserve
+        # first-seen order without scanning every previous source edge on add.
+        asset.setdefault("source_edges", {})[source_edge] = None
 
     def add_flat(self, fdid, kind, reason, parent=None, *, exact_path=None):
         previous = self.adding_flat
@@ -251,6 +247,16 @@ class ReceiptClosure(RawByteGraph):
         from closure_nonmodel_receipts import qualify_flat_assets
 
         result = super().run()
+        for row in result["assets"]:
+            row["source_edges"] = [
+                {
+                    "parent_product": product,
+                    "parent_build_key": build,
+                    "parent_fdid": parent,
+                    "reason": reason,
+                }
+                for product, build, parent, reason in row["source_edges"]
+            ]
         qualify_flat_assets(self, result)
         result["inputs"] = sorted(self.inputs.values(), key=lambda row: row["path"])
         result["unresolved"] = self.unresolved_records()
