@@ -104,7 +104,7 @@ pub fn encode(
     spec: u32,
     entries: &[ConfigEntry],
 ) -> Result<String, LoadoutError> {
-    if spec > u16::MAX.into() {
+    if spec > u32::from(u16::MAX) {
         return Err(LoadoutError::WrongSpec);
     }
     if entries.iter().any(|entry| {

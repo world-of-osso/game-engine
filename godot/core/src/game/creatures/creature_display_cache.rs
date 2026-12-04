@@ -1179,7 +1179,7 @@ mod retail_form_texture_tests {
                     .unwrap();
             }
         }
-        write_fixture_routes(&private);
+        crate::routed_db2_fixture::write_routes(&private, &private_active, "wow", "12.1.5.70448");
         for cache_name in ["customization-v6.sqlite", "char_texture-v2.sqlite"] {
             let source_cache = source.join("cache").join(cache_name);
             if source_cache.is_file() {
