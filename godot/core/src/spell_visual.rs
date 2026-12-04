@@ -31,7 +31,7 @@ pub use sounds::{BOW_RELEASE_KIT, CROSSBOW_RELEASE_KIT, GUN_RELEASE_KIT};
 pub use voice::{UnitSound, VoiceSource, player_displays};
 
 /// Bump when the cached catalog layout or its build rules change.
-const CACHE_FORMAT: u32 = 22;
+const CACHE_FORMAT: u32 = 23;
 
 const SOURCE_TABLES: [&str; 31] = [
     "SpellEffect",
@@ -610,24 +610,10 @@ pub fn replays_kit(start: VisualEvent, end: VisualEvent) -> bool {
     end == VisualEvent::OneShot && !NOT_REPLAYED_START.contains(&start)
 }
 
-fn visual_cache_sources(db2_dir: &Path) -> Result<Vec<(String, std::path::PathBuf)>, String> {
-    let mut receipts = crate::db2_source::TableReceipts::for_catalog(db2_dir)?;
-    SOURCE_TABLES
-        .iter()
-        .map(|table| {
-            let name = format!("{table}.csv");
-            Ok((
-                receipts.key(Path::new(&name), "tables")?,
-                db2_dir.join(name),
-            ))
-        })
-        .collect()
-}
-
 impl SpellVisualCatalog {
     /// The cache file name for these exact routed DB2 exports.
     pub fn cache_file_name(db2_dir: &Path) -> Result<String, String> {
-        let keys: Vec<_> = visual_cache_sources(db2_dir)?
+        let keys: Vec<_> = crate::db2_source::read_table_sources(db2_dir, &SOURCE_TABLES)?
             .into_iter()
             .map(|(key, _)| key)
             .collect();
@@ -637,8 +623,8 @@ impl SpellVisualCatalog {
 
     /// The catalog of `db2_dir`'s CSVs, cached (bincode) at `cache_path`.
     pub fn load(db2_dir: &Path, cache_path: &Path) -> Result<Self, String> {
-        let sources = visual_cache_sources(db2_dir)?;
-        let key = CacheKey::new(CACHE_FORMAT, "routed", sources)?;
+        let sources = crate::db2_source::read_table_sources(db2_dir, &SOURCE_TABLES)?;
+        let key = CacheKey::new(CACHE_FORMAT, sources)?;
         load_or_build(cache_path, &key, || Self::build(db2_dir))
     }
 

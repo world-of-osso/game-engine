@@ -7,17 +7,6 @@ use sha2::{Digest, Sha256};
 
 use crate::player_model_data::{FOREVER_DB2_DIR, RETAIL_DB2_DIR};
 
-/// Read the source build from an intentionally pinned, single-build export.
-pub fn read_build(directory: &Path) -> Result<String, String> {
-    let path = directory.join("receipt.json");
-    let receipt = read_json(&path)?;
-    receipt["identity"]["build"]
-        .as_str()
-        .filter(|build| valid_build(build))
-        .map(str::to_owned)
-        .ok_or_else(|| format!("DB2 receipt {} has no valid build", path.display()))
-}
-
 /// A runtime DB2 catalog, when present, must declare its table routes before use.
 pub fn require_retail_routes(root: &Path) -> Result<(), String> {
     let catalog = root.join(RETAIL_DB2_DIR);
@@ -154,6 +143,24 @@ fn valid_build(build: &str) -> bool {
 
 fn is_hex(value: &str, len: usize) -> bool {
     value.len() == len && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// Pair each routed receipt key with the runtime CSV path.
+pub(crate) fn read_table_sources(
+    catalog: &Path,
+    tables: &[&str],
+) -> Result<Vec<(String, PathBuf)>, String> {
+    let mut receipts = TableReceipts::for_catalog(catalog)?;
+    tables
+        .iter()
+        .map(|table| {
+            let name = format!("{table}.csv");
+            Ok((
+                receipts.key(Path::new(&name), "tables")?,
+                catalog.join(name),
+            ))
+        })
+        .collect()
 }
 
 pub(crate) fn namespace(keys: &[String]) -> String {

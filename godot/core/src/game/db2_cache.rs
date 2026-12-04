@@ -1,6 +1,6 @@
 //! Bincode cache for data built from DB2 CSV exports: an encoded [`CacheKey`]
-//! followed by the encoded value. The key holds a format version, the DB2
-//! build, and the byte size and mtime of every source CSV; any mismatch or
+//! followed by the encoded value. The key holds a format version and each
+//! source CSV's receipt identity, byte size and mtime; any mismatch or
 //! decode error rebuilds the value and rewrites the cache.
 
 use std::path::{Path, PathBuf};
@@ -13,17 +13,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct CacheKey {
     format: u32,
-    build: String,
-    /// (label, byte size, mtime in ns since epoch) per source CSV.
+    /// (receipt identity, byte size, mtime in ns since epoch) per source CSV.
     sources: Vec<(String, u64, u64)>,
 }
 
 impl CacheKey {
-    /// `sources` are (label, path) pairs; the label is stored, so moving the
-    /// data directory keeps the cache valid.
+    /// `sources` are (receipt identity, runtime path) pairs. Store the identity,
+    /// not the path, so moving the data directory keeps the cache valid.
     pub fn new(
         format: u32,
-        build: &str,
         sources: impl IntoIterator<Item = (String, PathBuf)>,
     ) -> Result<Self, String> {
         let sources = sources
@@ -33,11 +31,7 @@ impl CacheKey {
                 Ok((label, size, mtime))
             })
             .collect::<Result<_, String>>()?;
-        Ok(Self {
-            format,
-            build: build.to_string(),
-            sources,
-        })
+        Ok(Self { format, sources })
     }
 }
 
