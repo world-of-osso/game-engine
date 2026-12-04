@@ -732,11 +732,6 @@ def seed_characters(graph, catalogs, selector):
                 graph.issue("missing_metadata_row", f"ChrModel ID={model_id}")
                 continue
             player_displays.add(number(model, "DisplayID"))
-            graph.add(
-                number(model, "SkeletonFileDataID"),
-                "skel",
-                f"ChrModel {model_id} SkeletonFileDataID",
-            )
             character["selected_choices"] = seed_customizations(
                 graph,
                 model_id,

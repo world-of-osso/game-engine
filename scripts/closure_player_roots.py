@@ -80,17 +80,16 @@ def body_reference(catalogs, character):
             f"{catalogs.graph.product} player race {character['race']} sex {character['sex']}: required source-local body chain is incomplete",
         )
         return None
-    return model_id, fdid, number(model, "SkeletonFileDataID")
+    return model_id, fdid
 
 
 def seed_character(graph, catalogs, character):
     reference = body_reference(catalogs, character)
     if reference is None:
         return None
-    model_id, fdid, skeleton = reference
+    model_id, fdid = reference
     reason = f"player race {character['race']} sex {character['sex']} source {graph.product} ChrModel {model_id}"
     graph.add(fdid, "m2", reason)
-    graph.add(skeleton, "skel", reason + " declared skeleton")
     # Runtime loads requirements even when the conservative audit enumerates all choices.
     catalogs.rows("ChrCustomizationReq")
     if graph.product == "wow_classic_beta":
