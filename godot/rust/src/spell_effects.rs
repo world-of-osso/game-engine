@@ -56,7 +56,7 @@ use crate::spell_sounds::{SoundHold, SoundRequest, SoundSource, SoundStart, Spel
 use crate::world::WorldUnits;
 
 const DB2_DIR: &str = "db2/active";
-// Isolated live runs can keep the rebuildable catalog cache outside shared data.
+// Explicit override for isolated fixtures; the default is the Godot user cache.
 const SPELL_VISUAL_CACHE_DIR_OVERRIDE: &str = "GAME_ENGINE_SPELL_VISUAL_CACHE_DIR";
 /// Kit model clips when `SpellVisualKitModelAttach` leaves them unset: Stand plays as
 /// the start, Hold (158) loops while a held kit lasts and Decay (159) plays at its end,
@@ -292,7 +292,10 @@ fn load_catalog(data_root: &std::path::Path) -> BackgroundLoad<Result<SpellVisua
     let db2 = data_root.join(DB2_DIR);
     let cache_root = std::env::var_os(SPELL_VISUAL_CACHE_DIR_OVERRIDE)
         .map(PathBuf::from)
-        .unwrap_or_else(|| data_root.join("cache"));
+        .unwrap_or_else(|| {
+            let path = godot::classes::ProjectSettings::singleton().globalize_path("user://cache");
+            PathBuf::from(path.to_string())
+        });
     BackgroundLoad::start("spell-visuals", move || {
         let cache = cache_root.join(SpellVisualCatalog::cache_file_name(&db2)?);
         SpellVisualCatalog::load(&db2, &cache).map_err(|error| format!("Spell visuals: {error}"))
