@@ -414,6 +414,7 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         "ChrRaces",
         "ComponentModelFileData",
         "ComponentTextureFileData",
+        "HelmetGeosetData",
     ] {
         std::os::unix::fs::symlink(
             source.join("db2/1.60.1.70205").join(format!("{name}.csv")),
@@ -462,6 +463,16 @@ fn forever_npc_gear_reports_declared_missing_resources() {
     // Successful queries also use the immutable prebuilt catalog.
     let retail = outfit.load_display_info(1542).unwrap().unwrap();
     assert_eq!(retail.model_resource_columns, [16810, 0]);
+    for name in ["ItemDisplayInfo.csv", "HelmetGeosetData.csv"] {
+        let path = dir.join(name);
+        let saved = path.with_extension("saved");
+        std::fs::rename(&path, &saved).unwrap();
+        let error = OutfitData::load(&fixture)
+            .load_display_info(1542)
+            .unwrap_err();
+        assert!(error.contains(&path.display().to_string()), "{error}");
+        std::fs::rename(saved, path).unwrap();
+    }
     std::fs::remove_file(&cache).unwrap();
     let error = OutfitData::load(&fixture)
         .load_display_info(1542)
@@ -677,6 +688,11 @@ fn concurrent_first_imports_share_one_complete_local_catalog() {
         )
         .unwrap();
     }
+    std::os::unix::fs::symlink(
+        source.join("db2/1.60.1.70205").canonicalize().unwrap(),
+        fixture.join("db2/1.60.1.70205"),
+    )
+    .unwrap();
     let barrier = Arc::new(Barrier::new(2));
     std::thread::scope(|scope| {
         let workers = (0..2)

@@ -17,11 +17,8 @@ pub(crate) fn load_helmet_geoset_rules(
         .join("HelmetGeosetData.csv");
     let mut rules = load_helmet_rules_csv(&retail)?;
     let forever = data_dir.join("db2/1.60.1.70205/HelmetGeosetData.csv");
-    if forever.is_file() {
-        let overlay = load_helmet_rules_csv(&forever)?;
-        for (id, group) in overlay {
-            rules.entry(id).or_insert(group);
-        }
+    for (id, group) in load_helmet_rules_csv(&forever)? {
+        rules.entry(id).or_insert(group);
     }
     Ok(rules)
 }
