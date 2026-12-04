@@ -842,10 +842,20 @@ def record_runtime_terrain_and_spell_metadata(graph):
         "WeaponSwingSounds2", "WeaponImpactSounds", "ItemSubClass", "Item",
         "ItemDisplayInfo", "Material",
     )
+    # SpellCatalogPaths/SpellCatalog::load rebuild the index and derived cache
+    # from their complete source CSV cohort even for a single level-one player.
+    spellbook_tables = (
+        "ChrClasses", "ChrRaces", "ChrSpecialization", "SkillLine", "SkillLineAbility",
+        "SpecializationSpells", "SpellLevels", "SpellName", "Spell", "SpellMisc",
+        "SpellEffect", "SpellTargetRestrictions", "SpellPower", "SpellCastTimes",
+        "SpellRange", "SpellDuration", "SpellRadius", "SpellCooldowns", "SpellCategories",
+        "SpellCategory", "SpellAuraOptions", "SpellShapeshiftForm",
+        "SpellDescriptionVariables", "SpellXDescriptionVariables",
+    )
     sources = (
         (
             "db2/active", "wow",
-            (*liquid_tables, *spell_tables, "FootstepTerrainLookup", "TerrainType",
+            (*liquid_tables, *spell_tables, *spellbook_tables, "FootstepTerrainLookup", "TerrainType",
              "GroundEffectTexture", "AnimationData", "ChrRaces",
              "ComponentModelFileData", "ComponentTextureFileData", "HelmetGeosetData"),
         ),
@@ -857,7 +867,7 @@ def record_runtime_terrain_and_spell_metadata(graph):
         ("", "wow", ("ItemDisplayInfoModelMatRes",)),
     )
     for directory, product, names in sources:
-        for name in names:
+        for name in dict.fromkeys(names):
             path = graph.data / directory / (name + ".csv")
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
