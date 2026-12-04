@@ -137,6 +137,8 @@ class ImportTests(unittest.TestCase):
     def test_decrypted_keyed_section_is_read(self):
         self.assertEqual(len(self.m.read_wdc5(fixture(encrypted=True), "extra",
                                              available_keys={"0000000000000001"})), 2)
+        with self.assertRaisesRegex(ValueError, "requires an explicit key census"):
+            self.m.read_wdc5(fixture(encrypted=True), "extra")
 
     def test_rejects_unsupported_or_corrupt_inputs(self):
         cases = []
@@ -159,7 +161,7 @@ class ImportTests(unittest.TestCase):
                 self.subTest(message=message),
                 self.assertRaisesRegex(ValueError, message),
             ):
-                self.m.read_wdc5(data, "extra")
+                self.m.read_wdc5(data, "extra", available_keys=set())
 
     def test_join_selects_authored_hd_sd_and_preserves_regular(self):
         displays = {13035: 17, 13036: 17, 130617: 18, 99: 0}
