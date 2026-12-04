@@ -622,11 +622,9 @@ def seed_customizations(graph, chr_model, selector, race=1, class_id=1):
     if not path.is_file():
         graph.issue("missing_metadata_file", cache)
         return []
-    graph.input_file(path)
-    graph.issue(
-        "unverified_cache_build",
-        f"{cache}: source mtimes do not authenticate build",
-    )
+    from closure_cache_receipts import record_customization_cache
+
+    record_customization_cache(graph, path)
     requirements = (
         Catalogs(graph).index("ChrCustomizationReq") if selector != "all" else {}
     )
