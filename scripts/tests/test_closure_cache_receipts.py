@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from closure_cache_receipts import (CHAR_TEXTURE_CACHE, CHAR_TEXTURE_TABLES, CUSTOMIZATION_CACHE,
                                     CUSTOMIZATION_TABLES, record_player_cache)
 from closure_receipts import ReceiptClosure
+from db2_route_fixture import route_fixture_table
 
 
 def sha(path):
@@ -33,7 +34,7 @@ class CustomizationCacheReceiptTests(unittest.TestCase):
         for index, name in enumerate(CUSTOMIZATION_TABLES):
             path = self.export / (name + ".csv")
             path.write_text(f"ID,Value\n{index + 1},100\n")
-            self.sources[str(path.relative_to(self.data))] = sha(path)
+            self.sources[f'db2/active/{path.name}'] = self.source(path)
             self.export_receipt["tables"][name] = {
                 "csv_sha256": sha(path), "content_authenticated": True, "unreadable_records": 0,
             }
@@ -42,11 +43,11 @@ class CustomizationCacheReceiptTests(unittest.TestCase):
         self.cache.parent.mkdir()
         with closing(sqlite3.connect(self.cache)) as db:
             db.executescript("PRAGMA user_version=6; CREATE TABLE source_files(source TEXT,mtime_secs INTEGER); CREATE TABLE choices(id INTEGER); INSERT INTO choices VALUES(11);")
-            db.executemany("INSERT INTO source_files VALUES(?, 5)", [(source,) for source in self.sources])
+            db.executemany('INSERT INTO source_files VALUES(?, 5)', self.source_keys(self.sources))
             db.commit()
         self.receipt = self.cache.with_name(self.cache.name + ".receipt.json")
         self.document = {
-            "version": 1, "identity": self.identity, "cache_path": CUSTOMIZATION_CACHE,
+            "version": 2, "cache_path": CUSTOMIZATION_CACHE,
             "cache_sha256": sha(self.cache), "rebuilt_cache_sha256": sha(self.cache),
             "importer_sha256": "cd" * 32, "sources": self.sources.copy(),
         }
@@ -56,7 +57,18 @@ class CustomizationCacheReceiptTests(unittest.TestCase):
         self.receipt.write_text(json.dumps(self.document))
 
     def write_export_receipt(self):
-        (self.export / "receipt.json").write_text(json.dumps(self.export_receipt))
+        receipt = self.export / 'receipt.json'
+        receipt.write_text(json.dumps(self.export_receipt))
+        for name in self.export_receipt['tables']:
+            path = self.data / 'db2/active' / f'{name}.csv'
+            route_fixture_table(self.data, path, receipt, 'wow')
+
+    def source(self, path):
+        return dict(self.identity, sha256=sha(path), receipt=str((self.export / 'receipt.json').relative_to(self.data)))
+
+    def source_keys(self, sources):
+        return [(f"db2/{source['product']}/{source['build']}/{source['build_key']}/{source['sha256']}/{Path(path).name}",)
+                for path, source in sources.items()]
 
     def audit(self):
         graph = ReceiptClosure(self.data, {}, "wow", "active")
@@ -80,7 +92,7 @@ class CustomizationCacheReceiptTests(unittest.TestCase):
         for name in CHAR_TEXTURE_TABLES:
             path = self.export / (name + '.csv')
             path.write_text('ID,Width,Height\n103,1024,1024\n')
-            texture_sources[str(path.relative_to(self.data))] = sha(path)
+            texture_sources[f'db2/active/{path.name}'] = self.source(path)
             self.export_receipt['tables'][name] = {
                 'csv_sha256': sha(path), 'content_authenticated': True, 'unreadable_records': 0,
             }
@@ -88,7 +100,7 @@ class CustomizationCacheReceiptTests(unittest.TestCase):
         texture_cache = self.data / CHAR_TEXTURE_CACHE
         with closing(sqlite3.connect(texture_cache)) as db:
             db.executescript('CREATE TABLE source_files(source TEXT,mtime_secs INTEGER); CREATE TABLE layouts(id INTEGER,width INTEGER,height INTEGER); INSERT INTO layouts VALUES(103,1024,1024);')
-            db.executemany('INSERT INTO source_files VALUES(?,5)', [(path,) for path in texture_sources])
+            db.executemany('INSERT INTO source_files VALUES(?,5)', self.source_keys(texture_sources))
             db.commit()
         receipt = texture_cache.with_name(texture_cache.name + '.receipt.json')
         document = dict(self.document, cache_path=CHAR_TEXTURE_CACHE, cache_sha256=sha(texture_cache),

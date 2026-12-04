@@ -714,16 +714,25 @@ mod tests {
     fn write_empty_form_sources(data_dir: &std::path::Path) {
         let retail = data_dir.join(crate::player_model_data::RETAIL_DB2_DIR);
         std::fs::write(
-            retail.join("receipt.json"),
-            r#"{"identity":{"build":"12.1.5.70448"}}"#,
-        )
-        .unwrap();
-        std::fs::write(
             retail.join("SpellShapeshiftForm.csv"),
             "ID,CreatureDisplayID\n",
         )
         .unwrap();
         std::fs::write(retail.join("ChrModel.csv"), "ID,DisplayID\n").unwrap();
+    }
+
+    fn write_fixture_routes(data_dir: &Path) {
+        use crate::player_model_data::{FOREVER_DB2_DIR, RETAIL_DB2_DIR};
+        crate::routed_db2_fixture::write_routes(
+            data_dir,
+            &data_dir.join(RETAIL_DB2_DIR),
+            "wow",
+            "12.1.5.70448",
+        );
+        let forever = data_dir.join(FOREVER_DB2_DIR);
+        if forever.exists() {
+            crate::routed_db2_fixture::write_routes(data_dir, &forever, "wowf", "1.60.1.71139");
+        }
     }
 
     #[test]
@@ -739,6 +748,7 @@ mod tests {
             "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n141,4559662,1,768,-1,-1,-0.5,1,1,2\n",
         )
         .unwrap();
+        write_fixture_routes(&dir);
         let path = import_creature_display_cache(&dir).unwrap();
         let read_alphas = |conn: &Connection| {
             conn.prepare("SELECT model_alpha FROM creature_displays ORDER BY display_id")
@@ -820,6 +830,7 @@ mod tests {
             "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n10253,1661349,1,343,-1,-1,-0.5,1,1,2\n7369,974343,1,0,-1,-1,-0.5,1,1,2\n",
         )
         .unwrap();
+        write_fixture_routes(&dir);
         let path = import_creature_display_cache(&dir).unwrap();
         let conn = Connection::open(&path).unwrap();
         let buzzard = crate::creature_display_data::query_display(&conn, 1105)
@@ -862,6 +873,7 @@ mod tests {
             "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n7,1100485,2,0,-1,-1,-0.5,1,1,2\n",
         )
         .unwrap();
+        write_fixture_routes(&dir);
         let path = import_creature_display_cache(&dir).unwrap();
         let conn = Connection::open(&path).unwrap();
         let scales: (u32, u32) = conn.query_row(
@@ -904,6 +916,7 @@ mod tests {
             "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n2780,4236958,1,0,-1,-1,-0.5,1,1,2\n",
         )
         .unwrap();
+        write_fixture_routes(&dir);
         let path = import_creature_display_cache(&dir).unwrap();
         let conn = open_read_only(&path).unwrap();
         let display = crate::creature_display_data::query_display(&conn, 35297)
@@ -958,6 +971,7 @@ mod tests {
             "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n7,9001,1,0,-1,-1,-0.5,1,1,2\n",
         )
         .unwrap();
+        write_fixture_routes(&dir);
         let cache = import_creature_display_cache(&dir).unwrap();
         let conn = Connection::open(&cache).unwrap();
         conn.execute("DELETE FROM preferred_skins", []).unwrap();
@@ -1004,6 +1018,7 @@ mod tests {
             "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n1,7478494,1,0,-1,-1,-0.5,1,1,2\n",
         )
         .unwrap();
+        write_fixture_routes(&dir);
         let cache = import_creature_display_cache(&dir).unwrap();
         let conn = open_read_only(&cache).unwrap();
         let retail = crate::creature_display_data::query_display(&conn, 10)
@@ -1156,12 +1171,15 @@ mod retail_form_texture_tests {
         ));
         let private_active = private.join("db2/active");
         std::fs::create_dir_all(private.join("cache")).unwrap();
-        std::fs::create_dir_all(private_active.parent().unwrap()).unwrap();
-        std::os::unix::fs::symlink(
-            source.join("db2/active").canonicalize().unwrap(),
-            &private_active,
-        )
-        .unwrap();
+        std::fs::create_dir_all(&private_active).unwrap();
+        for file in std::fs::read_dir(source.join("db2/active")).unwrap() {
+            let file = file.unwrap();
+            if file.path().extension().is_some_and(|ext| ext == "csv") {
+                std::os::unix::fs::symlink(file.path(), private_active.join(file.file_name()))
+                    .unwrap();
+            }
+        }
+        write_fixture_routes(&private);
         for cache_name in ["customization-v6.sqlite", "char_texture-v2.sqlite"] {
             let source_cache = source.join("cache").join(cache_name);
             if source_cache.is_file() {

@@ -24,19 +24,17 @@ def reproduce(data, scratch, importer, cache_relative):
         raise ValueError("scratch must be a separate diagnostic data root")
     graph = ReceiptClosure(data, {}, "wow", "active")
     original = data / cache_relative
-    identity, sources = authenticated_cache_sources(graph, original)
+    sources = authenticated_cache_sources(graph, original)
     old_sha = sha256(original)
     importer_sha = sha256(importer)
     scratch.mkdir(parents=True, exist_ok=False)
-    for relative, expected in sources.items():
+    proofs = {source['receipt'] for source in sources.values()} | {'db2/active/receipt-routes.json'}
+    for relative in sorted(set(sources) | proofs):
         dest = scratch / relative
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(data / relative, dest)
-        if sha256(dest) != expected:
-            raise ValueError(f"source changed while staging: {relative}")
-    relative_receipt = Path("db2") / identity["build"] / "receipt.json"
-    shutil.copy2(data / relative_receipt, scratch / relative_receipt)
-    (scratch / "db2/active").symlink_to(identity["build"], target_is_directory=True)
+        if relative in sources and sha256(dest) != sources[relative]['sha256']:
+            raise ValueError(f'source changed while staging: {relative}')
     env = dict(os.environ)
     env.pop("GAME_ENGINE_CACHE_DIR", None)
     subprocess.run([str(importer), str(scratch)], env=env, check=True)
@@ -44,16 +42,14 @@ def reproduce(data, scratch, importer, cache_relative):
     if sha256(rebuilt) != old_sha or sha256(original) != old_sha:
         raise ValueError(f"{cache_relative} is not byte-identical to fresh import")
     if sha256(importer) != importer_sha or any(
-        sha256(scratch / path) != expected or sha256(data / path) != expected
-        for path, expected in sources.items()
+        sha256(scratch / path) != source['sha256'] or sha256(data / path) != source['sha256']
+        for path, source in sources.items()
     ):
         raise ValueError("importer or source changed during the rebuild")
-    current_identity, current_sources = authenticated_cache_sources(graph, original)
-    if current_identity != identity or current_sources != sources:
+    if authenticated_cache_sources(graph, original) != sources:
         raise ValueError("export identity changed during the rebuild")
     receipt = {
-        "version": 1,
-        "identity": identity,
+        "version": 2,
         "cache_path": cache_relative,
         "cache_sha256": old_sha,
         "rebuilt_cache_sha256": sha256(rebuilt),

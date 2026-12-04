@@ -25,22 +25,6 @@ PLAYER_CACHES = {
 }
 
 
-def active_identity(graph):
-    path = graph.data / "db2/active/receipt.json"
-    document = json.loads(path.read_text())
-    identity = {name: document["identity"][name] for name in ("product", "build", "build_key")}
-    build_parts = identity["build"].split(".")
-    if (
-        identity["product"] != "wow"
-        or len(build_parts) != 4
-        or not all(part.isdigit() and part.isascii() for part in build_parts)
-        or not is_hex(identity["build_key"], 32)
-    ):
-        raise ValueError("expected an authenticated active Retail build identity")
-    graph.input_file(path)
-    return identity
-
-
 def cache_source_keys(cache, version):
     with closing(sqlite3.connect(cache.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
         if db.execute("PRAGMA user_version").fetchone() != (version,):
@@ -51,28 +35,31 @@ def cache_source_keys(cache, version):
 def authenticated_cache_sources(graph, cache):
     relative = str(cache.relative_to(graph.data))
     version, tables, _ = PLAYER_CACHES[relative]
-    identity = active_identity(graph)
-    directory = f"db2/{identity['build']}"
-    versioned_receipt = graph.data / directory / "receipt.json"
-    if versioned_receipt.read_bytes() != (graph.data / "db2/active/receipt.json").read_bytes():
-        raise ValueError("active and build-relative export receipts differ")
-    expected = {f"{directory}/{name}.csv": name for name in tables}
-    if cache_source_keys(cache, version) != sorted(expected):
-        raise ValueError("cache source path cohort differs from the Retail importer")
     sources = {}
-    for relative, name in expected.items():
-        path = graph.data / relative
-        if not graph.verify_metadata(path, name, product="wow") or (
-            graph.inputs[relative]["identity_status"] != "verified_export"
-        ):
-            raise ValueError(f"complete authenticated cache source unavailable: {relative}")
-        sources[relative] = graph.inputs[relative]["sha256"]
-    return identity, sources
+    keys = []
+    for name in tables:
+        relative = f'db2/active/{name}.csv'
+        if not graph.verify_metadata(graph.data / relative, name, product='wow'):
+            raise ValueError(f'complete authenticated cache source unavailable: {relative}')
+        entry = graph.inputs[relative]
+        if entry['identity_status'] != 'verified_export':
+            raise ValueError(f'complete authenticated cache source unavailable: {relative}')
+        receipt = entry['export_receipt']
+        identity = json.loads((graph.data / receipt).read_text())['identity']
+        sha = entry['sha256']
+        keys.append(f"db2/{identity['product']}/{identity['build']}/{identity['build_key']}/{sha}/{name}.csv")
+        sources[relative] = {
+            'sha256': sha, 'build': identity['build'], 'build_key': identity['build_key'],
+            'product': identity['product'], 'receipt': receipt,
+        }
+    if cache_source_keys(cache, version) != sorted(keys):
+        raise ValueError('cache source receipt identities differ from the Retail importer')
+    return sources
 
 
 def validate_reproduction_receipt(graph, cache, entry, document):
     relative = str(cache.relative_to(graph.data))
-    if document["version"] != 1 or document["cache_path"] != relative:
+    if document["version"] != 2 or document["cache_path"] != relative:
         raise ValueError("invalid player appearance cache receipt identity")
     if (
         document["cache_sha256"] != entry["sha256"]
@@ -80,10 +67,10 @@ def validate_reproduction_receipt(graph, cache, entry, document):
         or not is_hex(document["importer_sha256"], 64)
     ):
         raise ValueError("cache bytes differ from the recorded exact rebuild")
-    identity, sources = authenticated_cache_sources(graph, cache)
-    if document["identity"] != identity or document["sources"] != sources:
-        raise ValueError("rebuild receipt source identity or hashes differ")
-    return identity
+    sources = authenticated_cache_sources(graph, cache)
+    if document['sources'] != sources:
+        raise ValueError('rebuild receipt source identity or hashes differ')
+    return sorted({source['build'] for source in sources.values()})
 
 
 def record_player_cache(graph, cache):
@@ -101,18 +88,19 @@ def record_player_cache(graph, cache):
         return
     graph.input_file(receipt)
     try:
-        identity = validate_reproduction_receipt(graph, cache, entry, json.loads(receipt.read_text()))
+        builds = validate_reproduction_receipt(graph, cache, entry, json.loads(receipt.read_text()))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error) as error:
         graph.issue("unverified_cache_build", f"{relative}: {error}")
         return
     entry.update(
         identity_status="verified_reproduced_cache",
-        source_product=identity["product"],
-        actual_build=identity["build"],
+        source_product='wow',
+        actual_build=builds[0] if len(builds) == 1 else None,
+        actual_builds=builds,
         cache_receipt=str(receipt.relative_to(graph.data)),
     )
     _, tables, code = PLAYER_CACHES[relative]
     graph.resolve(
         code, None, "verified_exact_rebuild",
-        f"{relative}: byte-identical rebuild from {len(tables)} authenticated {identity['build']} tables",
+        f"{relative}: byte-identical rebuild from {len(tables)} authenticated tables ({', '.join(builds)})",
     )

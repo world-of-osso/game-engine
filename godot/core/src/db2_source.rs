@@ -18,6 +18,16 @@ pub fn read_build(directory: &Path) -> Result<String, String> {
         .ok_or_else(|| format!("DB2 receipt {} has no valid build", path.display()))
 }
 
+/// A runtime DB2 catalog, when present, must declare its table routes before use.
+pub fn require_retail_routes(root: &Path) -> Result<(), String> {
+    let catalog = root.join(RETAIL_DB2_DIR);
+    match std::fs::symlink_metadata(&catalog) {
+        Ok(_) => TableReceipts::retail(root).map(|_| ()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("stat DB2 catalog {}: {error}", catalog.display())),
+    }
+}
+
 fn read_json(path: &Path) -> Result<Value, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("read DB2 receipt {}: {error}", path.display()))?;
@@ -58,6 +68,12 @@ impl<'a> TableReceipts<'a> {
     ) -> Result<Self, String> {
         let index = root.join(directory).join("receipt-routes.json");
         let routes = read_json(&index)?;
+        if !routes["tables"].is_object() {
+            return Err(format!(
+                "DB2 receipt index {} has no table map",
+                index.display()
+            ));
+        }
         Ok(Self {
             root,
             index,

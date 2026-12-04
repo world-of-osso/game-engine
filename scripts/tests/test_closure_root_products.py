@@ -13,6 +13,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_receipts import ReceiptClosure
+from db2_route_fixture import route_fixture_table
 from closure_seeds import (
     Catalogs,
     seed_catalogs,
@@ -81,13 +82,9 @@ class RootProductTests(unittest.TestCase):
                 "unreadable_records": 0,
             }
             receipt.write_text(json.dumps(document))
-            if relative.startswith("db2/forever/"):
-                index = self.data / "db2/forever/receipt-routes.json"
-                routes = json.loads(index.read_text()) if index.exists() else {"tables": {}}
-                routes["tables"][relative.removeprefix("db2/forever/")] = {
-                    "receipt": str(receipt.relative_to(self.data)), "product": product,
-                }
-                index.write_text(json.dumps(routes))
+            route_fixture_table(self.data, path, receipt, product)
+            if relative in {'ItemAppearance.csv', 'ItemDisplayInfoModelMatRes.csv'}:
+                route_fixture_table(self.data, path, receipt, product, 'aliases')
         return path
 
     def cache(self, name, sql):

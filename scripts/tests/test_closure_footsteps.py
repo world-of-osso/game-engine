@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
+from db2_route_fixture import route_fixture_table
 from closure_root_products import source_catalog
 from test_asset_closure import chunk
 
@@ -93,6 +94,8 @@ class FootstepRootsTests(unittest.TestCase):
                                   'csv_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                        for path in active.glob('*.csv')},
         }))
+        for path in active.glob('*.csv'):
+            route_fixture_table(self.data, path, active / 'receipt.json', 'wow')
         # Two ADTs and one WMO all report surface 5, but request only one set of files.
         self.put('terrain/101.adt', (self.data / 'terrain/100.adt').read_bytes())
         wmo = bytearray((self.data / 'models/200.wmo').read_bytes())

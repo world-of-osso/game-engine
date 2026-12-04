@@ -10,6 +10,7 @@ pub(crate) struct AssetStartup {
 
 impl AssetStartup {
     pub(crate) fn start(data_root: PathBuf) -> Result<Self, String> {
+        game_engine_core::db2_source::require_retail_routes(&data_root)?;
         osso_asset_resolver::configure_runtime_mode_from_env()?;
         Self::spawn(move || crate::assets::creature::local_resolver(&data_root).initialize())
             .map_err(|error| format!("Cannot spawn asset initialization worker: {error}"))

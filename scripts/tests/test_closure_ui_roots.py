@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
+from db2_route_fixture import route_fixture_table
 from closure_ui_roots import (
     LOADING_ART, record_character_select_metadata, record_world_class_shields,
     record_world_ui_metadata, seed_loading_art, seed_world_ui_assets,
@@ -41,6 +42,10 @@ class UiRootsTests(unittest.TestCase):
             tables[name] = {'content_authenticated': True, 'unreadable_records': 0,
                             'csv_sha256': hashlib.sha256(content).hexdigest()}
         self.put('db2/active/receipt.json', json.dumps({'identity': {'product': 'wow', 'build': '12.1.5.70448', 'build_key': 'ab'*16}, 'tables': tables}).encode())
+        for name in tables:
+            path = self.data / 'db2/active' / f'{name}.csv'
+            if path.is_file():
+                route_fixture_table(self.data, path, path.with_name('receipt.json'), 'wow')
         self.put('db2/forever/ChrRaces.csv', b'ID,Value\n95,2\n')
 
     def put(self, relative, data):

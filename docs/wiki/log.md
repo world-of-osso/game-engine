@@ -1,3 +1,7 @@
+## Per-table DB2 cache identity — 2026-12-04
+
+[Cache sources and receipts](systems/cache-import-sources.md#sources-and-receipts) records the switch from directory-based cache keys to explicit Retail and Forever table receipts.
+
 ## Keyed skybox metadata — 2026-12-04
 
 [Skybox](systems/skybox.md#lightskybox-flags) records the switch from a raw keyed DB2 reader to the active CSV export.

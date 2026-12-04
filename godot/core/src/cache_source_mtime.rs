@@ -101,6 +101,11 @@ mod tests {
         };
         fs::copy(root.join(&retail_receipt), active.join("receipt.json")).unwrap();
         assert!(
+            crate::db2_source::require_retail_routes(&root)
+                .unwrap_err()
+                .contains("db2/active/receipt-routes.json")
+        );
+        assert!(
             key(&active)
                 .unwrap_err()
                 .contains("db2/active/receipt-routes.json")

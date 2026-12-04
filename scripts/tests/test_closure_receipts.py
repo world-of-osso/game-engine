@@ -15,6 +15,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_receipts import ReceiptClosure
+from db2_route_fixture import route_fixture_table
 from closure_seeds import LOGIN_BLP_PATHS
 from test_asset_closure import chunk, ints, model
 from runtime_listfile_fixture import write_runtime_listfile
@@ -31,25 +32,26 @@ class ReceiptClosureTests(unittest.TestCase):
 
     def test_runtime_receipt_routes_preserve_the_actual_source_build(self):
         raw = b"ID,Name\n27,Same literal row\n"
-        source = self.put("db2/12.1.5.70961/Item.csv", raw)
+        source = self.put("db2/12.1.5.70961/ItemAppearance.csv", raw)
         receipt = source.with_name("receipt.json")
         doc = json.loads(receipt.read_text())
         doc["identity"]["build"] = "12.1.5.70961"
         receipt.write_text(json.dumps(doc))
-        active = self.put("db2/active/Item.csv", raw)
-        loose = self.put("Item.csv", raw)
-        route = {"receipt": str(receipt.relative_to(self.data)), "product": "wow"}
-        self.put("db2/active/receipt-routes.json", json.dumps({
-            "tables": {"Item.csv": route}, "aliases": {"Item.csv": route},
-        }).encode())
+        active = self.put("db2/active/ItemAppearance.csv", raw)
+        loose = self.put("ItemAppearance.csv", raw)
+        route_fixture_table(self.data, active, receipt, 'wow')
+        route_fixture_table(self.data, loose, receipt, 'wow', 'aliases')
         graph = ReceiptClosure(self.data, {}, "wow", "active")
         for path in (active, loose):
-            self.assertTrue(graph.verify_metadata(path, "Item"))
+            self.assertTrue(graph.verify_metadata(path, "ItemAppearance"))
             self.assertEqual(graph.inputs[str(path.relative_to(self.data))]["actual_build"], "12.1.5.70961")
         receipt.unlink()
-        self.assertFalse(graph.verify_metadata(active, "Item"))
+        self.assertFalse(graph.verify_metadata(active, "ItemAppearance"))
         self.assertTrue(any("db2/12.1.5.70961/receipt.json" in issue[1] for issue in graph.unresolved))
         self.assertTrue(active.with_name("receipt.json").is_file())
+        active.with_name('receipt-routes.json').unlink()
+        self.assertFalse(graph.verify_metadata(active, 'ItemAppearance'))
+        self.assertTrue(any('db2/active/receipt-routes.json' in issue[1] for issue in graph.unresolved))
 
     def test_forever_routes_distinguish_logical_owner_from_actual_export_product(self):
         raw = b"ID,Name\n95,Skyborne\n"
@@ -96,6 +98,7 @@ class ReceiptClosureTests(unittest.TestCase):
                 "unreadable_records": 0,
             }
             receipt.write_text(json.dumps(document))
+            route_fixture_table(self.data, path, receipt, document['identity']['product'])
         return path
 
     def publish(self, product, fdid, kind, raw, key=None, alias=False):
