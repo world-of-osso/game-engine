@@ -846,9 +846,15 @@ def record_runtime_terrain_and_spell_metadata(graph):
         (
             "db2/active", "wow",
             (*liquid_tables, *spell_tables, "FootstepTerrainLookup", "TerrainType",
-             "GroundEffectTexture", "AnimationData"),
+             "GroundEffectTexture", "AnimationData", "ChrRaces",
+             "ComponentModelFileData", "ComponentTextureFileData", "HelmetGeosetData"),
         ),
-        ("db2/1.60.1.70205", "wow_classic_beta", liquid_tables),
+        # NPC borrowed equipment reads the historical mixed component/helmet
+        # catalogs as currently shipped, separate from owned player gear.
+        ("db2/1.60.1.70205", "wow_classic_beta", (*liquid_tables,
+            "ItemDisplayInfo", "ChrRaces", "ComponentModelFileData",
+            "ComponentTextureFileData", "HelmetGeosetData")),
+        ("", "wow", ("ItemDisplayInfoModelMatRes",)),
     )
     for directory, product, names in sources:
         for name in names:
@@ -856,7 +862,8 @@ def record_runtime_terrain_and_spell_metadata(graph):
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
-                graph.verify_metadata(path, name, product=product)
+                receipt = graph.data / "db2/active/receipt.json" if not directory else None
+                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
             else:
                 graph.input_file(path)
 
