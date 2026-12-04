@@ -854,7 +854,14 @@ fn respond_to_login(app: &mut App, screen: StartupScreen) -> Result<(), String> 
         },
         ..equipped.clone()
     };
-    let characters = if !matches!(
+    let characters = if screen == StartupScreen::Footsteps {
+        vec![CharacterListEntry {
+            level: 1,
+            class: 1,
+            equipment_appearance: EquipmentAppearance::default(),
+            ..equipped
+        }]
+    } else if !matches!(
         screen,
         StartupScreen::CharSelect | StartupScreen::Menu | StartupScreen::CharSelectExport
     ) {
@@ -894,7 +901,9 @@ fn respond_to_selection(
                 .entity_mut(connection)
                 .insert(ReplicationSender);
         }
-        let spawn = if screen == StartupScreen::Swimming {
+        let spawn = if screen == StartupScreen::Footsteps {
+            [-8914.57, 80.5, 133.909]
+        } else if screen == StartupScreen::Swimming {
             SWIM_START
         } else if matches!(
             screen,
@@ -907,10 +916,15 @@ fn respond_to_selection(
         } else {
             FIRST
         };
+        let (class, equipment) = if screen == StartupScreen::Footsteps {
+            (1, EquipmentAppearance::default())
+        } else {
+            (2, starter_equipment())
+        };
         let player_data = Player {
             name: NAME.into(),
             race: 1,
-            class: 2,
+            class,
             appearance: Default::default(),
         };
         let player_visual = CharacterVisual::from(&player_data);
@@ -919,7 +933,7 @@ fn respond_to_selection(
             .spawn((
                 player_data,
                 player_visual,
-                starter_equipment(),
+                equipment,
                 Position {
                     x: spawn[0],
                     y: spawn[1],
@@ -967,6 +981,20 @@ fn respond_to_selection(
                 .insert(shared::components::UnitLevel(10));
         }
         *selected = Some(player);
+        if screen == StartupScreen::Footsteps {
+            app.world_mut()
+                .entity_mut(player)
+                .insert(shared::components::UnitLevel(1));
+            send::<_, AuthChannel>(
+                app,
+                EnterWorldResponse {
+                    success: true,
+                    player_entity: Some(player.to_bits()),
+                    error: None,
+                },
+            );
+            continue;
+        }
         let mut remote_player = Player {
             name: REMOTE_NAME.into(),
             race: 1,
