@@ -43,6 +43,8 @@ WORLD_UI_TEXTURES = (
     ("wow", 237699, "vehicle exit pressed texture"),
     ("wow", 237700, "vehicle exit normal texture"),
     ("wow", 4613342, "Modern action bar sheet preload"),
+    ("wowf", 7948328, "Forever action bar slot and icon frames"),
+    ("wow", 7518377, "damage meter settings glyph"),
     ("wow", 4708813, "character micro-button sheet preload"),
     ("wow", 5228950, "character micro-button portrait mask"),
     # minimap_texture_fdids for the startup cluster, before any blips.
@@ -89,6 +91,10 @@ WORLD_UI_TABLES = (
     "Vignette", "ChrRaces", "QuestPOIPoint", "QuestPOIBlob", "JournalInstance",
     "Map", "JournalInstanceEntrance", "MapDifficulty", "DungeonEncounter", "Difficulty",
     "GlobalStrings",
+    # Assisted Combat eagerly loads both catalogs, including referenced modifier trees.
+    # SpellCategories and PlayerCondition are already rooted with the spell metadata.
+    "CooldownSet", "CooldownSetSpell", "CooldownSetLinkedSpell", "AssistedCombat",
+    "AssistedCombatStep", "AssistedCombatRule", "ModifierTree",
 )
 
 
@@ -102,6 +108,28 @@ def record_world_ui_metadata(graph):
             graph.verify_metadata(path, name, product="wow")
         else:
             graph.input_file(path)
+
+
+# ChrClasses ID order in main_action_bar_component::class_shield_name.
+CLASS_SHIELDS = dict(enumerate((
+    "warrior", "paladin", "hunter", "rogue", "priest", "deathknight", "shaman",
+    "mage", "warlock", "monk", "druid", "demonhunter", "evoker",
+), 1))
+
+
+def record_world_class_shields(graph, characters):
+    classes = CLASS_SHIELDS.keys() if characters == "all" else {
+        character.get("class") for character in characters
+    }
+    for class_id in sorted(classes & CLASS_SHIELDS.keys()):
+        for side in ("left", "right"):
+            relative = f"ui/endcaps/{side}/{CLASS_SHIELDS[class_id]}.ktx2"
+            path = graph.data / relative
+            if not path.is_file():
+                graph.issue("missing_generated_ui_art", relative)
+                continue
+            graph.input_file(path)
+            graph.inputs[relative]["identity_status"] = "unverified_generated_artifact"
 
 
 def record_character_select_metadata(graph):

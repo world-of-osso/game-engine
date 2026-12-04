@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
 from closure_ui_roots import (
-    LOADING_ART, record_character_select_metadata, record_world_ui_metadata, seed_loading_art,
-    seed_world_ui_textures,
+    LOADING_ART, record_character_select_metadata, record_world_class_shields,
+    record_world_ui_metadata, seed_loading_art, seed_world_ui_textures,
 )
 
 
@@ -78,8 +78,8 @@ class UiRootsTests(unittest.TestCase):
                     6725697, 237699, 237700, 4613342, 4708813, 5228950,
                     136431, 136477, 136484, 4618651, 4618654, 4618663,
                     342529, 342531, 533895, 1083696, 137012, 1113812, 1339312,
-                    3509168, 5320671, 5320914, 5423566, 5735970},
-            'wowf': {8311977, 8165538, 8069114, 8069116, 8069118, 8086476, 8187737},
+                    3509168, 5320671, 5320914, 5423566, 5735970, 7518377},
+            'wowf': {8311977, 8165538, 8069114, 8069116, 8069118, 8086476, 8187737, 7948328},
         }
         for fdids in expected.values():
             for fdid in fdids:
@@ -97,11 +97,25 @@ class UiRootsTests(unittest.TestCase):
             self.assertEqual(asset['present'], path != missing_path)
             self.assertFalse(asset['receipt_selected'])
 
+    def test_selected_class_shields_hash_generated_bytes_and_report_exact_omission(self):
+        left = 'ui/endcaps/left/warrior.ktx2'
+        right = 'ui/endcaps/right/warrior.ktx2'
+        content = b'generated Warrior shield fixture'
+        self.put(left, content)
+        self.put('ui/endcaps/left/paladin.ktx2', b'out of selection')
+        graph = RawByteGraph(self.data, {}, 'wow', 'fixture')
+        record_world_class_shields(graph, [{'class': 1}, {'class': 1}, {'class': 99}, {}])
+        self.assertEqual(set(graph.inputs), {left})
+        self.assertEqual(graph.inputs[left]['sha256'], hashlib.sha256(content).hexdigest())
+        self.assertEqual(graph.inputs[left]['identity_status'], 'unverified_generated_artifact')
+        self.assertEqual(graph.unresolved, {('missing_generated_ui_art', right, None)})
+
     def test_world_minimap_quest_and_entrance_read_active_catalogs(self):
         names = {
             'Vignette', 'ChrRaces', 'QuestPOIPoint', 'QuestPOIBlob', 'JournalInstance',
             'Map', 'JournalInstanceEntrance', 'MapDifficulty', 'DungeonEncounter', 'Difficulty',
-            'GlobalStrings',
+            'GlobalStrings', 'CooldownSet', 'CooldownSetSpell', 'CooldownSetLinkedSpell',
+            'AssistedCombat', 'AssistedCombatStep', 'AssistedCombatRule', 'ModifierTree',
         }
         for index, name in enumerate(sorted(names - {'QuestPOIBlob'}), 1):
             self.put(f'db2/active/{name}.csv', f'ID,Value\n{index},2\n'.encode())
