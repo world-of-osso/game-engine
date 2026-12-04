@@ -11,8 +11,8 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_receipts import ReceiptClosure
-from closure_seeds import Catalogs, seed_icons, seed_runtime_fonts
-from test_asset_closure import chunk
+from closure_seeds import Catalogs, seed_icons, seed_runtime_fonts, seed_runtime_sky
+from test_asset_closure import chunk, model
 
 
 class NonModelReceiptTests(unittest.TestCase):
@@ -155,6 +155,30 @@ class NonModelReceiptTests(unittest.TestCase):
                 graph.add_flat(30, kind, "outside approved structural families")
                 asset = graph.run()["assets"][0]
                 self.assertEqual(asset["identity_status"], "unverified")
+
+    def test_native_shared_stars_only_use_flat_primary_skin_and_retail_receipts(self):
+        for path, fdid, kind, raw in [
+            ("models/130629.m2", 130629, "m2", model(chunk("SFID", struct.pack("<I", 42)))),
+            ("models/42.skin", 42, "skin", b"SKINfixture"),
+            ("textures/186220.blp", 186220, "blp", b"BLP2sun"),
+            ("textures/4629581.blp", 4629581, "blp", b"BLP2moon1"),
+            ("textures/4629582.blp", 4629582, "blp", b"BLP2moon2"),
+        ]:
+            self.put(path, raw)
+            self.receipt(path, fdid, kind, raw)
+        graph = self.graph("wow_classic_beta")
+        seed_runtime_sky(graph)
+        result = graph.run()
+        self.assertEqual(result["summary"]["missing"], 0)
+        self.assertEqual(result["summary"]["unverified_identity"], 0)
+        self.assertTrue(all(row["source_product"] == "wow" for row in result["assets"]))
+        skin = self.data / "models/42.skin"
+        skin.rename(self.data / "models/13062900.skin")
+        graph = self.graph()
+        seed_runtime_sky(graph)
+        asset = next(row for row in graph.run()["assets"] if row["fdid"] == 42)
+        self.assertFalse(asset["present"])
+        self.assertEqual(asset["locations"], ["models/42.skin"])
 
     def test_generic_receipt_cannot_replace_required_model_owner(self):
         raw = b"MD20model"

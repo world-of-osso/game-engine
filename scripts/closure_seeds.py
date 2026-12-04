@@ -801,6 +801,20 @@ def record_runtime_lighting(graph):
                 graph.input_file(path)
 
 
+def seed_runtime_sky(graph):
+    from asset_closure import RUNTIME_PLANET_FDIDS, RUNTIME_STARS_FDID
+
+    # LightingCatalog uses an unscoped Retail resolver for these shared assets.
+    previous = graph.product
+    graph.product = "wow"
+    try:
+        graph.add_flat(RUNTIME_STARS_FDID, "m2", "native stars model")
+        for fdid in RUNTIME_PLANET_FDIDS:
+            graph.add_flat(fdid, "blp", "native planet texture")
+    finally:
+        graph.product = previous
+
+
 def seed_runtime_fonts(graph):
     from asset_closure import RUNTIME_FONT_PATHS
 
@@ -820,6 +834,7 @@ def seed_catalogs(graph, world_path, config):
     maps = config["maps"]
     if maps:
         record_runtime_lighting(graph)
+        seed_runtime_sky(graph)
     if maps == "all" and not graph.receipt_audit:
         maps = [
             {

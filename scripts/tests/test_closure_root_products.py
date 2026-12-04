@@ -278,7 +278,7 @@ class RootProductTests(unittest.TestCase):
             {
                 (row["requested_product"], row["fdid"])
                 for row in result["assets"]
-                if row["type"] == "m2"
+                if row["type"] == "m2" and row["receipt_selected"]
             },
             {("wow", 10), ("wow_classic_beta", 10)},
         )

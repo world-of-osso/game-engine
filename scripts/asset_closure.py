@@ -18,6 +18,8 @@ import sqlite3
 ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 EXPANDABLE = {"adt", "m2", "wmo", "skel", "wdt"}
 # The native FontString widget opens these exact paths, not numeric filenames.
+RUNTIME_STARS_FDID = 130629
+RUNTIME_PLANET_FDIDS = (186220, 4629581, 4629582)
 RUNTIME_FONT_PATHS = {
     615958: "fonts/ARIALN.ttf",
     615960: "fonts/FRIZQT__.TTF",
@@ -387,7 +389,11 @@ class RawByteGraph:
                 if tag == "TXID":
                     texture_fdids = values
                 for i, value in enumerate(values):
-                    alias = f"models/{fdid}{i:02}.skin" if tag == "SFID" else None
+                    alias = (
+                        f"models/{fdid}{i:02}.skin"
+                        if tag == "SFID" and fdid != RUNTIME_STARS_FDID
+                        else None
+                    )
                     if tag == "SKID":
                         alias = f"models/{fdid}.skel"
                     self.add(value, child_kind, f"{tag}[{i}]", fdid, alias)
