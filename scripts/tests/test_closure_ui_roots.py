@@ -71,8 +71,11 @@ class UiRootsTests(unittest.TestCase):
         self.assertEqual({row['locations'][0] for row in assets}, {'textures/301.blp', 'textures/302.blp', 'textures/303.blp'})
 
     def test_world_ui_sheets_use_exact_flat_paths_and_both_skin_products(self):
-        expected = {'wow': {131028, 4505182, 1300837, 959719, 137057, 312922},
-                    'wowf': {8311977, 8165538}}
+        expected = {
+            'wow': {131028, 4505182, 1300837, 959719, 137057, 312922,
+                    130949, 131129, 1537274, 5390329, 4691255},
+            'wowf': {8311977, 8165538, 8069118},
+        }
         for fdids in expected.values():
             for fdid in fdids:
                 self.put(f'textures/{fdid}.blp', b'BLP2 sheet fixture')

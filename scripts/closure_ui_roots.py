@@ -18,6 +18,13 @@ WORLD_UI_TEXTURES = (
     ("wow", 131028, "native default world cursor"),
     ("wow", 137057, "Forever HUD flare_panel tooltip border"),
     ("wow", 312922, "Forever HUD flare_panel dark backdrop"),
+    # FOREVER_CHAT_HEADER_FDIDS and the eager Bags UI mount.
+    ("wow", 130949, "Forever chat menu glyph"),
+    ("wow", 131129, "Forever chat channel glyph"),
+    ("wow", 1537274, "Forever chat social glyph sheet"),
+    ("wow", 5390329, "Forever chat volume glyph sheet"),
+    ("wow", 4691255, "shared Retail bag bar sheet"),
+    ("wowf", 8069118, "Forever bag window horizontal metal sheet"),
     ("wow", 4505182, "Modern nameplate cast sheet"),
     ("wow", 1300837, "nameplate interrupt shield sheet"),
     ("wow", 959719, "nameplate cast glow"),
