@@ -19,6 +19,7 @@ import sqlite3
 import db2_dbd
 import export_db2_csv as wdc
 from closure_db2_policy import parse_external_key_ids, parse_keyring_ids
+from closure_nonmodel_receipts import RETAIL_ROOT_ALIASES
 from server_db2 import SERVER_SCRIPTS, db2_casc
 from stage_mount_model_assets import authenticate_install
 
@@ -106,6 +107,35 @@ def snapshot_key_census(output, identity, payloads):
     return census, keys
 
 
+def write_runtime_routes(directory, receipt, current_roots):
+    """Prepare routes only after the export covers all previously served CSVs."""
+    index = directory / 'receipt-routes.json'
+    index.unlink(missing_ok=True)
+    if json.loads((directory / 'receipt.json').read_text()) != receipt:
+        raise ValueError(f'export receipt differs from {directory / "receipt.json"}')
+    tables = {f'{name}.csv': row['csv_sha256'] for name, row in receipt['tables'].items()}
+    exported = {path.relative_to(directory).as_posix() for path in directory.rglob('*.csv')}
+    if exported != tables.keys() or not exported:
+        raise ValueError(f'{directory}: export receipt/CSV set differs: {sorted(exported ^ tables.keys())}')
+    previous = set()
+    aliases = set()
+    for root in current_roots:
+        active = root / 'db2/active'
+        previous.update(path.relative_to(active).as_posix() for path in active.rglob('*.csv'))
+        aliases.update(name for name in RETAIL_ROOT_ALIASES if (root / name).is_file())
+    missing = (previous | aliases) - exported
+    if missing:
+        raise ValueError(f'{directory}: cannot activate without routed CSVs {sorted(missing)}')
+    for name, digest in tables.items():
+        if sha(directory / name) != digest:
+            raise ValueError(f'{directory / name}: CSV SHA-256 differs from export receipt')
+    build = receipt['identity']['build']
+    route = {'product': 'wow', 'receipt': f'db2/{build}/receipt.json'}
+    document = {'tables': dict.fromkeys(sorted(tables), route), 'aliases': dict.fromkeys(sorted(aliases), route)}
+    index.write_text(json.dumps(document, indent=2) + '\n')
+    return index
+
+
 def export_tables(args):
     definitions = validate_definitions(args.definitions, args.schema_commit)
     identity, roots = authenticate_install(args.install)
@@ -183,7 +213,10 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--schema-commit', default=DBD_COMMIT, help='exact clean WoWDBDefs commit; recorded in receipts')
     parser.add_argument('--install', type=Path, default=Path('/syncthing/World of Warcraft'))
-    export_tables(parser.parse_args())
+    args = parser.parse_args()
+    receipt = export_tables(args)
+    directory = args.output / 'db2' / receipt['identity']['build']
+    write_runtime_routes(directory, receipt, (args.engine / 'data', args.server / 'data'))
 
 
 if __name__ == '__main__':

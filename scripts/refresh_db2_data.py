@@ -9,7 +9,6 @@ import csv
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -42,9 +41,10 @@ def prepare_cache_root(args, receipt):
     snapshot = args.output / 'db2' / receipt['identity']['build']
     root.mkdir(parents=True, exist_ok=True)
     (root / 'cache').mkdir(exist_ok=True)
+    link_file(snapshot, root / 'db2' / snapshot.name)
     link_file(snapshot, root / 'db2/active')
-    # Root projections remain explicit references to the same authenticated snapshot.
-    for source in (args.engine / 'data').glob('*.csv'):
+    # Project the same verified sources that the publication manifest will install.
+    for source in (args.canonical_engine / 'data').glob('*.csv'):
         if source.stem in receipt['tables']:
             link_file(snapshot / source.name, root / source.name)
     # Published Forever inputs retain their original product/build identity.
@@ -123,6 +123,8 @@ def prepare_housing_cache(args, receipt, root):
 def prepare_manifest(args, receipt, root):
     build = receipt['identity']['build']
     snapshot = args.output / 'db2' / build
+    if not (snapshot / 'receipt-routes.json').is_file():
+        raise ValueError(f'{snapshot}: no validated receipt-routes.json for activation')
     entries = []
     destinations = set()
     def add(source, destination):
@@ -181,6 +183,9 @@ def main():
         if args.output.is_relative_to((repository / 'data').resolve()):
             raise ValueError(f'output must be private, not canonical {repository / "data"}')
     receipt = refresh_db2_install.export_tables(args)
+    canonical_roots = (args.canonical_engine / 'data', args.canonical_server / 'data')
+    snapshot = args.output / 'db2' / receipt['identity']['build']
+    refresh_db2_install.write_runtime_routes(snapshot, receipt, canonical_roots)
     root = prepare_cache_root(args, receipt)
     regenerate_caches(args, receipt, root)
     prepare_housing_cache(args, receipt, root)
