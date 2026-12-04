@@ -1,13 +1,15 @@
 """Qualify selected native flat bytes and exported DB2s from existing receipts.
 
 Generic byte receipts are provenance/closure-extract.jsonl, not ModelAssetIndex.
-Exported tables use their own directory's receipt.json. Never extract, select an
-alternate path/product, or promote hash-only UI inventories into source identity.
+Exported tables use the receipt selected for their exact runtime path. Never
+extract, try another product after a failed route, or promote hash-only UI
+inventories into source identity.
 """
 
 from collections import defaultdict
 import hashlib
 import json
+from pathlib import Path
 import struct
 
 from asset_closure import RUNTIME_STARS_FDID
@@ -54,6 +56,61 @@ def record_input(graph, path):
     )
 
 
+def table_receipt_route(graph, relative, requested):
+    if relative.startswith("db2/forever/"):
+        directory, key = "db2/forever", relative.removeprefix("db2/forever/")
+        section, mandatory = "tables", True
+        allowed = {"wow_classic_beta", "wowf"}
+        if requested != "wow_classic_beta":
+            raise ValueError(f"wrong Forever catalog product {requested}")
+    elif relative.startswith("db2/active/") and requested == "wow":
+        directory, key = "db2/active", relative.removeprefix("db2/active/")
+        section, mandatory, allowed = "tables", False, {"wow"}
+    elif "/" not in relative and requested == "wow":
+        directory, key = "db2/active", relative
+        section, mandatory, allowed = "aliases", False, {"wow"}
+    else:
+        return None
+    index = graph.data / directory / "receipt-routes.json"
+    if not index.is_file() and not mandatory:
+        return None
+    graph.input_file(index)
+    routes = json.loads(index.read_text()).get(section, {})
+    if key not in routes:
+        if mandatory:
+            raise ValueError(f"{index.relative_to(graph.data)} has no route for {key}")
+        return None
+    route = routes[key]
+    path = Path(route["receipt"])
+    if path.is_absolute() or ".." in path.parts or path.name != "receipt.json" or route["product"] not in allowed:
+        raise ValueError(f"invalid route for {key} in {index.relative_to(graph.data)}")
+    return graph.data / path, route["product"]
+
+
+def qualify_legacy_forever(graph, relative, entry, table, identity, receipt_path):
+    from closure_db2_policy import read_proof_input
+    from forever_70205_policy import frozen_section_keys
+
+    if (identity["product"], identity["build"], identity["build_key"]) != (
+        "wow_classic_beta", "1.60.1.70205", "842b2e5d11f8d6fe257a5b73bd5cf6c6"
+    ):
+        raise ValueError("historical DB2 receipt has the wrong product or build")
+    raw_path = table["historical_raw"]
+    raw_sha = table["db2_sha256"]
+    if Path(raw_path).name != f"{table['fdid']}.db2":
+        raise ValueError("historical raw path does not match the table FDID")
+    read_proof_input(graph, raw_path, raw_sha)
+    frozen_section_keys(Path(raw_path), raw_sha)
+    entry.update(
+        source_product=identity["product"],
+        actual_build=identity["build"],
+        identity_status="verified_historical_export",
+        unreadable_records=table.get("unreadable_records", 0),
+        export_receipt=str(receipt_path.relative_to(graph.data)),
+    )
+    return True
+
+
 def verify_table(graph, path, name, *, product=None, receipt_path=None):
     relative = str(path.relative_to(graph.data))
     graph.db2_policy_exclusions.pop(relative, None)
@@ -61,7 +118,15 @@ def verify_table(graph, path, name, *, product=None, receipt_path=None):
     if entry is None:
         return False
     entry.update(identity_status="unverified", source_product=None, actual_build=None)
-    if receipt_path is None:
+    requested = product if product is not None else graph.product
+    try:
+        route = table_receipt_route(graph, relative, requested)
+    except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+        graph.issue("missing_metadata_receipt", f"{relative}: {error}")
+        return False
+    if route is not None:
+        receipt_path, requested = route
+    elif receipt_path is None:
         receipt_path = path.parent / "receipt.json"
     if not receipt_path.is_file():
         graph.issue(
@@ -73,7 +138,6 @@ def verify_table(graph, path, name, *, product=None, receipt_path=None):
         return False
     document = json.loads(receipt_path.read_text())
     identity = document.get("identity", {})
-    requested = product if product is not None else graph.product
     if identity.get("product") != requested:
         graph.issue(
             "metadata_product_mismatch",
@@ -111,6 +175,12 @@ def verify_table(graph, path, name, *, product=None, receipt_path=None):
         )
         return False
     if table.get("content_authenticated") is not True:
+        if relative.startswith("db2/forever/") and "historical_raw" in table:
+            try:
+                return qualify_legacy_forever(graph, relative, entry, table, identity, receipt_path)
+            except (OSError, ValueError, KeyError) as error:
+                graph.issue("db2_policy_refused", f"{relative}: historical export: {error}")
+                return False
         if not table.get("readable_section_policy"):
             graph.issue(
                 "missing_metadata_receipt",

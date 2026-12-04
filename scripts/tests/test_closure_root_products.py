@@ -57,7 +57,7 @@ class RootProductTests(unittest.TestCase):
         if relative.endswith(".csv"):
             if relative.startswith("db2/1.60.1.70938/"):
                 product = "wowf"
-            elif relative.startswith("db2/1.60.1.70205/"):
+            elif relative.startswith("db2/forever/"):
                 product = "wow_classic_beta"
             else:
                 product = "wow"
@@ -81,6 +81,13 @@ class RootProductTests(unittest.TestCase):
                 "unreadable_records": 0,
             }
             receipt.write_text(json.dumps(document))
+            if relative.startswith("db2/forever/"):
+                index = self.data / "db2/forever/receipt-routes.json"
+                routes = json.loads(index.read_text()) if index.exists() else {"tables": {}}
+                routes["tables"][relative.removeprefix("db2/forever/")] = {
+                    "receipt": str(receipt.relative_to(self.data)), "product": product,
+                }
+                index.write_text(json.dumps(routes))
         return path
 
     def cache(self, name, sql):
@@ -155,14 +162,14 @@ class RootProductTests(unittest.TestCase):
                 b"NpcModelID,ItemSlot,ItemDisplayInfoID\n1,2,3\n"
             ),
             **{f"db2/1.60.1.70938/{name}.csv": raw for name, raw in atlas.items()},
-            "db2/1.60.1.70205/CreatureDisplayInfo.csv": (
+            "db2/forever/CreatureDisplayInfo.csv": (
                 b"ID,ExtendedDisplayInfoID\n100,20\n"
             ),
-            "db2/1.60.1.70205/NPCModelItemSlotDisplayInfo.csv": (
+            "db2/forever/NPCModelItemSlotDisplayInfo.csv": (
                 b"NpcModelID,ItemSlot,ItemDisplayInfoID\n20,1,60\n"
             ),
             **{
-                f"db2/1.60.1.70205/items/{name}.csv": raw
+                f"db2/forever/items/{name}.csv": raw
                 for name, raw in {**items, **icons}.items()
             },
             **{f"{name}.csv": raw for name, raw in icons.items()},
@@ -255,7 +262,7 @@ class RootProductTests(unittest.TestCase):
         from closure_seeds import record_runtime_terrain_and_spell_metadata
         from test_closure_wmo_liquid import root, group
 
-        for directory, texture in [("active", 101), ("1.60.1.70205", 102), ("fixture", 999)]:
+        for directory, texture in [("active", 101), ("forever", 102), ("fixture", 999)]:
             tables = {
                 "LiquidType": b"ID,MaterialID\n13,1\n",
                 "LiquidMaterial": b"ID\n1\n",
@@ -297,7 +304,7 @@ class RootProductTests(unittest.TestCase):
             destination = bundle / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes((self.data / relative).read_bytes())
-        for directory, product in [("active", "wow"), ("1.60.1.70205", "wow_classic_beta")]:
+        for directory, product in [("active", "wow"), ("forever", "wow_classic_beta")]:
             for name in tables:
                 relative = f"db2/{directory}/{name}.csv"
                 self.assertEqual(inputs[relative]["identity_status"], "verified_export")
@@ -327,7 +334,7 @@ class RootProductTests(unittest.TestCase):
     def test_forever_terrain_uses_retail_ground_detail_catalog_and_model_receipt(self):
         from test_asset_closure import ints
 
-        for directory, doodad, fdid in [("active", 20, 200), ("1.60.1.70205", 21, 201)]:
+        for directory, doodad, fdid in [("active", 20, 200), ("forever", 21, 201)]:
             self.put(f"db2/{directory}/GroundEffectTexture.csv",
                      f"ID,DoodadID_0\n10,{doodad}\n".encode())
             self.put(f"db2/{directory}/GroundEffectDoodad.csv",
@@ -350,19 +357,19 @@ class RootProductTests(unittest.TestCase):
         material = 'ItemDisplayInfoModelMatRes.csv'
         self.put('db2/active/' + material, b'ID,Value\n1,20\n')
         self.put(material, b'ID,Value\n1,10\n')
-        directories = {'active': 'wow', '1.60.1.70205': 'wow_classic_beta'}
+        directories = {'active': 'wow', 'forever': 'wow_classic_beta'}
         names = ('ChrRaces', 'ComponentModelFileData', 'ComponentTextureFileData', 'HelmetGeosetData')
         for directory in directories:
             for name in names:
                 self.put(f'db2/{directory}/{name}.csv', b'ID,Value\n1,2\n')
-        self.put('db2/1.60.1.70205/ItemDisplayInfo.csv', b'ID,Value\n1,3\n')
+        self.put('db2/forever/ItemDisplayInfo.csv', b'ID,Value\n1,3\n')
         graph = self.graph()
         record_runtime_terrain_and_spell_metadata(graph)
         self.assertEqual(graph.inputs[material]['identity_status'], 'unverified')
         for directory, product in directories.items():
             for name in names:
                 self.assertEqual(graph.inputs[f'db2/{directory}/{name}.csv']['source_product'], product)
-        missing = 'db2/1.60.1.70205/HelmetGeosetData.csv'
+        missing = 'db2/forever/HelmetGeosetData.csv'
         (self.data / missing).unlink()
         graph = self.graph()
         record_runtime_terrain_and_spell_metadata(graph)
@@ -446,7 +453,7 @@ class RootProductTests(unittest.TestCase):
         forever = b"ID,Directory,MapName_lang,WdtFileDataID\n1,replaced,ID collision,201\n2,RETAIL,Directory collision,202\n3,forever,Forever,301\n"
         self.put("db2/fixture/Map.csv", retail)
         self.put("db2/active/Map.csv", retail)
-        self.put("db2/1.60.1.70205/Map.csv", forever)
+        self.put("db2/forever/Map.csv", forever)
         for wdt, adt in [(101, 501), (301, 601)]:
             self.put(
                 f"terrain/{wdt}.wdt",
@@ -564,7 +571,7 @@ class RootProductTests(unittest.TestCase):
     def test_explicit_owned_item_sources_do_not_use_borrowed_npc_resource_groups(self):
         for source, build, product, fdid in [
             ("Retail", "active", "wow", 10),
-            ("Forever70205", "1.60.1.70205", "wow_classic_beta", 20),
+            ("Forever70205", "forever", "wow_classic_beta", 20),
         ]:
             items = f"db2/{build}" + ("/items" if source == "Forever70205" else "")
             self.put(

@@ -162,7 +162,7 @@ def record_world_class_shields(graph, characters):
 def record_character_select_metadata(graph):
     sources = (
         ("db2/active", "wow", ("ChrRaces", "ChrClasses", "UiTextureKit")),
-        ("db2/1.60.1.70205", "wow_classic_beta", ("ChrRaces",)),
+        ("db2/forever", "wow_classic_beta", ("ChrRaces",)),
         ("", "wow", ("WarbandScene", "WarbandScenePlacement", "WarbandScenePlacementOption")),
     )
     for directory, product, names in sources:
@@ -204,7 +204,7 @@ def selected_loading_screens(graph, maps, regions):
     for spec in maps:
         product = spec.get("product", graph.product)
         if product not in catalogs:
-            directory = "db2/active" if product == "wow" else "db2/1.60.1.70205"
+            directory = "db2/active" if product == "wow" else "db2/forever"
             catalogs[product] = Catalogs(graph, source=(directory, product))
         row = catalogs[product].index("Map").get(spec["id"])
         screens = set(by_map[spec["id"]])

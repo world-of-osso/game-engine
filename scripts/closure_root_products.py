@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from asset_closure import ascii_lower
 from closure_seeds import Catalogs, number, readonly, seed_terrain, seed_skyboxes
 
-SOURCES = {"wow": "db2/active", "wow_classic_beta": "db2/1.60.1.70205"}
+SOURCES = {"wow": "db2/active", "wow_classic_beta": "db2/forever"}
 ITEM_SOURCES = {"Retail": "wow", "Forever70205": "wow_classic_beta"}
 
 

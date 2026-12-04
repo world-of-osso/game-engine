@@ -84,7 +84,7 @@ class TerrainReferences:
         if product not in self.liquid_catalogs:
             directory = {
                 "wow": "db2/active",
-                "wow_classic_beta": "db2/1.60.1.70205",
+                "wow_classic_beta": "db2/forever",
             }[product]
             self.liquid_catalogs[product] = Catalogs(
                 self.graph, source=(directory, product)

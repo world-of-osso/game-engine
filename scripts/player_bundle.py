@@ -263,7 +263,7 @@ def loading_screen_texture_fdids(root):
     retail = read_db2_rows(root, 'Map')
     map_ids = {row['ID'] for row in retail}
     directories = {row['Directory'].lower() for row in retail}
-    forever = [row for row in read_db2_rows(root, 'Map', '1.60.1.70205')
+    forever = [row for row in read_db2_rows(root, 'Map', 'forever')
                if row['ID'] not in map_ids and row['Directory'].lower() not in directories]
     regions = read_db2_rows(root, 'MapLoadingScreen')
     screen_ids = {row['LoadingScreenID'] for row in [*retail, *forever, *regions]}

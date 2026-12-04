@@ -54,7 +54,7 @@ class PlayerSourceTests(unittest.TestCase):
             "CreatureModelData": "ID,FileDataID\n218,20\n219,21\n",
             "ChrCustomizationReq": "ID,ReqType,ClassMask,RaceMasks_0,RaceMasks_1\n1,1,0,0,1\n",
         }
-        for directory, tables in [("active", retail), ("1.60.1.70205", forever)]:
+        for directory, tables in [("active", retail), ("forever", forever)]:
             for name, text in tables.items():
                 self.files.put(f"db2/{directory}/{name}.csv", text.encode())
         self.cache(
@@ -70,7 +70,7 @@ INSERT INTO skinned_models VALUES(31,31);
 """,
         )
         self.cache(
-            "db2/1.60.1.70205/cache/customization-v6.sqlite",
+            "db2/forever/cache/customization-v6.sqlite",
             CUSTOMIZATION_SCHEMA
             + """
 INSERT INTO options VALUES(8,218,0,0),(9,219,0,0),(99,999,0,0);
@@ -108,7 +108,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
     def test_runtime_catalog_reads_both_products_for_a_single_retail_character(self):
         from closure_player_roots import record_runtime_player_catalogs
 
-        for directory in ('active', '1.60.1.70205'):
+        for directory in ('active', 'forever'):
             for name in ('ChrRaces', 'ChrCustomizationReqChoice'):
                 self.files.put(f'db2/{directory}/{name}.csv', b'ID,Value\n1,2\n')
         for name in ('ItemModifiedAppearance', 'ItemAppearance', 'ItemDisplayInfo',
@@ -116,11 +116,11 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
                      'HelmetGeosetData', 'ComponentTextureFileData', 'ComponentModelFileData',
                      'ItemDisplayInfoModelMatRes'):
             self.files.put(f'db2/active/{name}.csv', b'ID,Value\n1,2\n')
-        for relative in ('cache/char_texture-v2.sqlite', 'db2/1.60.1.70205/cache/char_texture-v2.sqlite'):
+        for relative in ('cache/char_texture-v2.sqlite', 'db2/forever/cache/char_texture-v2.sqlite'):
             self.cache(relative, 'CREATE TABLE layouts(id); INSERT INTO layouts VALUES(103);')
         graph = ReceiptClosure(self.data, {}, 'wow', 'active')
         record_runtime_player_catalogs(graph)
-        forever_body = 'db2/1.60.1.70205/CreatureModelData.csv'
+        forever_body = 'db2/forever/CreatureModelData.csv'
         self.assertEqual(graph.inputs[forever_body]['source_product'], 'wow_classic_beta')
         self.assertIn('db2/active/ChrCustomizationReqChoice.csv', graph.inputs)
         helmet = 'db2/active/HelmetGeosetData.csv'
@@ -128,7 +128,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         self.assertIn('db2/active/ComponentTextureFileData.csv', graph.inputs)
         self.assertIn('db2/active/ComponentModelFileData.csv', graph.inputs)
         self.assertIn('cache/char_texture-v2.sqlite', graph.inputs)
-        self.assertIn('db2/1.60.1.70205/cache/customization-v6.sqlite', graph.inputs)
+        self.assertIn('db2/forever/cache/customization-v6.sqlite', graph.inputs)
         # Importer-only CSVs may be absent in an immutable staged player bundle.
         self.assertFalse(any(code == 'missing_metadata_file' for code, _, _ in graph.unresolved))
         (self.data / forever_body).unlink()
@@ -186,7 +186,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
 
     def test_missing_forever_body_mapping_never_uses_retail_placeholder(self):
         self.files.put(
-            "db2/1.60.1.70205/ChrRaceXChrModel.csv",
+            "db2/forever/ChrRaceXChrModel.csv",
             b"ID,ChrRacesID,ChrModelID,Sex\n1,1,218,0\n",
         )
         result = self.run_graph([{"race": 95, "sex": 0, "choices": "all"}])
@@ -199,7 +199,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         )
 
     def test_missing_forever_customization_cache_never_reads_retail_cache(self):
-        (self.data / "db2/1.60.1.70205/cache/customization-v6.sqlite").unlink()
+        (self.data / "db2/forever/cache/customization-v6.sqlite").unlink()
         result = self.run_graph([{"race": 95, "sex": 0, "choices": "all"}])
         actual = {
             (row["requested_product"], row["fdid"])
@@ -209,7 +209,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         self.assertTrue(
             any(
                 issue["code"] == "missing_metadata_file"
-                and "1.60.1.70205/cache/customization-v6.sqlite" in issue["reason"]
+                and "forever/cache/customization-v6.sqlite" in issue["reason"]
                 for issue in result["unresolved"]
             )
         )
@@ -304,11 +304,11 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
             b"2,82927\n3,82929\n4,82930\n5,82931\n",
         )
         self.files.put(
-            "db2/1.60.1.70205/items/ItemModifiedAppearance.csv",
+            "db2/forever/items/ItemModifiedAppearance.csv",
             b"ID,ItemID,ItemAppearanceID\n1,157656,2\n",
         )
         self.files.put(
-            "db2/1.60.1.70205/items/ItemAppearance.csv",
+            "db2/forever/items/ItemAppearance.csv",
             b"ID,ItemDisplayInfoID\n2,82928\n",
         )
         for product_path, displays, models, textures, material_rows in [
@@ -330,7 +330,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
                 [(82927, 79208, 79209)],
             ),
             (
-                "db2/1.60.1.70205",
+                "db2/forever",
                 [(82928, 51, 80207)],
                 [(464823, 51)],
                 [
@@ -382,7 +382,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
                 self.files.put(f"{product_path}/{table}.csv", content.encode())
             product = (
                 "wow_classic_beta"
-                if product_path == "db2/1.60.1.70205"
+                if product_path == "db2/forever"
                 else "wow"
             )
             for fdid, _resource in textures:

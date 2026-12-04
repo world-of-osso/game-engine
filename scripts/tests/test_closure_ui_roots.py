@@ -41,7 +41,7 @@ class UiRootsTests(unittest.TestCase):
             tables[name] = {'content_authenticated': True, 'unreadable_records': 0,
                             'csv_sha256': hashlib.sha256(content).hexdigest()}
         self.put('db2/active/receipt.json', json.dumps({'identity': {'product': 'wow', 'build': '12.1.5.70448', 'build_key': 'ab'*16}, 'tables': tables}).encode())
-        self.put('db2/1.60.1.70205/ChrRaces.csv', b'ID,Value\n95,2\n')
+        self.put('db2/forever/ChrRaces.csv', b'ID,Value\n95,2\n')
 
     def put(self, relative, data):
         path = self.data / relative
@@ -161,7 +161,7 @@ class UiRootsTests(unittest.TestCase):
         record_character_select_metadata(graph)
         for path in self.entire_source:
             self.assertEqual(graph.inputs[path]['identity_status'], 'verified_export')
-        forever = 'db2/1.60.1.70205/ChrRaces.csv'
+        forever = 'db2/forever/ChrRaces.csv'
         self.assertEqual(graph.inputs[forever]['identity_status'], 'unverified')
         self.assertTrue(any(code == 'missing_metadata_receipt' and forever in reason
                             for code, reason, _ in graph.unresolved))

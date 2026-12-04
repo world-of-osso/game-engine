@@ -28,6 +28,48 @@ class ReceiptClosureTests(unittest.TestCase):
         self.keys = {"wow": "a" * 32, "wow_classic_beta": "b" * 32}
         self.builds = {"wow": "12.1.5.70448", "wow_classic_beta": "1.60.1.70450"}
 
+    def test_runtime_receipt_routes_preserve_the_actual_source_build(self):
+        raw = b"ID,Name\n27,Same literal row\n"
+        source = self.put("db2/12.1.5.70961/Item.csv", raw)
+        receipt = source.with_name("receipt.json")
+        doc = json.loads(receipt.read_text())
+        doc["identity"]["build"] = "12.1.5.70961"
+        receipt.write_text(json.dumps(doc))
+        active = self.put("db2/active/Item.csv", raw)
+        loose = self.put("Item.csv", raw)
+        route = {"receipt": str(receipt.relative_to(self.data)), "product": "wow"}
+        self.put("db2/active/receipt-routes.json", json.dumps({
+            "tables": {"Item.csv": route}, "aliases": {"Item.csv": route},
+        }).encode())
+        graph = ReceiptClosure(self.data, {}, "wow", "active")
+        for path in (active, loose):
+            self.assertTrue(graph.verify_metadata(path, "Item"))
+            self.assertEqual(graph.inputs[str(path.relative_to(self.data))]["actual_build"], "12.1.5.70961")
+        receipt.unlink()
+        self.assertFalse(graph.verify_metadata(active, "Item"))
+        self.assertTrue(any("db2/12.1.5.70961/receipt.json" in issue[1] for issue in graph.unresolved))
+        self.assertTrue(active.with_name("receipt.json").is_file())
+
+    def test_forever_routes_distinguish_logical_owner_from_actual_export_product(self):
+        raw = b"ID,Name\n95,Skyborne\n"
+        source = self.put("db2/1.60.1.71139/ChrRaces.csv", raw)
+        receipt = source.with_name("receipt.json")
+        doc = json.loads(receipt.read_text())
+        doc["identity"].update(product="wowf", build="1.60.1.71139")
+        receipt.write_text(json.dumps(doc))
+        active = self.put("db2/forever/ChrRaces.csv", raw)
+        route = {"receipt": str(receipt.relative_to(self.data)), "product": "wowf"}
+        index = self.put("db2/forever/receipt-routes.json", json.dumps({
+            "tables": {"ChrRaces.csv": route},
+        }).encode())
+        graph = ReceiptClosure(self.data, {}, "wow_classic_beta", "forever")
+        self.assertTrue(graph.verify_metadata(active, "ChrRaces"))
+        self.assertEqual(graph.inputs["db2/forever/ChrRaces.csv"]["source_product"], "wowf")
+        self.assertEqual(graph.inputs["db2/forever/ChrRaces.csv"]["actual_build"], "1.60.1.71139")
+        index.unlink()
+        self.assertFalse(graph.verify_metadata(active, "ChrRaces"))
+        self.assertTrue(any("db2/forever/receipt-routes.json" in issue[1] for issue in graph.unresolved))
+
     def put(self, relative, raw):
         path = self.data / relative
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -808,11 +808,11 @@ def record_runtime_metadata(graph):
         ),
         ("db2/1.60.1.70938", "wowf", atlas_tables),
         (
-            "db2/1.60.1.70205",
+            "db2/forever",
             "wow_classic_beta",
             ("CreatureDisplayInfo", "NPCModelItemSlotDisplayInfo"),
         ),
-        ("db2/1.60.1.70205/items", "wow_classic_beta", (*item_tables, *icon_tables)),
+        ("db2/forever/items", "wow_classic_beta", (*item_tables, *icon_tables)),
         ("", "wow", icon_tables),
     )
     for directory, product, names in sources:
@@ -861,7 +861,7 @@ def record_runtime_terrain_and_spell_metadata(graph):
         ),
         # NPC borrowed equipment reads the historical mixed component/helmet
         # catalogs as currently shipped, separate from owned player gear.
-        ("db2/1.60.1.70205", "wow_classic_beta", (*liquid_tables,
+        ("db2/forever", "wow_classic_beta", (*liquid_tables,
             "ItemDisplayInfo", "ChrRaces", "ComponentModelFileData",
             "ComponentTextureFileData", "HelmetGeosetData")),
         ("", "wow", ("ItemDisplayInfoModelMatRes",)),
@@ -910,8 +910,8 @@ def record_runtime_lighting(graph):
         ("", "wow", light_tables, "db2/active"),
         ("db2/active", "wow", param_tables, "db2/active"),
         (
-            "db2/1.60.1.70205", "wow_classic_beta",
-            (*light_tables, *param_tables), "db2/1.60.1.70205",
+            "db2/forever", "wow_classic_beta",
+            (*light_tables, *param_tables), "db2/forever",
         ),
     )
     for directory, product, names, receipt_dir in sources:
