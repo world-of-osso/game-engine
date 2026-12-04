@@ -1,8 +1,8 @@
 """Receipt-selected auditor model IO, separate from raw producer byte discovery.
 
 Native references: assets/creature.rs authored_asset_resolver/cache_model_files/
-cache_model_textures. Model children use the owning model's namespace.
-Native WMO roots, groups and materials select each asset's own receipt before IO.
+cache_model_textures. Model children select each asset's unique product receipt.
+Native WMO roots, groups and materials also select each asset's own receipt before IO.
 """
 
 from collections import Counter
@@ -110,13 +110,15 @@ class ReceiptClosure(RawByteGraph):
             and kind in MODEL_KINDS
             and (not parent or parent["receipt_selected"] or kind == "m2")
         )
-        build_key = (
-            parent["asset_build_key"]
-            if scoped and parent and parent["receipt_selected"] and not wmo_parent
-            else (receipt["build_key"] if scoped and receipt else "")
+        # Native dependent_asset_path selects the unique product/FDID/kind owner,
+        # even when its build differs from the referring model's build.
+        owner = receipt if scoped else None
+        return (
+            product,
+            owner["build_key"] if owner else "",
+            scoped,
+            owner["path"] if owner else None,
         )
-        path = asset_path(product, build_key, fdid, kind) if build_key else None
-        return product, build_key, scoped, path
 
     def asset_key(self, fdid, kind):
         product, key, scoped, _ = self.request(fdid, kind)
@@ -202,12 +204,13 @@ class ReceiptClosure(RawByteGraph):
             source_product=None, actual_build=None, identity_status="unverified"
         )
         path = next(iter(asset["locations"]), None)
-        receipt = self.scoped_receipts.get(path)
+        receipt = self.receipts.get(
+            (asset["requested_product"], asset["fdid"], asset["type"])
+        )
         if receipt is None:
-            code = "missing_scoped_receipt" if path else "missing_asset_receipt"
             self.issue(
-                code,
-                f"{asset['requested_product']} {asset['fdid']}.{asset['type']} expected {path or 'matching product receipt'}",
+                "missing_asset_receipt",
+                f"{asset['requested_product']} {asset['fdid']}.{asset['type']} expected matching product receipt",
                 asset["fdid"],
             )
             asset.update(present=False, present_files=[], size=None, sha256=None)
@@ -215,27 +218,13 @@ class ReceiptClosure(RawByteGraph):
         found = super().inspect(asset)
         if found is None:
             return None
-        owner = self.receipts.get(
-            (asset["requested_product"], asset["fdid"], asset["type"])
-        )
-        if owner is None or any(
-            receipt[field] != owner[field] for field in ["bytes", "sha256"]
-        ):
-            self.issue(
-                "alias_receipt_mismatch",
-                f"{path}: alias has no matching same-product receipt owner",
-                asset["fdid"],
-            )
-            return None
         with found.open("rb") as stream:
             md5 = hashlib.file_digest(stream, "md5").hexdigest()
         valid = (
             asset["size"] == receipt["bytes"]
             and asset["sha256"] == receipt["sha256"]
-            and md5 == owner["content_key"]
+            and md5 == receipt["content_key"]
         )
-        if receipt.get("content_key"):
-            valid = valid and md5 == receipt["content_key"]
         if not valid:
             self.issue(
                 "receipt_payload_mismatch",
@@ -245,7 +234,7 @@ class ReceiptClosure(RawByteGraph):
             return None
         asset.update(
             source_product=receipt["product"],
-            actual_build=owner["build"],
+            actual_build=receipt["build"],
             identity_status="verified_receipt",
         )
         return found
@@ -294,6 +283,6 @@ class ReceiptClosure(RawByteGraph):
             row["identity_status"] != "verified_receipt" for row in result["assets"]
         )
         result["io_policy"] = (
-            "Receipt-selected model roots and owning namespaces; actual flat ADT/WMO/texture/sound bytes require separate matching source receipts, never scoped substitution. DB2 exports require matching table receipts. RawByteGraph is producer discovery, not audit."
+            "Receipt-selected model roots and independent dependency owners; actual flat ADT/WMO/texture/sound bytes require separate matching source receipts, never scoped substitution. DB2 exports require matching table receipts. RawByteGraph is producer discovery, not audit."
         )
         return result

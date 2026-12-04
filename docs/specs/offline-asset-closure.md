@@ -15,7 +15,7 @@ Offline audit tooling in `scripts/asset_closure.py` computes a content-rooted de
 - [x] Report unknown joins, malformed bytes, missing expansion boundaries and conflicting local aliases instead of silently dropping dependencies.
 - [x] Resolve named references with the runtime's persisted-local precedence and surviving SQLite import binding, not largest/minimum FDID heuristics; retain displacement gaps. Prefer declared Map.WdtFileDataID, M2 TXID and ADT MDID over stale names; a present TXID/MDID never falls back to names for zero/short slots. Hash the explicit read-only local-listfile snapshot used by the audit.
 - [ ] Select full catalogs through configuration without changing the traversal; label approximate full-scope file/byte estimates separately from proven coverage.
-- [x] Auditor model roots require a matching product/FDID/kind receipt; read and validate scoped payloads,never unqualified flat or another product's bytes. Model-owned SFID/SKID/animation/texture dependencies use the owning model namespace,including authenticated same-product aliases. Keep different products/build namespaces distinct in one graph. Native WMO geometry and materials select each same-product receipt owner independently, including root, groups and textures; a missing chosen owner payload is an error, never a flat substitute. Unindexed WMO requests retain the separate native flat-reader contract, as do flat ADT inputs, and require their own actual flat provenance. `RawByteGraph` is an explicitly named producer/parser discovery helper,not an auditor or missing-receipt fallback.
+- [x] Auditor model roots require a matching product/FDID/kind receipt; read and validate scoped payloads,never unqualified flat or another product's bytes. Model-owned SFID/SKID/animation/bone/texture dependencies select the unique same-product receipt owner independently of the referring model's build. Retain the owner's build and all incoming product/build-qualified edges; do not request numeric or model-named aliases. Native WMO geometry and materials select each same-product receipt owner independently, including root, groups and textures; a missing chosen owner payload is an error, never a flat substitute. Unindexed WMO requests retain the separate native flat-reader contract, as do flat ADT inputs, and require their own actual flat provenance. `RawByteGraph` is an explicitly named producer/parser discovery helper,not an auditor or missing-receipt fallback.
 
 ## Root ownership
 
@@ -59,7 +59,7 @@ Offline audit tooling in `scripts/asset_closure.py` computes a content-rooted de
 ## Tests asserting this spec
 
 - `scripts/tests/test_asset_closure.py` — concrete raw producer binary chains, WMO GFID-group MOTX offset-zero textures, catalog joins, missing/malformed dependencies, cycles, aliases and census.
-- `scripts/tests/test_closure_receipts.py` — actual CLI scoped-only descendants,mixed-product same-FDID roots,owning-build companion aliases,wrong-product/legacy rejection,corrupt payload rejection and independent native WMO root/group/material owner selection, with no fallback after a receipt is selected.
+- `scripts/tests/test_closure_receipts.py` — actual CLI scoped-only descendants,mixed-product same-FDID roots,independent companion owners across builds,wrong-product/legacy rejection,corrupt payload rejection and independent native WMO root/group/material owner selection, with no fallback after a receipt is selected.
 - `scripts/tests/test_closure_root_products.py` — native Retail ID/directory map precedence,sourced display/model/material roots,missing source refusal and source-local owned item isolation; ignored RED fixtures are pushed before implementation.
 - `scripts/tests/test_closure_player_sources.py` — four Skyborne pair overlays, unchanged Retail Human, missing Forever mapping/cache refusal, authored requirement bits, and all starting-item texture variants with source identity.
 - `scripts/tests/test_closure_nonmodel_receipts.py` — ignored RED-first flat texture/sound product/path/content checks,historical receipt selection,hash-only provenance refusal,native flat icons and authenticated/partial/corrupt/missing DB2 export receipts.
@@ -121,16 +121,7 @@ preflight and publication before any payload or index writes; opaque closure
 nodes remain audit evidence rather than native index members.
 New staged fragments must dedupe against the canonical base index
 and every fragment, then reject remaining duplicate asset identities; raw path repairs
-must not create another product/FDID/kind owner. An identical authenticated asset
-required at another model-build namespace must retain that requested path as a
-provenance alias, without changing its unique existing owner. Alias metadata is
-not another asset owner: preserved rows can omit build/content-key fields. The
-auditor validates selected alias bytes against the same-product unique owner's
-size,SHA256 and content key and records that owner's actual build; it never
-infers origin from the alias directory or reads model-named legacy aliases in
-place of numeric SFID/SKID inputs. Alias dedupe includes
-the build namespace; same relative paths in different builds are distinct physical
-requirements. Different content remains a conflict, never an alias or runtime fallback.
+must not create another product/FDID/kind owner. Existing producer alias metadata is not another asset owner: preserved rows can omit build/content-key fields. The runtime and receipt auditor select only the unique asset owner; historical aliases are not required payloads. Publication deduplicates aliases by build namespace and matching bytes. Different content remains a conflict, never a second owner or runtime fallback.
 This bounded inventory does not verify
 the entire legacy catalog.
 
