@@ -976,11 +976,15 @@ def seed_runtime_fonts(graph):
 
 
 def seed_catalogs(graph, world_path, config):
+    from closure_ui_roots import record_character_select_metadata, seed_loading_art
+
     catalogs = Catalogs(graph)
     graph.seeds = dict(config)
     record_runtime_metadata(graph)
     seed_runtime_login_art(graph)
     seed_runtime_fonts(graph)
+    if config["characters"]:
+        record_character_select_metadata(graph)
     maps = config["maps"]
     if maps:
         record_runtime_terrain_and_spell_metadata(graph)
@@ -1005,6 +1009,7 @@ def seed_catalogs(graph, world_path, config):
     else:
         tiles = seed_terrain(graph, {"maps": maps})
         seed_skyboxes(graph, catalogs, {map_spec["id"] for map_spec in maps})
+    seed_loading_art(graph, graph.seeds.get("map_sources", maps))
     characters, player_displays = seed_characters(graph, catalogs, config["characters"])
     with readonly(world_path) as db:
         if config["npc_displays"] == "all":

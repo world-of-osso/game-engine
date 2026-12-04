@@ -1,0 +1,76 @@
+"""Selected map loading artwork and character-select catalog roots."""
+
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from asset_closure import RawByteGraph
+from closure_receipts import ReceiptClosure
+from closure_ui_roots import LOADING_ART, record_character_select_metadata, seed_loading_art
+
+
+class UiRootsTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.data = Path(temp.name)
+        self.put('db2/active/Map.csv', b'ID,LoadingScreenID\n0,4\n1,5\n')
+        self.put('db2/active/LoadingScreens.csv', b'ID,MainImageFileDataID,NarrowScreenFileDataID,WideScreenFileDataID,WideScreen169FileDataID\n4,0,301,302,0\n5,305,0,0,0\n664,303,304,0,0\n')
+        self.put('db2/active/MapLoadingScreen.csv', b'ID,MapID,LoadingScreenID\n1,0,664\n2,1,5\n')
+        for fdid in range(301, 306):
+            self.put(f'textures/{fdid}.blp', b'BLP2 fixture')
+        for relative in LOADING_ART:
+            self.put(relative, b'generated PNG')
+        self.entire_source = ['db2/active/ChrRaces.csv', 'db2/active/ChrClasses.csv', 'db2/active/UiTextureKit.csv',
+                              'WarbandScene.csv', 'WarbandScenePlacement.csv', 'WarbandScenePlacementOption.csv']
+        tables = {}
+        for path in self.entire_source:
+            content = b'ID,Value\n1,2\n'
+            self.put(path, content)
+            tables[Path(path).stem] = {'content_authenticated': True, 'unreadable_records': 0,
+                                       'csv_sha256': hashlib.sha256(content).hexdigest()}
+        self.put('db2/active/receipt.json', json.dumps({'identity': {'product': 'wow', 'build': '12.1.5.70448', 'build_key': 'ab'*16}, 'tables': tables}).encode())
+        self.put('db2/1.60.1.70205/ChrRaces.csv', b'ID,Value\n95,2\n')
+
+    def put(self, relative, data):
+        path = self.data / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    def loading_audit(self):
+        graph = RawByteGraph(self.data, {}, 'wow', 'active')
+        seed_loading_art(graph, [{'id': 0, 'product': 'wow'}])
+        return graph.run()
+
+    def test_loading_art_uses_map_and_region_rows_and_main_precedence(self):
+        result = self.loading_audit()
+        self.assertEqual({row['fdid'] for row in result['assets']}, {301, 302, 303})
+        self.assertTrue(all(row['present'] for row in result['assets']))
+        inputs = {row['path']: row for row in result['inputs']}
+        for name in LOADING_ART:
+            self.assertEqual(inputs[name]['identity_status'], 'unverified_generated_artifact')
+        self.assertIn('db2/active/MapLoadingScreen.csv', inputs)
+
+    def test_missing_loading_texture_and_chrome_remain_exact_requests(self):
+        (self.data / 'textures/303.blp').unlink()
+        (self.data / LOADING_ART[0]).unlink()
+        result = self.loading_audit()
+        asset = next(row for row in result['assets'] if row['fdid'] == 303)
+        self.assertFalse(asset['present'])
+        self.assertEqual(asset['locations'], ['textures/303.blp'])
+        self.assertTrue(any(row['code'] == 'missing_generated_ui_art' and row['reason'] == LOADING_ART[0]
+                            for row in result['unresolved']))
+
+    def test_character_select_catalogs_use_native_paths_and_distinct_receipts(self):
+        graph = ReceiptClosure(self.data, {}, 'wow', 'active')
+        record_character_select_metadata(graph)
+        for path in self.entire_source:
+            self.assertEqual(graph.inputs[path]['identity_status'], 'verified_export')
+        forever = 'db2/1.60.1.70205/ChrRaces.csv'
+        self.assertEqual(graph.inputs[forever]['identity_status'], 'unverified')
+        self.assertTrue(any(code == 'missing_metadata_receipt' and forever in reason
+                            for code, reason, _ in graph.unresolved))
