@@ -14,6 +14,11 @@ impl Fixture {
         ));
         std::fs::create_dir_all(root.join("db2/active")).unwrap();
         std::fs::write(
+            root.join("db2/active/receipt.json"),
+            r#"{"identity":{"build":"12.1.5.70448"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
             root.join("db2/active/SpellShapeshiftForm.csv"),
             "ID,CreatureDisplayID\n",
         )
@@ -40,6 +45,11 @@ fn creature_import_follows_active_export_after_patch() {
     for (build, display, fdid) in [("12.1.0.69933", 4, 9001), ("12.1.5.70340", 5, 9002)] {
         let source = base.join(build);
         std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(
+            source.join("receipt.json"),
+            serde_json::json!({"identity":{"build":build}}).to_string(),
+        )
+        .unwrap();
         std::fs::write(
             source.join("SpellShapeshiftForm.csv"),
             "ID,CreatureDisplayID\n",

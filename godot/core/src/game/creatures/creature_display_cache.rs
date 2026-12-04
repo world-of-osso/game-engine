@@ -714,6 +714,11 @@ mod tests {
     fn write_empty_form_sources(data_dir: &std::path::Path) {
         let retail = data_dir.join(crate::player_model_data::RETAIL_DB2_DIR);
         std::fs::write(
+            retail.join("receipt.json"),
+            r#"{"identity":{"build":"12.1.5.70448"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
             retail.join("SpellShapeshiftForm.csv"),
             "ID,CreatureDisplayID\n",
         )

@@ -93,7 +93,11 @@ impl PrivateCatalog {
             Self(std::env::temp_dir().join(format!("npc-anchor-{}-{id}", std::process::id())));
         let retail = private.0.join("db2/active");
         fs::create_dir_all(&retail).unwrap();
-        for name in ["CreatureDisplayInfo.csv", "CreatureModelData.csv"] {
+        for name in [
+            "receipt.json",
+            "CreatureDisplayInfo.csv",
+            "CreatureModelData.csv",
+        ] {
             fs::copy(data.join("db2/active").join(name), retail.join(name)).unwrap();
         }
         fs::write(

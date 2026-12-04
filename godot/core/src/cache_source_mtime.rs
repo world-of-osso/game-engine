@@ -24,13 +24,7 @@ fn source_key_from_roots(
             )
         })?;
     if let Ok(table) = relative.strip_prefix("db2/active") {
-        let active = data_dir
-            .join("db2/active")
-            .canonicalize()
-            .map_err(|err| format!("read active DB2 directory {}: {err}", data_dir.display()))?;
-        let build = active
-            .file_name()
-            .ok_or_else(|| format!("active DB2 path has no build: {}", active.display()))?;
+        let build = crate::db2_source::read_active_table_build(data_dir, table)?;
         return Ok(Path::new("db2")
             .join(build)
             .join(table)
@@ -44,6 +38,45 @@ fn source_key_from_roots(
 mod tests {
     use super::source_key_from_roots;
     use std::path::Path;
+
+    #[test]
+    fn active_source_keys_follow_the_receipt_not_the_catalog_directory_name() {
+        let root = std::env::temp_dir().join(format!("active-db2-receipt-{}", std::process::id()));
+        let neutral = root.join("db2/retail-runtime-p3");
+        let new_build = root.join("db2/12.1.5.70961");
+        std::fs::create_dir_all(&neutral).unwrap();
+        std::fs::create_dir_all(&new_build).unwrap();
+        let active = root.join("db2/active");
+        std::os::unix::fs::symlink("retail-runtime-p3", &active).unwrap();
+        std::fs::write(
+            neutral.join("receipt.json"),
+            r#"{"identity":{"build":"12.1.5.70448"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            new_build.join("receipt.json"),
+            r#"{"identity":{"build":"12.1.5.70961"}}"#,
+        )
+        .unwrap();
+        std::fs::write(neutral.join("receipt-routes.json"), r#"{"tables":{"ItemAppearance.csv":{"product":"wow","receipt":"db2/12.1.5.70961/receipt.json"}}}"#).unwrap();
+
+        let key = |name| source_key_from_roots(&root, &active.join(name), None);
+        assert_eq!(
+            key("ChrModel.csv").unwrap(),
+            "db2/12.1.5.70448/ChrModel.csv"
+        );
+        assert_eq!(
+            key("ItemAppearance.csv").unwrap(),
+            "db2/12.1.5.70961/ItemAppearance.csv"
+        );
+        std::fs::remove_file(new_build.join("receipt.json")).unwrap();
+        assert!(
+            key("ItemAppearance.csv")
+                .unwrap_err()
+                .contains("db2/12.1.5.70961/receipt.json")
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn external_cache_sources_have_stable_relative_keys() {

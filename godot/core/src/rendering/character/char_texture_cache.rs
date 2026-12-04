@@ -303,6 +303,11 @@ mod tests {
         }
         let retail = root.join(crate::player_model_data::RETAIL_DB2_DIR);
         std::fs::create_dir_all(&retail).unwrap();
+        std::fs::copy(
+            Path::new("data/db2/active/receipt.json"),
+            retail.join("receipt.json"),
+        )
+        .unwrap();
         for source in
             super::source_paths(&Path::new("data").join(crate::player_model_data::RETAIL_DB2_DIR))
         {

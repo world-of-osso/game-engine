@@ -15,6 +15,11 @@ impl CatalogFixture {
         ));
         std::fs::create_dir_all(root.join(crate::player_model_data::RETAIL_DB2_DIR)).unwrap();
         let fixture = Self { root };
+        std::fs::write(
+            fixture.retail().join("receipt.json"),
+            r#"{"identity":{"build":"12.1.5.70448"}}"#,
+        )
+        .unwrap();
         for (name, contents) in [
             (
                 "ChrModel",
