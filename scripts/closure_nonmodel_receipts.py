@@ -52,14 +52,15 @@ def record_input(graph, path):
     )
 
 
-def verify_table(graph, path, name, *, product=None):
+def verify_table(graph, path, name, *, product=None, receipt_path=None):
     relative = str(path.relative_to(graph.data))
     graph.db2_policy_exclusions.pop(relative, None)
     entry = record_input(graph, path)
     if entry is None:
         return False
     entry.update(identity_status="unverified", source_product=None, actual_build=None)
-    receipt_path = path.parent / "receipt.json"
+    if receipt_path is None:
+        receipt_path = path.parent / "receipt.json"
     if not receipt_path.is_file():
         graph.issue(
             "missing_metadata_receipt",

@@ -774,6 +774,33 @@ def record_runtime_metadata(graph):
                 graph.input_file(path)
 
 
+def record_runtime_lighting(graph):
+    # LightingCatalog reads four Retail exports at the data root, parameters
+    # from db2/active, and the separate Forever table set.
+    light_tables = ("Light", "LightData", "ZoneLight", "ZoneLightPoint")
+    param_tables = ("LightParams", "LightSkybox")
+    sources = (
+        ("", "wow", light_tables, "db2/active"),
+        ("db2/active", "wow", param_tables, "db2/active"),
+        (
+            "db2/1.60.1.70205", "wow_classic_beta",
+            (*light_tables, *param_tables), "db2/1.60.1.70205",
+        ),
+    )
+    for directory, product, names, receipt_dir in sources:
+        for name in names:
+            path = graph.data / directory / (name + ".csv")
+            if not path.is_file():
+                graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+            elif graph.receipt_audit:
+                graph.verify_metadata(
+                    path, name, product=product,
+                    receipt_path=graph.data / receipt_dir / "receipt.json",
+                )
+            else:
+                graph.input_file(path)
+
+
 def seed_runtime_fonts(graph):
     from asset_closure import RUNTIME_FONT_PATHS
 
@@ -791,6 +818,8 @@ def seed_catalogs(graph, world_path, config):
     record_runtime_metadata(graph)
     seed_runtime_fonts(graph)
     maps = config["maps"]
+    if maps:
+        record_runtime_lighting(graph)
     if maps == "all" and not graph.receipt_audit:
         maps = [
             {

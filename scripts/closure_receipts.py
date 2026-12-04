@@ -157,10 +157,10 @@ class ReceiptClosure(RawByteGraph):
         finally:
             self.adding_flat = previous
 
-    def verify_metadata(self, path, name, *, product=None):
+    def verify_metadata(self, path, name, *, product=None, receipt_path=None):
         from closure_nonmodel_receipts import verify_table
 
-        return verify_table(self, path, name, product=product)
+        return verify_table(self, path, name, product=product, receipt_path=receipt_path)
 
     def add_model_texture(self, model_fdid, texture_fdid, reason):
         model_asset = self.assets.get(self.asset_key(model_fdid, "m2"))

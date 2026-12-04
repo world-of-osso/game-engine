@@ -215,6 +215,36 @@ class RootProductTests(unittest.TestCase):
             )
         )
 
+    def test_lighting_runtime_root_exports_use_active_receipt_not_other_path(self):
+        from closure_seeds import record_runtime_lighting
+
+        raw = b"ID,ContinentID\n1,0\n"
+        self.put("db2/active/Light.csv", raw)
+        root = self.data / "Light.csv"
+        root.write_bytes(raw)
+        graph = self.graph()
+        record_runtime_lighting(graph)
+        result = graph.run()
+        inputs = {row["path"]: row for row in result["inputs"]}
+        self.assertEqual(inputs["Light.csv"]["identity_status"], "verified_export")
+        self.assertEqual(inputs["Light.csv"]["export_receipt"], "db2/active/receipt.json")
+        self.assertNotIn("db2/active/Light.csv", inputs)
+        root.write_bytes(b"ID,ContinentID\n2,0\n")
+        graph = self.graph()
+        record_runtime_lighting(graph)
+        result = graph.run()
+        self.assertTrue(any(
+            row["code"] == "metadata_receipt_mismatch" and "Light.csv" in row["reason"]
+            for row in result["unresolved"]
+        ))
+        root.unlink()
+        graph = self.graph()
+        record_runtime_lighting(graph)
+        self.assertTrue(any(
+            row["code"] == "missing_metadata_file" and row["reason"] == "Light.csv"
+            for row in graph.run()["unresolved"]
+        ))
+
     def test_map_catalog_retail_id_and_casefolded_directory_conflicts_win(self):
         retail = b"ID,Directory,MapName_lang,WdtFileDataID\n1,retail,Retail,101\n"
         forever = b"ID,Directory,MapName_lang,WdtFileDataID\n1,replaced,ID collision,201\n2,RETAIL,Directory collision,202\n3,forever,Forever,301\n"
