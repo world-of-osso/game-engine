@@ -12,6 +12,8 @@ import sqlite3
 from collections import defaultdict
 from contextlib import closing, contextmanager
 
+from db2_source import open_csv
+
 
 def number(row, key):
     value = row.get(key)
@@ -66,8 +68,12 @@ class Catalogs:
                 self.tables[name] = []
             else:
                 self.graph.input_file(path)
-                with path.open(encoding="utf-8-sig", newline="") as stream:
-                    self.tables[name] = list(csv.DictReader(stream))
+                try:
+                    with open_csv(path) as stream:
+                        self.tables[name] = list(csv.DictReader(stream))
+                except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+                    self.graph.issue('metadata_receipt_mismatch', f'{path}: {error}')
+                    self.tables[name] = []
         return self.tables[name]
 
     def index(self, name, key="ID"):

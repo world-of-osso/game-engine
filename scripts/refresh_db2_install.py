@@ -19,7 +19,7 @@ import sqlite3
 import db2_dbd
 import export_db2_csv as wdc
 from closure_db2_policy import parse_external_key_ids, parse_keyring_ids
-from closure_nonmodel_receipts import RETAIL_ROOT_ALIASES
+from db2_source import RETAIL_ROOT_ALIASES
 from server_db2 import SERVER_SCRIPTS, db2_casc
 from stage_mount_model_assets import authenticate_install
 

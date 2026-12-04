@@ -13,6 +13,7 @@ from pathlib import Path
 import struct
 
 from asset_closure import RUNTIME_STARS_FDID
+from db2_source import RETAIL_ROOT_ALIASES
 
 
 SOUND_KINDS = {"ogg", "mp3", "wav", "audio"}
@@ -54,14 +55,6 @@ def record_input(graph, path):
     return graph.inputs.setdefault(
         relative, {"path": relative, "size": path.stat().st_size, "sha256": sha256}
     )
-
-
-RETAIL_ROOT_ALIASES = {
-    'AreaTable.csv', 'ItemAppearance.csv', 'ItemDisplayInfoModelMatRes.csv',
-    'ItemModifiedAppearance.csv', 'Light.csv', 'LightData.csv', 'ZoneLight.csv',
-    'ZoneLightPoint.csv', 'WarbandScene.csv', 'WarbandScenePlacement.csv',
-    'WarbandScenePlacementOption.csv',
-}
 
 
 def table_receipt_route(graph, relative, requested):

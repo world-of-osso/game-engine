@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from prepare_ui_icons import prepare_ui_icons  # noqa: E402
-from db2_route_fixture import write_retail_csv_routes
+from prepare_ui_icons import collect_required_icons, prepare_ui_icons  # noqa: E402
+from db2_route_fixture import route_fixture_table, write_retail_csv_routes
 
 BUILD = "12.1.5.70340"
 
@@ -36,6 +36,29 @@ def write_fixture(root: Path, exceptions: list[int]) -> None:
 
 
 class ReleaseIconExceptions(unittest.TestCase):
+    def test_root_alias_requires_its_own_route_and_hash_before_selecting_icons(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_fixture(root, exceptions=[])
+            data = root / 'data'
+            active = data / 'db2/active'
+            alias = data / 'ItemAppearance.csv'
+            content = 'ID,DefaultIconFileDataID\n77,12345\n'
+            (active / alias.name).write_text(content)
+            alias.write_text(content)
+            write_retail_csv_routes(data, active, BUILD)
+            with self.assertRaisesRegex(ValueError, 'no aliases route for ItemAppearance.csv'):
+                collect_required_icons(data)
+
+            route_fixture_table(data, alias, active / 'receipt.json', 'wow', 'aliases')
+            manifest = collect_required_icons(data)
+            icon = next(row for row in manifest['icons'] if row['fdid'] == 12345)
+            self.assertIn('ItemAppearance.csv:DefaultIconFileDataID', icon['sources'])
+
+            alias.write_text(content.replace('12345', '54321'))
+            with self.assertRaisesRegex(ValueError, 'ItemAppearance.csv: SHA-256 differs'):
+                collect_required_icons(data)
+
     def test_missing_icons_are_extracted_once_from_their_source_product(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

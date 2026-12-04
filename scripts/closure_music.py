@@ -4,11 +4,13 @@ from collections import defaultdict
 import csv
 import struct
 
+from db2_source import open_csv
+
 EXTENSIONS = ("flac", "mp3", "ogg", "wav")
 
 
 def rows(path):
-    with path.open(newline="") as stream:
+    with open_csv(path) as stream:
         yield from csv.DictReader(stream)
 
 
@@ -37,10 +39,16 @@ class ZoneMusic:
         # Raw parser fixtures can also expand ADTs without any catalog config.
         if not all(path.is_file() for path in (area, music, ambient)):
             return
-        self.parents = {
-            int(row["ID"]): int(row["ParentAreaID"])
-            for row in rows(area) if int(row["ParentAreaID"])
-        }
+        if self.graph.receipt_audit and not self.graph.verify_metadata(area, 'AreaTable', product='wow'):
+            return
+        try:
+            self.parents = {
+                int(row["ID"]): int(row["ParentAreaID"])
+                for row in rows(area) if int(row["ParentAreaID"])
+            }
+        except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+            self.graph.issue('metadata_receipt_mismatch', f'AreaTable.csv: {error}')
+            return
         for row in rows(music):
             if row["extracted"] == "1":
                 self.add_track(int(row["area_id"]), row, "music")

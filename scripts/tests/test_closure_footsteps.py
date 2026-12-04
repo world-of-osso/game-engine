@@ -12,7 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
-from db2_route_fixture import route_fixture_table
+from db2_route_fixture import route_fixture_table, write_retail_csv_routes
 from closure_root_products import source_catalog
 from test_asset_closure import chunk
 
@@ -48,6 +48,7 @@ class FootstepRootsTests(unittest.TestCase):
                 writer = csv.writer(stream)
                 writer.writerow(header.split(','))
                 writer.writerows(rows)
+        write_retail_csv_routes(self.data)
         layer = lambda effect: struct.pack('<IIII', 0, 0, 0, effect)
         self.put('terrain/100.adt', chunk('MHDR', bytes(64), reverse=True) + chunk(
             'MCNK', bytes(128) + chunk('MCLY', layer(505) + layer(99999), reverse=True), reverse=True,

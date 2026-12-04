@@ -6,6 +6,8 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
+from db2_source import open_csv
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -13,8 +15,8 @@ if "GAME_ENGINE_SHARED_DATA_DIR" in os.environ:
     DATA_DIR = Path(os.environ["GAME_ENGINE_SHARED_DATA_DIR"])
 MUSIC_DIR = DATA_DIR / "music"
 LISTFILE = DATA_DIR / "community-listfile.csv"
-SOUND_KIT_ENTRY = DATA_DIR / "SoundKitEntry.csv"
-ZONE_MUSIC = DATA_DIR / "ZoneMusic.csv"
+SOUND_KIT_ENTRY = DATA_DIR / "db2/active/SoundKitEntry.csv"
+ZONE_MUSIC = DATA_DIR / "db2/active/ZoneMusic.csv"
 AREA_TABLE = DATA_DIR / "AreaTable.csv"
 
 MANIFEST_CSV = DATA_DIR / "music_manifest.csv"
@@ -44,7 +46,7 @@ def load_listfile():
 def load_sound_kit_entries():
     kits_by_fdid = defaultdict(set)
     fdids_by_kit = defaultdict(set)
-    with SOUND_KIT_ENTRY.open(newline="") as handle:
+    with open_csv(SOUND_KIT_ENTRY) as handle:
         reader = csv.DictReader(handle)
         for row in reader:
             fdid = row["FileDataID"]
@@ -57,7 +59,7 @@ def load_sound_kit_entries():
 def load_zone_music(fdids_by_kit):
     zone_music_rows = {}
     zone_music_by_fdid = defaultdict(set)
-    with ZONE_MUSIC.open(newline="") as handle:
+    with open_csv(ZONE_MUSIC) as handle:
         reader = csv.DictReader(handle)
         for row in reader:
             zone_music_id = row["ID"]
@@ -72,7 +74,7 @@ def load_zone_music(fdids_by_kit):
 
 def load_areas():
     areas_by_zone_music = defaultdict(list)
-    with AREA_TABLE.open(newline="") as handle:
+    with open_csv(AREA_TABLE) as handle:
         reader = csv.DictReader(handle)
         for row in reader:
             zone_music_id = row["ZoneMusic"]

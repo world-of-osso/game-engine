@@ -85,7 +85,7 @@ class ReceiptClosureTests(unittest.TestCase):
                 else {
                     "identity": {
                         "product": "wow",
-                        "build": "fixture-export",
+                        "build": self.builds['wow'],
                         "build_key": self.keys["wow"],
                     },
                     "tables": {},

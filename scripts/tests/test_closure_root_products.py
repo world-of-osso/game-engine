@@ -70,7 +70,7 @@ class RootProductTests(unittest.TestCase):
                 else {
                     "identity": {
                         "product": product,
-                        "build": "fixture-export",
+                        "build": "12.1.5.70448" if product == 'wow' else "1.60.1.70450",
                         "build_key": self.keys.get(product, "c" * 32),
                     },
                     "tables": {},

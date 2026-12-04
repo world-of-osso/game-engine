@@ -8,6 +8,12 @@ import re
 
 
 RUNTIME_PRODUCTS = {'active': {'wow'}, 'forever': {'wowf', 'wow_classic_beta'}}
+RETAIL_ROOT_ALIASES = {
+    'AreaTable.csv', 'ItemAppearance.csv', 'ItemDisplayInfoModelMatRes.csv',
+    'ItemModifiedAppearance.csv', 'Light.csv', 'LightData.csv', 'ZoneLight.csv',
+    'ZoneLightPoint.csv', 'WarbandScene.csv', 'WarbandScenePlacement.csv',
+    'WarbandScenePlacementOption.csv',
+}
 
 
 def route_receipt_path(data, index, name, route):
@@ -21,20 +27,29 @@ def route_receipt_path(data, index, name, route):
     return receipt
 
 
-def routed_csv_source(path):
-    path = Path(path)
+def runtime_csv_location(path):
+    """Identify a stable table or root alias without resolving symlinks."""
     if path.suffix != '.csv':
         return None
     for catalog in path.parents:
         if catalog.name in RUNTIME_PRODUCTS and catalog.parent.name == 'db2':
-            break
-    else:
+            return catalog, 'tables', path.relative_to(catalog).as_posix()
+    # An explicit historical export under db2 is not a root projection.
+    if path.name in RETAIL_ROOT_ALIASES and not any(parent.name == 'db2' for parent in path.parents):
+        return path.parent / 'db2/active', 'aliases', path.name
+    return None
+
+
+def routed_csv_source(path):
+    path = Path(path)
+    location = runtime_csv_location(path)
+    if location is None:
         return None
+    catalog, section, name = location
     index = catalog / 'receipt-routes.json'
-    name = path.relative_to(catalog).as_posix()
-    route = json.loads(index.read_text())['tables'].get(name)
+    route = json.loads(index.read_text()).get(section, {}).get(name)
     if route is None:
-        raise ValueError(f'{index}: no tables route for {name}')
+        raise ValueError(f'{index}: no {section} route for {name}')
     receipt = route_receipt_path(catalog.parent.parent, index, name, route)
     document = json.loads(receipt.read_text())
     identity = document['identity']
