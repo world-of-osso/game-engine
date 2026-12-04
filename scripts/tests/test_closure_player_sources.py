@@ -99,7 +99,11 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
 
     def test_all_skyborne_pairs_use_forever_body_and_customizations_only(self):
         result = self.run_graph()
-        actual = {(row["requested_product"], row["fdid"]) for row in result["assets"]}
+        actual = {
+            (row["requested_product"], row["fdid"])
+            for row in result["assets"]
+            if row["type"] != "ttf"
+        }
         self.assertEqual(
             actual,
             {
@@ -124,7 +128,9 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         self.assertEqual(
             next(row["model_fdid"] for row in profiles if row["race"] == 1), 10
         )
-        self.assertEqual(result["summary"]["missing"], 0)
+        self.assertTrue(
+            all(row["present"] for row in result["assets"] if row["type"] != "ttf")
+        )
 
     def test_missing_forever_body_mapping_never_uses_retail_placeholder(self):
         self.files.put(
@@ -132,7 +138,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
             b"ID,ChrRacesID,ChrModelID,Sex\n1,1,218,0\n",
         )
         result = self.run_graph([{"race": 95, "sex": 0, "choices": "all"}])
-        self.assertEqual(result["assets"], [])
+        self.assertEqual([row for row in result["assets"] if row["type"] != "ttf"], [])
         self.assertTrue(
             any(
                 issue["code"] == "missing_player_source_row"
@@ -143,7 +149,11 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
     def test_missing_forever_customization_cache_never_reads_retail_cache(self):
         (self.data / "db2/1.60.1.70205/cache/customization-v6.sqlite").unlink()
         result = self.run_graph([{"race": 95, "sex": 0, "choices": "all"}])
-        actual = {(row["requested_product"], row["fdid"]) for row in result["assets"]}
+        actual = {
+            (row["requested_product"], row["fdid"])
+            for row in result["assets"]
+            if row["type"] != "ttf"
+        }
         self.assertEqual(actual, {("wow_classic_beta", 20)})
         self.assertTrue(
             any(
@@ -157,7 +167,11 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
         result = self.run_graph(
             [{"race": 95, "sex": 0, "class": 8, "choices": "default"}]
         )
-        actual = {(row["requested_product"], row["fdid"]) for row in result["assets"]}
+        actual = {
+            (row["requested_product"], row["fdid"])
+            for row in result["assets"]
+            if row["type"] != "ttf"
+        }
         self.assertEqual(
             actual,
             {

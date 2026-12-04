@@ -207,10 +207,10 @@ impl NpcGearData {
                 }
             },
         )?;
-        let forever = db2_dir.parent().map(|dir| dir.join("1.60.1.70205"));
-        if let Some(dir) = forever.filter(|dir| dir.join("CreatureDisplayInfo.csv").is_file()) {
-            data.import_forever_armor(&dir)?;
-        }
+        let db2_parent = db2_dir
+            .parent()
+            .ok_or_else(|| format!("No DB2 parent directory for {}", db2_dir.display()))?;
+        data.import_forever_armor(&db2_parent.join("1.60.1.70205"))?;
         Ok(data)
     }
 

@@ -54,12 +54,13 @@ class RootProductTests(unittest.TestCase):
         path = self.data / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
-        if relative.startswith("db2/") and relative.endswith(".csv"):
-            product = (
-                "wow_classic_beta"
-                if relative.startswith("db2/1.60.1.70205/")
-                else "wow"
-            )
+        if relative.endswith(".csv"):
+            if relative.startswith("db2/1.60.1.70938/"):
+                product = "wowf"
+            elif relative.startswith("db2/1.60.1.70205/"):
+                product = "wow_classic_beta"
+            else:
+                product = "wow"
             receipt = path.parent / "receipt.json"
             document = (
                 json.loads(receipt.read_text())
@@ -68,7 +69,7 @@ class RootProductTests(unittest.TestCase):
                     "identity": {
                         "product": product,
                         "build": "fixture-export",
-                        "build_key": self.keys[product],
+                        "build_key": self.keys.get(product, "c" * 32),
                     },
                     "tables": {},
                 }
@@ -128,12 +129,44 @@ class RootProductTests(unittest.TestCase):
         return path
 
     def test_manifest_only_bundle_preserves_runtime_metadata(self):
-        tables = {
+        atlas = {
             "UiTextureAtlas": b"ID,FileDataID,AtlasWidth,AtlasHeight\n1,123,64,64\n",
-            "Emotes": b"ID,AnimID\n7,66\n",
+            "UiTextureAtlasElement": b"ID,Name\n2,fixture-atlas\n",
+            "UiTextureAtlasMember": b"ID,UiTextureAtlasID,UiTextureAtlasElementID\n3,1,2\n",
         }
-        for name, raw in tables.items():
-            self.put(f"db2/active/{name}.csv", raw)
+        items = {
+            "Item": b"ID,ClassID,SubclassID,SheatheType\n35,2,7,1\n",
+            "ItemSparse": b"ID,Display_lang\n35,Fixture Sword\n",
+            "ItemSubClass": b"ClassID,SubClassID,DisplayName_lang\n2,7,Swords\n",
+        }
+        icons = {
+            "ItemAppearance": b"ID,DefaultIconFileDataID\n8,123\n",
+            "ItemModifiedAppearance": b"ItemID,ItemAppearanceID,OrderIndex\n35,8,0\n",
+        }
+        tables = {
+            **{
+                f"db2/active/{name}.csv": raw
+                for name, raw in {**atlas, **items}.items()
+            },
+            "db2/active/Emotes.csv": b"ID,AnimID\n7,66\n",
+            "db2/active/NPCModelItemSlotDisplayInfo.csv": (
+                b"NpcModelID,ItemSlot,ItemDisplayInfoID\n1,2,3\n"
+            ),
+            **{f"db2/1.60.1.70938/{name}.csv": raw for name, raw in atlas.items()},
+            "db2/1.60.1.70205/CreatureDisplayInfo.csv": (
+                b"ID,ExtendedDisplayInfoID\n100,20\n"
+            ),
+            "db2/1.60.1.70205/NPCModelItemSlotDisplayInfo.csv": (
+                b"NpcModelID,ItemSlot,ItemDisplayInfoID\n20,1,60\n"
+            ),
+            **{
+                f"db2/1.60.1.70205/items/{name}.csv": raw
+                for name, raw in {**items, **icons}.items()
+            },
+            **{f"{name}.csv": raw for name, raw in icons.items()},
+        }
+        for relative, raw in tables.items():
+            self.put(relative, raw)
         world = self.empty_world()
         graph = self.graph()
         seed_catalogs(graph, world, self.config)
@@ -148,16 +181,38 @@ class RootProductTests(unittest.TestCase):
         seed_catalogs(restored, world, self.config)
         self.assertEqual(restored.run()["inputs"], result["inputs"])
 
-        for name, raw in tables.items():
-            relative = f"db2/active/{name}.csv"
+        for relative, raw in tables.items():
             self.assertEqual((bundle / relative).read_bytes(), raw)
             self.assertEqual(inputs[relative]["identity_status"], "verified_export")
-        (bundle / "db2/active/Emotes.csv").unlink()
-        missing = ReceiptClosure(bundle, {}, "wow", "fixture")
-        seed_catalogs(missing, world, self.config)
-        self.assertIn(
-            ("missing_metadata_file", "db2/active/Emotes.csv"),
-            {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+            with self.subTest(missing=relative):
+                (bundle / relative).unlink()
+                missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+                seed_catalogs(missing, world, self.config)
+                self.assertIn(
+                    ("missing_metadata_file", relative),
+                    {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+                )
+                (bundle / relative).write_bytes(raw)
+        forever_atlas = "db2/1.60.1.70938/UiTextureAtlas.csv"
+        self.assertEqual(inputs[forever_atlas]["source_product"], "wowf")
+        receipt = bundle / "db2/1.60.1.70938/receipt.json"
+        wrong = json.loads(receipt.read_text())
+        wrong["identity"]["product"] = "wow"
+        receipt.write_text(json.dumps(wrong))
+        mismatched = ReceiptClosure(bundle, {}, "wow", "fixture")
+        seed_catalogs(mismatched, world, self.config)
+        result = mismatched.run()
+        self.assertEqual(
+            next(row for row in result["inputs"] if row["path"] == forever_atlas)[
+                "identity_status"
+            ],
+            "unverified",
+        )
+        self.assertTrue(
+            any(
+                row["code"] == "metadata_product_mismatch" and forever_atlas in row["reason"]
+                for row in result["unresolved"]
+            )
         )
 
     def test_map_catalog_retail_id_and_casefolded_directory_conflicts_win(self):

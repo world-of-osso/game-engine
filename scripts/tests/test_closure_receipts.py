@@ -157,6 +157,7 @@ class ReceiptClosureTests(unittest.TestCase):
             [
                 (row["requested_product"], row["fdid"], row["type"], row["present"])
                 for row in manifest["assets"]
+                if row["type"] != "ttf"
             ],
             [
                 ("wow", 10, "m2", True),
@@ -164,8 +165,11 @@ class ReceiptClosureTests(unittest.TestCase):
                 ("wow", 12, "blp", True),
             ],
         )
-        self.assertEqual(manifest["summary"]["missing"], 0)
-        self.assertEqual(manifest["assets"][0]["actual_build"], "12.1.5.70448")
+        self.assertEqual(manifest["summary"]["missing"], 3)
+        self.assertEqual(
+            next(row for row in manifest["assets"] if row["fdid"] == 10)["actual_build"],
+            "12.1.5.70448",
+        )
 
     def test_same_fdid_products_keep_distinct_children_in_one_graph(self):
         for product, skin, texture in [("wow", 11, 12), ("wow_classic_beta", 21, 22)]:

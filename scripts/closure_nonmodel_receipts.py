@@ -25,7 +25,7 @@ def is_hex(value, size):
 def family(kind):
     if kind in SOUND_KINDS:
         return "sound"
-    if kind in {"adt", "wmo"}:
+    if kind in {"adt", "wmo", "ttf"}:
         return kind
     return "texture" if kind in {"blp", "blob"} else None
 
@@ -52,7 +52,7 @@ def record_input(graph, path):
     )
 
 
-def verify_table(graph, path, name):
+def verify_table(graph, path, name, *, product=None):
     relative = str(path.relative_to(graph.data))
     graph.db2_policy_exclusions.pop(relative, None)
     entry = record_input(graph, path)
@@ -70,10 +70,11 @@ def verify_table(graph, path, name):
         return False
     document = json.loads(receipt_path.read_text())
     identity = document.get("identity", {})
-    if identity.get("product") != graph.product:
+    requested = product if product is not None else graph.product
+    if identity.get("product") != requested:
         graph.issue(
             "metadata_product_mismatch",
-            f"{path.relative_to(graph.data)}: requested {graph.product}, receipt {identity.get('product')!r}",
+            f"{path.relative_to(graph.data)}: requested {requested}, receipt {identity.get('product')!r}",
         )
         return False
     if (

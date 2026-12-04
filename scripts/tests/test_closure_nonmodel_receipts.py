@@ -11,7 +11,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_receipts import ReceiptClosure
-from closure_seeds import Catalogs, seed_icons
+from closure_seeds import Catalogs, seed_icons, seed_runtime_fonts
 from test_asset_closure import chunk
 
 
@@ -214,6 +214,70 @@ class NonModelReceiptTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "Unsupported requested product wowf"):
             self.graph("wowf").add(42, "m2", "not a flat sound")
+
+    def test_runtime_fonts_require_exact_native_paths_and_source_receipts(self):
+        fonts = {
+            615958: "fonts/ARIALN.ttf",
+            615960: "fonts/FRIZQT__.TTF",
+            615962: "fonts/MORPHEUS.TTF",
+        }
+        for fdid, path in fonts.items():
+            raw = b"\x00\x01\x00\x00fixture font " + str(fdid).encode()
+            self.put(path, raw)
+            self.receipt(path, fdid, "ttf", raw)
+        graph = self.graph("wow_classic_beta")
+        seed_runtime_fonts(graph)
+        result = graph.run()
+        self.assertEqual(result["summary"]["missing"], 0)
+        self.assertEqual(result["summary"]["unverified_identity"], 0)
+        self.assertEqual(
+            {row["fdid"]: row["present_files"][0]["path"] for row in result["assets"]},
+            fonts,
+        )
+        self.assertTrue(all(row["source_product"] == "wow" for row in result["assets"]))
+        bundle = self.data / "bundle"
+        for row in result["inputs"] + [
+            file for asset in result["assets"] for file in asset["present_files"]
+        ]:
+            source = self.data / row["path"]
+            target = bundle / row["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+        restored = ReceiptClosure(bundle, {}, "wow", "fixture")
+        seed_runtime_fonts(restored)
+        self.assertEqual(restored.run()["summary"], result["summary"])
+
+        friz = fonts[615960]
+        raw = (self.data / friz).read_bytes()
+        (self.data / friz).unlink()
+        self.put("models/615960.ttf", raw)
+        missing = self.graph()
+        seed_runtime_fonts(missing)
+        font = next(row for row in missing.run()["assets"] if row["fdid"] == 615960)
+        self.assertFalse(font["present"])
+        self.assertEqual(font["locations"], [friz])
+
+        self.put(friz, raw)
+        for field, wrong in [
+            ("product", "wow_classic_beta"),
+            ("fdid", 42),
+            ("path", "models/615960.ttf"),
+            ("content_key", "f" * 32),
+        ]:
+            with self.subTest(field=field):
+                original = next(row for row in self.ledger if row["fdid"] == 615960)
+                changed = [
+                    {**row, field: wrong} if row is original else row
+                    for row in self.ledger
+                ]
+                self.put(
+                    "provenance/closure-extract.jsonl",
+                    ("\n".join(map(json.dumps, changed)) + "\n").encode(),
+                )
+                audit = self.graph()
+                seed_runtime_fonts(audit)
+                font = next(row for row in audit.run()["assets"] if row["fdid"] == 615960)
+                self.assertEqual(font["identity_status"], "unverified")
 
     def test_other_product_sound_receipt_cannot_authenticate_same_flat_bytes(self):
         raw = b"OggSsamebytes"

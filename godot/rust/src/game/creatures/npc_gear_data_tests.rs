@@ -37,11 +37,15 @@ fn forever_npc_gear_keeps_retail_displays_and_scopes_extra_collisions() {
     ] {
         std::fs::write(retail.join(format!("{name}.csv")), contents).unwrap();
     }
+    let display_table = forever.join("CreatureDisplayInfo.csv");
+    let slot_table = forever.join("NPCModelItemSlotDisplayInfo.csv");
+    assert_missing_gear_table(&retail, &display_table);
     std::fs::write(
-        forever.join("CreatureDisplayInfo.csv"),
+        &display_table,
         "ID,ExtendedDisplayInfoID\n10,30\n11,20\n12,20\n13,40\n",
     )
     .unwrap();
+    assert_missing_gear_table(&retail, &slot_table);
     std::fs::write(
         forever.join("NPCModelItemSlotDisplayInfo.csv"),
         "NpcModelID,ItemSlot,ItemDisplayInfoID\n20,1,99\n30,1,100\n",
@@ -58,13 +62,35 @@ fn forever_npc_gear_keeps_retail_displays_and_scopes_extra_collisions() {
     );
     assert!(gear.display_armor(12).unwrap().entries.is_empty());
     assert!(gear.display_armor(13).unwrap_err().contains("40"));
+    std::fs::remove_file(&display_table).unwrap();
+    assert_missing_gear_table(&retail, &display_table);
     std::fs::remove_dir_all(fixture).unwrap();
+}
+
+fn assert_missing_gear_table(retail: &Path, missing: &Path) {
+    let error = NpcGearData::load(retail)
+        .err()
+        .expect("missing Forever gear table must fail loading");
+    assert!(error.contains(&missing.display().to_string()), "{error}");
 }
 
 #[test]
 fn db2_follow_install_npc_gear_preserves_ids_with_quoted_emote_names() {
-    let directory = std::env::temp_dir().join(format!("quoted-emotes-{}", std::process::id()));
+    let fixture = std::env::temp_dir().join(format!("quoted-emotes-{}", std::process::id()));
+    let directory = fixture.join("active");
+    let forever = fixture.join("1.60.1.70205");
     std::fs::create_dir_all(&directory).unwrap();
+    std::fs::create_dir_all(&forever).unwrap();
+    std::fs::write(
+        forever.join("CreatureDisplayInfo.csv"),
+        "ID,ExtendedDisplayInfoID\n",
+    )
+    .unwrap();
+    std::fs::write(
+        forever.join("NPCModelItemSlotDisplayInfo.csv"),
+        "NpcModelID,ItemSlot,ItemDisplayInfoID\n",
+    )
+    .unwrap();
     for (name, text) in [
         (
             "Emotes",
@@ -82,7 +108,7 @@ fn db2_follow_install_npc_gear_preserves_ids_with_quoted_emote_names() {
     let gear = NpcGearData::load(&directory).unwrap();
     assert_eq!(gear.emote_anim_id(599), Some(136));
     assert_eq!(gear.emote_anim_id(614), Some(136));
-    std::fs::remove_dir_all(directory).unwrap();
+    std::fs::remove_dir_all(fixture).unwrap();
 }
 
 fn emote_anim_id(emote: u32) -> Option<u16> {
