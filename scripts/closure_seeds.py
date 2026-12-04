@@ -742,6 +742,11 @@ def record_runtime_metadata(graph):
             (*atlas_tables, "Emotes", "NPCModelItemSlotDisplayInfo", *item_tables),
         ),
         ("db2/1.60.1.70938", "wowf", atlas_tables),
+        (
+            "db2/1.60.1.70205",
+            "wow_classic_beta",
+            ("CreatureDisplayInfo", "NPCModelItemSlotDisplayInfo"),
+        ),
         ("db2/1.60.1.70205/items", "wow_classic_beta", (*item_tables, *icon_tables)),
         ("", "wow", icon_tables),
     )

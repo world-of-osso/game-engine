@@ -153,6 +153,12 @@ class RootProductTests(unittest.TestCase):
                 b"NpcModelID,ItemSlot,ItemDisplayInfoID\n1,2,3\n"
             ),
             **{f"db2/1.60.1.70938/{name}.csv": raw for name, raw in atlas.items()},
+            "db2/1.60.1.70205/CreatureDisplayInfo.csv": (
+                b"ID,ExtendedDisplayInfoID\n100,20\n"
+            ),
+            "db2/1.60.1.70205/NPCModelItemSlotDisplayInfo.csv": (
+                b"NpcModelID,ItemSlot,ItemDisplayInfoID\n20,1,60\n"
+            ),
             **{
                 f"db2/1.60.1.70205/items/{name}.csv": raw
                 for name, raw in {**items, **icons}.items()
