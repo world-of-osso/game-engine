@@ -63,6 +63,11 @@ class ReceiptClosure(RawByteGraph):
         self.source_catalogs = {}
         self.db2_policy_exclusions = {}
         documents = read_indexes(self.data)
+        base = self.data / "cache/model-asset-index.json"
+        # Native ModelAssetIndex::load reads the base first, then fragments.
+        # WMO/material resolution also gates index selection on the base file.
+        if documents and base not in documents:
+            raise ValueError(f"Missing required model asset base index: {base}")
         self.receipts = {
             key: row for key, (_, row) in index_asset_receipts(documents).items()
         }

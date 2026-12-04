@@ -54,6 +54,8 @@ class ReceiptClosureTests(unittest.TestCase):
         return path
 
     def publish(self, product, fdid, kind, raw, key=None, alias=False):
+        if not (self.data / "cache/model-asset-index.json").exists():
+            self.put("cache/model-asset-index.json", b'{"version":1,"assets":[]}')
         key = key or self.keys[product]
         directory = "textures" if kind == "blp" else "models"
         relative = f"products/{product}/{key}/{directory}/{fdid}.{kind}"
@@ -475,6 +477,24 @@ class ReceiptClosureTests(unittest.TestCase):
         self.assertEqual(skin["identity_status"], "verified_receipt")
         self.assertEqual(skin["actual_build"], owner["build"])
         self.assertEqual(skin["sha256"], owner["sha256"])
+
+    def test_fragment_only_index_is_rejected_before_owner_selection(self):
+        owner = self.publish("wow", 20, "wmo", chunk("MVER", ints(17), True))
+        base = self.data / "cache/model-asset-index.json"
+        base.unlink()
+        for flat in (False, True):
+            with self.subTest(flat=flat):
+                if flat:
+                    self.put("models/20.wmo", chunk("MVER", ints(17), True))
+                with self.assertRaisesRegex(ValueError, "Missing required model asset base index"):
+                    self.auditor()
+        self.put("cache/model-asset-index.json", b'{"version":1,"assets":[]}')
+        graph = self.auditor()
+        graph.add(20, "wmo", "selected WMO")
+        self.assertEqual(graph.run()["assets"][0]["locations"], [owner["path"]])
+        self.put("cache/model-asset-index.json", b'{"version":999,"assets":[]}')
+        with self.assertRaisesRegex(ValueError, "Unsupported model asset index version"):
+            self.auditor()
 
     def test_duplicate_receipts_are_rejected_before_selecting_bytes(self):
         self.publish("wow", 10, "m2", model())

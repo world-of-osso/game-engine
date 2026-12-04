@@ -92,6 +92,8 @@ class RootProductTests(unittest.TestCase):
         return path
 
     def publish(self, product, fdid, kind, raw):
+        if not (self.data / "cache/model-asset-index.json").exists():
+            self.put("cache/model-asset-index.json", b'{"version":1,"assets":[]}')
         key = self.keys[product]
         folder = "textures" if kind == "blp" else "models"
         relative = f"products/{product}/{key}/{folder}/{fdid}.{kind}"
