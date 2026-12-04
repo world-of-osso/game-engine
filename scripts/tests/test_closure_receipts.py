@@ -16,6 +16,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from closure_seeds import LOGIN_BLP_PATHS
 from test_asset_closure import chunk, ints, model
+from runtime_listfile_fixture import write_runtime_listfile
 
 
 class ReceiptClosureTests(unittest.TestCase):
@@ -87,7 +88,7 @@ class ReceiptClosureTests(unittest.TestCase):
         return ReceiptClosure(self.data, {}, product, "fixture")
 
     def test_cli_discovers_children_when_only_scoped_model_exists(self):
-        self.put("community-listfile.csv", b"")
+        write_runtime_listfile(self.data, ())
         self.publish(
             "wow", 10, "m2", model(chunk("SFID", ints(11)), chunk("TXID", ints(12)))
         )
@@ -156,6 +157,8 @@ class ReceiptClosureTests(unittest.TestCase):
             result.returncode, 1, result.stderr
         )  # Explicit cache-policy gaps remain.
         manifest = json.loads((self.data / "manifest.json").read_text())
+        self.assertIn('cache/runtime-listfile.sqlite', {row['path'] for row in manifest['inputs']})
+        self.assertNotIn('runtime_listfile_invalid', {row['code'] for row in manifest['unresolved']})
         self.assertEqual(
             [
                 (row["requested_product"], row["fdid"], row["type"], row["present"])

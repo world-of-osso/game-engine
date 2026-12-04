@@ -31,6 +31,24 @@ class TerrainTests(unittest.TestCase):
         self.graph.add(1, 'adt', 'test')
         return self.graph.run()
 
+    def test_selected_tile_still_requires_the_declared_map_horizon(self):
+        from closure_seeds import seed_terrain
+
+        logical = 'world/maps/azeroth/azeroth.wdl'
+        path = 'terrain/775970.wdl'
+        config = {'maps': [{'id': 0, 'directory': 'Azeroth', 'tiles': [(32, 48)], 'wdt_fdid': 0}]}
+        for present in (False, True):
+            if present:
+                self.put(path, chunk('MVER', ints(18), True))
+            graph = RawByteGraph(self.data, {775970: logical}, 'wow', 'fixture')
+            self.assertEqual(seed_terrain(graph, config), {(0, 32, 48)})
+            [asset] = graph.run()['assets']
+            self.assertEqual((asset['fdid'], asset['type'], asset['locations'], asset['present']),
+                             (775970, 'wdl', [path], present))
+        absent = RawByteGraph(self.data, {}, 'wow', 'fixture')
+        seed_terrain(absent, config)
+        self.assertEqual(absent.run()['assets'], [])
+
     def test_all_mcnk_layers_join_ground_doodads_and_transitive_textures(self):
         self.table('GroundEffectTexture', 'ID,DoodadID_0,DoodadID_1,DoodadID_2,DoodadID_3\n10,20,0,0,0\n11,21,0,0,0\n')
         self.table('GroundEffectDoodad', 'ID,ModelFileID\n20,2\n21,3\n')

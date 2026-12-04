@@ -17,13 +17,16 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+from runtime_listfile_bundle import RUNTIME_LISTFILE_FILES, verify_runtime_listfile
+
+
 DATA_DIRS = (
     'cache', 'campsite-ui', 'db2', 'dbfilesclient', 'fogs', 'fonts',
     'forever-1.60.1.70205', 'gametables', 'glues', 'item-models', 'los',
     'minimap', 'models', 'music', 'products', 'reference', 'sounds', 'terrain', 'textures', 'ui',
 )
 DATA_FILE_GLOBS = (
-    '*.csv', '*.ron', 'local-listfile-cache.sqlite',
+    '*.csv', '*.ron',
     'battle-pet-model-scenes.json', 'battle-pets.json',
 )
 WORLD_UI_MAP_SYSTEM = 0
@@ -90,6 +93,7 @@ def model_asset_files(data):
 
 def data_files(root, additional_files=None):
     data = root / 'data'
+    verify_runtime_listfile(data)
     if additional_files is None:
         additional_files = {
             Path('textures') / f'{fdid}.blp' for fdid in ui_texture_fdids(root)
@@ -107,6 +111,8 @@ def data_files(root, additional_files=None):
             if Path(directory) == data / 'cache':
                 subdirs[:] = [name for name in subdirs if name != 'casc' and not fnmatch.fnmatch(name, 'pre-retail-*')]
             for filename in files:
+                if filename == 'local-listfile-cache.sqlite' or fnmatch.fnmatch(filename, 'community-listfile-*.sqlite'):
+                    continue
                 relative = (Path(directory) / filename).relative_to(data)
                 if not filename.endswith(('.missing', '.lock')) and relative not in additional_files:
                     yield relative
@@ -370,6 +376,8 @@ def copy_data(root, bundle):
 
 
 def is_mutable_data(relative):
+    if relative in RUNTIME_LISTFILE_FILES:
+        return False
     catalog_directory = relative.parts[0] in (
         'cache', 'db2', 'dbfilesclient', 'gametables', 'reference',
     )
@@ -384,6 +392,8 @@ def snapshot_sqlite_sources(paths, snapshot_root):
     for name, source in paths.items():
         relative = Path(name)
         if relative.parts[0] != 'data' or relative.suffix.lower() != '.sqlite':
+            continue
+        if not is_mutable_data(relative.relative_to('data')):
             continue
         destination = snapshot_root / relative
         destination.parent.mkdir(parents=True, exist_ok=True)

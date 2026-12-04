@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import closing
+from runtime_listfile_fixture import write_runtime_listfile
 from pathlib import Path
 
 
@@ -74,7 +75,19 @@ def write_housing_catalog(data, map_ids=()):
             )
 
 
+DIRECT_UI_TEXTURES = (
+    130757, 423808, 423811, 516763, 516764, 796423, 796424,
+    235399, 1342533, 1342537, 1342538, 131139,
+    132077, 132078, 132079, 132080, 132081, 132082, 136809,
+)
+
+
 def write_empty_ui_db2(data):
+    write_runtime_listfile(data)
+    textures = data / 'textures'
+    textures.mkdir(exist_ok=True)
+    for fdid in DIRECT_UI_TEXTURES:
+        (textures / f'{fdid}.blp').write_bytes(b'BLP2' + str(fdid).encode())
     tables = {
         'UiMap': 'ID,System,Type,ParentUiMapID\n',
         'UiMapAssignment': 'UiMapID,MapID,WMOGroupID\n',
@@ -107,12 +120,36 @@ def write_empty_ui_db2(data):
     write_housing_catalog(data)
 
 
+sys.path.insert(0, str(Path(__file__).parents[1]))
 spec = importlib.util.spec_from_file_location('player_bundle', Path(__file__).parents[1] / 'player_bundle.py')
 bundle = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bundle)
 
 
 class PlayerBundleTest(unittest.TestCase):
+    def test_shipped_listfile_is_bound_to_the_csv_and_keeps_its_exact_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_runtime_listfile(root)
+            index = root / 'cache/runtime-listfile.sqlite'
+            snapshot = bundle.snapshot_sqlite_sources({'data/cache/runtime-listfile.sqlite': index}, root / 'snapshots')
+            self.assertEqual(snapshot, {'data/cache/runtime-listfile.sqlite': index})
+            by_fdid, by_path = bundle.verify_runtime_listfile(root, read_paths=True)
+            self.assertEqual(by_fdid, {123: 'interface/proof.blp'})
+            self.assertEqual(by_path, {'interface/proof.blp': 123})
+            source = root / 'community-listfile.csv'
+            original = source.read_bytes()
+            source.write_bytes(b'123;Interface/Different.blp\n')
+            with self.assertRaisesRegex(ValueError, 'was not built from.*community-listfile.csv'):
+                bundle.verify_runtime_listfile(root)
+            source.write_bytes(original)
+            index.write_bytes(b'changed SQLite bytes')
+            with self.assertRaisesRegex(ValueError, 'SHA-256 differs:.*runtime-listfile.sqlite'):
+                bundle.verify_runtime_listfile(root)
+            index.unlink()
+            with self.assertRaisesRegex(FileNotFoundError, 'runtime-listfile.sqlite'):
+                bundle.verify_runtime_listfile(root)
+
     def test_source_map_matches_assembled_bundle_and_drops_removed_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'root'
@@ -301,13 +338,18 @@ class PlayerBundleTest(unittest.TestCase):
                 path.write_text(name)
             index = {'version': 1, 'assets': [{'product': 'wow', 'build_key': 'dcfc90fffd79ba00406ae46f5f657592', 'path': 'products/wow/dcfc90fffd79ba00406ae46f5f657592/models/1011653.m2'}]}
             (data / 'cache/model-asset-index.json').write_text(json.dumps(index))
+            (data / 'terrain/775970.wdl').write_bytes(b'REVM\x04\x00\x00\x00\x12\x00\x00\x00')
             expected = {'cache/model-asset-index.json', 'cache/catalog.sqlite', 'cache/housing.sqlite', 'textures/12.blp', 'Map.csv', 'battle-pet-model-scenes.json', 'battle-pets.json',
-                        'local-listfile-cache.sqlite', *{f'db2/active/{name}.csv' for name in (
+                        'community-listfile.csv', 'cache/runtime-listfile.sqlite', 'cache/runtime-listfile.sha256',
+                        'terrain/775970.wdl', *{f'textures/{fdid}.blp' for fdid in DIRECT_UI_TEXTURES},
+                        *{f'db2/active/{name}.csv' for name in (
                             'UiMap', 'UiMapAssignment', 'UiMapXMapArt', 'UiMapArt',
                             'UiMapArtStyleLayer', 'UiMapArtTile', 'WorldMapOverlay',
                             'WorldMapOverlayTile',
                             'UiTextureAtlasMember', 'UiTextureAtlas',
+                            'Map', 'MapLoadingScreen', 'LoadingScreens',
                         )},
+                        'db2/1.60.1.70205/Map.csv',
                         'db2/1.60.1.70938/UiTextureAtlasMember.csv',
                         'db2/1.60.1.70938/UiTextureAtlas.csv',
                         'forever-1.60.1.70205/models/a.m2',
@@ -524,7 +566,7 @@ class PlayerBundleTest(unittest.TestCase):
                 path = data / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
-            catalogs = ['cache/catalog.sqlite', 'local-listfile-cache.sqlite']
+            catalogs = ['cache/catalog.sqlite', 'db2/catalog.sqlite']
             for name in catalogs:
                 with closing(sqlite3.connect(data / name)) as connection, connection:
                     connection.execute('CREATE TABLE names (name TEXT)')
