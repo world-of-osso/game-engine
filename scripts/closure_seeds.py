@@ -29,15 +29,19 @@ def readonly(path):
 
 
 class Catalogs:
-    def __init__(self, graph):
+    def __init__(self, graph, *, source=None):
         self.graph = graph
+        self.source = source
         self.tables = {}
         self.indices = {}
 
     def rows(self, name):
         if name not in self.tables:
             overrides = self.graph.seeds.get("table_paths", {})
-            if name in overrides:
+            if self.source is not None:
+                directory, _ = self.source
+                path = self.graph.data / directory / (name + ".csv")
+            elif name in overrides:
                 path = self.graph.data / overrides[name]
                 if not self.graph.receipt_audit:
                     self.graph.issue(
@@ -57,7 +61,7 @@ class Catalogs:
                 )
                 self.tables[name] = []
             elif self.graph.receipt_audit and not self.graph.verify_metadata(
-                path, name
+                path, name, product=self.source[1] if self.source else None
             ):
                 self.tables[name] = []
             else:
@@ -774,6 +778,40 @@ def record_runtime_metadata(graph):
                 graph.input_file(path)
 
 
+def record_runtime_terrain_and_spell_metadata(graph):
+    # MapLiquidCatalog::read reads both products' entire liquid catalogs.
+    liquid_tables = ("LiquidType", "LiquidObject", "LiquidMaterial", "LiquidTypeXTexture")
+    # SpellVisualCatalog::SOURCE_TABLES is the native cache fingerprint contract.
+    spell_tables = (
+        "SpellEffect", "ChrSpecialization", "SpellXSpellVisual", "SpellVisual",
+        "SpellVisualEvent", "SpellVisualKitEffect", "ShadowyEffect",
+        "SpellProceduralEffect", "SpellVisualKitModelAttach", "Positioner",
+        "PositionerState", "PositionerStateEntry", "SpellVisualEffectName",
+        "SpellVisualAnim", "SpellVisualMissile", "AnimKitSegment", "PlayerCondition",
+        "SpellMisc", "SoundKit", "SoundKitEntry", "CreatureSoundData",
+        "CreatureDisplayInfo", "CreatureModelData", "ChrModel", "ChrRaceXChrModel",
+        "WeaponSwingSounds2", "WeaponImpactSounds", "ItemSubClass", "Item",
+        "ItemDisplayInfo", "Material",
+    )
+    sources = (
+        (
+            "db2/active", "wow",
+            (*liquid_tables, *spell_tables, "FootstepTerrainLookup", "TerrainType",
+             "GroundEffectTexture", "AnimationData"),
+        ),
+        ("db2/1.60.1.70205", "wow_classic_beta", liquid_tables),
+    )
+    for directory, product, names in sources:
+        for name in names:
+            path = graph.data / directory / (name + ".csv")
+            if not path.is_file():
+                graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
+            elif graph.receipt_audit:
+                graph.verify_metadata(path, name, product=product)
+            else:
+                graph.input_file(path)
+
+
 def record_runtime_lighting(graph):
     # LightingCatalog reads four Retail exports at the data root, parameters
     # from db2/active, and the separate Forever table set.
@@ -833,6 +871,7 @@ def seed_catalogs(graph, world_path, config):
     seed_runtime_fonts(graph)
     maps = config["maps"]
     if maps:
+        record_runtime_terrain_and_spell_metadata(graph)
         record_runtime_lighting(graph)
         seed_runtime_sky(graph)
     if maps == "all" and not graph.receipt_audit:

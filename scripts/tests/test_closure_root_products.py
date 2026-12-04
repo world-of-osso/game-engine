@@ -217,6 +217,66 @@ class RootProductTests(unittest.TestCase):
             )
         )
 
+    def test_runtime_liquid_catalogs_preserve_paths_and_select_source_rows(self):
+        from closure_seeds import record_runtime_terrain_and_spell_metadata
+        from test_closure_wmo_liquid import root, group
+
+        for directory, texture in [("active", 101), ("1.60.1.70205", 102), ("fixture", 999)]:
+            tables = {
+                "LiquidType": b"ID,MaterialID\n13,1\n",
+                "LiquidMaterial": b"ID\n1\n",
+                "LiquidObject": b"ID,LiquidTypeID\n",
+                "LiquidTypeXTexture": f"ID,LiquidTypeID,FileDataID\n1,13,{texture}\n".encode(),
+            }
+            for name, raw in tables.items():
+                self.put(f"db2/{directory}/{name}.csv", raw)
+        for product in self.keys:
+            self.publish(product, 20, "wmo", root(21, 0))
+            self.publish(product, 21, "wmo", group(0))
+        startup_tables = {
+            "AnimationData": b"ID,Fallback\n1,0\n",
+            "FootstepTerrainLookup": b"ID,SoundID\n1,50\n",
+            "GroundEffectTexture": b"ID,TerrainType\n1,2\n",
+            "SpellEffect": b"ID,SpellID,Effect\n1,100,2\n",
+            "SoundKitEntry": b"ID,SoundKitID,FileDataID\n1,50,60\n",
+        }
+        for name, raw in startup_tables.items():
+            self.put(f"db2/active/{name}.csv", raw)
+        graph = self.graph()
+        record_runtime_terrain_and_spell_metadata(graph)
+        for product in self.keys:
+            graph.add(20, "wmo", "map liquid fixture", product=product)
+        result = graph.run()
+        inputs = {row["path"]: row for row in result["inputs"]}
+        self.assertEqual(
+            {(row["requested_product"], row["fdid"]) for row in result["assets"] if row["type"] == "blp"},
+            {("wow", 101), ("wow_classic_beta", 102)},
+        )
+        bundle = self.data / "bundle"
+        for relative in inputs:
+            destination = bundle / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes((self.data / relative).read_bytes())
+        for directory, product in [("active", "wow"), ("1.60.1.70205", "wow_classic_beta")]:
+            for name in tables:
+                relative = f"db2/{directory}/{name}.csv"
+                self.assertEqual(inputs[relative]["identity_status"], "verified_export")
+                self.assertEqual(inputs[relative]["source_product"], product)
+                path = bundle / relative
+                raw = path.read_bytes()
+                path.unlink()
+                missing = ReceiptClosure(bundle, {}, "wow", "fixture")
+                record_runtime_terrain_and_spell_metadata(missing)
+                self.assertIn(
+                    ("missing_metadata_file", relative),
+                    {(row["code"], row["reason"]) for row in missing.run()["unresolved"]},
+                )
+                path.write_bytes(raw)
+        for name, raw in startup_tables.items():
+            relative = f"db2/active/{name}.csv"
+            self.assertEqual(inputs[relative]["identity_status"], "verified_export")
+            self.assertEqual((bundle / relative).read_bytes(), raw)
+
     def test_lighting_runtime_root_exports_use_active_receipt_not_other_path(self):
         from closure_seeds import record_runtime_lighting
 

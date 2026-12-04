@@ -74,22 +74,40 @@ class TerrainReferences:
         self.catalogs = Catalogs(graph)
         self.indices = {}
         self.groups = {}
+        self.liquid_catalogs = {}
+
+    def liquid_catalog(self):
+        if not self.graph.receipt_audit:
+            return self.catalogs
+        product = self.graph.active_asset["requested_product"]
+        if product not in self.liquid_catalogs:
+            directory = {
+                "wow": "db2/active",
+                "wow_classic_beta": "db2/1.60.1.70205",
+            }[product]
+            self.liquid_catalogs[product] = Catalogs(
+                self.graph, source=(directory, product)
+            )
+        return self.liquid_catalogs[product]
 
     def index(self, name):
         if name not in self.indices:
             self.indices[name] = self.catalogs.index(name)
         return self.indices[name]
 
-    def grouped(self, name, key):
-        if name not in self.groups:
+    def grouped(self, name, key, catalogs=None):
+        catalogs = self.catalogs if catalogs is None else catalogs
+        identity = (catalogs, name, key)
+        if identity not in self.groups:
             groups = defaultdict(list)
-            for row in self.catalogs.rows(name):
+            for row in catalogs.rows(name):
                 groups[number(row, key)].append(row)
-            self.groups[name] = groups
-        return self.groups[name]
+            self.groups[identity] = groups
+        return self.groups[identity]
 
-    def require(self, name, key, parent, code="terrain_auxiliary_edges"):
-        row = self.index(name).get(key)
+    def require(self, name, key, parent, code="terrain_auxiliary_edges", catalogs=None):
+        catalogs = self.catalogs if catalogs is None else catalogs
+        row = catalogs.index(name).get(key)
         if row is None:
             self.graph.issue(
                 code, f"{name} ID={key}: referenced metadata row absent", parent
@@ -147,18 +165,19 @@ class TerrainReferences:
         source="MH2O",
         issue_code="terrain_auxiliary_edges",
     ):
+        catalogs = self.liquid_catalog()
         if liquid_object >= 42:
             # Runtime deliberately uses the instance type for objects omitted by DB2
             # (including ocean object42); this is the existing liquid_data.rs rule.
-            obj = self.index("LiquidObject").get(liquid_object)
+            obj = catalogs.index("LiquidObject").get(liquid_object)
             if obj is not None:
                 liquid_type = number(obj, "LiquidTypeID")
-        row = self.require("LiquidType", liquid_type, parent, issue_code)
+        row = self.require("LiquidType", liquid_type, parent, issue_code, catalogs)
         if row is None:
             return
         material = number(row, "MaterialID")
-        self.require("LiquidMaterial", material, parent, issue_code)
-        for texture in self.grouped("LiquidTypeXTexture", "LiquidTypeID").get(
+        self.require("LiquidMaterial", material, parent, issue_code, catalogs)
+        for texture in self.grouped("LiquidTypeXTexture", "LiquidTypeID", catalogs).get(
             liquid_type, []
         ):
             self.graph.add(
