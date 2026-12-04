@@ -68,6 +68,16 @@ WORLD_UI_TEXTURES = (
     ("wow", 5320914, "objective tracker quest POI sheet"),
     ("wow", 5423566, "objective tracker in-progress quest sheet"),
     ("wow", 5735970, "shared objective tracker scenario header"),
+    # game_menu_main projects the dialog background, border and title on Escape.
+    ("wow", 131071, "game menu tiled background"),
+    ("wow", 3056750, "Modern game menu corners and horizontal edges"),
+    ("wow", 3056755, "Modern game menu vertical edges"),
+    ("wow", 3058483, "Modern game menu title sheet"),
+    ("wowf", 8069120, "Forever game menu corners and horizontal edges"),
+    ("wowf", 8069122, "Forever game menu vertical edges"),
+    ("wowf", 8069124, "Forever game menu title sheet"),
+    ("wow", 7367529, "Modern game menu buttons and shared highlight"),
+    ("wowf", 8063723, "Forever game menu button states"),
     ("wow", 4505182, "Modern nameplate cast sheet"),
     ("wow", 1300837, "nameplate interrupt shield sheet"),
     ("wow", 959719, "nameplate cast glow"),
@@ -76,12 +86,15 @@ WORLD_UI_TEXTURES = (
 )
 
 
-def seed_world_ui_textures(graph):
+def seed_world_ui_assets(graph):
     previous = graph.product
     try:
         for product, fdid, reason in WORLD_UI_TEXTURES:
             graph.product = product
             graph.add_flat(fdid, "blp", reason, exact_path=f"textures/{fdid}.blp")
+        graph.product = "wow"
+        graph.add_flat(567407, "ogg", "native UI click SoundKits 856 and 857",
+                       exact_path="sounds/ui/567407.ogg")
     finally:
         graph.product = previous
 

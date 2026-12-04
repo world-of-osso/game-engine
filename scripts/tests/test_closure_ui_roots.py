@@ -12,7 +12,7 @@ from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
 from closure_ui_roots import (
     LOADING_ART, record_character_select_metadata, record_world_class_shields,
-    record_world_ui_metadata, seed_loading_art, seed_world_ui_textures,
+    record_world_ui_metadata, seed_loading_art, seed_world_ui_assets,
 )
 
 
@@ -78,8 +78,10 @@ class UiRootsTests(unittest.TestCase):
                     6725697, 237699, 237700, 4613342, 4708813, 5228950,
                     136431, 136477, 136484, 4618651, 4618654, 4618663,
                     342529, 342531, 533895, 1083696, 137012, 1113812, 1339312,
-                    3509168, 5320671, 5320914, 5423566, 5735970, 7518377},
-            'wowf': {8311977, 8165538, 8069114, 8069116, 8069118, 8086476, 8187737, 7948328},
+                    3509168, 5320671, 5320914, 5423566, 5735970, 7518377,
+                    131071, 3056750, 3056755, 3058483, 7367529},
+            'wowf': {8311977, 8165538, 8069114, 8069116, 8069118, 8086476, 8187737,
+                     7948328, 8069120, 8069122, 8069124, 8063723},
         }
         for fdids in expected.values():
             for fdid in fdids:
@@ -87,8 +89,8 @@ class UiRootsTests(unittest.TestCase):
         missing_path = 'textures/8311977.blp'
         (self.data / missing_path).unlink()
         graph = ReceiptClosure(self.data, {}, 'wow_classic_beta', 'active')
-        seed_world_ui_textures(graph)
-        rows = graph.run()['assets']
+        seed_world_ui_assets(graph)
+        rows = [row for row in graph.run()['assets'] if row['type'] == 'blp']
         self.assertEqual({(a['requested_product'], a['fdid']) for a in rows},
                          {(product, fdid) for product, fdids in expected.items() for fdid in fdids})
         for asset in rows:
@@ -96,6 +98,19 @@ class UiRootsTests(unittest.TestCase):
             self.assertEqual(asset['locations'], [path])
             self.assertEqual(asset['present'], path != missing_path)
             self.assertFalse(asset['receipt_selected'])
+
+    def test_native_ui_click_requires_its_own_exact_sound_path(self):
+        path = 'sounds/ui/567407.ogg'
+        self.put('sounds/567407.ogg', b'OggS same sound in the world path')
+        for present in (False, True):
+            if present:
+                self.put(path, b'OggS same sound in the world path')
+            graph = ReceiptClosure(self.data, {}, 'wow_classic_beta', 'active')
+            seed_world_ui_assets(graph)
+            click, = [row for row in graph.run()['assets'] if row['type'] == 'ogg']
+            self.assertEqual(click['requested_product'], 'wow')
+            self.assertEqual(click['locations'], [path])
+            self.assertEqual(click['present'], present)
 
     def test_selected_class_shields_hash_generated_bytes_and_report_exact_omission(self):
         left = 'ui/endcaps/left/warrior.ktx2'

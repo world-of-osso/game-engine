@@ -175,9 +175,12 @@ fn play_step(
     let gain = kit.gain(file, settings);
     let pitch = kit.pitch(godot::global::randf() as f32);
     let name = format!("FootstepKit{}", kit.id);
+    // Overlapping emitters can have duplicate names. Preserve the authored kit identity.
+    let kit_id = i64::from(kit.id).to_variant();
     if settings.listener_at_character {
         let mut player = AudioStreamPlayer::new_alloc();
         player.set_name(&name);
+        player.set_meta("sound_kit_id", &kit_id);
         player.set_stream(stream);
         player.set_volume_linear(gain);
         player.set_pitch_scale(pitch);
@@ -187,6 +190,7 @@ fn play_step(
     } else {
         let mut player = AudioStreamPlayer3D::new_alloc();
         player.set_name(&name);
+        player.set_meta("sound_kit_id", &kit_id);
         player.set_stream(stream);
         player.set_volume_linear(gain);
         player.set_pitch_scale(pitch);
