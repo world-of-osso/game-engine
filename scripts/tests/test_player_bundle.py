@@ -114,10 +114,26 @@ def write_empty_ui_db2(data):
     (forever_atlas / 'UiTextureAtlas.csv').write_text(
         'ID,FileDataID,UiTextureAtlasSetID\n'
     )
-    forever_map = data / 'db2/1.60.1.70205'
+    forever_map = data / 'db2/forever'
     forever_map.mkdir(parents=True, exist_ok=True)
     (forever_map / 'Map.csv').write_text(tables['Map'])
+    write_bundle_db2_receipt(data, directory, 'wow', '12.1.5.70448', tables, directory / 'receipt.json')
+    write_bundle_db2_receipt(data, forever_map, 'wow_classic_beta', '1.60.1.70205', ['Map'], data / FOREVER_MAP_RECEIPT)
     write_housing_catalog(data)
+
+
+FOREVER_MAP_RECEIPT = Path('provenance/db2-migration/forever-1.60.1.70205/receipt.json')
+
+
+def write_bundle_db2_receipt(data, catalog, product, build, names, receipt):
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    tables = {name: {'csv_sha256': hashlib.sha256((catalog / f'{name}.csv').read_bytes()).hexdigest()}
+              for name in names}
+    receipt.write_text(json.dumps({'identity': {'product': product, 'build': build, 'build_key': 'a' * 32},
+                                   'tables': tables}))
+    route = {'receipt': receipt.relative_to(data).as_posix(), 'product': product}
+    index = {'tables': dict.fromkeys((f'{name}.csv' for name in names), route), 'aliases': {}}
+    (catalog / 'receipt-routes.json').write_text(json.dumps(index))
 
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
@@ -349,7 +365,8 @@ class PlayerBundleTest(unittest.TestCase):
                             'UiTextureAtlasMember', 'UiTextureAtlas',
                             'Map', 'MapLoadingScreen', 'LoadingScreens',
                         )},
-                        'db2/1.60.1.70205/Map.csv',
+                        'db2/active/receipt.json', 'db2/active/receipt-routes.json',
+                        'db2/forever/Map.csv', 'db2/forever/receipt-routes.json', str(FOREVER_MAP_RECEIPT),
                         'db2/1.60.1.70938/UiTextureAtlasMember.csv',
                         'db2/1.60.1.70938/UiTextureAtlas.csv',
                         'forever-1.60.1.70205/models/a.m2',
@@ -363,6 +380,9 @@ class PlayerBundleTest(unittest.TestCase):
             self.assertEqual({str(p.relative_to(target / 'data')) for p in (target / 'data').rglob('*') if p.is_file()}, expected)
             for relative in selected:
                 self.assertEqual((target / 'data' / relative).read_bytes(), (data / relative).read_bytes())
+            (data / FOREVER_MAP_RECEIPT).unlink()
+            with self.assertRaisesRegex(FileNotFoundError, 'Map.csv requires .*provenance/db2-migration/'):
+                list(bundle.data_files(root))
 
     def test_staged_ui_texture_closure_uses_requestable_maps_and_both_atlas_sources(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -428,7 +448,7 @@ class PlayerBundleTest(unittest.TestCase):
                 (tables / f'{name}.csv').write_text(content)
 
             (tables / 'Map.csv').write_text('ID,Directory,LoadingScreenID\n0,Azeroth,4\n')
-            (data / 'db2/1.60.1.70205/Map.csv').write_text(
+            (data / 'db2/forever/Map.csv').write_text(
                 'ID,Directory,LoadingScreenID\n0,Azeroth,7\n2,NewMap,9\n'
             )
             (tables / 'MapLoadingScreen.csv').write_text('MapID,LoadingScreenID\n0,8\n')

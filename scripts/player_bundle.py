@@ -91,6 +91,27 @@ def model_asset_files(data):
     return sorted(paths)
 
 
+def routed_receipt_files(data):
+    """Keep the exact export receipts selected outside the bundled DB2 tree."""
+    selected = set()
+    for catalog in ('active', 'forever'):
+        index = data / 'db2' / catalog / 'receipt-routes.json'
+        document = json.loads(index.read_text())
+        tables = document['tables']
+        aliases = document.get('aliases', {}) if catalog == 'active' else {}
+        for table, route in itertools.chain(tables.items(), aliases.items()):
+            relative = Path(route['receipt'])
+            bundled = relative.is_relative_to('db2')
+            allowed = bundled or relative.is_relative_to('provenance/db2-migration')
+            if not allowed or '..' in relative.parts or relative.name != 'receipt.json':
+                raise ValueError(f'{index}: invalid receipt path for {table}: {relative}')
+            if not (data / relative).is_file():
+                raise FileNotFoundError(f'{index}: {table} requires {data / relative}')
+            if not bundled:
+                selected.add(relative)
+    return selected
+
+
 def data_files(root, additional_files=None):
     data = root / 'data'
     verify_runtime_listfile(data)
@@ -100,6 +121,7 @@ def data_files(root, additional_files=None):
         }
     else:
         additional_files = set(additional_files)
+    additional_files.update(routed_receipt_files(data))
     for name in DATA_DIRS:
         source = data / name
         if not source.is_dir():

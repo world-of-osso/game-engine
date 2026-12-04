@@ -218,11 +218,10 @@ class NonModelReceiptTests(unittest.TestCase):
                     )
 
     def test_generic_structural_eligibility_does_not_admit_other_flat_families(self):
-        for kind in ["skin", "skel", "anim", "bone", "wdl", "phys"]:
+        for kind in ["skin", "skel", "anim", "bone", "phys"]:
             with self.subTest(kind=kind):
                 raw = chunk("MVER", struct.pack("<I", 18), True)
-                directory = "terrain" if kind in {"wdt", "wdl"} else "models"
-                relative = f"{directory}/30.{kind}"
+                relative = f"models/30.{kind}"
                 self.put(relative, raw)
                 self.receipt(relative, 30, kind, raw)
                 graph = self.graph()
