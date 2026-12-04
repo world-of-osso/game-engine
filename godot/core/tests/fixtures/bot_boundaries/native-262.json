@@ -7,6 +7,7 @@
   "source_file": "/home/osso/.worktrees/bot-harness-2026-10-15/native-all-specs2/262/native-state.json",
   "source_sha256": "b431ee84b05873f9b4d6ddacfd385daa2b669986a894c6c0bfefa4b5012b931c",
   "expected_replay": {
-    "Err": "AssistedCombatRule 38525: condition 11 has unverified numeric/predictive semantics"
-  }
+    "Err": "rule 38525: active enemies not received"
+  },
+  "expected_replay_source": "893a00f9b implements type 11 from SimC 76f8118 player.cpp:3901-3909; the original capture has no active_enemies reading, so rule 38525 still refuses without inventing a count."
 }
