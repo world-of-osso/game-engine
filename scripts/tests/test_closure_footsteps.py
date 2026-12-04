@@ -138,6 +138,7 @@ class FootstepRootsTests(unittest.TestCase):
         kits.write_text(kits.read_text().replace('42572\n', ''))
         with (active / 'SoundKitEntry.csv').open('a') as stream:
             stream.write('8,42787,0,1\n')
+        write_retail_csv_routes(self.data)
         issues = {(row['fdid'], row['reason']) for row in self.audit()['unresolved']
                   if row['code'] == 'missing_footstep_source'}
         self.assertEqual(issues, {
