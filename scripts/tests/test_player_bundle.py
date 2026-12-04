@@ -87,7 +87,7 @@ def write_empty_ui_db2(data):
     textures = data / 'textures'
     textures.mkdir(exist_ok=True)
     for fdid in DIRECT_UI_TEXTURES:
-        (textures / f'{fdid}.blp').write_bytes(b'BLP2 fixture')
+        (textures / f'{fdid}.blp').write_bytes(b'BLP2' + str(fdid).encode())
     tables = {
         'UiMap': 'ID,System,Type,ParentUiMapID\n',
         'UiMapAssignment': 'UiMapID,MapID,WMOGroupID\n',
