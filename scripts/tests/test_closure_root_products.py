@@ -148,7 +148,7 @@ class RootProductTests(unittest.TestCase):
         tables = {
             **{
                 f"db2/active/{name}.csv": raw
-                for name, raw in {**atlas, **items}.items()
+                for name, raw in {**atlas, **items, **icons}.items()
             },
             "db2/active/Emotes.csv": b"ID,AnimID\n7,66\n",
             "db2/active/NPCModelItemSlotDisplayInfo.csv": (
@@ -169,6 +169,7 @@ class RootProductTests(unittest.TestCase):
         }
         for relative, raw in tables.items():
             self.put(relative, raw)
+        (self.data / "receipt.json").unlink()
         world = self.empty_world()
         graph = self.graph()
         seed_catalogs(graph, world, self.config)
@@ -216,6 +217,37 @@ class RootProductTests(unittest.TestCase):
                 for row in result["unresolved"]
             )
         )
+
+    def test_runtime_game_object_and_spell_icon_roots_use_active_retail_tables(self):
+        world = self.empty_world()
+        with closing(sqlite3.connect(world)) as db:
+            db.execute("INSERT INTO content_gameobject_template VALUES(5, 1, 7)")
+            db.commit()
+        for directory, model_id, icon_id in [("active", 123, 456), ("fixture", 999, 888)]:
+            self.put(f"db2/{directory}/GameObjectDisplayInfo.csv", f"ID,FileDataID\n7,{model_id}\n".encode())
+            self.put(f"db2/{directory}/SpellMisc.csv", f"ID,SpellID,DifficultyID,SpellIconFileDataID,ActiveIconFileDataID\n1,100,0,{icon_id},0\n".encode())
+        self.publish("wow", 123, "m2", model())
+        self.put("textures/456.blp", b"BLP2spell")
+        config = dict(self.config, spells=[100])
+        graph = self.graph()
+        seed_catalogs(graph, world, config)
+        result = graph.run()
+        rows = {row["fdid"]: row for row in result["assets"]}
+        self.assertTrue(rows[123]["present"])
+        self.assertTrue(rows[456]["present"])
+        self.assertNotIn(999, rows)
+        self.assertNotIn(888, rows)
+        inputs = {row["path"] for row in result["inputs"]}
+        for name in ("GameObjectDisplayInfo", "SpellMisc"):
+            self.assertIn(f"db2/active/{name}.csv", inputs)
+            self.assertNotIn(f"db2/fixture/{name}.csv", inputs)
+            (self.data / f"db2/active/{name}.csv").unlink()
+        missing = self.graph()
+        seed_catalogs(missing, world, config)
+        refused = missing.run()
+        self.assertFalse({123, 456, 999, 888} & {row["fdid"] for row in refused["assets"]})
+        missing_files = {row["reason"] for row in refused["unresolved"] if row["code"] == "missing_metadata_file"}
+        self.assertTrue({"db2/active/GameObjectDisplayInfo.csv", "db2/active/SpellMisc.csv"} <= missing_files)
 
     def test_runtime_liquid_catalogs_preserve_paths_and_select_source_rows(self):
         from closure_seeds import record_runtime_terrain_and_spell_metadata

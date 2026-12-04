@@ -773,7 +773,8 @@ def record_runtime_metadata(graph):
             if not path.is_file():
                 graph.issue("missing_metadata_file", str(path.relative_to(graph.data)))
             elif graph.receipt_audit:
-                graph.verify_metadata(path, name, product=product)
+                receipt = graph.data / "db2/active/receipt.json" if not directory else None
+                graph.verify_metadata(path, name, product=product, receipt_path=receipt)
             else:
                 graph.input_file(path)
 
@@ -950,7 +951,7 @@ def seed_catalogs(graph, world_path, config):
             if row.get("Directory")
         ]
     if graph.receipt_audit:
-        from closure_root_products import seed_map_roots
+        from closure_root_products import seed_map_roots, source_catalog
 
         tiles = seed_map_roots(graph, config)
     else:
@@ -1032,9 +1033,15 @@ def seed_catalogs(graph, world_path, config):
                 }
             )
         seed_items(graph, catalogs, db, items)
-        game_objects = seed_game_objects(
-            graph, catalogs, db, config["game_objects"], tiles
-        )
+        if graph.receipt_audit:
+            with source_catalog(graph, "wow") as runtime_catalogs:
+                game_objects = seed_game_objects(
+                    graph, runtime_catalogs, db, config["game_objects"], tiles
+                )
+        else:
+            game_objects = seed_game_objects(
+                graph, catalogs, db, config["game_objects"], tiles
+            )
         selected = {
             "spawns": spawns,
             "displays": npc_ids,
@@ -1048,7 +1055,11 @@ def seed_catalogs(graph, world_path, config):
         ).hexdigest()
     seed_displays(graph, catalogs, sorted(player_displays | set(npc_ids)))
     seed_npc_appearance(graph, npc_ids)
-    seed_icons(graph, catalogs, spells)
+    if graph.receipt_audit:
+        with source_catalog(graph, "wow") as runtime_catalogs:
+            seed_icons(graph, runtime_catalogs, spells)
+    else:
+        seed_icons(graph, catalogs, spells)
     if config["spells"] == "all":
         from closure_spell_seeds import seed_spell_visuals
 
