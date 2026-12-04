@@ -11,6 +11,8 @@ import hashlib
 import re
 from pathlib import Path
 
+from db2_source import open_csv
+
 COMMIT = "515f4a3fe9d1f35e1dbaf253745b6105fba906fb"
 APL_SHA256 = "b1d85887ec62431864cc2db45b95993868bc02a0c0852b5189997542f47cabd4"
 RAW_URL = (f"https://raw.githubusercontent.com/simulationcraft/simc/{COMMIT}"
@@ -34,7 +36,7 @@ def usable(snapshot, spell):
 
 
 def read_rows(path, key, wanted, value):
-    with Path(path).open(newline="") as source:
+    with open_csv(path) as source:
         return {int(row[key]): row[value] for row in csv.DictReader(source) if int(row[key]) in wanted}
 
 

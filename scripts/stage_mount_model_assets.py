@@ -19,12 +19,12 @@ from import_forever_skyborne import validate_magic
 from import_model_asset_chains import create_asset_receipt, write_asset_files
 from apply_mount_model_assets import index_hashes, sha
 
-from db2_source import active_directory, source_identity
+from db2_source import active_directory, open_csv, source_identity
 SUPPORTED = {'m2', 'skin', 'skel', 'anim', 'bone', 'phys', 'blp'}
 
 
 def read_rows(path):
-    with path.open(newline='', encoding='utf-8-sig') as stream:
+    with open_csv(path) as stream:
         return list(csv.DictReader(stream))
 
 

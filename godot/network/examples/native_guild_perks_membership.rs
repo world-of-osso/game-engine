@@ -239,10 +239,20 @@ fn assert_exact_deltas(peer: &Actor, perks: &BTreeSet<u32>) {
 fn run() -> Result<(), String> {
     let data = std::env::var("GUILD_PERKS_DATA").map_err(|e| e.to_string())?;
     let output = std::env::var("GUILD_PERKS_MEMBERSHIP_RECEIPT").map_err(|e| e.to_string())?;
-    let perks = shared::guild_perks::load_guild_perks(Path::new(&data))?
-        .into_iter()
-        .map(|row| row.spell_id)
-        .collect();
+    let directory = Path::new(&data);
+    let open = |name| {
+        let path = directory.join(name);
+        game_engine_core::csv_util::open_csv(&path)
+            .map_err(|error| format!("{}: {error}", path.display()))
+    };
+    let perks = shared::guild_perks::read_guild_perks(
+        open("GuildPerkSpells.csv")?,
+        open("SpellName.csv")?,
+        open("SpellMisc.csv")?,
+    )?
+    .into_iter()
+    .map(|row| row.spell_id)
+    .collect();
     let mut actors = [
         Actor::connect("lead", 9589101)?,
         Actor::connect("peer", 9589102)?,

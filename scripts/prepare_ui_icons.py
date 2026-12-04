@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from db2_source import active_directory, source_identity
+from db2_source import open_csv, routed_csv_source
 MANIFEST = Path("cache/required-ui-icons.json")
 EXCEPTIONS = Path("scripts/ui-icon-exceptions.json")
 
@@ -25,7 +25,7 @@ def hash_file(path: Path) -> str:
 
 
 def icon_tables(data: Path) -> dict[Path, tuple[str, ...]]:
-    directory = active_directory(data).relative_to(data)
+    directory = Path('db2/active')
     tables = {
         directory / "SpellMisc.csv": ("SpellIconFileDataID", "ActiveIconFileDataID"),
         directory / "TraitDefinition.csv": ("OverrideIcon",),
@@ -63,9 +63,14 @@ def collect_required_icons(data: Path) -> dict:
     table_hashes = {}
     for relative, columns in sorted(icon_tables(data).items()):
         path = data / relative
-        product = extraction_product(path)
-        table_hashes[str(relative)] = hash_file(path)
-        with path.open(newline="") as stream:
+        source = routed_csv_source(path)
+        if source is None:
+            product, digest = extraction_product(path), hash_file(path)
+        else:
+            identity, digest = source
+            product = identity['product']
+        table_hashes[str(relative)] = digest
+        with open_csv(path) as stream:
             reader = csv.DictReader(stream)
             absent = set(columns) - set(reader.fieldnames or [])
             if absent:
@@ -81,7 +86,7 @@ def collect_required_icons(data: Path) -> dict:
                             products[fdid] = product
     return {
         "version": 1,
-        "spell_db2_build": source_identity(active_directory(data))["build"],
+        "spell_db2_build": routed_csv_source(data / 'db2/active/SpellMisc.csv')[0]['build'],
         "scope": "All positive SpellMisc/trait/class/spec icons and source-local item icons; superset of reachable spellbook/talent icons.",
         "source_tables": table_hashes,
         "icons": [

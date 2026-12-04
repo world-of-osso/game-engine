@@ -7,6 +7,7 @@ from pathlib import Path
 
 from bot_controller import require_point
 from bot_stockade import parse_npc
+from db2_source import open_csv
 
 TAME_BEAST = 1515  # Existing hunter-taming contract: channel1515 triggers13481/TAMECREATURE55.
 PET_REACT_ASSIST, ACT_REACTION = 3, 6  # shared::protocol::pet_messages; received packed bar.
@@ -46,7 +47,7 @@ def tame_plan(database, family_csv, map_id, level, position, known):
     require_point(position)
     if TAME_BEAST not in known:
         raise ValueError('Native learned Tame Beast1515 required for gameplay preparation')
-    with Path(family_csv).open(encoding='utf-8-sig') as source:
+    with open_csv(family_csv) as source:
         families = {int(row['ID']): row['Name_lang'] for row in csv.DictReader(source)}
     with closing(sqlite3.connect(Path(database).resolve().as_uri() + '?mode=ro', uri=True)) as db:
         rows = db.execute('SELECT c.guid,c.id1,t.name,t.family,c.position_x,c.position_y,c.position_z '

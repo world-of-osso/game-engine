@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from bot_controller import native_usable
+from db2_source import open_csv
 
 COMMIT = "515f4a3fe9d1f35e1dbaf253745b6105fba906fb"
 SHA256 = "e38e17183f3638cb1d2680df5609367543f8fb91c1f59214799294ab8ced9442"
@@ -28,7 +29,7 @@ def normalized(name):
 
 
 def read_rows(directory, table):
-    with (Path(directory) / f"{table}.csv").open(newline="") as source:
+    with open_csv(Path(directory) / f"{table}.csv") as source:
         return {int(row["ID"]): row for row in csv.DictReader(source)}
 
 

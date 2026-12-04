@@ -10,7 +10,7 @@ import os
 import re
 import shutil
 import sqlite3
-from db2_source import active_directory
+from db2_source import open_csv, open_csv_bytes
 import struct
 import subprocess
 import sys
@@ -348,11 +348,14 @@ def import_tables(data, staging, *, available_keys):
             rows, dropped = decode_rows(raw, layout, columns, id_field,
                                         available_keys=available_keys)
             header_path = (
-                active_directory(data) / f"{table}.csv"
+                data / "db2/active" / f"{table}.csv"
                 if table in RETAIL_TABLES
                 else data / f"{table}.csv"
             )
-            header = b"" if table in NEW_TABLES else header_path.open("rb").readline()
+            header = b""
+            if table not in NEW_TABLES:
+                with open_csv_bytes(header_path) as previous:
+                    header = previous.readline()
             encoded, missing = encode_csv(header, columns, rows, table=table)
             (out / f"{table}.csv").write_bytes(encoded)
             tables[table] = rows
@@ -597,7 +600,7 @@ def read_current_asset(path, staging, fdid, ext, content_key):
 def import_assets(data, staging, tables, npc_roots=None, priority_displays=frozenset()):
     textures, collections = customization_assets(tables)
     pending = {(fdid, "blp") for fdid in textures | {8200220, 8199012}}
-    with (active_directory(data) / 'Map.csv').open(newline="") as handle:
+    with open_csv(data / 'db2/active/Map.csv') as handle:
         retail_maps = {int(row["ID"]) for row in csv.DictReader(handle)}
     skies = lighting_assets(tables, retail_maps)
     scenes = creation_scene_assets(tables)

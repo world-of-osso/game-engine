@@ -24,3 +24,8 @@ serde = { version = "1", features = ["derive"] }
 # Authoritative wardrobe/Trading Post snapshots keep existing wire type identity.
 shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "793984aa80f3b601c0bc582f10959a34dd19d505" }
 ui-toolkit = { package = "ui-toolkit-core", path = "../../../ui-toolkit/core" }
+
+[dev-dependencies]
+# Write and alter the staged DB2 route fixture used by the process test.
+serde_json = "1"
+sha2 = "0.10"

@@ -12,6 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.tests.db2_route_fixture import write_retail_csv_routes
+
 SCRIPT = Path(__file__).with_name("import_npc_appearance.py")
 
 
@@ -344,6 +346,7 @@ class ImportTests(unittest.TestCase):
                 "16,Ghost Wolf,55287\n"
                 "99,No Display,0\n"
             )
+            write_retail_csv_routes(root)
             (root / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n"
             )
@@ -446,8 +449,10 @@ ACTIVE_DB2 = Path(__file__).resolve().parents[1] / "data/db2/active"
 class LocalFormDisplayCoverageTests(unittest.TestCase):
     def test_world_import_covers_every_shapeshift_form_display(self):
         importer = load_importer()
-        form_path = ACTIVE_DB2 / "SpellShapeshiftForm.csv"
-        displays_path = ACTIVE_DB2 / "CreatureDisplayInfo.csv"
+        # Use the installed export as a pinned comparison. The importer below
+        # reads a separate private active catalog with a receipt route.
+        form_path = (ACTIVE_DB2 / "SpellShapeshiftForm.csv").resolve()
+        displays_path = (ACTIVE_DB2 / "CreatureDisplayInfo.csv").resolve()
         form_displays = importer.referenced_shapeshift_displays(form_path)
         display_info = {
             int(row["ID"]): int(row["ExtendedDisplayInfoID"])
@@ -476,6 +481,7 @@ class LocalFormDisplayCoverageTests(unittest.TestCase):
             forms_path = root / "db2/active/SpellShapeshiftForm.csv"
             forms_path.parent.mkdir(parents=True)
             forms_path.write_bytes(form_path.read_bytes())
+            write_retail_csv_routes(root)
             (root / "TextureFileData.csv").write_text(
                 "FileDataID,UsageType,MaterialResourcesID\n"
             )

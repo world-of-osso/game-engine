@@ -12,6 +12,7 @@ from pathlib import Path
 
 # Callers also load this module by path; resolve its sibling helper from here.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from db2_source import open_csv
 from server_db2 import db2_casc
 
 # WoWDBDefs: only the three locally observed layouts, not a general DB2 reader.
@@ -344,7 +345,7 @@ def write_database(path, rows):
 
 
 def read_csv(path):
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with open_csv(path) as handle:
         yield from csv.DictReader(handle)
 
 

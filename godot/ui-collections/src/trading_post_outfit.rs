@@ -7,33 +7,12 @@ static FLAGS: OnceLock<Result<BTreeMap<u32, u32>, String>> = OnceLock::new();
 
 fn load_scene_flags() -> Result<BTreeMap<u32, u32>, String> {
     let path = game_engine_ui_model::paths::resolve_data_path(SCENE_CSV);
-    let text = std::fs::read_to_string(&path)
-        .map_err(|error| format!("Trading Post scene flags {}: {error}", path.display()))?;
-    let records = game_engine_core::csv_util::parse_csv_records(&text);
-    let header = records
-        .first()
-        .ok_or("Trading Post scene flags CSV empty")?;
-    let id = header
-        .iter()
-        .position(|value| value == "ID")
-        .ok_or("UiModelScene missing ID")?;
-    let flags = header
-        .iter()
-        .position(|value| value == "Flags")
-        .ok_or("UiModelScene missing Flags")?;
-    records
-        .iter()
-        .skip(1)
-        .map(|row| {
-            let parse = |column: usize| -> Result<u32, String> {
-                row.get(column)
-                    .ok_or("UiModelScene truncated row")?
-                    .parse()
-                    .map_err(|error| format!("UiModelScene invalid number: {error}"))
-            };
-            Ok((parse(id)?, parse(flags)?))
-        })
-        .collect()
+    let mut flags = BTreeMap::new();
+    game_engine_core::csv_util::read_db2_rows(&path, |row| {
+        flags.insert(row.parse("ID")?, row.parse("Flags")?);
+        Ok(())
+    })?;
+    Ok(flags)
 }
 
 /// Installed 70391 UIModelSceneFlags.Autodress = 4. No category-derived defaults.

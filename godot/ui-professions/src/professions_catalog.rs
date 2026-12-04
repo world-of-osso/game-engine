@@ -197,7 +197,12 @@ impl RecipeCatalog {
         catalog.specialization_lines = load_specialization_lines(dir, &skill_tiers)?;
         catalog.crafting_quality = game_engine_ui_model::professions_quality::load(dir)?;
         catalog.reagent_slots =
-            shared::crafting_reagents::CraftingReagentCatalog::load(dir)?.recipes;
+            shared::crafting_reagents::CraftingReagentCatalog::load_with(|name| {
+                let path = dir.join(name);
+                game_engine_core::csv_util::open_csv(&path)
+                    .map_err(|error| format!("{}: {error}", path.display()))
+            })?
+            .recipes;
         let categories = load_categories(dir)?;
         let outputs = load_outputs(dir)?;
         let reagents = load_reagents(dir)?;

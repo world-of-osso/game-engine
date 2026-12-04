@@ -6,6 +6,7 @@ import struct
 from collections import defaultdict
 from contextlib import closing
 
+from db2_source import open_csv
 from server_db2 import db2_casc
 
 try:
@@ -279,7 +280,7 @@ def overlay_gear_tables(forever, retail):
 
 
 def read_npc_import_inputs(data, requested, tables):
-    with (data / "db2/active/CreatureDisplayInfo.csv").open(newline="") as handle:
+    with open_csv(data / "db2/active/CreatureDisplayInfo.csv") as handle:
         retail_ids = {int(row["ID"]) for row in csv.DictReader(handle)}
     models = index_rows(tables, "CreatureModelData", "ID")
     needed = {int(row["FileDataID"]) for row in models.values()}

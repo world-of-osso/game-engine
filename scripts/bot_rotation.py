@@ -7,6 +7,8 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
+from db2_source import open_csv
+
 
 def authored_next(snapshot):
     """Use the existing sourced native evaluator; unknown predicates block, not fall back."""
@@ -26,7 +28,7 @@ def authored_order(directory, spec):
 
 
 def read_rows(directory, name):
-    with (Path(directory) / f"{name}.csv").open() as source:
+    with open_csv(Path(directory) / f"{name}.csv") as source:
         yield from csv.DictReader(source)
 
 

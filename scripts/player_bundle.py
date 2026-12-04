@@ -18,6 +18,7 @@ from contextlib import closing
 from pathlib import Path
 
 from runtime_listfile_bundle import RUNTIME_LISTFILE_FILES, verify_runtime_listfile
+from db2_source import open_csv, route_receipt_path
 
 
 DATA_DIRS = (
@@ -100,15 +101,9 @@ def routed_receipt_files(data):
         tables = document['tables']
         aliases = document.get('aliases', {}) if catalog == 'active' else {}
         for table, route in itertools.chain(tables.items(), aliases.items()):
-            relative = Path(route['receipt'])
-            bundled = relative.is_relative_to('db2')
-            allowed = bundled or relative.is_relative_to('provenance/db2-migration')
-            if not allowed or '..' in relative.parts or relative.name != 'receipt.json':
-                raise ValueError(f'{index}: invalid receipt path for {table}: {relative}')
-            if not (data / relative).is_file():
-                raise FileNotFoundError(f'{index}: {table} requires {data / relative}')
-            if not bundled:
-                selected.add(relative)
+            receipt = route_receipt_path(data, index, table, route).relative_to(data)
+            if not receipt.is_relative_to('db2'):
+                selected.add(receipt)
     return selected
 
 
@@ -169,7 +164,7 @@ def copy_selected(root, destination, files, link=False):
 
 def read_db2_rows(root, table, version='active'):
     path = root / 'data/db2' / version / f'{table}.csv'
-    with path.open(encoding='utf-8-sig', newline='') as source:
+    with open_csv(path) as source:
         reader = csv.DictReader(source)
         if reader.fieldnames is None:
             raise ValueError(f'Empty DB2 table: {path}')

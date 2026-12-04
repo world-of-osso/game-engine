@@ -4,6 +4,7 @@ import struct
 import unittest
 
 from scripts import export_db2_csv as export
+from scripts.tests.db2_route_fixture import write_retail_csv_routes
 
 
 def string_fixture(encrypted=False):
@@ -357,7 +358,7 @@ class CreationSceneAssetTests(unittest.TestCase):
             ):
                 directory.mkdir(parents=True, exist_ok=True)
             (data / "db2/active/Map.csv").write_text("ID\n0\n")
-            (data / "db2/active/receipt.json").write_text('{"identity":{"product":"wow","build":"12.1.5.70391"}}')
+            write_retail_csv_routes(data)
             for name, raw in sources.items():
                 (staging / name).write_bytes(raw)
             with (

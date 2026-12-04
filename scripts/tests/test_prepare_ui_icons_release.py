@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from prepare_ui_icons import prepare_ui_icons  # noqa: E402
+from db2_route_fixture import write_retail_csv_routes
 
 BUILD = "12.1.5.70340"
 
@@ -14,11 +15,11 @@ def write_fixture(root: Path, exceptions: list[int]) -> None:
     db2 = root / "data/db2" / BUILD
     db2.mkdir(parents=True)
     (db2.parent / 'active').symlink_to(BUILD, target_is_directory=True)
-    (db2 / 'receipt.json').write_text(json.dumps({'identity': {'product': 'wow', 'build': BUILD}}))
     (db2 / "SpellMisc.csv").write_text("ID,SpellIconFileDataID,ActiveIconFileDataID\n1,101,0\n2,102,103\n")
     (db2 / "TraitDefinition.csv").write_text("ID,OverrideIcon\n1,0\n")
     (db2 / "ChrClasses.csv").write_text("ID,IconFileDataID\n1,0\n")
     (db2 / "ChrSpecialization.csv").write_text("ID,SpellIconFileID\n1,0\n")
+    write_retail_csv_routes(root / 'data', db2, BUILD)
     textures = root / "data/textures"
     textures.mkdir(parents=True)
     (textures / "101.blp").write_bytes(b"BLP2" + b"\0" * 16)

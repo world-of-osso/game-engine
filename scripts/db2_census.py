@@ -5,12 +5,14 @@ import csv
 import json
 import math
 from pathlib import Path
+
+from db2_source import open_csv
 import re
 import sqlite3
 
 
 def read_rows(path, id_column='ID'):
-    with path.open(newline='', encoding='utf-8-sig') as stream:
+    with open_csv(path) as stream:
         return {row[id_column]: row for row in csv.DictReader(stream)}
 
 

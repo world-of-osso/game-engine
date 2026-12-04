@@ -17,7 +17,7 @@ import struct
 SPEC = importlib.util.spec_from_file_location('journal_wdc5', Path(__file__).with_name('export_db2_csv.py'))
 WDC = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(WDC)
-from db2_source import source_identity
+from db2_source import open_csv, source_identity
 TABLES = {
     'JournalTier': (1349056, 0xF4AFE752),
     'JournalTierXInstance': (1285009, 0xBFCBF1F0),
@@ -106,9 +106,9 @@ def read_table(table, path, definition):
 
 def import_items(connection, items):
     connection.execute('CREATE TABLE item (ID INTEGER PRIMARY KEY, name TEXT, icon INTEGER, slot INTEGER, class_mask INTEGER, quality INTEGER, item_level INTEGER, item_class INTEGER, subclass INTEGER, stats TEXT)')
-    with (items / 'Item.csv').open(newline='') as handle:
+    with open_csv(items / 'Item.csv') as handle:
         base = {int(row['ID']): row for row in csv.DictReader(handle)}
-    with (items / 'ItemSparse.csv').open(newline='') as handle:
+    with open_csv(items / 'ItemSparse.csv') as handle:
         for row in csv.DictReader(handle):
             item = base.get(int(row['ID']))
             if item is None:
@@ -116,7 +116,7 @@ def import_items(connection, items):
             stats = ','.join(row[f'StatModifier_bonusStat_{i}'] for i in range(10))
             connection.execute('INSERT INTO item VALUES(?,?,?,?,?,?,?,?,?,?)', (int(row['ID']), row['Display_lang'], int(item['IconFileDataID']), int(row['InventoryType']), int(row['AllowableClass']), int(row['OverallQualityID']), int(row['ItemLevel']), int(item['ClassID']), int(item['SubclassID']), stats))
     connection.execute('CREATE TABLE specialization (ID INTEGER PRIMARY KEY, name TEXT, class_id INTEGER)')
-    with (items / 'ChrSpecialization.csv').open(newline='') as handle:
+    with open_csv(items / 'ChrSpecialization.csv') as handle:
         connection.executemany('INSERT INTO specialization VALUES(?,?,?)', ((int(row['ID']), row['Name_lang'], int(row['ClassID'])) for row in csv.DictReader(handle)))
 
 
@@ -176,19 +176,19 @@ def import_item_specializations(connection):
 
 def import_presentation(connection, items):
     connection.execute('CREATE TABLE class (ID INTEGER PRIMARY KEY, name TEXT)')
-    with (items / 'ChrClasses.csv').open(newline='') as handle:
+    with open_csv(items / 'ChrClasses.csv') as handle:
         connection.executemany('INSERT INTO class VALUES(?,?)', ((int(row['ID']), row['Name_lang']) for row in csv.DictReader(handle)))
     connection.execute('CREATE TABLE difficulty (ID INTEGER PRIMARY KEY, name TEXT)')
-    with (items / 'Difficulty.csv').open(newline='') as handle:
+    with open_csv(items / 'Difficulty.csv') as handle:
         connection.executemany('INSERT INTO difficulty VALUES(?,?)', ((int(row['ID']), row['Name_lang']) for row in csv.DictReader(handle)))
     connection.execute('CREATE TABLE map_difficulty (map_id INTEGER, difficulty_id INTEGER)')
-    with (items / 'MapDifficulty.csv').open(newline='') as handle:
+    with open_csv(items / 'MapDifficulty.csv') as handle:
         connection.executemany('INSERT INTO map_difficulty VALUES(?,?)', ((int(row['MapID']), int(row['DifficultyID'])) for row in csv.DictReader(handle) if int(row['DifficultyID']) != 0))
     connection.execute('CREATE TABLE map_type (ID INTEGER PRIMARY KEY, instance_type INTEGER)')
-    with (items / 'Map.csv').open(newline='') as handle:
+    with open_csv(items / 'Map.csv') as handle:
         connection.executemany('INSERT INTO map_type VALUES(?,?)', ((int(row['ID']), int(row['InstanceType'])) for row in csv.DictReader(handle)))
     connection.execute('CREATE TABLE journal_text (tag TEXT PRIMARY KEY, text TEXT)')
-    with (items / 'GlobalStrings.csv').open(newline='') as handle:
+    with open_csv(items / 'GlobalStrings.csv') as handle:
         connection.executemany('INSERT INTO journal_text VALUES(?,?)',
             ((row['BaseTag'], row['TagText_lang'].replace('|n', '\n')) for row in csv.DictReader(handle)
              if row['BaseTag'].startswith(('INVTYPE_', 'ITEM_SET_')) or row['BaseTag'] in ('RPE_TITLE', 'RPE_TUTORIAL_TEXT', 'RPE_START_EXPERIENCE')))

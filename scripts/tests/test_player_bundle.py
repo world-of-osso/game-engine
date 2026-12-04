@@ -462,6 +462,12 @@ class PlayerBundleTest(unittest.TestCase):
                 '10,666003,0,0,0\n'
             )
             expected_loading_fdids = {1498772, 1498773, 432100, 8195041, 5899485}
+            with self.assertRaisesRegex(ValueError, 'Map.csv: SHA-256 differs from routed receipt'):
+                bundle.loading_screen_texture_fdids(root)
+            write_bundle_db2_receipt(data, tables, 'wow', '12.1.5.70448',
+                                     [path.stem for path in tables.glob('*.csv')], tables / 'receipt.json')
+            write_bundle_db2_receipt(data, data / 'db2/forever', 'wow_classic_beta', '1.60.1.70205',
+                                     ['Map'], data / FOREVER_MAP_RECEIPT)
             self.assertEqual(bundle.loading_screen_texture_fdids(root), expected_loading_fdids)
             expected_map_fdids = {
                 1599407, 1603193, 7438338, 7438339, 7438340, 7438341,

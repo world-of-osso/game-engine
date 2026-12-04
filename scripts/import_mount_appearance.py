@@ -7,11 +7,12 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from db2_source import open_csv
 from import_npc_appearance import import_files
 
 
 def read_mount_displays(path):
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with open_csv(path) as handle:
         displays = {int(row["CreatureDisplayInfoID"]) for row in csv.DictReader(handle)}
     displays.discard(0)
     if not displays:

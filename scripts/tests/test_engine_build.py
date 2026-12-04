@@ -572,8 +572,8 @@ class EngineBuildTests(unittest.TestCase):
         build = "12.1.5.70391"
         for table, contents in tables.items():
             self._put(self.root, f"data/db2/{build}/{table}.csv", contents)
-        self._put(self.root, f"data/db2/{build}/receipt.json",
-                  json.dumps({"identity": {"product": "wow", "build": build}}))
+        from db2_route_fixture import write_retail_csv_routes
+        write_retail_csv_routes(self.root / 'data', self.root / 'data/db2' / build, build)
         (self.root / "data/db2/active").symlink_to(build, target_is_directory=True)
         texture = self.root / "data/textures/135875.blp"
         texture.parent.mkdir(parents=True)

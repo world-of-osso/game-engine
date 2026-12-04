@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from scripts import import_forever_skyborne as importer
+from scripts.tests.db2_route_fixture import write_retail_csv_routes
 
 
 class ForeverNpcDisplayTests(unittest.TestCase):
@@ -451,7 +452,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
             (data / "db2/active").mkdir(parents=True)
             (data / "db2" / importer.BUILD).mkdir(parents=True)
             (data / "db2/active/Map.csv").write_text("ID\n0\n")
-            (data / "db2/active/receipt.json").write_text('{"identity":{"product":"wow","build":"12.1.5.70391"}}')
+            write_retail_csv_routes(data)
             for name, raw in {
                 "7478487.m2": chunk(b"MD21", b""),
                 "7478494.m2": chunk(b"MD21", b"")

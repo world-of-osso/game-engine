@@ -1,6 +1,18 @@
 """Declare receipt routes for file-backed runtime fixtures."""
 
+import hashlib
 import json
+
+
+def write_retail_csv_routes(data, directory=None, build='12.1.5.70448'):
+    directory = directory or data / 'db2/active'
+    receipt = directory / 'receipt.json'
+    files = list(directory.glob('*.csv'))
+    tables = {path.stem: {'csv_sha256': hashlib.sha256(path.read_bytes()).hexdigest()} for path in files}
+    receipt.write_text(json.dumps({'identity': {'product': 'wow', 'build': build, 'build_key': 'a' * 32},
+                                   'tables': tables}))
+    route = {'receipt': receipt.relative_to(data).as_posix(), 'product': 'wow'}
+    (directory / 'receipt-routes.json').write_text(json.dumps({'tables': dict.fromkeys((p.name for p in files), route)}))
 
 
 def route_fixture_table(data, path, receipt, product, section='tables'):
