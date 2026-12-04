@@ -305,19 +305,59 @@ class ReceiptClosureTests(unittest.TestCase):
             )
         )
 
-    def test_flat_wmo_material_is_not_falsely_replaced_by_scoped_current_texture(self):
+    def test_wmo_material_uses_its_own_receipt_even_when_root_is_flat(self):
         material = bytearray(64)
         struct.pack_into("<I", material, 12, 12)
         self.put("models/20.wmo", chunk("MOMT", material, True))
         self.put("textures/12.blp", b"BLP2legacy")
-        self.publish("wow", 12, "blp", b"BLP2current")
+        receipt = self.publish("wow", 12, "blp", b"BLP2current")
         graph = self.auditor()
         graph.add(20, "wmo", "native flat WMO")
         manifest = graph.run()
         texture = next(row for row in manifest["assets"] if row["fdid"] == 12)
-        self.assertEqual(texture["present_files"][0]["path"], "textures/12.blp")
-        self.assertIsNone(texture["actual_build"])
-        self.assertEqual(texture["identity_status"], "unverified")
+        self.assertEqual(texture["present_files"][0]["path"], receipt["path"])
+        self.assertEqual(texture["identity_status"], "verified_receipt")
+
+    def test_adt_wmo_uses_independent_root_group_material_and_doodad_receipts(self):
+        placement = bytearray(64)
+        struct.pack_into("<I", placement, 0, 20)
+        struct.pack_into("<H", placement, 56, 8)
+        self.put("terrain/1.adt", chunk("MODF", placement, True))
+        material = bytearray(64)
+        struct.pack_into("<I", material, 12, 22)
+        root = chunk("GFID", ints(21), True) + chunk("MOMT", material, True)
+        root += chunk("MODI", ints(23), True)
+        group = chunk("MVER", ints(17), True)
+        self.put("models/20.wmo", chunk("GFID", ints(99), True))
+        self.put("models/21.wmo", group)
+        self.put("textures/22.blp", b"BLP2flat")
+        self.publish("wow_classic_beta", 20, "wmo", chunk("GFID", ints(98), True))
+        receipts = [
+            self.publish("wow", 20, "wmo", root, key="1" * 32),
+            self.publish("wow", 21, "wmo", group, key="2" * 32),
+            self.publish("wow", 22, "blp", b"BLP2scoped", key="3" * 32),
+            self.publish("wow", 23, "m2", model(), key="4" * 32),
+        ]
+        graph = self.auditor()
+        graph.add(1, "adt", "selected tile")
+        assets = {row["fdid"]: row for row in graph.run()["assets"]}
+        self.assertEqual(set(assets), {1, 20, 21, 22, 23})
+        for receipt in receipts:
+            asset = assets[receipt["fdid"]]
+            self.assertEqual(asset["locations"], [receipt["path"]])
+            self.assertEqual(asset["identity_status"], "verified_receipt")
+        # A receipt-selected miss does not fall back to an existing flat file.
+        for receipt in receipts[:3]:
+            with self.subTest(fdid=receipt["fdid"]):
+                path = self.data / receipt["path"]
+                raw = path.read_bytes()
+                path.unlink()
+                graph = self.auditor()
+                graph.add(1, "adt", "selected tile")
+                asset = next(row for row in graph.run()["assets"] if row["fdid"] == receipt["fdid"])
+                self.assertEqual(asset["locations"], [receipt["path"]])
+                self.assertFalse(asset["present"])
+                path.write_bytes(raw)
 
     def test_unreceipted_model_texture_cannot_be_satisfied_by_flat_wmo_texture(self):
         material = bytearray(64)

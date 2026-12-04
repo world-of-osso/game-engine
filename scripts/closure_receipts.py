@@ -1,8 +1,8 @@
 """Receipt-selected auditor model IO, separate from raw producer byte discovery.
 
 Native references: assets/creature.rs authored_asset_resolver/cache_model_files/
-cache_model_textures. Model children use the owning model's namespace; native
-terrain WMO/ADT readers still use flat files with separate provenance checks.
+cache_model_textures. Model children use the owning model's namespace.
+Native WMO roots, groups and materials select each asset's own receipt before IO.
 """
 
 from collections import Counter
@@ -84,23 +84,31 @@ class ReceiptClosure(RawByteGraph):
         product = self.adding_product or (
             parent["requested_product"] if parent else self.product
         )
-        # WMO/ADT children have no model resolver: their textures stay flat.
+        if product not in PRODUCTS and not (
+            product == "wowf" and kind in {"ogg", "mp3", "wav", "audio"}
+        ):
+            raise ValueError(f"Unsupported requested product {product}")
+        receipt = self.receipts.get((product, int(fdid), kind))
+        wmo_parent = parent is not None and parent["type"] == "wmo"
+        # WMO geometry and materials select independently by receipt identity,
+        # never by the WMO root's build or by which payload happens to exist.
+        if kind == "wmo" or (wmo_parent and kind == "blp"):
+            scoped = not self.adding_flat and receipt is not None
+            return (
+                product,
+                receipt["build_key"] if scoped else "",
+                scoped,
+                receipt["path"] if scoped else None,
+            )
         scoped = bool(
             not self.adding_flat
             and kind in MODEL_KINDS
             and (not parent or parent["receipt_selected"] or kind == "m2")
         )
-        if product not in PRODUCTS and not (
-            product == "wowf"
-            and not scoped
-            and kind in {"ogg", "mp3", "wav", "audio"}
-        ):
-            raise ValueError(f"Unsupported requested product {product}")
-        receipt = self.receipts.get((product, int(fdid), kind)) if scoped else None
         build_key = (
             parent["asset_build_key"]
-            if scoped and parent and parent["receipt_selected"]
-            else (receipt["build_key"] if receipt else "")
+            if scoped and parent and parent["receipt_selected"] and not wmo_parent
+            else (receipt["build_key"] if scoped and receipt else "")
         )
         path = asset_path(product, build_key, fdid, kind) if build_key else None
         return product, build_key, scoped, path
