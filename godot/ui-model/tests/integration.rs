@@ -96,6 +96,7 @@ mod readycheck_afk;
 mod reputation_status_bar;
 mod rezrtap;
 mod roster_mapping;
+mod routed_item_catalog;
 mod scenarios;
 mod selection_lists;
 mod selection_lists_gossip;
