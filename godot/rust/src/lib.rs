@@ -2417,10 +2417,11 @@ impl GameClient {
             &mut self.world_map.ui,
             &mut self.toybox.ui,
             &mut self.housing.ui,
-        ] {
-            if let Some(ui) = ui {
-                visit(ui)?;
-            }
+        ]
+        .into_iter()
+        .flatten()
+        {
+            visit(ui)?;
         }
         if let Some(ui) = &mut self.bags.ui {
             visit(ui)?;

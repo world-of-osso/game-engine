@@ -164,10 +164,11 @@ impl SpellsHud {
             &mut self.book_ui,
             &mut self.prefetched_book_ui,
             &mut self.cooldowns.ui,
-        ] {
-            if let Some(ui) = ui {
-                visit(ui)?;
-            }
+        ]
+        .into_iter()
+        .flatten()
+        {
+            visit(ui)?;
         }
         Ok(())
     }
