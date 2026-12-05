@@ -233,6 +233,14 @@ fn format_mesh_label(name: &str, mesh: Gd<MeshInstance3D>) -> String {
     )
 }
 
+fn semantic_position(node: &Gd<Node3D>) -> String {
+    let position = node.get_position();
+    format!(
+        " @ ({:.1}, {:.1}, {:.1})",
+        position.x, position.y, position.z
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::format_game_object_label;
@@ -253,12 +261,4 @@ mod tests {
             "GameObject \"Door\" id=42 entry=377366 @ (59.4, 217.8, 690.9) replicated_collision=Some(false) collision_enabled=Some(true) collision_layer=Some(32) animation=Some(148)"
         );
     }
-}
-
-fn semantic_position(node: &Gd<Node3D>) -> String {
-    let position = node.get_position();
-    format!(
-        " @ ({:.1}, {:.1}, {:.1})",
-        position.x, position.y, position.z
-    )
 }

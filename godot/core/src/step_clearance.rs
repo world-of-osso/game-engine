@@ -222,6 +222,26 @@ fn intersect_wall_plane(triangle: [Vec3; 3], from: Vec3, direction: Vec3) -> Vec
     section
 }
 
+fn clip_section(points: &[Vec2], axis: usize, boundary: f32, sign: f32) -> Vec<Vec2> {
+    let mut clipped = Vec::with_capacity(points.len() + 1);
+    for index in 0..points.len() {
+        let from = points[index];
+        let to = points[(index + 1) % points.len()];
+        let start = (from[axis] - boundary) * sign;
+        let end = (to[axis] - boundary) * sign;
+        if start >= 0.0 {
+            clipped.push(from);
+        }
+        if start * end < 0.0 {
+            let fraction = start / (start - end);
+            let mut intersection = from + (to - from) * fraction;
+            intersection[axis] = boundary;
+            clipped.push(intersection);
+        }
+    }
+    clipped
+}
+
 #[cfg(test)]
 mod diagnostic_tests {
     use super::*;
@@ -285,24 +305,4 @@ mod diagnostic_tests {
             vec![(1, Some(0.4))]
         );
     }
-}
-
-fn clip_section(points: &[Vec2], axis: usize, boundary: f32, sign: f32) -> Vec<Vec2> {
-    let mut clipped = Vec::with_capacity(points.len() + 1);
-    for index in 0..points.len() {
-        let from = points[index];
-        let to = points[(index + 1) % points.len()];
-        let start = (from[axis] - boundary) * sign;
-        let end = (to[axis] - boundary) * sign;
-        if start >= 0.0 {
-            clipped.push(from);
-        }
-        if start * end < 0.0 {
-            let fraction = start / (start - end);
-            let mut intersection = from + (to - from) * fraction;
-            intersection[axis] = boundary;
-            clipped.push(intersection);
-        }
-    }
-    clipped
 }

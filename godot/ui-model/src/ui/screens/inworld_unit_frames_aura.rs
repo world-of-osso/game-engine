@@ -444,6 +444,26 @@ fn aura_icon_texture(name: &str, fdid: u32, size: f32) -> Element {
     }
 }
 
+fn dispel_border(name: &str, icon: &TargetAuraIconState, size: f32) -> Element {
+    let Some(color) = icon.dispel_color.as_deref() else {
+        return Element::default();
+    };
+    let border: DynName = dyn_name(format!("{name}Border"));
+    rsx! {
+        texture {
+            name: border,
+            width: {size + 2.0},
+            height: {size + 2.0},
+            texture_fdid: DISPEL_BORDER_FDID,
+            tex_coords: DISPEL_BORDER_COORDS,
+            vertex_color: color,
+            pos_type: "absolute",
+            left: -1.0,
+            top: -1.0,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -474,25 +494,5 @@ mod tests {
         assert!(registry.get_by_name("PlayerBuffIcon0").is_some());
         assert!(registry.get_by_name("PlayerBuffIcon0Texture").is_none());
         assert!(registry.get_by_name("PlayerBuffIcon0Duration").is_some());
-    }
-}
-
-fn dispel_border(name: &str, icon: &TargetAuraIconState, size: f32) -> Element {
-    let Some(color) = icon.dispel_color.as_deref() else {
-        return Element::default();
-    };
-    let border: DynName = dyn_name(format!("{name}Border"));
-    rsx! {
-        texture {
-            name: border,
-            width: {size + 2.0},
-            height: {size + 2.0},
-            texture_fdid: DISPEL_BORDER_FDID,
-            tex_coords: DISPEL_BORDER_COORDS,
-            vertex_color: color,
-            pos_type: "absolute",
-            left: -1.0,
-            top: -1.0,
-        }
     }
 }

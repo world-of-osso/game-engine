@@ -638,6 +638,25 @@ fn model_for_template_root(
     model_at(path).ok_or_else(|| format!("Model {} is not parsed", path.display()))
 }
 
+/// Binds `copy` instead of `material` on every batch under `visual`.
+fn replace_material(visual: &Gd<Node3D>, material: &Gd<ShaderMaterial>, copy: &Gd<ShaderMaterial>) {
+    for node in visual
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        let mut mesh = node.cast::<MeshInstance3D>();
+        if mesh
+            .get_material_override()
+            .is_some_and(|bound| bound.instance_id() == material.instance_id())
+        {
+            mesh.set_material_override(copy);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -661,24 +680,5 @@ mod tests {
         let resolved = model_for_template_root(&path, &source_model).expect("retained model");
 
         assert!(Arc::ptr_eq(&resolved, &source_model));
-    }
-}
-
-/// Binds `copy` instead of `material` on every batch under `visual`.
-fn replace_material(visual: &Gd<Node3D>, material: &Gd<ShaderMaterial>, copy: &Gd<ShaderMaterial>) {
-    for node in visual
-        .find_children_ex("*")
-        .type_("MeshInstance3D")
-        .owned(false)
-        .done()
-        .iter_shared()
-    {
-        let mut mesh = node.cast::<MeshInstance3D>();
-        if mesh
-            .get_material_override()
-            .is_some_and(|bound| bound.instance_id() == material.instance_id())
-        {
-            mesh.set_material_override(copy);
-        }
     }
 }

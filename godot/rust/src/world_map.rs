@@ -173,96 +173,6 @@ fn map_pointer(
     )
 }
 
-#[cfg(test)]
-mod pointer_tests {
-    use super::*;
-
-    #[test]
-    fn map_title_drag_clamps_at_effective_scale_without_grabbing_buttons_or_canvas() {
-        let viewport = [1280.0, 720.0];
-        let layout = placed_map_layout(viewport, None, false);
-        let [x, y, width, height] = layout.frame_rect();
-        assert_eq!([x, y], PANEL_SLOT);
-        let scale = 1.25;
-        let title = Vector2::new(x + 100.0, y + 12.0);
-        let button = [x + 90.0, y + 3.0, 40.0, 20.0];
-        assert!(!title_hit(
-            layout.frame_rect(),
-            title * scale,
-            scale,
-            &[button]
-        ));
-        assert!(title_hit(layout.frame_rect(), title * scale, scale, &[]));
-        let canvas = layout.canvas_rect();
-        assert!(!title_hit(
-            layout.frame_rect(),
-            Vector2::new(canvas[0] + 10.0, canvas[1] + 10.0) * scale,
-            scale,
-            &[]
-        ));
-        let drag = WindowDrag::begin(title, layout.origin);
-        let moved = drag.position(Vector2::new(4000.0, 4000.0), viewport, [width, height]);
-        assert_eq!(moved, [viewport[0] - width, viewport[1] - height]);
-        let smaller = placed_map_layout([900.0, 600.0], Some(moved), false);
-        let [sx, sy, sw, sh] = smaller.frame_rect();
-        assert_eq!([sx, sy], [(900.0 - sw).max(0.0), (600.0 - sh).max(0.0)]);
-    }
-
-    #[test]
-    fn reset_repositions_an_already_open_map_to_wide_slot() {
-        let mut map = WorldMap {
-            position: Some([15.0, 20.0]),
-            ..Default::default()
-        };
-        let viewport = [1280.0, 720.0];
-        assert_ne!(
-            placed_map_layout(viewport, map.position, false).origin,
-            placed_map_layout(viewport, None, false).origin
-        );
-        map.reset_position();
-        assert_eq!(
-            placed_map_layout(viewport, map.position, false).origin,
-            placed_map_layout(viewport, None, false).origin
-        );
-    }
-
-    #[test]
-    fn scaled_physical_map_pointer_hits_logical_canvas_and_frame() {
-        let layout = WorldMapLayout::new([2560.0, 1440.0], false, true);
-        let [x, y, w, h] = layout.canvas_rect();
-        let center = Vector2::new(x + w * 0.5, y + h * 0.5);
-        let (inside_frame, uv) = map_pointer(&layout, center * 0.5, 0.5, false);
-        assert!(inside_frame);
-        assert_eq!(uv, Some([0.5, 0.5]));
-        assert_eq!(
-            map_pointer(&layout, Vector2::ZERO, 0.5, false),
-            (false, None)
-        );
-        // The maximized map's blackout covers the screen.
-        let maximized = WorldMapLayout::new([2560.0, 1440.0], true, false);
-        assert_eq!(
-            map_pointer(&maximized, Vector2::ZERO, 0.5, true),
-            (true, None)
-        );
-    }
-
-    /// Retail windowed sizes (Blizzard_WorldMap.lua:95-97, QuestLogOwnerMixin.lua:166):
-    /// 702×534, 333 wider with the quest log; maximized keeps the windowed map aspect
-    /// at the viewport height (Blizzard_WorldMap.lua:438-451).
-    #[test]
-    fn windowed_map_has_retail_size_and_maximize_fills_the_height() {
-        let viewport = [1920.0, 1080.0];
-        let windowed = placed_map_layout(viewport, None, false);
-        assert_eq!(windowed.frame_rect(), [16.0, 116.0, 1035.0, 534.0]);
-        let maximized = placed_map_layout(viewport, None, true);
-        let [x, y, width, height] = maximized.frame_rect();
-        assert_eq!([width, height], [1522.0, 1080.0]);
-        assert_eq!([x, y], [199.0, 0.0]);
-        let [_, _, canvas_w, canvas_h] = maximized.canvas_rect();
-        assert_eq!([canvas_w, canvas_h], [1517.0, 1011.0]);
-    }
-}
-
 impl GameClient {
     fn world_map_viewport(&self) -> [f32; 2] {
         let size = self
@@ -976,5 +886,95 @@ impl GameClient {
             self.world_map.display.close_nav_menus();
             self.world_map.hovered = Some(uv);
         }
+    }
+}
+
+#[cfg(test)]
+mod pointer_tests {
+    use super::*;
+
+    #[test]
+    fn map_title_drag_clamps_at_effective_scale_without_grabbing_buttons_or_canvas() {
+        let viewport = [1280.0, 720.0];
+        let layout = placed_map_layout(viewport, None, false);
+        let [x, y, width, height] = layout.frame_rect();
+        assert_eq!([x, y], PANEL_SLOT);
+        let scale = 1.25;
+        let title = Vector2::new(x + 100.0, y + 12.0);
+        let button = [x + 90.0, y + 3.0, 40.0, 20.0];
+        assert!(!title_hit(
+            layout.frame_rect(),
+            title * scale,
+            scale,
+            &[button]
+        ));
+        assert!(title_hit(layout.frame_rect(), title * scale, scale, &[]));
+        let canvas = layout.canvas_rect();
+        assert!(!title_hit(
+            layout.frame_rect(),
+            Vector2::new(canvas[0] + 10.0, canvas[1] + 10.0) * scale,
+            scale,
+            &[]
+        ));
+        let drag = WindowDrag::begin(title, layout.origin);
+        let moved = drag.position(Vector2::new(4000.0, 4000.0), viewport, [width, height]);
+        assert_eq!(moved, [viewport[0] - width, viewport[1] - height]);
+        let smaller = placed_map_layout([900.0, 600.0], Some(moved), false);
+        let [sx, sy, sw, sh] = smaller.frame_rect();
+        assert_eq!([sx, sy], [(900.0 - sw).max(0.0), (600.0 - sh).max(0.0)]);
+    }
+
+    #[test]
+    fn reset_repositions_an_already_open_map_to_wide_slot() {
+        let mut map = WorldMap {
+            position: Some([15.0, 20.0]),
+            ..Default::default()
+        };
+        let viewport = [1280.0, 720.0];
+        assert_ne!(
+            placed_map_layout(viewport, map.position, false).origin,
+            placed_map_layout(viewport, None, false).origin
+        );
+        map.reset_position();
+        assert_eq!(
+            placed_map_layout(viewport, map.position, false).origin,
+            placed_map_layout(viewport, None, false).origin
+        );
+    }
+
+    #[test]
+    fn scaled_physical_map_pointer_hits_logical_canvas_and_frame() {
+        let layout = WorldMapLayout::new([2560.0, 1440.0], false, true);
+        let [x, y, w, h] = layout.canvas_rect();
+        let center = Vector2::new(x + w * 0.5, y + h * 0.5);
+        let (inside_frame, uv) = map_pointer(&layout, center * 0.5, 0.5, false);
+        assert!(inside_frame);
+        assert_eq!(uv, Some([0.5, 0.5]));
+        assert_eq!(
+            map_pointer(&layout, Vector2::ZERO, 0.5, false),
+            (false, None)
+        );
+        // The maximized map's blackout covers the screen.
+        let maximized = WorldMapLayout::new([2560.0, 1440.0], true, false);
+        assert_eq!(
+            map_pointer(&maximized, Vector2::ZERO, 0.5, true),
+            (true, None)
+        );
+    }
+
+    /// Retail windowed sizes (Blizzard_WorldMap.lua:95-97, QuestLogOwnerMixin.lua:166):
+    /// 702×534, 333 wider with the quest log; maximized keeps the windowed map aspect
+    /// at the viewport height (Blizzard_WorldMap.lua:438-451).
+    #[test]
+    fn windowed_map_has_retail_size_and_maximize_fills_the_height() {
+        let viewport = [1920.0, 1080.0];
+        let windowed = placed_map_layout(viewport, None, false);
+        assert_eq!(windowed.frame_rect(), [16.0, 116.0, 1035.0, 534.0]);
+        let maximized = placed_map_layout(viewport, None, true);
+        let [x, y, width, height] = maximized.frame_rect();
+        assert_eq!([width, height], [1522.0, 1080.0]);
+        assert_eq!([x, y], [199.0, 0.0]);
+        let [_, _, canvas_w, canvas_h] = maximized.canvas_rect();
+        assert_eq!([canvas_w, canvas_h], [1517.0, 1011.0]);
     }
 }

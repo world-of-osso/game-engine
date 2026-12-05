@@ -300,25 +300,6 @@ impl GameClient {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn authoritative_appearance_updates_replace_the_collection() {
-        let mut tooltips = Tooltips::default();
-        tooltips.receive_appearances(AppearanceCollectionUpdate {
-            appearances: vec![214, 154, 214],
-        });
-        assert_eq!(tooltips.appearances().all().collect::<Vec<_>>(), [154, 214]);
-
-        tooltips.receive_appearances(AppearanceCollectionUpdate {
-            appearances: vec![214],
-        });
-        assert_eq!(tooltips.appearances().all().collect::<Vec<_>>(), [214]);
-    }
-}
-
 fn tooltip_lines(
     tooltip: &game_engine_ui_model::tooltip_presentation::TooltipPresentation,
 ) -> PackedStringArray {
@@ -348,5 +329,24 @@ pub(crate) fn named_ancestor<T>(
             return Some((id, value));
         }
         id = frame.parent_id?;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authoritative_appearance_updates_replace_the_collection() {
+        let mut tooltips = Tooltips::default();
+        tooltips.receive_appearances(AppearanceCollectionUpdate {
+            appearances: vec![214, 154, 214],
+        });
+        assert_eq!(tooltips.appearances().all().collect::<Vec<_>>(), [154, 214]);
+
+        tooltips.receive_appearances(AppearanceCollectionUpdate {
+            appearances: vec![214],
+        });
+        assert_eq!(tooltips.appearances().all().collect::<Vec<_>>(), [214]);
     }
 }

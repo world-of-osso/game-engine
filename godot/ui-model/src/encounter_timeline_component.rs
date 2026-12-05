@@ -40,6 +40,198 @@ const BAR_LEFT: f32 = 40.0; // Icon LEFT +2, width34, Bar LEFT +4.
 const BAR_WIDTH: f32 = ROW_WIDTH - BAR_LEFT - 4.0;
 const BAR_HEIGHT: f32 = 26.0;
 
+pub fn encounter_timeline_screen(ctx: &SharedContext) -> Element {
+    let view = ctx
+        .get::<EncounterTimelineScreen>()
+        .expect("EncounterTimelineScreen");
+    let hidden = !view.preview && (!view.enabled || view.timeline.timers.is_empty());
+    let content: Element = if view.bars {
+        view.timeline
+            .timers
+            .iter()
+            .take(MAX_TIMERS)
+            .enumerate()
+            .flat_map(|(i, t)| timer_bar(i, t))
+            .collect()
+    } else {
+        track(&view.timeline.timers)
+    };
+    let warnings: Element = [
+        EncounterSeverity::High,
+        EncounterSeverity::Medium,
+        EncounterSeverity::Low,
+    ]
+    .into_iter()
+    .flat_map(|severity| {
+        warning_region(
+            severity,
+            view.timeline
+                .warnings
+                .iter()
+                .find(|w| w.severity == severity),
+            view.warnings,
+            view.preview,
+        )
+    })
+    .collect();
+    let timeline = rsx! { r#frame {
+        name: "EncounterTimeline", width: {if view.bars {VIEW_WIDTH} else {300.0}}, height: {if view.bars {VIEW_HEIGHT} else {55.0}},
+        hidden, mouse_enabled: false, strata: FrameStrata::High,
+        pos_type: "absolute", left: 110.0, top: 280.0,
+        {content}
+    } };
+    timeline.into_iter().chain(warnings).collect()
+}
+
+fn timer_bar(index: usize, timer: &TimerView) -> Element {
+    let prefix = format!("EncounterTimer{}", index + 1);
+    let fraction =
+        (timer.remaining * 1000.0 / timer.timer.duration_ms.max(1) as f32).clamp(0.0, 1.0);
+    let text = format!(
+        "{}{}",
+        timer.name,
+        if timer.timer.conditional { " *" } else { "" }
+    );
+    let seconds = format!("{:.1}", timer.remaining);
+    let color = bar_color(timer.remaining <= 5.0);
+    let art = timer_bar_art(&prefix, fraction, &color);
+    let labels = timer_bar_labels(&prefix, &text, &seconds);
+    let top = VIEW_HEIGHT - TOP_PADDING - ROW_HEIGHT - index as f32 * (ROW_HEIGHT + ROW_SPACING);
+    rsx! { r#frame {
+        name: {DynName(prefix.clone())}, width: ROW_WIDTH, height: ROW_HEIGHT,
+        pos_type: "absolute", left: {HORIZONTAL_PADDING / 2.0}, top, mouse_enabled: false,
+        texture { name: {DynName(format!("{prefix}Icon"))},
+            texture_fdid: {timer.icon}, width: ROW_HEIGHT, height: ROW_HEIGHT,
+            pos_type: "absolute", left: 2.0, top: 0.0 }
+        r#frame { name: {DynName(format!("{prefix}Bar"))}, width: BAR_WIDTH, height: BAR_HEIGHT,
+            pos_type: "absolute", left: BAR_LEFT, top: 4.0, {art} {labels} }
+    } }
+}
+
+fn timer_bar_art(prefix: &str, fraction: f32, color: &str) -> Element {
+    let spark = ui_toolkit::atlas::resolve_region(
+        "UI-HUD-CoolDownManager-Bar-Pip",
+        ui_toolkit::atlas::thread_skin(),
+    )
+    .expect("EncounterTimeline timer spark atlas");
+    let width = BAR_WIDTH * fraction;
+    let coords = format!("0,{fraction},0,1");
+    let hidden = fraction <= 0.0;
+    rsx! {
+        texture { name: {DynName(format!("{prefix}Background"))},
+            texture_atlas: "UI-HUD-CoolDownManager-Bar-BG", width: {BAR_WIDTH + 8.0}, height: 36.0,
+            pos_type: "absolute", left: -2.0, top: -3.0, draw_layer: "BACKGROUND" }
+        texture { name: {DynName(format!("{prefix}Fill"))},
+            texture_atlas: "UI-HUD-CoolDownManager-Bar", width, height: BAR_HEIGHT,
+            tex_coords: {coords.as_str()}, vertex_color: color, hidden,
+            pos_type: "absolute", left: 0.0, top: 0.0 }
+        texture { name: {DynName(format!("{prefix}Spark"))},
+            texture_atlas: "UI-HUD-CoolDownManager-Bar-Pip", width: spark.width, height: spark.height,
+            hidden, pos_type: "absolute", left: {width - spark.width / 2.0},
+            top: {(BAR_HEIGHT - spark.height) / 2.0}, draw_layer: "OVERLAY",
+            // EncounterTimelineTimerEvent.xml:53 Spark alphaMode="ADD".
+            blend_mode: "ADD" }
+    }
+}
+
+fn timer_bar_labels(prefix: &str, text: &str, seconds: &str) -> Element {
+    // TimerEvent.lua:586-635: countdown RIGHT -5; name LEFT +5 and countdown LEFT -10.
+    const DURATION_WIDTH: f32 = 42.0;
+    let duration_left = BAR_WIDTH - 5.0 - DURATION_WIDTH;
+    rsx! {
+        fontstring { name: {DynName(format!("{prefix}Name"))}, text,
+            width: {duration_left - 15.0}, height: BAR_HEIGHT, font: GameFont::FrizQuadrata, font_size: 13.0,
+            font_color: {FontColor::new(1.0,1.0,1.0,1.0)}, justify_h: "LEFT",
+            pos_type: "absolute", left: 5.0, top: 0.0, frame_level: 5.0 }
+        fontstring { name: {DynName(format!("{prefix}Duration"))}, text: seconds,
+            width: DURATION_WIDTH, height: BAR_HEIGHT, font: GameFont::FrizQuadrata, font_size: 13.0,
+            font_color: {FontColor::new(1.0,1.0,1.0,1.0)}, justify_h: "RIGHT",
+            pos_type: "absolute", left: duration_left, top: 0.0, frame_level: 5.0 }
+    }
+}
+
+fn bar_color(imminent: bool) -> String {
+    if imminent {
+        return "0.9,0.32,0.12,1".into();
+    }
+    match ui_toolkit::atlas::thread_skin() {
+        ui_toolkit::atlas::ActiveSkin::Forever => "0.63,0.42,0.15,1".into(),
+        _ => "0.12,0.55,0.72,1".into(),
+    }
+}
+
+fn track(timers: &[TimerView]) -> Element {
+    // Events travel toward the zero-time end. Long events queue beyond the
+    // 30s linear span; no cast is generated when they reach that end.
+    let icons: Element = timers.iter().take(10).enumerate().flat_map(|(i,t)| {
+        let seconds = format!("{:.1}",t.remaining);
+        rsx! { r#frame {
+            name: {DynName(format!("EncounterTrackEvent{}",i+1))}, width: 34.0, height: 55.0,
+            pos_type: "absolute", left: {20.0+226.0*(t.remaining/30.0).clamp(0.0,1.0)}, top: 0.0,
+            texture { texture_fdid: {t.icon}, width: 34.0, height: 34.0 }
+            fontstring { text: {seconds.as_str()}, width: 34.0, height: 18.0, font_size: 12.0,
+                justify_h: "CENTER", pos_type: "absolute", left: 0.0, top: 36.0 }
+        } }
+    }).collect();
+    rsx! { r#frame {
+        name: "EncounterTimelineTrackView", width: 300.0, height: 55.0,
+        r#frame { width: 260.0, height: 2.0, background_color: "0.7,0.7,0.7,1",
+            pos_type: "absolute", left: 20.0, top: 17.0 }
+        fontstring { text: "5", width: 20.0, height: 18.0, font_size: 12.0,
+            pos_type: "absolute", left: 57.0, top: 36.0 }
+        {icons}
+    } }
+}
+
+fn warning_region(
+    severity: EncounterSeverity,
+    warning: Option<&WarningView>,
+    enabled: bool,
+    preview: bool,
+) -> Element {
+    let (name, width, height, top, font_size, color) = match severity {
+        EncounterSeverity::High => (
+            "CriticalEncounterWarnings",
+            600.0,
+            48.0,
+            40.0,
+            34.0,
+            [1.0, 0.2, 0.1],
+        ),
+        EncounterSeverity::Medium => (
+            "MediumEncounterWarnings",
+            550.0,
+            36.0,
+            90.0,
+            28.0,
+            [1.0, 0.65, 0.1],
+        ),
+        EncounterSeverity::Low => (
+            "MinorEncounterWarnings",
+            500.0,
+            36.0,
+            130.0,
+            20.0,
+            [1.0, 0.9, 0.2],
+        ),
+    };
+    let hidden = !preview && (!enabled || warning.is_none());
+    let text = warning.map_or("Encounter Warning", |w| w.name.as_str());
+    let icon = warning.map_or(0, |w| w.icon);
+    rsx! { r#frame {
+        name: {DynName(name.into())}, width, height, hidden, mouse_enabled: false,
+        strata: FrameStrata::High, pos_type: "absolute", left: "50%", translate_x: "-50%", top,
+        fontstring { name: {DynName(format!("{name}Text"))}, text, width: {width-110.0}, height,
+            font: GameFont::FrizQuadrata, font_size, justify_h: "CENTER",
+            font_color: {FontColor::new(color[0],color[1],color[2],1.0)},
+            pos_type: "absolute", left: 55.0, top: 0.0 }
+        texture { name: {DynName(format!("{name}LeftIcon"))}, texture_fdid: icon,
+            width: height, height, pos_type: "absolute", left: 0.0, top: 0.0 }
+        texture { name: {DynName(format!("{name}RightIcon"))}, texture_fdid: icon,
+            width: height, height, pos_type: "absolute", left: {width-height}, top: 0.0 }
+    } }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,196 +444,4 @@ mod tests {
         }
         ui_toolkit::atlas::set_thread_skin(ui_toolkit::atlas::ActiveSkin::Modern);
     }
-}
-
-pub fn encounter_timeline_screen(ctx: &SharedContext) -> Element {
-    let view = ctx
-        .get::<EncounterTimelineScreen>()
-        .expect("EncounterTimelineScreen");
-    let hidden = !view.preview && (!view.enabled || view.timeline.timers.is_empty());
-    let content: Element = if view.bars {
-        view.timeline
-            .timers
-            .iter()
-            .take(MAX_TIMERS)
-            .enumerate()
-            .flat_map(|(i, t)| timer_bar(i, t))
-            .collect()
-    } else {
-        track(&view.timeline.timers)
-    };
-    let warnings: Element = [
-        EncounterSeverity::High,
-        EncounterSeverity::Medium,
-        EncounterSeverity::Low,
-    ]
-    .into_iter()
-    .flat_map(|severity| {
-        warning_region(
-            severity,
-            view.timeline
-                .warnings
-                .iter()
-                .find(|w| w.severity == severity),
-            view.warnings,
-            view.preview,
-        )
-    })
-    .collect();
-    let timeline = rsx! { r#frame {
-        name: "EncounterTimeline", width: {if view.bars {VIEW_WIDTH} else {300.0}}, height: {if view.bars {VIEW_HEIGHT} else {55.0}},
-        hidden, mouse_enabled: false, strata: FrameStrata::High,
-        pos_type: "absolute", left: 110.0, top: 280.0,
-        {content}
-    } };
-    timeline.into_iter().chain(warnings).collect()
-}
-
-fn timer_bar(index: usize, timer: &TimerView) -> Element {
-    let prefix = format!("EncounterTimer{}", index + 1);
-    let fraction =
-        (timer.remaining * 1000.0 / timer.timer.duration_ms.max(1) as f32).clamp(0.0, 1.0);
-    let text = format!(
-        "{}{}",
-        timer.name,
-        if timer.timer.conditional { " *" } else { "" }
-    );
-    let seconds = format!("{:.1}", timer.remaining);
-    let color = bar_color(timer.remaining <= 5.0);
-    let art = timer_bar_art(&prefix, fraction, &color);
-    let labels = timer_bar_labels(&prefix, &text, &seconds);
-    let top = VIEW_HEIGHT - TOP_PADDING - ROW_HEIGHT - index as f32 * (ROW_HEIGHT + ROW_SPACING);
-    rsx! { r#frame {
-        name: {DynName(prefix.clone())}, width: ROW_WIDTH, height: ROW_HEIGHT,
-        pos_type: "absolute", left: {HORIZONTAL_PADDING / 2.0}, top, mouse_enabled: false,
-        texture { name: {DynName(format!("{prefix}Icon"))},
-            texture_fdid: {timer.icon}, width: ROW_HEIGHT, height: ROW_HEIGHT,
-            pos_type: "absolute", left: 2.0, top: 0.0 }
-        r#frame { name: {DynName(format!("{prefix}Bar"))}, width: BAR_WIDTH, height: BAR_HEIGHT,
-            pos_type: "absolute", left: BAR_LEFT, top: 4.0, {art} {labels} }
-    } }
-}
-
-fn timer_bar_art(prefix: &str, fraction: f32, color: &str) -> Element {
-    let spark = ui_toolkit::atlas::resolve_region(
-        "UI-HUD-CoolDownManager-Bar-Pip",
-        ui_toolkit::atlas::thread_skin(),
-    )
-    .expect("EncounterTimeline timer spark atlas");
-    let width = BAR_WIDTH * fraction;
-    let coords = format!("0,{fraction},0,1");
-    let hidden = fraction <= 0.0;
-    rsx! {
-        texture { name: {DynName(format!("{prefix}Background"))},
-            texture_atlas: "UI-HUD-CoolDownManager-Bar-BG", width: {BAR_WIDTH + 8.0}, height: 36.0,
-            pos_type: "absolute", left: -2.0, top: -3.0, draw_layer: "BACKGROUND" }
-        texture { name: {DynName(format!("{prefix}Fill"))},
-            texture_atlas: "UI-HUD-CoolDownManager-Bar", width, height: BAR_HEIGHT,
-            tex_coords: {coords.as_str()}, vertex_color: color, hidden,
-            pos_type: "absolute", left: 0.0, top: 0.0 }
-        texture { name: {DynName(format!("{prefix}Spark"))},
-            texture_atlas: "UI-HUD-CoolDownManager-Bar-Pip", width: spark.width, height: spark.height,
-            hidden, pos_type: "absolute", left: {width - spark.width / 2.0},
-            top: {(BAR_HEIGHT - spark.height) / 2.0}, draw_layer: "OVERLAY",
-            // EncounterTimelineTimerEvent.xml:53 Spark alphaMode="ADD".
-            blend_mode: "ADD" }
-    }
-}
-
-fn timer_bar_labels(prefix: &str, text: &str, seconds: &str) -> Element {
-    // TimerEvent.lua:586-635: countdown RIGHT -5; name LEFT +5 and countdown LEFT -10.
-    const DURATION_WIDTH: f32 = 42.0;
-    let duration_left = BAR_WIDTH - 5.0 - DURATION_WIDTH;
-    rsx! {
-        fontstring { name: {DynName(format!("{prefix}Name"))}, text,
-            width: {duration_left - 15.0}, height: BAR_HEIGHT, font: GameFont::FrizQuadrata, font_size: 13.0,
-            font_color: {FontColor::new(1.0,1.0,1.0,1.0)}, justify_h: "LEFT",
-            pos_type: "absolute", left: 5.0, top: 0.0, frame_level: 5.0 }
-        fontstring { name: {DynName(format!("{prefix}Duration"))}, text: seconds,
-            width: DURATION_WIDTH, height: BAR_HEIGHT, font: GameFont::FrizQuadrata, font_size: 13.0,
-            font_color: {FontColor::new(1.0,1.0,1.0,1.0)}, justify_h: "RIGHT",
-            pos_type: "absolute", left: duration_left, top: 0.0, frame_level: 5.0 }
-    }
-}
-
-fn bar_color(imminent: bool) -> String {
-    if imminent {
-        return "0.9,0.32,0.12,1".into();
-    }
-    match ui_toolkit::atlas::thread_skin() {
-        ui_toolkit::atlas::ActiveSkin::Forever => "0.63,0.42,0.15,1".into(),
-        _ => "0.12,0.55,0.72,1".into(),
-    }
-}
-
-fn track(timers: &[TimerView]) -> Element {
-    // Events travel toward the zero-time end. Long events queue beyond the
-    // 30s linear span; no cast is generated when they reach that end.
-    let icons: Element = timers.iter().take(10).enumerate().flat_map(|(i,t)| {
-        let seconds = format!("{:.1}",t.remaining);
-        rsx! { r#frame {
-            name: {DynName(format!("EncounterTrackEvent{}",i+1))}, width: 34.0, height: 55.0,
-            pos_type: "absolute", left: {20.0+226.0*(t.remaining/30.0).clamp(0.0,1.0)}, top: 0.0,
-            texture { texture_fdid: {t.icon}, width: 34.0, height: 34.0 }
-            fontstring { text: {seconds.as_str()}, width: 34.0, height: 18.0, font_size: 12.0,
-                justify_h: "CENTER", pos_type: "absolute", left: 0.0, top: 36.0 }
-        } }
-    }).collect();
-    rsx! { r#frame {
-        name: "EncounterTimelineTrackView", width: 300.0, height: 55.0,
-        r#frame { width: 260.0, height: 2.0, background_color: "0.7,0.7,0.7,1",
-            pos_type: "absolute", left: 20.0, top: 17.0 }
-        fontstring { text: "5", width: 20.0, height: 18.0, font_size: 12.0,
-            pos_type: "absolute", left: 57.0, top: 36.0 }
-        {icons}
-    } }
-}
-
-fn warning_region(
-    severity: EncounterSeverity,
-    warning: Option<&WarningView>,
-    enabled: bool,
-    preview: bool,
-) -> Element {
-    let (name, width, height, top, font_size, color) = match severity {
-        EncounterSeverity::High => (
-            "CriticalEncounterWarnings",
-            600.0,
-            48.0,
-            40.0,
-            34.0,
-            [1.0, 0.2, 0.1],
-        ),
-        EncounterSeverity::Medium => (
-            "MediumEncounterWarnings",
-            550.0,
-            36.0,
-            90.0,
-            28.0,
-            [1.0, 0.65, 0.1],
-        ),
-        EncounterSeverity::Low => (
-            "MinorEncounterWarnings",
-            500.0,
-            36.0,
-            130.0,
-            20.0,
-            [1.0, 0.9, 0.2],
-        ),
-    };
-    let hidden = !preview && (!enabled || warning.is_none());
-    let text = warning.map_or("Encounter Warning", |w| w.name.as_str());
-    let icon = warning.map_or(0, |w| w.icon);
-    rsx! { r#frame {
-        name: {DynName(name.into())}, width, height, hidden, mouse_enabled: false,
-        strata: FrameStrata::High, pos_type: "absolute", left: "50%", translate_x: "-50%", top,
-        fontstring { name: {DynName(format!("{name}Text"))}, text, width: {width-110.0}, height,
-            font: GameFont::FrizQuadrata, font_size, justify_h: "CENTER",
-            font_color: {FontColor::new(color[0],color[1],color[2],1.0)},
-            pos_type: "absolute", left: 55.0, top: 0.0 }
-        texture { name: {DynName(format!("{name}LeftIcon"))}, texture_fdid: icon,
-            width: height, height, pos_type: "absolute", left: 0.0, top: 0.0 }
-        texture { name: {DynName(format!("{name}RightIcon"))}, texture_fdid: icon,
-            width: height, height, pos_type: "absolute", left: {width-height}, top: 0.0 }
-    } }
 }

@@ -663,6 +663,48 @@ fn side_tabs(contents: &GuildBankContents, selected: usize) -> Vec<GuildSideTab>
         .collect()
 }
 
+fn mode_for(key: &str) -> Option<GuildBankMode> {
+    Some(match key {
+        "bank" => GuildBankMode::Bank,
+        "log" => GuildBankMode::Log,
+        "moneylog" => GuildBankMode::MoneyLog,
+        "info" => GuildBankMode::Info,
+        _ => return None,
+    })
+}
+
+fn mode_view(mode: GuildBankMode) -> GuildBankModeView {
+    match mode {
+        GuildBankMode::Bank => GuildBankModeView::Bank,
+        GuildBankMode::Log => GuildBankModeView::Log,
+        GuildBankMode::MoneyLog => GuildBankModeView::MoneyLog,
+        GuildBankMode::Info => GuildBankModeView::Info,
+    }
+}
+
+/// GB.lua:384-396 access suffix and its colour.
+fn access(tab: &GuildBankTabView) -> (&'static str, &'static str) {
+    let withdrawals = tab.withdrawals_per_day != Some(0);
+    const RED: &str = "1.0,0.125,0.125,1.0";
+    match (tab.can_deposit, withdrawals) {
+        (false, false) => ("(Locked)", RED),
+        (false, true) => ("(Withdraw Only)", RED),
+        (true, false) => ("(Deposit Only)", RED),
+        (true, true) => ("(Full Access)", "0.125,1.0,0.125,1.0"),
+    }
+}
+
+/// GB.lua:412-421: `STACKS` above zero, `NONE` at zero, `UNLIMITED` below.
+fn remaining_text(tab: &GuildBankTabView) -> String {
+    let stacks = match tab.remaining_withdrawals {
+        None => "Unlimited".to_string(),
+        Some(0) => "None".to_string(),
+        Some(1) => "1 Stack".to_string(),
+        Some(n) => format!("{n} Stacks"),
+    };
+    format!("Remaining Daily Withdrawals for {}:  {stacks}", tab.name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -708,46 +750,4 @@ mod tests {
             ]
         );
     }
-}
-
-fn mode_for(key: &str) -> Option<GuildBankMode> {
-    Some(match key {
-        "bank" => GuildBankMode::Bank,
-        "log" => GuildBankMode::Log,
-        "moneylog" => GuildBankMode::MoneyLog,
-        "info" => GuildBankMode::Info,
-        _ => return None,
-    })
-}
-
-fn mode_view(mode: GuildBankMode) -> GuildBankModeView {
-    match mode {
-        GuildBankMode::Bank => GuildBankModeView::Bank,
-        GuildBankMode::Log => GuildBankModeView::Log,
-        GuildBankMode::MoneyLog => GuildBankModeView::MoneyLog,
-        GuildBankMode::Info => GuildBankModeView::Info,
-    }
-}
-
-/// GB.lua:384-396 access suffix and its colour.
-fn access(tab: &GuildBankTabView) -> (&'static str, &'static str) {
-    let withdrawals = tab.withdrawals_per_day != Some(0);
-    const RED: &str = "1.0,0.125,0.125,1.0";
-    match (tab.can_deposit, withdrawals) {
-        (false, false) => ("(Locked)", RED),
-        (false, true) => ("(Withdraw Only)", RED),
-        (true, false) => ("(Deposit Only)", RED),
-        (true, true) => ("(Full Access)", "0.125,1.0,0.125,1.0"),
-    }
-}
-
-/// GB.lua:412-421: `STACKS` above zero, `NONE` at zero, `UNLIMITED` below.
-fn remaining_text(tab: &GuildBankTabView) -> String {
-    let stacks = match tab.remaining_withdrawals {
-        None => "Unlimited".to_string(),
-        Some(0) => "None".to_string(),
-        Some(1) => "1 Stack".to_string(),
-        Some(n) => format!("{n} Stacks"),
-    };
-    format!("Remaining Daily Withdrawals for {}:  {stacks}", tab.name)
 }
