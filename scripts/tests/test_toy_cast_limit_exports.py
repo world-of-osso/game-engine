@@ -52,6 +52,7 @@ class ToyCastLimitExports(unittest.TestCase):
             source = Path(directory) / "drift.db2"
             output = Path(directory) / "out.csv"
             data = bytearray((SOURCE / "1002166.db2").read_bytes())
+            self.assertEqual(struct.unpack_from('<I', data, 156)[0], 0x02074290)
             struct.pack_into("<I", data, 156, 0x02074291)
             source.write_bytes(data)
             result = subprocess.run(

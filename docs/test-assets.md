@@ -26,7 +26,9 @@ The source hashes/layout and runtime behavior are documented in [Forever authore
 
 The authentic product-collision test requires `DEPOT_GAME_ENGINE_DATA` explicitly set to a data root containing `products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/{579120.m2,579121.skin}` and the corresponding `products/wow_classic_beta/84bea4233331e390fda8724c6f91ffa5/models/` pair. It fails clearly when unset; no canonical-path fallback or network extraction occurs. Existing SHA256 pins authenticate the supplied bytes; Blizzard assets are not checked into git.
 
-BeamEffect/CloneEffect CLI export tests pass the checked-in `scripts/tests/fixtures/db2-dbd` definitions explicitly. Its receipt pins the open-source WoWDBDefs revision and DBD hashes. Export summaries report unreadable-record counts separately from emitted rows.
+CLI export tests pass `--definitions` explicitly. `scripts/tests/fixtures/db2-dbd/receipt.json` pins the checked-in WoWDBDefs revision and DBD hashes. For historical DB2 tests without a checked-in definition, set `DB2_TEST_DEFINITIONS` to the pinned WoWDBDefs definitions directory; the exact raw payload layout must exist in the corresponding table definition. Keyed raw fixtures require their extraction-time JSON key-ID list via `DB2_TACT_KEY_CENSUS` (see [CASC DB2 keys](casc-db2-keys.md)). Export summaries report unreadable-record counts separately from emitted rows.
+
+The pinned legacy pet and cooldown-assist fixtures require the original extracted DB2 files under `data/diagnostics/`; current-build raw files are not equivalent. The Adventure Guide and Trading Post acceptance tests require their explicit `ADVENTURE_GUIDE_*` and `TRADING_POST_SOURCE` input paths. Transmog uses `TRANSMOG_DB2_DIR` for the pinned Retail 12.1.0.69933 raw files. Missing inputs fail with the requirement name, not a skip.
 
 ## Models and textures
 
