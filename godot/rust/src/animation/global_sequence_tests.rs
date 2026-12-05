@@ -21,7 +21,7 @@ fn boar_root_global_translation_applies_in_every_sequence() {
     assert_eq!(model.sequences.len(), 17);
     assert_eq!(model.bone_tracks[0].translation.global_sequence, 1);
     let mut player = AnimationState::new(&model).expect("animated boar");
-    for index in 0..model.sequences.len() {
+    for (index, sequence) in model.sequences.iter().enumerate() {
         player.select(index, true).expect("boar sequence");
         // Past the crossfade from the previous sequence.
         player.advance(500.0).expect("valid time");
@@ -29,7 +29,7 @@ fn boar_root_global_translation_applies_in_every_sequence() {
         assert!(
             root.distance_to(Vector3::ZERO) < 0.0001,
             "sequence {index} (id {}): root at {root}, expected the pivot offset cancelled",
-            model.sequences[index].id
+            sequence.id
         );
     }
 }
