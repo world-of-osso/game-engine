@@ -10,6 +10,8 @@ from pathlib import Path, PurePosixPath
 import subprocess
 import tempfile
 
+from closure_seeds import add_spell_icon
+
 
 def value(row, key):
     return int(row.get(key) or 0)
@@ -162,9 +164,9 @@ def seed_spell_visuals(graph, catalogs, spells):
         spell = value(row, "SpellID")
         if spell in wanted:
             for field in ["SpellIconFileDataID", "ActiveIconFileDataID"]:
-                graph.add_flat(
+                add_spell_icon(
+                    graph,
                     value(row, field),
-                    "blp",
                     f"spell {spell} difficulty {row.get('DifficultyID', '')} {field}",
                 )
     for row in catalogs.rows("SpellXSpellVisual"):
@@ -173,7 +175,7 @@ def seed_spell_visuals(graph, catalogs, spells):
             continue
         visuals.add(value(row, "SpellVisualID"))
         for field in ["SpellIconFileID", "ActiveIconFileID"]:
-            graph.add_flat(value(row, field), "blp", f"spell {spell} {field}")
+            add_spell_icon(graph, value(row, field), f"spell {spell} {field}")
     visuals.discard(0)
     kits = {
         value(row, "SpellVisualKitID")

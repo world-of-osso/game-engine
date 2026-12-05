@@ -8,10 +8,32 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from asset_closure import RawByteGraph
 from db2_route_fixture import write_retail_csv_routes
-from closure_seeds import Catalogs
+from closure_seeds import Catalogs, seed_icons
+from closure_spell_seeds import seed_spell_visuals
 
 
 class SpellRootsTests(unittest.TestCase):
+    def test_real_spell_misc_negative_active_icon_is_not_requested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            root = data / 'db2/fixture'
+            root.mkdir(parents=True)
+            (root / 'SpellMisc.csv').write_text(
+                'ID,SpellID,DifficultyID,SpellIconFileDataID,ActiveIconFileDataID\n'
+                '219040,245234,0,607512,-1\n'
+            )
+            write_retail_csv_routes(data, root)
+            for seed in (seed_icons, seed_spell_visuals):
+                with self.subTest(selector=seed.__name__):
+                    graph = RawByteGraph(data, {}, 'wow', 'fixture')
+                    seed(graph, Catalogs(graph), [245234])
+                    manifest = graph.run()
+                    self.assertEqual(
+                        [(row['fdid'], row['type']) for row in manifest['assets']],
+                        [(607512, 'blp')],
+                    )
+                    self.assertFalse(any(issue['fdid'] == -1 for issue in manifest['unresolved']))
+
     def test_spell_visual_chain_and_authored_kit_cycle(self):
         from closure_spell_seeds import seed_spell_visuals
         tables = {
