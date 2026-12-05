@@ -746,7 +746,7 @@ mod tests {
         );
         assert_eq!(raw.materials[&16].material_resources_id, 77);
         assert_eq!(raw.geosets[&15].geoset_id, 8);
-        assert_eq!(raw.hair_geosets[&(9, 3, 8)], true);
+        assert!(raw.hair_geosets[&(9, 3, 8)]);
         assert_eq!(raw.texture_fdids[&77], 12345);
         assert_eq!(raw.race_models.chr_model_id(1, 0), Some(9));
     }

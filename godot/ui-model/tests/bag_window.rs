@@ -382,7 +382,7 @@ fn forever_bag_without_an_equipped_icon_keeps_the_ring_and_omits_the_portrait() 
 
     let registry = mount_state(state);
     assert!(registry.get_by_name("ContainerFrame1Portrait").is_none());
-    assert_eq!(frame(&registry, "ContainerFrame1").hidden, false);
+    assert!(!frame(&registry, "ContainerFrame1").hidden);
     assert!(
         registry
             .get_by_name("ContainerFrame1PortraitRing")

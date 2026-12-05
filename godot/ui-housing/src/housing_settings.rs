@@ -129,9 +129,9 @@ mod tests {
         assert!(draft.toggle("friends").is_err());
         draft.select_mode(AccessMode::Limited);
         draft.toggle("friends").unwrap();
-        assert_eq!(draft.access.unwrap().friends, false);
-        assert_eq!(draft.access.unwrap().guild, true);
-        assert_eq!(draft.access.unwrap().anyone, false);
+        assert!(!draft.access.unwrap().friends);
+        assert!(draft.access.unwrap().guild);
+        assert!(!draft.access.unwrap().anyone);
         draft.select_mode(AccessMode::NoOne);
         assert_eq!(draft.access, Some(HouseAccess::default()));
         assert!(draft.toggle("party").is_err());
