@@ -48,7 +48,9 @@ class RoutedAliases(unittest.TestCase):
                 with open_csv(table):
                     self.fail('strict opener accepted an unrouted historical path')
             write_retail_csv_routes(data, historical, historical.name)
-            with open_csv(table) as source:
+            (data / 'tool').mkdir()
+            relative_prefix = data / 'tool/..' / table.relative_to(data)
+            with open_csv(relative_prefix) as source:
                 self.assertEqual(source.read(), 'ID,Value\n2,historical\n')
             table.write_text('ID,Value\n2,changed\n')
             with self.assertRaisesRegex(ValueError, 'SHA-256 differs'):

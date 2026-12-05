@@ -2720,6 +2720,8 @@ db2/active/GroundEffectTexture.csv
 db2/active/GroundEffectDoodad.csv
 # LightingCatalog: LightParams.LightSkyboxID rows.
 db2/active/LightSkybox.csv
+db2/12.1.5.70448/LightSkybox.csv
+db2/12.1.5.70448/receipt.json
 # horizon: Azeroth WDL.
 terrain/775970.wdl
 # WMO portal split-group visibility: Neltharus central chamber and its parent.

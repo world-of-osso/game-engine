@@ -29,19 +29,26 @@ def route_receipt_path(data, index, name, route):
 
 def runtime_csv_location(path):
     """Identify a stable table or root alias without resolving symlinks."""
-    if path.suffix != '.csv' or '..' in path.parts:
-        raise ValueError(f'{path}: expected a DB2 CSV without parent traversal')
+    if path.suffix != '.csv':
+        raise ValueError(f'{path}: expected a DB2 CSV')
     for catalog in path.parents:
         if catalog.parent.name == 'db2':
-            return catalog, 'tables', path.relative_to(catalog).as_posix()
+            table = path.relative_to(catalog)
+            if '..' in table.parts:
+                raise ValueError(f'{path}: parent traversal in DB2 table route')
+            return catalog, 'tables', table.as_posix()
     # All loose names must select an alias route, not just known projections.
     return path.parent / 'db2/active', 'aliases', path.name
 
 
 def routed_csv_source(path):
     path = Path(path)
+    if path.suffix != '.csv':
+        raise ValueError(f'{path}: expected a DB2 CSV')
     pinned = pinned_catalog(path)
     if pinned is not None:
+        if '..' in path.relative_to(pinned).parts:
+            raise ValueError(f'{path}: parent traversal in DB2 table route')
         receipt = pinned / 'receipt.json'
         document = json.loads(receipt.read_text())
         identity = document['identity']
@@ -95,8 +102,6 @@ def open_csv(path, *, encoding='utf-8-sig'):
 def pinned_catalog(path):
     """An explicit version selects its own receipt; stable paths select route indexes."""
     path = Path(path)
-    if '..' in path.parts:
-        raise ValueError(f'{path}: parent traversal in DB2 input')
     for parent in path.parents:
         if parent.parent.name == 'db2':
             return parent if re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', parent.name) else None

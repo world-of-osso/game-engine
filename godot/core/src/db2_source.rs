@@ -125,6 +125,12 @@ struct TableStamp {
 }
 
 fn stamp(receipt: &Value, product: &str, table: &Path) -> Option<TableStamp> {
+    if !table
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)))
+    {
+        return None;
+    }
     let identity = &receipt["identity"];
     if identity["product"].as_str()? != product {
         return None;
@@ -147,9 +153,7 @@ fn stamp(receipt: &Value, product: &str, table: &Path) -> Option<TableStamp> {
 
 /// Open the exact CSV and authenticate it before giving the reader access to bytes.
 pub(crate) fn open_routed_csv(path: &Path) -> io::Result<File> {
-    if path.extension().is_none_or(|ext| ext != "csv")
-        || path.components().any(|part| part == Component::ParentDir)
-    {
+    if path.extension().is_none_or(|ext| ext != "csv") {
         return Err(io::Error::other(format!(
             "invalid DB2 CSV path {}",
             path.display()
@@ -204,9 +208,10 @@ fn read_pinned_stamp(path: &Path, catalog: &Path) -> io::Result<TableStamp> {
         .as_str()
         .filter(|product| matches!(*product, "wow" | "wowf" | "wow_classic_beta"));
     let build = catalog.file_name().and_then(|name| name.to_str());
+    let table = path.strip_prefix(catalog).expect("ancestor of the CSV");
     product
         .filter(|_| identity["build"].as_str() == build)
-        .and_then(|product| stamp(&receipt, product, path))
+        .and_then(|product| stamp(&receipt, product, table))
         .ok_or_else(|| {
             io::Error::other(format!("invalid pinned DB2 receipt for {}", path.display()))
         })

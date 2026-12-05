@@ -684,8 +684,8 @@ mod db2_header_tests {
 
     #[test]
     fn db2_header_skyboxes_read_installed_export_with_name_column() {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active/LightSkybox.csv");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/db2/12.1.5.70448/LightSkybox.csv");
         let rows =
             read_light_skyboxes(&path, &std::collections::HashMap::from([(1, 1), (2, 2)])).unwrap();
         assert_eq!(rows[&1], (130636, 0));
