@@ -7,8 +7,12 @@ use super::assets::LightingCatalog;
 
 #[test]
 fn db2_follow_install_light_skybox_named_columns_accept_current_export() {
-    let path = std::env::temp_dir().join(format!("db2-follow-skybox-{}.csv", std::process::id()));
+    let root = std::env::temp_dir().join(format!("db2-follow-skybox-{}", std::process::id()));
+    let catalog = root.join("db2/active");
+    fs::create_dir_all(&catalog).unwrap();
+    let path = catalog.join("LightSkybox.csv");
     fs::write(&path, "ID,Name,Flags,SkyboxFileDataID,CelestialSkyboxFileDataID\n683,\"sky, authored\",3,7345733,0\n").unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &catalog, "wow", "12.1.5.70448");
     let parameters = std::collections::HashMap::from([(12, 683)]);
     let skyboxes = super::assets::read_light_skyboxes(&path, &parameters).unwrap();
     assert_eq!(skyboxes[&12], (7345733, 3));
@@ -17,12 +21,13 @@ fn db2_follow_install_light_skybox_named_columns_accept_current_export() {
         "ID,Name,Flags,SkyboxFileDataID\n683,sky,invalid,7345733\n",
     )
     .unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &catalog, "wow", "12.1.5.70448");
     assert!(
         super::assets::read_light_skyboxes(&path, &parameters)
             .unwrap_err()
             .contains("invalid")
     );
-    fs::remove_file(path).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
 
 struct LightingFixture(PathBuf);
