@@ -12,7 +12,7 @@ The boat and the ocean kept the authored waterline; the missing cue was the refl
 
 ## Engine adaptation
 
-- `Water Scene Reflections` is an independent opt-in saved in `graphics.waterSceneReflections`. It adapts the screen-based tier, not every Liquid Detail feature. One counted global write per change avoids material walks, and all newly streamed materials read the same setting.
+- `Water Scene Reflections` is enabled by default and can be disabled independently through the setting saved in `graphics.waterSceneReflections`. It adapts the screen-based tier, not every Liquid Detail feature. One counted global write per change avoids material walks, and all newly streamed materials read the same setting.
 - The shared terrain/WMO Water path binds eligibility from materials 1 and 3 with the transparent bit set. This includes ordinary exterior water as well as ocean variants; interior WMO, debug fallbacks, and other shader families do not get this new effect. Mercury keeps its existing authored approximation. Forever Material130, including its optional PBR renderer and Type 5 fallback, is not changed.
 - The shader traces a short ray against the opaque reverse-Z depth copy already used by refraction. It refines only a crossing, rejects foreground jumps and submerged hits, and fades at the screen and distance limits. A hit blends opaque scene color by Fresnel using a lightly rippled normal; a miss leaves the old color. There is no extra scene render, change to opacity/geometry, or object-specific routing. Transparent or off-screen objects are not in the opaque copy. The exact Retail kernel and its fallback sources are not claimed.
 
