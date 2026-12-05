@@ -1,7 +1,7 @@
 """Passenger-seat records exported from the pinned local Retail CASC build."""
 import csv
 import subprocess
-from fixture_requirements import require_db2_fixture
+from fixture_requirements import require_db2_fixture, require_fixture_path
 from pathlib import Path
 import sys
 import tempfile
@@ -16,6 +16,7 @@ class VehicleExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "table.csv"
             source = require_db2_fixture(ROOT / f'data/dbfilesclient/{fdid}.db2')
+            require_fixture_path('DB2_TACT_KEY_CENSUS', 'the extraction-time JSON key-ID census for the pinned Vehicle DB2 files')
             result = subprocess.run([sys.executable, str(ROOT / 'scripts/export_db2_csv.py'), table, str(source), str(output),
                                      '--definitions', str(DEFINITIONS)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
