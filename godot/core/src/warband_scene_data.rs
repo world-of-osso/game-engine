@@ -224,7 +224,7 @@ fn read_atlas_art_in(
 
 /// `UiTextureAtlas` ID to its texture FileDataID, width and height.
 fn read_atlas_sizes(dir: &Path) -> Result<HashMap<u32, [u32; 3]>, String> {
-    Ok(read_columns(
+    read_columns(
         &dir.join("UiTextureAtlas.csv"),
         &["ID", "FileDataID", "AtlasWidth", "AtlasHeight"],
     )?
@@ -239,7 +239,7 @@ fn read_atlas_sizes(dir: &Path) -> Result<HashMap<u32, [u32; 3]>, String> {
             ],
         ))
     })
-    .collect::<Result<_, String>>()?)
+    .collect::<Result<_, String>>()
 }
 
 /// A member's `[left, right, top, bottom]` pixels normalized by its atlas size.

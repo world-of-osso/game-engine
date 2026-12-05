@@ -3237,7 +3237,7 @@ impl GameClient {
                 Ok(c.update_survival_conditions()?)
             }),
             ("Survival bases", |c, _| Ok(c.update_survival_bases()?)),
-            ("Survival story", |c, _| Ok(c.update_survival_story()?)),
+            ("Survival story", |c, _| c.update_survival_story()),
             ("Delete confirmation", |c, d| {
                 Ok(c.tick_delete_confirmation(d)?)
             }),
