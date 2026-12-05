@@ -292,7 +292,7 @@ fn time_of_day(half_minutes: f32) -> (u32, u32) {
 /// `/light torch|flashlight|lantern|off`: light a carried light or put it out. `None` when
 /// `line` is not that command, `Some(Err)` for an unknown light.
 pub(crate) fn light_command(line: &str) -> Option<Result<Option<SurvivalLightKind>, String>> {
-    let mut words = line.trim().split_whitespace();
+    let mut words = line.split_whitespace();
     if !words.next()?.eq_ignore_ascii_case("/light") {
         return None;
     }
