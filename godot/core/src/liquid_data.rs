@@ -865,10 +865,10 @@ mod db2_header_tests {
         lines[1] = "invalid".into();
         let csv = lines.join("\n");
         std::fs::write(&fixture.0, &csv).unwrap();
-        let error = read_table(fixture.0.parent().unwrap(), "LiquidType", |row| {
-            row.number::<u32>("ID")
-        })
-        .unwrap_err();
+        let catalog = fixture.0.parent().unwrap();
+        let root = catalog.parent().unwrap().parent().unwrap();
+        crate::routed_db2_fixture::write_routes(root, catalog, "wow", "12.1.5.70448");
+        let error = read_table(catalog, "LiquidType", |row| row.number::<u32>("ID")).unwrap_err();
         assert!(error.contains("LiquidType.csv:2:"), "{error}");
     }
 }
