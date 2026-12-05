@@ -6,6 +6,8 @@ mod assets_tests;
 mod fog_cone;
 mod planets;
 
+type LightingSampleKey = Option<(u32, Vector3, f32, Option<WmoFogBlend>, Option<SurvivalSky>)>;
+
 use std::{collections::HashMap, ops::RangeInclusive};
 
 use game_engine_core::{
@@ -225,7 +227,7 @@ pub(crate) struct WorldLighting {
     fog_cone: Option<fog_cone::FogCone>,
     previous: Option<LightValues>,
     /// The map, position, lit time, WMO fog and survival sky `previous` was sampled for.
-    sampled: Option<(u32, Vector3, f32, Option<WmoFogBlend>, Option<SurvivalSky>)>,
+    sampled: LightingSampleKey,
     /// The sky cubemap and the dome stops it was built from.
     cube: Option<(Gd<Cubemap>, SkyStops)>,
 }

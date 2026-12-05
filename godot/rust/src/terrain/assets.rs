@@ -10,6 +10,19 @@ fn pbr_water_enabled() -> bool {
     )
 }
 
+type WmoGroupCache = RefCell<HashMap<(AssetProduct, u32), WmoGroupData>>;
+type LiquidMaterialResults = BTreeMap<(u16, u16), Result<Arc<NativeLiquidMaterial>, String>>;
+type WmoPlacementGeometry = (
+    Vec<(u32, WmoCollision)>,
+    Vec<(WmoSurfaceBounds, u8)>,
+    Vec<crate::wmo::placement::PlacedLiquid>,
+);
+type WmoGroupData = (
+    Vec<Arc<WmoGroupCollision>>,
+    Option<u8>,
+    Vec<Vec<game_engine_core::wmo_liquid::LiquidTriangle>>,
+);
+
 use std::path::{Path, PathBuf};
 use std::{
     cell::RefCell,
@@ -106,16 +119,7 @@ pub(crate) struct NativeTerrainAssets {
     liquids: OnceLock<Result<MapLiquidCatalog, String>>,
     maps: OnceLock<Result<game_engine_core::map_catalog::MapCatalog, String>>,
     /// Parsed group floors and root-wide material surface, keyed by product and root FDID.
-    wmo_groups: RefCell<
-        HashMap<
-            (AssetProduct, u32),
-            (
-                Vec<Arc<WmoGroupCollision>>,
-                Option<u8>,
-                Vec<Vec<game_engine_core::wmo_liquid::LiquidTriangle>>,
-            ),
-        >,
-    >,
+    wmo_groups: WmoGroupCache,
 }
 
 type CachedFile = (PathBuf, Vec<u8>);
@@ -361,7 +365,7 @@ impl NativeTerrainAssets {
         product: AssetProduct,
         map_id: u32,
         root: &mut adt::Root,
-    ) -> Result<BTreeMap<(u16, u16), Result<Arc<NativeLiquidMaterial>, String>>, String> {
+    ) -> Result<LiquidMaterialResults, String> {
         let mut materials = BTreeMap::new();
         let layers = root
             .water
@@ -465,11 +469,7 @@ impl NativeTerrainAssets {
         placements: &[adt::WmoPlacement],
         tile: (u32, u32),
         product: AssetProduct,
-    ) -> (
-        Vec<(u32, WmoCollision)>,
-        Vec<(WmoSurfaceBounds, u8)>,
-        Vec<crate::wmo::placement::PlacedLiquid>,
-    ) {
+    ) -> WmoPlacementGeometry {
         let mut floors = Vec::new();
         let mut surfaces = Vec::new();
         let mut liquids = Vec::new();
@@ -500,14 +500,7 @@ impl NativeTerrainAssets {
         &self,
         placement: &adt::WmoPlacement,
         product: AssetProduct,
-    ) -> Result<
-        (
-            Vec<Arc<WmoGroupCollision>>,
-            Option<u8>,
-            Vec<Vec<game_engine_core::wmo_liquid::LiquidTriangle>>,
-        ),
-        String,
-    > {
+    ) -> Result<WmoGroupData, String> {
         if let Some(groups) = placement
             .fdid
             .and_then(|fdid| self.wmo_groups.borrow().get(&(product, fdid)).cloned())

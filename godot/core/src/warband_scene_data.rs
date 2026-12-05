@@ -611,11 +611,13 @@ mod db2_header_tests {
         sheets
     }
 
+    type AtlasMembers = HashMap<u32, Vec<(u32, String, u32, [u32; 4])>>;
+
     fn read_set_one_members(
         dir: &Path,
         sizes: &HashMap<u32, [u32; 3]>,
         sheets: &HashMap<u32, AtlasSheet>,
-    ) -> HashMap<u32, Vec<(u32, String, u32, [u32; 4])>> {
+    ) -> AtlasMembers {
         let rows = read_columns(
             &dir.join("UiTextureAtlasMember.csv"),
             &[
@@ -632,7 +634,7 @@ mod db2_header_tests {
         .unwrap();
         assert_eq!(rows.len(), EXPECTED_MEMBER_ROWS);
         let mut member_ids = HashSet::new();
-        let mut members_by_atlas: HashMap<u32, Vec<(u32, String, u32, [u32; 4])>> = HashMap::new();
+        let mut members_by_atlas: AtlasMembers = HashMap::new();
         let mut set_one_member_count = 0;
         for row in rows {
             let member_id = crate::csv_util::parse_field::<u32>(&row, 1).unwrap();

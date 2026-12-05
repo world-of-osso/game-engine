@@ -4,6 +4,8 @@
 #[path = "player_tabard_tests.rs"]
 mod tabard_tests;
 
+type PlayerModelIds = OnceLock<Result<HashMap<(u8, u8), u32>, String>>;
+
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -414,7 +416,7 @@ pub(crate) fn load_player_model(
 
 /// The race/sex body model FDID (`player_model_data`); the table is read once.
 fn player_model_fdid(data_root: &Path, race: u8, sex: u8) -> Result<Option<u32>, String> {
-    static MODELS: OnceLock<Result<HashMap<(u8, u8), u32>, String>> = OnceLock::new();
+    static MODELS: PlayerModelIds = OnceLock::new();
     let models = MODELS
         .get_or_init(|| player_model_fdids(&data_root.join("db2/active")))
         .as_ref()

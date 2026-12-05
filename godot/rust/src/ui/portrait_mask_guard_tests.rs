@@ -10,6 +10,8 @@
 //!   stays inside the well's circle (art larger than its `CircleMask`). Retail's own pre-rounded
 //!   art, such as `FriendsFrameIcon` (FriendsFrame.xml:482), passes on its pixels.
 
+type PanelFixture = (&'static str, fn() -> RegistryModel);
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -353,7 +355,7 @@ fn quest() -> RegistryModel {
 }
 
 /// Every panel canvas the guard builds, by the Retail frame it implements.
-const PANELS: [(&str, fn() -> RegistryModel); 23] = [
+const PANELS: [PanelFixture; 23] = [
     ("Professions", professions),
     ("ProfessionsCustomerOrders", customer_orders),
     ("PlayerSpells", spellbook),

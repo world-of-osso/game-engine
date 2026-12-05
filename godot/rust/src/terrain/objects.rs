@@ -175,6 +175,8 @@ mod emitter_frustum_tests {
     }
 }
 
+type OutdoorVisibility<'a> = (Option<&'a [Vec<HalfSpace>]>, &'a [(Vec3, Vec3)]);
+
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
     path::{Path, PathBuf},
@@ -2114,7 +2116,7 @@ impl TerrainObjects {
         }
     }
 
-    pub fn outdoor_visibility(&self) -> (Option<&[Vec<HalfSpace>]>, &[(Vec3, Vec3)]) {
+    pub fn outdoor_visibility(&self) -> OutdoorVisibility<'_> {
         (self.outdoor_windows.as_deref(), &self.interior_bounds)
     }
 

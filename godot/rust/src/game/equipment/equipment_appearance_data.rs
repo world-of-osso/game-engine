@@ -332,13 +332,15 @@ fn guild_body_textures(
         .collect()
 }
 
+type PaintedDisplay<'a> = (usize, u32, &'a OutfitData, Vec<(u8, AssetTexture)>);
+
 /// The displays of the slots whose items paint the body and pick its sleeve, robe and
 /// leg geosets.
 #[derive(Default)]
 struct BodyDisplays<'a> {
     /// Texture-bearing `CCharacterComponent` slot rows (see [`ITEM_PRIORITIES`]) with
     /// their displays and body textures, in equip order.
-    painted: Vec<(usize, u32, &'a OutfitData, Vec<(u8, AssetTexture)>)>,
+    painted: Vec<PaintedDisplay<'a>>,
     shirt: Option<(u32, &'a OutfitData)>,
     chest: Option<(u32, &'a OutfitData)>,
     legs: Option<(u32, &'a OutfitData)>,

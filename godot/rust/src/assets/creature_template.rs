@@ -28,6 +28,8 @@
 //! the instances share it and the first one the animation LOD lets sample it in a frame
 //! sets it (`WowMaterialAnimation::share_global_materials`).
 
+type TemplateNodes = (Vec<RustNode>, Vec<(Gd<Node>, Gd<Node>, i32)>);
+
 use std::{path::Path, sync::Arc};
 
 use game_engine_core::{
@@ -485,7 +487,7 @@ fn set_owner(root: &Gd<Node3D>, owner: Option<Gd<Node>>) {
 fn take_rust_nodes(
     built: &Gd<Node3D>,
     source_model: &Arc<CachedModel>,
-) -> Result<(Vec<RustNode>, Vec<(Gd<Node>, Gd<Node>, i32)>), String> {
+) -> Result<TemplateNodes, String> {
     let mut nodes = Vec::new();
     let mut found = Vec::new();
     for original in built

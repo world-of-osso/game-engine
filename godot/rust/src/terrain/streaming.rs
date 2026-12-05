@@ -1,5 +1,7 @@
 //! Async local-CASC parsing for one native map and its requested terrain tiles.
 
+type GroundChunkCache = HashMap<((u32, u32), (u32, u32)), (ChunkHeightGrid, [[bool; 8]; 8])>;
+
 use godot::global::godot_warn;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -620,7 +622,7 @@ impl StreamedTerrain {
 
 /// Terrain heights of a few chunks, copied from the stream for a query off the main thread.
 pub(crate) struct TerrainHeights {
-    chunks: HashMap<((u32, u32), (u32, u32)), (ChunkHeightGrid, [[bool; 8]; 8])>,
+    chunks: GroundChunkCache,
 }
 
 impl TerrainHeights {

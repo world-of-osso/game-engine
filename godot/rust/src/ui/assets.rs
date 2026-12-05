@@ -1,3 +1,5 @@
+type TextureRegionResult = Option<(Gd<Texture2D>, [f32; 4])>;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -281,7 +283,7 @@ fn load_file(path: &str) -> Result<Option<Gd<ImageTexture>>, String> {
 pub fn load_source(
     source: &TextureSource,
     registry: &FrameRegistry,
-) -> Result<Option<(Gd<Texture2D>, [f32; 4])>, String> {
+) -> Result<TextureRegionResult, String> {
     let full = |image: Gd<ImageTexture>| {
         let region = [
             0.0,

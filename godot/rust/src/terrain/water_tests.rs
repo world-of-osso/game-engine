@@ -1,4 +1,6 @@
 //! Merged water blocks draw exactly the triangles of their MH2O layers.
+type WaterTriangles = Vec<[([f32; 3], [f32; 2], f32); 3]>;
+
 use super::{append_geometry, empty_geometry, water_block};
 use game_engine_core::adt::{WaterGeometry, WaterLayer, build_water_geometry};
 
@@ -28,7 +30,7 @@ fn layer(min_height: f32) -> WaterLayer {
 }
 
 /// Each triangle as its three (position, uv, depth) corners in winding order.
-fn triangles(geometry: &WaterGeometry) -> Vec<[([f32; 3], [f32; 2], f32); 3]> {
+fn triangles(geometry: &WaterGeometry) -> WaterTriangles {
     geometry
         .indices
         .as_chunks::<3>()

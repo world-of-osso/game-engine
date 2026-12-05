@@ -1,3 +1,5 @@
+type TextureRegions = HashMap<String, Option<(Gd<Texture2D>, [f32; 4])>>;
+
 use crate::rebuild_guard::{ThemeOverrides, new_style_box};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -222,7 +224,7 @@ pub struct UiProjection {
     font_lines: super::font_lines::FontLineCache,
     pixels_per_ui: f32,
     /// Loaded art and atlas regions; `None` caches art that failed to load.
-    textures: HashMap<String, Option<(Gd<Texture2D>, [f32; 4])>>,
+    textures: TextureRegions,
     /// Frames drawn without art whose file still loads, redrawn when files arrive.
     waiting: HashSet<u64>,
     /// `assets::arrived_file_textures` when the waiting frames were last redrawn.

@@ -2,6 +2,12 @@
 //! resolved through build-pinned GameObjectDisplayInfo. A new object's node is placed at
 //! once; workers extract, parse and decode its model, and the main thread attaches the
 //! visual within a per-frame budget (`attach_loaded_visuals`), as world objects stream.
+type ObjectVisual = (
+    Gd<Node3D>,
+    Option<Rc<ModelParticles>>,
+    Option<(Arc<CachedModel>, PathBuf)>,
+);
+
 use crate::{
     assets::{
         M2_BOUNDS_META, build_model,
@@ -979,18 +985,7 @@ impl GameObjects {
     }
 
     /// Main thread: the model node of loaded model `fdid`, its emitters and ribbons.
-    fn build_visual(
-        &self,
-        fdid: u32,
-        cached: &Arc<CachedModel>,
-    ) -> Result<
-        (
-            Gd<Node3D>,
-            Option<Rc<ModelParticles>>,
-            Option<(Arc<CachedModel>, PathBuf)>,
-        ),
-        String,
-    > {
+    fn build_visual(&self, fdid: u32, cached: &Arc<CachedModel>) -> Result<ObjectVisual, String> {
         let texture_dir = model_texture_dir(&cached.path)?;
         let path = GString::from(cached.path.to_string_lossy().as_ref());
         let parsed = &cached.model;

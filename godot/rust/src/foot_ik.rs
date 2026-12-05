@@ -5,6 +5,8 @@
 //! visible skeleton takes one vertical offset so the lower planted foot reaches its surface,
 //! and only the difference between the two feet bends a leg.
 
+type SampledFootGround = [Option<(f32, f32, f32, Option<Vec3>)>; 2];
+
 use crate::terrain::objects::VisibleSurfaceSample;
 use game_engine_core::foot_ik::{
     LegChain, LegJoints, LegRig, LegSolution, MAX_KNEE_EXTRA_BEND, MAX_ROOT_OFFSET, is_stance,
@@ -295,7 +297,7 @@ impl FootIkState {
     }
 
     /// Returns each foot's last sampled query point and target-pivot height for fixtures.
-    pub(crate) fn sampled_ground(&self) -> [Option<(f32, f32, f32, Option<Vec3>)>; 2] {
+    pub(crate) fn sampled_ground(&self) -> SampledFootGround {
         std::array::from_fn(|index| {
             let sample = self.legs[index].sample?;
             let ground = sample.ground?;

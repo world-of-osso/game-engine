@@ -1,3 +1,5 @@
+type EffectPhase = Option<(Phase, Option<(u16, bool, f32)>)>;
+
 use super::*;
 use crate::assets::attachments::{attachment_point, visual_attachment_point};
 
@@ -357,11 +359,7 @@ impl ActiveEffect {
 /// clip it plays (id, looping, seconds into the clip), or `None` once a one-shot is
 /// over. One-shots play Start, then End, then the particle tail; held kits loop their
 /// Hold (else Start) clip after Start until their end event.
-pub(crate) fn phase_at(
-    clips: &EffectClips,
-    held: bool,
-    seconds: f32,
-) -> Option<(Phase, Option<(u16, bool, f32)>)> {
+pub(crate) fn phase_at(clips: &EffectClips, held: bool, seconds: f32) -> EffectPhase {
     let (start, start_secs) = clips.start;
     if seconds < start_secs {
         return Some((

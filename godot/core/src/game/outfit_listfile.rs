@@ -3,9 +3,10 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-static MODEL_PATHS: OnceLock<Mutex<HashMap<PathBuf, Arc<HashMap<u32, String>>>>> = OnceLock::new();
+type ModelPaths = HashMap<u32, String>;
+static MODEL_PATHS: OnceLock<Mutex<HashMap<PathBuf, Arc<ModelPaths>>>> = OnceLock::new();
 
-fn read_model_paths(data_root: &Path) -> Result<HashMap<u32, String>, String> {
+fn read_model_paths(data_root: &Path) -> Result<ModelPaths, String> {
     let path = data_root.join("community-listfile.csv");
     let file =
         std::fs::File::open(&path).map_err(|err| format!("open {}: {err}", path.display()))?;
@@ -25,7 +26,7 @@ fn read_model_paths(data_root: &Path) -> Result<HashMap<u32, String>, String> {
     Ok(models)
 }
 
-fn load_model_paths(data_root: &Path) -> Result<Arc<HashMap<u32, String>>, String> {
+fn load_model_paths(data_root: &Path) -> Result<Arc<ModelPaths>, String> {
     let cache = MODEL_PATHS.get_or_init(|| Mutex::new(HashMap::new()));
     let mut cache = cache
         .lock()

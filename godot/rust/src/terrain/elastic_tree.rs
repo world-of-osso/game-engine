@@ -1,5 +1,7 @@
 //! Opt-in model annotations and independent spring state for each placed tree.
 
+type TreeAnnotations = RefCell<HashMap<u32, Result<Option<Arc<TreeAnnotation>>, String>>>;
+
 use std::{cell::RefCell, collections::HashMap, fs, path::Path, sync::Arc};
 
 use game_engine_core::elastic_tree::{
@@ -24,7 +26,7 @@ const RESISTANCE_STIFFNESS: f32 = 100.0;
 const MOUNT_IMPULSE: f32 = 60.0;
 
 thread_local! {
-    static ANNOTATIONS: RefCell<HashMap<u32, Result<Option<Arc<TreeAnnotation>>, String>>> = RefCell::new(HashMap::new());
+    static ANNOTATIONS: TreeAnnotations = RefCell::new(HashMap::new());
 }
 
 /// Numeric cached M2 paths identify the model, never its world placement.

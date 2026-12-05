@@ -40,6 +40,9 @@ pub struct CompositedModelTextures {
     pub hair: Option<(Vec<u8>, u32, u32)>,
 }
 
+/// ChrModelMaterial canvas sizes: (layout ID, M2 texture type) -> (width, height).
+pub type ModelMaterialSizes = HashMap<(u32, u32), (u32, u32)>;
+
 /// Loaded compositor data (parsed once at startup).
 #[derive(Default, Debug)]
 pub struct CharTextureData {
@@ -50,7 +53,7 @@ pub struct CharTextureData {
     /// layout_id -> (width, height)
     pub(crate) layouts: HashMap<u32, TextureLayout>,
     /// ChrModelMaterial: (layout_id, M2 texture type) -> canvas (width, height).
-    pub(crate) material_sizes: HashMap<(u32, u32), (u32, u32)>,
+    pub(crate) material_sizes: ModelMaterialSizes,
 }
 
 impl CharTextureData {
@@ -67,7 +70,7 @@ impl CharTextureData {
         }
     }
 
-    pub fn with_material_sizes(mut self, sizes: HashMap<(u32, u32), (u32, u32)>) -> Self {
+    pub fn with_material_sizes(mut self, sizes: ModelMaterialSizes) -> Self {
         self.material_sizes = sizes;
         self
     }

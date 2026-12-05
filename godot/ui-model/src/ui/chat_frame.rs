@@ -1092,12 +1092,11 @@ pub fn wrap_chat_line(
     rows
 }
 
-/// `(text, colour, spell id)` pieces: words keep their trailing whitespace; a link is one
+type ChatToken = (String, [f32; 4], Option<u32>, Option<u32>);
+
+/// `(text, colour, spell id, achievement id)` pieces: words keep their trailing whitespace; a link is one
 /// token.
-fn line_tokens(
-    line: &ChatLine,
-    spell_name: &impl Fn(u32) -> String,
-) -> Vec<(String, [f32; 4], Option<u32>, Option<u32>)> {
+fn line_tokens(line: &ChatLine, spell_name: &impl Fn(u32) -> String) -> Vec<ChatToken> {
     let words = |value: &str, color: [f32; 4]| {
         value
             .split_inclusive(char::is_whitespace)

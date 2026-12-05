@@ -1,4 +1,4 @@
-use crate::asset::char_texture::{TextureLayer, TextureLayout, TextureSection};
+use crate::asset::char_texture::{ModelMaterialSizes, TextureLayer, TextureLayout, TextureSection};
 use rusqlite::Connection;
 use std::collections::HashMap;
 
@@ -89,9 +89,7 @@ fn load_layouts(conn: &Connection) -> Result<HashMap<u32, TextureLayout>, String
 }
 
 /// ChrModelMaterial canvas sizes: (layout ID, M2 texture type) -> (width, height).
-pub fn query_model_material_sizes(
-    conn: &Connection,
-) -> Result<HashMap<(u32, u32), (u32, u32)>, String> {
+pub fn query_model_material_sizes(conn: &Connection) -> Result<ModelMaterialSizes, String> {
     let mut stmt = conn
         .prepare("SELECT layout_id, texture_type, width, height FROM model_materials")
         .map_err(|err| format!("prepare model_materials lookup: {err}"))?;

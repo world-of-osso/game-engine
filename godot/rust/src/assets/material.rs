@@ -2,6 +2,8 @@
 
 #[path = "texture_file.rs"]
 mod texture_file;
+type BatchShaders = RefCell<HashMap<Pipeline, (Gd<Shader>, Option<Gd<Shader>>)>>;
+
 use texture_file::read_texture_file;
 
 use std::{
@@ -47,7 +49,7 @@ thread_local! {
     /// The 1×1 opaque white an unbound replaceable item slot samples.
     static WHITE_TEXTURE: RefCell<Option<Gd<ImageTexture>>> = const { RefCell::new(None) };
     /// `batch_shaders` by pipeline state.
-    static BATCH_SHADERS: RefCell<HashMap<Pipeline, (Gd<Shader>, Option<Gd<Shader>>)>> =
+    static BATCH_SHADERS: BatchShaders =
         RefCell::new(HashMap::new());
     static SCENERY_MATERIALS: RefCell<HashMap<u64, Vec<SharedSceneryMaterial>>> =
         RefCell::new(HashMap::new());
