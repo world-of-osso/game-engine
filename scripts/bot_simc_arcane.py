@@ -11,7 +11,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from db2_source import open_csv
+from db2_source import open_csv, verified_csv_sha256
 
 COMMIT = "515f4a3fe9d1f35e1dbaf253745b6105fba906fb"
 APL_SHA256 = "b1d85887ec62431864cc2db45b95993868bc02a0c0852b5189997542f47cabd4"
@@ -115,7 +115,7 @@ class ArcaneSimcProvider:
             "expected_iteration_s": ITERATION_S, "potion": False, "external_buffs": [],
             "on_use_items": [], "known_apl_actions": sorted(combat_actions),
             "selected_talents": selected_talents, "trait_spells": sorted(traits),
-            "native_spell_names_sha256": hashlib.sha256((db2_dir / "SpellName.csv").read_bytes()).hexdigest()}
+            "native_spell_names_sha256": verified_csv_sha256(db2_dir / "SpellName.csv")}
 
     def fight_remains(self, snapshot, target):
         """Validate snapshot against the frozen preflight; return iteration seconds left."""

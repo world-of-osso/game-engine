@@ -231,9 +231,13 @@ mod tests {
 
     #[test]
     fn quality_dialog_preserves_new_tier_and_cancel_does_not_commit() {
-        let catalog = shared::crafting_reagents::CraftingReagentCatalog::load(
-            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active"),
-        )
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/db2/12.1.5.70448");
+        let catalog = shared::crafting_reagents::CraftingReagentCatalog::load_with(|name| {
+            let path = dir.join(name);
+            game_engine_core::csv_util::open_csv(&path)
+                .map_err(|error| format!("{}: {error}", path.display()))
+        })
         .unwrap();
         let slot = &catalog.recipes[&375188][1];
         let owned = [(193208, 10), (193210, 6), (193211, 3)].into();

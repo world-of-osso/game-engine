@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+from db2_source import verified_csv_sha256
 from bot_roster import build_roster
 from bot_harness import balance, routed_player
 from bot_controller import FileBridge, native_usable, publish, requested_snapshot
@@ -46,13 +47,13 @@ def record_inputs(args):
               "SpellPower", "SpellCooldowns", "SpellCastTimes", "AssistedCombat", "AssistedCombatStep",
               "AssistedCombatRule", "TraitTreeLoadout", "TraitTreeLoadoutEntry", "TraitNodeXTraitNodeEntry",
               "TraitNodeEntry", "TraitDefinition", "SpellShapeshiftForm", "CreatureFamily")
-    files += [args.engine / "data/db2/active" / f"{table}.csv" for table in tables]
+    db2_files = [args.engine / "data/db2/active" / f"{table}.csv" for table in tables]
     if getattr(args, "priority_provider", "native") == "simc-bm":
-        files += [args.engine / "scripts/bot_simc_bm.py", args.simc_receipt, args.simc_apl,
-                  args.engine / "data/db2/active/SpellName.csv"]
+        files += [args.engine / "scripts/bot_simc_bm.py", args.simc_receipt, args.simc_apl]
+        db2_files.append(args.engine / "data/db2/active/SpellName.csv")
     files += [args.engine / "target/debug/libgame_engine_godot.so",
               args.engine / "target/debug/game-engine-cli", args.server / "target/debug/game-server"]
-    hashes = {}
+    hashes = {str(path): verified_csv_sha256(path) for path in db2_files}
     for path in files:
         with path.open("rb") as source:
             hashes[str(path)] = hashlib.file_digest(source, "sha256").hexdigest()

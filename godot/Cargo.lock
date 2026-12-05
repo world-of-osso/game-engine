@@ -3318,6 +3318,7 @@ dependencies = [
  "game-engine-core",
  "game-engine-ui-model",
  "serde_json",
+ "sha2",
  "shared",
  "ui-toolkit-core",
 ]

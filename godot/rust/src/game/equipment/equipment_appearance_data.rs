@@ -929,8 +929,11 @@ mod tests {
 
     #[test]
     fn guild_tabard_body_layers_follow_all_three_source_tiers_without_repainting_other_tabards() {
-        use shared::{guild_creation::GuildTabardDesign, guild_tabards::GuildTabardCatalog};
-        let catalog = GuildTabardCatalog::load(&data_dir().join("db2/active")).unwrap();
+        use shared::guild_creation::GuildTabardDesign;
+        let catalog = game_engine_ui_model::guild_tabards::load_catalog_from(
+            &data_dir().join("db2/12.1.5.70448"),
+        )
+        .unwrap();
         let design = GuildTabardDesign {
             icon: 1,
             icon_color: 2,

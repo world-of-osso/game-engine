@@ -1,4 +1,5 @@
 """Declared root aliases require receipts before a parser can see their bytes."""
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -6,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from db2_route_fixture import route_fixture_table, write_retail_csv_routes
-from db2_source import RETAIL_ROOT_ALIASES, open_csv
+from db2_source import RETAIL_ROOT_ALIASES, open_csv, verified_csv_sha256
 import generate_music_manifest as music
 
 
@@ -34,7 +35,10 @@ class RoutedAliases(unittest.TestCase):
                 route_fixture_table(data, path, catalog / 'receipt.json', 'wow', 'aliases')
                 with open_csv(path) as source:
                     self.assertEqual(source.read(), 'ID,Value\n1,original\n')
+                self.assertEqual(verified_csv_sha256(path), hashlib.sha256(b'ID,Value\n1,original\n').hexdigest())
                 path.write_text('ID,Value\n1,modified\n')
+                with self.assertRaisesRegex(ValueError, 'SHA-256 differs'):
+                    verified_csv_sha256(path)
                 with self.subTest(name=name, boundary='hash'):
                     with self.assertRaisesRegex(ValueError, f'{name}: SHA-256 differs'):
                         with open_csv(path):

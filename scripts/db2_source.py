@@ -99,6 +99,12 @@ def open_csv(path, *, encoding='utf-8-sig'):
         yield text
 
 
+def verified_csv_sha256(path):
+    """Hash source bytes through the same receipt-verified reader used by parsers."""
+    with open_csv_bytes(path) as source:
+        return hashlib.file_digest(source, 'sha256').hexdigest()
+
+
 def pinned_catalog(path):
     """An explicit version selects its own receipt; stable paths select route indexes."""
     path = Path(path)

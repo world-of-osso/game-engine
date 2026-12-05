@@ -944,14 +944,22 @@ fn professions_gathering_skill_bar_uses_progress_line_not_parent_holder() {
     set_thread_skin(ActiveSkin::Modern);
 }
 
+fn load_concentration_catalog() -> shared::concentration::ConcentrationCatalog {
+    let dir =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/12.1.5.70448");
+    shared::concentration::ConcentrationCatalog::load_with(|name| {
+        let path = dir.join(name);
+        game_engine_core::csv_util::open_csv(&path)
+            .map_err(|error| format!("{}: {error}", path.display()))
+    })
+    .unwrap()
+}
+
 #[test]
 fn professions_concentration_uses_retail_currency_geometry_without_inventing_quantity() {
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let mut view = view(25);
-        let catalog = shared::concentration::ConcentrationCatalog::load(
-            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active"),
-        )
-        .unwrap();
+        let catalog = load_concentration_catalog();
         view.concentration = catalog.snapshot(2830, &shared::currency::CurrencyWallet::default());
         let registry = render(skin, view);
         assert_eq!(
@@ -972,10 +980,7 @@ fn professions_concentration_uses_retail_currency_geometry_without_inventing_qua
 #[test]
 fn professions_concentration_known_amount_and_full_warning_preserve_origin_gap() {
     let mut view = view(25);
-    let catalog = shared::concentration::ConcentrationCatalog::load(
-        &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active"),
-    )
-    .unwrap();
+    let catalog = load_concentration_catalog();
     let mut snapshot = catalog
         .snapshot(2830, &shared::currency::CurrencyWallet::default())
         .unwrap();

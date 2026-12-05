@@ -6,7 +6,7 @@ import importlib.util
 import json
 import sqlite3
 
-from db2_source import active_directory
+from db2_source import active_directory, verified_csv_sha256
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--root', type=Path, required=True)
@@ -37,7 +37,7 @@ manifest = {
     'source': str(SOURCE), 'csv_root': str(CSV.resolve()),
     'selected_displays': sorted(selected),
     'counts': dict(zip(['appearances','choices','geosets','coverage'], map(len, rows))),
-    'sources_sha256': {name: hashlib.sha256((CSV/name).read_bytes()).hexdigest() for name in ['CreatureDisplayInfo.csv','CreatureDisplayInfoExtra.csv','CreatureDisplayInfoOption.csv','CreatureDisplayInfoGeosetData.csv','TextureFileData.csv']},
+    'sources_sha256': {name: verified_csv_sha256(CSV / name) for name in ['CreatureDisplayInfo.csv','CreatureDisplayInfoExtra.csv','CreatureDisplayInfoOption.csv','CreatureDisplayInfoGeosetData.csv','TextureFileData.csv']},
     'output_sha256': hashlib.sha256(OUTPUT.read_bytes()).hexdigest(),
 }
 OUTPUT.with_suffix('.json').write_text(json.dumps(manifest, indent=2))

@@ -1,3 +1,6 @@
+#[path = "../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
 use game_engine_ui_model::bag_data::{InventorySlot, InventoryState};
 use game_engine_ui_model::professions::{ProfessionBook, Recipe};
 use shared::profession::ProfessionSkillLine;
@@ -341,7 +344,8 @@ fn professions_trainer_learned_leather_pants_use_recipe_knowledge_not_auto_learn
 #[test]
 fn professions_db2_catalog_joins_classic_tailoring_recipe() {
     use crate::professions_catalog::RecipeCatalog;
-    let dir = std::env::temp_dir().join(format!("professions-catalog-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("professions-catalog-{}", std::process::id()));
+    let dir = root.join("db2/active");
     std::fs::create_dir_all(&dir).unwrap();
     for (table, data) in [
         (
@@ -398,6 +402,7 @@ fn professions_db2_catalog_joins_classic_tailoring_recipe() {
     ] {
         std::fs::write(dir.join(format!("{table}.csv")), data).unwrap();
     }
+    routed_db2_fixture::write_routes(&root, &dir, "wow", "12.1.5.70448");
     let catalog = RecipeCatalog::load(&dir).unwrap();
     assert_eq!(catalog.recipes.len(), 2);
     let recipe = catalog.get(3275).unwrap();
@@ -422,7 +427,31 @@ fn professions_db2_catalog_joins_classic_tailoring_recipe() {
     };
     let categories: Vec<_> = book.groups().into_iter().map(|(name, _)| name).collect();
     assert_eq!(categories, ["Weaving", "Bandages"]);
-    std::fs::remove_dir_all(dir).unwrap();
+    let index = dir.join("receipt-routes.json");
+    let routes = std::fs::read(&index).unwrap();
+    let mut omitted: serde_json::Value = serde_json::from_slice(&routes).unwrap();
+    omitted["tables"]
+        .as_object_mut()
+        .unwrap()
+        .remove("ModifiedCraftingSpellSlot.csv")
+        .unwrap();
+    std::fs::write(&index, omitted.to_string()).unwrap();
+    let error = RecipeCatalog::load(&dir).err().unwrap();
+    assert!(
+        error.contains("no tables route for ModifiedCraftingSpellSlot.csv"),
+        "{error}"
+    );
+    std::fs::write(index, routes).unwrap();
+    let table = dir.join("ModifiedCraftingSpellSlot.csv");
+    let mut changed = std::fs::read(&table).unwrap();
+    changed.push(b'\n');
+    std::fs::write(table, changed).unwrap();
+    let error = RecipeCatalog::load(&dir).err().unwrap();
+    assert!(
+        error.contains("ModifiedCraftingSpellSlot.csv") && error.contains("SHA-256 differs"),
+        "{error}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

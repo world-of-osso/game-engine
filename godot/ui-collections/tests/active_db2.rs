@@ -54,6 +54,7 @@ fn trading_post_checks_active_scene_route_before_caching_flags() {
     fs::write(&scenes, "ID,Flags\n430,0\n418,4\n").unwrap();
     symlink("installed-next", root.join("db2/active")).unwrap();
     routed_db2_fixture::write_routes(&root, &snapshot, "wow", "12.1.5.70448");
+    routed_db2_fixture::write_routes(&root, &forever, "wowf", "1.60.1.70938");
     run_control(&root, "routed");
 
     let index = snapshot.join("receipt-routes.json");
