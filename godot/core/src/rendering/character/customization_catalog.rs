@@ -837,11 +837,11 @@ fn insert_form_material(
 /// Choices the original class filter showed keep their persisted indices; choices it hid
 /// (Night Elf/Blood Elf faces of other classes) follow them, so old indices stay stable
 /// while every authored choice gets an index. Whole-option class gates still apply.
-fn stored_choices<'a>(
+fn stored_choices(
     race: u8,
     class: u8,
-    option: &'a CustomizationOption,
-) -> impl Iterator<Item = &'a CustomizationChoice> {
+    option: &CustomizationOption,
+) -> impl Iterator<Item = &CustomizationChoice> {
     let option_visible = support::option_visible_for_class(race, class, option.option_type);
     let legacy = move |choice: &&CustomizationChoice| {
         support::legacy_choice_visible(race, class, option.option_type, choice)

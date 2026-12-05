@@ -44,10 +44,10 @@ pub struct TargetAuraView {
 /// `AuraUtil.DefaultAuraCompare` (AuraUtil.lua:140-156): the player's auras first, then
 /// `auraInstanceID`. Buffs are every helpful aura; a debuff shows unless it is another
 /// player's on a hostile NPC.
-pub fn target_frame_auras<'a>(
-    auras: &'a [AuraInstance],
+pub fn target_frame_auras(
+    auras: &[AuraInstance],
     view: TargetAuraView,
-) -> (Vec<&'a AuraInstance>, Vec<&'a AuraInstance>) {
+) -> (Vec<&AuraInstance>, Vec<&AuraInstance>) {
     let sorted = |debuffs: bool, cap: usize| {
         let mut shown: Vec<&AuraInstance> = auras
             .iter()

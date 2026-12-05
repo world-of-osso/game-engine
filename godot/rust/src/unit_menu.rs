@@ -514,8 +514,8 @@ fn group_member_at<'a>(
         .find_map(|(index, member)| hit(format!("PartyMemberFrame{}", index + 1), &member.name))
 }
 
-fn group_member_target_at<'a>(
-    frames: &'a game_engine_ui_model::group_frames_component::GroupFramesState,
+fn group_member_target_at(
+    frames: &game_engine_ui_model::group_frames_component::GroupFramesState,
     compact: bool,
     point: Vector2,
     rect: impl Fn(&str) -> Option<[f32; 4]>,

@@ -38,12 +38,12 @@ fn ring(name: &str, atlas: &str, size: [f32; 2]) -> Element {
     atlas_centered(format!("{name}_Ring"), atlas, size[0], size[1], false)
 }
 
-fn hover_ring_art<'a>(
+fn hover_ring_art(
     selected: bool,
-    ring_atlas: &'a str,
+    ring_atlas: &str,
     ring_size: [f32; 2],
     selected_size: f32,
-) -> (&'a str, String) {
+) -> (&str, String) {
     let (atlas, [width, height]) = if selected {
         ("charactercreate-ring-select", [selected_size; 2])
     } else {

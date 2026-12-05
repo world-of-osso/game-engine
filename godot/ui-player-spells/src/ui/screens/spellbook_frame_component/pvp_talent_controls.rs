@@ -124,7 +124,7 @@ fn icon(name: &str, fdid: u32, position: [f32; 2], scale: f32) -> Element {
         scale,
     )
 }
-fn choices_for_slot<'a>(talents: &'a PvpTalentsSnapshot, slot: u8) -> Vec<&'a PvpTalentSnapshot> {
+fn choices_for_slot(talents: &PvpTalentsSnapshot, slot: u8) -> Vec<&PvpTalentSnapshot> {
     let selected_here = talents
         .slots
         .iter()
