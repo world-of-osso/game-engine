@@ -269,13 +269,26 @@ impl FixtureProject {
         .map_err(|error| format!("Stage fixture ZoneLightPoint.csv: {error}"))?;
         if nameplates {
             // The Options run uses the real keyframe catalog instead of the sampled rows.
-            fs::copy(repo.join("data/LightData.csv"), data.join("LightData.csv"))
-                .map_err(|error| format!("Stage authored LightData.csv: {error}"))?;
+            copy_verified_csv(
+                &repo.join("data/LightData.csv"),
+                &data.join("LightData.csv"),
+            )?;
         }
         stage_npc_appearance(&data)?;
         fixture_data::stage_authored_csvs(repo.join("data").as_path(), &data)?;
         Ok(Self { root, project })
     }
+}
+
+/// Copy only receipt-verified DB2 bytes into a private fixture file.
+fn copy_verified_csv(source: &Path, target: &Path) -> Result<(), String> {
+    let mut input = game_engine_core::csv_util::open_csv(source)
+        .map_err(|error| format!("Open verified CSV {}: {error}", source.display()))?;
+    let mut output = fs::File::create(target)
+        .map_err(|error| format!("Create fixture CSV {}: {error}", target.display()))?;
+    std::io::copy(&mut input, &mut output)
+        .map_err(|error| format!("Copy verified CSV {}: {error}", source.display()))?;
+    Ok(())
 }
 
 fn write_sqlite_fixture(data: &Path, name: &str, sql: &str) -> Result<(), String> {
@@ -532,7 +545,7 @@ fn stage_lighting(repo: &Path, data: &Path) -> Result<(), String> {
     fs::write(data.join("Light.csv"), lights)
         .map_err(|error| format!("Write fixture Light.csv: {error}"))?;
     // Sampled keyframes in the authored catalog's current columns; unnamed columns are 0.
-    let authored = fs::read_to_string(repo.join("data/LightData.csv"))
+    let authored = game_engine_core::csv_util::read_csv_text(repo.join("data/LightData.csv"))
         .map_err(|error| format!("Read authored LightData.csv header: {error}"))?;
     let header = authored
         .lines()

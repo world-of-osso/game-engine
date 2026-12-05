@@ -28,8 +28,7 @@ fn stage_authored_inputs(project: &FixtureProject) -> Result<(), String> {
         return Err("Click-fixture DB2 staging requires a private active directory".into());
     }
     for name in STAGED_RETAIL_CSVS {
-        fs::copy(source.join("db2/active").join(name), active.join(name))
-            .map_err(|error| format!("Stage authored click-fixture CSV {name}: {error}"))?;
+        copy_verified_csv(&source.join("db2/active").join(name), &active.join(name))?;
     }
     for name in [
         "customization-v6.sqlite",

@@ -49,20 +49,15 @@ pub(super) fn stage(project: &FixtureProject) -> Result<(), String> {
     )?;
     let retail = game_engine_core::player_model_data::RETAIL_DB2_DIR;
     fs::create_dir_all(data.join(retail)).map_err(|error| error.to_string())?;
-    for name in [
-        "ChrRaceXChrModel.csv",
-        "ChrRaces.csv",
-        "ChrCustomizationReq.csv",
-        "ChrCustomizationReqChoice.csv",
-        "equipment_transforms.ron",
-    ] {
-        let relative = if name.ends_with(".csv") {
-            Path::new(retail).join(name)
-        } else {
-            PathBuf::from(name)
-        };
-        fs::copy(source.join(&relative), data.join(&relative)).map_err(|e| e.to_string())?;
+    for name in STAGED_RETAIL_CSVS {
+        let relative = Path::new(retail).join(name);
+        copy_verified_csv(&source.join(&relative), &data.join(&relative))?;
     }
+    fs::copy(
+        source.join("equipment_transforms.ron"),
+        data.join("equipment_transforms.ron"),
+    )
+    .map_err(|e| e.to_string())?;
     let output = project.root.join("oracle");
     fs::create_dir_all(&output).map_err(|e| e.to_string())?;
     let db = load_customization_db(&source)?;
@@ -169,8 +164,10 @@ fn write_creature_gpu_oracle(source: &Path, output: &Path, display: u32) -> Resu
 }
 
 fn read_creature_variations(source: &Path, display: u32) -> Result<[u32; 4], String> {
-    let csv = fs::read_to_string(source.join("CreatureDisplayInfo.csv"))
-        .map_err(|error| format!("Read CreatureDisplayInfo: {error}"))?;
+    let csv = game_engine_core::csv_util::read_csv_text(
+        source.join("db2/active/CreatureDisplayInfo.csv"),
+    )
+    .map_err(|error| format!("Read CreatureDisplayInfo: {error}"))?;
     parse_creature_variations(&csv, display)
 }
 
@@ -203,6 +200,65 @@ fn parse_creature_variations(csv: &str, display: u32) -> Result<[u32; 4], String
             .map_err(|error| format!("display {display} variation {variation}: {error}"))?;
     }
     Ok(variations)
+}
+
+#[cfg(test)]
+#[path = "../../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
+#[cfg(test)]
+#[test]
+fn creature_variations_require_route_and_matching_bytes() {
+    let root = std::env::temp_dir().join(format!("npc-variations-{}", std::process::id()));
+    let active = root.join("db2/active");
+    fs::create_dir_all(&active).unwrap();
+    let path = active.join("CreatureDisplayInfo.csv");
+    let header = "ID,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2,TextureVariationFileDataID_3";
+    fs::write(&path, format!("{header}\n99,501,502,503,504\n")).unwrap();
+    // A divergent loose file must never be selected in place of the active table.
+    fs::write(
+        root.join("CreatureDisplayInfo.csv"),
+        format!("{header}\n99,701,702,703,704\n"),
+    )
+    .unwrap();
+    routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.5.70448");
+    assert_eq!(
+        read_creature_variations(&root, 99).unwrap(),
+        [501, 502, 503, 504]
+    );
+    let copy = root.join("verified-copy.csv");
+    copy_verified_csv(&path, &copy).unwrap();
+    assert_eq!(
+        fs::read(&copy).unwrap(),
+        format!("{header}\n99,501,502,503,504\n").as_bytes()
+    );
+    let index = active.join("receipt-routes.json");
+    let routes = fs::read(&index).unwrap();
+    fs::write(&index, r#"{"tables":{},"aliases":{}}"#).unwrap();
+    let error = read_creature_variations(&root, 99).unwrap_err();
+    assert!(
+        error.contains("no tables route for CreatureDisplayInfo.csv"),
+        "{error}"
+    );
+    assert!(
+        copy_verified_csv(&path, &copy)
+            .unwrap_err()
+            .contains("no tables route")
+    );
+    fs::write(&index, routes).unwrap();
+    fs::write(&path, format!("{header}\n99,601,602,603,604\n")).unwrap();
+    let error = read_creature_variations(&root, 99).unwrap_err();
+    assert!(error.contains("SHA-256 differs"), "{error}");
+    assert!(
+        copy_verified_csv(&path, &copy)
+            .unwrap_err()
+            .contains("SHA-256 differs")
+    );
+    assert_eq!(
+        fs::read(&copy).unwrap(),
+        format!("{header}\n99,501,502,503,504\n").as_bytes()
+    );
+    fs::remove_dir_all(root).unwrap();
 }
 
 fn oracle_textures(
