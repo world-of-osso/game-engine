@@ -76,7 +76,7 @@ pub(super) fn seat_passenger(
         return Ok(());
     };
     let id = passenger.definition.attachment;
-    let attachment = visual_attachment_point(vehicle, u32::from(id)).ok_or_else(|| {
+    let attachment = visual_attachment_point(vehicle, id).ok_or_else(|| {
         format!(
             "VehicleSeat {}: M2 attachment {id} absent",
             passenger.state.seat_id

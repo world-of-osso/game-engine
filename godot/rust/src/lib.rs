@@ -929,7 +929,7 @@ impl INode3D for GameClient {
                     return;
                 }
                 Err(error) => {
-                    self.handle_frame_error("Close all windows", error.into());
+                    self.handle_frame_error("Close all windows", error);
                     return;
                 }
                 Ok(false) => {}
@@ -1138,7 +1138,7 @@ impl GameClient {
         let race = u8::try_from(race).unwrap_or(1);
         let class = u8::try_from(class).unwrap_or(1);
         let sex = u8::try_from(sex).unwrap_or(0);
-        match self.preview_add_character(race, class, sex, position, f64::from(yaw)) {
+        match self.preview_add_character(race, class, sex, position, yaw) {
             Ok(_) => GString::new(),
             Err(error) => GString::from(error.as_str()),
         }

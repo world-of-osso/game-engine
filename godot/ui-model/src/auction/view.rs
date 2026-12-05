@@ -97,7 +97,7 @@ impl ViewInputs<'_> {
         self.net
             .inventory
             .as_ref()
-            .map_or(0, |inventory| u64::from(inventory.gold))
+            .map_or(0, |inventory| inventory.gold)
     }
 
     fn listing_row(&self, listing: &AuctionListingSummary) -> ListingRow {
