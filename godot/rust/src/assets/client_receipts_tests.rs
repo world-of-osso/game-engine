@@ -133,10 +133,10 @@ fn model_reader_uses_resolved_skin_after_historical_owner_miss() {
         osso_asset_resolver::configure_runtime_mode_from_env().unwrap();
         let model_path = AssetIdentity::new("wow", MODEL_KEY)
             .unwrap()
-            .asset_path(&root, &format!("models/{MODEL_FDID}.m2"));
+            .asset_path(&root, format!("models/{MODEL_FDID}.m2"));
         let stale_skin_path = AssetIdentity::new("wow", OWNER_KEY)
             .unwrap()
-            .asset_path(&root, &format!("models/{SKIN_FDID}.skin"));
+            .asset_path(&root, format!("models/{SKIN_FDID}.skin"));
         assert!(!stale_skin_path.exists());
 
         let model = super::super::read_model_file(&model_path).unwrap();
@@ -148,7 +148,7 @@ fn model_reader_uses_resolved_skin_after_historical_owner_miss() {
         assert_ne!(active.key, OWNER_KEY);
         let active_skin_path = AssetIdentity::new("wow", &active.key)
             .unwrap()
-            .asset_path(&root, &format!("models/{SKIN_FDID}.skin"));
+            .asset_path(&root, format!("models/{SKIN_FDID}.skin"));
         assert!(active_skin_path.is_file(), "{}", active_skin_path.display());
         assert!(!stale_skin_path.exists());
         let skin = fs::read(active_skin_path).unwrap();
@@ -165,7 +165,7 @@ fn model_reader_uses_resolved_skin_after_historical_owner_miss() {
     let _ = fs::remove_dir_all(&root);
     let model_path = AssetIdentity::new("wow", MODEL_KEY)
         .unwrap()
-        .asset_path(&root, &format!("models/{MODEL_FDID}.m2"));
+        .asset_path(&root, format!("models/{MODEL_FDID}.m2"));
     fs::create_dir_all(model_path.parent().unwrap()).unwrap();
     fs::copy(source, &model_path).unwrap();
     fs::create_dir_all(root.join("cache")).unwrap();
@@ -182,7 +182,7 @@ fn model_reader_uses_resolved_skin_after_historical_owner_miss() {
     .unwrap();
     let stale_skin_path = AssetIdentity::new("wow", OWNER_KEY)
         .unwrap()
-        .asset_path(&root, &format!("models/{SKIN_FDID}.skin"));
+        .asset_path(&root, format!("models/{SKIN_FDID}.skin"));
     assert!(!stale_skin_path.exists());
 
     let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -233,7 +233,7 @@ fn model_texture_decode_uses_active_blp_after_historical_owner_miss() {
         assert_ne!(active.key, OWNER_KEY);
         let active_texture = AssetIdentity::new("wow", &active.key)
             .unwrap()
-            .asset_path(&root, &format!("textures/{TEXTURE_FDID}.blp"));
+            .asset_path(&root, format!("textures/{TEXTURE_FDID}.blp"));
         assert!(active_texture.is_file(), "{}", active_texture.display());
         assert!(!stale_texture.exists());
         let bytes = fs::read(active_texture).unwrap();
@@ -263,7 +263,7 @@ fn model_texture_decode_uses_active_blp_after_historical_owner_miss() {
     .unwrap();
     let stale_texture = AssetIdentity::new("wow", OWNER_KEY)
         .unwrap()
-        .asset_path(&root, &format!("textures/{TEXTURE_FDID}.blp"));
+        .asset_path(&root, format!("textures/{TEXTURE_FDID}.blp"));
     assert!(!stale_texture.exists());
 
     let output = std::process::Command::new(std::env::current_exe().unwrap())

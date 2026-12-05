@@ -316,7 +316,7 @@ fn model_asset_missing_matching_texture_errors_and_does_not_poison_a_later_decod
     let blp = solid_palettized_blp(55, 66);
     fixture.record(&retail, &format!("textures/{fdid}.blp"), blp.len());
     assert!(decode_new_textures(&root, &requested).is_err());
-    let path = retail.asset_path(&fixture.0, &format!("textures/{fdid}.blp"));
+    let path = retail.asset_path(&fixture.0, format!("textures/{fdid}.blp"));
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, &blp).unwrap();
     let decoded = decode_new_textures(&root, &requested).unwrap();
