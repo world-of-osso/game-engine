@@ -31,7 +31,7 @@ WMO MLIQ and terrain MH2O liquids use LiquidType-backed material data. The [liqu
 
 ## Opaque-scene water reflections
 
-- [x] Options → Graphics → Water Scene Reflections persists independently of SSAO; it defaults off and applies without a restart.
+- [x] Options → Graphics → Water Scene Reflections persists independently of SSAO; it defaults on and applies without a restart.
 - [x] When enabled, eligible exterior legacy Water (including ocean, river and WMO water) reflects visible opaque geometry. Eligibility comes from the resolved material, not liquid or object names.
 - [x] Reflection misses and the disabled setting keep the existing transmission; neither the draw geometry, waterline, shore alpha nor the transport datum changes.
 
