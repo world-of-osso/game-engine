@@ -226,25 +226,22 @@ impl GameClient {
         let Some(mut ui) = self.professions.ui.clone() else {
             return Ok(());
         };
-        loop {
-            let action = ui.bind_mut().pop_action().to_string();
-            if action.is_empty() {
-                break;
-            }
-            if action == "profession:close" {
-                self.close_professions_window()?;
-                break;
-            }
-            let Some(raw_spell) = action.strip_prefix("profession:open:") else {
-                return Err(format!("Unknown profession book action: {action}").into());
-            };
-            let spell = raw_spell
-                .parse::<u32>()
-                .map_err(|error| format!("Invalid profession opener {raw_spell}: {error}"))?;
-            if !self.open_profession_spell(spell)? {
-                return Err(format!("Unknown learned profession opener {spell}").into());
-            }
-            break;
+        let action = ui.bind_mut().pop_action().to_string();
+        if action.is_empty() {
+            return Ok(());
+        }
+        if action == "profession:close" {
+            self.close_professions_window()?;
+            return Ok(());
+        }
+        let Some(raw_spell) = action.strip_prefix("profession:open:") else {
+            return Err(format!("Unknown profession book action: {action}").into());
+        };
+        let spell = raw_spell
+            .parse::<u32>()
+            .map_err(|error| format!("Invalid profession opener {raw_spell}: {error}"))?;
+        if !self.open_profession_spell(spell)? {
+            return Err(format!("Unknown learned profession opener {spell}").into());
         }
         Ok(())
     }
