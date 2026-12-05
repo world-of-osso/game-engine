@@ -81,9 +81,8 @@ impl Channel {
         let cursor = self.cursors.entry(zone).or_default();
         let index = indices[*cursor % indices.len()];
         self.active_zone = Some(zone);
-        let stream = load_stream(&tracks[index], index, cache).map_err(|error| {
+        let stream = load_stream(&tracks[index], index, cache).inspect_err(|_| {
             self.failed = Some((zone, index));
-            error
         })?;
         self.player.set_stream(&stream);
         self.player.play();

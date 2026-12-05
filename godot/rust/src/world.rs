@@ -1859,12 +1859,10 @@ impl WorldUnits {
         let (_, sheath) = unit.loading.take().expect("matched a loading unit");
         let prepared_result_ok = loaded.is_ok();
         let existing_visual = unit.visual.is_some();
-        let pools = self.particles.as_mut().map(|pools| {
-            if let Some(root) = self.root.as_mut() {
-                pools.attach(root);
-            }
-            pools
-        });
+        if let (Some(pools), Some(root)) = (self.particles.as_mut(), self.root.as_mut()) {
+            pools.attach(root);
+        }
+        let pools = self.particles.as_mut();
         attach_unit_visual(
             unit,
             id,
