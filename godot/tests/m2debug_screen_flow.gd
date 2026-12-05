@@ -46,7 +46,12 @@ func check_live() -> bool:
 		return false
 	if not await check_animation(model):
 		return false
-	return await check_orbit(camera)
+	if not await check_orbit(camera):
+		return false
+	# Prove animation first, then hold one pose for both CLI and live captures.
+	model.get_node("M2Animation").process_mode = Node.PROCESS_MODE_DISABLED
+	await wait_for_rendered_frame()
+	return true
 
 # The model plays its first sequence: bone poses change over time.
 func check_animation(model: Node3D) -> bool:

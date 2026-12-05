@@ -133,8 +133,16 @@ func screenshot() -> Image:
 	image.convert(Image.FORMAT_RGBA8)
 	return image
 
+# With threaded rendering the next completed draw may already be in flight
+# when a fixture changes visibility or stops an animation. Wait through it
+# and then through a full subsequent process/draw cycle before reading pixels.
+func wait_for_rendered_frame() -> void:
+	for _frame in 2:
+		await process_frame
+		await RenderingServer.frame_post_draw
+
 func capture() -> Image:
-	await RenderingServer.frame_post_draw
+	await wait_for_rendered_frame()
 	var image := root.get_texture().get_image()
 	image.convert(Image.FORMAT_RGBA8)
 	return image

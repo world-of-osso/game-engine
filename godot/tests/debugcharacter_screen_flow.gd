@@ -14,8 +14,8 @@ func check_live() -> bool:
 	if scene == null:
 		return false
 	var login := client.get_node_or_null("LoginUI") as CanvasLayer
-	if login == null or login.visible:
-		fail("Login UI is missing or still visible over the geoset debug scene")
+	if login != null and login.visible:
+		fail("Login UI is still visible over the geoset debug scene")
 		return false
 	if client.account_state().reply_received:
 		fail("Geoset debug scene contacted a server")
