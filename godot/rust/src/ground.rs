@@ -1861,7 +1861,7 @@ mod tests {
         // TDB1210 entry505683/guid30001717, display99831, exact source transform.
         let transform = glam::Affine3A::from_scale_rotation_translation(
             Vec3::ONE,
-            glam::Quat::from_rotation_y(1.5708),
+            glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
             Vec3::new(443.59, -24.8806, -321.262),
         );
         let faces = crate::terrain::doodad_collision::collision_triangles(

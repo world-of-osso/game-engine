@@ -55,7 +55,7 @@ impl VehicleAttachmentFixture {
         });
         rider.driver_movement = Some(shared::components::VehicleDriverMovement {
             flags: 1594726007,
-            turn_speed: 1.047_197_6,
+            turn_speed: std::f32::consts::FRAC_PI_3,
             walk_speed: 3.0,
             run_speed: 0.98571 * 7.0,
         });

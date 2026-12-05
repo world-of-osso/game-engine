@@ -537,9 +537,9 @@ pub(crate) const SUN_PHI: [[f32; 2]; 5] = [
     [0.791_666_7, 1.745_329_3],
 ];
 pub(crate) const SUN_THETA: [[f32; 2]; 3] = [
-    [0.25, 0.785_398_2],
-    [0.5, 0.785_398_2],
-    [0.791_666_7, 0.785_398_2],
+    [0.25, std::f32::consts::FRAC_PI_4],
+    [0.5, std::f32::consts::FRAC_PI_4],
+    [0.791_666_7, std::f32::consts::FRAC_PI_4],
 ];
 
 /// World (y-up) direction toward the sun disc at `minutes` (`calcSunDirForFog`: the sun

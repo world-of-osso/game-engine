@@ -43,7 +43,7 @@ fn journal_fixed_zoom_uses_authored_spline_endpoint_not_zero_offsets() {
     // OrbitCameraMixin GetDerived*: 1 - zoomPercent; MathUtil PercentageBetween
     // returns0 for min=max, so these two authored fixed scenes use endpoint1.
     let (_, yaw) = read_model_scene(&data_root(), 268).unwrap();
-    assert!((yaw.yaw - (2.792_526_7 + 0.523_598_8)).abs() < 0.000001);
+    assert!((yaw.yaw - (2.792_526_7 + std::f32::consts::FRAC_PI_6)).abs() < 0.000001);
     let (_, target) = read_model_scene(&data_root(), 1399).unwrap();
     assert_eq!(target.target, [0., 0., -0.75]);
     let (eye, center, _) = target.vectors(0., target.zoom_percent());
