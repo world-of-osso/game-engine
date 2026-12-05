@@ -271,6 +271,15 @@ def seed_item_displays(graph, displays):
                 )
 
 
+# shared_protocol::EquipmentSlot::{for_inventory_type, visual_slot}.
+# Jewelry, trinkets, bags, relics and non-equipment have no character-model slot.
+VISUAL_INVENTORY_TYPES = {1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 25, 26}
+
+
+def requires_item_appearance(inventory_type):
+    return inventory_type is None or inventory_type in VISUAL_INVENTORY_TYPES
+
+
 def owned_displays(catalogs, items):
     first = {}
     for row in catalogs.rows("ItemModifiedAppearance"):
@@ -279,20 +288,20 @@ def owned_displays(catalogs, items):
             first.setdefault(identity, appearance)
     appearances = catalogs.index("ItemAppearance")
     displays = set()
-    for item in items:
+    for item, inventory_type in items:
         row = appearances.get(first.get(item))
-        if row is None:
+        if row is None and requires_item_appearance(inventory_type):
             catalogs.graph.issue(
                 "missing_metadata_row",
                 f"{catalogs.graph.product} owned item {item}: source-local appearance unavailable",
             )
-        else:
+        elif row is not None:
             displays.add(number(row, "ItemDisplayInfoID"))
     return displays - {0}
 
 
 def seed_items(graph, items):
-    groups = {source: set() for source in ITEM_SOURCES}
+    groups = {source: {} for source in ITEM_SOURCES}
     for value in items:
         item = value["id"] if isinstance(value, dict) else value
         source = value.get("definition_source") if isinstance(value, dict) else None
@@ -303,7 +312,7 @@ def seed_items(graph, items):
                 item,
             )
             continue
-        groups[source].add(item)
+        groups[source][item] = value.get("inventory_type") if isinstance(value, dict) else None
     from closure_seeds import seed_item_display_rows_from_tables
 
     for source, wanted in groups.items():
@@ -311,5 +320,5 @@ def seed_items(graph, items):
             continue
         with source_catalog(graph, ITEM_SOURCES[source], owned_items=True) as catalogs:
             seed_item_display_rows_from_tables(
-                graph, catalogs, owned_displays(catalogs, sorted(wanted))
+                graph, catalogs, owned_displays(catalogs, sorted(wanted.items()))
             )

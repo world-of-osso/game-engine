@@ -651,18 +651,22 @@ class RootProductTests(unittest.TestCase):
         world = self.empty_world()
         with closing(sqlite3.connect(world)) as db:
             db.executescript("""
-                CREATE TABLE content_item(ID,DisplayInfoID);
-                INSERT INTO content_item VALUES(1,30);
-                CREATE TABLE skyborne_content_item(ID,DisplayInfoID);
-                INSERT INTO skyborne_content_item VALUES(1,30);
+                CREATE TABLE content_item(ID,DisplayInfoID,InventoryType);
+                INSERT INTO content_item VALUES(1,30,13),(117,0,0),(744,0,12),(1167,0,14);
+                CREATE TABLE skyborne_content_item(ID,DisplayInfoID,InventoryType);
+                INSERT INTO skyborne_content_item VALUES(1,30,13),(117,0,0),(1167,0,14);
             """)
         full = self.graph()
         seed_catalogs(full, world, dict(self.config, items="all"))
-        self.assertEqual(full.seeds['world_selection']['items'], [
-            {"id": 1, "definition_source": "Retail"},
-            {"id": 1, "definition_source": "Forever70205"},
-        ])
         audited = full.run()
+        missing_appearances = {
+            issue['reason'] for issue in audited['unresolved']
+            if issue['code'] == 'missing_metadata_row' and 'owned item' in issue['reason']
+        }
+        self.assertEqual(missing_appearances, {
+            'wow owned item 1167: source-local appearance unavailable',
+            'wow_classic_beta owned item 1167: source-local appearance unavailable',
+        })
         self.assertEqual(
             {(row["requested_product"], row["fdid"]) for row in audited["assets"] if row['type'] == 'm2'},
             {("wow", 10), ("wow_classic_beta", 20)},
