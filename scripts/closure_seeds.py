@@ -216,6 +216,11 @@ def seed_item_display_rows_from_tables(graph, catalogs, displays):
                 )
 
 
+def add_spell_icon(graph, fdid, reason):
+    if fdid > 0:
+        graph.add_flat(fdid, "blp", reason)
+
+
 def seed_icons(graph, catalogs, spells):
     wanted = set(spells)
     found = set()
@@ -225,8 +230,8 @@ def seed_icons(graph, catalogs, spells):
             continue
         found.add(spell)
         for key in ["SpellIconFileDataID", "ActiveIconFileDataID"]:
-            graph.add_flat(
-                number(row, key), "blp", f"spell {spell} SpellMisc {row['ID']} {key}"
+            add_spell_icon(
+                graph, number(row, key), f"spell {spell} SpellMisc {row['ID']} {key}"
             )
     for spell in sorted(wanted - found):
         graph.issue("missing_metadata_row", f"SpellMisc SpellID={spell} DifficultyID=0")
