@@ -41,7 +41,7 @@ class NativeDevEnvironment(unittest.TestCase):
             self.assertEqual(child['CARGO_BUILD_JOBS'], str(len(os.sched_getaffinity(0))))
             self.assertEqual(child['CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER'], 'clang')
             self.assertEqual(child['CARGO_ENCODED_RUSTFLAGS'].split('\x1f'),
-                             ['-C', 'link-arg=-fuse-ld=mold', '-C', 'link-arg=-Wl,--thread-count=4'])
+                             ['-C', 'link-arg=-fuse-ld=mold', '-C', 'link-arg=-Wl,--thread-count=8'])
             self.assertNotIn('CARGO_TARGET_DIR', child)
             target_option = seen['args'].index('--target-dir')
             self.assertEqual(seen['args'][target_option + 1], str(root / 'target'))
