@@ -1,5 +1,14 @@
 //! Server-identified replicated unit nodes and their authored visual children.
 
+pub(crate) struct FootIkFrame {
+    pub frame: u64,
+    pub delta: f32,
+    pub camera: Vec3,
+    pub local_enabled: bool,
+    pub range: f32,
+    pub ground_epoch: u64,
+}
+
 use std::{
     collections::{HashMap, VecDeque},
     f32::consts::PI,
@@ -704,13 +713,13 @@ fn log_visual_result(
 fn attach_unit_visual(
     unit: &mut UnitNode,
     server_id: u64,
-    loaded: Result<VisualParts, String>,
-    built: Option<Gd<Node3D>>,
+    visual: (Result<VisualParts, String>, Option<Gd<Node3D>>),
     sheath: SheathState,
     models: &WorldModels,
     light: Option<&TerrainLight>,
     particles: Option<&mut ParticlePools>,
 ) {
+    let (loaded, built) = visual;
     crate::rebuild_guard::world_event();
     let ribbon_models = loaded
         .as_ref()
@@ -1859,8 +1868,7 @@ impl WorldUnits {
         attach_unit_visual(
             unit,
             id,
-            loaded,
-            built,
+            (loaded, built),
             sheath,
             &self.models,
             self.light.as_ref(),
@@ -2006,16 +2014,19 @@ impl WorldUnits {
     /// as a rider. Forcing their feet to find ground moves the seated rig and its props.
     pub(crate) fn update_foot_ik(
         &mut self,
-        frame: u64,
-        delta: f32,
-        camera: Vec3,
-        local_enabled: bool,
-        range: f32,
-        ground_epoch: u64,
+        frame: FootIkFrame,
         terrain: &crate::terrain::streaming::StreamedTerrain,
         surfaces: &mut crate::terrain::objects::TerrainObjects,
         collision_floor: &dyn Fn(Vec3) -> Option<f32>,
     ) {
+        let FootIkFrame {
+            frame,
+            delta,
+            camera,
+            local_enabled,
+            range,
+            ground_epoch,
+        } = frame;
         for (id, unit) in &mut self.units {
             let seated = unit.stand_state.is_some_and(StandState::is_sit);
             if seated || unit.mount.is_some() || unit.passenger.is_some() {

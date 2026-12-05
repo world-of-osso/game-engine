@@ -334,7 +334,6 @@ impl CharTextureData {
                 pixels,
                 canvas_w,
                 &item_layer,
-                layout_id,
                 component_section,
                 fdid,
                 load,
@@ -347,7 +346,6 @@ impl CharTextureData {
         pixels: &mut [u8],
         canvas_w: u32,
         item_layer: &TextureLayer,
-        layout_id: u32,
         component_section: u8,
         fdid: K,
         load: &mut impl FnMut(K) -> Option<(Vec<u8>, u32, u32)>,
@@ -355,7 +353,10 @@ impl CharTextureData {
         let Some((tex_pixels, tex_w, tex_h)) = load(fdid) else {
             return;
         };
-        let Some(section) = self.sections.get(&(layout_id, component_section as u32)) else {
+        let Some(section) = self
+            .sections
+            .get(&(item_layer.layout_id, component_section as u32))
+        else {
             return;
         };
         blit_section(

@@ -899,12 +899,14 @@ impl crate::GameClient {
         let collision_floor = |feet: Vec3| ground.collision_floor(feet);
         let ground_epoch = self.ground_epoch(frame);
         self.world.update_foot_ik(
-            frame,
-            delta,
-            camera,
-            enabled,
-            FOOT_IK_RANGE,
-            ground_epoch,
+            crate::world::FootIkFrame {
+                frame,
+                delta,
+                camera,
+                local_enabled: enabled,
+                range: FOOT_IK_RANGE,
+                ground_epoch,
+            },
             &self.terrain,
             &mut self.world_objects,
             &collision_floor,

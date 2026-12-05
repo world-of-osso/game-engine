@@ -423,13 +423,13 @@ fn stage_fixture_csv(data: &Path) -> Result<(), String> {
 pub(super) fn run(
     app: &mut App,
     child: &mut FixtureChild,
-    mut lines: ClientLines,
-    readers: Vec<thread::JoinHandle<()>>,
+    output: (ClientLines, Vec<thread::JoinHandle<()>>),
     repo: &Path,
     config: &FixtureConfig,
     project: &Path,
     address: SocketAddr,
 ) -> Result<(), String> {
+    let (mut lines, readers) = output;
     let mut selected = None;
     let mut remote = None;
     let mut readers = Some(readers);

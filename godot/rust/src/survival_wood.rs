@@ -770,8 +770,7 @@ fn build_felled(
         fit_fall(
             yaw,
             fall_yaw,
-            axis_world,
-            trunk_radius,
+            (axis_world, trunk_radius),
             &above,
             &foliage,
             source_body,
@@ -969,13 +968,13 @@ fn add_caps(
 fn fit_fall(
     yaw: f32,
     preferred: f32,
-    axis: Vector3,
-    trunk_radius: f32,
+    trunk: (Vector3, f32),
     above: &[Vector3],
     foliage: &dyn Fn(&Vector3) -> bool,
     source_body: Option<Rid>,
     site: &FallSite<'_>,
 ) -> FallCandidate {
+    let (axis, trunk_radius) = trunk;
     let direction = to_godot(tree_felling::yaw_direction(yaw));
     let hinge = axis + direction * trunk_radius;
     let length = above

@@ -22,51 +22,53 @@ enum Request {
 #[derive(Resource, Default)]
 struct Requests(Vec<Request>);
 
-fn receive(
-    mut initiate: Query<&mut MessageReceiver<InitiateTrade>>,
-    mut accept: Query<&mut MessageReceiver<AcceptTrade>>,
-    mut decline: Query<&mut MessageReceiver<DeclineTrade>>,
-    mut cancel: Query<&mut MessageReceiver<CancelTrade>>,
-    mut item: Query<&mut MessageReceiver<SetTradeItem>>,
-    mut clear: Query<&mut MessageReceiver<ClearTradeItem>>,
-    mut money: Query<&mut MessageReceiver<SetTradeMoney>>,
-    mut confirm: Query<&mut MessageReceiver<ConfirmTrade>>,
-    mut unaccept: Query<&mut MessageReceiver<CancelTradeAccept>>,
-    mut requests: ResMut<Requests>,
-) {
-    for mut receiver in &mut initiate {
+#[derive(bevy::ecs::system::SystemParam)]
+struct TradeReceivers<'w, 's> {
+    initiate: Query<'w, 's, &'static mut MessageReceiver<InitiateTrade>>,
+    accept: Query<'w, 's, &'static mut MessageReceiver<AcceptTrade>>,
+    decline: Query<'w, 's, &'static mut MessageReceiver<DeclineTrade>>,
+    cancel: Query<'w, 's, &'static mut MessageReceiver<CancelTrade>>,
+    item: Query<'w, 's, &'static mut MessageReceiver<SetTradeItem>>,
+    clear: Query<'w, 's, &'static mut MessageReceiver<ClearTradeItem>>,
+    money: Query<'w, 's, &'static mut MessageReceiver<SetTradeMoney>>,
+    confirm: Query<'w, 's, &'static mut MessageReceiver<ConfirmTrade>>,
+    unaccept: Query<'w, 's, &'static mut MessageReceiver<CancelTradeAccept>>,
+}
+
+fn receive(mut receivers: TradeReceivers, mut requests: ResMut<Requests>) {
+    for mut receiver in &mut receivers.initiate {
         requests.0.extend(receiver.receive().map(Request::Initiate));
     }
-    for mut receiver in &mut accept {
+    for mut receiver in &mut receivers.accept {
         requests
             .0
             .extend(receiver.receive().map(|_| Request::Accept));
     }
-    for mut receiver in &mut decline {
+    for mut receiver in &mut receivers.decline {
         requests
             .0
             .extend(receiver.receive().map(|_| Request::Decline));
     }
-    for mut receiver in &mut cancel {
+    for mut receiver in &mut receivers.cancel {
         requests
             .0
             .extend(receiver.receive().map(|_| Request::Cancel));
     }
-    for mut receiver in &mut item {
+    for mut receiver in &mut receivers.item {
         requests.0.extend(receiver.receive().map(Request::Item));
     }
-    for mut receiver in &mut clear {
+    for mut receiver in &mut receivers.clear {
         requests.0.extend(receiver.receive().map(Request::Clear));
     }
-    for mut receiver in &mut money {
+    for mut receiver in &mut receivers.money {
         requests.0.extend(receiver.receive().map(Request::Money));
     }
-    for mut receiver in &mut confirm {
+    for mut receiver in &mut receivers.confirm {
         requests
             .0
             .extend(receiver.receive().map(|_| Request::Confirm));
     }
-    for mut receiver in &mut unaccept {
+    for mut receiver in &mut receivers.unaccept {
         requests
             .0
             .extend(receiver.receive().map(|_| Request::Unaccept));
