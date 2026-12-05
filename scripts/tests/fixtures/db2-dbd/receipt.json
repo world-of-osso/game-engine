@@ -17,6 +17,7 @@
     "VehicleSeat.dbd": "ab2fcabeff5ef140a4f65bbdebb6133813b254bc9ebc5d459621882216cd829c",
     "BattlePetSpecies.dbd": "f958fcf821de4cc8113d37fc2ccc3865544e5eac92843680cec4a6503a7b6544",
     "Creature.dbd": "4cc74a2194dd4efa0f41791d0b565ba61ab9d224614fd4ed38b9f7f8890f2424",
-    "UiTextureAtlasElementSliceData.dbd": "d274387e9021972eb5235f64e89ab1248c15718a3947aa0961c3763e4ef5a6a7"
+    "UiTextureAtlasElementSliceData.dbd": "d274387e9021972eb5235f64e89ab1248c15718a3947aa0961c3763e4ef5a6a7",
+    "SpellCastingRequirements.dbd": "84da98ad9253f7420a71821b2ced379e2c917ae0553d1649190da5674ec305d0"
   }
 }

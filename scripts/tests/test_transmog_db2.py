@@ -20,7 +20,7 @@ class TransmogDb2Tests(unittest.TestCase):
             ('TransmogOutfitSlotOption', 7299793, '1', {'Name_lang':'One Handed Weapon', 'TransmogOutfitSlotInfoID':'13'}),
             ('SpellItemEnchantment', 1362771, '1898', {'Name_lang':'Lifestealing', 'IconFileDataID':'136130'}),
         ]
-        source = require_fixture_path('TRANSMOG_DB2_DIR', 'the pinned Retail 12.1.0.69933 transmog DB2 directory')
+        source = require_fixture_path('TRANSMOG_DB2_DIR', 'the pinned Retail 12.1.0.69933 transmog DB2 directory containing FDIDs 1376213, 1376212, 3580450, 7320164, 7300046, 7299793 and 1362771 (see scripts/tests/README.md)')
         with tempfile.TemporaryDirectory() as directory:
             for table, fdid, identity, expected in cases:
                 with self.subTest(table=table):
