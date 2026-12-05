@@ -11,11 +11,12 @@
 use std::collections::HashMap;
 
 use game_engine_core::spell_visual::{KitSound, SoundFile};
-use godot::classes::{AudioStream, AudioStreamOggVorbis, AudioStreamPlayer3D, Node3D};
+use godot::classes::{AudioStream, AudioStreamPlayer3D, Node3D, RefCounted};
 use godot::prelude::*;
 
 use game_engine_core::asset_loader::Priority;
 
+use crate::sound::{AudioFormat, audio_format, decode_stream};
 use crate::spell_assets::{SpellAsset, SpellAssets};
 
 const STARTED_KEEP: usize = 64;
@@ -238,7 +239,7 @@ impl SpellSounds {
     ) -> Result<Gd<AudioStream>, String> {
         self.streams
             .entry((fdid, looping))
-            .or_insert_with(|| ogg_stream(fdid, looping, bytes))
+            .or_insert_with(|| spell_stream(fdid, looping, bytes))
             .clone()
     }
 
@@ -344,13 +345,34 @@ pub(crate) fn late_offset(late: f32, length: f32, looping: bool) -> Option<f32> 
     }
 }
 
-/// Godot's stream of Ogg file `fdid`.
-fn ogg_stream(fdid: u32, looping: bool, bytes: &[u8]) -> Result<Gd<AudioStream>, String> {
-    let mut stream = AudioStreamOggVorbis::load_from_buffer(&PackedByteArray::from(bytes))
-        .ok_or_else(|| format!("Spell sound {fdid}: Godot rejected the Ogg stream"))?;
-    stream.set_loop(looping);
+/// Decode the authored bytes at the spell path, regardless of its .ogg suffix.
+fn spell_stream(fdid: u32, looping: bool, bytes: &[u8]) -> Result<Gd<AudioStream>, String> {
+    let format = audio_format(bytes);
+    if !matches!(format, AudioFormat::Ogg | AudioFormat::Mp3) {
+        return Err(format!("Spell sound {fdid}: unsupported format {format:?}"));
+    }
+    let mut stream = decode_stream(bytes, format, looping)
+        .map_err(|error| format!("Spell sound {fdid}: {error}"))?;
+    if stream.get_length() <= 0.0 {
+        return Err(format!("Spell sound {fdid}: nonpositive duration"));
+    }
     stream.set_name(&fdid.to_string());
-    Ok(stream.upcast())
+    Ok(stream)
+}
+
+/// Entry point for offline receipt validation and native decoder fixtures.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+struct SpellSoundDecoder {
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl SpellSoundDecoder {
+    #[func]
+    fn decode(&self, fdid: u32, looping: bool, bytes: PackedByteArray) -> Option<Gd<AudioStream>> {
+        spell_stream(fdid, looping, bytes.as_slice()).ok()
+    }
 }
 
 #[cfg(test)]

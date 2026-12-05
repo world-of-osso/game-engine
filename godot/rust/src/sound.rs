@@ -100,24 +100,9 @@ fn load_stream(
         return Ok(stream.clone());
     }
     let bytes = std::fs::read(path).map_err(|error| format!("read {}: {error}", path.display()))?;
-    let buffer = PackedByteArray::from(bytes.as_slice());
-    let mut stream: Gd<AudioStream> = if bytes.starts_with(b"OggS") {
-        AudioStreamOggVorbis::load_from_buffer(&buffer).map(|value| value.upcast())
-    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE") {
-        AudioStreamWav::load_from_buffer(&buffer).map(|value| value.upcast())
-    } else if bytes.starts_with(b"fLaC") {
-        return Err(format!(
-            "{}: FLAC playback unsupported by native Godot decoder",
-            path.display()
-        ));
-    } else if bytes.starts_with(b"ID3") || bytes.windows(4).any(is_mp3_frame) {
-        // The decoder searches for the first frame itself. Preserve the exact
-        // bytes, including authored leading padding, instead of rewriting them.
-        AudioStreamMp3::load_from_buffer(&buffer).map(|value| value.upcast())
-    } else {
-        return Err(format!("{}: unknown audio format", path.display()));
-    }
-    .ok_or_else(|| format!("{}: Godot rejected audio stream", path.display()))?;
+    let format = audio_format(&bytes);
+    let mut stream = decode_stream(&bytes, format, false)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
     stream.set_name(
         path.file_stem()
             .and_then(|stem| stem.to_str())
@@ -125,6 +110,52 @@ fn load_stream(
     );
     cache.insert(index, stream.clone());
     Ok(stream)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AudioFormat {
+    Ogg,
+    Wav,
+    Mp3,
+    Flac,
+    Unknown,
+}
+
+pub(crate) fn audio_format(bytes: &[u8]) -> AudioFormat {
+    if bytes.starts_with(b"OggS") {
+        AudioFormat::Ogg
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE") {
+        AudioFormat::Wav
+    } else if bytes.starts_with(b"fLaC") {
+        AudioFormat::Flac
+    } else if bytes.starts_with(b"ID3") || bytes.windows(4).any(is_mp3_frame) {
+        // Godot searches for the first frame itself. Preserve authored padding.
+        AudioFormat::Mp3
+    } else {
+        AudioFormat::Unknown
+    }
+}
+
+pub(crate) fn decode_stream(
+    bytes: &[u8],
+    format: AudioFormat,
+    looping: bool,
+) -> Result<Gd<AudioStream>, String> {
+    let buffer = PackedByteArray::from(bytes);
+    let stream = match format {
+        AudioFormat::Ogg => AudioStreamOggVorbis::load_from_buffer(&buffer).map(|mut value| {
+            value.set_loop(looping);
+            value.upcast()
+        }),
+        AudioFormat::Mp3 => AudioStreamMp3::load_from_buffer(&buffer).map(|mut value| {
+            value.set_loop(looping);
+            value.upcast()
+        }),
+        AudioFormat::Wav => AudioStreamWav::load_from_buffer(&buffer).map(|value| value.upcast()),
+        AudioFormat::Flac => return Err("FLAC playback unsupported by native Godot decoder".into()),
+        AudioFormat::Unknown => return Err("unknown audio format".into()),
+    };
+    stream.ok_or_else(|| "Godot rejected audio stream".into())
 }
 
 fn is_mp3_frame(bytes: &[u8]) -> bool {

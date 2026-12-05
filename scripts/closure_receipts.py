@@ -61,6 +61,7 @@ class ReceiptClosure(RawByteGraph):
         self.source_appearances = {}
         self.source_catalogs = {}
         self.db2_policy_exclusions = {}
+        self.native_spell_decodes = {}
         documents = read_indexes(self.data)
         base = self.data / "cache/model-asset-index.json"
         # Native ModelAssetIndex::load reads the base first, then fragments.

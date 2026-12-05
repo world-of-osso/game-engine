@@ -1,3 +1,7 @@
+## Native spell MP3 paths — 2026-12-05
+
+[Sound](systems/sound.md#native-spell-visual-kit-sounds) records byte-based Ogg/MP3 playback at the unchanged spell path and native decode qualification for non-Ogg receipt bytes.
+
 ## Per-table DB2 cache identity — 2026-12-04
 
 [Cache sources and receipts](systems/cache-import-sources.md#sources-and-receipts) records explicit Retail and Forever table receipts, SHA-256 checks before parsing and the host-provided CSV inputs for atlas and guild data.
