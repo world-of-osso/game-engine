@@ -35,7 +35,7 @@ pub(crate) enum SpellAsset {
 /// A worker's result.
 pub(crate) enum Loaded {
     Model(Box<ModelFiles>),
-    /// Ogg Vorbis bytes.
+    /// Authored audio bytes.
     Sound(Vec<u8>),
 }
 
@@ -230,7 +230,7 @@ fn load_model(
     })
 }
 
-/// Worker: local-CASC Ogg `fdid`, cached at `data/sounds/spells/{fdid}.ogg`.
+/// Worker: local-CASC sound `fdid`, cached at `data/sounds/spells/{fdid}.ogg`.
 pub(crate) fn load_sound(
     resolver: &CascListfileResolver,
     data_root: &Path,
@@ -238,10 +238,5 @@ pub(crate) fn load_sound(
 ) -> Result<Vec<u8>, String> {
     let destination = data_root.join("sounds/spells").join(format!("{fdid}.ogg"));
     let path = resolver.ensure_cached_checked(fdid, &destination)?;
-    let bytes =
-        std::fs::read(&path).map_err(|error| format!("Spell sound {}: {error}", path.display()))?;
-    if !bytes.starts_with(b"OggS") {
-        return Err(format!("Spell sound {}: not Ogg data", path.display()));
-    }
-    Ok(bytes)
+    std::fs::read(&path).map_err(|error| format!("Spell sound {}: {error}", path.display()))
 }

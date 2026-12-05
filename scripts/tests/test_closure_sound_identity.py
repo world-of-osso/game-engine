@@ -56,7 +56,45 @@ class SoundIdentityTests(unittest.TestCase):
             self.assertFalse(rows[2998603]['present'])
             self.assertFalse(rows[53279]['present'])
             self.assertTrue(any(row['code']=='unknown_sound_file_type' and row['fdid']==2998603 for row in result['unresolved']))
-            self.assertTrue(any(row['code']=='unsupported_spell_sound_format' and row['fdid']==53279 for row in result['unresolved']))
+            self.assertFalse(any(row['code']=='unsupported_spell_sound_format' and row['fdid']==53279 for row in result['unresolved']))
+
+    def test_spell_path_mp3_requires_production_decode_and_matching_receipt(self):
+        source = Path(os.environ['GAME_ENGINE_DATA_ROOT'])
+        mp3 = (source / 'music/53279.mp3').read_bytes()
+        # A plausible header is deliberately not sufficient for receipt admission.
+        invalid = b'ID3' + b'\0' * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            (data / 'sounds/spells').mkdir(parents=True)
+            (data / 'provenance').mkdir()
+            (data / 'db2/active').mkdir(parents=True)
+            table = data / 'db2/active/SoundKitEntry.csv'
+            table.write_text('ID,SoundKitID,FileDataID\n1,42,53279\n2,42,53280\n')
+            write_retail_csv_routes(data)
+            table_receipt = table.parent / 'receipt.json'
+            document = json.loads(table_receipt.read_text())
+            document['tables']['SoundKitEntry']['content_authenticated'] = True
+            table_receipt.write_text(json.dumps(document))
+            receipts = []
+            for fdid, payload in [(53279, mp3), (53280, invalid)]:
+                path = f'sounds/spells/{fdid}.ogg'
+                (data / path).write_bytes(payload)
+                receipts.append({'product':'wow','fdid':fdid,'type':'mp3','path':path,
+                                 'actual_build':'12.1.5.70448','build_config':'a'*32,
+                                 'size':len(payload),'sha256':hashlib.sha256(payload).hexdigest(),
+                                 'content_key':hashlib.md5(payload).hexdigest(),
+                                 'disposition':'verified_existing'})
+            (data / 'provenance/closure-extract.jsonl').write_text(
+                ''.join(json.dumps(receipt) + '\n' for receipt in receipts))
+            graph = ReceiptClosure(data, {53279:'sound/real.mp3', 53280:'sound/corrupt.mp3'}, 'wow', 'active')
+            seed_sound_kits(graph, Catalogs(graph), {42})
+            result = graph.run()
+            rows = {row['fdid']:row for row in result['assets']}
+            self.assertEqual(rows[53279]['identity_status'], 'verified_receipt')
+            self.assertEqual(rows[53279]['locations'], ['sounds/spells/53279.ogg'])
+            self.assertNotEqual(rows[53280]['identity_status'], 'verified_receipt')
+            rejected = [row['fdid'] for row in result['unresolved'] if row['code'] == 'unsupported_spell_sound_format']
+            self.assertEqual(rejected, [53280])
 
     def test_local_ogg_and_mp3_header_with_visible_unknown_record(self):
         with tempfile.TemporaryDirectory() as tmp:

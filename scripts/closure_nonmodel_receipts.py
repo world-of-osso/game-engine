@@ -253,6 +253,9 @@ def matches_payload(graph, asset, row, md5):
     if actual is None or len({item["sha256"] for item in asset["present_files"]}) != 1:
         return False
     valid = actual["size"] == row.get("size") and actual["sha256"] == row.get("sha256")
+    if row["path"] in graph.native_spell_decodes:
+        decode = graph.native_spell_decodes[row["path"]]
+        valid = valid and decode is not None and decode[1] == actual["sha256"]
     return valid and file_md5(graph.data, row["path"], md5) == row.get("content_key")
 
 
