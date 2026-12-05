@@ -1139,10 +1139,14 @@ def seed_catalogs(graph, world_path, config):
     seed_npc_appearance(graph, npc_ids)
     if graph.receipt_audit:
         with source_catalog(graph, "wow") as runtime_catalogs:
-            seed_icons(graph, runtime_catalogs, spells)
+            seed_spell_roots(graph, runtime_catalogs, spells, config["spells"] == "all")
     else:
-        seed_icons(graph, catalogs, spells)
-    if config["spells"] == "all":
+        seed_spell_roots(graph, catalogs, spells, config["spells"] == "all")
+
+
+def seed_spell_roots(graph, catalogs, spells, include_visuals):
+    seed_icons(graph, catalogs, spells)
+    if include_visuals:
         from closure_spell_seeds import seed_spell_visuals
 
         seed_spell_visuals(graph, catalogs, spells)
