@@ -75,9 +75,8 @@ fn procedural_baseline_enabled(
     skybox: Option<LightSkyboxFlags>,
     params: Option<LightParamsFlags>,
 ) -> bool {
-    let combines_sky = skybox.map_or(true, |flags| {
-        flags.contains(LightSkyboxFlags::COMBINE_PROCEDURAL_AND_SKYBOX)
-    });
+    let combines_sky =
+        skybox.is_none_or(|flags| flags.contains(LightSkyboxFlags::COMBINE_PROCEDURAL_AND_SKYBOX));
     let suppresses_celestial = params.is_some_and(suppresses_celestial_visibility);
     combines_sky && !suppresses_celestial
 }
@@ -99,9 +98,8 @@ fn procedural_fog_enabled(
     skybox: Option<LightSkyboxFlags>,
     params: Option<LightParamsFlags>,
 ) -> bool {
-    let blends_fog = skybox.map_or(true, |flags| {
-        flags.contains(LightSkyboxFlags::PROCEDURAL_FOG_COLOR_BLEND)
-    });
+    let blends_fog =
+        skybox.is_none_or(|flags| flags.contains(LightSkyboxFlags::PROCEDURAL_FOG_COLOR_BLEND));
     let height_fog =
         params.is_some_and(|flags| flags.contains(LightParamsFlags::HEIGHT_FOG_ABOVE_PLANE));
     blends_fog || height_fog
