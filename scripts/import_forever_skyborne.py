@@ -10,17 +10,18 @@ import os
 import re
 import shutil
 import sqlite3
-from db2_source import open_csv, open_csv_bytes
 import struct
 import subprocess
 import sys
 from pathlib import Path
 
-try:
+if __package__:
+    from .db2_source import open_csv, open_csv_bytes
     from scripts import export_db2_csv as export
     from scripts import forever_liquids as liquids
     from scripts import forever_npc_displays as npc
-except ModuleNotFoundError:
+else:
+    from db2_source import open_csv, open_csv_bytes
     import export_db2_csv as export
     import forever_liquids as liquids
     import forever_npc_displays as npc
