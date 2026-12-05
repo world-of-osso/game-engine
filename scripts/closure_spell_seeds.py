@@ -21,6 +21,9 @@ def seed_sound_kits(graph, catalogs, kits):
         fdid = value(row, "FileDataID")
         if not fdid:
             continue
+        if graph.receipt_audit:
+            seed_native_spell_sound(graph, fdid, kit, row['ID'])
+            continue
         kind = PurePosixPath(graph.paths.get(fdid, "")).suffix.lstrip(".")
         numeric_audio = graph.data / f"sounds/{fdid}.audio"
         if kind not in {"ogg", "mp3", "wav"}:
@@ -48,6 +51,27 @@ def seed_sound_kits(graph, catalogs, kits):
             )
     for kit in sorted(kits - found):
         graph.issue("missing_metadata_row", f"SoundKitEntry SoundKitID={kit}")
+
+
+def seed_native_spell_sound(graph, fdid, kit, entry):
+    # Only this spell-visual traversal uses the runtime consumer in
+    # spell_assets::load_sound; other SoundKit readers have distinct paths.
+    relative = f"sounds/spells/{fdid}.ogg"
+    path = graph.data / relative
+    declared = PurePosixPath(graph.paths.get(fdid, "")).suffix.lstrip(".")
+    reason = f"SoundKit {kit} file {fdid}"
+    if path.is_file():
+        with path.open('rb') as sound:
+            is_ogg = sound.read(4) == b'OggS'
+        if not is_ogg:
+            graph.issue("unsupported_spell_sound_format", f"{reason}: native spell path requires OggS", fdid)
+        elif declared != "ogg":
+            graph.resolve("sound_file_type", fdid, "resolved", f"native spell path {relative}: OggS header identifies sound")
+    elif declared in {"mp3", "wav"}:
+        graph.issue("unsupported_spell_sound_format", f"{reason}: listfile declares {declared}; native spell path requires OggS", fdid)
+    elif declared != "ogg":
+        graph.issue("unknown_sound_file_type", reason, fdid)
+    graph.add_flat(fdid, "ogg", f"SoundKit {kit} entry {entry}", exact_path=relative)
 
 
 def identify_local_sound(path):
