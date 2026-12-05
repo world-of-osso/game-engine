@@ -789,7 +789,7 @@ impl GameClient {
             return false;
         }
         let close = self.spellbook_close_rect(scale);
-        let buttons = close.as_ref().map(std::slice::from_ref).unwrap_or(&[]);
+        let buttons = close.as_slice();
         if title_hit(rect, button.get_position(), scale, buttons) {
             self.spells.book_drag = Some(WindowDrag::begin(
                 button.get_position() / scale,
