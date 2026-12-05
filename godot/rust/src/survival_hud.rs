@@ -265,7 +265,7 @@ impl crate::GameClient {
         let (drinks_or_fills, boils) = {
             let mut ui = ui.bind_mut();
             self.survival_hud.sync_canvas(&mut ui)?;
-            let primary = ui.pop_action().to_string() == WATERSKIN_ACTION;
+            let primary = ui.pop_action() == WATERSKIN_ACTION;
             let secondary = ui
                 .pop_alt_click()
                 .is_some_and(|(action, right, _)| right && action == WATERSKIN_ACTION);

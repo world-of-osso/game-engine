@@ -636,7 +636,7 @@ impl crate::GameClient {
             && self.base().get_viewport().is_some_and(|viewport| {
                 viewport
                     .gui_get_focus_owner()
-                    .is_some_and(|focus| focus.get_name() == StringName::from(CHAT_EDITBOX.0))
+                    .is_some_and(|focus| focus.get_name() == CHAT_EDITBOX.0)
             })
     }
 

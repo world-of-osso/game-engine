@@ -1749,7 +1749,7 @@ fn update_single_line_edit(
 
 fn update_multiline_edit(mut node: Gd<TextEdit>, text: &str) {
     node.set_line_wrapping_mode(godot::classes::text_edit::LineWrappingMode::BOUNDARY);
-    if node.get_text().to_string() != text {
+    if node.get_text() != text {
         node.set_text(text);
         move_multiline_caret_to_end(&mut node);
     }

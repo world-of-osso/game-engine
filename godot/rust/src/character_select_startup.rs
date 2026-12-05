@@ -117,7 +117,7 @@ impl GameClient {
         let Some(startup) = self.character_select_startup_ui.as_mut() else {
             return Ok(());
         };
-        if startup.ui.bind_mut().pop_action().to_string() == CANCEL_STARTUP
+        if startup.ui.bind_mut().pop_action() == CANCEL_STARTUP
             && self.can_cancel_character_select_startup()
         {
             self.logout_account()?;

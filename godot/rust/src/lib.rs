@@ -2491,7 +2491,7 @@ impl GameClient {
         let scale = self.effective_ui_scale();
         let prewarm_scale = self.effective_world_ui_scale();
         self.for_each_registry_ui(|ui| {
-            let scale = if ui.get_name().to_string() == "SpellBookPrewarmUI" {
+            let scale = if ui.get_name() == "SpellBookPrewarmUI" {
                 prewarm_scale
             } else {
                 scale

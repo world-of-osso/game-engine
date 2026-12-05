@@ -180,7 +180,7 @@ fn require_inworld(state: GameState, action: &str) -> Result<(), String> {
 fn visible_control(client: &Gd<Node>, name: &str) -> Option<Gd<Control>> {
     let mut nodes = VecDeque::from([client.clone()]);
     while let Some(node) = nodes.pop_front() {
-        if node.get_name().to_string() == name
+        if node.get_name() == name
             && let Ok(control) = node.clone().try_cast::<Control>()
             && control.is_inside_tree()
             && control.is_visible_in_tree()
