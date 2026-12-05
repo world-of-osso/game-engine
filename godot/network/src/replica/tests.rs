@@ -197,7 +197,7 @@ fn acknowledgment_capture_follows_connection_transition_consumption() {
     stock.update();
     let frames = &stock.world().resource::<Tap>().frames;
     assert_eq!(
-        vec![acknowledgments(&[mutation.clone()]).expect("parse mutate header")],
+        vec![acknowledgments(std::slice::from_ref(&mutation)).expect("parse mutate header")],
         frames[0].acks,
         "worker acknowledgments equal replicon's"
     );
