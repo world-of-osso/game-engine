@@ -775,13 +775,7 @@ mod tests {
         .unwrap();
         let body = &composed[&1];
         assert_eq!((body.1, body.2), (2048, 1024));
-        assert!(
-            body.0
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .any(|pixel| *pixel == [120, 80, 40, 255])
-        );
+        assert!(body.0.as_chunks::<4>().0.contains(&[120, 80, 40, 255]));
     }
 
     fn clothing_compositor() -> CharTextureData {

@@ -381,7 +381,7 @@ pub fn is_spell_usable(spell: u32, facts: &AssistedFacts) -> Result<bool, String
         read_boolean(&facts.affordable, spell, "effective caster cost"),
         read_boolean(&facts.in_range, spell, "spell range"),
     ];
-    if readings.iter().any(|reading| *reading == Ok(false)) {
+    if readings.contains(&Ok(false)) {
         return Ok(false);
     }
     for reading in readings {
