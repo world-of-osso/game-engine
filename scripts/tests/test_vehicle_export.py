@@ -16,7 +16,7 @@ class VehicleExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "table.csv"
             source = require_db2_fixture(ROOT / f'data/dbfilesclient/{fdid}.db2')
-            require_fixture_path('DB2_TACT_KEY_CENSUS', 'the extraction-time JSON key-ID census for the pinned Vehicle DB2 files')
+            require_fixture_path('DB2_TACT_KEY_CENSUS', f'the extraction-time JSON key-ID census for {source} (see scripts/tests/README.md)')
             result = subprocess.run([sys.executable, str(ROOT / 'scripts/export_db2_csv.py'), table, str(source), str(output),
                                      '--definitions', str(DEFINITIONS)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)

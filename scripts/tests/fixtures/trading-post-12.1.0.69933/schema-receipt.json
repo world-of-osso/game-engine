@@ -1,0 +1,46 @@
+{
+  "commit": "d6f50d4f351193e84226aa62a36faa0f58528afa",
+  "build": "12.1.0.69933",
+  "files": [
+    {
+      "table": "PerksVendorCategory",
+      "fdid": 4281310,
+      "url": "https://raw.githubusercontent.com/wowdev/WoWDBDefs/d6f50d4f351193e84226aa62a36faa0f58528afa/definitions/PerksVendorCategory.dbd",
+      "sha256": "6361eb468a6d3224f0ddfe3c4cb8bba1db90cd5a6ed910dcd920f4e9ed0dfa9a",
+      "db2_sha256": "66a45e6a690161d8a993d2454052c7eef81802625e8ed23a5ea20a8eebd79e48",
+      "layout": "00ECA515"
+    },
+    {
+      "table": "PerksVendorItem",
+      "fdid": 4281311,
+      "url": "https://raw.githubusercontent.com/wowdev/WoWDBDefs/d6f50d4f351193e84226aa62a36faa0f58528afa/definitions/PerksVendorItem.dbd",
+      "sha256": "3471862830da93a685999ce71d2f44963254c8cc8b31c68940dd65a350bf2b58",
+      "db2_sha256": "957a57c4ab3acd230ca09d58ff5311baae044c672b7709d26158a65cdd73a421",
+      "layout": "96A2B1EB"
+    },
+    {
+      "table": "PerksVendorItemUIInfo",
+      "fdid": 4281312,
+      "url": "https://raw.githubusercontent.com/wowdev/WoWDBDefs/d6f50d4f351193e84226aa62a36faa0f58528afa/definitions/PerksVendorItemUIInfo.dbd",
+      "sha256": "be96a6538cd370b8e5fa26ca9eadc8501ad8b4270a6dd65c9b162eab924ef5c0",
+      "db2_sha256": "1fee3096994d70aa9d7aaec1e0f51fe7f6cff242fe6a9d4896664e893d73a2d8",
+      "layout": "75DC10F3"
+    },
+    {
+      "table": "PerksVendorItemXInterval",
+      "fdid": 4872513,
+      "url": "https://raw.githubusercontent.com/wowdev/WoWDBDefs/d6f50d4f351193e84226aa62a36faa0f58528afa/definitions/PerksVendorItemXInterval.dbd",
+      "sha256": "98e42ada3ab71cb598bd801a353a1654c13b43c877672a4695f310542b8a8122",
+      "db2_sha256": "1d0ebf45874a03668163f0bf691abc9343852af1b9974cb545a6e06ae0608faf",
+      "layout": "F901FDA4"
+    },
+    {
+      "table": "PerksVendorItemUIGroup",
+      "fdid": 5386256,
+      "url": "https://raw.githubusercontent.com/wowdev/WoWDBDefs/d6f50d4f351193e84226aa62a36faa0f58528afa/definitions/PerksVendorItemUIGroup.dbd",
+      "sha256": "51ad00b5822b5d198cd035badded1262b702dc6f13796b1a14e8a1b1abe49088",
+      "db2_sha256": "9fdd03b0677869dc5e28a0345acadb041a62d024a5d4122350b77b81aba20124",
+      "layout": "F67D8F83"
+    }
+  ]
+}

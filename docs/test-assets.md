@@ -28,7 +28,7 @@ The authentic product-collision test requires `DEPOT_GAME_ENGINE_DATA` explicitl
 
 CLI export tests pass `--definitions` explicitly. `scripts/tests/fixtures/db2-dbd/receipt.json` pins the checked-in WoWDBDefs revision and DBD hashes. For historical DB2 tests without a checked-in definition, set `DB2_TEST_DEFINITIONS` to the pinned WoWDBDefs definitions directory; the exact raw payload layout must exist in the corresponding table definition. Keyed raw fixtures require their extraction-time JSON key-ID list via `DB2_TACT_KEY_CENSUS` (see [CASC DB2 keys](casc-db2-keys.md)). Export summaries report unreadable-record counts separately from emitted rows.
 
-The pinned legacy pet and cooldown-assist fixtures require the original extracted DB2 files under `data/diagnostics/`; current-build raw files are not equivalent. The Adventure Guide and Trading Post acceptance tests require their explicit `ADVENTURE_GUIDE_*` and `TRADING_POST_SOURCE` input paths. Transmog uses `TRANSMOG_DB2_DIR` for the pinned Retail 12.1.0.69933 raw files. Missing inputs fail with the requirement name, not a skip.
+The pinned legacy pet and cooldown-assist fixtures require the original extracted DB2 files under `data/diagnostics/`; current-build raw files are not equivalent. Trading Post uses tracked historical DB2s and DBDs; the authentic catalog test still needs the extraction-time key census. Adventure Guide needs `ADVENTURE_GUIDE_*` input paths. Transmog uses `TRANSMOG_DB2_DIR` for the pinned Retail 12.1.0.69933 raw files. See the [historical Python test input inventory](../scripts/tests/README.md) for exact missing inputs and recovered fixture provenance. Missing inputs fail with the requirement name, not a skip.
 
 ## Models and textures
 

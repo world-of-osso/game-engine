@@ -15,7 +15,7 @@ class JournalImportTests(unittest.TestCase):
     def test_local_journal_retains_hierarchy_and_loot_difficulty(self):
         module = importlib.util.module_from_spec(SPEC)
         SPEC.loader.exec_module(module)
-        source = require_fixture_path('ADVENTURE_GUIDE_SOURCE', 'the pinned Adventure Guide source directory')
+        source = require_fixture_path('ADVENTURE_GUIDE_SOURCE', 'the complete pinned Adventure Guide DB2 bundle (partial data only at data/db2/12.1.0.69933 and /home/osso/.worktrees/logs/retained/housing-core-evidence/sources/db2; see scripts/tests/README.md)')
         definitions = require_fixture_path('ADVENTURE_GUIDE_DEFINITIONS', 'the pinned Adventure Guide DBD directory')
         items = require_fixture_path('ADVENTURE_GUIDE_ITEMS', 'the matching item catalog')
         world = require_fixture_path('ADVENTURE_GUIDE_WORLD', 'the matching world database')
@@ -42,8 +42,10 @@ class JournalImportTests(unittest.TestCase):
     def test_rejects_mismatched_layout_without_replacing_cache(self):
         module = importlib.util.module_from_spec(SPEC)
         SPEC.loader.exec_module(module)
-        source = require_fixture_path('ADVENTURE_GUIDE_SOURCE', 'the pinned Adventure Guide source directory')
-        definitions = require_fixture_path('ADVENTURE_GUIDE_DEFINITIONS', 'the pinned Adventure Guide DBD directory')
+        definitions = require_fixture_path('ADVENTURE_GUIDE_DEFINITIONS', 'the pinned JournalTier.dbd (layout F4AFE752; see scripts/tests/README.md)')
+        if not (definitions / 'JournalTier.dbd').is_file():
+            raise FileNotFoundError(f'Missing pinned DB2 definition: {definitions / "JournalTier.dbd"}')
+        source = require_fixture_path('ADVENTURE_GUIDE_SOURCE', 'the pinned Adventure Guide source directory containing db2/1237438.db2 (candidate copies at data/db2/12.1.0.69933 and /home/osso/.worktrees/logs/retained/housing-core-evidence/sources/db2; see scripts/tests/README.md)')
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / 'journal.sqlite'
             out.write_bytes(b'old cache')

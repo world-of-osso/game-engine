@@ -1,6 +1,6 @@
 """Export genuine local69933 required-area records; no reconstructed source rows."""
 import csv
-from fixture_requirements import require_db2_definitions
+from fixture_requirements import require_db2_definitions, require_fixture_path
 from pathlib import Path
 import struct
 import subprocess
@@ -10,15 +10,16 @@ import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "export_db2_csv.py"
 SOURCE = SCRIPT.parent / "tests/fixtures/toy-cast-limits-12.1.0.69933"
+DEFINITIONS = SOURCE.parent / "db2-dbd"
 
 
 class ToyCastLimitExports(unittest.TestCase):
-    def export_table(self, table, fdid):
+    def export_table(self, table, fdid, definitions):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "out.csv"
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), table, str(SOURCE / f"{fdid}.db2"), str(output),
-                 '--definitions', str(require_db2_definitions(table))],
+                 '--definitions', str(definitions)],
                 capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -26,7 +27,8 @@ class ToyCastLimitExports(unittest.TestCase):
                 return list(csv.DictReader(handle)), result.stderr
 
     def test_local_cast_requirements_keep_region_and_facing_values(self):
-        rows, diagnostic = self.export_table("SpellCastingRequirements", 1002166)
+        require_fixture_path('DB2_TACT_KEY_CENSUS', 'the extraction-time JSON key-ID census for tracked SpellCastingRequirements 12.1.0.69933 (see scripts/tests/README.md)')
+        rows, diagnostic = self.export_table("SpellCastingRequirements", 1002166, DEFINITIONS)
         self.assertEqual(len(rows), 28152)
         self.assertIn("'unreadable_records': 3,", diagnostic)
         spells = {int(row["SpellID"]): row for row in rows}
@@ -39,7 +41,7 @@ class ToyCastLimitExports(unittest.TestCase):
         self.assertEqual(spells[406870]["FacingCasterFlags"], "1")
 
     def test_local_area_group_relationships_preserve_all_draenor_members(self):
-        rows, diagnostic = self.export_table("AreaGroupMember", 1093406)
+        rows, diagnostic = self.export_table("AreaGroupMember", 1093406, require_db2_definitions('AreaGroupMember'))
         self.assertEqual(len(rows), 27273)
         self.assertIn("'unreadable_records': 0,", diagnostic)
         members = {int(row["AreaID"]) for row in rows if row["AreaGroupID"] == "4031"}
@@ -57,7 +59,7 @@ class ToyCastLimitExports(unittest.TestCase):
             source.write_bytes(data)
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "SpellCastingRequirements", str(source), str(output),
-                 '--definitions', str(require_db2_definitions('SpellCastingRequirements'))],
+                 '--definitions', str(DEFINITIONS)],
                 capture_output=True, text=True,
             )
             self.assertNotEqual(result.returncode, 0)
