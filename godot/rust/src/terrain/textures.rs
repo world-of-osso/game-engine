@@ -221,7 +221,14 @@ mod tests {
             .expect("tile textures");
         let first = all.get(&0).expect("referenced first layer");
         assert_eq!(first.diffuse_fdid, 186770);
-        let alphas: Vec<u8> = first.diffuse.pixels.chunks_exact(4).map(|p| p[3]).collect();
+        let alphas: Vec<u8> = first
+            .diffuse
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| p[3])
+            .collect();
         assert!(alphas.iter().any(|&alpha| alpha < 128), "no specular mask");
         assert_eq!((first.diffuse.width, first.diffuse.height), (256, 256));
         assert_eq!(first.diffuse.pixels.len(), 256 * 256 * 4);

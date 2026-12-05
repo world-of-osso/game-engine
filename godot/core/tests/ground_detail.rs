@@ -352,12 +352,17 @@ fn placements_stand_on_the_rendered_terrain() {
 
 /// Height of the terrain triangle containing engine `(x, z)`.
 fn terrain_height(geometry: &adt::Geometry, x: f32, z: f32) -> Option<f32> {
-    geometry.indices.chunks_exact(3).find_map(|triangle| {
-        let [a, b, c] = [0, 1, 2].map(|corner| geometry.positions[triangle[corner] as usize]);
-        let area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
-        let u = ((b[0] - x) * (c[2] - z) - (c[0] - x) * (b[2] - z)) / area;
-        let v = ((c[0] - x) * (a[2] - z) - (a[0] - x) * (c[2] - z)) / area;
-        let w = 1.0 - u - v;
-        (u >= -1e-4 && v >= -1e-4 && w >= -1e-4).then(|| u * a[1] + v * b[1] + w * c[1])
-    })
+    geometry
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .find_map(|triangle| {
+            let [a, b, c] = [0, 1, 2].map(|corner| geometry.positions[triangle[corner] as usize]);
+            let area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+            let u = ((b[0] - x) * (c[2] - z) - (c[0] - x) * (b[2] - z)) / area;
+            let v = ((c[0] - x) * (a[2] - z) - (a[0] - x) * (c[2] - z)) / area;
+            let w = 1.0 - u - v;
+            (u >= -1e-4 && v >= -1e-4 && w >= -1e-4).then(|| u * a[1] + v * b[1] + w * c[1])
+        })
 }

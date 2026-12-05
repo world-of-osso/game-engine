@@ -253,7 +253,7 @@ fn forever_health_edge_is_one_pixel_and_fill_reaches_it() {
         assert_eq!(plate.frame.end() - plate.fill.end(), Vector2::ONE);
         let (info, pixels) = decode_rgba(health_frame_bytes(ActiveSkin::Forever, preset == Thick));
         assert_eq!((info.width, info.height), (3, 3));
-        for (index, pixel) in pixels.chunks_exact(4).enumerate() {
+        for (index, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
             assert_eq!(
                 pixel,
                 if index == 4 {

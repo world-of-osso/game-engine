@@ -503,7 +503,7 @@ fn apply_socket_multipliers(catalog: &mut ItemCatalog, sparse: &CsvTable) -> Res
             return Ok(());
         };
         let mut used = 0;
-        for triple in values[1..].chunks_exact(3) {
+        for triple in values[1..].as_chunks::<3>().0 {
             if number(triple[0], sparse.path())? >= 0 && number(triple[1], sparse.path())? != 0 {
                 entry.stat_socket_multipliers[used] = triple[2].parse().map_err(|error| {
                     format!(

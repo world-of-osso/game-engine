@@ -244,7 +244,9 @@ fn append_surface_triangles(
 /// Keeps only complete triangles and drops vertices outside the surface.
 fn complete_triangles(indices: &[u32], vertices: usize) -> Vec<[u32; 3]> {
     indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .filter(|triangle| triangle.iter().all(|&index| (index as usize) < vertices))
         .map(|triangle| [triangle[0], triangle[1], triangle[2]])
         .collect()
@@ -281,7 +283,7 @@ mod tests {
             for batch in &group.batches {
                 let base = vertices.len() as u32;
                 vertices.extend(batch.positions.iter().map(|point| Vec3::from_array(*point)));
-                triangles.extend(batch.indices.chunks_exact(3).map(|triangle| {
+                triangles.extend(batch.indices.as_chunks::<3>().0.iter().map(|triangle| {
                     [
                         base + triangle[0] as u32,
                         base + triangle[2] as u32,

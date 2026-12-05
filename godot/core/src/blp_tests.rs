@@ -248,7 +248,9 @@ fn toyfx14_ocean_bc5_texture_uploads_authored_red_green_pixels() {
     assert!(
         image
             .data
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .all(|pixel| pixel[2] == 0 && pixel[3] == 255)
     );
 }
@@ -258,7 +260,7 @@ fn toyfx14_ocean_bc5_texture_uploads_authored_red_green_pixels() {
 fn bc5_normal_map_decodes_red_green_channels() {
     let image = decode_rgba(&texture(1_886_758)).unwrap();
     assert_eq!((image.width, image.height), (1024, 1024));
-    let texels: Vec<_> = image.pixels.chunks_exact(4).collect();
+    let texels: Vec<_> = image.pixels.as_chunks::<4>().0.iter().collect();
     assert!(texels.iter().all(|texel| texel[2] == 0 && texel[3] == 255));
     let mean = |channel: usize| {
         texels

@@ -207,7 +207,14 @@ fn keyboard_search_preview_selects_real_name_and_clear_removes_matches() {
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     let bytes = std::fs::read(data.join("textures/1047875.blp")).unwrap();
     let atlas = game_engine_core::blp::decode_rgba(&bytes).unwrap();
-    assert!(atlas.pixels.chunks_exact(4).any(|pixel| pixel[3] != 0));
+    assert!(
+        atlas
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[3] != 0)
+    );
     let mut state = state();
     let view = state.talents.as_mut().unwrap();
     let mut editor = view.editor.clone();

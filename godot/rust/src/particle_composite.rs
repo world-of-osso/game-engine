@@ -134,7 +134,9 @@ pub(crate) fn publish(
         .flat_map(|value| value.to_le_bytes())
         .collect();
     let sum = instances
-        .chunks_exact(FLOATS_PER_INSTANCE)
+        .as_chunks::<FLOATS_PER_INSTANCE>()
+        .0
+        .iter()
         .fold(Vector3::ZERO, |sum, at| {
             sum + Vector3::new(at[3], at[7], at[11])
         });

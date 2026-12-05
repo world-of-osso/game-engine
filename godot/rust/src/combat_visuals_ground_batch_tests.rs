@@ -103,7 +103,7 @@ fn death_and_decay_ground_batches_follow_a_step() {
             highest - lowest
         );
         // No kept triangle bridges the step: every edge stays inside one step height.
-        for triangle in draped.indices.chunks_exact(3) {
+        for triangle in draped.indices.as_chunks::<3>().0 {
             let mut heights = [0.0f32; 3];
             for (height, index) in heights.iter_mut().zip(triangle) {
                 *height = world_y(&draped.positions[*index as usize]);

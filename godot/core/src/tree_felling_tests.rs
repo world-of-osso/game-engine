@@ -30,7 +30,9 @@ fn trunk(radius: f32, height: f32) -> Surface {
 fn area(surface: &Surface) -> f32 {
     surface
         .indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|triangle| {
             let [a, b, c] = [0, 1, 2].map(|corner| surface.positions[triangle[corner] as usize]);
             (b - a).cross(c - a).length() / 2.0

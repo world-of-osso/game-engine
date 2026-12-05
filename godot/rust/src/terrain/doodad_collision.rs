@@ -27,7 +27,9 @@ pub(crate) fn collision_triangles(mesh: &M2CollisionMesh) -> Vec<[Vec3; 3]> {
         Vec3::new(x, z, -y)
     };
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|face| [corner(face[0]), corner(face[1]), corner(face[2])])
         .collect()
 }

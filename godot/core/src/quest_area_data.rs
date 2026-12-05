@@ -114,7 +114,12 @@ fn over(base: [u8; 4], top: [u8; 4]) -> [u8; 4] {
 /// pixels it changed.
 pub fn blend_overlay(base: &mut [u8], overlay: &[u8]) -> usize {
     let mut blended = 0;
-    for (pixel, over) in base.chunks_exact_mut(4).zip(overlay.chunks_exact(4)) {
+    for (pixel, over) in base
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(overlay.as_chunks::<4>().0)
+    {
         if over[3] == 0 || pixel[3] == 0 {
             continue;
         }

@@ -785,7 +785,7 @@ fn draped_mesh(
 /// Area-weighted vertex normals, so the draped surface keeps a lit, unbroken shading.
 fn draped_normals(positions: &[[f32; 3]], indices: &[u32], flip: bool) -> Vec<Vector3> {
     let mut normals = vec![glam::Vec3::ZERO; positions.len()];
-    for triangle in indices.chunks_exact(3) {
+    for triangle in indices.as_chunks::<3>().0 {
         let corners = [
             glam::Vec3::from_array(positions[triangle[0] as usize]),
             glam::Vec3::from_array(positions[triangle[1] as usize]),

@@ -182,7 +182,9 @@ fn build_mesh(geometry: Geometry, colors: &[[f32; 4]; 145]) -> Gd<ArrayMesh> {
     // Godot ArrayMesh front faces are clockwise; Bevy's authored indices are counterclockwise.
     let indices: Vec<i32> = geometry
         .indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .flat_map(|triangle| [triangle[0], triangle[2], triangle[1]])
         .map(|index| index as i32)
         .collect();

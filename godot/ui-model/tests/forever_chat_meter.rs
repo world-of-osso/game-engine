@@ -739,7 +739,7 @@ fn forever_chat_header_icons_share_one_look() {
                 panic!("{name} draws no Blizzard art: {:?}", icon.source)
             };
             let (pixels, width, height) = drawn_glyph(fdid, icon.tex_coords);
-            let rgba: Vec<_> = pixels.chunks_exact(4).collect();
+            let rgba: Vec<_> = pixels.as_chunks::<4>().0.iter().collect();
             assert!(
                 rgba.iter()
                     .filter(|pixel| pixel[3] > 0)

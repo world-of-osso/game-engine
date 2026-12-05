@@ -134,7 +134,7 @@ fn visit_shape_triangles(
         .expect("Authored triangle collision");
     let transform = collision.get_global_transform();
     let faces = shape.get_faces();
-    for (index, face) in faces.as_slice().chunks_exact(3).enumerate() {
+    for (index, face) in faces.as_slice().as_chunks::<3>().0.iter().enumerate() {
         let triangle = [face[0], face[1], face[2]].map(|point| {
             let world = transform * point;
             Vec3::new(world.x, world.y, world.z)

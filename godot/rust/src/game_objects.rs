@@ -1791,7 +1791,9 @@ mod tests {
         let first = canopy.triangle_start as usize;
         let triangles: Vec<[[f32; 3]; 3]> = model.indices
             [first..first + usize::from(canopy.triangle_count)]
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|indices| {
                 std::array::from_fn(|i| model.vertices[usize::from(indices[i])].position)
             })

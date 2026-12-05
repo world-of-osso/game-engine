@@ -251,7 +251,7 @@ const GLYPH_FACE_VALUE: f32 = 0.55;
 /// vertex colour alone colours it. FlareUI tints its white icons the same way
 /// (`SetVertexColor`, Chat.lua:547), as Retail tints mask textures (FriendsFrame.xml:1140-1146).
 pub fn flare_glyph_mask(pixels: &mut [u8]) {
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         let value = f32::from(pixel[0].max(pixel[1]).max(pixel[2])) / 255.0;
         let coverage = ((value - GLYPH_SHADOW_VALUE) / (GLYPH_FACE_VALUE - GLYPH_SHADOW_VALUE))
             .clamp(0.0, 1.0);

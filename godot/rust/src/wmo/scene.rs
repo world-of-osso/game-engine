@@ -586,7 +586,7 @@ fn prepare_group_batch<'a>(
     let mut mesh = batch.clone();
     // Shared WMO batches already apply the sole [x,z,-y] conversion.
     // Godot's front-face convention is opposite Bevy's for these indices.
-    for triangle in mesh.indices.chunks_exact_mut(3) {
+    for triangle in mesh.indices.as_chunks_mut::<3>().0 {
         triangle.swap(1, 2);
     }
     Ok(PreparedWmoBatch {
@@ -1208,23 +1208,30 @@ mod tests {
         prepared(asset)
             .iter()
             .flat_map(|batch| {
-                batch.mesh.indices.chunks_exact(3).filter_map(|face| {
-                    let [a, b, c] = std::array::from_fn(|i| batch.mesh.positions[face[i] as usize]);
-                    let points: Vec<_> = [(a, b), (b, c), (c, a)]
-                        .into_iter()
-                        .filter_map(|(lo, hi)| {
-                            if (lo[1] < z) == (hi[1] < z) {
-                                return None;
-                            }
-                            let t = (z - lo[1]) / (hi[1] - lo[1]);
-                            let x = lo[0] + t * (hi[0] - lo[0]);
-                            let y = -(lo[2] + t * (hi[2] - lo[2]));
-                            let (x, y) = pose.to_world([x, y]);
-                            Some(Vec2::new(x, y))
-                        })
-                        .collect();
-                    points.try_into().ok()
-                })
+                batch
+                    .mesh
+                    .indices
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .filter_map(|face| {
+                        let [a, b, c] =
+                            std::array::from_fn(|i| batch.mesh.positions[face[i] as usize]);
+                        let points: Vec<_> = [(a, b), (b, c), (c, a)]
+                            .into_iter()
+                            .filter_map(|(lo, hi)| {
+                                if (lo[1] < z) == (hi[1] < z) {
+                                    return None;
+                                }
+                                let t = (z - lo[1]) / (hi[1] - lo[1]);
+                                let x = lo[0] + t * (hi[0] - lo[0]);
+                                let y = -(lo[2] + t * (hi[2] - lo[2]));
+                                let (x, y) = pose.to_world([x, y]);
+                                Some(Vec2::new(x, y))
+                            })
+                            .collect();
+                        points.try_into().ok()
+                    })
             })
             .collect()
     }
@@ -1251,7 +1258,7 @@ mod tests {
         let triangles: Vec<_> = prepared(&roof)
             .iter()
             .flat_map(|batch| {
-                batch.mesh.indices.chunks_exact(3).map(|indices| {
+                batch.mesh.indices.as_chunks::<3>().0.iter().map(|indices| {
                     std::array::from_fn::<_, 3, _>(|i| {
                         let native = Vec3::from_array(batch.mesh.positions[indices[i] as usize]);
                         native * 0.72 + Vec3::Y * ROOF_CAP_RISE
@@ -1315,7 +1322,7 @@ mod tests {
             .into_iter()
             .filter(|batch| batch.mesh.material_index == 0)
         {
-            for face in batch.mesh.indices.chunks_exact(3) {
+            for face in batch.mesh.indices.as_chunks::<3>().0 {
                 let [a, b, c] = std::array::from_fn(|i| batch.mesh.positions[face[i] as usize]);
                 for (a, b) in [(a, b), (b, c), (c, a)] {
                     let at = (7.194_442 - ROOF_CAP_RISE) / 0.72;

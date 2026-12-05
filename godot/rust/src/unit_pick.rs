@@ -445,7 +445,9 @@ fn surface_hit(
         .map(|vertex| to_world * vertex)
         .collect();
     data.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .filter_map(|triangle| {
             let corner = |i: usize| world.get(triangle[i] as usize).copied();
             ray_triangle(ray, corner(0)?, corner(1)?, corner(2)?)

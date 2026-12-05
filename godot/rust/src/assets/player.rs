@@ -777,8 +777,10 @@ mod tests {
         assert_eq!((body.1, body.2), (2048, 1024));
         assert!(
             body.0
-                .chunks_exact(4)
-                .any(|pixel| pixel == [120, 80, 40, 255])
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| *pixel == [120, 80, 40, 255])
         );
     }
 

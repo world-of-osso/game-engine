@@ -72,7 +72,7 @@ pub(crate) fn winding_normals_are_inward(
         return true;
     };
     let mut agreement = 0.0f32;
-    for triangle in indices.chunks_exact(3).take(64) {
+    for triangle in indices.as_chunks::<3>().0.iter().take(64) {
         let corners = [
             glam::Vec3::from_array(positions[triangle[0] as usize]),
             glam::Vec3::from_array(positions[triangle[1] as usize]),

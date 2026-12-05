@@ -23,7 +23,9 @@ fn every_class_spellbook_entry_has_nonempty_real_icon() {
     assert!(
         avenging_icon
             .pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .any(|pixel| pixel[3] != 0)
     );
     let mut decoded = BTreeMap::<u32, Result<(), String>>::new();
@@ -67,7 +69,9 @@ fn every_class_spellbook_entry_has_nonempty_real_icon() {
                     || image.height == 0
                     || !image
                         .pixels
-                        .chunks_exact(4)
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
                         .any(|p| p[3] != 0 && p[..3].iter().any(|&v| v != 0))
                 {
                     return Err(format!("FDID {} decoded an empty icon", item.icon_fdid));

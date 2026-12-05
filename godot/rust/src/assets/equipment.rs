@@ -842,8 +842,10 @@ mod tests {
                         assert!(
                             texture
                                 .pixels
-                                .chunks_exact(4)
-                                .any(|pixel| pixel != [255, 255, 255, 255]),
+                                .as_chunks::<4>()
+                                .0
+                                .iter()
+                                .any(|pixel| *pixel != [255, 255, 255, 255]),
                             "item {item_id} model {} texture {fdid} is solid white",
                             definition.fdid
                         );

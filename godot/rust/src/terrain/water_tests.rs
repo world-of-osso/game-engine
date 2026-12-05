@@ -31,9 +31,11 @@ fn layer(min_height: f32) -> WaterLayer {
 fn triangles(geometry: &WaterGeometry) -> Vec<[([f32; 3], [f32; 2], f32); 3]> {
     geometry
         .indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|triangle| {
-            <[u32; 3]>::try_from(triangle).unwrap().map(|index| {
+            triangle.map(|index| {
                 let index = index as usize;
                 (
                     geometry.positions[index],

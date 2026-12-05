@@ -396,7 +396,14 @@ mod tests {
             .expect("Zephras WDT names the minimap by FDID, not listfile path");
         assert_eq!(tile.fdid, 7199025);
         assert_eq!((tile.image.width, tile.image.height), (512, 512));
-        assert!(tile.image.pixels.chunks_exact(4).any(|pixel| pixel[0] > 20));
+        assert!(
+            tile.image
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[0] > 20)
+        );
         assert!(
             load_tile(&resolver, &root, "2991", AssetProduct::Forever, (0, 0))
                 .unwrap()

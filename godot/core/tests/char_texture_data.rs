@@ -208,8 +208,10 @@ fn non_body_texture_type_layers_do_not_paint_the_body_atlas() {
         result
             .body
             .0
-            .chunks_exact(4)
-            .all(|pixel| pixel == [200, 150, 100, 255])
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| *pixel == [200, 150, 100, 255])
     );
 }
 

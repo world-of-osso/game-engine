@@ -163,7 +163,9 @@ mod mesh_data_tests {
             let start = authored.start_index as usize;
             let end = (start + authored.count as usize).min(group.geometry.indices.len());
             let expected: Vec<_> = group.geometry.indices[start..end]
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .enumerate()
                 .filter(|(index, _)| {
                     group
