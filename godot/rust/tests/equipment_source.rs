@@ -1,3 +1,6 @@
+#[path = "../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
 use game_engine_core::outfit_data::OutfitData;
 use game_engine_godot::equipment_appearance_data::*;
 use shared::components::{EquipmentAppearance, EquipmentVisualSlot, EquippedAppearanceEntry};
@@ -158,7 +161,23 @@ fn source_fixture(name: &str) -> PathBuf {
         "HelmetGeosetData",
         "HelmetGeosetVisDataID,RaceID,HideGeosetGroup,RaceBitSelection\n",
     );
+    write_retail_routes(&root);
+    write_forever_routes(&root);
     root
+}
+
+fn write_retail_routes(root: &Path) {
+    routed_db2_fixture::write_routes_with_aliases(
+        root,
+        &root.join("db2/active"),
+        "wow",
+        "12.1.5.70448",
+        &["ItemDisplayInfoModelMatRes.csv"],
+    );
+}
+
+fn write_forever_routes(root: &Path) {
+    routed_db2_fixture::write_routes(root, &root.join("db2/forever"), "wowf", "1.60.1.71139");
 }
 
 fn forever_entry(slot: EquipmentVisualSlot) -> EquippedAppearanceEntry {
@@ -378,6 +397,7 @@ fn owned_retail_missing_material_never_borrows_forever_group() {
         "FileDataID,UsageType,MaterialResourcesID\n",
     )
     .unwrap();
+    write_retail_routes(&root);
     let result = resolve_equipment_appearance(
         &EquipmentAppearance {
             entries: vec![entry(EquipmentVisualSlot::Legs, 25)],
@@ -399,6 +419,7 @@ fn owned_forever_missing_item_never_substitutes_retail() {
         "ItemID,ItemAppearanceID,OrderIndex\n",
     )
     .unwrap();
+    write_forever_routes(&root);
     let result = resolve_equipment_appearance(
         &EquipmentAppearance {
             entries: vec![forever_entry(EquipmentVisualSlot::MainHand)],
@@ -407,10 +428,8 @@ fn owned_forever_missing_item_never_substitutes_retail() {
         1,
         0,
     );
-    assert!(
-        result.is_err(),
-        "missing Forever item rendered Retail: {result:?}"
-    );
+    let error = result.unwrap_err();
+    assert!(error.contains("resolve item 25 display"), "{error}");
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -422,6 +441,7 @@ fn owned_forever_missing_material_never_substitutes_retail_group() {
         "FileDataID,UsageType,MaterialResourcesID\n",
     )
     .unwrap();
+    write_forever_routes(&root);
     let result = resolve_equipment_appearance(
         &EquipmentAppearance {
             entries: vec![forever_entry(EquipmentVisualSlot::Legs)],
