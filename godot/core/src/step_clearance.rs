@@ -50,7 +50,7 @@ pub fn step_wall_blocking_triangles(
     triangles
         .iter()
         .enumerate()
-        .filter_map(|(index, &triangle)| {
+        .filter(|&(_, &triangle)| {
             triangle_blocks_step(
                 triangle,
                 from,
@@ -59,12 +59,12 @@ pub fn step_wall_blocking_triangles(
                 min_walkable_normal_y,
                 support,
             )
-            .then(|| {
-                (
-                    index,
-                    destination_support_height(triangle, to, f32::INFINITY, f32::MIN_POSITIVE),
-                )
-            })
+        })
+        .map(|(index, &triangle)| {
+            (
+                index,
+                destination_support_height(triangle, to, f32::INFINITY, f32::MIN_POSITIVE),
+            )
         })
         .collect()
 }
