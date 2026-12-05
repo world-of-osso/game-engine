@@ -173,7 +173,7 @@ const KITS: &[UiSoundKit] = &[
     // SoundKit 8959 VolumeFloat 0.699999988; SoundKitEntry 9400 `raidwarning.ogg`.
     UiSoundKit {
         id: RAID_WARNING,
-        volume: 0.699_999_99,
+        volume: 0.7,
         files: &[567_397],
     },
     UiSoundKit {

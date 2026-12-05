@@ -2199,7 +2199,7 @@ fn housing_finder_draws_source_sale_and_real_friend_pins_not_strangers_or_self_b
         HousingPlotOwnerType::SelfOwned,
     ];
     let coordinates = [
-        [2942.7439, -214.26563, 113.11285],
+        [2_942.744, -214.26563, 113.11285],
         [2674.3176, 651.8455, 49.225697],
         [2523.3455, 171.17882, 60.40972],
         [3166.5469, -525.7153, 190.65105],

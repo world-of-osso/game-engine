@@ -53,9 +53,9 @@ pub const EMITTER_CAPACITY_CAP: usize = 500;
 const CAPACITY_HEADROOM: f64 = 1.149_999_976_158_142;
 /// Updates advance in slices of at most 0.1 s (`particleEmitter.cpp:541-568`).
 const STEP_SECONDS: f32 = 0.1;
-const SEED_SCALE: f32 = 0.000_030_518_509;
+const SEED_SCALE: f32 = 0.000_030_518_51;
 const MIN_LIFESPAN: f32 = 0.001;
-const MIN_SCALE_MULTIPLIER: f32 = 0.000_099_999_997;
+const MIN_SCALE_MULTIPLIER: f32 = 0.000_1;
 const DEGENERATE_LENGTH_SQUARED: f32 = 0.000_000_238_418_58;
 
 /// `CRndSeed::uint32t` noise bytes (WebWowViewerCpp `CRndSeed.cpp:6-33`).

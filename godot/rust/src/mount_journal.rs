@@ -13,7 +13,7 @@ use game_engine_ui_model::merchant::Click;
 use godot::prelude::*;
 
 // Mount scene 4's camera yaw is 2.61999989 rad (150.1°); the preview camera is front-on.
-const RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS: f32 = 2.619_999_89;
+const RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS: f32 = 2.62;
 const DEFAULT_PREVIEW_YAW: f32 = std::f32::consts::PI - RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS;
 
 pub(crate) struct MountJournal {

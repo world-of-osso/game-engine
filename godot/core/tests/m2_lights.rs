@@ -68,7 +68,7 @@ fn torch_flame_light_is_its_authored_diffuse_with_retail_attenuation() {
     for (actual, expected) in color.into_iter().zip(expected) {
         assert!((actual - expected).abs() < 1e-5, "{color:?}");
     }
-    assert_eq!((attenuation_start, attenuation_end), (1.6666, 5.266_660_2));
+    assert_eq!((attenuation_start, attenuation_end), (1.6666, 5.266_66));
     assert!(visible);
     assert!(!light_animates(light));
 }
@@ -223,7 +223,7 @@ fn reversed_authored_attenuation_ends_one_yard_after_start() {
     let retail = point_light(&light, 0, &time).unwrap();
     assert_eq!(
         (retail.attenuation_start, retail.attenuation_end),
-        (1.6666, 5.266_660_2)
+        (1.6666, 5.266_66)
     );
 }
 
@@ -297,7 +297,7 @@ fn start_fraction_places_the_linear_ramp_within_the_reach() {
         visible: true,
     };
     // Retail's forced torch reach: flat to 1.6666 of 5.2667 yd.
-    assert!((point(1.6666, 5.266_660_2).start_fraction() - 0.316_445).abs() < 1e-5);
+    assert!((point(1.6666, 5.266_66).start_fraction() - 0.316_445).abs() < 1e-5);
     // Unauthored tracks (1, 1) light fully up to the end.
     assert_eq!(point(1.0, 1.0).start_fraction(), 1.0);
     // A zero-reach light and a negative start carry no NaN or negative ramp.

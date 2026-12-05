@@ -1642,7 +1642,7 @@ mod tests {
         let mut movement = PlayerMovement::default();
         movement.adopt_vehicle(Some(shared::components::VehicleDriverMovement {
             flags: 1594726007,
-            turn_speed: 1.04719758,
+            turn_speed: 1.047_197_6,
             walk_speed: 3.0,
             run_speed: 0.98571 * 7.0,
         }));
@@ -1662,7 +1662,7 @@ mod tests {
             [0.0; 3]
         );
         let turn = movement.restrict_vehicle_yaw(0.0, 2.0, 0.1);
-        assert!((turn - 0.104719758).abs() < 0.000001);
+        assert!((turn - 0.104_719_76).abs() < 0.000001);
         let wrapped = movement.restrict_vehicle_yaw(3.12, -3.12, 0.1);
         assert!((wrapped - (std::f32::consts::TAU - 3.12)).abs() < 0.000001);
         movement.adopt_vehicle(None);
@@ -1679,7 +1679,7 @@ mod tests {
         movement.network_input(0.0, FEET, 1).unwrap();
         let capabilities = shared::components::VehicleDriverMovement {
             flags: 1594726007,
-            turn_speed: 1.04719758,
+            turn_speed: 1.047_197_6,
             walk_speed: 3.0,
             run_speed: 0.98571 * 7.0,
         };

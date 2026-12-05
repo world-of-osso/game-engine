@@ -1022,7 +1022,7 @@ mod tests {
                 Vec3::new(1651.6862, 899.94464, 2956.511),
                 Vec3::new(1651.3021, 900.1326, 2957.812),
                 4034270,
-                Vec3::new(1652.7168, 899.94855, 2957.0801),
+                Vec3::new(1652.7168, 899.94855, 2_957.08),
                 Quat::from_xyzw(0.0, 0.7716243, 0.0, -0.6360786),
                 1.0,
                 900.09296,
@@ -1245,7 +1245,7 @@ mod tests {
         terrain.map_wdt = Some(assets.read_map_wdt("2773").unwrap());
         // Recorded MOMMA->Duo climb: terrain feet at the foot of a WMO ramp whose
         // 30 degree top starts 0.2 yd to the side, behind a 55 degree bevel.
-        let start = Vec3::new(1665.157, 352.14734, 2854.4751);
+        let start = Vec3::new(1665.157, 352.14734, 2_854.475);
         let tile = bevy_to_tile_coords(start.x, start.z);
         terrain
             .parsed_tiles

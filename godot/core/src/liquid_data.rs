@@ -49,7 +49,7 @@ const MISSING_LIQUID_TYPE: u32 = 8;
 
 /// G13: the `LiquidType.Int_0 = 0` depth curve. It is `255 / 42`, i.e.
 /// `min(1, depthYards / 4.6667)`: the channel saturates at byte 42 (4.67 yd).
-const STEEP_DEPTH_CURVE: [f32; 4] = [0.0, 6.071_400_3, 0.0, 0.0];
+const STEEP_DEPTH_CURVE: [f32; 4] = [0.0, 6.071_4, 0.0, 0.0];
 /// G13: `Int_0 = 1`, and the fallback when no row resolves.
 const LINEAR_DEPTH_CURVE: [f32; 4] = [0.0, 1.0, 0.0, 0.0];
 

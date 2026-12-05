@@ -115,7 +115,7 @@ fn ramp_lip_full_stockade_walks_from_captured_feet_onto_landing() {
     let mut feet = start;
     for _ in 0..7 {
         let frame = crate::gameplay::MovementFrame {
-            direction: [0.96152194, 0.0, -0.27472818],
+            direction: [0.961_521_9, 0.0, -0.27472818],
             speed: 7.0,
             vertical: 0.0,
         };

@@ -21,7 +21,7 @@ fn journal_creatures_retain_distinct_authored_scenes_and_raw_camera_pose() {
         assert_eq!(actor.position, [0., 0., z]);
         assert_eq!(actor.scale, 3.);
         assert_eq!(camera.id, camera_id);
-        assert_eq!(camera.yaw, 2.79252672);
+        assert_eq!(camera.yaw, 2.792_526_7);
         assert_eq!(camera.target, [0., 0., 0.25]);
         let (eye, target, up) = camera.vectors(0., camera.zoom_percent());
         assert!(eye.abs_diff_eq(Vec3::new(9.396926, 0.25, 3.420202), 0.00001));
@@ -43,7 +43,7 @@ fn journal_fixed_zoom_uses_authored_spline_endpoint_not_zero_offsets() {
     // OrbitCameraMixin GetDerived*: 1 - zoomPercent; MathUtil PercentageBetween
     // returns0 for min=max, so these two authored fixed scenes use endpoint1.
     let (_, yaw) = read_model_scene(&data_root(), 268).unwrap();
-    assert!((yaw.yaw - (2.79252672 + 0.52359879)).abs() < 0.000001);
+    assert!((yaw.yaw - (2.792_526_7 + 0.523_598_8)).abs() < 0.000001);
     let (_, target) = read_model_scene(&data_root(), 1399).unwrap();
     assert_eq!(target.target, [0., 0., -0.75]);
     let (eye, center, _) = target.vectors(0., target.zoom_percent());

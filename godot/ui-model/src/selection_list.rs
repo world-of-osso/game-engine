@@ -78,7 +78,7 @@ pub const PVP_INSTANCE: RowTemplate = RowTemplate {
     hover: Some(RowArt {
         art: Art::File(
             PVP_MEGA_QUEUE,
-            [0.001_953_13, 0.638_671_88, 0.707_031_25, 0.767_578_13],
+            [0.001_953_13, 0.638_671_9, 0.707_031_25, 0.767_578_1],
         ),
         insets: [2.0, 0.0, 2.0, 1.0],
         alpha: 1.0,
@@ -87,7 +87,7 @@ pub const PVP_INSTANCE: RowTemplate = RowTemplate {
     selected: Some(RowArt {
         art: Art::File(
             PVP_MEGA_QUEUE,
-            [0.001_953_13, 0.638_671_88, 0.769_531_25, 0.830_078_13],
+            [0.001_953_13, 0.638_671_9, 0.769_531_25, 0.830_078_1],
         ),
         insets: [2.0, 0.0, 2.0, 1.0],
         alpha: 1.0,
@@ -110,7 +110,7 @@ pub const PVP_CATEGORY: RowTemplate = RowTemplate {
     selected: Some(RowArt {
         art: Art::File(
             BLUE_MENU,
-            [0.003_906_25, 0.878_906_25, 0.591_796_88, 0.669_921_88],
+            [0.003_906_25, 0.878_906_25, 0.591_796_9, 0.669_921_9],
         ),
         ..PVP_CATEGORY_BACKGROUND
     }),
@@ -118,7 +118,7 @@ pub const PVP_CATEGORY: RowTemplate = RowTemplate {
 const PVP_CATEGORY_BACKGROUND: RowArt = RowArt {
     art: Art::File(
         BLUE_MENU,
-        [0.003_906_25, 0.878_906_25, 0.751_953_13, 0.830_078_13],
+        [0.003_906_25, 0.878_906_25, 0.751_953_1, 0.830_078_1],
     ),
     insets: [-8.69, -8.33, -8.69, -8.33],
     alpha: 1.0,
@@ -209,7 +209,7 @@ pub const GUILD_MEMBER: RowTemplate = RowTemplate {
     normal: Some(fill(
         Art::File(
             410_251,
-            [0.362_304_69, 0.381_835_94, 0.958_984_38, 0.998_046_88],
+            [0.362_304_7, 0.381_835_94, 0.958_984_4, 0.998_046_9],
         ),
         false,
     )),
@@ -298,13 +298,13 @@ pub const PVP_CASUAL_ACTIVITY: RowTemplate = RowTemplate {
 pub const PET_BATTLE_SELECTION: RowTemplate = RowTemplate {
     normal: None,
     hover: Some(RowArt {
-        art: Art::File(603587, [0.56347656, 0.72851563, 0.76757813, 0.84960938]),
+        art: Art::File(603587, [0.56347656, 0.728_515_6, 0.767_578_1, 0.849_609_4]),
         insets: [13.5, 152.0, 9.5, 6.0],
         alpha: 0.5,
         additive: false,
     }),
     selected: Some(RowArt {
-        art: Art::File(603587, [0.56347656, 0.72851563, 0.76757813, 0.84960938]),
+        art: Art::File(603587, [0.56347656, 0.728_515_6, 0.767_578_1, 0.849_609_4]),
         insets: [13.5, 152.0, 9.5, 6.0],
         alpha: 1.0,
         additive: false,

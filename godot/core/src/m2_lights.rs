@@ -11,7 +11,7 @@ use crate::asset::m2_format::{
 /// falloff constants (solarityclient `lighting/m2_light.rs:14`).
 const AUTHORED_ATTENUATION: u32 = 0x8000;
 const RETAIL_ATTENUATION_START: f32 = 1.6666;
-const RETAIL_ATTENUATION_END: f32 = 5.266_660_2;
+const RETAIL_ATTENUATION_END: f32 = 5.266_66;
 
 /// One point light at a model time.
 #[derive(Clone, Copy, Debug, PartialEq)]

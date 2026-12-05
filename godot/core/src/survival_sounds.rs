@@ -8,6 +8,6 @@ use crate::ui_sound_kits::UiSoundKit;
 /// 0.689999998, its one SoundKitEntry 2164).
 pub const HORDE_MOAN: UiSoundKit = UiSoundKit {
     id: 1472,
-    volume: 0.689999998,
+    volume: 0.69,
     files: &[565186],
 };
