@@ -56,7 +56,8 @@ pub(super) fn stage_authored_catalogs(project: &FixtureProject) -> Result<(), St
     }
     std::os::unix::fs::symlink(source.join("db2/active/ChrRaceXChrModel.csv"), &links)
         .map_err(|error| format!("Link authored ChrRaceXChrModel: {error}"))?;
-    for name in ["equipment_transforms.ron"] {
+    {
+        let name = "equipment_transforms.ron";
         let target = data.join(name);
         if target.symlink_metadata().is_ok() {
             fs::remove_file(&target)
