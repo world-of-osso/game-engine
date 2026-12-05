@@ -2011,7 +2011,7 @@ fn trading_post_other_cart_preview_dims_wearables_but_keeps_remove_colored_and_c
     );
     view.click("perks:cart:item:189869").unwrap();
     assert!(
-        view.cart_selected.get(&0).is_none(),
+        !view.cart_selected.contains_key(&0),
         "Disabled wearable click must clear OTHER first"
     );
     assert_eq!(
