@@ -75,9 +75,8 @@ fn procedural_baseline_enabled(
     skybox: Option<LightSkyboxFlags>,
     params: Option<LightParamsFlags>,
 ) -> bool {
-    let combines_sky = skybox.map_or(true, |flags| {
-        flags.contains(LightSkyboxFlags::COMBINE_PROCEDURAL_AND_SKYBOX)
-    });
+    let combines_sky =
+        skybox.is_none_or(|flags| flags.contains(LightSkyboxFlags::COMBINE_PROCEDURAL_AND_SKYBOX));
     let suppresses_celestial = params.is_some_and(suppresses_celestial_visibility);
     combines_sky && !suppresses_celestial
 }
@@ -99,9 +98,8 @@ fn procedural_fog_enabled(
     skybox: Option<LightSkyboxFlags>,
     params: Option<LightParamsFlags>,
 ) -> bool {
-    let blends_fog = skybox.map_or(true, |flags| {
-        flags.contains(LightSkyboxFlags::PROCEDURAL_FOG_COLOR_BLEND)
-    });
+    let blends_fog =
+        skybox.is_none_or(|flags| flags.contains(LightSkyboxFlags::PROCEDURAL_FOG_COLOR_BLEND));
     let height_fog =
         params.is_some_and(|flags| flags.contains(LightParamsFlags::HEIGHT_FOG_ABOVE_PLANE));
     blends_fog || height_fog
@@ -191,10 +189,8 @@ impl INode3D for WowSkyboxDebug {
             return;
         }
         let consumed = self.consume_orbit_input(event);
-        if consumed {
-            if let Some(mut viewport) = self.base().get_viewport() {
-                viewport.set_input_as_handled();
-            }
+        if consumed && let Some(mut viewport) = self.base().get_viewport() {
+            viewport.set_input_as_handled();
         }
     }
 }
@@ -344,34 +340,6 @@ impl WowSkyboxDebug {
     }
 }
 
-#[cfg(test)]
-mod camera_options_tests {
-    use super::*;
-
-    #[test]
-    fn persisted_camera_sensitivity_drives_debug_orbit_without_generic_camera_overrides() {
-        let options: CameraOptionsFile = ron::from_str(
-            "(mouseSensitivity:0.007,look_sensitivity:0.01,invert_y:true,\
-             fovDegrees:73.0,follow_speed:10.0,zoom_speed:8.0,\
-             min_distance:2.0,max_distance:40.0)",
-        )
-        .unwrap();
-        let saved = ron::to_string(&options).unwrap();
-        let restored: CameraOptionsFile = ron::from_str(&saved).unwrap();
-        assert_eq!(restored.fov_degrees, 73.0);
-        let mut orbit = Orbit::new();
-        orbit.drag(Vector2::new(100.0, -50.0), restored.mouse_sensitivity);
-        assert!((orbit.yaw + 0.7).abs() < 0.00001);
-        assert!((orbit.pitch + 0.35).abs() < 0.00001);
-        assert_eq!(orbit.distance, 7.5);
-        // Debug limits are original scene controls, not generic camera min/max.
-        orbit.zoom(100.0);
-        assert_eq!(orbit.target_distance, 0.5);
-        orbit.zoom(-100.0);
-        assert_eq!(orbit.target_distance, 20.0);
-    }
-}
-
 impl GameClient {
     pub(super) fn open_skybox_debug(&mut self, arguments: &StartupArgs) -> Result<(), String> {
         let scene = WowSkyboxDebug::load(
@@ -397,5 +365,33 @@ impl GameClient {
             .bind_mut()
             .update_options(self.client_options.camera.clone());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod camera_options_tests {
+    use super::*;
+
+    #[test]
+    fn persisted_camera_sensitivity_drives_debug_orbit_without_generic_camera_overrides() {
+        let options: CameraOptionsFile = ron::from_str(
+            "(mouseSensitivity:0.007,look_sensitivity:0.01,invert_y:true,\
+             fovDegrees:73.0,follow_speed:10.0,zoom_speed:8.0,\
+             min_distance:2.0,max_distance:40.0)",
+        )
+        .unwrap();
+        let saved = ron::to_string(&options).unwrap();
+        let restored: CameraOptionsFile = ron::from_str(&saved).unwrap();
+        assert_eq!(restored.fov_degrees, 73.0);
+        let mut orbit = Orbit::new();
+        orbit.drag(Vector2::new(100.0, -50.0), restored.mouse_sensitivity);
+        assert!((orbit.yaw + 0.7).abs() < 0.00001);
+        assert!((orbit.pitch + 0.35).abs() < 0.00001);
+        assert_eq!(orbit.distance, 7.5);
+        // Debug limits are original scene controls, not generic camera min/max.
+        orbit.zoom(100.0);
+        assert_eq!(orbit.target_distance, 0.5);
+        orbit.zoom(-100.0);
+        assert_eq!(orbit.target_distance, 20.0);
     }
 }

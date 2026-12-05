@@ -108,7 +108,7 @@ pub fn survival_needs_hud_screen(ctx: &SharedContext) -> Element {
     let hud = ctx
         .get::<SurvivalNeedsHud>()
         .expect("SurvivalNeedsHud must be in SharedContext");
-    survival_needs_hud(&hud, &needs_anchor(ctx))
+    survival_needs_hud(hud, &needs_anchor(ctx))
 }
 
 pub fn survival_needs_hud(hud: &SurvivalNeedsHud, anchor: &HudAnchor) -> Element {

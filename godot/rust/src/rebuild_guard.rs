@@ -268,7 +268,7 @@ pub(crate) fn world_event() {
 #[derive(GodotClass)]
 #[class(base = Object, init)]
 pub struct RebuildCounters {
-    base: Base<Object>,
+    base_handle: Base<Object>,
 }
 
 #[godot_api]

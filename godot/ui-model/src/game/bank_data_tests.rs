@@ -42,8 +42,10 @@ fn guild(object: u64, tabs: usize) -> GuildBankContents {
 
 #[test]
 fn a_new_banker_opens_on_the_character_bank_and_keeps_the_reagent_choice() {
-    let mut state = BankState::default();
-    state.include_reagents = true;
+    let mut state = BankState {
+        include_reagents: true,
+        ..Default::default()
+    };
     state.open(7);
     state.apply(bank(BankType::Character, 2));
     state.apply(bank(BankType::Account, 1));

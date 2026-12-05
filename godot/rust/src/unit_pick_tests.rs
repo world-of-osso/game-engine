@@ -56,7 +56,9 @@ fn reference_hit(
         })
         .collect();
     data.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .filter_map(|t| {
             ray_triangle(
                 ray,

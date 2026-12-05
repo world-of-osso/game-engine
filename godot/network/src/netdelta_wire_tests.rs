@@ -28,13 +28,11 @@ fn flush_server(server: &mut App) {
     }
 }
 
+type SendMessage = Box<dyn FnOnce(&mut World)>;
+
 /// MessageSender queues per type: flushing after each send establishes the actual channel
 /// order, while the paused client worker receives every type in one frame.
-fn send_in_channel_order(
-    server: &mut App,
-    bridge: &NetworkBridge,
-    sends: Vec<Box<dyn FnOnce(&mut World)>>,
-) {
+fn send_in_channel_order(server: &mut App, bridge: &NetworkBridge, sends: Vec<SendMessage>) {
     let (paused, ready) = mpsc::channel();
     let (resume, wait) = mpsc::channel();
     bridge
@@ -51,7 +49,7 @@ fn send_in_channel_order(
     resume.send(()).unwrap();
 }
 
-fn send<M: network::Message, C: network::Channel>(message: M) -> Box<dyn FnOnce(&mut World)> {
+fn send<M: network::Message, C: network::Channel>(message: M) -> SendMessage {
     Box::new(move |world: &mut World| {
         world
             .query::<&mut MessageSender<M>>()

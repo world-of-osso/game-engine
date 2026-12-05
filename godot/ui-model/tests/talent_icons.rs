@@ -69,7 +69,9 @@ fn every_specialization_talent_entry_has_authentic_shipped_icon() {
                     let image = blp::decode_rgba(&bytes)?;
                     if !image
                         .pixels
-                        .chunks_exact(4)
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
                         .any(|p| p[3] != 0 && p[..3].iter().any(|&c| c != 0))
                     {
                         return Err("empty decoded icon".into());

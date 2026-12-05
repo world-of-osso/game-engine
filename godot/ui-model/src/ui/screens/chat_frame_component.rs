@@ -431,9 +431,11 @@ const FOREVER_HEADER_STEP: f32 = 35.0 * FLARE_HEADER_BUTTON_SCALE;
 const FOREVER_BUTTON_TOP: f32 =
     FLARE_SKIN_ORIGIN.1 + (FLARE_HEADER_HEIGHT - FLARE_HEADER_BUTTON_SIZE) / 2.0;
 
+type HeaderGlyph = (&'static str, (u32, [f32; 4]), Option<&'static str>);
+
 /// Header glyphs left to right: FlareUI packs `HEADER_ORDER` volume, social, menu,
 /// channel from the right edge (Chat.lua:471-487).
-const FOREVER_HEADER_GLYPHS: [(&str, (u32, [f32; 4]), Option<&str>); 4] = [
+const FOREVER_HEADER_GLYPHS: [HeaderGlyph; 4] = [
     ("Channel", FLARE_CHANNEL_ART, None),
     ("Menu", FLARE_MENU_ART, Some(COPY_CHAT_ACTION)),
     (

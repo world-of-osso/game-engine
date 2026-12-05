@@ -124,12 +124,11 @@ fn contribution_frame(view: &ContributionFrameView) -> Element {
         .cards
         .iter()
         .enumerate()
-        .map(|(index, card)| {
+        .flat_map(|(index, card)| {
             let left = CONTRIBUTION_LEFT_PADDING
                 + index as f32 * (CONTRIBUTION_CARD_WIDTH + CONTRIBUTION_CARD_GAP);
             contribution_card(card, left, index)
         })
-        .flatten()
         .collect();
     let background = named_atlas_texture(
         "ContributionCollectionBackground".into(),
@@ -565,7 +564,7 @@ fn legacy_choice_frame(view: &LegacyChoiceView) -> Element {
         .take(CHOICES_PER_PAGE);
     let choices: Element = visible
         .enumerate()
-        .map(|(slot, choice)| {
+        .flat_map(|(slot, choice)| {
             let row = slot / CHOICE_GRID_COLUMNS;
             let col = slot % CHOICE_GRID_COLUMNS;
             let left = x0 + col as f32 * (CHOICE_TILE_WIDTH + 18.0);
@@ -577,7 +576,6 @@ fn legacy_choice_frame(view: &LegacyChoiceView) -> Element {
                 top,
             )
         })
-        .flatten()
         .collect();
     let frame_art = neutral_choice_frame_art();
     let title = rsx! {

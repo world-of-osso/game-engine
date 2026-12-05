@@ -13,8 +13,10 @@ fn quick_match_and_rated_tabs_show_wallet_balances_without_fake_season_policy() 
     game_engine_ui_model::paths::set_data_root(data).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let mut view = PvpView::default();
-        view.visible = true;
+        let mut view = PvpView {
+            visible: true,
+            ..Default::default()
+        };
         view.snapshot = Some(PvpSnapshot {
             lifetime_honor_xp: 0,
             account_lifetime_honor_xp: 0,
@@ -129,8 +131,10 @@ fn honor_lifetime_display_never_substitutes_spendable_cap_for_unknown_level_curv
     game_engine_ui_model::paths::set_data_root(data).unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let mut view = PvpView::default();
-        view.visible = true;
+        let mut view = PvpView {
+            visible: true,
+            ..Default::default()
+        };
         view.viewport = [1920.0, 1080.0];
         view.honor_faction = Some(game_engine_ui_model::char_create_data::Faction::Alliance);
         view.snapshot = Some(shared::protocol::PvpSnapshot {

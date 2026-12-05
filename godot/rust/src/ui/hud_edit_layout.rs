@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, HashMap};
 use ui_toolkit::{anchor::AnchorTarget, layout::LayoutRect, registry::FrameRegistry};
 
 thread_local! {
-    static PLACEMENTS: RefCell<Placements> = RefCell::new(Placements::new());
+    static PLACEMENTS: RefCell<Placements> = const { RefCell::new(Placements::new()) };
     static EDITOR_ACTIVE: Cell<bool> = const { Cell::new(false) };
-    static SHOW_SYSTEMS: RefCell<BTreeMap<String, bool>> = RefCell::new(BTreeMap::new());
+    static SHOW_SYSTEMS: RefCell<BTreeMap<String, bool>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 pub(crate) fn publish_editor_active(active: bool) {

@@ -114,13 +114,12 @@ impl GameClient {
             .guild_ranks
             .session
             .click("guild:disband_request", &InputTexts::default())
+            && let Err(error) = self.send_guild_rank_request(query)
         {
-            if let Err(error) = self.send_guild_rank_request(query) {
-                self.guild_ranks
-                    .session
-                    .click("guild:disband_cancel", &InputTexts::default());
-                return Err(error);
-            }
+            self.guild_ranks
+                .session
+                .click("guild:disband_cancel", &InputTexts::default());
+            return Err(error);
         }
         Ok(())
     }
@@ -636,7 +635,8 @@ pub(crate) fn read_inputs_for_registry(
 
 fn guild_input_names(session: &GuildRanksSession) -> impl Iterator<Item = String> {
     let tabs = session.state().map_or(0, |state| state.tab_names.len());
-    let names = [
+
+    [
         GOLD_BOX.to_owned(),
         INVITE_BOX.to_owned(),
         PROFILE_BOX.to_owned(),
@@ -648,8 +648,7 @@ fn guild_input_names(session: &GuildRanksSession) -> impl Iterator<Item = String
     .chain(
         (0..session.state().map_or(0, |state| state.ranks.len()))
             .map(|index| format!("GuildRankOrderName{index}")),
-    );
-    names
+    )
 }
 
 #[cfg(test)]

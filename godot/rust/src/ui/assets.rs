@@ -1,3 +1,5 @@
+type TextureRegionResult = Option<(Gd<Texture2D>, [f32; 4])>;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -137,11 +139,15 @@ fn decode_png(path: &str, bytes: &[u8]) -> Result<DecodedFile, String> {
     let rgba = match frame.color_type {
         png::ColorType::Rgba => pixels,
         png::ColorType::Rgb => pixels
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .flat_map(|rgb| [rgb[0], rgb[1], rgb[2], 255])
             .collect(),
         png::ColorType::GrayscaleAlpha => pixels
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .flat_map(|la| [la[0], la[0], la[0], la[1]])
             .collect(),
         png::ColorType::Grayscale => pixels.iter().flat_map(|&l| [l, l, l, 255]).collect(),
@@ -277,7 +283,7 @@ fn load_file(path: &str) -> Result<Option<Gd<ImageTexture>>, String> {
 pub fn load_source(
     source: &TextureSource,
     registry: &FrameRegistry,
-) -> Result<Option<(Gd<Texture2D>, [f32; 4])>, String> {
+) -> Result<TextureRegionResult, String> {
     let full = |image: Gd<ImageTexture>| {
         let region = [
             0.0,

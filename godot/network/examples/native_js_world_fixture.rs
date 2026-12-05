@@ -41,7 +41,7 @@ const USERNAME: &str = "native-js-world-user";
 const PASSWORD: &str = "native-js-world-secret";
 const CHARACTER: &str = "JS World Fixture";
 const VENDOR: &str = "Fixture Vendor";
-const FIRST: [f32; 3] = [-8949.0, 112.879_913, 0.0];
+const FIRST: [f32; 3] = [-8949.0, 112.879_91, 0.0];
 const TIMEOUT: Duration = Duration::from_secs(300);
 // EnterWorld is the actual shared char_select_component::ENTER_WORLD_BUTTON name.
 // Fixed waits give the observer time to prove withholding, never generate actions.

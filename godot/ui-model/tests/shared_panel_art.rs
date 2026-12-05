@@ -28,7 +28,8 @@ fn shared_panel_art_real_windows_emit_source_state_art_in_both_skins() {
     .unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         set_thread_skin(skin);
-        let cases: [(fn(&SharedContext) -> Element, SharedContext, &str); 4] = [
+        type PanelCase<'a> = (fn(&SharedContext) -> Element, SharedContext, &'a str);
+        let cases: [PanelCase<'_>; 4] = [
             (
                 quest_frame_screen,
                 context(QuestFrameState {

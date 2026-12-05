@@ -40,6 +40,9 @@ pub struct CompositedModelTextures {
     pub hair: Option<(Vec<u8>, u32, u32)>,
 }
 
+/// ChrModelMaterial canvas sizes: (layout ID, M2 texture type) -> (width, height).
+pub type ModelMaterialSizes = HashMap<(u32, u32), (u32, u32)>;
+
 /// Loaded compositor data (parsed once at startup).
 #[derive(Default, Debug)]
 pub struct CharTextureData {
@@ -50,7 +53,7 @@ pub struct CharTextureData {
     /// layout_id -> (width, height)
     pub(crate) layouts: HashMap<u32, TextureLayout>,
     /// ChrModelMaterial: (layout_id, M2 texture type) -> canvas (width, height).
-    pub(crate) material_sizes: HashMap<(u32, u32), (u32, u32)>,
+    pub(crate) material_sizes: ModelMaterialSizes,
 }
 
 impl CharTextureData {
@@ -67,7 +70,7 @@ impl CharTextureData {
         }
     }
 
-    pub fn with_material_sizes(mut self, sizes: HashMap<(u32, u32), (u32, u32)>) -> Self {
+    pub fn with_material_sizes(mut self, sizes: ModelMaterialSizes) -> Self {
         self.material_sizes = sizes;
         self
     }
@@ -334,7 +337,6 @@ impl CharTextureData {
                 pixels,
                 canvas_w,
                 &item_layer,
-                layout_id,
                 component_section,
                 fdid,
                 load,
@@ -347,7 +349,6 @@ impl CharTextureData {
         pixels: &mut [u8],
         canvas_w: u32,
         item_layer: &TextureLayer,
-        layout_id: u32,
         component_section: u8,
         fdid: K,
         load: &mut impl FnMut(K) -> Option<(Vec<u8>, u32, u32)>,
@@ -355,7 +356,10 @@ impl CharTextureData {
         let Some((tex_pixels, tex_w, tex_h)) = load(fdid) else {
             return;
         };
-        let Some(section) = self.sections.get(&(layout_id, component_section as u32)) else {
+        let Some(section) = self
+            .sections
+            .get(&(item_layer.layout_id, component_section as u32))
+        else {
             return;
         };
         blit_section(

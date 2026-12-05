@@ -1,8 +1,7 @@
 //! Canonical installed-export fixtures; never synthesize DB2 records.
 use std::path::{Path, PathBuf};
 
-#[path = "../tests/support/routed_db2_fixture.rs"]
-mod route_fixture;
+use crate::routed_db2_fixture as route_fixture;
 
 pub(crate) struct ExportFixture(pub PathBuf);
 

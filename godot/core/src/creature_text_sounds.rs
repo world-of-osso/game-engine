@@ -19,7 +19,7 @@ const KITS: &[UiSoundKit] = &[
 const fn kit(id: u32, files: &'static [u32]) -> UiSoundKit {
     UiSoundKit {
         id,
-        volume: 0.799999952,
+        volume: 0.799_999_95,
         files,
     }
 }
@@ -36,7 +36,7 @@ mod tests {
     fn arena_cage_voice_uses_female_broadcast_sounds_not_unrelated_text_kits() {
         let prepare = creature_text_sound_kit(269092).unwrap();
         assert_eq!(prepare.file(0), 6177853);
-        assert_eq!(prepare.volume, 0.799999952);
+        assert_eq!(prepare.volume, 0.799_999_95);
         assert_eq!(creature_text_sound_kit(269096).unwrap().file(0), 6177857);
         assert_eq!(creature_text_sound_kit(269097).unwrap().file(0), 6177858);
         assert_eq!(creature_text_sound_kit(269098).unwrap().file(0), 6177859);

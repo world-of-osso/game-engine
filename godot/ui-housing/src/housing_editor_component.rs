@@ -6,11 +6,11 @@ use ui_toolkit::{rsx, widget_def::Element};
 pub fn editor_screen(view: &HousingView) -> Element {
     match view.model.editor.mode {
         crate::housing_editor::EditorMode::Expert => {
-            return crate::housing_expert_component::expert_screen(view);
+            crate::housing_expert_component::expert_screen(view)
         }
-        crate::housing_editor::EditorMode::Cleanup => return cleanup_screen(view),
+        crate::housing_editor::EditorMode::Cleanup => cleanup_screen(view),
         crate::housing_editor::EditorMode::Basic => {
-            return crate::housing_basic_component::basic_screen(view);
+            crate::housing_basic_component::basic_screen(view)
         }
     }
 }

@@ -1,4 +1,10 @@
 //! Authored player and creature visual children for replicated units.
+type UnitModelParts = (
+    Option<Arc<crate::assets::creature::CachedModel>>,
+    Vec<(EquipmentSlot, Arc<crate::assets::creature::CachedModel>)>,
+);
+type PlayerDisplayCache = Option<Result<HashMap<(u8, u8), u32>, String>>;
+
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -174,13 +180,7 @@ pub(crate) enum VisualParts {
 }
 
 impl VisualParts {
-    pub fn ribbon_models(
-        &self,
-        data_root: &std::path::Path,
-    ) -> (
-        Option<Arc<crate::assets::creature::CachedModel>>,
-        Vec<(EquipmentSlot, Arc<crate::assets::creature::CachedModel>)>,
-    ) {
+    pub fn ribbon_models(&self, data_root: &std::path::Path) -> UnitModelParts {
         let creature = match self {
             Self::Creature { model, .. } if !model.model.model.ribbon_emitters.is_empty() => {
                 Some(model.model.clone())
@@ -455,7 +455,7 @@ impl VisualCatalogs {
 /// parsing, texture composition and decoding) and the main thread makes its nodes.
 pub(crate) struct WorldModels {
     catalogs: Arc<VisualCatalogs>,
-    player_displays: Option<Result<HashMap<(u8, u8), u32>, String>>,
+    player_displays: PlayerDisplayCache,
     loader: AssetLoader<u64, VisualParts>,
     /// Requests the workers have not taken yet, by request ID.
     requests: Arc<Mutex<HashMap<u64, VisualRequest>>>,

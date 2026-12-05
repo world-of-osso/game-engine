@@ -31,13 +31,22 @@ fn toyfx2_override_set_replaces_empty_spell_and_item_slots_then_restores() {
         Some(ActionRef::Item(18660)),
     ] {
         assert_eq!(
-            resolve_action_slot(0, stored, &[aura.clone()]),
+            resolve_action_slot(0, stored, std::slice::from_ref(&aura)),
             Some(ActionRef::Spell(225656))
         );
         assert_eq!(resolve_action_slot(0, stored, &[]), stored);
-        assert_eq!(resolve_action_slot(5, stored, &[aura.clone()]), None);
-        assert_eq!(resolve_action_slot(6, stored, &[aura.clone()]), None);
-        assert_eq!(resolve_action_slot(12, stored, &[aura.clone()]), stored);
+        assert_eq!(
+            resolve_action_slot(5, stored, std::slice::from_ref(&aura)),
+            None
+        );
+        assert_eq!(
+            resolve_action_slot(6, stored, std::slice::from_ref(&aura)),
+            None
+        );
+        assert_eq!(
+            resolve_action_slot(12, stored, std::slice::from_ref(&aura)),
+            stored
+        );
     }
 }
 
@@ -110,7 +119,7 @@ fn animation_override_and_item_action_do_not_replace_spells() {
         flags: 0,
     };
     assert_eq!(
-        resolve_action(ActionRef::Spell(85288), &[aura.clone()]),
+        resolve_action(ActionRef::Spell(85288), std::slice::from_ref(&aura)),
         ActionRef::Spell(85288)
     );
     assert_eq!(

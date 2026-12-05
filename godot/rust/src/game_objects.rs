@@ -2,6 +2,12 @@
 //! resolved through build-pinned GameObjectDisplayInfo. A new object's node is placed at
 //! once; workers extract, parse and decode its model, and the main thread attaches the
 //! visual within a per-frame budget (`attach_loaded_visuals`), as world objects stream.
+type ObjectVisual = (
+    Gd<Node3D>,
+    Option<Rc<ModelParticles>>,
+    Option<(Arc<CachedModel>, PathBuf)>,
+);
+
 use crate::{
     assets::{
         M2_BOUNDS_META, build_model,
@@ -979,18 +985,7 @@ impl GameObjects {
     }
 
     /// Main thread: the model node of loaded model `fdid`, its emitters and ribbons.
-    fn build_visual(
-        &self,
-        fdid: u32,
-        cached: &Arc<CachedModel>,
-    ) -> Result<
-        (
-            Gd<Node3D>,
-            Option<Rc<ModelParticles>>,
-            Option<(Arc<CachedModel>, PathBuf)>,
-        ),
-        String,
-    > {
+    fn build_visual(&self, fdid: u32, cached: &Arc<CachedModel>) -> Result<ObjectVisual, String> {
         let texture_dir = model_texture_dir(&cached.path)?;
         let path = GString::from(cached.path.to_string_lossy().as_ref());
         let parsed = &cached.model;
@@ -1709,11 +1704,11 @@ fn apply_object_animation(
                     object.display_id
                 )
             })?;
-        let result = player
+
+        player
             .bind_mut()
             .play_game_object_clip(animation.animation_id, animation.looping, fallbacks)
-            .map_err(|error| format!("Gameobject display {}: {error}", object.display_id));
-        result
+            .map_err(|error| format!("Gameobject display {}: {error}", object.display_id))
     })
 }
 
@@ -1725,9 +1720,11 @@ mod tests {
 
     #[test]
     fn survival_fire_sound_gain_uses_effect_and_master_volume_and_respects_mute() {
-        let mut settings = SoundOptionsFile::default();
-        settings.master_volume = 0.5;
-        settings.effects_volume = 0.25;
+        let mut settings = SoundOptionsFile {
+            master_volume: 0.5,
+            effects_volume: 0.25,
+            ..Default::default()
+        };
         assert!((calculate_survival_fire_sound_gain(&settings) - 0.05).abs() < 1e-6);
         settings.muted = true;
         assert_eq!(calculate_survival_fire_sound_gain(&settings), 0.0);
@@ -1791,7 +1788,9 @@ mod tests {
         let first = canopy.triangle_start as usize;
         let triangles: Vec<[[f32; 3]; 3]> = model.indices
             [first..first + usize::from(canopy.triangle_count)]
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|indices| {
                 std::array::from_fn(|i| model.vertices[usize::from(indices[i])].position)
             })

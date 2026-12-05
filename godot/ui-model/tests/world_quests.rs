@@ -204,7 +204,7 @@ fn world_quests_multiple_floor_areas_choose_the_nearest_navigation_point_once() 
     runtime.apply_availability(snapshot, 900);
     for (map, expected_uv) in [
         (2256, [0.6442027, 0.8322616]),
-        (2255, [0.6488530, 0.8337875]),
+        (2255, [0.648_853, 0.8337875]),
     ] {
         let pins = world_quest_ui::map_pins(&catalog, map, &runtime, 900);
         assert_eq!(pins.len(), 1);

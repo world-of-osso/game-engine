@@ -70,10 +70,10 @@ fn text_size(text: &str, size: f32) -> (f32, f32) {
 
 pub(super) fn header(snapshot: &AdventureGuideSnapshot) -> Element {
     let title = global("MONTHLY_ACTIVITIES_TAB");
-    let (width, height) = text_size(&title, 18.);
+    let (width, height) = text_size(title, 18.);
     let mut out = label(
         "JournalMonthlyTitle".into(),
-        &title,
+        title,
         (20., 16., width, height),
         (18., NORMAL_FONT_COLOR, "LEFT"),
     );
@@ -142,7 +142,7 @@ fn time_left(mut seconds: u64) -> String {
             .replace(' ', "")
             .to_lowercase();
     }
-    units.join(&global("TIME_UNIT_DELIMITER"))
+    units.join(global("TIME_UNIT_DELIMITER"))
 }
 
 pub(super) fn thresholds(
@@ -217,8 +217,8 @@ fn progress_labels(points: u32, maximum: u32) -> Element {
     let progress_width = text_size(&progress, 12.).0;
     let mut out = label(
         "JournalMonthlyPoints".into(),
-        &title,
-        (15., 0., text_size(&title, 12.).0, 33.),
+        title,
+        (15., 0., text_size(title, 12.).0, 33.),
         (12., HIGHLIGHT_FONT_COLOR, "LEFT"),
     );
     out.extend(label(

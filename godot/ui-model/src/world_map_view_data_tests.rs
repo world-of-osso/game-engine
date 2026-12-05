@@ -390,8 +390,8 @@ fn giver_offer_pin_projects_marshal_mcbride_only_when_authoritatively_available(
     .unwrap();
     assert_eq!(pin.pin_type, MapPinType::QuestAvailable);
     assert_eq!(pin.label, "Marshal McBride");
-    assert!((pin.x - (1535.420044 + 137.542) / 3470.840088).abs() < 0.00001);
-    assert!((pin.y - (-7939.580078 + 8913.42) / 2314.620117).abs() < 0.00001);
+    assert!((pin.x - (1_535.42 + 137.542) / 3_470.84).abs() < 0.00001);
+    assert!((pin.y - (-7_939.58 + 8913.42) / 2_314.62).abs() < 0.00001);
     assert!(
         quest_offer_pin(
             catalog,
@@ -508,8 +508,8 @@ fn real_worg_polygon_projects_into_elwynn_and_completion_replaces_it_with_turnin
     assert_eq!(active.quest_areas[0].len(), 7);
     // Independent UiMapAssignment39462 bounds, local DB2 point(-8894,-138).
     let [u, v] = active.quest_areas[0][0];
-    assert!((u - 1673.420044 / 3470.840088).abs() < 0.00001);
-    assert!((v - 954.419922 / 2314.620117).abs() < 0.00001);
+    assert!((u - 1_673.42 / 3_470.84).abs() < 0.00001);
+    assert!((v - 954.419_9 / 2_314.62).abs() < 0.00001);
     assert_eq!(active.pins[0].badge, "1");
     let mut finished = runtime.log[0].clone();
     finished.completed = true;

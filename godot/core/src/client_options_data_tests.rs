@@ -17,9 +17,11 @@ fn interact_on_left_click_defaults_on_and_an_explicit_off_survives_reload() {
 
 #[test]
 fn full_options_round_trip_keeps_custom_values() {
-    let mut file = ClientOptionsFile::default();
-    file.accepted_eula = true;
-    file.preferred_realm = RealmPreset::Prod;
+    let mut file = ClientOptionsFile {
+        accepted_eula: true,
+        preferred_realm: RealmPreset::Prod,
+        ..Default::default()
+    };
     file.sound.master_volume = 0.23;
     file.camera.mouse_sensitivity = 0.008;
     file.camera.invert_y = true;

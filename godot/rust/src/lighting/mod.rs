@@ -6,6 +6,8 @@ mod assets_tests;
 mod fog_cone;
 mod planets;
 
+type LightingSampleKey = Option<(u32, Vector3, f32, Option<WmoFogBlend>, Option<SurvivalSky>)>;
+
 use std::{collections::HashMap, ops::RangeInclusive};
 
 use game_engine_core::{
@@ -225,7 +227,7 @@ pub(crate) struct WorldLighting {
     fog_cone: Option<fog_cone::FogCone>,
     previous: Option<LightValues>,
     /// The map, position, lit time, WMO fog and survival sky `previous` was sampled for.
-    sampled: Option<(u32, Vector3, f32, Option<WmoFogBlend>, Option<SurvivalSky>)>,
+    sampled: LightingSampleKey,
     /// The sky cubemap and the dome stops it was built from.
     cube: Option<(Gd<Cubemap>, SkyStops)>,
 }
@@ -308,7 +310,7 @@ impl WorldLighting {
         }
         let stars_alpha = sample.stars_alpha;
         let values = (
-            sample.retail.clone(),
+            sample.retail,
             fog,
             stops,
             sample.water.clone(),
@@ -813,7 +815,7 @@ mod tests {
         let data_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
         let catalog = LightingCatalog::read(&data_root).unwrap();
         let sample = catalog
-            .sample(2837, [181.911_45, 2500.392_3, 94.236_43], 1440.0)
+            .sample(2837, [181.911_45, 2_500.392_3, 94.236_43], 1440.0)
             .unwrap();
         let exterior = sample.fog;
         assert_eq!(apply_wmo_fog(&exterior, None), exterior);

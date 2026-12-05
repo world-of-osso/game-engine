@@ -1,5 +1,7 @@
 //! Async local-CASC parsing for one native map and its requested terrain tiles.
 
+type GroundChunkCache = HashMap<((u32, u32), (u32, u32)), (ChunkHeightGrid, [[bool; 8]; 8])>;
+
 use godot::global::godot_warn;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -49,12 +51,12 @@ enum WorkerRequest {
 enum WorkerResult {
     Map {
         generation: u64,
-        result: Result<NativeMapWdt, String>,
+        result: Result<Box<NativeMapWdt>, String>,
     },
     Tile {
         generation: u64,
         tile: (u32, u32),
-        result: Result<NativeTerrainTile, String>,
+        result: Result<Box<NativeTerrainTile>, String>,
     },
 }
 
@@ -520,21 +522,21 @@ impl StreamedTerrain {
         // Only tiles WDT MAIN marks as having an ADT exist; the rest of the load square has
         // no terrain to read. A rejection is reported once per map: returning silently left a
         // preview with `world_attached` true, no tiles, no failures and no error at all.
-        if let Some(wdt) = self.map_wdt.as_ref() {
-            if !wdt.tiles.active.contains(&tile) {
-                if !self.rejected_reported {
-                    self.rejected_reported = true;
-                    let sample: Vec<_> = wdt.tiles.active.iter().copied().take(6).collect();
-                    godot_warn!(
-                        "terrain rejects tile {:?}: not in WDT MAIN active set ({} active, first {:?}); map {}",
-                        tile,
-                        wdt.tiles.active.len(),
-                        sample,
-                        self.map.as_deref().unwrap_or("")
-                    );
-                }
-                return Ok(());
+        if let Some(wdt) = self.map_wdt.as_ref()
+            && !wdt.tiles.active.contains(&tile)
+        {
+            if !self.rejected_reported {
+                self.rejected_reported = true;
+                let sample: Vec<_> = wdt.tiles.active.iter().copied().take(6).collect();
+                godot_warn!(
+                    "terrain rejects tile {:?}: not in WDT MAIN active set ({} active, first {:?}); map {}",
+                    tile,
+                    wdt.tiles.active.len(),
+                    sample,
+                    self.map.as_deref().unwrap_or("")
+                );
             }
+            return Ok(());
         }
         if self.pending_tiles.contains(&tile)
             || self.parsed_tiles.contains_key(&tile)
@@ -563,7 +565,7 @@ impl StreamedTerrain {
                 match result {
                     Ok(wdt) => {
                         let global_wmo = wdt.global_wmo.is_some();
-                        self.map_wdt = Some(wdt);
+                        self.map_wdt = Some(*wdt);
                         if !global_wmo {
                             let tiles: Vec<_> = self
                                 .initial_tiles
@@ -587,7 +589,7 @@ impl StreamedTerrain {
                 match result {
                     Ok(mut parsed) => {
                         self.drop_held_m2_tiles(&mut parsed);
-                        self.parsed_tiles.insert(tile, parsed);
+                        self.parsed_tiles.insert(tile, *parsed);
                         self.data_epoch = self.data_epoch.wrapping_add(1);
                     }
                     Err(error) => {
@@ -620,7 +622,7 @@ impl StreamedTerrain {
 
 /// Terrain heights of a few chunks, copied from the stream for a query off the main thread.
 pub(crate) struct TerrainHeights {
-    chunks: HashMap<((u32, u32), (u32, u32)), (ChunkHeightGrid, [[bool; 8]; 8])>,
+    chunks: GroundChunkCache,
 }
 
 impl TerrainHeights {
@@ -667,7 +669,7 @@ fn run_worker(
             }
             WorkerRequest::Map { generation, map } => WorkerResult::Map {
                 generation,
-                result: reader.read_map_wdt(&map),
+                result: reader.read_map_wdt(&map).map(Box::new),
             },
             WorkerRequest::Tile {
                 generation,
@@ -676,7 +678,7 @@ fn run_worker(
             } => WorkerResult::Tile {
                 generation,
                 tile,
-                result: reader.read_tile(&map, tile),
+                result: reader.read_tile(&map, tile).map(Box::new),
             },
         };
         if results.send(result).is_err() {

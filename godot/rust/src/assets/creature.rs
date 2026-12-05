@@ -1,4 +1,7 @@
 //! Local-only creature model companions and textures for the native M2 loader.
+type ListfileResolvers =
+    LazyLock<Mutex<HashMap<(PathBuf, &'static str, String), Arc<CascListfileResolver>>>>;
+
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
     fs,
@@ -285,9 +288,7 @@ pub(crate) fn authored_asset_resolver(
     // One resolver per data root and build: a resolver opens its listfile databases and
     // keeps their answers, so a new one per asset reopened them for each model, item and
     // texture (up to 20 ms of a creature's main-thread build on Windows).
-    static RESOLVERS: LazyLock<
-        Mutex<HashMap<(PathBuf, &'static str, String), Arc<CascListfileResolver>>>,
-    > = LazyLock::new(|| Mutex::new(HashMap::new()));
+    static RESOLVERS: ListfileResolvers = LazyLock::new(|| Mutex::new(HashMap::new()));
     if let Some(resolver) = RESOLVERS.lock().expect("asset resolvers").get(&key) {
         return Ok(Arc::clone(resolver));
     }

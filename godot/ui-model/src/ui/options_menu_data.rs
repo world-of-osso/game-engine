@@ -1048,7 +1048,7 @@ pub fn parse_display_mode_action(action: &str) -> Option<DisplayMode> {
 }
 
 pub fn apply_toggle(key: &str, model: &mut OptionsModel) -> bool {
-    let toggled = match key {
+    match key {
         "water_scene_reflections" => {
             model.draft_graphics.water_scene_reflections =
                 !model.draft_graphics.water_scene_reflections;
@@ -1088,8 +1088,7 @@ pub fn apply_toggle(key: &str, model: &mut OptionsModel) -> bool {
             true
         }
         _ => apply_hud_toggle(key, &mut model.draft_hud, model.layout.skin),
-    };
-    toggled
+    }
 }
 
 fn apply_hud_toggle(

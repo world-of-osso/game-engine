@@ -1,3 +1,5 @@
+type TextureRegions = HashMap<String, Option<(Gd<Texture2D>, [f32; 4])>>;
+
 use crate::rebuild_guard::{ThemeOverrides, new_style_box};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -222,7 +224,7 @@ pub struct UiProjection {
     font_lines: super::font_lines::FontLineCache,
     pixels_per_ui: f32,
     /// Loaded art and atlas regions; `None` caches art that failed to load.
-    textures: HashMap<String, Option<(Gd<Texture2D>, [f32; 4])>>,
+    textures: TextureRegions,
     /// Frames drawn without art whose file still loads, redrawn when files arrive.
     waiting: HashSet<u64>,
     /// `assets::arrived_file_textures` when the waiting frames were last redrawn.
@@ -1747,7 +1749,7 @@ fn update_single_line_edit(
 
 fn update_multiline_edit(mut node: Gd<TextEdit>, text: &str) {
     node.set_line_wrapping_mode(godot::classes::text_edit::LineWrappingMode::BOUNDARY);
-    if node.get_text().to_string() != text {
+    if node.get_text() != text {
         node.set_text(text);
         move_multiline_caret_to_end(&mut node);
     }

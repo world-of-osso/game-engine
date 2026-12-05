@@ -151,7 +151,7 @@ pub(super) fn footer(view: &View) -> Element {
 fn preview_checkbox(name: &str, text: &str, checked: bool, action: &str) -> Element {
     // Both source checkboxes: BOTTOM to RotateButtonContainer.TOP+10, LEFT to LEFT-18.
     let left = WIDTH / 2. + 140. - 50. - 18.;
-    let top = 100. - 42. - 48. - 10. - 29.;
+    let top = -29.;
     let mut children = named_atlas_texture(
         format!("{name}Background"),
         "checkbox-minimal",

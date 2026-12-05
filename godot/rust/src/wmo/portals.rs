@@ -498,7 +498,7 @@ fn collect_group_floor(group: &NativeWmoGroup) -> Vec<[Vec3; 3]> {
         .batches
         .iter()
         .flat_map(|batch| {
-            batch.indices.chunks_exact(3).map(|triangle| {
+            batch.indices.as_chunks::<3>().0.iter().map(|triangle| {
                 [0, 1, 2].map(|corner| Vec3::from(batch.positions[triangle[corner] as usize]))
             })
         })
@@ -1149,7 +1149,7 @@ mod tests {
         };
         // WarbandScene 5 Position (the authored camera) and WarbandScenePlacement 40.
         for point in [
-            Vec3::new(181.911_45, 94.236_43, -2500.392_3),
+            Vec3::new(181.911_45, 94.236_43, -2_500.392_3),
             Vec3::new(194.243, 91.256_2, -2500.98),
         ] {
             let blend = portals

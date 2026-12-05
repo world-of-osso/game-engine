@@ -132,7 +132,7 @@ pub fn parse_zone_lights(
     for row in &zone_table.rows {
         let id = zone_table.value(row, "ID")?;
         let mut vertices = points.remove(&id).unwrap_or_default();
-        vertices.sort_by(|a, b| b.0.cmp(&a.0));
+        vertices.sort_by_key(|a| std::cmp::Reverse(a.0));
         zones.push(ZoneLight {
             id,
             map_id: zone_table.value(row, "MapID")?,

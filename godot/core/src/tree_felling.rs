@@ -185,7 +185,7 @@ pub struct Split {
 /// foliage) go whole to the side of their centre.
 pub fn split_at_height(surface: &Surface, height: f32, axis: Vec2) -> Split {
     let mut split = Split::default();
-    for triangle in surface.indices.chunks_exact(3) {
+    for triangle in surface.indices.as_chunks::<3>().0 {
         let corners = [0, 1, 2].map(|corner| surface.vertex(triangle[corner] as usize));
         let sides = corners.map(|corner| corner.position.y - height);
         if sides.iter().all(|side| *side <= 0.0) {

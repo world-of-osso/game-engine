@@ -272,8 +272,8 @@ fn breadcrumb_art(name: &str, width: f32, current: bool) -> Element {
     art.extend(state_crops(
         &format!("{name}Arrow"),
         SHEET,
-        [0.88867188, 0.9296875, 0.296875, 0.53125],
-        [0.6328125, 0.67382813, 0.7578125, 0.9921875],
+        [0.888_671_9, 0.9296875, 0.296875, 0.53125],
+        [0.6328125, 0.673_828_1, 0.7578125, 0.9921875],
         (width, 0.0, SEAM_WIDTH, BUTTON_HEIGHT),
         "OVERLAY",
     ));

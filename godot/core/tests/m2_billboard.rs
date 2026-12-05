@@ -52,7 +52,7 @@ fn transformed_spherical_bone_keeps_its_own_animated_rotation() {
 fn z_locked_bone_keeps_its_axis_and_turns_about_it_toward_the_camera() {
     // A candle flame bone standing upright, yawed 60 degrees away from the camera.
     let yawed = Affine3A::from_rotation_translation(
-        Quat::from_rotation_y(1.0472),
+        Quat::from_rotation_y(std::f32::consts::FRAC_PI_3),
         Vec3::new(0.0, 0.0, -3.0),
     );
     let bone = billboard_bone(0x40, yawed, Mat3::IDENTITY);

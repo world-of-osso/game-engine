@@ -132,7 +132,7 @@ fn build_cooldown_settings_fixture(
 #[derive(GodotClass)]
 #[class(base = Node, init)]
 struct UiAuditProbe {
-    base: Base<Node>,
+    base_handle: Base<Node>,
 }
 
 #[godot_api]
@@ -187,7 +187,7 @@ impl UiAuditProbe {
                 game_engine_ui_collections::pet_journal::PetJournalView {
                     visible: false,
                     viewport,
-                    queue_pending: journal == GString::from("pet-queue-pending"),
+                    queue_pending: journal == "pet-queue-pending",
                     queue: shared::protocol::PetBattleQueueState::Proposal {
                         proposal_id: 91,
                         accepted: false,
@@ -387,7 +387,7 @@ impl UiAuditProbe {
         if let Err(error) = ui.bind_mut().set_ui_scale(1.0) {
             return error.as_str().into();
         }
-        let result = if page.to_string() == "log" {
+        let result = if page == "log" {
             ui.bind_mut().show_world_map(
                 WorldMapFrameState {
                     viewport: [1920.0, 1080.0],

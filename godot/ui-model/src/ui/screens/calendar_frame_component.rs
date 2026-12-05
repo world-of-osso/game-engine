@@ -279,7 +279,7 @@ fn calendar_weekdays(view: &CalendarView) -> Element {
 
 fn calendar_weekday(index: usize, weekday: &str) -> Element {
     let left = WEEKDAY_LEFT + index as f32 * DAY_WIDTH;
-    let x_region = if index % 2 == 0 {
+    let x_region = if index.is_multiple_of(2) {
         CALENDAR_ATLAS_TILE_SIZE
     } else {
         0.0
@@ -366,7 +366,7 @@ fn calendar_day_button_art(index: usize) -> String {
     let row = index / DAY_COLUMNS;
     let column = index % DAY_COLUMNS;
     let variant = CALENDAR_DAY_TEXTURE_VARIANTS[row][column];
-    let cell_x = if variant % 2 == 0 {
+    let cell_x = if variant.is_multiple_of(2) {
         0.0
     } else {
         CALENDAR_ATLAS_TILE_SIZE

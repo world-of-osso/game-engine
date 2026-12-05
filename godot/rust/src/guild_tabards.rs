@@ -150,11 +150,11 @@ impl GameClient {
                 self.close_guild_tabard()?;
                 break;
             }
-            if let Some(request) = self.guild_tabards.view.click(&action)? {
-                if let Err(error) = self.account.send_guild_tabard(request) {
-                    self.guild_tabards.view.waiting = false;
-                    return Err(error.into());
-                }
+            if let Some(request) = self.guild_tabards.view.click(&action)?
+                && let Err(error) = self.account.send_guild_tabard(request)
+            {
+                self.guild_tabards.view.waiting = false;
+                return Err(error.into());
             }
         }
         Ok(())

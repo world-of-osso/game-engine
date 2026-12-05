@@ -10,7 +10,7 @@
 //! terrain objects' spawn epoch.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::Path;
 
 use game_engine_core::tree_felling::{
     self, CUT_HEIGHT, FallCandidate, FallEvent, FallPhase, FallTiming, FellMotion, Surface,
@@ -286,7 +286,7 @@ impl SurvivalWood {
         parent: &mut Gd<Node3D>,
         objects: &mut TerrainObjects,
         site: &FallSite<'_>,
-        data_root: &PathBuf,
+        data_root: &Path,
         minutes: Option<f64>,
         delta: f32,
     ) -> Result<(), String> {
@@ -354,7 +354,7 @@ fn sync_view(
     view: &mut TreeView,
     objects: &mut TerrainObjects,
     site: &FallSite<'_>,
-    data_root: &PathBuf,
+    data_root: &Path,
     root: &Gd<Node3D>,
     effects: &mut Vec<WoodEffect>,
 ) -> Result<(), String> {
@@ -511,19 +511,19 @@ fn animate_view(
 
 /// A fall in progress: its angle, its landing and its fade.
 fn animate_fall(view: &mut TreeView, delta: f32, effects: &mut Vec<WoodEffect>) {
-    if let Some(felled) = &mut view.felled {
-        if felled.motion.moving() {
-            match felled.motion.advance(delta) {
-                Some(FallEvent::Landed) => {
-                    for (mut batch, pressed) in std::mem::take(&mut felled.pressed) {
-                        batch.set_mesh(&pressed);
-                    }
-                    effects.push(WoodEffect::Landed(felled.landing));
+    if let Some(felled) = &mut view.felled
+        && felled.motion.moving()
+    {
+        match felled.motion.advance(delta) {
+            Some(FallEvent::Landed) => {
+                for (mut batch, pressed) in std::mem::take(&mut felled.pressed) {
+                    batch.set_mesh(&pressed);
                 }
-                Some(FallEvent::Gone) | None => {}
+                effects.push(WoodEffect::Landed(felled.landing));
             }
-            felled.pose();
+            Some(FallEvent::Gone) | None => {}
         }
+        felled.pose();
     }
 }
 
@@ -723,7 +723,7 @@ fn build_felled(
     rest: Transform3D,
     fall_yaw: f32,
     site: &FallSite<'_>,
-    data_root: &PathBuf,
+    data_root: &Path,
     root: &Gd<Node3D>,
     shown: Shown,
 ) -> Result<Felled, String> {
@@ -770,8 +770,7 @@ fn build_felled(
         fit_fall(
             yaw,
             fall_yaw,
-            axis_world,
-            trunk_radius,
+            (axis_world, trunk_radius),
             &above,
             &foliage,
             source_body,
@@ -920,7 +919,7 @@ fn set_pick_bounds(felled: &Felled) {
 fn add_caps(
     cut: &[[Vec3; 2]],
     trunk: &Gd<ShaderMaterial>,
-    data_root: &PathBuf,
+    data_root: &Path,
     stump: &mut Gd<Node3D>,
     part: &mut Gd<Node3D>,
 ) -> Result<(), String> {
@@ -969,13 +968,13 @@ fn add_caps(
 fn fit_fall(
     yaw: f32,
     preferred: f32,
-    axis: Vector3,
-    trunk_radius: f32,
+    trunk: (Vector3, f32),
     above: &[Vector3],
     foliage: &dyn Fn(&Vector3) -> bool,
     source_body: Option<Rid>,
     site: &FallSite<'_>,
 ) -> FallCandidate {
+    let (axis, trunk_radius) = trunk;
     let direction = to_godot(tree_felling::yaw_direction(yaw));
     let hinge = axis + direction * trunk_radius;
     let length = above

@@ -85,28 +85,6 @@ impl Banks {
     }
 }
 
-#[cfg(test)]
-mod portrait_tests {
-    use super::Banks;
-    use shared::protocol::NpcRole;
-
-    #[test]
-    fn npcportraits_bank_follows_open_banker_and_clears_on_close() {
-        let mut banks = Banks::default();
-        assert_eq!(banks.portrait_unit(), None);
-        assert!(!banks.bank.open_role(11, NpcRole::Vendor));
-        assert_eq!(banks.portrait_unit(), None);
-        assert!(banks.bank.open_role(42, NpcRole::Banker));
-        assert_eq!(banks.portrait_unit(), Some(42));
-        assert!(!banks.bank.close_for(11));
-        assert_eq!(banks.portrait_unit(), Some(42));
-        assert!(banks.bank.close_for(42));
-        assert_eq!(banks.portrait_unit(), None);
-        assert!(banks.bank.open_role(73, NpcRole::Banker));
-        assert_eq!(banks.portrait_unit(), Some(73));
-    }
-}
-
 /// Bank edit boxes whose text a click may read.
 const BANK_INPUTS: [&str; 4] = [
     MONEY_BOXES.gold,
@@ -776,4 +754,26 @@ fn guild_slot_items(contents: Option<&GuildBankContents>) -> VarArray {
             entry.to_variant()
         })
         .collect()
+}
+
+#[cfg(test)]
+mod portrait_tests {
+    use super::Banks;
+    use shared::protocol::NpcRole;
+
+    #[test]
+    fn npcportraits_bank_follows_open_banker_and_clears_on_close() {
+        let mut banks = Banks::default();
+        assert_eq!(banks.portrait_unit(), None);
+        assert!(!banks.bank.open_role(11, NpcRole::Vendor));
+        assert_eq!(banks.portrait_unit(), None);
+        assert!(banks.bank.open_role(42, NpcRole::Banker));
+        assert_eq!(banks.portrait_unit(), Some(42));
+        assert!(!banks.bank.close_for(11));
+        assert_eq!(banks.portrait_unit(), Some(42));
+        assert!(banks.bank.close_for(42));
+        assert_eq!(banks.portrait_unit(), None);
+        assert!(banks.bank.open_role(73, NpcRole::Banker));
+        assert_eq!(banks.portrait_unit(), Some(73));
+    }
 }

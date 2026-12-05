@@ -75,7 +75,7 @@ fn place_children(
     parent: [f32; 2],
     parent_rotation: f32,
     children: &[u32],
-    rule: (f32, f32),
+    rule: LayoutRule,
 ) -> Vec<(u32, [f32; 2], f32)> {
     let pivot = children.len() as f32 * 0.5 - 0.5;
     children
@@ -95,7 +95,9 @@ fn place_children(
         })
         .collect()
 }
-fn layout_rules(primary: usize, secondary: usize) -> Result<((f32, f32), (f32, f32)), String> {
+type LayoutRule = (f32, f32);
+
+fn layout_rules(primary: usize, secondary: usize) -> Result<(LayoutRule, LayoutRule), String> {
     // Specializations.lua PathLayoutInfo; distances scaled by TalentButtonUtil /10.
     let root = match (primary, secondary) {
         (1, 1..=5) => (0.0, 120.0),

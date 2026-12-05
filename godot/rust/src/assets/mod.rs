@@ -661,19 +661,17 @@ pub(super) fn build_model_filtered_with_textures(
     let mut batches = Vec::new();
     let mut shared = Vec::new();
     let span = crate::profile::span(|| "model.load_batches".to_owned());
+    let context = BatchLoadContext {
+        model,
+        resolver: &resolver,
+        tracks: &tracks,
+        skin_texture_fdids,
+        path,
+        appearance,
+        textures,
+    };
     for (batch_index, batch) in resolved.iter().enumerate() {
-        if let Some(loaded) = load_batch(
-            model,
-            &resolver,
-            &tracks,
-            batch,
-            skin_texture_fdids,
-            path,
-            &mut missing,
-            &mut shared,
-            appearance,
-            textures,
-        )? {
+        if let Some(loaded) = load_batch(&context, batch, &mut missing, &mut shared)? {
             batches.push((batch_index, batch.submesh_index, batch.mesh_part_id, loaded));
         }
     }
@@ -772,13 +770,12 @@ pub(super) fn build_model_filtered_with_textures(
     if let Some(lights) = m2_lights::WowM2Lights::from_model(model) {
         root.add_child(&lights);
     }
-    if let Some(annotation) = annotation {
-        if let Err(error) =
+    if let Some(annotation) = annotation
+        && let Err(error) =
             crate::terrain::elastic_tree::WowElasticTree::attach(&mut root, annotation)
-        {
-            root.free();
-            return Err(error);
-        }
+    {
+        root.free();
+        return Err(error);
     }
     Ok((root, missing))
 }
@@ -801,18 +798,31 @@ struct SharedMaterial {
     missing: Vec<i32>,
 }
 
+struct BatchLoadContext<'a> {
+    model: &'a m2::Model,
+    resolver: &'a CascListfileResolver,
+    tracks: &'a game_engine_core::m2_material::MaterialTracks,
+    skin_texture_fdids: &'a [u32],
+    path: &'a GString,
+    appearance: Option<&'a appearance::PreparedAppearance>,
+    textures: Option<&'a HashMap<u32, Gd<godot::classes::ImageTexture>>>,
+}
+
 fn load_batch(
-    model: &m2::Model,
-    resolver: &CascListfileResolver,
-    tracks: &game_engine_core::m2_material::MaterialTracks,
+    context: &BatchLoadContext<'_>,
     batch: &game_engine_core::m2_batch_data::ResolvedBatch,
-    skin_texture_fdids: &[u32],
-    path: &GString,
     missing: &mut PackedInt32Array,
     shared: &mut Vec<SharedMaterial>,
-    appearance: Option<&appearance::PreparedAppearance>,
-    textures: Option<&HashMap<u32, Gd<godot::classes::ImageTexture>>>,
 ) -> Result<Option<LoadedBatch>, String> {
+    let BatchLoadContext {
+        model,
+        resolver,
+        tracks,
+        skin_texture_fdids,
+        path,
+        appearance,
+        textures,
+    } = *context;
     let submesh = model.submeshes.get(batch.submesh_index).ok_or_else(|| {
         format!(
             "Batch {} references absent submesh",

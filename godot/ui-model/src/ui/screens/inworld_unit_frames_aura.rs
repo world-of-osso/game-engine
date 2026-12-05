@@ -44,10 +44,10 @@ pub struct TargetAuraView {
 /// `AuraUtil.DefaultAuraCompare` (AuraUtil.lua:140-156): the player's auras first, then
 /// `auraInstanceID`. Buffs are every helpful aura; a debuff shows unless it is another
 /// player's on a hostile NPC.
-pub fn target_frame_auras<'a>(
-    auras: &'a [AuraInstance],
+pub fn target_frame_auras(
+    auras: &[AuraInstance],
     view: TargetAuraView,
-) -> (Vec<&'a AuraInstance>, Vec<&'a AuraInstance>) {
+) -> (Vec<&AuraInstance>, Vec<&AuraInstance>) {
     let sorted = |debuffs: bool, cap: usize| {
         let mut shown: Vec<&AuraInstance> = auras
             .iter()
@@ -301,10 +301,11 @@ fn flare_player_aura_button(
     } else {
         String::new()
     };
-    let border = aura
-        .is_debuff
-        .then(|| dispel_border(&name, &aura.icon, size))
-        .unwrap_or_default();
+    let border = if aura.is_debuff {
+        dispel_border(&name, &aura.icon, size)
+    } else {
+        Default::default()
+    };
     let texture = if let Some(fdid) = resolved_icon(&aura.icon) {
         rsx! {
             texture {
@@ -443,6 +444,26 @@ fn aura_icon_texture(name: &str, fdid: u32, size: f32) -> Element {
     }
 }
 
+fn dispel_border(name: &str, icon: &TargetAuraIconState, size: f32) -> Element {
+    let Some(color) = icon.dispel_color.as_deref() else {
+        return Element::default();
+    };
+    let border: DynName = dyn_name(format!("{name}Border"));
+    rsx! {
+        texture {
+            name: border,
+            width: {size + 2.0},
+            height: {size + 2.0},
+            texture_fdid: DISPEL_BORDER_FDID,
+            tex_coords: DISPEL_BORDER_COORDS,
+            vertex_color: color,
+            pos_type: "absolute",
+            left: -1.0,
+            top: -1.0,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -473,25 +494,5 @@ mod tests {
         assert!(registry.get_by_name("PlayerBuffIcon0").is_some());
         assert!(registry.get_by_name("PlayerBuffIcon0Texture").is_none());
         assert!(registry.get_by_name("PlayerBuffIcon0Duration").is_some());
-    }
-}
-
-fn dispel_border(name: &str, icon: &TargetAuraIconState, size: f32) -> Element {
-    let Some(color) = icon.dispel_color.as_deref() else {
-        return Element::default();
-    };
-    let border: DynName = dyn_name(format!("{name}Border"));
-    rsx! {
-        texture {
-            name: border,
-            width: {size + 2.0},
-            height: {size + 2.0},
-            texture_fdid: DISPEL_BORDER_FDID,
-            tex_coords: DISPEL_BORDER_COORDS,
-            vertex_color: color,
-            pos_type: "absolute",
-            left: -1.0,
-            top: -1.0,
-        }
     }
 }

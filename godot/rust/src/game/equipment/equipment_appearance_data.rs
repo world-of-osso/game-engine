@@ -332,13 +332,15 @@ fn guild_body_textures(
         .collect()
 }
 
+type PaintedDisplay<'a> = (usize, u32, &'a OutfitData, Vec<(u8, AssetTexture)>);
+
 /// The displays of the slots whose items paint the body and pick its sleeve, robe and
 /// leg geosets.
 #[derive(Default)]
 struct BodyDisplays<'a> {
     /// Texture-bearing `CCharacterComponent` slot rows (see [`ITEM_PRIORITIES`]) with
     /// their displays and body textures, in equip order.
-    painted: Vec<(usize, u32, &'a OutfitData, Vec<(u8, AssetTexture)>)>,
+    painted: Vec<PaintedDisplay<'a>>,
     shirt: Option<(u32, &'a OutfitData)>,
     chest: Option<(u32, &'a OutfitData)>,
     legs: Option<(u32, &'a OutfitData)>,
@@ -532,16 +534,15 @@ fn apply_visible_entry(
         resolved.runtime_models.extend(models);
         return Ok(textures);
     }
-    if slot == EquipmentVisualSlot::Back {
-        if let Some(texture) = outfit_data
+    if slot == EquipmentVisualSlot::Back
+        && let Some(texture) = outfit_data
             .load_source_skin_textures(display_info_id, race, sex)?
             .first()
             .copied()
-        {
-            resolved.merged_cape_texture = Some(texture);
-            resolved.merged_cape_texture_fdid = Some(texture.fdid);
-            resolved.texture_fdids.push(texture.fdid);
-        }
+    {
+        resolved.merged_cape_texture = Some(texture);
+        resolved.merged_cape_texture_fdid = Some(texture.fdid);
+        resolved.texture_fdids.push(texture.fdid);
     }
     if let Some(overrides) = slot_geoset_overrides(slot, display_info_id, outfit_data) {
         apply_geoset_overrides(&mut display, overrides);

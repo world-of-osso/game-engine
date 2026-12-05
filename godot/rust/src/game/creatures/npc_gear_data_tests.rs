@@ -1,6 +1,5 @@
 use super::*;
-#[path = "../../../../core/tests/support/routed_db2_fixture.rs"]
-mod routed_db2_fixture;
+use crate::routed_db2_fixture;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -74,9 +73,8 @@ fn forever_npc_gear_keeps_retail_displays_and_scopes_extra_collisions() {
 }
 
 fn assert_missing_gear_table(retail: &Path, missing: &Path) {
-    let error = NpcGearData::load(retail)
-        .err()
-        .expect("missing Forever gear table must fail loading");
+    let error =
+        NpcGearData::load(retail).expect_err("missing Forever gear table must fail loading");
     assert!(error.contains(&missing.display().to_string()), "{error}");
 }
 

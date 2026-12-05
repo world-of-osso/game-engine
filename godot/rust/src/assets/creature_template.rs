@@ -28,6 +28,8 @@
 //! the instances share it and the first one the animation LOD lets sample it in a frame
 //! sets it (`WowMaterialAnimation::share_global_materials`).
 
+type TemplateNodes = (Vec<RustNode>, Vec<(Gd<Node>, Gd<Node>, i32)>);
+
 use std::{path::Path, sync::Arc};
 
 use game_engine_core::{
@@ -485,7 +487,7 @@ fn set_owner(root: &Gd<Node3D>, owner: Option<Gd<Node>>) {
 fn take_rust_nodes(
     built: &Gd<Node3D>,
     source_model: &Arc<CachedModel>,
-) -> Result<(Vec<RustNode>, Vec<(Gd<Node>, Gd<Node>, i32)>), String> {
+) -> Result<TemplateNodes, String> {
     let mut nodes = Vec::new();
     let mut found = Vec::new();
     for original in built
@@ -636,6 +638,25 @@ fn model_for_template_root(
     model_at(path).ok_or_else(|| format!("Model {} is not parsed", path.display()))
 }
 
+/// Binds `copy` instead of `material` on every batch under `visual`.
+fn replace_material(visual: &Gd<Node3D>, material: &Gd<ShaderMaterial>, copy: &Gd<ShaderMaterial>) {
+    for node in visual
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        let mut mesh = node.cast::<MeshInstance3D>();
+        if mesh
+            .get_material_override()
+            .is_some_and(|bound| bound.instance_id() == material.instance_id())
+        {
+            mesh.set_material_override(copy);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -659,24 +680,5 @@ mod tests {
         let resolved = model_for_template_root(&path, &source_model).expect("retained model");
 
         assert!(Arc::ptr_eq(&resolved, &source_model));
-    }
-}
-
-/// Binds `copy` instead of `material` on every batch under `visual`.
-fn replace_material(visual: &Gd<Node3D>, material: &Gd<ShaderMaterial>, copy: &Gd<ShaderMaterial>) {
-    for node in visual
-        .find_children_ex("*")
-        .type_("MeshInstance3D")
-        .owned(false)
-        .done()
-        .iter_shared()
-    {
-        let mut mesh = node.cast::<MeshInstance3D>();
-        if mesh
-            .get_material_override()
-            .is_some_and(|bound| bound.instance_id() == material.instance_id())
-        {
-            mesh.set_material_override(copy);
-        }
     }
 }

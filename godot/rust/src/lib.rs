@@ -929,7 +929,7 @@ impl INode3D for GameClient {
                     return;
                 }
                 Err(error) => {
-                    self.handle_frame_error("Close all windows", error.into());
+                    self.handle_frame_error("Close all windows", error);
                     return;
                 }
                 Ok(false) => {}
@@ -1138,7 +1138,7 @@ impl GameClient {
         let race = u8::try_from(race).unwrap_or(1);
         let class = u8::try_from(class).unwrap_or(1);
         let sex = u8::try_from(sex).unwrap_or(0);
-        match self.preview_add_character(race, class, sex, position, f64::from(yaw)) {
+        match self.preview_add_character(race, class, sex, position, yaw) {
             Ok(_) => GString::new(),
             Err(error) => GString::from(error.as_str()),
         }
@@ -1534,10 +1534,10 @@ impl GameClient {
     fn preview_kit_anchors(&self) -> Vec<godot::obj::Gd<godot::classes::Node3D>> {
         let mut anchors = Vec::new();
         for child in self.base().get_children().iter_shared() {
-            if str::starts_with(&child.get_name().to_string(), "PreviewKit") {
-                if let Ok(node) = child.try_cast::<godot::classes::Node3D>() {
-                    anchors.push(node);
-                }
+            if str::starts_with(&child.get_name().to_string(), "PreviewKit")
+                && let Ok(node) = child.try_cast::<godot::classes::Node3D>()
+            {
+                anchors.push(node);
             }
         }
         anchors
@@ -2417,10 +2417,11 @@ impl GameClient {
             &mut self.world_map.ui,
             &mut self.toybox.ui,
             &mut self.housing.ui,
-        ] {
-            if let Some(ui) = ui {
-                visit(ui)?;
-            }
+        ]
+        .into_iter()
+        .flatten()
+        {
+            visit(ui)?;
         }
         if let Some(ui) = &mut self.bags.ui {
             visit(ui)?;
@@ -2491,7 +2492,7 @@ impl GameClient {
         let scale = self.effective_ui_scale();
         let prewarm_scale = self.effective_world_ui_scale();
         self.for_each_registry_ui(|ui| {
-            let scale = if ui.get_name().to_string() == "SpellBookPrewarmUI" {
+            let scale = if ui.get_name() == "SpellBookPrewarmUI" {
                 prewarm_scale
             } else {
                 scale
@@ -3237,7 +3238,7 @@ impl GameClient {
                 Ok(c.update_survival_conditions()?)
             }),
             ("Survival bases", |c, _| Ok(c.update_survival_bases()?)),
-            ("Survival story", |c, _| Ok(c.update_survival_story()?)),
+            ("Survival story", |c, _| c.update_survival_story()),
             ("Delete confirmation", |c, d| {
                 Ok(c.tick_delete_confirmation(d)?)
             }),
@@ -3980,15 +3981,15 @@ impl GameClient {
 
     fn attach_terrain_materials(&mut self) -> Result<(), String> {
         let mut priority = Vec::new();
-        if self.account.session.screen == SessionScreen::Loading {
-            if let Some(transform) = self.world.local_player_transform() {
-                let origin = transform.origin;
-                let player = glam::Vec3::new(origin.x, origin.y, origin.z);
-                let center =
-                    game_engine_core::terrain_height_data::bevy_to_tile_coords(origin.x, origin.z);
-                priority = loading::nearby_tiles(player).into_iter().collect();
-                priority.sort_by_key(|tile| (*tile != center, *tile));
-            }
+        if self.account.session.screen == SessionScreen::Loading
+            && let Some(transform) = self.world.local_player_transform()
+        {
+            let origin = transform.origin;
+            let player = glam::Vec3::new(origin.x, origin.y, origin.z);
+            let center =
+                game_engine_core::terrain_height_data::bevy_to_tile_coords(origin.x, origin.z);
+            priority = loading::nearby_tiles(player).into_iter().collect();
+            priority.sort_by_key(|tile| (*tile != center, *tile));
         }
         self.terrain_materials.prioritize_tiles(priority);
         let mut parent = self.to_gd().upcast::<Node3D>();

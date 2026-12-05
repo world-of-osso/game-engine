@@ -74,15 +74,12 @@ fn cached_azeroth_chunk_matches_authored_header_and_mcvt_samples() {
     // First KNCM raw header pos=(-8533.333984375, 0, 233.5927734375),
     // parsed as [Y, X, Z]=[0, -8533.333984375, 233.5927734375].
     // TVCM heights[0]=0, heights[1]=-4.90399169921875, heights[9]=-6.7233123779296875.
-    assert_eq!(mesh.positions[0], [-8533.333984375, 233.5927734375, 0.0]);
-    assert_eq!(
-        mesh.positions[1],
-        [-8533.333984375, 228.68878, adt::UNIT_SIZE]
-    );
+    assert_eq!(mesh.positions[0], [-8_533.334, 233.592_77, 0.0]);
+    assert_eq!(mesh.positions[1], [-8_533.334, 228.68878, adt::UNIT_SIZE]);
     assert_eq!(
         mesh.positions[9],
         [
-            -8533.333984375 - adt::UNIT_SIZE / 2.0,
+            -8_533.334 - adt::UNIT_SIZE / 2.0,
             226.86946,
             adt::UNIT_SIZE / 2.0
         ]

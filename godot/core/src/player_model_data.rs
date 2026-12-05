@@ -129,7 +129,7 @@ mod tests {
         let retail = dir.join("db2/active");
         let forever = dir.join("db2/forever");
         std::fs::create_dir_all(&retail).unwrap();
-        std::fs::rename(&dir.join("ChrRaceXChrModel.csv"), dir.join("links.csv")).unwrap();
+        std::fs::rename(dir.join("ChrRaceXChrModel.csv"), dir.join("links.csv")).unwrap();
         std::fs::create_dir(&forever).unwrap();
         for table in ["ChrModel", "CreatureDisplayInfo", "CreatureModelData"] {
             std::fs::rename(

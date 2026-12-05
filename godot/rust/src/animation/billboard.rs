@@ -196,6 +196,28 @@ fn affine(pose: BonePose) -> Affine3A {
     )
 }
 
+fn godot_transform(transform: Affine3A) -> Transform3D {
+    let vector = |v: glam::Vec3A| Vector3::new(v.x, v.y, v.z);
+    Transform3D::new(
+        godot::builtin::Basis::from_cols(
+            vector(transform.matrix3.x_axis),
+            vector(transform.matrix3.y_axis),
+            vector(transform.matrix3.z_axis),
+        ),
+        vector(transform.translation),
+    )
+}
+
+#[cfg(test)]
+fn bone_pose(transform: Affine3A) -> BonePose {
+    let (scale, rotation, position) = transform.to_scale_rotation_translation();
+    BonePose {
+        position: Vector3::new(position.x, position.y, position.z),
+        rotation: Quaternion::new(rotation.x, rotation.y, rotation.z, rotation.w),
+        scale: Vector3::new(scale.x, scale.y, scale.z),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,27 +281,5 @@ mod tests {
                 }
             }
         }
-    }
-}
-
-fn godot_transform(transform: Affine3A) -> Transform3D {
-    let vector = |v: glam::Vec3A| Vector3::new(v.x, v.y, v.z);
-    Transform3D::new(
-        godot::builtin::Basis::from_cols(
-            vector(transform.matrix3.x_axis),
-            vector(transform.matrix3.y_axis),
-            vector(transform.matrix3.z_axis),
-        ),
-        vector(transform.translation),
-    )
-}
-
-#[cfg(test)]
-fn bone_pose(transform: Affine3A) -> BonePose {
-    let (scale, rotation, position) = transform.to_scale_rotation_translation();
-    BonePose {
-        position: Vector3::new(position.x, position.y, position.z),
-        rotation: Quaternion::new(rotation.x, rotation.y, rotation.z, rotation.w),
-        scale: Vector3::new(scale.x, scale.y, scale.z),
     }
 }

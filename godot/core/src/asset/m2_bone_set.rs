@@ -48,7 +48,7 @@ impl BoneSet {
             return Err("Mismatched .bone BIDA and BOMT arrays".into());
         }
         let mut offsets = vec![None; bone_count].into_boxed_slice();
-        for (index, matrix) in matrices.chunks_exact(64).enumerate() {
+        for (index, matrix) in matrices.as_chunks::<64>().0.iter().enumerate() {
             let joint = usize::from(read_u16(ids, index * 2)?);
             let offset = offsets.get_mut(joint).ok_or_else(|| {
                 format!(".bone bone {joint} is outside a {bone_count}-bone skeleton")

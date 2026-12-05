@@ -173,10 +173,10 @@ pub struct ChallengeView {
 pub fn challenge_screen(ctx: &SharedContext) -> Element {
     let _ = ctx.get::<ui_toolkit::atlas::ActiveSkin>();
     let view = ctx.get::<ChallengeView>().expect("ChallengeView");
-    if let Some(run) = &view.snapshot.run {
-        if run.phase == ChallengePhase::Completed {
-            return completion_banner(view, run);
-        }
+    if let Some(run) = &view.snapshot.run
+        && run.phase == ChallengePhase::Completed
+    {
+        return completion_banner(view, run);
     }
     keystone_frame(view)
 }

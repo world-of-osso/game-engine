@@ -407,7 +407,7 @@ fn a_full_drawer_shows_three_rows_and_scrolls_to_the_rest() {
     let rect = |registry: &FrameRegistry, name: &str| {
         let id = registry.get_by_name(name).unwrap();
         let frame = registry.get(id).unwrap();
-        (frame.width.clone(), frame.height.clone())
+        (frame.width, frame.height)
     };
     // Three rows of 97 px tiles 107 apart under the 101 px header, 20 px padding: 432.
     assert_eq!(

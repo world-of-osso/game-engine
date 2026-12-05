@@ -28,7 +28,7 @@ fn raid_warnings_play_the_raid_warning_kit() {
     let entry = row("SoundKitEntry.csv", 9400);
     assert_eq!((entry[1].as_str(), entry[2].as_str()), ("8959", "567397"));
     let sound = ui_sound_kit(RAID_WARNING).expect("RaidWarning SoundKit 8959");
-    assert_eq!(sound.volume, 0.699_999_99);
+    assert_eq!(sound.volume, 0.7);
     assert_eq!(sound.files, [567_397]);
     let ogg = std::fs::read(data().join("sounds/ui/567397.ogg")).expect("raid warning copied");
     assert_eq!(&ogg[..4], b"OggS");

@@ -95,7 +95,8 @@ fn synced_feedback(feedback: CastFeedback, is_channel: bool) -> FrameRegistry {
 fn ui_template_blend_player_cast_feedback_authors_source_blend_modes_at_construction() {
     use ui_toolkit::frame::WidgetData;
     use ui_toolkit::widgets::texture::{BlendMode, TextureSource};
-    let cases: [(CastFeedback, bool, &[(&str, &str, BlendMode)]); 5] = [
+    type SparkCase<'a> = (CastFeedback, bool, &'a [(&'a str, &'a str, BlendMode)]);
+    let cases: [SparkCase<'_>; 5] = [
         (
             CastFeedback::Casting,
             false,

@@ -559,12 +559,14 @@ fn party4_aura_organization_and_all_icon_sizes_change_rendered_icons() {
     let _lock = SKIN.lock().unwrap();
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let baseline = render(skin, Default::default());
-        let mut settings = LayoutSettings::default();
-        settings.party = PartyFrameSettings {
-            debuff_size: Some(200),
-            buff_size: Some(150),
-            defensive_size: Some(100),
-            aura_organization: Some(PartyAuraOrganization::BuffsRight),
+        let mut settings = LayoutSettings {
+            party: PartyFrameSettings {
+                debuff_size: Some(200),
+                buff_size: Some(150),
+                defensive_size: Some(100),
+                aura_organization: Some(PartyAuraOrganization::BuffsRight),
+                ..Default::default()
+            },
             ..Default::default()
         };
         let right = render(skin, settings);

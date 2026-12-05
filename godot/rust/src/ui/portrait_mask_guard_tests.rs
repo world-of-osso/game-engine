@@ -10,6 +10,8 @@
 //!   stays inside the well's circle (art larger than its `CircleMask`). Retail's own pre-rounded
 //!   art, such as `FriendsFrameIcon` (FriendsFrame.xml:482), passes on its pixels.
 
+type PanelFixture = (&'static str, fn() -> RegistryModel);
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -353,7 +355,7 @@ fn quest() -> RegistryModel {
 }
 
 /// Every panel canvas the guard builds, by the Retail frame it implements.
-const PANELS: [(&str, fn() -> RegistryModel); 23] = [
+const PANELS: [PanelFixture; 23] = [
     ("Professions", professions),
     ("ProfessionsCustomerOrders", customer_orders),
     ("PlayerSpells", spellbook),
@@ -406,8 +408,8 @@ impl Pixels {
             TextureSource::None => return Ok(None),
             other => return Err(format!("unsampled source {other:?}")),
         };
-        if !self.files.contains_key(&fdid) {
-            self.files.insert(fdid, load_rgba(fdid, "guard")?);
+        if let std::collections::hash_map::Entry::Vacant(e) = self.files.entry(fdid) {
+            e.insert(load_rgba(fdid, "guard")?);
         }
         Ok(Some(crop_normalized(self.files[&fdid].clone(), crop)))
     }
@@ -508,14 +510,10 @@ impl<'a> Audit<'a> {
                 self.fail(frame, format!("{mask} declared but never composed"));
                 continue;
             }
-            if is_round(mask) {
-                if let Some(rect) = self.rects.get(&frame.id).cloned() {
-                    self.check_transparent_at(
-                        frame,
-                        texture,
-                        &rect_corners(&rect, ICON_CORNER_INSET),
-                    );
-                }
+            if is_round(mask)
+                && let Some(rect) = self.rects.get(&frame.id).cloned()
+            {
+                self.check_transparent_at(frame, texture, &rect_corners(&rect, ICON_CORNER_INSET));
             }
         }
     }

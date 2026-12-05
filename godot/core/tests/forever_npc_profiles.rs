@@ -74,7 +74,14 @@ fn forever_npc_profiles_ventaari_composes_authored_textures_and_gear() {
     {
         let bytes = std::fs::read(data.join(format!("textures/{fdid}.blp"))).unwrap();
         let image = blp::decode_rgba(&bytes).unwrap();
-        assert!(image.pixels.chunks_exact(4).any(|pixel| pixel[3] != 0));
+        assert!(
+            image
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[3] != 0)
+        );
         decoded.insert(fdid, (image.pixels, image.width, image.height));
     }
     let composed = compositor
@@ -82,7 +89,15 @@ fn forever_npc_profiles_ventaari_composes_authored_textures_and_gear() {
             decoded.get(&fdid).cloned()
         })
         .unwrap();
-    assert!(composed.body.0.chunks_exact(4).any(|pixel| pixel[3] != 0));
+    assert!(
+        composed
+            .body
+            .0
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[3] != 0)
+    );
     let type6 = select_npc_type6_texture(
         compositor.declares_hair(&selected.materials, layout),
         composed.hair,
@@ -123,7 +138,14 @@ fn forever_npc_profiles_ailee_authored_bake_does_not_require_body_overlay_mappin
     assert!(!appearance.choice_ids.is_empty());
     let image =
         blp::decode_rgba(&std::fs::read(data.join("textures/7352105.blp")).unwrap()).unwrap();
-    assert!(image.pixels.chunks_exact(4).any(|pixel| pixel[3] != 0));
+    assert!(
+        image
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[3] != 0)
+    );
     let outfit = OutfitData::load(&data);
     let failures: Vec<_> = read_armor_ids(&data, 162359)
         .into_iter()

@@ -586,7 +586,9 @@ fn build_mesh(geometry: adt::WaterGeometry, depth_curve: Option<[f32; 4]>) -> Gd
     // Godot ArrayMesh front faces are clockwise; the geometry's indices are counterclockwise.
     let indices: Vec<_> = geometry
         .indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .flat_map(|triangle| [triangle[0] as i32, triangle[2] as i32, triangle[1] as i32])
         .collect();
     let mut arrays = VarArray::new();

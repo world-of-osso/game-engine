@@ -648,7 +648,7 @@ pub fn submesh_arrays(model: &Model, sub: &Submesh) -> Result<SubmeshArrays, Str
         remap.insert(global, local);
         arrays.indices.push(local);
     }
-    for triangle in arrays.indices.chunks_exact_mut(3) {
+    for triangle in arrays.indices.as_chunks_mut::<3>().0 {
         triangle.swap(1, 2);
     }
     Ok(arrays)

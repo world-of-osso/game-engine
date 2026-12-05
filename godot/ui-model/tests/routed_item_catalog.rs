@@ -1,5 +1,4 @@
-#[path = "../../core/tests/support/routed_db2_fixture.rs"]
-mod routed_db2_fixture;
+use crate::routed_db2_fixture;
 
 use game_engine_ui_model::item_catalog::load_item_catalog;
 use std::fs;

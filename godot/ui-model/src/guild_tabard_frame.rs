@@ -334,11 +334,11 @@ pub fn apply_postsetup(registry: &mut ui_toolkit::registry::FrameRegistry) {
         let Some(name) = frame.name.as_deref() else {
             continue;
         };
-        if name == "TabardFrameMoneyInsetBg" {
-            if let Some(WidgetData::Texture(texture)) = &mut frame.widget_data {
-                texture.horiz_tile = true;
-                texture.vert_tile = true;
-            }
+        if name == "TabardFrameMoneyInsetBg"
+            && let Some(WidgetData::Texture(texture)) = &mut frame.widget_data
+        {
+            texture.horiz_tile = true;
+            texture.vert_tile = true;
         }
         if let Some(WidgetData::Button(button)) = &mut frame.widget_data {
             install_source_button_art(button, name);

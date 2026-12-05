@@ -377,6 +377,16 @@ impl Catalog {
             .map(|c| c.display)
     }
 }
+
+pub fn difficulty_matches(
+    restrictions: &BTreeMap<u32, Vec<u32>>,
+    id: u32,
+    difficulty: u32,
+) -> bool {
+    restrictions
+        .get(&id)
+        .is_none_or(|ids| ids.contains(&difficulty))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -408,14 +418,4 @@ mod tests {
         );
         assert!(catalog.instances.len() > 200 && catalog.encounters.len() > 1100);
     }
-}
-
-pub fn difficulty_matches(
-    restrictions: &BTreeMap<u32, Vec<u32>>,
-    id: u32,
-    difficulty: u32,
-) -> bool {
-    restrictions
-        .get(&id)
-        .is_none_or(|ids| ids.contains(&difficulty))
 }

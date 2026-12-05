@@ -215,7 +215,9 @@ impl TileAssembly {
         self.indices.extend(
             geometry
                 .indices
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .flat_map(|triangle| [triangle[0], triangle[2], triangle[1]])
                 .map(|index| base + index as i32),
         );

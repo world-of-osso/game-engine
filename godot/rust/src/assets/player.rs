@@ -4,6 +4,8 @@
 #[path = "player_tabard_tests.rs"]
 mod tabard_tests;
 
+type PlayerModelIds = OnceLock<Result<HashMap<(u8, u8), u32>, String>>;
+
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -414,7 +416,7 @@ pub(crate) fn load_player_model(
 
 /// The race/sex body model FDID (`player_model_data`); the table is read once.
 fn player_model_fdid(data_root: &Path, race: u8, sex: u8) -> Result<Option<u32>, String> {
-    static MODELS: OnceLock<Result<HashMap<(u8, u8), u32>, String>> = OnceLock::new();
+    static MODELS: PlayerModelIds = OnceLock::new();
     let models = MODELS
         .get_or_init(|| player_model_fdids(&data_root.join("db2/active")))
         .as_ref()
@@ -639,9 +641,11 @@ mod tests {
     #[test]
     fn selected_body_uses_roster_sex_class_and_core_choices() {
         let db = load_customization_db(&data_root()).unwrap();
-        let mut appearance = CharacterAppearance::default();
-        appearance.skin_color = 1;
-        appearance.hair_style = 2;
+        let appearance = CharacterAppearance {
+            skin_color: 1,
+            hair_style: 2,
+            ..Default::default()
+        };
         let chosen = select_player_choices(&db, 1, 0, 2, &appearance).unwrap();
         let expected_skin = db
             .get_choice_for_class(1, 0, 2, OptionType::SkinColor, 1)
@@ -775,11 +779,7 @@ mod tests {
         .unwrap();
         let body = &composed[&1];
         assert_eq!((body.1, body.2), (2048, 1024));
-        assert!(
-            body.0
-                .chunks_exact(4)
-                .any(|pixel| pixel == [120, 80, 40, 255])
-        );
+        assert!(body.0.as_chunks::<4>().0.contains(&[120, 80, 40, 255]));
     }
 
     fn clothing_compositor() -> CharTextureData {

@@ -58,10 +58,10 @@ impl INode for PartyPortraitFixture {
     }
 
     fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
-        if let Some(ui) = self.settings_ui.as_mut() {
-            if let Err(error) = ui.bind_mut().scroll_list_input(&event) {
-                godot_error!("Party settings fixture input: {error}");
-            }
+        if let Some(ui) = self.settings_ui.as_mut()
+            && let Err(error) = ui.bind_mut().scroll_list_input(&event)
+        {
+            godot_error!("Party settings fixture input: {error}");
         }
     }
 
@@ -156,10 +156,10 @@ impl PartyPortraitFixture {
             .use_raid_style_party_frames
             .unwrap_or(true);
         game_engine_ui_model::hud_layout::set_active_layout_settings(self.layout.settings);
-        if let Some(ui) = self.ui.as_mut() {
-            if let Err(error) = ui.bind_mut().sync_skin() {
-                return error.as_str().into();
-            }
+        if let Some(ui) = self.ui.as_mut()
+            && let Err(error) = ui.bind_mut().sync_skin()
+        {
+            return error.as_str().into();
         }
         if let Some(ui) = self.settings_ui.as_mut() {
             let result = ui

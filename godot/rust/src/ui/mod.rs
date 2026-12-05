@@ -560,10 +560,10 @@ impl RegistryModel {
                     let settings = self
                         .shared
                         .get::<game_engine_core::ui_layout_data::LayoutSettings>()
-                        .map(|settings| *settings)
+                        .copied()
                         .unwrap_or_default();
                     let state = game_engine_ui_model::group_frames_component::sorted_party_state(
-                        &state,
+                        state,
                         settings.party.sort.unwrap_or_default(),
                     );
                     apply_portrait_party_postsetup(&state.portrait_party, &mut self.registry);
@@ -1220,11 +1220,11 @@ impl ICanvasLayer for RegistryUi {
             }
         }
         // A global release also ends repeat when the screen was hidden while held.
-        if let Ok(button) = event.try_cast::<godot::classes::InputEventMouseButton>() {
-            if button.get_button_index() == godot::global::MouseButton::LEFT && !button.is_pressed()
-            {
-                self.scroll_stepper = None;
-            }
+        if let Ok(button) = event.try_cast::<godot::classes::InputEventMouseButton>()
+            && button.get_button_index() == godot::global::MouseButton::LEFT
+            && !button.is_pressed()
+        {
+            self.scroll_stepper = None;
         }
     }
 

@@ -7,6 +7,7 @@
 //! model-space emitter (flag 0x10) simulates in its generator frame, any other in
 //! the caller's world axes, into which the caller converts WoW gravity and wind.
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3, Vec4};
+use std::cmp::Ordering;
 
 use crate::asset::m2_format::m2_anim;
 use crate::m2::{AnimTime, ParticleEmitter};
@@ -53,9 +54,9 @@ pub const EMITTER_CAPACITY_CAP: usize = 500;
 const CAPACITY_HEADROOM: f64 = 1.149_999_976_158_142;
 /// Updates advance in slices of at most 0.1 s (`particleEmitter.cpp:541-568`).
 const STEP_SECONDS: f32 = 0.1;
-const SEED_SCALE: f32 = 0.000_030_518_509;
+const SEED_SCALE: f32 = 0.000_030_518_51;
 const MIN_LIFESPAN: f32 = 0.001;
-const MIN_SCALE_MULTIPLIER: f32 = 0.000_099_999_997;
+const MIN_SCALE_MULTIPLIER: f32 = 0.000_1;
 const DEGENERATE_LENGTH_SQUARED: f32 = 0.000_000_238_418_58;
 
 /// `CRndSeed::uint32t` noise bytes (WebWowViewerCpp `CRndSeed.cpp:6-33`).
@@ -578,7 +579,7 @@ impl EmitterSim {
         density: f32,
         ground: &mut GroundQuery<'_>,
     ) {
-        if shape(emitter).is_none() || !(dt > 0.0) {
+        if shape(emitter).is_none() || dt.partial_cmp(&0.0) != Some(Ordering::Greater) {
             return;
         }
         let previous = self.emitter_to_world.w_axis.truncate();
@@ -625,7 +626,7 @@ impl EmitterSim {
         follow: Vec3,
         ground: &mut GroundQuery<'_>,
     ) {
-        if !(dt > 0.0) {
+        if dt.partial_cmp(&0.0) != Some(Ordering::Greater) {
             return;
         }
         self.age_particles(emitter, dt, self.particles.len());
@@ -783,7 +784,7 @@ impl EmitterSim {
         ground: &mut GroundQuery<'_>,
         parent: Option<ParentMotion>,
     ) {
-        if !self.enabled || !(dt > 0.0) {
+        if !self.enabled || dt.partial_cmp(&0.0) != Some(Ordering::Greater) {
             return;
         }
         let rate = (self.props.emission_rate

@@ -6,6 +6,8 @@
 //! swallow a nearer unit. Like the Bevy client's `MeshRayCast`, triangles are skinned
 //! on the CPU with the skeleton's current bone palette, the pose that is rendered.
 
+type UnitPickCandidates = Option<(Vec<(u64, Gd<Node3D>)>, f32)>;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -133,11 +135,7 @@ pub(crate) fn pick_unit_where(
 /// Visible units whose pick box the ray crosses before the first visible world surface,
 /// and that surface's distance. The physics box rejects misses before any skin palette
 /// or triangle is evaluated.
-fn broad_phase(
-    camera: &Gd<Camera3D>,
-    ray: &Ray,
-    far: f32,
-) -> Option<(Vec<(u64, Gd<Node3D>)>, f32)> {
+fn broad_phase(camera: &Gd<Camera3D>, ray: &Ray, far: f32) -> UnitPickCandidates {
     let mut space = camera.get_world_3d()?.get_direct_space_state()?;
     let end = ray.origin + ray.direction * far;
     let mut query = PhysicsRayQueryParameters3D::create(ray.origin, end)
@@ -445,7 +443,9 @@ fn surface_hit(
         .map(|vertex| to_world * vertex)
         .collect();
     data.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .filter_map(|triangle| {
             let corner = |i: usize| world.get(triangle[i] as usize).copied();
             ray_triangle(ray, corner(0)?, corner(1)?, corner(2)?)

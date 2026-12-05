@@ -1,8 +1,6 @@
 use game_engine_core::asset::m2_format::m2_attach::*;
 
-#[path = "../required_asset.rs"]
-mod required_asset;
-use required_asset::require_asset;
+use crate::required_asset::require_asset;
 
 #[test]
 fn a7_authentic_solar_spell_and_soul_aegis_disable_attached_children() {
@@ -53,7 +51,8 @@ fn parse_torch_attachments() {
 
 #[test]
 fn authored_creation_models_parse_root_attachments_and_lookup() {
-    let cases: &[(u32, &[(u32, u16, [f32; 3])], &[i16])] = &[
+    type AttachmentCase<'a> = (u32, &'a [(u32, u16, [f32; 3])], &'a [i16]);
+    let cases: &[AttachmentCase<'_>] = &[
         (
             623712,
             &[

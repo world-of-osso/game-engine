@@ -109,7 +109,7 @@ fn nameplate_cast_row_top_touches_health_bottom_in_both_skins() {
                 let row = cast_layout(&style, 0.3382, plate.span, plate.bottom);
                 let health_rect = if show_border { plate.frame } else { plate.fill };
                 // The captured health frame had this fractional screen-space bottom.
-                let anchor = Vector2::new(770.0, 838.504638671875_f32 - health_rect.end().y);
+                let anchor = Vector2::new(770.0, 838.504_64_f32 - health_rect.end().y);
                 let health_bottom = (health_rect.position + anchor).y + health_rect.size.y;
                 let cast_top = (row.background.position + anchor).y;
                 assert_eq!(
@@ -253,7 +253,7 @@ fn forever_health_edge_is_one_pixel_and_fill_reaches_it() {
         assert_eq!(plate.frame.end() - plate.fill.end(), Vector2::ONE);
         let (info, pixels) = decode_rgba(health_frame_bytes(ActiveSkin::Forever, preset == Thick));
         assert_eq!((info.width, info.height), (3, 3));
-        for (index, pixel) in pixels.chunks_exact(4).enumerate() {
+        for (index, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
             assert_eq!(
                 pixel,
                 if index == 4 {

@@ -43,6 +43,17 @@ fn source_key_from_roots(
     Ok(relative.to_string_lossy().into_owned())
 }
 
+pub fn csv_mtime(path: &Path) -> Result<i64, String> {
+    let modified = std::fs::metadata(path)
+        .map_err(|err| format!("stat {}: {err}", path.display()))?
+        .modified()
+        .map_err(|err| format!("mtime {}: {err}", path.display()))?;
+    Ok(modified
+        .duration_since(UNIX_EPOCH)
+        .map_err(|err| format!("mtime epoch {}: {err}", path.display()))?
+        .as_secs() as i64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::source_key_from_roots;
@@ -157,15 +168,4 @@ mod tests {
             expected
         );
     }
-}
-
-pub fn csv_mtime(path: &Path) -> Result<i64, String> {
-    let modified = std::fs::metadata(path)
-        .map_err(|err| format!("stat {}: {err}", path.display()))?
-        .modified()
-        .map_err(|err| format!("mtime {}: {err}", path.display()))?;
-    Ok(modified
-        .duration_since(UNIX_EPOCH)
-        .map_err(|err| format!("mtime epoch {}: {err}", path.display()))?
-        .as_secs() as i64)
 }

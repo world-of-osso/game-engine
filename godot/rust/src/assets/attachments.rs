@@ -102,7 +102,9 @@ pub(crate) fn skeleton_attachment_point(skeleton: &Gd<Skeleton3D>, id: u32) -> O
         .to::<PackedFloat32Array>();
     let entry = table
         .as_slice()
-        .chunks_exact(ATTACHMENT_STRIDE)
+        .as_chunks::<ATTACHMENT_STRIDE>()
+        .0
+        .iter()
         .find(|entry| entry[0] as u32 == id)?;
     let mut bone = BoneAttachment3D::new_alloc();
     bone.set_name(&format!("AttachmentBone{id}"));

@@ -160,7 +160,7 @@ pub(super) const PLAYER_ATTACK_ICON: (f32, f32) = (64.0, 62.0);
 pub(super) const PLAYER_REST_ICON: Rect = (64.0 + 10.0 - 15.0, 6.0 + 10.0 - 15.0, 30.0, 30.0);
 /// Retail TargetFrame aura container: TOPLEFT at the 192×67 `FrameTexture`'s BOTTOMLEFT
 /// + (5, 9) (TargetFrame.lua:4-6,547-553), the texture centred in the frame
-/// (TargetFrame.xml:79-83; UiTextureAtlasMember 16118).
+///   (TargetFrame.xml:79-83; UiTextureAtlasMember 16118).
 pub(super) const TARGET_AURAS_LEFT: f32 = (UNIT_FRAME_W - 192.0) / 2.0 + 5.0;
 pub(super) const TARGET_AURAS_TOP: f32 = UNIT_FRAME_H - (UNIT_FRAME_H - 67.0) / 2.0 - 9.0;
 

@@ -833,7 +833,7 @@ fn forever_tracker_matches_minimap_width_and_modern_restores_geometry() {
         tracker.height,
         header.width,
     ];
-    let expected = [1118.6389, 285.61111, 234.72223, 28.88889, 270.83334];
+    let expected = [1118.6389, 285.611_1, 234.72223, 28.88889, 270.83334];
     for (actual, expected) in actual.into_iter().zip(expected) {
         assert!((actual - expected).abs() < 0.001, "{actual} != {expected}");
     }

@@ -9,3 +9,5 @@ mod m2_event;
 mod m2_particle;
 #[path = "unit/asset/m2_particle_waterfall_tests.rs"]
 mod m2_particle_waterfall;
+#[path = "unit/required_asset.rs"]
+mod required_asset;

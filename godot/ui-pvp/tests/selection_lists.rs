@@ -9,8 +9,8 @@ use ui_toolkit::{
 };
 
 /// Blizzard_PVPUI.xml:214 / :255 PvPMegaQueue selected and hover crops.
-const PVP_SELECTED: [f32; 4] = [0.001_953_13, 0.638_671_88, 0.769_531_25, 0.830_078_13];
-const PVP_HOVER: [f32; 4] = [0.001_953_13, 0.638_671_88, 0.707_031_25, 0.767_578_13];
+const PVP_SELECTED: [f32; 4] = [0.001_953_13, 0.638_671_9, 0.769_531_25, 0.830_078_1];
+const PVP_HOVER: [f32; 4] = [0.001_953_13, 0.638_671_9, 0.707_031_25, 0.767_578_1];
 
 fn texture(registry: &FrameRegistry, name: &str) -> (DrawLayer, TextureSource, [f32; 4], bool) {
     let frame = registry

@@ -201,7 +201,7 @@ impl CastArt {
             load_texture(crops.fill.fdid, &textures, &mut missing)?
                 .ok_or_else(|| format!("missing nameplate cast texture {}", crops.fill.fdid))?;
         // Bevy `desaturated_copy`: each pixel's HSV value.
-        for pixel in pixels.chunks_exact_mut(4) {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
             let value = pixel[0].max(pixel[1]).max(pixel[2]);
             pixel[..3].fill(value);
         }

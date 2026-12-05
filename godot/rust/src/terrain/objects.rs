@@ -175,6 +175,8 @@ mod emitter_frustum_tests {
     }
 }
 
+type OutdoorVisibility<'a> = (Option<&'a [Vec<HalfSpace>]>, &'a [(Vec3, Vec3)]);
+
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
     path::{Path, PathBuf},
@@ -1930,10 +1932,10 @@ impl TerrainObjects {
             }
         }
         // Annotated trees replace static authored collision with trunk/limb capsules.
-        if !model.has_node("ElasticTree") {
-            if let Some(shape) = &parsed.collision {
-                doodad_collision::attach_terrain_collision(&mut model, shape);
-            }
+        if !model.has_node("ElasticTree")
+            && let Some(shape) = &parsed.collision
+        {
+            doodad_collision::attach_terrain_collision(&mut model, shape);
         }
         let engine_axes = |[x, y, z]: [f32; 3]| Vec3::new(x, z, -y);
         let render_box = (
@@ -2039,7 +2041,7 @@ impl TerrainObjects {
                 doodad.translation,
             );
         let center = world_from_model.transform_point3((render_box.0 + render_box.1) * 0.5);
-        bind_doodad_light(&model, &light, world_from_wmo, center);
+        bind_doodad_light(model, &light, world_from_wmo, center);
         // WMO doodads have no ADT unique ID; this only staggers half-rate animation.
         let stagger = wmo.wrapping_mul(8191).wrapping_add(u32::from(doodad.index));
         let scenery = SceneryDistance::new(render_box.0, render_box.1, world_from_model);
@@ -2114,7 +2116,7 @@ impl TerrainObjects {
         }
     }
 
-    pub fn outdoor_visibility(&self) -> (Option<&[Vec<HalfSpace>]>, &[(Vec3, Vec3)]) {
+    pub fn outdoor_visibility(&self) -> OutdoorVisibility<'_> {
         (self.outdoor_windows.as_deref(), &self.interior_bounds)
     }
 

@@ -25,7 +25,7 @@ fn horde_moan_is_the_zombie_pre_aggro_kit() {
     let kit = row("SoundKit.csv", 1472);
     assert_eq!(kit[2], "0.689999998");
     assert_eq!(HORDE_MOAN.id, 1472);
-    assert_eq!(HORDE_MOAN.volume, 0.689999998);
+    assert_eq!(HORDE_MOAN.volume, 0.69);
     let entry = row("SoundKitEntry.csv", 2164);
     assert_eq!((entry[1].as_str(), entry[2].as_str()), ("1472", "565186"));
     assert_eq!(HORDE_MOAN.files, [565186]);

@@ -49,8 +49,10 @@ fn text(registry: &FrameRegistry, name: &str) -> String {
     }
 }
 fn tracker(objectives: &DungeonObjectives, skin: ActiveSkin) -> FrameRegistry {
-    let mut state = ObjectiveTrackerState::default();
-    state.dungeon = objectives.block.clone();
+    let state = ObjectiveTrackerState {
+        dungeon: objectives.block.clone(),
+        ..Default::default()
+    };
     let mut shared = SharedContext::new();
     shared.insert(skin);
     shared.insert(state);

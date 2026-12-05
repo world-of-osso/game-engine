@@ -521,7 +521,7 @@ fn png_texture(bytes: &[u8], desaturate: bool) -> Result<Gd<ImageTexture>, Strin
         // Bevy `desaturate`: each pixel's HSV value, so the tint is the colour.
         image.convert(godot::classes::image::Format::RGBA8);
         let mut pixels = image.get_data().to_vec();
-        for pixel in pixels.chunks_exact_mut(4) {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
             let value = pixel[0].max(pixel[1]).max(pixel[2]);
             pixel[..3].fill(value);
         }
@@ -1646,7 +1646,7 @@ fn cast_snapshot(
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct NameplateProbe {
-    base: Base<RefCounted>,
+    base_handle: Base<RefCounted>,
 }
 
 #[godot_api]

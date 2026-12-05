@@ -97,7 +97,9 @@ pub fn liquid_triangles(liquid: &WmoLiquid, liquid_type: u16) -> Vec<LiquidTrian
     let geometry = liquid_geometry(liquid, liquid_type);
     geometry
         .indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|indices| LiquidTriangle {
             vertices: std::array::from_fn(|i| {
                 glam::Vec3::from_array(geometry.positions[indices[i] as usize])

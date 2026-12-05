@@ -54,7 +54,7 @@ pub fn parse_csv_records(text: &str) -> Vec<Vec<String>> {
             record.push('\n');
         }
         record.push_str(line);
-        if record.matches('"').count() % 2 == 0 {
+        if record.matches('"').count().is_multiple_of(2) {
             records.push(parse_csv_line(&record));
             record.clear();
         }
@@ -185,6 +185,37 @@ pub fn skip_csv_header<R: BufRead>(reader: &mut R, path: &Path) -> Result<(), St
     Ok(())
 }
 
+/// Call `row` with the integer values of `columns` for each record of the CSV export at
+/// `path`; other columns may hold quoted text.
+pub fn read_numeric_rows<const N: usize>(
+    path: &Path,
+    columns: [&str; N],
+    mut row: impl FnMut([i64; N]),
+) -> Result<(), String> {
+    let text = read_csv_text(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let mut records = parse_csv_records_with_lines(&text).into_iter();
+    let (_, headers) = records
+        .next()
+        .ok_or_else(|| format!("{}:1: missing header", path.display()))?;
+    for column in columns {
+        header_index(&headers, column, path)?;
+    }
+    for (line, fields) in records {
+        let record = Db2Row {
+            path,
+            line,
+            headers: &headers,
+            fields: &fields,
+        };
+        let mut values = [0; N];
+        for (value, column) in values.iter_mut().zip(columns) {
+            *value = record.parse(column)?;
+        }
+        row(values);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,35 +271,4 @@ mod tests {
         assert_eq!(icons[&39], 656559);
         assert!(icons.contains_key(&1530));
     }
-}
-
-/// Call `row` with the integer values of `columns` for each record of the CSV export at
-/// `path`; other columns may hold quoted text.
-pub fn read_numeric_rows<const N: usize>(
-    path: &Path,
-    columns: [&str; N],
-    mut row: impl FnMut([i64; N]),
-) -> Result<(), String> {
-    let text = read_csv_text(path).map_err(|error| format!("read {}: {error}", path.display()))?;
-    let mut records = parse_csv_records_with_lines(&text).into_iter();
-    let (_, headers) = records
-        .next()
-        .ok_or_else(|| format!("{}:1: missing header", path.display()))?;
-    for column in columns {
-        header_index(&headers, column, path)?;
-    }
-    for (line, fields) in records {
-        let record = Db2Row {
-            path,
-            line,
-            headers: &headers,
-            fields: &fields,
-        };
-        let mut values = [0; N];
-        for (value, column) in values.iter_mut().zip(columns) {
-            *value = record.parse(column)?;
-        }
-        row(values);
-    }
-    Ok(())
 }

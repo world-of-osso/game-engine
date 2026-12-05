@@ -254,7 +254,7 @@ fn cached_azeroth_shore_has_authored_water_covering_deep_sample() {
         .any(|(chunk, position)| {
             chunk.layers.iter().any(|layer| {
                 let geometry = build_water_geometry(*position, layer);
-                geometry.indices.chunks_exact(3).any(|triangle| {
+                geometry.indices.as_chunks::<3>().0.iter().any(|triangle| {
                     let vertices = [
                         geometry.positions[triangle[0] as usize],
                         geometry.positions[triangle[1] as usize],

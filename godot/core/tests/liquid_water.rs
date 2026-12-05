@@ -434,7 +434,7 @@ fn forge_fel_constant_block_comes_from_the_row() {
     let (block_0, block_1) = material.fel_params(0.0);
     // Float_11 is the shore width in yards; the shader receives its reciprocal.
     let width = material.floats[11];
-    assert_eq!(width, 2.5999999);
+    assert_eq!(width, 2.6);
     assert_eq!(block_0[1], 1.0 / width);
     assert!((block_0[1] - 0.384_615_4).abs() < 1e-6, "{:?}", block_0);
     assert_eq!(block_0, [1.0, 1.0 / width, 4.5, 1.0]);
@@ -580,7 +580,7 @@ fn depth_curve_follows_the_g13_branch_table() {
     let catalog = catalog();
     let slow = catalog.liquid_material(5, 0).unwrap();
     // The shipped constant is 255/42 to five significant digits (`min(1, byte/42)`).
-    assert_eq!(slow.depth_curve, [0.0, 6.071_400_3, 0.0, 0.0]);
+    assert_eq!(slow.depth_curve, [0.0, 6.071_4, 0.0, 0.0]);
     assert!((slow.depth_curve[1] / (255.0 / 42.0) - 1.0).abs() < 5e-6);
     assert_eq!(slow.curved_depth(0.0), 0.0);
     assert!((slow.curved_depth(20.0 / 255.0) - 20.0 / 42.0).abs() < 1e-5);

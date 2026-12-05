@@ -27,10 +27,10 @@ pub fn previous_target<T: Copy + PartialEq>(sorted: &[T], current: Option<T>) ->
 /// Selection-ring textures without authored alpha draw their intensity as alpha,
 /// so the ring's black background is transparent. RGBA8 pixels.
 pub fn opaque_to_alpha_mask(rgba: &mut [u8]) {
-    if !rgba.chunks_exact(4).all(|pixel| pixel[3] == 255) {
+    if !rgba.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255) {
         return;
     }
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         let intensity = pixel[0].max(pixel[1]).max(pixel[2]);
         pixel.copy_from_slice(&[intensity; 4]);
     }

@@ -259,7 +259,9 @@ pub(crate) mod tests {
     /// Two-sided ray/triangle test returning the hit height of a downward ray.
     fn floor_below(faces: &[Vec3], from: Vec3) -> Option<f32> {
         faces
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .filter_map(|tri| {
                 let (a, b, c) = (tri[0], tri[1], tri[2]);
                 let normal = (b - a).cross(c - a).normalize_or_zero();

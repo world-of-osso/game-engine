@@ -260,7 +260,7 @@ fn decode_indices(bytes: &PackedByteArray, vertex_count: i32) -> Result<PackedIn
     } else {
         2
     };
-    if bytes.len() % stride != 0 {
+    if !bytes.len().is_multiple_of(stride) {
         return Err("LOD index bytes have invalid length".into());
     }
     let indices: Vec<i32> = bytes

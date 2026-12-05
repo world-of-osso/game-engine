@@ -166,8 +166,10 @@ pub fn composite_wmo_shader_layer(
     }
 
     for (base_pixel, overlay_pixel) in base_pixels
-        .chunks_exact_mut(4)
-        .zip(overlay_pixels.chunks_exact(4))
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(overlay_pixels.as_chunks::<4>().0)
     {
         match combine {
             WmoLayerCombine::None => {}

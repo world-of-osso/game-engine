@@ -44,7 +44,7 @@ fn authored_adventurers_rest_records_preserve_camera_focus_and_primary_tile() {
         .iter()
         .find(|option| option.placement_id == 1 && option.layout_key == 4)
         .unwrap();
-    assert_eq!(option.position, [-2982.40991, 458.520996, 452.890991]);
+    assert_eq!(option.position, [-2_982.41, 458.521, 452.891]);
     assert_eq!(option.orientation, 108.0);
     assert_eq!(option.scale, 1.0);
 }

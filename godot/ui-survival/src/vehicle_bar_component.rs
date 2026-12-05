@@ -389,7 +389,7 @@ pub fn vehicle_bar_screen(ctx: &SharedContext) -> Element {
     let state = ctx
         .get::<VehicleBarState>()
         .expect("VehicleBarState must be in SharedContext");
-    vehicle_bar(&state)
+    vehicle_bar(state)
 }
 
 pub fn vehicle_bar(state: &VehicleBarState) -> Element {

@@ -194,7 +194,7 @@ pub fn pet_action_active(slot: PetActionSlot, spells: &PetSpells, pet_in_combat:
 /// `PetActionButtonMixin_OnUpdate`: from `StartFlash` the Flash shows for
 /// `ATTACK_BUTTON_FLASH_TIME`, hides for as long, and so on.
 pub fn attack_flash_shown(seconds_since_start: f32) -> bool {
-    (seconds_since_start / ATTACK_BUTTON_FLASH_TIME) as u32 % 2 == 0
+    ((seconds_since_start / ATTACK_BUTTON_FLASH_TIME) as u32).is_multiple_of(2)
 }
 
 /// One button's contents.

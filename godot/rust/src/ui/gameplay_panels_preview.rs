@@ -312,10 +312,12 @@ impl RegistryUi {
                 return self.show_spellbook(state);
             }
             if page == "transmog" {
-                let mut book = TransmogBook::default();
-                book.state = Some(shared::protocol::TransmogState::default());
-                book.tab = WardrobeTab::Sets;
-                book.filters_open = true;
+                let book = TransmogBook {
+                    state: Some(shared::protocol::TransmogState::default()),
+                    tab: WardrobeTab::Sets,
+                    filters_open: true,
+                    ..Default::default()
+                };
                 return self.show_transmog(TransmogView {
                     book,
                     viewport_width: 1920.0,

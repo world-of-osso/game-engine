@@ -132,14 +132,15 @@ pub fn party_unit_frame(
     pet: Option<&crate::portrait_party_frame_component::PortraitPartyPetView>,
 ) -> Element {
     let mut frame = compact_frame(name, view, rect, settings, auras);
-    if settings.show_pets.unwrap_or(false) && view.status != UnitStatus::Offline {
-        if let Some(pet) = pet {
-            frame.extend(compact_pet_frame(
-                &format!("{name}Pet"),
-                pet,
-                (rect.0 + rect.2, rect.1, rect.2 * 0.5, rect.3 * 0.5),
-            ));
-        }
+    if settings.show_pets.unwrap_or(false)
+        && view.status != UnitStatus::Offline
+        && let Some(pet) = pet
+    {
+        frame.extend(compact_pet_frame(
+            &format!("{name}Pet"),
+            pet,
+            (rect.0 + rect.2, rect.1, rect.2 * 0.5, rect.3 * 0.5),
+        ));
     }
     frame
 }

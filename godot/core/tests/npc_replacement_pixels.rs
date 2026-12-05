@@ -145,7 +145,14 @@ fn ailee_selected_type20_composes_authentic_pixels_on_256_canvas() {
         type20, source,
         "authored opaque full-canvas layer preserves decoded pixels"
     );
-    assert!(type20.0.chunks_exact(4).any(|pixel| pixel[3] != 0));
+    assert!(
+        type20
+            .0
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[3] != 0)
+    );
     assert!(!npc_pass_active(&[7], &[None], &inactive, &textures, true, &[]).unwrap());
     assert!(npc_pass_active(&[20], &[None], &inactive, &textures, true, &[]).unwrap());
 }

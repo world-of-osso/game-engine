@@ -244,7 +244,9 @@ fn append_surface_triangles(
 /// Keeps only complete triangles and drops vertices outside the surface.
 fn complete_triangles(indices: &[u32], vertices: usize) -> Vec<[u32; 3]> {
     indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .filter(|triangle| triangle.iter().all(|&index| (index as usize) < vertices))
         .map(|triangle| [triangle[0], triangle[1], triangle[2]])
         .collect()
@@ -281,13 +283,11 @@ mod tests {
             for batch in &group.batches {
                 let base = vertices.len() as u32;
                 vertices.extend(batch.positions.iter().map(|point| Vec3::from_array(*point)));
-                triangles.extend(batch.indices.chunks_exact(3).map(|triangle| {
-                    [
-                        base + triangle[0] as u32,
-                        base + triangle[2] as u32,
-                        base + triangle[1] as u32,
-                    ]
-                }));
+                triangles.extend(
+                    batch.indices.as_chunks::<3>().0.iter().map(|triangle| {
+                        [base + triangle[0], base + triangle[2], base + triangle[1]]
+                    }),
+                );
             }
             if let Some(surface) = RenderSurface::build(vertices, triangles) {
                 surfaces.push(surface);
@@ -337,11 +337,11 @@ mod tests {
                     continue;
                 };
                 let render = surfaces.highest_upward_below(x, z, floor + 1.6, floor);
-                if let Some(render) = render.map(|(height, _)| height) {
-                    if render - floor > 0.02 {
-                        over_ramp += 1;
-                        sample = sample.or(Some((x, z, floor, render)));
-                    }
+                if let Some(render) = render.map(|(height, _)| height)
+                    && render - floor > 0.02
+                {
+                    over_ramp += 1;
+                    sample = sample.or(Some((x, z, floor, render)));
                 }
             }
         }

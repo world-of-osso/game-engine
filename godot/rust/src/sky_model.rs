@@ -533,6 +533,21 @@ fn load_stage(
         .map(Some)
 }
 
+fn combine_mode(batch: &ResolvedBatch) -> u16 {
+    if batch.uses_texture_combiner_combos || batch.shader_id & 0x8000 != 0 {
+        return batch.shader_id;
+    }
+    let mode = [0, 1, 1, 1, 1, 5, 5]
+        .get(batch.blend_mode as usize)
+        .copied()
+        .unwrap_or(1);
+    if batch.texture_count > 1 {
+        [0x7, 0xE, 0x15, 0x1C, 0x23, 0x23][mode]
+    } else {
+        [1, 2, 3, 4, 5, 6][mode]
+    }
+}
+
 #[cfg(test)]
 mod fixed_sky_track_tests {
     use super::*;
@@ -564,20 +579,5 @@ mod fixed_sky_track_tests {
         let position = translated_bone_at(1234, 0);
         assert!((position[0] - 12.34).abs() < 0.00001);
         assert_eq!([position[1], position[2]], [0.0; 2]);
-    }
-}
-
-fn combine_mode(batch: &ResolvedBatch) -> u16 {
-    if batch.uses_texture_combiner_combos || batch.shader_id & 0x8000 != 0 {
-        return batch.shader_id;
-    }
-    let mode = [0, 1, 1, 1, 1, 5, 5]
-        .get(batch.blend_mode as usize)
-        .copied()
-        .unwrap_or(1);
-    if batch.texture_count > 1 {
-        [0x7, 0xE, 0x15, 0x1C, 0x23, 0x23][mode]
-    } else {
-        [1, 2, 3, 4, 5, 6][mode]
     }
 }

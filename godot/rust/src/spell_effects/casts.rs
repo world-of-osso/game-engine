@@ -15,90 +15,6 @@ fn caster_spec_order_index(
     catalog.specialization_order_index(spec_id)
 }
 
-#[cfg(test)]
-mod specialization_tests {
-    use super::*;
-    use std::path::Path;
-    use std::sync::OnceLock;
-
-    fn catalog() -> &'static SpellVisualCatalog {
-        static CATALOG: OnceLock<SpellVisualCatalog> = OnceLock::new();
-        CATALOG.get_or_init(|| {
-            let db2 = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active");
-            SpellVisualCatalog::build(&db2).expect("local spell visual exports")
-        })
-    }
-
-    fn slam_cast_kit(caster: u64, local_spec: Option<(u64, u32)>, units: &Replica) -> u32 {
-        let context = CasterContext {
-            race: 1,
-            class: 1,
-            gender: 0,
-            level: 80,
-            spec_order_index: caster_spec_order_index(caster, local_spec, units, catalog()),
-            main_hand_subclass: Some(8), // Item.SubclassID: two-handed sword.
-            auras: Vec::new(),
-            current_pvp_faction: 0,
-        };
-        let visual = catalog().visual_for_spell(1464, &context).unwrap();
-        catalog().kits(visual, VisualEvent::Cast)[0].kit_id
-    }
-
-    #[test]
-    fn specialization_local_slam_changes_from_arms_to_fury_with_the_same_weapon() {
-        // Active70391: SpellXSpellVisual1727 → visual190513 → event561991
-        // → cast kit278884. ChrSpecialization71/72 OrderIndex0/1 is unchanged.
-        let mut spells = crate::player_spells::PlayerSpells::default();
-        assert_eq!(
-            slam_cast_kit(
-                42,
-                spells.spec().map(|spec| (42, spec)),
-                &Replica::default()
-            ),
-            278884
-        );
-        spells.set_spec(71);
-        assert_eq!(
-            slam_cast_kit(
-                42,
-                spells.spec().map(|spec| (42, spec)),
-                &Replica::default()
-            ),
-            278884
-        );
-        spells.set_spec(72);
-        assert_eq!(
-            slam_cast_kit(
-                42,
-                spells.spec().map(|spec| (42, spec)),
-                &Replica::default()
-            ),
-            128672
-        );
-    }
-
-    #[test]
-    fn specialization_before_the_snapshot_and_unknown_remote_specs_keep_no_spec_behavior() {
-        // No primary specialization: TrinityCore skips the spec comparison.
-        let units = Replica::for_tests();
-        assert_eq!(slam_cast_kit(42, None, &units), 278884);
-        assert_eq!(slam_cast_kit(99, Some((42, 72)), &units), 278884);
-        let none = caster_spec_order_index(99, Some((42, 72)), &units, catalog());
-        assert_eq!(none, None);
-    }
-
-    #[test]
-    fn specialization_remote_slam_follows_the_casters_replicated_spec() {
-        // The local player is Arms (71); remote caster 99 replicates Fury (72), then Arms.
-        let mut units = Replica::for_tests();
-        units.insert(99, shared::components::ActiveSpec(72));
-        assert_eq!(slam_cast_kit(99, Some((42, 71)), &units), 128672);
-        assert_eq!(slam_cast_kit(99, None, &units), 128672);
-        units.insert(99, shared::components::ActiveSpec(71));
-        assert_eq!(slam_cast_kit(99, Some((42, 72)), &units), 278884);
-    }
-}
-
 impl SpellEffects {
     /// Start and end held precast/channel kits as units' replicated casts change.
     pub fn sync_casts(&mut self, units: &Replica, world: &mut WorldUnits) -> Result<(), String> {
@@ -347,5 +263,89 @@ impl SpellEffects {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod specialization_tests {
+    use super::*;
+    use std::path::Path;
+    use std::sync::OnceLock;
+
+    fn catalog() -> &'static SpellVisualCatalog {
+        static CATALOG: OnceLock<SpellVisualCatalog> = OnceLock::new();
+        CATALOG.get_or_init(|| {
+            let db2 = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active");
+            SpellVisualCatalog::build(&db2).expect("local spell visual exports")
+        })
+    }
+
+    fn slam_cast_kit(caster: u64, local_spec: Option<(u64, u32)>, units: &Replica) -> u32 {
+        let context = CasterContext {
+            race: 1,
+            class: 1,
+            gender: 0,
+            level: 80,
+            spec_order_index: caster_spec_order_index(caster, local_spec, units, catalog()),
+            main_hand_subclass: Some(8), // Item.SubclassID: two-handed sword.
+            auras: Vec::new(),
+            current_pvp_faction: 0,
+        };
+        let visual = catalog().visual_for_spell(1464, &context).unwrap();
+        catalog().kits(visual, VisualEvent::Cast)[0].kit_id
+    }
+
+    #[test]
+    fn specialization_local_slam_changes_from_arms_to_fury_with_the_same_weapon() {
+        // Active70391: SpellXSpellVisual1727 → visual190513 → event561991
+        // → cast kit278884. ChrSpecialization71/72 OrderIndex0/1 is unchanged.
+        let mut spells = crate::player_spells::PlayerSpells::default();
+        assert_eq!(
+            slam_cast_kit(
+                42,
+                spells.spec().map(|spec| (42, spec)),
+                &Replica::default()
+            ),
+            278884
+        );
+        spells.set_spec(71);
+        assert_eq!(
+            slam_cast_kit(
+                42,
+                spells.spec().map(|spec| (42, spec)),
+                &Replica::default()
+            ),
+            278884
+        );
+        spells.set_spec(72);
+        assert_eq!(
+            slam_cast_kit(
+                42,
+                spells.spec().map(|spec| (42, spec)),
+                &Replica::default()
+            ),
+            128672
+        );
+    }
+
+    #[test]
+    fn specialization_before_the_snapshot_and_unknown_remote_specs_keep_no_spec_behavior() {
+        // No primary specialization: TrinityCore skips the spec comparison.
+        let units = Replica::for_tests();
+        assert_eq!(slam_cast_kit(42, None, &units), 278884);
+        assert_eq!(slam_cast_kit(99, Some((42, 72)), &units), 278884);
+        let none = caster_spec_order_index(99, Some((42, 72)), &units, catalog());
+        assert_eq!(none, None);
+    }
+
+    #[test]
+    fn specialization_remote_slam_follows_the_casters_replicated_spec() {
+        // The local player is Arms (71); remote caster 99 replicates Fury (72), then Arms.
+        let mut units = Replica::for_tests();
+        units.insert(99, shared::components::ActiveSpec(72));
+        assert_eq!(slam_cast_kit(99, Some((42, 71)), &units), 128672);
+        assert_eq!(slam_cast_kit(99, None, &units), 128672);
+        units.insert(99, shared::components::ActiveSpec(71));
+        assert_eq!(slam_cast_kit(99, Some((42, 72)), &units), 278884);
     }
 }

@@ -899,12 +899,14 @@ impl crate::GameClient {
         let collision_floor = |feet: Vec3| ground.collision_floor(feet);
         let ground_epoch = self.ground_epoch(frame);
         self.world.update_foot_ik(
-            frame,
-            delta,
-            camera,
-            enabled,
-            FOOT_IK_RANGE,
-            ground_epoch,
+            crate::world::FootIkFrame {
+                frame,
+                delta,
+                camera,
+                local_enabled: enabled,
+                range: FOOT_IK_RANGE,
+                ground_epoch,
+            },
             &self.terrain,
             &mut self.world_objects,
             &collision_floor,
@@ -1418,10 +1420,12 @@ mod tests {
 
     #[test]
     fn teleport_clears_fall_velocity_and_old_movement() {
-        let mut movement = PlayerMovement::default();
-        movement.vertical_velocity = -40.0;
-        movement.jumping = true;
-        movement.autorun = true;
+        let mut movement = PlayerMovement {
+            vertical_velocity: -40.0,
+            jumping: true,
+            autorun: true,
+            ..Default::default()
+        };
         movement.intent.primary = MoveDirection::Forward;
         movement.reset_after_teleport();
         assert_eq!(movement.vertical_velocity, 0.0);
@@ -1642,7 +1646,7 @@ mod tests {
         let mut movement = PlayerMovement::default();
         movement.adopt_vehicle(Some(shared::components::VehicleDriverMovement {
             flags: 1594726007,
-            turn_speed: 1.04719758,
+            turn_speed: std::f32::consts::FRAC_PI_3,
             walk_speed: 3.0,
             run_speed: 0.98571 * 7.0,
         }));
@@ -1662,7 +1666,7 @@ mod tests {
             [0.0; 3]
         );
         let turn = movement.restrict_vehicle_yaw(0.0, 2.0, 0.1);
-        assert!((turn - 0.104719758).abs() < 0.000001);
+        assert!((turn - 0.104_719_76).abs() < 0.000001);
         let wrapped = movement.restrict_vehicle_yaw(3.12, -3.12, 0.1);
         assert!((wrapped - (std::f32::consts::TAU - 3.12)).abs() < 0.000001);
         movement.adopt_vehicle(None);
@@ -1673,13 +1677,15 @@ mod tests {
 
     #[test]
     fn vehicle_boarding_and_exit_pair_speed_with_each_movers_last_gait() {
-        let mut movement = PlayerMovement::default();
-        movement.running = false;
+        let mut movement = PlayerMovement {
+            running: false,
+            ..Default::default()
+        };
         assert_eq!(resolve_speed(&mut movement, &[BindingKey::KeyW]), 2.5);
         movement.network_input(0.0, FEET, 1).unwrap();
         let capabilities = shared::components::VehicleDriverMovement {
             flags: 1594726007,
-            turn_speed: 1.04719758,
+            turn_speed: std::f32::consts::FRAC_PI_3,
             walk_speed: 3.0,
             run_speed: 0.98571 * 7.0,
         };
@@ -1698,8 +1704,10 @@ mod tests {
     /// Unsnared swimming uses the server's swim speed, not run speed.
     #[test]
     fn swimming_predicts_at_swim_speed() {
-        let mut movement = PlayerMovement::default();
-        movement.swimming = true;
+        let mut movement = PlayerMovement {
+            swimming: true,
+            ..Default::default()
+        };
         let swim = resolve_speed(&mut movement, &[BindingKey::KeyW]);
         assert_eq!(swim, shared::movement::SWIM_SPEED);
         let back = resolve_speed(&mut movement, &[BindingKey::KeyS]);
@@ -1807,8 +1815,10 @@ mod tests {
 
     #[test]
     fn locomotion_unjumped_airborne_player_falls_and_lands_into_movement() {
-        let mut movement = PlayerMovement::default();
-        movement.grounded = false;
+        let mut movement = PlayerMovement {
+            grounded: false,
+            ..Default::default()
+        };
         assert_eq!(movement.locomotion(0.0).animation_id, 40);
         movement.intent.primary = MoveDirection::Forward;
         assert_eq!(movement.locomotion(0.0).animation_id, 40);
@@ -1885,10 +1895,12 @@ mod tests {
 
     #[test]
     fn stopping_movement_clears_autorun_direction_and_jump_but_keeps_run_preference() {
-        let mut movement = PlayerMovement::default();
-        movement.running = false;
-        movement.autorun = true;
-        movement.jumping = true;
+        let mut movement = PlayerMovement {
+            running: false,
+            autorun: true,
+            jumping: true,
+            ..Default::default()
+        };
         movement.resolve(
             &InputBindingsData::default(),
             &PhysicalInput::default(),
@@ -2296,8 +2308,10 @@ mod tests {
         let top = swim_top(WATER);
         let start = Vec3::new(SHORE.x, top - 1.0, DEEP_Z);
         let pitch = -0.5_f32;
-        let mut movement = PlayerMovement::default();
-        movement.swimming = true;
+        let mut movement = PlayerMovement {
+            swimming: true,
+            ..Default::default()
+        };
         let mut input = PhysicalInput::default();
         input.set_key(BindingKey::KeyW, true);
         let level = hold(

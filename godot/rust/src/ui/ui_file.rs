@@ -17,7 +17,14 @@ mod tests {
         assert_eq!(bytes, std::fs::read(&file).unwrap());
         let image = game_engine_core::blp::decode_rgba(&bytes).unwrap();
         assert!(image.width > 0 && image.height > 0);
-        assert!(image.pixels.chunks_exact(4).any(|pixel| pixel[3] != 0));
+        assert!(
+            image
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[3] != 0)
+        );
     }
 
     #[test]

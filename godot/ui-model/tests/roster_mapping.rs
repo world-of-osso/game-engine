@@ -1,5 +1,4 @@
-#[path = "../../core/tests/support/routed_db2_fixture.rs"]
-mod routed_db2_fixture;
+use crate::routed_db2_fixture;
 
 use game_engine_ui_model::char_select_component::{SELECTED_NAME_TEXT, STATUS_TEXT};
 use game_engine_ui_model::char_select_data::CharSelectNames;

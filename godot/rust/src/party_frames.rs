@@ -690,9 +690,11 @@ mod tests {
     #[test]
     fn raid_ready_check_projects_pending_member_popup_and_finished_marks() {
         use shared::protocol::{ReadyCheckAnswer, ReadyCheckMemberSnapshot, ReadyCheckUpdate};
-        let mut group = GroupState::default();
-        group.is_raid = true;
-        group.members = vec![member("Ann", 2, true), member("Bob", 9, true)];
+        let mut group = GroupState {
+            is_raid: true,
+            members: vec![member("Ann", 2, true), member("Bob", 9, true)],
+            ..Default::default()
+        };
         let mut update = ReadyCheckUpdate {
             initiator_name: "Ann".into(),
             time_remaining_secs: 30.0,
@@ -749,8 +751,10 @@ mod tests {
     #[test]
     fn ready_check_sound_only_plays_on_pending_listener_show_edge() {
         use shared::protocol::{ReadyCheckAnswer, ReadyCheckMemberSnapshot, ReadyCheckUpdate};
-        let mut group = GroupState::default();
-        group.members = vec![member("Ann", 2, true), member("Bob", 9, true)];
+        let mut group = GroupState {
+            members: vec![member("Ann", 2, true), member("Bob", 9, true)],
+            ..Default::default()
+        };
         let visible = |group: &GroupState, local_name| {
             group_frames_state(
                 group,

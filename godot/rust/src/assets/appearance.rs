@@ -130,14 +130,15 @@ impl NpcAppearances {
         let span = crate::profile::span(|| format!("appearance.compose {display_id}"));
         let textures = mip_chains(compose_replacement_textures(
             compositor,
-            &appearance,
-            &selected,
-            layout_id,
-            product,
-            data_root,
-            display_id,
-            &armor.body_texture_assets,
-            armor.merged_cape_texture,
+            ReplacementTextureRequest {
+                appearance: &appearance,
+                selected: &selected,
+                layout_id,
+                product,
+                data_root,
+                display_id,
+                armor: &armor,
+            },
         )?);
         drop(span);
         Ok(Some(PreparedNpc {
@@ -215,17 +216,29 @@ fn hide_armor_geoset_groups(
     }
 }
 
-fn compose_replacement_textures(
-    compositor: &CharTextureData,
-    appearance: &AuthoredNpcAppearance,
-    selected: &NpcSelections,
+struct ReplacementTextureRequest<'a> {
+    appearance: &'a AuthoredNpcAppearance,
+    selected: &'a NpcSelections,
     layout_id: u32,
     product: AssetProduct,
-    data_root: &Path,
+    data_root: &'a Path,
     display_id: u32,
-    item_textures: &[(u8, AssetTexture)],
-    cape: Option<AssetTexture>,
+    armor: &'a ResolvedEquipmentAppearance,
+}
+
+fn compose_replacement_textures(
+    compositor: &CharTextureData,
+    request: ReplacementTextureRequest<'_>,
 ) -> Result<HashMap<u32, TexturePixels>, String> {
+    let ReplacementTextureRequest {
+        appearance,
+        selected,
+        layout_id,
+        product,
+        data_root,
+        display_id,
+        armor,
+    } = request;
     let (composed, decoded) = load_and_compose_selected_pixels(
         compositor,
         selected,
@@ -233,7 +246,7 @@ fn compose_replacement_textures(
         product,
         data_root,
         display_id,
-        item_textures,
+        &armor.body_texture_assets,
     )?;
     let baked_body = appearance
         .baked_texture_fdid
@@ -250,7 +263,7 @@ fn compose_replacement_textures(
         &decoded,
         None,
     )?;
-    if let Some(texture) = cape {
+    if let Some(texture) = armor.merged_cape_texture {
         replacements.insert(
             2,
             load_authored_appearance_texture(data_root, texture, "NPC cape")?,
@@ -319,7 +332,7 @@ fn load_selected_and_default_pixels(
         );
     }
     // The default atlas is optional in the original compositor, but failures must be visible.
-    if !decoded.contains_key(&default_fdid) {
+    if let std::collections::hash_map::Entry::Vacant(e) = decoded.entry(default_fdid) {
         match load_authored_appearance_texture(
             data_root,
             AssetTexture {
@@ -329,7 +342,7 @@ fn load_selected_and_default_pixels(
             "NPC default",
         ) {
             Ok(pixels) => {
-                decoded.insert(default_fdid, pixels);
+                e.insert(pixels);
             }
             Err(error) => eprintln!("NPC display {display_id}: {error}"),
         }

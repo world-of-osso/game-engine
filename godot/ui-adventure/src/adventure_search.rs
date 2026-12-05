@@ -368,7 +368,7 @@ fn instance_result(instance: &Instance) -> ResultRow<'_> {
 const LARGE: RowTemplate = RowTemplate {
     normal: None,
     hover: Some(RowArt {
-        art: Art::File(522972, [0.00195313, 0.50195313, 0.80468750, 0.85058594]),
+        art: Art::File(522972, [0.00195313, 0.501_953_1, 0.804_687_5, 0.85058594]),
         insets: [0.; 4],
         alpha: 1.,
         additive: true,

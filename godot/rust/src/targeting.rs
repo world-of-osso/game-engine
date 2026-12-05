@@ -1187,7 +1187,7 @@ impl GameClient {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct UnitPicker {
-    base: Base<RefCounted>,
+    base_handle: Base<RefCounted>,
 }
 
 #[godot_api]

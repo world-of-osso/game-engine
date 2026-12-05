@@ -82,7 +82,7 @@ fn campsite_light_params_with_zero_fog_end_use_retail_exponential_fog() {
     for (map_id, position, light_params_id, expected) in [
         (
             2847,
-            [-2808.0034, 395.20139, 81.541237],
+            [-2808.0034, 395.201_4, 81.541_24],
             5615,
             RetailFog {
                 start: 20.0,
@@ -188,8 +188,8 @@ fn stormwind_trade_district_blends_its_zone_light_over_the_azeroth_default() {
 fn campsite_maps_keep_their_map_default_light_params() {
     for (map_id, position, light_params_id) in [
         (2703, [-2982.99, 468.057, 455.523], 12),
-        (2837, [181.91145, 2500.3923, 94.236427], 12),
-        (2847, [-2808.0034, 395.20139, 81.541237], 5615),
+        (2837, [181.91145, 2500.3923, 94.236_43], 12),
+        (2847, [-2808.0034, 395.201_4, 81.541_24], 5615),
         (2851, [431.86978, -802.94617, 27.449316], 6412),
     ] {
         assert_eq!(

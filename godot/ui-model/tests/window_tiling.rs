@@ -30,7 +30,8 @@ fn source_window_background_tiles_from_one_xml_origin_in_both_skins() {
         set_thread_skin(skin);
         let mut settings = CooldownViewerView::default();
         settings.settings.open = true;
-        let cases: [(fn(&SharedContext) -> Element, SharedContext, &str); 4] = [
+        type PanelCase<'a> = (fn(&SharedContext) -> Element, SharedContext, &'a str);
+        let cases: [PanelCase<'_>; 4] = [
             (
                 quest_frame_screen,
                 context(QuestFrameState {

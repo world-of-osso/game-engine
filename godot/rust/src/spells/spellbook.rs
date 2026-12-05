@@ -477,10 +477,9 @@ impl GameClient {
             return Ok(None);
         }
         let player = player.ok_or("Talents requires a local player class")?;
-        let catalog = self
-            .spells
-            .catalog()
-            .ok_or("Talents is waiting for the local spell catalog")?;
+        let super::CatalogLoad::Ready(catalog) = &self.spells.catalog else {
+            return Err("Talents is waiting for the local spell catalog".into());
+        };
         let data = game_engine_ui_model::paths::resolve_data_path("");
         let spec = self.account.spells.spec();
         let key = match self.survival_talent_tree() {
@@ -488,12 +487,11 @@ impl GameClient {
             // "Background talent trees").
             Some(tree_id) => {
                 let key = (0, tree_id);
-                if !self.spells.talent_views.contains_key(&key) {
-                    let loaded = game_engine_ui_model::talents::load_survival_talent_view(
+                self.spells.talent_views.entry(key).or_insert_with(|| {
+                    game_engine_ui_model::talents::load_survival_talent_view(
                         &data, tree_id, catalog,
-                    );
-                    self.spells.talent_views.insert(key, loaded);
-                }
+                    )
+                });
                 key
             }
             None => {
@@ -502,15 +500,14 @@ impl GameClient {
                     return Ok(None);
                 }
                 let key = (player.class_id, spec);
-                if !self.spells.talent_views.contains_key(&key) {
-                    let loaded = game_engine_ui_model::talents::load_talent_view(
+                self.spells.talent_views.entry(key).or_insert_with(|| {
+                    game_engine_ui_model::talents::load_talent_view(
                         &data,
                         player.class_id,
                         spec,
                         catalog,
-                    );
-                    self.spells.talent_views.insert(key, loaded);
-                }
+                    )
+                });
                 key
             }
         };
@@ -792,7 +789,7 @@ impl GameClient {
             return false;
         }
         let close = self.spellbook_close_rect(scale);
-        let buttons = close.as_ref().map(std::slice::from_ref).unwrap_or(&[]);
+        let buttons = close.as_slice();
         if title_hit(rect, button.get_position(), scale, buttons) {
             self.spells.book_drag = Some(WindowDrag::begin(
                 button.get_position() / scale,

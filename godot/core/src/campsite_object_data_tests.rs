@@ -9,7 +9,7 @@ use crate::campsite_object_data::{
     is_supplemental_campsite_doodad, placement_position, wmo_within_radius,
 };
 
-const FOCUS: Vec3 = Vec3::new(-2981.820_1, 452.826, -457.35);
+const FOCUS: Vec3 = Vec3::new(-2_981.82, 452.826, -457.35);
 
 fn doodad(path: &str, position: [f32; 3]) -> DoodadPlacement {
     DoodadPlacement {

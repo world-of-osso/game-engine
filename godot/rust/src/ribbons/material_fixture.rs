@@ -46,7 +46,7 @@ fn create_uv_fixture_texture() -> Result<Gd<ImageTexture>, String> {
 #[derive(GodotClass)]
 #[class(base = Node3D, init)]
 struct RibbonMaterialFixture {
-    base: Base<Node3D>,
+    base_handle: Base<Node3D>,
     last_uv_matrix: Option<game_engine_core::m2_material::TextureMatrix>,
     dynamic_capacity: usize,
 }

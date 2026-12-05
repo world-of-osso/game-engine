@@ -472,7 +472,7 @@ mod tests {
         assert_eq!(vertices[0].1, [0.0, 0.0]);
         assert!((vertices[230].0[1] + 853.5534).abs() < 0.0001);
         assert_eq!(vertices[230].1, [1.0, 1.0]);
-        for ring in vertices.chunks_exact(33) {
+        for ring in vertices.as_chunks::<33>().0 {
             for axis in 0..3 {
                 assert!((ring[0].0[axis] - ring[32].0[axis]).abs() < 0.001);
             }
@@ -499,9 +499,11 @@ mod tests {
         assert_ne!(pixels, generate_cloud_pixels(32, 64, 1));
         assert!(
             pixels
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .all(|p| p[0] == p[1] && p[1] == p[2] && p[3] == 255)
         );
-        assert!(pixels.chunks_exact(4).any(|p| p[0] != pixels[0]));
+        assert!(pixels.as_chunks::<4>().0.iter().any(|p| p[0] != pixels[0]));
     }
 }

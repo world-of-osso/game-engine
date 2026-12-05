@@ -433,9 +433,11 @@ fn forever_race_backdrop(first: u32) -> Element {
     children
 }
 
+type BackdropQuarter = ((f32, f32, f32, f32), &'static str);
+
 fn forever_race_backdrop_quarters(
     (left, top, width, height): (f32, f32, f32, f32),
-) -> [((f32, f32, f32, f32), &'static str); 4] {
+) -> [BackdropQuarter; 4] {
     let right_x = width - FOREVER_RACE_BACKDROP_RIGHT_WIDTH;
     let left_width = right_x + FOREVER_RACE_BACKDROP_QUARTER_OVERLAP;
     let top_height = height - FOREVER_RACE_BACKDROP_TOP_BOTTOM_INSET;

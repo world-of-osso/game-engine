@@ -201,7 +201,7 @@ fn selection_lists_guild_members_keep_communities_line_backing() {
                 (
                     DrawLayer::Background,
                     TextureSource::FileDataId(410_251),
-                    [0.362_304_69, 0.381_835_94, 0.958_984_38, 0.998_046_88],
+                    [0.362_304_7, 0.381_835_94, 0.958_984_4, 0.998_046_9],
                     true
                 ),
                 "CommunitiesMemberList.xml:238-240 backs each name line"

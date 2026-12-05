@@ -920,8 +920,8 @@ fn shapes() -> SurvivalStructureShapes {
             SurvivalStructureShape {
                 kind: SurvivalStructureKind::LowFence,
                 scale: 1.0,
-                min: [-0.361643, -3.101410, -0.220681],
-                max: [0.359552, 3.106400, 1.558655],
+                min: [-0.361643, -3.101_41, -0.220681],
+                max: [0.359552, 3.106_4, 1.558655],
                 snap: None,
                 covers: Vec::new(),
                 deck: None,
@@ -930,7 +930,7 @@ fn shapes() -> SurvivalStructureShapes {
             SurvivalStructureShape {
                 kind: SurvivalStructureKind::Palisade,
                 scale: 0.2,
-                min: [-0.623224, -3.655530, -1.548650],
+                min: [-0.623224, -3.655_53, -1.548_65],
                 max: [0.601044, 3.752904, 3.076227],
                 snap: None,
                 covers: Vec::new(),
@@ -1244,7 +1244,7 @@ fn a_roof_preview_snaps_onto_the_base_walls_top_as_the_server_does() {
         (expected.x, expected.y, expected.z, expected.facing)
     );
     assert!(
-        (preview.z + 3.2536 - 42.153359).abs() < 0.001,
+        (preview.z + 3.2536 - 42.153_36).abs() < 0.001,
         "rear beam on the wall"
     );
     let cover = shapes()

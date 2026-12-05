@@ -146,13 +146,13 @@ impl Run<'_> {
                 self.markers.push(marker.to_owned());
             }
         }
-        if let Some(status) = self.child.try_wait().map_err(|error| error.to_string())? {
-            if !self.markers.iter().any(|marker| marker == "DONE") {
-                return Err(format!(
-                    "Godot exited {status} before DONE: {:?}",
-                    self.markers
-                ));
-            }
+        if let Some(status) = self.child.try_wait().map_err(|error| error.to_string())?
+            && !self.markers.iter().any(|marker| marker == "DONE")
+        {
+            return Err(format!(
+                "Godot exited {status} before DONE: {:?}",
+                self.markers
+            ));
         }
         Ok(())
     }

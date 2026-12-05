@@ -158,10 +158,7 @@ pub fn load_item_stat_tables(dir: &Path) -> Result<ItemStatTables, String> {
     load_source_tables(dir, load_squish(dir)?)
 }
 
-fn load_source_tables(
-    dir: &Path,
-    squish: Option<(u8, Vec<(f64, f64)>)>,
-) -> Result<ItemStatTables, String> {
+fn load_source_tables(dir: &Path, squish: Option<SquishCurve>) -> Result<ItemStatTables, String> {
     let read = |name: &str| CsvTable::read(&dir.join(name));
     let quality = |name: &str, key: &str, prefix: &str| quality_rows(&read(name)?, key, prefix);
     let game_tables = crate::paths::resolve_data_path("gametables");
@@ -267,7 +264,9 @@ fn parse_game_row<const N: usize>(
     Ok(row)
 }
 
-fn load_squish(dir: &Path) -> Result<Option<(u8, Vec<(f64, f64)>)>, String> {
+type SquishCurve = (u8, Vec<(f64, f64)>);
+
+fn load_squish(dir: &Path) -> Result<Option<SquishCurve>, String> {
     let eras = level_rows(
         &CsvTable::read(&dir.join("ItemSquishEra.csv"))?,
         "ID",

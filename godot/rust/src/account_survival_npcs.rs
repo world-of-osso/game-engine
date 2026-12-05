@@ -2,6 +2,9 @@
 //! docs/specs/survival-mode.md sections 15, 16): the server's dialogs, barter, mission
 //! and vehicle messages, and the survivor's requests (`SurvivalChannel`).
 
+type NpcDecoder =
+    fn(ProtocolMessage) -> Result<Result<SurvivalNpcMessage, ProtocolMessage>, String>;
+
 use game_engine_network::ProtocolMessage;
 use shared::protocol::{
     SurvivalBarterAction, SurvivalBarterClosed, SurvivalBarterFailed, SurvivalBarterRequest,
@@ -53,9 +56,7 @@ fn survival_npc_message(
     message: ProtocolMessage,
 ) -> Result<Result<SurvivalNpcMessage, ProtocolMessage>, String> {
     use SurvivalNpcMessage as M;
-    let decoders: [fn(
-        ProtocolMessage,
-    ) -> Result<Result<SurvivalNpcMessage, ProtocolMessage>, String>; 19] = [
+    let decoders: [NpcDecoder; 19] = [
         |m| as_variant(m, M::Dialog),
         |m| as_variant(m, M::Result),
         |m| as_variant(m, M::Closed),

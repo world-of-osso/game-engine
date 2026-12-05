@@ -427,6 +427,13 @@ fn all40_specs_main_rects_and_hero_dialog_columns_fit_both_skins() {
     for fdid in hero_atlas_files {
         let bytes = std::fs::read(data.join(format!("textures/{fdid}.blp"))).unwrap();
         let image = game_engine_core::blp::decode_rgba(&bytes).unwrap();
-        assert!(image.pixels.chunks_exact(4).any(|pixel| pixel[3] != 0));
+        assert!(
+            image
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[3] != 0)
+        );
     }
 }

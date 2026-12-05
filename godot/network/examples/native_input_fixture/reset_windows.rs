@@ -227,10 +227,8 @@ fn find_md21_portal_chunk(bytes: &[u8]) -> Result<(usize, usize), String> {
         if end > bytes.len() {
             return Err("Truncated portal chunk".into());
         }
-        if &bytes[chunk..chunk + 4] == b"MD21" {
-            if md21.replace((chunk + 8, end)).is_some() {
-                return Err("Duplicate MD21 portal chunk".into());
-            }
+        if &bytes[chunk..chunk + 4] == b"MD21" && md21.replace((chunk + 8, end)).is_some() {
+            return Err("Duplicate MD21 portal chunk".into());
         }
         chunk = end;
     }
@@ -425,13 +423,13 @@ fn stage_fixture_csv(data: &Path) -> Result<(), String> {
 pub(super) fn run(
     app: &mut App,
     child: &mut FixtureChild,
-    mut lines: ClientLines,
-    readers: Vec<thread::JoinHandle<()>>,
+    output: (ClientLines, Vec<thread::JoinHandle<()>>),
     repo: &Path,
     config: &FixtureConfig,
     project: &Path,
     address: SocketAddr,
 ) -> Result<(), String> {
+    let (mut lines, readers) = output;
     let mut selected = None;
     let mut remote = None;
     let mut readers = Some(readers);

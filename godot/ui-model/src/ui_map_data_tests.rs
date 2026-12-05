@@ -190,7 +190,7 @@ fn survival_story_multiple_sites_of_one_objective_keep_distinct_minimap_pins() {
 
     const WESTFALL: u32 = 52;
     const FURLBROW: [f32; 3] = [-9878.77, 1358.26, 43.30];
-    const MOLSEN: [f32; 3] = [-10031.60, 1274.97, 43.83];
+    const MOLSEN: [f32; 3] = [-10_031.6, 1274.97, 43.83];
     let granary = |position, label: &str| SurvivalStoryPoi {
         objective_id: 201,
         map_id: EASTERN_KINGDOMS_MAP,
@@ -274,11 +274,11 @@ fn housing_dedicated_map_follows_assignment_relation_not_names_or_edit_bounds() 
     assert_eq!(maps.map_for_system(999999, 2).unwrap(), None);
     // Independent UiMapAssignment68589 and NeighborhoodPlot417 source coordinates.
     let actual = maps
-        .map_position(2401, 2735, [2942.743896484375, -214.265625, 113.112846])
+        .map_position(2401, 2735, [2_942.744, -214.265_63, 113.112_85])
         .unwrap();
     let expected = [
-        (2935.419921875 + 214.265625) / (2935.419921875 + 2454.169921875),
-        (4762.5 - 2942.743896484375) / (4762.5 - 1168.75),
+        (2_935.42 + 214.265_63) / (2_935.42 + 2_454.17),
+        (4762.5 - 2_942.744) / (4762.5 - 1168.75),
     ];
     assert!(close(actual, expected));
     assert!(!maps.art(2401).unwrap().placed_tiles().is_empty());

@@ -115,7 +115,7 @@ fn ramp_lip_full_stockade_walks_from_captured_feet_onto_landing() {
     let mut feet = start;
     for _ in 0..7 {
         let frame = crate::gameplay::MovementFrame {
-            direction: [0.96152194, 0.0, -0.27472818],
+            direction: [0.961_521_9, 0.0, -0.27472818],
             speed: 7.0,
             vertical: 0.0,
         };
@@ -529,7 +529,9 @@ fn outdoor_adt_camera_orbit_stops_before_the_actual_terrain_surface() {
             parsed.root.chunks.iter().flat_map(move |chunk| {
                 let mesh = game_engine_core::adt::chunk_geometry(chunk, Some(tile));
                 mesh.indices
-                    .chunks_exact(3)
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
                     .map(|face| {
                         [face[0], face[1], face[2]]
                             .map(|index| Vec3::from_array(mesh.positions[index as usize]))

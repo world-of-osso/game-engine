@@ -96,6 +96,8 @@ mod readycheck_afk;
 mod reputation_status_bar;
 mod rezrtap;
 mod roster_mapping;
+#[path = "../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
 mod routed_item_catalog;
 mod scenarios;
 mod selection_lists;

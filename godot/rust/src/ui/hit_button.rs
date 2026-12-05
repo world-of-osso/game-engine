@@ -5,7 +5,7 @@ use godot::prelude::*;
 #[derive(GodotClass)]
 #[class(init, base=Button)]
 pub(super) struct RegistryButton {
-    base: Base<Button>,
+    base_handle: Base<Button>,
     pub(super) hit_rect_insets: [f32; 4],
 }
 

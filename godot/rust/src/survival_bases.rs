@@ -190,23 +190,6 @@ fn viewport_in_ui_units(viewport: [f32; 2], scale: f32) -> [f32; 2] {
     [viewport[0] / scale, viewport[1] / scale]
 }
 
-#[cfg(test)]
-mod tests {
-    use super::viewport_in_ui_units;
-
-    #[test]
-    fn survival_canvas_viewport_uses_the_effective_ui_scale() {
-        assert_eq!(
-            viewport_in_ui_units([1920.0, 1080.0], 1.0),
-            [1920.0, 1080.0]
-        );
-        assert_eq!(
-            viewport_in_ui_units([1920.0, 1080.0], 0.75),
-            [2560.0, 1440.0]
-        );
-    }
-}
-
 impl crate::GameClient {
     /// The build and panel canvases share the effective UIParent scale with error text.
     fn ui_viewport(&self) -> [f32; 2] {
@@ -819,5 +802,22 @@ impl crate::GameClient {
             .send_survival_base(deposit)
             .map_err(|error| error.0)?;
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::viewport_in_ui_units;
+
+    #[test]
+    fn survival_canvas_viewport_uses_the_effective_ui_scale() {
+        assert_eq!(
+            viewport_in_ui_units([1920.0, 1080.0], 1.0),
+            [1920.0, 1080.0]
+        );
+        assert_eq!(
+            viewport_in_ui_units([1920.0, 1080.0], 0.75),
+            [2560.0, 1440.0]
+        );
     }
 }

@@ -130,10 +130,10 @@ impl ToyBox {
         self.catalog = catalog;
         self.received = true;
         self.new_toys.extend(&learned);
-        if let Some(id) = learned.last() {
-            if let Some(index) = self.filtered().iter().position(|toy| toy.item_id == *id) {
-                self.page = index / PAGE_SIZE;
-            }
+        if let Some(id) = learned.last()
+            && let Some(index) = self.filtered().iter().position(|toy| toy.item_id == *id)
+        {
+            self.page = index / PAGE_SIZE;
         }
         self.page = self.page.min(self.page_count() - 1);
     }

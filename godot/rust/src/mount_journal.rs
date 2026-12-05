@@ -13,7 +13,7 @@ use game_engine_ui_model::merchant::Click;
 use godot::prelude::*;
 
 // Mount scene 4's camera yaw is 2.61999989 rad (150.1°); the preview camera is front-on.
-const RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS: f32 = 2.619_999_89;
+const RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS: f32 = 2.62;
 const DEFAULT_PREVIEW_YAW: f32 = std::f32::consts::PI - RETAIL_MOUNT_SCENE_CAMERA_YAW_RADIANS;
 
 pub(crate) struct MountJournal {
@@ -130,9 +130,7 @@ impl GameClient {
         self.mount_journal.view.receive(update);
     }
     fn collections_action_pressed(&self) -> Option<InputAction> {
-        let Some(viewport) = self.base().get_viewport() else {
-            return None;
-        };
+        let viewport = self.base().get_viewport()?;
         let keyboard = !viewport
             .gui_get_focus_owner()
             .is_some_and(|focus| focus.is_class("LineEdit") || focus.is_class("TextEdit"));
@@ -188,17 +186,16 @@ impl GameClient {
             let Some((action, right, _)) = alternate else {
                 break;
             };
-            if right {
-                if let Some(id) = action
+            if right
+                && let Some(id) = action
                     .strip_prefix("mount:select:")
                     .and_then(|id| id.parse::<u32>().ok())
-                {
-                    self.mount_journal.view.selected = Some(id);
-                    let at = ui
-                        .bind()
-                        .read_cursor_relative_to_frame("CollectionsJournal")?;
-                    self.mount_journal.view.context = Some((id, at));
-                }
+            {
+                self.mount_journal.view.selected = Some(id);
+                let at = ui
+                    .bind()
+                    .read_cursor_relative_to_frame("CollectionsJournal")?;
+                self.mount_journal.view.context = Some((id, at));
             }
         }
         loop {
@@ -400,13 +397,12 @@ impl GameClient {
             .ui
             .as_ref()
             .and_then(|ui| ui.bind().frame_viewport_rect(MODEL));
-        if let Some([x, y, width, height]) = bounds {
-            if Rect2::new(Vector2::new(x, y), Vector2::new(width, height))
+        if let Some([x, y, width, height]) = bounds
+            && Rect2::new(Vector2::new(x, y), Vector2::new(width, height))
                 .contains_point(button.get_position())
-            {
-                self.mount_journal.dragging = button.is_pressed();
-                return true;
-            }
+        {
+            self.mount_journal.dragging = button.is_pressed();
+            return true;
         }
         false
     }

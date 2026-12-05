@@ -125,7 +125,7 @@ pub fn portrait_party_frame_screen(ctx: &SharedContext) -> Element {
         .get::<PortraitPartyFrameState>()
         .expect("PortraitPartyFrameState");
     let skin = *ctx.get::<ActiveSkin>().expect("active skin");
-    portrait_party_frame(&state, &hud_layout(ctx).party, skin)
+    portrait_party_frame(state, &hud_layout(ctx).party, skin)
 }
 
 pub fn portrait_party_frame(

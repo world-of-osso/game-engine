@@ -97,9 +97,12 @@ fn read_light_data_row(row: &CsvRow<'_>) -> Result<LightDataRow<[f32; 3]>, Strin
     })
 }
 
-pub(crate) fn csv_rows(
-    source: &str,
-) -> Result<(HashMap<String, usize>, impl Iterator<Item = (usize, &str)>), String> {
+type CsvRows<'a> = (
+    HashMap<String, usize>,
+    std::iter::Enumerate<std::str::Lines<'a>>,
+);
+
+pub(crate) fn csv_rows(source: &str) -> Result<CsvRows<'_>, String> {
     let mut lines = source.lines();
     let header = lines
         .next()

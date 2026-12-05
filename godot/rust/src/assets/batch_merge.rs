@@ -8,6 +8,8 @@
 //! pixels do not depend on the order their triangles are drawn in. Models whose geosets
 //! change after assembly (the character creation preview) are not merged.
 
+type MergedMeshes = RefCell<HashMap<(String, Vec<usize>), Gd<ArrayMesh>>>;
+
 use std::{cell::RefCell, collections::BTreeMap, collections::HashMap};
 
 use game_engine_core::{
@@ -55,7 +57,7 @@ impl MergeKey {
 thread_local! {
     /// Merged surfaces by model file and drawn submeshes: units of one model with the same
     /// geosets share them, as `MESHES` shares single batches.
-    static MERGED: RefCell<HashMap<(String, Vec<usize>), Gd<ArrayMesh>>> =
+    static MERGED: MergedMeshes =
         RefCell::new(HashMap::new());
 }
 

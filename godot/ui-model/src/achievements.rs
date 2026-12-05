@@ -299,10 +299,10 @@ impl AchievementWindow {
         if self.summary.is_none() {
             requests.push(QueryAchievementCatalog::Summary { scope: self.scope });
         }
-        if let Some(category_id) = self.selected_category {
-            if !self.pages.get(&category_id).is_some_and(|page| page.loaded) {
-                requests.push(self.category_request(category_id, 0));
-            }
+        if let Some(category_id) = self.selected_category
+            && !self.pages.get(&category_id).is_some_and(|page| page.loaded)
+        {
+            requests.push(self.category_request(category_id, 0));
         }
     }
     fn select_action(&mut self, action: &str, requests: &mut Vec<QueryAchievementCatalog>) {
@@ -351,13 +351,13 @@ impl AchievementWindow {
             .and_then(|id| id.parse().ok())
         {
             self.toggle_tracking(id);
-            if let Some(entry) = self.tracked.iter().find(|entry| entry.achievement_id == id) {
-                if let Some(after_id) = entry.next_criteria_id {
-                    requests.push(QueryAchievementCatalog::Criteria {
-                        achievement_id: id,
-                        after_id,
-                    });
-                }
+            if let Some(entry) = self.tracked.iter().find(|entry| entry.achievement_id == id)
+                && let Some(after_id) = entry.next_criteria_id
+            {
+                requests.push(QueryAchievementCatalog::Criteria {
+                    achievement_id: id,
+                    after_id,
+                });
             }
         } else if let Some(id) = action
             .strip_prefix("achievement:open:")
@@ -399,23 +399,21 @@ impl AchievementWindow {
         } else if let Some(id) = action
             .strip_prefix("achievement:row:")
             .and_then(|id| id.parse().ok())
-        {
-            if self
+            && self
                 .displayed_entries()
                 .iter()
                 .any(|entry| entry.achievement_id == id)
-            {
-                if self.full_search {
-                    self.open_achievement(id, requests);
+        {
+            if self.full_search {
+                self.open_achievement(id, requests);
+            } else {
+                self.selected_achievement = Some(id);
+                self.expanded_achievement = if self.expanded_achievement == Some(id) {
+                    None
                 } else {
-                    self.selected_achievement = Some(id);
-                    self.expanded_achievement = if self.expanded_achievement == Some(id) {
-                        None
-                    } else {
-                        Some(id)
-                    };
-                    self.criterion_offset = 0;
-                }
+                    Some(id)
+                };
+                self.criterion_offset = 0;
             }
         }
     }
@@ -479,10 +477,10 @@ impl AchievementWindow {
             }
             return;
         }
-        if let Some(category_id) = self.selected_category {
-            if let Some(after_id) = self.pages.get(&category_id).and_then(|page| page.next) {
-                requests.push(self.category_request(category_id, after_id));
-            }
+        if let Some(category_id) = self.selected_category
+            && let Some(after_id) = self.pages.get(&category_id).and_then(|page| page.next)
+        {
+            requests.push(self.category_request(category_id, after_id));
         }
     }
     fn advance_criteria(&mut self, requests: &mut Vec<QueryAchievementCatalog>) {

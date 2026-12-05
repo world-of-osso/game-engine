@@ -100,8 +100,7 @@ impl FloodWater {
                 zone,
                 minutes,
                 parent,
-                terrain,
-                objects,
+                (terrain, objects),
                 map_id,
             )?;
         }
@@ -138,10 +137,10 @@ fn sync_surface(
     zone: &SurvivalFloodZone,
     minutes: f64,
     parent: &mut Gd<Node3D>,
-    terrain: &StreamedTerrain,
-    objects: &mut TerrainObjects,
+    ground: (&StreamedTerrain, &mut TerrainObjects),
     map_id: u32,
 ) -> Result<(), String> {
+    let (terrain, objects) = ground;
     if zone.map_id != map_id {
         release_surface(surface);
         return Ok(());

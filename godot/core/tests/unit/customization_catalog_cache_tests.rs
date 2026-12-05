@@ -238,8 +238,10 @@ fn skyborne_compositor_uses_forever_layouts_without_replacing_retail() {
         assert_eq!((width, height), dimensions);
         assert!(
             pixels
-                .chunks_exact(4)
-                .all(|pixel| pixel == [9, 18, 27, 255])
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|pixel| *pixel == [9, 18, 27, 255])
         );
     }
     std::fs::remove_file(&forever_cache).unwrap();

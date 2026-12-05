@@ -120,7 +120,9 @@ fn drop_texture(data_root: &Path, fdid: u32) -> Result<(Gd<ImageTexture>, f32), 
         .map_err(|error| format!("Weather texture {fdid}: {error}"))?;
     let peak = rgba
         .pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|pixel| pixel[3])
         .max()
         .unwrap_or(0);

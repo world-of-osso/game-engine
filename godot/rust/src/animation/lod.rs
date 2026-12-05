@@ -54,7 +54,10 @@ impl AnimationLod {
     pub fn samples_frame(self, frame: u64, owner: u64) -> bool {
         match self {
             Self::Full => true,
-            Self::Strided(stride) => frame.wrapping_add(owner) % stride == 0,
+            Self::Strided(stride) => {
+                assert_ne!(stride, 0, "animation sample stride must be nonzero");
+                frame.wrapping_add(owner).is_multiple_of(stride)
+            }
             Self::Frozen => false,
         }
     }

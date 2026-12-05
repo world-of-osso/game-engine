@@ -491,14 +491,14 @@ impl GameClient {
                 } {
                     self.account.send_survival_boat(boat, request)?;
                 }
-            } else if let Some(state) = &vehicle {
-                if let Some(request) = if leave {
+            } else if let Some(state) = &vehicle
+                && let Some(request) = if leave {
                     Some(SurvivalVehicleAction::Dismount)
                 } else {
                     index.and_then(|index| button_request(state.kind, index))
-                } {
-                    self.account.send_survival_vehicle(state.vehicle, request)?;
                 }
+            {
+                self.account.send_survival_vehicle(state.vehicle, request)?;
             }
         }
     }

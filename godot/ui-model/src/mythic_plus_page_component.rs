@@ -296,7 +296,7 @@ fn dungeon_icon(
 ) -> Element {
     let name = format!("ChallengesDungeonIcon{}", index + 1);
     let art = dungeon_icon_art(dungeon, &name, size);
-    let tooltip_text = dungeon.best.as_ref().map(|best| best_run_tooltip(best));
+    let tooltip_text = dungeon.best.as_ref().map(best_run_tooltip);
     rsx! {
         button {
             name: {DynName(name)},

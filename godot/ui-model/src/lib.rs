@@ -2,6 +2,9 @@
 #[cfg(test)]
 #[path = "../../core/src/db2_test_support.rs"]
 mod db2_test_support;
+#[cfg(test)]
+#[path = "../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
 
 pub mod reputation_status_bar;
 

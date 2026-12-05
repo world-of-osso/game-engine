@@ -40,7 +40,7 @@ pub(super) fn uses_colored_text(frame: &Frame) -> bool {
 
 fn move_text_children(old: &Gd<Control>, new: &Gd<Control>) {
     for mut child in old.get_children().iter_shared() {
-        if child.get_name().to_string() != super::PARTS_NODE {
+        if child.get_name() != super::PARTS_NODE {
             child.reparent_ex(new).keep_global_transform(false).done();
         }
     }

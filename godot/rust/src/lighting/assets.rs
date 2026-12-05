@@ -592,30 +592,27 @@ fn parse_light_params(path: &Path) -> Result<LightParamsRows, String> {
     let mut alphas = HashMap::new();
     let mut flags = HashMap::new();
     let mut skyboxes = HashMap::new();
-    lines
-        .filter(|line| !line.is_empty())
-        .map(|line| {
-            let values: Vec<_> = line.split(',').collect();
-            let number = |index: usize| {
-                values
-                    .get(index)
-                    .and_then(|value| value.parse::<f32>().ok())
-                    .ok_or_else(|| format!("{}: invalid row {line:?}", path.display()))
-            };
-            let id = number(columns[0])? as u32;
-            let liquid = LiquidAlphas {
-                river: [number(columns[1])?, number(columns[2])?],
-                ocean: [number(columns[3])?, number(columns[4])?],
-            };
-            alphas.insert(id, liquid);
-            flags.insert(id, number(columns[5])? as u32);
-            let skybox = number(columns[6])? as u32;
-            if skybox != 0 {
-                skyboxes.insert(id, skybox);
-            }
-            Ok(())
-        })
-        .collect::<Result<(), String>>()?;
+    lines.filter(|line| !line.is_empty()).try_for_each(|line| {
+        let values: Vec<_> = line.split(',').collect();
+        let number = |index: usize| {
+            values
+                .get(index)
+                .and_then(|value| value.parse::<f32>().ok())
+                .ok_or_else(|| format!("{}: invalid row {line:?}", path.display()))
+        };
+        let id = number(columns[0])? as u32;
+        let liquid = LiquidAlphas {
+            river: [number(columns[1])?, number(columns[2])?],
+            ocean: [number(columns[3])?, number(columns[4])?],
+        };
+        alphas.insert(id, liquid);
+        flags.insert(id, number(columns[5])? as u32);
+        let skybox = number(columns[6])? as u32;
+        if skybox != 0 {
+            skyboxes.insert(id, skybox);
+        }
+        Ok::<(), String>(())
+    })?;
     Ok((alphas, flags, skyboxes))
 }
 

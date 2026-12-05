@@ -297,8 +297,7 @@ pub(crate) enum ChatOpenKey {
 /// The chat key a pressed, non-repeat key event is, if any.
 /// `/trade`, whatever follows it: the slash command ignores its argument.
 fn is_trade_command(line: &str) -> bool {
-    line.trim()
-        .split_whitespace()
+    line.split_whitespace()
         .next()
         .is_some_and(|word| word.eq_ignore_ascii_case("/trade"))
 }
@@ -636,7 +635,7 @@ impl crate::GameClient {
             && self.base().get_viewport().is_some_and(|viewport| {
                 viewport
                     .gui_get_focus_owner()
-                    .is_some_and(|focus| focus.get_name() == StringName::from(CHAT_EDITBOX.0))
+                    .is_some_and(|focus| focus.get_name() == CHAT_EDITBOX.0)
             })
     }
 

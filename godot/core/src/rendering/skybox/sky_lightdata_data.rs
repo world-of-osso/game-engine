@@ -87,7 +87,7 @@ const FOG_FAR_CLIP: f32 = 1000.0;
 pub fn retail_fog<C>(colors: &SkyColorSet<C>) -> RetailFog {
     RetailFog {
         start: FOG_FAR_CLIP.min(3000.0) * colors.fog_scaler,
-        end: FOG_FAR_CLIP.max(277.5).min(FOG_FAR_CLIP),
+        end: FOG_FAR_CLIP,
         density: colors.fog_density * 0.000_5,
     }
 }
@@ -108,7 +108,7 @@ pub fn wmo_retail_fog(end: f32, start_scalar: f32) -> RetailFog {
     };
     RetailFog {
         start: fog_start.max(0.0),
-        end: FOG_FAR_CLIP.max(277.5).min(FOG_FAR_CLIP),
+        end: FOG_FAR_CLIP,
         density: density * 0.000_5,
     }
 }

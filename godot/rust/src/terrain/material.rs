@@ -544,7 +544,9 @@ fn world_box(transform: Affine3A, min: Vec3, max: Vec3) -> (Vec3, Vec3) {
 fn collision_from_geometry(geometry: &adt::Geometry) -> Gd<ConcavePolygonShape3D> {
     let faces: Vec<Vector3> = geometry
         .indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .flat_map(|triangle| [triangle[0], triangle[2], triangle[1]])
         .map(|index| Vector3::from_array(geometry.positions[index as usize]))
         .collect();
@@ -674,7 +676,14 @@ mod tests {
                 // Original DEFAULT_LAYER_PARAMS: no height scale, unit offset, 1x brightness.
                 assert_eq!(inputs.layer_params, [[0.0, 1.0, 0.0, 1.0]; 4]);
                 assert_eq!(inputs.animation, [[0.0; 4]; 4]);
-                assert!(inputs.alpha.chunks_exact(4).all(|px| px == [0, 0, 0, 255]));
+                assert!(
+                    inputs
+                        .alpha
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .all(|px| *px == [0, 0, 0, 255])
+                );
             }
         }
         assert!(untextured > 0, "scene {scene_id} has no MCLY-less chunk");
