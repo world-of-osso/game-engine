@@ -1,7 +1,7 @@
 """Pinned local journal cache acceptance; no guessed encounter or item identities."""
 from contextlib import closing
 import importlib.util
-import os
+from fixture_requirements import require_fixture_path
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -15,10 +15,13 @@ class JournalImportTests(unittest.TestCase):
     def test_local_journal_retains_hierarchy_and_loot_difficulty(self):
         module = importlib.util.module_from_spec(SPEC)
         SPEC.loader.exec_module(module)
-        source = Path(os.environ['ADVENTURE_GUIDE_SOURCE'])
+        source = require_fixture_path('ADVENTURE_GUIDE_SOURCE', 'the pinned Adventure Guide source directory')
+        definitions = require_fixture_path('ADVENTURE_GUIDE_DEFINITIONS', 'the pinned Adventure Guide DBD directory')
+        items = require_fixture_path('ADVENTURE_GUIDE_ITEMS', 'the matching item catalog')
+        world = require_fixture_path('ADVENTURE_GUIDE_WORLD', 'the matching world database')
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / 'journal.sqlite'
-            module.import_cache(source / 'db2', Path(os.environ['ADVENTURE_GUIDE_DEFINITIONS']), output, Path(os.environ['ADVENTURE_GUIDE_ITEMS']), Path(os.environ['ADVENTURE_GUIDE_WORLD']))
+            module.import_cache(source / 'db2', definitions, output, items, world)
             with closing(sqlite3.connect(output)) as conn:
                 encounter = conn.execute('SELECT ID,Name_lang,JournalInstanceID,FirstSectionID FROM JournalEncounter WHERE ID=663').fetchone()
                 self.assertEqual(encounter[1], 'Jandice Barov')
@@ -39,12 +42,13 @@ class JournalImportTests(unittest.TestCase):
     def test_rejects_mismatched_layout_without_replacing_cache(self):
         module = importlib.util.module_from_spec(SPEC)
         SPEC.loader.exec_module(module)
-        source = Path(os.environ['ADVENTURE_GUIDE_SOURCE'])
+        source = require_fixture_path('ADVENTURE_GUIDE_SOURCE', 'the pinned Adventure Guide source directory')
+        definitions = require_fixture_path('ADVENTURE_GUIDE_DEFINITIONS', 'the pinned Adventure Guide DBD directory')
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / 'journal.sqlite'
             out.write_bytes(b'old cache')
             with self.assertRaisesRegex(ValueError, 'layout'):
-                module.read_table('JournalTier', source / 'db2/1237438.db2', Path(os.environ['ADVENTURE_GUIDE_DEFINITIONS']) / 'JournalTier.dbd')
+                module.read_table('JournalTier', source / 'db2/1237438.db2', definitions / 'JournalTier.dbd')
             self.assertEqual(out.read_bytes(), b'old cache')
 
 

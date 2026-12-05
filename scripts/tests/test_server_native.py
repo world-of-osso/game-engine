@@ -1,6 +1,7 @@
 """Native server adapters execute Cargo in the checkout with its real data."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -84,7 +85,7 @@ raise SystemExit(int(os.environ.get('CARGO_STATUS', '0')))
     def test_real_cargo_resolves_protocol_override_and_checkout_data(self):
         (self.root / 'Cargo.toml').write_text(
             '[package]\nname="server"\nversion="0.1.0"\nedition="2024"\n'
-            '[dependencies]\nshared-protocol={path="../shared-protocol"}\n'
+            '[dev-dependencies]\nshared-protocol={path="../shared-protocol"}\n'
         )
         (self.root / 'Cargo.lock').write_text(
             'version = 4\n[[package]]\nname = "server"\nversion = "0.1.0"\n'
@@ -108,7 +109,11 @@ raise SystemExit(int(os.environ.get('CARGO_STATUS', '0')))
         result = self.invoke('export', '--build-host', 'native', '--test')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('1 passed; 0 failed', result.stdout)
-        self.assertTrue((self.root / 'target/debug/deps').is_dir())
+        match = re.search(r'Running unittests src/lib\.rs \(([^)]+)\)', result.stdout)
+        self.assertIsNotNone(match, result.stdout)
+        executable = (self.root / match.group(1)).resolve()
+        self.assertTrue(executable.is_relative_to(self.root / 'target'), str(executable))
+        self.assertTrue(executable.is_file() and os.access(executable, os.X_OK), str(executable))
 
     def test_native_release_fails_before_cargo(self):
         for adapter in ('export',):

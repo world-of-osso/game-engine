@@ -15,7 +15,7 @@ class ReleaseRuntimeTest(unittest.TestCase):
             scripts = root / 'scripts'
             (scripts / 'godot').mkdir(parents=True)
             source = Path(__file__).parents[1]
-            for name in ('player_bundle.py', 'import_project.py'):
+            for name in ('player_bundle.py', 'import_project.py', 'runtime_listfile_bundle.py', 'db2_source.py'):
                 shutil.copy2(source / name, scripts / name)
             for name in ('pinned.sh', 'verify-runtime.py'):
                 shutil.copy2(source / 'godot' / name, scripts / 'godot' / name)

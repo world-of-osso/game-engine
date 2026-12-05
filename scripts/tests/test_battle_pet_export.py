@@ -1,5 +1,6 @@
 """Concrete Retail pet records from local CASC, not remotely sourced CSVs."""
 import csv
+from fixture_requirements import require_db2_definitions, require_db2_fixture
 from pathlib import Path
 import subprocess
 import sys
@@ -12,11 +13,14 @@ SOURCE = ROOT / "data/diagnostics/pets-2026-10-10"
 
 class BattlePetExportTests(unittest.TestCase):
     def export(self, table, fdid, source=SOURCE):
+        raw = require_db2_fixture(source / f'{fdid}.db2')
+        definitions = (ROOT / 'scripts/tests/fixtures/db2-dbd' if table in ('BattlePetSpecies', 'Creature')
+                       else require_db2_definitions(table))
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "export.csv"
             result = subprocess.run(
                 [sys.executable, str(ROOT / "scripts/export_db2_csv.py"),
-                 table, str(source / f"{fdid}.db2"), str(output)],
+                 table, str(raw), str(output), '--definitions', str(definitions)],
                 capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -28,7 +32,7 @@ class BattlePetExportTests(unittest.TestCase):
         self.assertEqual(rows[39]["CreatureID"], "2671")
         self.assertEqual(rows[39]["SummonSpellID"], "4055")
         self.assertEqual(rows[39]["PetTypeEnum"], "9")
-        self.assertIn("11 encrypted records dropped", report)
+        self.assertIn("'unreadable_records': 11,", report)
         self.assertEqual(len(rows), 2994)
 
     def test_effect_property_labels_preserve_all_six_string_offsets(self):
@@ -43,13 +47,13 @@ class BattlePetExportTests(unittest.TestCase):
     def test_decrypted_sections_export_strings_and_only_drop_unknown_keys(self):
         rows, report = self.export("BattlePetSpecies", 841622, SOURCE / "known-keys")
         self.assertEqual(len(rows), 3001)
-        self.assertIn("4 encrypted records dropped", report)
+        self.assertIn("'unreadable_records': 4,", report)
         self.assertEqual(rows[4893]["Description_lang"],
                          "The emerald sheen of this murloc is likely formed from constant grooming and a robust exercise routine.")
         creatures, report = self.export("Creature", 841631, SOURCE / "known-keys")
         self.assertEqual(creatures[239798]["Name_lang"], "Vereesa Windrunner")
         self.assertEqual(len(creatures), 23074)
-        self.assertIn("5 encrypted records dropped", report)
+        self.assertIn("'unreadable_records': 5,", report)
 
     def test_runtime_catalog_joins_species_to_local_creature_display(self):
         import json
@@ -81,7 +85,7 @@ class BattlePetExportTests(unittest.TestCase):
         self.assertEqual(rows[2671]["Name_lang"], "Mechanical Squirrel")
         self.assertEqual(rows[2671]["DisplayID_0"], "7937")
         self.assertEqual(rows[2671]["DisplayID_3"], "0")
-        self.assertIn("48 encrypted records dropped", report)
+        self.assertIn("'unreadable_records': 48,", report)
 
     def test_breed_quality_exports_float_not_raw_bits(self):
         rows, _ = self.export("BattlePetBreedQuality", 801578)

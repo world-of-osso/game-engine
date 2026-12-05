@@ -18,9 +18,10 @@ class EscortActiveSourceTests(unittest.TestCase):
     def test_projection_reads_only_active_csvs_and_preserves_all_selected_display_coverage(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / 'data/db2').mkdir(parents=True)
+            (root / 'data').mkdir()
             (root / 'scripts').symlink_to(ROOT / 'scripts', target_is_directory=True)
-            (root / 'data/db2/active').symlink_to(DATA / 'db2/active', target_is_directory=True)
+            (root / 'data/db2').symlink_to(DATA / 'db2', target_is_directory=True)
+            (root / 'data/provenance').symlink_to(DATA / 'provenance', target_is_directory=True)
             (root / 'data/cache').symlink_to(DATA / 'cache', target_is_directory=True)
             (root / 'data/community-listfile.csv').symlink_to(DATA / 'community-listfile.csv')
             output = root / 'escort.sqlite'

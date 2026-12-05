@@ -1,24 +1,25 @@
 """Pinned local-CASC behavioral export proof, not source-shape assertions."""
 import csv
-import importlib.util
+import subprocess
+import sys
+from fixture_requirements import require_db2_definitions, require_db2_fixture
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "export_db2_csv.py"
-SPEC = importlib.util.spec_from_file_location("export_cooldown_assist", SCRIPT)
-EXPORT = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(EXPORT)
 ASSETS = Path(__file__).resolve().parents[2] / "data/diagnostics/cooldown-assist-2026-10-11"
 
 
 class CooldownAssistExportTests(unittest.TestCase):
     def export(self, table, fdid, assets=ASSETS):
-        with tempfile.TemporaryDirectory(dir=ASSETS.parent) as tmp:
+        source = require_db2_fixture(assets / f'{fdid}.db2')
+        with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "table.csv"
-            with patch("sys.argv", [str(SCRIPT), table, str(assets / f"{fdid}.db2"), str(output)]):
-                EXPORT.main()
+            result = subprocess.run([sys.executable, str(SCRIPT), table, str(source), str(output),
+                                     '--definitions', str(require_db2_definitions(table))],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
             with output.open() as stream:
                 return list(csv.DictReader(stream))
 

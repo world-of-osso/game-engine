@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import import_forever_skyborne as importer
+from db2_route_fixture import write_retail_csv_routes
 
 
 class RefreshTests(unittest.TestCase):
@@ -46,7 +47,7 @@ class RefreshTests(unittest.TestCase):
             (root / "db2/active").mkdir(parents=True)
             (root / "db2" / importer.BUILD).mkdir()
             (root / "db2/active/Map.csv").write_text("ID\n0\n")
-            (root / "db2/active/receipt.json").write_text('{"identity":{"product":"wow","build":"12.1.5.70391"}}')
+            write_retail_csv_routes(root, build='12.1.5.70391')
             for name, raw in current.items():
                 folder = root / ("textures" if name.endswith(".blp") else "models")
                 folder.mkdir(exist_ok=True)

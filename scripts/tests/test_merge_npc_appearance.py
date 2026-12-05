@@ -62,6 +62,8 @@ class MergeNpcAppearanceTests(unittest.TestCase):
 
     def test_local_companion_catalog_drives_strict_importer_display_roots(self):
         source = ROOT / "data/diagnostics/pets-2026-10-10"
+        required = source / 'appearance-db2/1264997.db2'
+        self.assertTrue(required.is_file(), f'Missing pinned NPC appearance fixture: {required}')
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "pets.sqlite"
             result = subprocess.run([sys.executable, str(ROOT / "scripts/import_npc_appearance.py"),

@@ -18,6 +18,12 @@ HEADER = b'OSSPACK\x01'
 CHUNKER = Path(__file__).resolve().parents[1] / 'target/release/launcher-pack-chunks'
 
 
+def require_chunker():
+    if not CHUNKER.is_file():
+        raise FileNotFoundError(f'{CHUNKER}: build the release launcher-pack-chunks helper before building packs (docs/specs/launcher-pack-files.md)')
+    return CHUNKER
+
+
 def chunk_group(relative):
     parts = relative.split('/')
     if parts[0] == 'data' and len(parts) > 2:
@@ -81,7 +87,7 @@ def build_packs(source, output, input_manifest=None, source_map=None, source_sta
     if needs_index:
         input_paths = [str(Path(source_map[name]).resolve()) if source_map is not None else name
                        for name in needs_index]
-        result = subprocess.run([str(CHUNKER), str(source)], input=json.dumps(input_paths),
+        result = subprocess.run([str(require_chunker()), str(source)], input=json.dumps(input_paths),
                                 text=True, stdout=subprocess.PIPE, check=True)
         indexed.update(zip(needs_index, json.loads(result.stdout), strict=True))
     for relative, expected in paths:
