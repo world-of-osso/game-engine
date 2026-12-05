@@ -1704,11 +1704,11 @@ fn apply_object_animation(
                     object.display_id
                 )
             })?;
-        let result = player
+
+        player
             .bind_mut()
             .play_game_object_clip(animation.animation_id, animation.looping, fallbacks)
-            .map_err(|error| format!("Gameobject display {}: {error}", object.display_id));
-        result
+            .map_err(|error| format!("Gameobject display {}: {error}", object.display_id))
     })
 }
 

@@ -635,7 +635,8 @@ pub(crate) fn read_inputs_for_registry(
 
 fn guild_input_names(session: &GuildRanksSession) -> impl Iterator<Item = String> {
     let tabs = session.state().map_or(0, |state| state.tab_names.len());
-    let names = [
+
+    [
         GOLD_BOX.to_owned(),
         INVITE_BOX.to_owned(),
         PROFILE_BOX.to_owned(),
@@ -647,8 +648,7 @@ fn guild_input_names(session: &GuildRanksSession) -> impl Iterator<Item = String
     .chain(
         (0..session.state().map_or(0, |state| state.ranks.len()))
             .map(|index| format!("GuildRankOrderName{index}")),
-    );
-    names
+    )
 }
 
 #[cfg(test)]
