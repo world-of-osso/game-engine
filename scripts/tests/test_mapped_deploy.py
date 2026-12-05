@@ -133,11 +133,14 @@ else:
                 'UiTextureAtlasMember.csv': 'UiTextureAtlasID',
                 'UiTextureAtlas.csv': 'ID,FileDataID,UiTextureAtlasSetID',
             }
-            for version in ('active', '1.60.1.70938'):
+            from db2_route_fixture import write_retail_csv_routes
+            for version, build, product in (('active', '12.1.5.70961', 'wow'),
+                                             ('1.60.1.70938', '1.60.1.70938', 'wowf')):
                 table_dir = root / 'data/db2' / version
                 table_dir.mkdir(parents=True)
                 for name, columns in db2_tables.items():
                     (table_dir / name).write_text(columns + '\n')
+                write_retail_csv_routes(root / 'data', table_dir, build, product)
             asset = root / 'data/textures/example.blp'
             asset.write_bytes(b'asset')
             windows = root / 'windows'

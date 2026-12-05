@@ -23,7 +23,7 @@ def housing_tag_refresh_fixture(directory):
     snapshot.mkdir(parents=True)
     destination = output / 'client-data'
     (destination / 'cache').mkdir(parents=True)
-    receipt = {'identity': {'build_key': '88d5e8ef05ec5a8446cdec93d142d7c6', 'build': build},
+    receipt = {'identity': {'product': 'wow', 'build_key': '88d5e8ef05ec5a8446cdec93d142d7c6', 'build': build},
                'tables': {}, 'unavailable': {}}
     exports = {
         'DataTagXHouseDecorRecord': (7570371, '5557A217', 'ID,DataTagID,HouseDecorID\n1531,66,1693\n'),
@@ -39,6 +39,7 @@ def housing_tag_refresh_fixture(directory):
             'csv_sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
             'db2_sha256': 'fixture-byte-receipt', 'id_column': 'ID',
         }
+    (snapshot / 'receipt.json').write_text(json.dumps(receipt))
     baseline = engine / 'data/cache/housing.sqlite'
     with sqlite3.connect(baseline) as db:
         db.executescript('''
@@ -89,6 +90,7 @@ class RefreshConsumersTest(unittest.TestCase):
             receipt['unavailable']['DataTagInfo'] = {
                 'fdid': missing['fdid'], 'reason': 'absent from authenticated local root'}
             (args.output / 'db2/12.1.5.70448/DataTagInfo.csv').unlink()
+            (args.output / 'db2/12.1.5.70448/receipt.json').write_text(json.dumps(receipt))
             prepare_housing_cache(args, receipt, destination)
             with sqlite3.connect(destination / 'cache/housing.sqlite') as db:
                 self.assertEqual(db.execute(
