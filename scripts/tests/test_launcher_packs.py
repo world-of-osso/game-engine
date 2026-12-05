@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from launcher_packs import build_packs
+from launcher_packs import build_packs, require_chunker
 
 
 class PackTests(unittest.TestCase):
@@ -56,7 +56,7 @@ class PackTests(unittest.TestCase):
             (root / 'small').write_bytes(b'launcher golden fixture\n')
             (root / 'data/textures/random').write_bytes(hashlib.shake_256(b'launcher pack golden').digest(6 * 1024 * 1024))
             (root / 'data/textures/max').write_bytes(bytes(5 * 1024 * 1024))
-            binary = Path(__file__).resolve().parents[2] / 'target/release/launcher-pack-chunks'
+            binary = require_chunker()
             paths = [entry['path'] for entry in golden['manifest']['files']]
             result = subprocess.run([str(binary), str(root)], input=json.dumps(paths), text=True, capture_output=True, check=True)
             files = json.loads(result.stdout)
