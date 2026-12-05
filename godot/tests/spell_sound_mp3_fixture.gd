@@ -35,11 +35,15 @@ func run_test() -> void:
 			return
 		print("SPELL_MP3_PLAY fdid=%d class=%s duration=%.3f" % [fdid, player.stream.get_class(), stream.get_length()])
 		player.stop()
+		player.stream = null
 		player.queue_free()
+		await process_frame
 		var looping: AudioStream = decoder.decode(fdid, true, bytes)
 		if not looping is AudioStreamMP3 or not looping.loop:
 			fail("MP3 loop policy did not survive decoding")
 			return
+	# AudioServer retires stopped playback on its own mix cycle.
+	await create_timer(0.1).timeout
 	quit(0)
 
 func fail(message: String) -> void:
