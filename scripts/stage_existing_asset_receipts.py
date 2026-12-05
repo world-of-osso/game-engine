@@ -5,9 +5,12 @@ from collections import Counter, defaultdict
 from contextlib import ExitStack, closing
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import tempfile
 
 from apply_mount_model_assets import index_hashes, sha
 from classify_pinned_census_frontier import routed_table
@@ -76,29 +79,51 @@ def select_source(roots, md5, authored):
     return None, 'authored_content_mismatch' if authored else 'no_matching_content_key'
 
 
-def contains_mp3_frame(raw):
-    offset = raw.find(b'\xff')
-    while 0 <= offset <= len(raw) - 4:
-        header, rate = raw[offset + 1:offset + 3]
-        frame_sync = header & 0xe0 == 0xe0
-        valid_version = (header >> 3) & 3 != 1
-        valid_layer = (header >> 1) & 3 != 0
-        valid_bitrate = rate >> 4 != 15
-        valid_sample_rate = rate & 0x0c != 0x0c
-        if frame_sync and valid_version and valid_layer and valid_bitrate and valid_sample_rate:
-            return True
-        offset = raw.find(b'\xff', offset + 1)
-    return False
+def native_mp3_acceptance(paths, godot_bin, project, scratch_parent):
+    """Use the production NativeSound decoder, including format precedence."""
+    if not paths:
+        return [], ''
+    if godot_bin is None or project is None:
+        raise ValueError('MP3 receipts require --godot-bin and --godot-project for native decode')
+    with tempfile.TemporaryDirectory(dir=scratch_parent, prefix='mp3-native-') as directory:
+        root = Path(directory)
+        (root / 'music').mkdir()
+        links = ['fdid,a,enabled,b,c,d,e,f,g,area_id,h,i\n']
+        for index, path in enumerate(paths, 1):
+            (root / 'music' / f'{index}.mp3').symlink_to(path.resolve(strict=True))
+            links.append(f'{index},0,1,0,0,0,0,0,0,{index},0,0\n')
+        (root / 'music_zone_links.csv').write_text(''.join(links))
+        (root / 'music_manifest.csv').write_text('fdid,extracted,wow_path,area_ids\n')
+        env = {**os.environ, 'GAME_ENGINE_MP3_RECEIPT_FIXTURE': str(root),
+               'GAME_ENGINE_MP3_RECEIPT_COUNT': str(len(paths))}
+        for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME'):
+            path = root / name.lower()
+            path.mkdir()
+            env[name] = str(path)
+        command = [str(godot_bin), '--headless', '--audio-driver', 'Dummy', '--path', str(project),
+                   '-s', 'res://tests/native_mp3_receipt_acceptance.gd']
+        result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=max(120, len(paths)))
+        log = result.stdout + result.stderr
+        if result.returncode:
+            raise ValueError(f'native MP3 verification failed ({result.returncode}): {log[-4000:]}')
+        rows = [json.loads(line) for line in (root / 'results.jsonl').open()]
+        if [r['index'] for r in rows] != list(range(1, len(paths) + 1)):
+            raise ValueError('incomplete native MP3 verification result')
+        return rows, log
 
 
-def validate_format(raw, kind, content_key):
-    if kind == 'mp3':
-        # Match native sound::load_stream/is_mp3_frame format selection. Keep
-        # authenticated bytes unchanged; Godot searches for the first frame.
-        if not (raw.startswith(b'ID3') or contains_mp3_frame(raw)):
-            raise ValueError('expected native MP3 ID3 or MPEG frame header')
-    else:
-        check_format(raw, kind, content_key)
+def qualify_native_mp3(classified, data, args):
+    selected = [r for r in classified if r['type'] == 'mp3' and r['status'] == 'staged']
+    paths = [runtime_path(data, r['path']) for r in selected]
+    rows, log = native_mp3_acceptance(paths, args.godot_bin, args.godot_project, args.package.parent)
+    for result, path, native in zip(selected, paths, rows, strict=True):
+        if sha(path) != result['canonical_sha256']:
+            raise ValueError(f'{path}: payload changed during native MP3 verification')
+        result['native_mp3_decode'] = native
+        if not (native['accepted'] and native['exact_bytes'] and native['decoded_seconds'] > 0):
+            result.update(status='format_rejected', error='production loader rejected MP3')
+            del result['receipt']
+    return log
 
 
 def asset_identity(row):
@@ -161,7 +186,10 @@ def inspect_asset(row, records, data, roots, routes):
         return dict(evidence, status=selection)
     ck, ek = candidates[build]
     try:
-        validate_format(raw, row['type'], ck)
+        # MP3 admission requires the batch production decoder after root and
+        # encoding authentication, not a Python approximation of its header gate.
+        if row['type'] != 'mp3':
+            check_format(raw, row['type'], ck)
     except ValueError as error:
         return dict(evidence, status='format_rejected', error=str(error))
     receipt = {'product': 'wow', 'actual_build': BUILDS[build], 'version': BUILDS[build], 'build_config': build,
@@ -206,10 +234,13 @@ def stage(args):
     encoding = {key: encoding_keys((source_paths[key] / 'encoding.bin').read_bytes(), keys) for key, keys in wanted.items()}
     for result in classified:
         qualify_encoding(result, encoding)
+    native_log = qualify_native_mp3(classified, data, args)
     if source_hashes != {key: {name: sha(path / name) for name in ('resolution.sqlite', 'encoding.bin')} for key, path in source_paths.items()}:
         raise ValueError('exact source inputs changed during authentication')
     package.mkdir(exist_ok=False)
     proof = package / '_proof'; proof.mkdir()
+    if native_log:
+        (proof / 'native-mp3-decode.log').write_text(native_log)
     new = package / LEDGER; new.parent.mkdir()
     shutil.copyfile(old, new)
     if sha(new) != args.ledger_sha256 or sha(old) != args.ledger_sha256:
@@ -228,9 +259,18 @@ def stage(args):
     manifest = {'canonical_data': str(data), 'package': str(package), 'expected_index_inputs': inputs,
                 'artifacts': artifacts, 'added_bytes': 0}
     (package / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    (proof / 'source-identities.json').write_text(json.dumps({'builds': BUILDS, 'source_hashes': source_hashes,
-        'inventory_sha256': sha(args.inventory), 'census_manifest_sha256': args.census_sha256,
-        'ledger_before_sha256': args.ledger_sha256, 'authored_table_routes': routes}, indent=2) + '\n')
+    source_identity = {'builds': BUILDS, 'source_hashes': source_hashes,
+                       'inventory_sha256': sha(args.inventory), 'census_manifest_sha256': args.census_sha256,
+                       'ledger_before_sha256': args.ledger_sha256, 'authored_table_routes': routes}
+    if native_log:
+        source_identity['native_mp3_decoder'] = {
+            'godot_bin': str(args.godot_bin), 'godot_sha256': sha(args.godot_bin),
+            'project': str(args.godot_project),
+            'extension_descriptor_sha256': sha(args.godot_project / 'game_engine.gdextension'),
+            'debug_extension_sha256': sha(args.godot_project.parent / 'target/debug/libgame_engine_godot.so'),
+            'fixture_sha256': sha(args.godot_project / 'tests/native_mp3_receipt_acceptance.gd'),
+        }
+    (proof / 'source-identities.json').write_text(json.dumps(source_identity, indent=2) + '\n')
     summary = {f'{kind}:{status}': value for (kind, status), value in sorted(counts.items())}
     (proof / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps(summary, indent=2))
@@ -242,6 +282,8 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     for name in ('ledger-sha256', 'census-sha256'):
         parser.add_argument('--' + name, required=True)
+    parser.add_argument('--godot-bin', type=Path)
+    parser.add_argument('--godot-project', type=Path)
     stage(parser.parse_args())
 
 

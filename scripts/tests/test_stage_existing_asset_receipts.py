@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from stage_existing_asset_receipts import HIST, PIN, ROOT_TABLES, inspect_asset, qualify_encoding, select_source, stage, validate_format
+from stage_existing_asset_receipts import HIST, PIN, ROOT_TABLES, inspect_asset, native_mp3_acceptance, qualify_encoding, select_source, stage
 from stage_pinned_asset_gaps import LEDGER
 
 
@@ -43,12 +43,12 @@ class ExistingReceiptTests(unittest.TestCase):
         self.assertEqual(select_source(roots, 'p', {PIN, HIST}), (None, 'multiple_authored_builds'))
         self.assertEqual(select_source({PIN: ('h', 'e'), HIST: ('h', 'e')}, 'h', set())[0], PIN)
 
-    def test_mp3_native_header_selection(self):
-        for raw in (b'ID3 metadata', b'\xff\xfb\x90\x00', b'\0' * 522 + b'\xff\xfb\xa0\x04', b'\0' * 417 + b'\xff\xfb\x90\x04'):
-            validate_format(raw, 'mp3', hashlib.md5(raw).hexdigest())
-        for raw in (b'OggS', b'', b'\0' * 1024, b'\xff\xfb\xff\x00'):
-            with self.assertRaisesRegex(ValueError, 'native MP3'):
-                validate_format(raw, 'mp3', '')
+    def test_mp3_admission_requires_native_decoder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'track.mp3'
+            path.write_bytes(b'\xff\xfb\x90\x00')
+            with self.assertRaisesRegex(ValueError, 'native decode'):
+                native_mp3_acceptance([path], None, None, Path(folder))
 
     def test_encoding_requires_size_and_selected_key(self):
         receipt = {'build_config': PIN, 'content_key': 'a'*32, 'encoding_key': 'b'*32, 'size': 10}
@@ -78,7 +78,7 @@ class ExistingReceiptTests(unittest.TestCase):
             write_root(cache/'wow'/HIST/'schema-2', b'BLP2 another build')
             inventory = root/'inventory.jsonl'; inventory.write_text(json.dumps(fixture_row(path, raw))+'\n')
             digest = hashlib.sha256(old).hexdigest()
-            stage(SimpleNamespace(data=data, cache=cache, package=package, inventory=inventory, ledger_sha256=digest, census_sha256='0'*64))
+            stage(SimpleNamespace(data=data, cache=cache, package=package, inventory=inventory, ledger_sha256=digest, census_sha256='0'*64, godot_bin=None, godot_project=None))
             manifest = json.loads((package/'manifest.json').read_text())
             self.assertEqual([a['path'] for a in manifest['artifacts']], [LEDGER])
             self.assertEqual(manifest['artifacts'][0]['expected_before_sha256'], digest)
