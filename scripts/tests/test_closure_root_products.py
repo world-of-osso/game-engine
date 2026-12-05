@@ -615,6 +615,27 @@ class RootProductTests(unittest.TestCase):
         )
         self.assertEqual(result["summary"]["missing"], 0)
 
+        world = self.empty_world()
+        with closing(sqlite3.connect(world)) as db:
+            db.executescript("""
+                CREATE TABLE content_item(ID,DisplayInfoID);
+                INSERT INTO content_item VALUES(1,30);
+                CREATE TABLE skyborne_content_item(ID,DisplayInfoID);
+                INSERT INTO skyborne_content_item VALUES(1,30);
+            """)
+        full = self.graph()
+        seed_catalogs(full, world, dict(self.config, items="all"))
+        self.assertEqual(full.seeds['world_selection']['items'], [
+            {"id": 1, "definition_source": "Retail"},
+            {"id": 1, "definition_source": "Forever70205"},
+        ])
+        audited = full.run()
+        self.assertEqual(
+            {(row["requested_product"], row["fdid"]) for row in audited["assets"]},
+            {("wow", 10), ("wow_classic_beta", 20)},
+        )
+        self.assertFalse(any(issue['code'] == 'missing_item_definition_source' for issue in audited['unresolved']))
+
     def test_missing_display_source_never_guesses_from_graph_or_csv(self):
         self.cache(
             "creature_display.sqlite",
