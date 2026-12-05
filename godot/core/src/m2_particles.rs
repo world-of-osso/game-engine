@@ -7,6 +7,7 @@
 //! model-space emitter (flag 0x10) simulates in its generator frame, any other in
 //! the caller's world axes, into which the caller converts WoW gravity and wind.
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3, Vec4};
+use std::cmp::Ordering;
 
 use crate::asset::m2_format::m2_anim;
 use crate::m2::{AnimTime, ParticleEmitter};
@@ -578,7 +579,7 @@ impl EmitterSim {
         density: f32,
         ground: &mut GroundQuery<'_>,
     ) {
-        if shape(emitter).is_none() || !(dt > 0.0) {
+        if shape(emitter).is_none() || dt.partial_cmp(&0.0) != Some(Ordering::Greater) {
             return;
         }
         let previous = self.emitter_to_world.w_axis.truncate();
@@ -625,7 +626,7 @@ impl EmitterSim {
         follow: Vec3,
         ground: &mut GroundQuery<'_>,
     ) {
-        if !(dt > 0.0) {
+        if dt.partial_cmp(&0.0) != Some(Ordering::Greater) {
             return;
         }
         self.age_particles(emitter, dt, self.particles.len());
@@ -783,7 +784,7 @@ impl EmitterSim {
         ground: &mut GroundQuery<'_>,
         parent: Option<ParentMotion>,
     ) {
-        if !self.enabled || !(dt > 0.0) {
+        if !self.enabled || dt.partial_cmp(&0.0) != Some(Ordering::Greater) {
             return;
         }
         let rate = (self.props.emission_rate
