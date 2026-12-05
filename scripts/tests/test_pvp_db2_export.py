@@ -1,5 +1,6 @@
 """Behavioral exports against the pinned, locally recovered CASC records."""
 import csv
+from fixture_requirements import require_db2_definitions
 from pathlib import Path
 import subprocess
 import sys
@@ -14,7 +15,10 @@ class PvpExports(unittest.TestCase):
     def export(self, table, fdid):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "out.csv"
-            subprocess.run([sys.executable, str(SCRIPT), table, str(SOURCE / f"{fdid}.db2"), str(target)], check=True)
+            definitions = SOURCE.parent / 'db2-dbd' if table == 'CurrencyTypes' else require_db2_definitions(table)
+            result = subprocess.run([sys.executable, str(SCRIPT), table, str(SOURCE / f'{fdid}.db2'), str(target),
+                                     '--definitions', str(definitions)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
             with target.open() as handle:
                 return {int(row["ID"]): row for row in csv.DictReader(handle)}
 

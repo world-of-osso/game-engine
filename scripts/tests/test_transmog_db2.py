@@ -21,10 +21,10 @@ class TransmogDb2Tests(unittest.TestCase):
             ('SpellItemEnchantment', 1362771, '1898', {'Name_lang':'Lifestealing', 'IconFileDataID':'136130'}),
         ]
         source = require_fixture_path('TRANSMOG_DB2_DIR', 'the pinned Retail 12.1.0.69933 transmog DB2 directory')
-        definitions = require_db2_definitions()
         with tempfile.TemporaryDirectory() as directory:
             for table, fdid, identity, expected in cases:
                 with self.subTest(table=table):
+                    definitions = require_db2_definitions(table)
                     output = Path(directory) / f'{table}.csv'
                     run = subprocess.run([sys.executable, str(EXPORTER), table, str(source / f'{fdid}.db2'), str(output), '--definitions', str(definitions)], capture_output=True, text=True)
                     self.assertEqual(run.returncode, 0, run.stderr)

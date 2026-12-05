@@ -13,5 +13,15 @@ def require_fixture_path(variable, description):
     return path
 
 
-def require_db2_definitions():
-    return require_fixture_path('DB2_TEST_DEFINITIONS', 'a pinned WoWDBDefs definitions directory matching the DB2 fixtures')
+def require_db2_definitions(table):
+    root = require_fixture_path('DB2_TEST_DEFINITIONS', 'a pinned WoWDBDefs definitions directory matching the DB2 fixtures')
+    path = root / f'{table}.dbd'
+    if not path.is_file():
+        raise FileNotFoundError(f'DB2_TEST_DEFINITIONS={root}: missing exact layout definition {path.name}')
+    return root
+
+
+def require_db2_fixture(path):
+    if not path.is_file():
+        raise FileNotFoundError(f'Missing pinned raw DB2 test fixture: {path}')
+    return path

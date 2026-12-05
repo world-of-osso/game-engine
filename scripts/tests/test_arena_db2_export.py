@@ -1,14 +1,12 @@
 import csv
-import importlib.util
+import subprocess
+import sys
+from fixture_requirements import require_db2_definitions
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'export_db2_csv.py'
-SPEC = importlib.util.spec_from_file_location('arena_export', SCRIPT)
-EXPORT = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(EXPORT)
 
 
 class ArenaExportTest(unittest.TestCase):
@@ -16,8 +14,10 @@ class ArenaExportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'BattlemasterList.csv'
             source = Path(__file__).with_name('fixtures') / 'pvp-1360265.db2'
-            with patch('sys.argv', [str(SCRIPT), 'BattlemasterList', str(source), str(output)]):
-                EXPORT.main()
+            result = subprocess.run([sys.executable, str(SCRIPT), 'BattlemasterList', str(source), str(output),
+                                     '--definitions', str(require_db2_definitions('BattlemasterList'))],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
             with output.open() as stream:
                 rows = {int(r['ID']): r for r in csv.DictReader(stream)}
             self.assertEqual(rows[8]['Name_lang'], 'Ruins of Lordaeron')

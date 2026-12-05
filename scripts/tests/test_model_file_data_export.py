@@ -31,8 +31,13 @@ class ModelFileDataExportTests(unittest.TestCase):
             source = Path(directory) / "table.db2"
             output = Path(directory) / "table.csv"
             source.write_bytes(model_table(layout))
+            (Path(directory) / 'ModelFileData.dbd').write_text(
+                'COLUMNS\nfloat GeoBox\nint FileDataID\nint Flags\nint LodCount\nint ModelResourcesID\n\n'
+                'LAYOUT 2AE4E788\nGeoBox[6]\n$id$FileDataID<u32>\nFlags<u32>\nLodCount<u32>\nModelResourcesID<u32>\n'
+            )
             result = subprocess.run(
-                ["python3", str(ROOT / "scripts/export_db2_csv.py"), "ModelFileData", str(source), str(output)],
+                ["python3", str(ROOT / "scripts/export_db2_csv.py"), "ModelFileData", str(source), str(output),
+                 '--definitions', directory],
                 capture_output=True, text=True,
             )
             rows = []
@@ -44,13 +49,14 @@ class ModelFileDataExportTests(unittest.TestCase):
     def test_inline_id_after_bbox_and_resource_are_exported(self):
         result, rows = self.export()
         self.assertEqual(result.returncode, 0, result.stderr)
+        bbox = {f'GeoBox_{i}': str(value) for i, value in enumerate((-1, -2, -3, 1, 2, 3))}
         self.assertEqual(rows, [
-            {"FileDataID": "42", "Flags": "2", "LodCount": "3", "ModelResourcesID": "18251"},
-            {"FileDataID": "7567115", "Flags": "0", "LodCount": "0", "ModelResourcesID": "85100"},
+            {**bbox, "FileDataID": "42", "Flags": "2", "LodCount": "3", "ModelResourcesID": "18251"},
+            {**bbox, "FileDataID": "7567115", "Flags": "0", "LodCount": "0", "ModelResourcesID": "85100"},
         ])
 
     def test_different_layout_is_rejected_before_csv_creation(self):
         result, rows = self.export(0x12345678)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("layout 12345678, expected 2AE4E788", result.stderr)
+        self.assertIn("ModelFileData.dbd: layout 12345678 absent", result.stderr)
         self.assertEqual(rows, [])

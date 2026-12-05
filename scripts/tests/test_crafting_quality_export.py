@@ -1,25 +1,23 @@
 """Authored crafting tiers and inventory overlays from pinned local Retail CASC."""
 import csv
-import importlib.util
+import subprocess
+from fixture_requirements import require_db2_definitions, require_db2_fixture
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("export_db2_csv", ROOT / "scripts/export_db2_csv.py")
-exporter = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(exporter)
 
 
 class CraftingQualityExportTests(unittest.TestCase):
     def export(self, table, fdid):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "table.csv"
-            args = ["export", table, str(ROOT / f"data/dbfilesclient/{fdid}.db2"), str(output)]
-            with patch.object(sys, "argv", args):
-                exporter.main()
+            source = require_db2_fixture(ROOT / f'data/dbfilesclient/{fdid}.db2')
+            result = subprocess.run([sys.executable, str(ROOT / 'scripts/export_db2_csv.py'), table, str(source), str(output),
+                                     '--definitions', str(require_db2_definitions(table))], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
             with output.open() as handle:
                 return {int(row["ID"]): row for row in csv.DictReader(handle)}
 
