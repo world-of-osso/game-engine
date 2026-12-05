@@ -70,12 +70,15 @@ class ReleaseIconExceptions(unittest.TestCase):
             }))
             (forever / "Item.csv").write_text("ID,IconFileDataID\n271655,7813752\n2,102\n")
             (forever / "ItemAppearance.csv").write_text("ID,DefaultIconFileDataID\n130040,7813752\n")
+            write_retail_csv_routes(root / 'data', forever, '1.60.1.70205', 'wow_classic_beta')
+            (forever / 'receipt.json').rename(forever.parent / 'receipt.json')
             installed_forever = root / "data/db2/1.60.1.71139"
             installed_forever.mkdir()
             (installed_forever / "receipt.json").write_text(json.dumps({
                 "identity": {"product": "wowf", "build": "1.60.1.71139"},
             }))
             (installed_forever / "Item.csv").write_text("ID,IconFileDataID\n271656,7813753\n")
+            write_retail_csv_routes(root / 'data', installed_forever, '1.60.1.71139', 'wowf')
             extractor = root / "casc-local"
             extractor.write_text(f"#!{sys.executable}\n" + """\
 import json, os, sys

@@ -28,6 +28,12 @@ class NonModelReceiptTests(unittest.TestCase):
         path = self.data / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
+        if relative == 'db2/fixture/receipt.json':
+            from db2_route_fixture import route_fixture_table
+            document = json.loads(raw)
+            for name in document['tables']:
+                route_fixture_table(self.data, path.parent / f'{name}.csv', path,
+                                    document['identity']['product'])
         return path
 
     def graph(self, product="wow"):

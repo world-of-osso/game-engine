@@ -9,6 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
+from db2_route_fixture import write_retail_csv_routes
 import closure_seeds
 
 
@@ -27,6 +28,7 @@ class GameObjectRootsTests(unittest.TestCase):
         csv.write_text(
             "ID,FileDataID\n2690,200010\n2700,200011\n2701,200012\n2702,200013\n"
         )
+        write_retail_csv_routes(self.data, csv.parent)
         raw = b"MD20" + bytes(124)
         (self.data / "models/200010.m2").write_bytes(
             chunk("MD21", raw) + chunk("SFID", struct.pack("<I", 505852))

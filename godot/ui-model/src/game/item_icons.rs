@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use shared::item_data::ItemDefinitionSource;
 
-use crate::csv_util::{header_index, open_csv, open_retail_alias, parse_csv_line};
+use crate::csv_util::{header_index, open_csv, parse_csv_line};
 use crate::spell_catalog::SPELL_DB2_BUILD;
 
 #[derive(Debug)]
@@ -56,7 +56,7 @@ fn load_source_item_icon_catalog() -> Result<SourceItemIconCatalogs, String> {
     let data_dir = crate::paths::resolve_data_path("");
     let retail_item_dir = data_dir.join("db2").join(SPELL_DB2_BUILD);
     let retail = load_item_icon_map_from(&retail_item_dir, || {
-        load_item_icons_from(&data_dir, open_retail_alias)
+        load_item_icons_from(&data_dir, open_csv)
     })?;
     let forever_dir = data_dir.join(crate::item_catalog::FOREVER_ITEM_DIR);
     let forever = load_item_icon_map_from(&forever_dir, || {
@@ -69,7 +69,7 @@ fn load_source_item_icon_catalog() -> Result<SourceItemIconCatalogs, String> {
 }
 
 pub(crate) fn load_item_icons() -> Result<HashMap<u32, u32>, String> {
-    load_item_icons_from(&crate::paths::resolve_data_path(""), open_retail_alias)
+    load_item_icons_from(&crate::paths::resolve_data_path(""), open_csv)
 }
 
 pub(crate) fn load_item_icons_from(

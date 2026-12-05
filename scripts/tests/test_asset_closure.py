@@ -70,6 +70,9 @@ class ClosureTests(unittest.TestCase):
         dest = self.data / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
+        if dest.parent == self.data / 'db2/fixture' and dest.suffix == '.csv':
+            from db2_route_fixture import write_retail_csv_routes
+            write_retail_csv_routes(self.data, dest.parent)
 
     def closure(self, fdid=1, kind="adt"):
         tool = self.tool.RawByteGraph(

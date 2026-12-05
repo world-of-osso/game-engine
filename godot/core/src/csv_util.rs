@@ -2,23 +2,14 @@ use std::fs::File;
 use std::io::{self, BufRead, Read};
 use std::path::Path;
 
-/// Open a CSV. Runtime DB2 catalogs require a selected receipt and matching bytes.
+/// Open a DB2 CSV only after selecting its receipt and verifying its bytes.
 pub fn open_csv(path: &Path) -> io::Result<File> {
     crate::db2_source::open_routed_csv(path)
-}
-
-/// Open a root-level Retail CSV with its explicit alias receipt.
-pub fn open_retail_alias(path: &Path) -> io::Result<File> {
-    crate::db2_source::open_retail_alias(path)
 }
 
 /// Read a CSV as UTF-8 with the same receipt checks as a streaming reader.
 pub fn read_csv_text(path: impl AsRef<Path>) -> io::Result<String> {
     read_utf8(open_csv(path.as_ref())?)
-}
-
-pub fn read_retail_alias_text(path: &Path) -> io::Result<String> {
-    read_utf8(open_retail_alias(path)?)
 }
 
 fn read_utf8(mut reader: File) -> io::Result<String> {
@@ -158,15 +149,6 @@ pub fn read_db2_rows(
     consume: impl FnMut(&Db2Row<'_>) -> Result<(), String>,
 ) -> Result<(), String> {
     let text = read_csv_text(path).map_err(|error| format!("read {}: {error}", path.display()))?;
-    parse_db2_rows(path, &text, consume)
-}
-
-pub(crate) fn read_retail_alias_rows(
-    path: &Path,
-    consume: impl FnMut(&Db2Row<'_>) -> Result<(), String>,
-) -> Result<(), String> {
-    let text = read_retail_alias_text(path)
-        .map_err(|error| format!("read {}: {error}", path.display()))?;
     parse_db2_rows(path, &text, consume)
 }
 

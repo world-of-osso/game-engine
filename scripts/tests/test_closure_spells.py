@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from asset_closure import RawByteGraph
+from db2_route_fixture import write_retail_csv_routes
 from closure_seeds import Catalogs
 
 
@@ -31,6 +32,7 @@ class SpellRootsTests(unittest.TestCase):
             root.mkdir(parents=True)
             for name, text in tables.items():
                 (root / (name + '.csv')).write_text(text)
+            write_retail_csv_routes(data, root)
             (data / 'sounds/spells').mkdir(parents=True)
             (data / 'sounds/spells/80.ogg').write_bytes(b'OggSfixture')
             graph = RawByteGraph(data, {80: 'sound/a.ogg', 81: 'sound/b.mp3'}, 'wow', 'fixture')

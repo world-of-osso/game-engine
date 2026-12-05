@@ -119,11 +119,12 @@ def extract_local_db2_tables(staging: Path) -> dict[str, Path]:
     return files
 
 
-def export_local_atlas_tables(db2_files: dict[str, Path], output: Path) -> dict[str, dict]:
+def export_local_atlas_tables(db2_files: dict[str, Path], output: Path) -> tuple[dict[str, dict], list[int]]:
     from server_db2 import db2_casc
 
     output.mkdir(parents=True, exist_ok=True)
     exported = {}
+    decoded_rows = {}
     available_keys = db2_casc.configured_key_census()
     for name, table in TABLES.items():
         relationship_column = table.get("relationship_column")
@@ -141,6 +142,7 @@ def export_local_atlas_tables(db2_files: dict[str, Path], output: Path) -> dict[
                 f"{table['fields']} fields"
             )
         csv_path = output / f"{name}.csv"
+        selected_rows = []
         with csv_path.open("w", newline="", encoding="utf-8") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow(table["columns"])
@@ -152,6 +154,8 @@ def export_local_atlas_tables(db2_files: dict[str, Path], output: Path) -> dict[
                 if len(values) != len(table["columns"]):
                     raise RuntimeError(f"{name} decoded a row with {len(values)} fields")
                 writer.writerow(values)
+                selected_rows.append(dict(zip(table['columns'], map(str, values), strict=True)))
+        decoded_rows[name] = selected_rows
         exported[name] = {
             "fdid": table["fdid"],
             "layout_hash": f"{header['layout_hash']:08x}",
@@ -159,20 +163,18 @@ def export_local_atlas_tables(db2_files: dict[str, Path], output: Path) -> dict[
             "db2_sha256": hashlib.sha256(db2_bytes).hexdigest(),
             "csv_sha256": hashlib.sha256(csv_path.read_bytes()).hexdigest(),
         }
-    validate_profession_sheet(output)
-    return exported
+    validate_profession_sheet(decoded_rows)
+    return exported, set_one_texture_ids(decoded_rows['UiTextureAtlas'])
 
 
-def validate_profession_sheet(directory: Path) -> None:
-    with (directory / "UiTextureAtlas.csv").open(newline="", encoding="utf-8") as stream:
-        atlases = {int(row["ID"]): row for row in csv.DictReader(stream)}
+def validate_profession_sheet(rows) -> None:
+    atlases = {int(row['ID']): row for row in rows['UiTextureAtlas']}
     sheet = atlases.get(4058)
     expected_sheet = ("8164391", "1", "512", "128")
     if sheet is None or tuple(sheet[field] for field in ["FileDataID", "UiTextureAtlasSetID", "AtlasWidth", "AtlasHeight"]) != expected_sheet:
         raise RuntimeError(f"unexpected profession atlas 4058 source row: {sheet}")
 
-    with (directory / "UiTextureAtlasMember.csv").open(newline="", encoding="utf-8") as stream:
-        members = {int(row["ID"]): row for row in csv.DictReader(stream)}
+    members = {int(row['ID']): row for row in rows['UiTextureAtlasMember']}
     ring = members.get(39296)
     expected_ring = {
         "CommittedName": "profession-ring-frame-c60",
@@ -187,13 +189,8 @@ def validate_profession_sheet(directory: Path) -> None:
         raise RuntimeError(f"unexpected profession ring source row: {ring}")
 
 
-def set_one_texture_ids(atlas_csv: Path) -> list[int]:
-    with atlas_csv.open(newline="", encoding="utf-8") as stream:
-        return sorted({
-            int(row["FileDataID"])
-            for row in csv.DictReader(stream)
-            if row["UiTextureAtlasSetID"] == "1"
-        })
+def set_one_texture_ids(rows) -> list[int]:
+    return sorted({int(row['FileDataID']) for row in rows if row['UiTextureAtlasSetID'] == '1'})
 
 
 def extract_local_textures(data: Path, staging: Path, fdids: list[int]) -> list[tuple[Path, Path]]:
@@ -257,8 +254,7 @@ def main() -> None:
         raw_db2.mkdir()
         db2_files = extract_local_db2_tables(raw_db2)
         tables = staging / "tables"
-        table_provenance = export_local_atlas_tables(db2_files, tables)
-        texture_ids = set_one_texture_ids(tables / "UiTextureAtlas.csv")
+        table_provenance, texture_ids = export_local_atlas_tables(db2_files, tables)
         texture_files = (
             []
             if args.tables_only

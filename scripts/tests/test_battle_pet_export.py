@@ -53,11 +53,19 @@ class BattlePetExportTests(unittest.TestCase):
 
     def test_runtime_catalog_joins_species_to_local_creature_display(self):
         import json
+        import shutil
+        from db2_route_fixture import write_retail_csv_routes
         with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "pets.json"
+            data = Path(directory)
+            pinned = data / 'db2/12.1.0.69933'
+            pinned.mkdir(parents=True)
+            for name in ('BattlePetSpecies.csv', 'Creature.csv'):
+                shutil.copy2(ROOT / 'data/db2/12.1.0.69933' / name, pinned / name)
+            write_retail_csv_routes(data, pinned, pinned.name)
+            output = data / 'pets.json'
             result = subprocess.run(
                 [sys.executable, str(ROOT / "scripts/export_pet_catalog.py"),
-                 str(ROOT / "data/db2/12.1.0.69933"), str(output)],
+                 str(pinned), str(output)],
                 capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)

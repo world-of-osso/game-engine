@@ -223,6 +223,9 @@ class EncryptedDb2PolicyTests(unittest.TestCase):
 
     def save(self):
         self.put("db2/fixture/receipt.json", json.dumps(self.document).encode())
+        from db2_route_fixture import route_fixture_table
+        route_fixture_table(self.data, self.data / 'db2/fixture/Map.csv',
+                            self.data / 'db2/fixture/receipt.json', 'wow')
 
     def graph(self):
         graph = ReceiptClosure(self.data, {}, "wow", "fixture")

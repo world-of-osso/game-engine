@@ -2833,7 +2833,7 @@ impl GameClient {
             );
         }
         if self.name_catalog.is_none() {
-            let names = char_create::NameCatalog::load(&self.data_root.join("NameGen.csv"));
+            let names = char_create::NameCatalog::load(&self.data_root);
             if let Err(error) = &names {
                 godot_error!("Random name control unavailable: {error}");
             }

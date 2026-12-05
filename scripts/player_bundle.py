@@ -18,7 +18,7 @@ from contextlib import closing
 from pathlib import Path
 
 from runtime_listfile_bundle import RUNTIME_LISTFILE_FILES, verify_runtime_listfile
-from db2_source import open_selected_csv, route_receipt_path
+from db2_source import open_csv, route_receipt_path
 
 
 DATA_DIRS = (
@@ -164,7 +164,7 @@ def copy_selected(root, destination, files, link=False):
 
 def read_db2_rows(root, table, version='active'):
     path = root / 'data/db2' / version / f'{table}.csv'
-    with open_selected_csv(path) as source:
+    with open_csv(path) as source:
         reader = csv.DictReader(source)
         if reader.fieldnames is None:
             raise ValueError(f'Empty DB2 table: {path}')

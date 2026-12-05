@@ -478,6 +478,7 @@ db2/active/UiTextureAtlasElement.csv
 db2/active/UiTextureAtlas.csv
 db2/active/UiTextureAtlasMember.csv
 db2/active/receipt.json
+db2/1.60.1.70938/receipt.json
 db2/1.60.1.70938/UiTextureAtlas.csv
 db2/1.60.1.70938/UiTextureAtlasElement.csv
 db2/1.60.1.70938/UiTextureAtlasMember.csv
@@ -1722,7 +1723,7 @@ models/901742.wmo
 models/920688.wmo
 models/948620.wmo
 models/948622.wmo
-NameGen.csv
+db2/active/NameGen.csv
 db2/1.60.1.70205/NameGen.csv
 
 # Stable Forever runtime catalogs; historical entries above remain for source tests.

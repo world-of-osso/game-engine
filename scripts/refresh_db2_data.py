@@ -16,6 +16,7 @@ import sys
 import apply_db2_install
 import db2_census
 import refresh_db2_install
+from db2_source import open_csv
 from refresh_db2_translations import regenerate_translations
 
 
@@ -111,7 +112,7 @@ def prepare_housing_cache(args, receipt, root):
         connection.execute('INSERT INTO housing_catalog_source VALUES(?,?,?,?,?,?,?,?,?,?)',
                            (identity['build_key'], table, info['fdid'], 'exported', info['layout'], info['rows'],
                             info['unreadable_records'], info['csv_sha256'], info['db2_sha256'], json.dumps(info)))
-        with (args.output / 'db2' / identity['build'] / f'{table}.csv').open(newline='') as stream:
+        with open_csv(args.output / 'db2' / identity['build'] / f'{table}.csv') as stream:
             connection.executemany('INSERT INTO housing_catalog_record VALUES(?,?,?,?)',
                                    ((identity['build_key'], table, int(row[info['id_column']]), json.dumps(row))
                                     for row in csv.DictReader(stream)))
@@ -189,7 +190,7 @@ def main():
     root = prepare_cache_root(args, receipt)
     regenerate_caches(args, receipt, root)
     prepare_housing_cache(args, receipt, root)
-    sources = [source for source in root.glob('*.csv') if source.stem in receipt['tables']
+    sources = [snapshot / source.name for source in root.glob('*.csv') if source.stem in receipt['tables']
                and (args.canonical_engine / 'data' / source.name).exists()]
     regenerate_translations(sources, args.output / 'translations' / receipt['identity']['build'], args.godot)
     census_output = args.output / 'census'

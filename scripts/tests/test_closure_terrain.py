@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from asset_closure import RawByteGraph
 from test_asset_closure import chunk, ints, model, wdt_fixture
+from db2_route_fixture import write_retail_csv_routes
 
 
 class TerrainTests(unittest.TestCase):
@@ -24,6 +25,7 @@ class TerrainTests(unittest.TestCase):
 
     def table(self, name, text):
         self.put(f'db2/fixture/{name}.csv', text.encode())
+        write_retail_csv_routes(self.data, self.data / 'db2/fixture')
 
     def run_adt(self, payload):
         self.graph = RawByteGraph(self.data, {}, 'wow', 'fixture')

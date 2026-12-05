@@ -22,24 +22,24 @@ def temporary_retail_csv_fixture(source, cleanup):
     return stage_retail_csv_fixture(source, Path(directory.name))
 
 
-def write_retail_csv_routes(data, directory=None, build='12.1.5.70448'):
+def write_retail_csv_routes(data, directory=None, build='12.1.5.70448', product='wow'):
     directory = directory or data / 'db2/active'
     receipt = directory / 'receipt.json'
     files = list(directory.glob('*.csv'))
     tables = {path.stem: {'csv_sha256': hashlib.sha256(path.read_bytes()).hexdigest()} for path in files}
-    receipt.write_text(json.dumps({'identity': {'product': 'wow', 'build': build, 'build_key': 'a' * 32},
+    receipt.write_text(json.dumps({'identity': {'product': product, 'build': build, 'build_key': 'a' * 32},
                                    'tables': tables}))
-    route = {'receipt': receipt.relative_to(data).as_posix(), 'product': 'wow'}
+    route = {'receipt': receipt.relative_to(data).as_posix(), 'product': product}
     (directory / 'receipt-routes.json').write_text(json.dumps({'tables': dict.fromkeys((p.name for p in files), route)}))
 
 
 def route_fixture_table(data, path, receipt, product, section='tables'):
-    for directory in ('db2/active', 'db2/forever'):
-        catalog = data / directory
-        if path.is_relative_to(catalog):
-            key = str(path.relative_to(catalog))
-            break
+    if path.is_relative_to(data / 'db2') and len(path.relative_to(data).parts) >= 3:
+        catalog = data / 'db2' / path.relative_to(data).parts[1]
+        key = str(path.relative_to(catalog))
     else:
+        catalog = None
+    if catalog is None:
         if section != 'aliases':
             return
         catalog, key = data / 'db2/active', path.name

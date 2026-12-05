@@ -98,7 +98,7 @@ pub(super) fn create(
 
 fn read_noon_colors(data_root: &Path) -> Result<SkyColors, String> {
     let path = data_root.join("LightData.csv");
-    let source = game_engine_core::csv_util::read_retail_alias_text(&path)
+    let source = game_engine_core::csv_util::read_csv_text(&path)
         .map_err(|error| format!("SkyboxDebug read {}: {error}", path.display()))?;
     let keyframes = parse_light_data_csv(&source)
         .map_err(|error| format!("SkyboxDebug parse {}: {error}", path.display()))?;

@@ -10,12 +10,12 @@ pub struct NameCatalog {
 }
 
 impl NameCatalog {
-    pub fn load(path: &Path) -> Result<Self, String> {
-        let mut catalog = Self::parse(&read_catalog(path)?)
+    pub fn load(data: &Path) -> Result<Self, String> {
+        let path = data
+            .join(game_engine_core::player_model_data::RETAIL_DB2_DIR)
+            .join("NameGen.csv");
+        let mut catalog = Self::parse(&read_catalog(&path)?)
             .map_err(|err| format!("Invalid {}: {err}", path.display()))?;
-        let data = path
-            .parent()
-            .ok_or_else(|| "Name catalog has no data directory".to_string())?;
         let forever = data
             .join(game_engine_core::player_model_data::FOREVER_DB2_DIR)
             .join("NameGen.csv");

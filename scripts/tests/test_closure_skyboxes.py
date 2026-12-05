@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asset_closure import RawByteGraph
 import closure_seeds
+from db2_route_fixture import write_retail_csv_routes
 
 
 class SkyboxRootsTests(unittest.TestCase):
@@ -38,7 +39,8 @@ class SkyboxRootsTests(unittest.TestCase):
         )
 
     def graph(self):
-        return RawByteGraph(self.data, {}, "wow_classic_beta", "fixture")
+        write_retail_csv_routes(self.data, self.data / 'db2/fixture', '1.60.1.70205', 'wow_classic_beta')
+        return RawByteGraph(self.data, {}, 'wow_classic_beta', 'fixture')
 
     def test_selected_map_all_slots_expose_skybox_skin_and_celestial(self):
         graph = self.graph()

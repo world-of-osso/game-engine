@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from db2_route_fixture import route_fixture_table, write_retail_csv_routes
-from db2_source import RETAIL_ROOT_ALIASES, open_csv, open_pinned_csv, open_selected_csv
+from db2_source import RETAIL_ROOT_ALIASES, open_csv
 import generate_music_manifest as music
 
 
@@ -47,7 +47,8 @@ class RoutedAliases(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 with open_csv(table):
                     self.fail('strict opener accepted an unrouted historical path')
-            with open_pinned_csv(table) as source:
+            write_retail_csv_routes(data, historical, historical.name)
+            with open_csv(table) as source:
                 self.assertEqual(source.read(), 'ID,Value\n2,historical\n')
 
     def test_any_loose_table_name_requires_an_alias_even_if_the_active_table_exists(self):
@@ -61,12 +62,9 @@ class RoutedAliases(unittest.TestCase):
             write_retail_csv_routes(data)
             for name in ('ModelFileData.csv', 'CreatureDisplayInfo.csv', 'ArbitraryTable.csv'):
                 with self.subTest(name=name):
-                    for opener in (open_csv, open_selected_csv):
-                        with self.assertRaisesRegex(ValueError, f'no aliases route for {name}'):
-                            with opener(data / name):
-                                self.fail('loose CSV had no route')
-                    with self.assertRaisesRegex(ValueError, 'expected an explicit versioned'):
-                        open_pinned_csv(data / name)
+                    with self.assertRaisesRegex(ValueError, f'no aliases route for {name}'):
+                        with open_csv(data / name):
+                            self.fail('loose CSV had no route')
 
     def test_spawn_anchor_cli_reader_checks_active_bytes(self):
         from test_creature_display_anchor_coverage import read_table

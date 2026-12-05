@@ -84,7 +84,7 @@ fn read_default_source(data_root: &Path) -> Result<DefaultSource, String> {
 
 fn read_scene_light_params_id(data_root: &Path, scene: &WarbandSceneEntry) -> Result<u32, String> {
     let path = data_root.join("Light.csv");
-    let text = game_engine_core::csv_util::read_retail_alias_text(&path)
+    let text = game_engine_core::csv_util::read_csv_text(&path)
         .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
     let lights = parse_light_csv(&text)?;
     let row = select_scene_light_row(&lights, scene)?;

@@ -147,36 +147,69 @@ fn stamp(receipt: &Value, product: &str, table: &Path) -> Option<TableStamp> {
 
 /// Open the exact CSV and authenticate it before giving the reader access to bytes.
 pub(crate) fn open_routed_csv(path: &Path) -> io::Result<File> {
-    if let Some(catalog) = runtime_catalog(path) {
-        let table = path.strip_prefix(catalog).expect("ancestor of the CSV");
-        let receipts = TableReceipts::for_catalog(catalog).map_err(io::Error::other)?;
-        return open_verified_csv(path, receipts, table, "tables");
+    if path.extension().is_none_or(|ext| ext != "csv")
+        || path.components().any(|part| part == Component::ParentDir)
+    {
+        return Err(io::Error::other(format!(
+            "invalid DB2 CSV path {}",
+            path.display()
+        )));
     }
-    File::open(path)
+    let stamp = read_csv_stamp(path)?;
+    let mut file = File::open(path)?;
+    verify_csv_sha256(&mut file, path, &stamp.csv_sha256)?;
+    Ok(file)
 }
 
-/// Open a root-level Retail projection using the index's alias map.
-pub(crate) fn open_retail_alias(path: &Path) -> io::Result<File> {
+fn read_csv_stamp(path: &Path) -> io::Result<TableStamp> {
+    if let Some(catalog) = runtime_catalog(path) {
+        let table = path.strip_prefix(catalog).expect("ancestor of the CSV");
+        let mut receipts = TableReceipts::for_catalog(catalog).map_err(io::Error::other)?;
+        return receipts.stamp(table, "tables").map_err(io::Error::other);
+    }
+    if let Some(catalog) = pinned_catalog(path) {
+        return read_pinned_stamp(path, catalog);
+    }
+    read_retail_alias_stamp(path)
+}
+
+fn read_retail_alias_stamp(path: &Path) -> io::Result<TableStamp> {
     let (Some(root), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "expected a DB2 CSV alias path",
         ));
     };
-    let receipts = TableReceipts::retail(root).map_err(io::Error::other)?;
-    open_verified_csv(path, receipts, Path::new(name), "aliases")
+    let mut receipts = TableReceipts::retail(root).map_err(io::Error::other)?;
+    receipts
+        .stamp(Path::new(name), "aliases")
+        .map_err(io::Error::other)
 }
 
-fn open_verified_csv(
-    path: &Path,
-    mut receipts: TableReceipts<'_>,
-    table: &Path,
-    section: &str,
-) -> io::Result<File> {
-    let stamp = receipts.stamp(table, section).map_err(io::Error::other)?;
-    let mut file = File::open(path)?;
-    verify_csv_sha256(&mut file, path, &stamp.csv_sha256)?;
-    Ok(file)
+fn pinned_catalog(path: &Path) -> Option<&Path> {
+    path.ancestors().skip(1).find(|dir| {
+        dir.parent().is_some_and(|parent| parent.ends_with("db2"))
+            && dir
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(valid_build)
+    })
+}
+
+fn read_pinned_stamp(path: &Path, catalog: &Path) -> io::Result<TableStamp> {
+    let receipt_path = catalog.join("receipt.json");
+    let receipt = read_json(&receipt_path).map_err(io::Error::other)?;
+    let identity = &receipt["identity"];
+    let product = identity["product"]
+        .as_str()
+        .filter(|product| matches!(*product, "wow" | "wowf" | "wow_classic_beta"));
+    let build = catalog.file_name().and_then(|name| name.to_str());
+    product
+        .filter(|_| identity["build"].as_str() == build)
+        .and_then(|product| stamp(&receipt, product, path))
+        .ok_or_else(|| {
+            io::Error::other(format!("invalid pinned DB2 receipt for {}", path.display()))
+        })
 }
 
 fn runtime_catalog(path: &Path) -> Option<&Path> {
@@ -241,4 +274,56 @@ pub(crate) fn namespace(keys: &[String]) -> String {
         hash.update([0]);
     }
     format!("{:x}", hash.finalize())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn routed_csv_refuses_unknown_loose_names_and_unreceipted_pinned_exports() {
+        let root = std::env::temp_dir().join(format!("db2-strict-{}", std::process::id()));
+        let active = root.join(RETAIL_DB2_DIR);
+        let pinned = root.join("db2/12.1.5.70448");
+        fs::create_dir_all(&active).unwrap();
+        fs::create_dir_all(&pinned).unwrap();
+        let name = "UnlistedTable.csv";
+        let raw = b"ID,Value\n1,original\n";
+        let loose = root.join(name);
+        let versioned = pinned.join(name);
+        for path in [&loose, &versioned, &active.join(name)] {
+            fs::write(path, raw).unwrap();
+        }
+        crate::routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.5.70448");
+        assert!(
+            open_routed_csv(&loose)
+                .unwrap_err()
+                .to_string()
+                .contains("no aliases route")
+        );
+        assert!(open_routed_csv(&versioned).is_err());
+        crate::routed_db2_fixture::write_routes_with_aliases(
+            &root,
+            &active,
+            "wow",
+            "12.1.5.70448",
+            &[name],
+        );
+        crate::routed_db2_fixture::write_routes(&root, &pinned, "wow", "12.1.5.70448");
+        for path in [&loose, &versioned] {
+            assert_eq!(
+                crate::csv_util::read_csv_text(path).unwrap().as_bytes(),
+                raw
+            );
+            fs::write(path, b"ID,Value\n1,changed\n").unwrap();
+            assert!(
+                open_routed_csv(path)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("SHA-256 differs")
+            );
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
 }

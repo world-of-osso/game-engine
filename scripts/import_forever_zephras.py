@@ -16,7 +16,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from db2_source import open_pinned_csv
+from db2_source import open_csv
 
 CASC_LOCAL = Path(
     "/syncthing/Sync/Projects/world-of-osso/asset-resolver/target/debug/casc-local"
@@ -226,7 +226,7 @@ def read_listfile(data):
 
 
 def import_closure(data):
-    with open_pinned_csv(data / 'db2' / BUILD / 'Map.csv') as handle:
+    with open_csv(data / 'db2' / BUILD / 'Map.csv') as handle:
         row = next(row for row in csv.DictReader(handle) if row["ID"] == "2991")
     wdt = int(row["WdtFileDataID"])
     names, paths = read_listfile(data)

@@ -10,11 +10,11 @@ import json
 from pathlib import Path
 import sys
 
-from db2_source import open_selected_csv
+from db2_source import open_csv
 
 
 def read_rows(path):
-    with open_selected_csv(path) as handle:
+    with open_csv(path) as handle:
         return list(csv.DictReader(handle))
 
 

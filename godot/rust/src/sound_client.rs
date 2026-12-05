@@ -33,7 +33,7 @@ pub(crate) fn start_sound_data(data_root: &Path) -> BackgroundLoad<SoundData> {
 
 fn read_area_parents(data_root: &Path) -> Result<HashMap<u32, u32>, String> {
     let path = data_root.join("AreaTable.csv");
-    let file = game_engine_core::csv_util::open_retail_alias(&path)
+    let file = game_engine_core::csv_util::open_csv(&path)
         .map_err(|error| format!("Cannot open {}: {error}", path.display()))?;
     load_area_parents(BufReader::new(file), &path)
 }

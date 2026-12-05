@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from refresh_db2_translations import regenerate_translations
+from db2_route_fixture import write_retail_csv_routes
 
 GODOT = Path.home() / '.cache/game-engine/godot/4.7.2-pr123946-pr123546-pr123391-matlist-bonepose-present-audiobus/godot-4.7.2-pr123946-pr123546-pr123391-matlist-bonepose-present-audiobus'
 
@@ -14,10 +15,13 @@ class TranslationTest(unittest.TestCase):
     def test_native_imported_resources_preserve_current_csv_values(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / 'Atlas.csv'
+            catalog = root / 'db2/active'
+            catalog.mkdir(parents=True)
+            source = catalog / 'Atlas.csv'
             source.write_text('CommittedName,Width,Height\nhotkey,21,24\n')
-            second = root / 'Buff.csv'
+            second = catalog / 'Buff.csv'
             second.write_text('CommittedName,Duration\nward,9\n')
+            write_retail_csv_routes(root)
             output = root / 'translations'
             receipt = regenerate_translations([source, second], output, GODOT)
             self.assertIn('Atlas.Width.translation', receipt['artifacts'])

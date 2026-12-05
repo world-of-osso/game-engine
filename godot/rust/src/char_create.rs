@@ -8,7 +8,7 @@ mod deps {
     };
     pub use game_engine_ui_model::{char_create_component, char_create_data};
     #[cfg(test)]
-    pub const NAME_GEN_CSV: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/NameGen.csv");
+    pub const NAME_GEN_DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data");
 }
 
 #[path = "scenes/char_create/camera_orbit.rs"]

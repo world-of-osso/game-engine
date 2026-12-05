@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from db2_source import is_pinned_export, open_pinned_csv, open_csv, routed_csv_source
+from db2_source import is_pinned_export, open_csv, routed_csv_source
 MANIFEST = Path("cache/required-ui-icons.json")
 EXCEPTIONS = Path("scripts/ui-icon-exceptions.json")
 
@@ -43,22 +43,12 @@ def icon_tables(data: Path) -> dict[Path, tuple[str, ...]]:
         for path in data.glob(pattern):
             relative = path.relative_to(data)
             if relative.parts[0] == 'db2' and relative.parts[1] not in ('active', 'forever'):
-                if not is_pinned_export(path) or (data / 'db2/active').resolve() in path.resolve().parents:
-                    continue  # Never enumerate the active target a second time as historical.
+                pinned = data / 'db2' / relative.parts[1]
+                if (not is_pinned_export(path) or not (pinned / 'receipt.json').is_file()
+                        or (data / 'db2/active').resolve() in path.resolve().parents):
+                    continue  # Only explicitly receipted historical exports participate.
             tables[relative] = (column,)
     return tables
-
-
-def extraction_product(path: Path) -> str:
-    # Owned item exports carry their own product in the item manifest. The
-    # other explicitly versioned historical tables are Retail unless their receipt says otherwise.
-    if path.parent.name == "items":
-        metadata = json.loads((path.parent / "manifest.json").read_text())
-    elif (path.parent / "receipt.json").is_file():
-        metadata = json.loads((path.parent / "receipt.json").read_text())["identity"]
-    else:
-        return "wow"
-    return metadata["product"]
 
 
 def collect_required_icons(data: Path) -> dict:
@@ -67,15 +57,10 @@ def collect_required_icons(data: Path) -> dict:
     table_hashes = {}
     for relative, columns in sorted(icon_tables(data).items()):
         path = data / relative
-        if is_pinned_export(path):
-            product, digest = extraction_product(path), hash_file(path)
-            opener = open_pinned_csv
-        else:
-            identity, digest = routed_csv_source(path)
-            product = identity['product']
-            opener = open_csv
+        identity, digest = routed_csv_source(path)
+        product = identity['product']
         table_hashes[str(relative)] = digest
-        with opener(path) as stream:
+        with open_csv(path) as stream:
             reader = csv.DictReader(stream)
             absent = set(columns) - set(reader.fieldnames or [])
             if absent:

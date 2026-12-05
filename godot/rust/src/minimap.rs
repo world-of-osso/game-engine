@@ -299,7 +299,7 @@ fn load_catalogs(data_root: &std::path::Path) -> Result<Catalogs, String> {
             .map(|reader| (reader, path))
     };
     let areas_path = data_root.join("AreaTable.csv");
-    let areas = game_engine_core::csv_util::open_retail_alias(&areas_path)
+    let areas = game_engine_core::csv_util::open_csv(&areas_path)
         .map(BufReader::new)
         .map_err(|error| format!("Cannot open {}: {error}", areas_path.display()))?;
     let (races, races_path) = open(data_root.join(DB2_DIR).join("ChrRaces.csv"))?;

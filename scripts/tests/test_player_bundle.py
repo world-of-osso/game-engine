@@ -114,6 +114,8 @@ def write_empty_ui_db2(data):
     (forever_atlas / 'UiTextureAtlas.csv').write_text(
         'ID,FileDataID,UiTextureAtlasSetID\n'
     )
+    write_bundle_db2_receipt(data, forever_atlas, 'wowf', '1.60.1.70938',
+                             ['UiTextureAtlasMember', 'UiTextureAtlas'], forever_atlas / 'receipt.json')
     forever_map = data / 'db2/forever'
     forever_map.mkdir(parents=True, exist_ok=True)
     (forever_map / 'Map.csv').write_text(tables['Map'])
@@ -369,6 +371,7 @@ class PlayerBundleTest(unittest.TestCase):
                         'db2/forever/Map.csv', 'db2/forever/receipt-routes.json', str(FOREVER_MAP_RECEIPT),
                         'db2/1.60.1.70938/UiTextureAtlasMember.csv',
                         'db2/1.60.1.70938/UiTextureAtlas.csv',
+                        'db2/1.60.1.70938/receipt.json', 'db2/1.60.1.70938/receipt-routes.json',
                         'forever-1.60.1.70205/models/a.m2',
                         'gametables/classes.txt',
                         'products/wow/dcfc90fffd79ba00406ae46f5f657592/models/1011653.m2',
@@ -405,6 +408,8 @@ class PlayerBundleTest(unittest.TestCase):
                 '4100,6855432,1\n4101,999998,2\n4102,999997,0\n'
                 '4103,6227333,1\n'
             )
+            write_bundle_db2_receipt(data, forever_tables, 'wowf', '1.60.1.70938',
+                                     ['UiTextureAtlasMember', 'UiTextureAtlas'], forever_tables / 'receipt.json')
             (data / 'cache/model-asset-index.json').write_text('{"version":1,"assets":[]}')
             (data / 'battle-pets.json').write_text('[]\n')
 

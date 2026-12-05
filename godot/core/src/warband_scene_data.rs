@@ -341,7 +341,7 @@ fn read_rows<T>(
     parse: fn(&crate::csv_util::Db2Row<'_>) -> Result<Option<T>, String>,
 ) -> Result<Vec<T>, String> {
     let mut rows = Vec::new();
-    crate::csv_util::read_retail_alias_rows(path, |row| {
+    crate::csv_util::read_db2_rows(path, |row| {
         if let Some(value) = parse(row)? {
             rows.push(value);
         }

@@ -32,7 +32,7 @@ def runtime_csv_location(path):
     if path.suffix != '.csv' or '..' in path.parts:
         raise ValueError(f'{path}: expected a DB2 CSV without parent traversal')
     for catalog in path.parents:
-        if catalog.name in RUNTIME_PRODUCTS and catalog.parent.name == 'db2':
+        if catalog.parent.name == 'db2':
             return catalog, 'tables', path.relative_to(catalog).as_posix()
     # All loose names must select an alias route, not just known projections.
     return path.parent / 'db2/active', 'aliases', path.name
@@ -40,6 +40,15 @@ def runtime_csv_location(path):
 
 def routed_csv_source(path):
     path = Path(path)
+    pinned = pinned_catalog(path)
+    if pinned is not None:
+        receipt = pinned / 'receipt.json'
+        document = json.loads(receipt.read_text())
+        identity = document['identity']
+        if identity.get('build') != pinned.name:
+            raise ValueError(f'{receipt}: mismatched pinned build')
+        product = identity.get('product')
+        return validate_csv_receipt(path, receipt, document, product, {'wow', 'wowf', 'wow_classic_beta'})
     catalog, section, name = runtime_csv_location(path)
     index = catalog / 'receipt-routes.json'
     route = json.loads(index.read_text()).get(section, {}).get(name)
@@ -47,9 +56,14 @@ def routed_csv_source(path):
         raise ValueError(f'{index}: no {section} route for {name}')
     receipt = route_receipt_path(catalog.parent.parent, index, name, route)
     document = json.loads(receipt.read_text())
+    allowed = RUNTIME_PRODUCTS.get(catalog.name, {'wow', 'wowf', 'wow_classic_beta'})
+    return validate_csv_receipt(path, receipt, document, route['product'], allowed)
+
+
+def validate_csv_receipt(path, receipt, document, product, allowed_products):
     identity = document['identity']
-    product = route['product']
-    if (product not in RUNTIME_PRODUCTS[catalog.name] or identity.get('product') != product
+    name = path.name
+    if (product not in allowed_products or identity.get('product') != product
             or not re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', identity.get('build', ''))
             or not re.fullmatch(r'[0-9a-fA-F]{32}', identity.get('build_key', ''))):
         raise ValueError(f'{receipt}: invalid source identity for {name}')
@@ -78,26 +92,19 @@ def open_csv(path, *, encoding='utf-8-sig'):
         yield text
 
 
-def is_pinned_export(path):
-    """A versioned db2 directory is an explicit historical source, not a runtime route."""
+def pinned_catalog(path):
+    """An explicit version selects its own receipt; stable paths select route indexes."""
     path = Path(path)
     if '..' in path.parts:
         raise ValueError(f'{path}: parent traversal in DB2 input')
     for parent in path.parents:
         if parent.parent.name == 'db2':
-            return bool(re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', parent.name))
-    return False
+            return parent if re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', parent.name) else None
+    return None
 
 
-def open_pinned_csv(path):
-    if not is_pinned_export(path):
-        raise ValueError(f'{path}: expected an explicit versioned DB2 export')
-    return Path(path).open(encoding='utf-8-sig', newline='')
-
-
-def open_selected_csv(path):
-    """For tools that explicitly accept versioned historical exports as inputs."""
-    return open_pinned_csv(path) if is_pinned_export(path) else open_csv(path)
+def is_pinned_export(path):
+    return pinned_catalog(path) is not None
 
 
 def source_identity(directory):

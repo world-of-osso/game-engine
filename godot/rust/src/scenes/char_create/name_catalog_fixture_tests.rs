@@ -4,10 +4,12 @@ fn with_catalog_fixture(test: impl FnOnce(&Path)) {
     static NEXT_FIXTURE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let sequence = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let root = std::env::temp_dir().join(format!("name-catalog-{}-{sequence}", std::process::id()));
+    let active = root.join("db2/active");
     let overlay = root.join("db2/forever");
+    std::fs::create_dir_all(&active).unwrap();
     std::fs::create_dir_all(&overlay).unwrap();
     std::fs::write(
-        root.join("NameGen.csv"),
+        active.join("NameGen.csv"),
         "ID,Name,RaceID,Sex\n1,Anduin,1,0\n2,Jaina,1,1\n3,Chen,24,0\n",
     )
     .unwrap();
@@ -27,6 +29,7 @@ fn with_catalog_fixture(test: impl FnOnce(&Path)) {
         ),
     )
     .unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.5.70448");
     crate::routed_db2_fixture::write_routes(&root, &overlay, "wowf", "1.60.1.71139");
     test(&root);
     std::fs::remove_dir_all(root).unwrap();
@@ -35,7 +38,7 @@ fn with_catalog_fixture(test: impl FnOnce(&Path)) {
 #[test]
 fn forever_fixture_selects_only_valid_authored_first_names_for_all_four_groups() {
     with_catalog_fixture(|root| {
-        let catalog = NameCatalog::load(&root.join("NameGen.csv")).unwrap();
+        let catalog = NameCatalog::load(root).unwrap();
         for (race, sex, expected) in [
             (95, 0, ["Faladiel", "Alaan"]),
             (95, 1, ["Arven", "Arsa"]),
@@ -64,7 +67,7 @@ fn forever_fixture_selects_only_valid_authored_first_names_for_all_four_groups()
 #[test]
 fn forever_fixture_preserves_retail_names_and_pandaren_aliases() {
     with_catalog_fixture(|root| {
-        let catalog = NameCatalog::load(&root.join("NameGen.csv")).unwrap();
+        let catalog = NameCatalog::load(root).unwrap();
         for seed in 0..32 {
             assert_eq!(catalog.pick_name(1, 0, "", seed), Some("Anduin"));
             assert_eq!(catalog.pick_name(1, 1, "", seed), Some("Jaina"));
@@ -76,11 +79,37 @@ fn forever_fixture_preserves_retail_names_and_pandaren_aliases() {
 }
 
 #[test]
+fn retail_namegen_requires_route_and_matching_bytes() {
+    with_catalog_fixture(|root| {
+        let active = root.join("db2/active");
+        let index = active.join("receipt-routes.json");
+        let routes = std::fs::read(&index).unwrap();
+        let loose = root.join("NameGen.csv");
+        std::fs::write(&loose, "ID,Name,RaceID,Sex\n1,LooseName,1,0\n").unwrap();
+        assert_eq!(
+            NameCatalog::load(root).unwrap().pick_name(1, 0, "", 0),
+            Some("Anduin")
+        );
+        std::fs::write(&index, r#"{"tables":{}}"#).unwrap();
+        let error = NameCatalog::load(root).err().unwrap();
+        assert!(error.contains("no tables route for NameGen.csv"), "{error}");
+        std::fs::write(&index, routes).unwrap();
+        std::fs::write(
+            active.join("NameGen.csv"),
+            "ID,Name,RaceID,Sex\n1,Changed,1,0\n",
+        )
+        .unwrap();
+        let error = NameCatalog::load(root).err().unwrap();
+        assert!(error.contains("SHA-256 differs"), "{error}");
+    });
+}
+
+#[test]
 fn forever_fixture_missing_or_malformed_export_fails_explicitly() {
     with_catalog_fixture(|root| {
         let path = root.join("db2/forever/NameGen.csv");
         std::fs::remove_file(&path).unwrap();
-        assert!(NameCatalog::load(&root.join("NameGen.csv")).is_err());
+        assert!(NameCatalog::load(root).is_err());
         for csv in [
             "ID,Name,RaceID,Sex\n1,Faladiel,95,0\n",
             "ID,Name,RaceID,Sex,NameType\n1,Faladiel,95,0,broken\n",
@@ -93,7 +122,7 @@ fn forever_fixture_missing_or_malformed_export_fails_explicitly() {
                 "wowf",
                 "1.60.1.71139",
             );
-            assert!(NameCatalog::load(&root.join("NameGen.csv")).is_err());
+            assert!(NameCatalog::load(root).is_err());
         }
     });
 }
