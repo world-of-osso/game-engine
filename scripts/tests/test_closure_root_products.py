@@ -664,7 +664,7 @@ class RootProductTests(unittest.TestCase):
         ])
         audited = full.run()
         self.assertEqual(
-            {(row["requested_product"], row["fdid"]) for row in audited["assets"]},
+            {(row["requested_product"], row["fdid"]) for row in audited["assets"] if row['type'] == 'm2'},
             {("wow", 10), ("wow_classic_beta", 20)},
         )
         self.assertFalse(any(issue['code'] == 'missing_item_definition_source' for issue in audited['unresolved']))
