@@ -130,9 +130,7 @@ impl GameClient {
         self.mount_journal.view.receive(update);
     }
     fn collections_action_pressed(&self) -> Option<InputAction> {
-        let Some(viewport) = self.base().get_viewport() else {
-            return None;
-        };
+        let viewport = self.base().get_viewport()?;
         let keyboard = !viewport
             .gui_get_focus_owner()
             .is_some_and(|focus| focus.is_class("LineEdit") || focus.is_class("TextEdit"));

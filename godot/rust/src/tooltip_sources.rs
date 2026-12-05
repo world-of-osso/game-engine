@@ -1373,9 +1373,7 @@ impl GameClient {
 
     /// Auction house rows: `GameTooltip:SetItemKey` / `SetHyperlink` without the vendor price.
     fn auction_tooltip(&mut self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
-        if self.auction.session.ui.npc.is_none() {
-            return None;
-        }
+        self.auction.session.ui.npc?;
         let ui = hit.ui.bind();
         let item = read_owner(ui.registry()?, hit.frame, |frame| {
             auction_row_item(frame.onclick.as_deref()?, &self.auction.session.net)
