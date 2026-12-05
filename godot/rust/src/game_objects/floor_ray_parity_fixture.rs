@@ -10,7 +10,7 @@ use std::collections::HashMap;
 #[derive(GodotClass)]
 #[class(init, base = Node3D)]
 pub(crate) struct FloorRayParity {
-    base: Base<Node3D>,
+    base_handle: Base<Node3D>,
 }
 
 #[godot_api]

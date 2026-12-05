@@ -1646,7 +1646,7 @@ fn cast_snapshot(
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct NameplateProbe {
-    base: Base<RefCounted>,
+    base_handle: Base<RefCounted>,
 }
 
 #[godot_api]

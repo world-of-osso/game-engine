@@ -132,7 +132,7 @@ fn build_cooldown_settings_fixture(
 #[derive(GodotClass)]
 #[class(base = Node, init)]
 struct UiAuditProbe {
-    base: Base<Node>,
+    base_handle: Base<Node>,
 }
 
 #[godot_api]
