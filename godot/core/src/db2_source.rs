@@ -301,6 +301,19 @@ mod tests {
             fs::write(path, raw).unwrap();
         }
         crate::routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.5.70448");
+        let manifest = root.join("workspace-member");
+        fs::create_dir(&manifest).unwrap();
+        let manifest_relative = manifest.join("../db2/active").join(name);
+        assert_eq!(
+            crate::csv_util::read_csv_text(&manifest_relative)
+                .unwrap()
+                .as_bytes(),
+            raw
+        );
+        // Traversal within the selected catalog must still be refused, even to the same bytes.
+        let nested = active.join("nested");
+        fs::create_dir(&nested).unwrap();
+        assert!(open_routed_csv(&nested.join("..").join(name)).is_err());
         assert!(
             open_routed_csv(&loose)
                 .unwrap_err()
