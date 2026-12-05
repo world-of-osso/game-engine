@@ -536,7 +536,7 @@ mod db2_canonical_tests {
     use super::*;
     #[test]
     fn db2_header_outfits_read_all_installed_tables() {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active");
         let conn = Connection::open_in_memory().unwrap();
         outfit_links_cache::init_schema(&conn).unwrap();
         for (file, table, populate) in [

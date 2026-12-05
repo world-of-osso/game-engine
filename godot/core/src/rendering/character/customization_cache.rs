@@ -841,7 +841,7 @@ mod db2_canonical_tests {
     use super::*;
     #[test]
     fn db2_header_customization_reads_all_installed_tables() {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active");
         let conn = Connection::open_in_memory().unwrap();
         init_cache_schema(&conn).unwrap();
         for (file, table, populate) in [
@@ -919,7 +919,7 @@ mod signed_geoset_tests {
     use super::*;
     #[test]
     fn db2_header_signed_geosets_preserve_real_rows_and_report_projection_gaps() {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active");
         let conn = Connection::open_in_memory().unwrap();
         init_cache_schema(&conn).unwrap();
         populate_geosets(&conn, &source.join("ChrCustomizationGeoset.csv")).unwrap();

@@ -261,14 +261,17 @@ fn housing_names_category_icons_by_retail_atlas_key_and_marks_dyeable_decor() {
             .collect::<Vec<_>>(),
         vec![(80, false), (81, true)]
     );
-    let elements =
-        std::env::temp_dir().join(format!("housing-atlas-elements-{}.csv", std::process::id()));
+    let root = std::env::temp_dir().join(format!("housing-atlas-elements-{}", std::process::id()));
+    let active = root.join("db2/active");
+    std::fs::create_dir_all(&active).unwrap();
+    let elements = active.join("UiTextureAtlasElement.csv");
     // Local Retail 12.1.0.69933 rows: the data names one state of each icon.
     std::fs::write(
         &elements,
         "Name,ID,Flags\ncategory-icons_furnishings_active,29134,0\ncategory-icons_vines_inactive,33476,0\n",
     )
     .unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.0.69933");
     catalog.resolve_icons(&elements).unwrap();
     assert_eq!(
         catalog.categories[0].icon.as_deref(),
@@ -283,8 +286,9 @@ fn housing_names_category_icons_by_retail_atlas_key_and_marks_dyeable_decor() {
         "Name,ID,Flags\ncategory-icons_furnishings_active,29134,0\n",
     )
     .unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.0.69933");
     assert!(catalog.resolve_icons(&elements).is_err());
-    std::fs::remove_file(&elements).unwrap();
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -306,21 +310,25 @@ fn housing_names_neighborhood_art_by_its_authored_texture_kit() {
     let mut catalog =
         load_connection(&db, "12.1.0.69933", "dcfc90fffd79ba00406ae46f5f657592").unwrap();
     assert_eq!(catalog.neighborhood_texture(1), None);
-    let kits =
-        std::env::temp_dir().join(format!("housing-texture-kits-{}.csv", std::process::id()));
+    let root = std::env::temp_dir().join(format!("housing-texture-kits-{}", std::process::id()));
+    let active = root.join("db2/active");
+    std::fs::create_dir_all(&active).unwrap();
+    let kits = active.join("UiTextureKit.csv");
     std::fs::write(&kits, "ID,KitPrefix\n5720,durotar\n5721,elwynn\n").unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.0.69933");
     catalog.resolve_texture_kits(&kits).unwrap();
     assert_eq!(catalog.neighborhood_texture(1), Some("elwynn"));
     assert_eq!(catalog.neighborhood_texture(7), None);
     assert_eq!(catalog.neighborhood_texture(2), None);
     std::fs::write(&kits, "ID,KitPrefix\n5720,durotar\n").unwrap();
+    crate::routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.0.69933");
     assert!(
         catalog
             .resolve_texture_kits(&kits)
             .unwrap_err()
             .contains("5721")
     );
-    std::fs::remove_file(&kits).unwrap();
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

@@ -1,4 +1,7 @@
 //! Replay one-decision native observations, not facts sampled after the decision.
+#[path = "support/cooldown_fixture.rs"]
+mod cooldown_fixture;
+
 use game_engine_core::assisted_combat::{AssistedFacts, evaluate_rule, is_spell_usable};
 use game_engine_core::cooldown_assist::{AssistedRule, CooldownAssistCatalog, Recommendation};
 use serde::Deserialize;
@@ -38,7 +41,7 @@ struct CapturedBoundary {
 #[test]
 fn captured_player_specs_replay_recorded_or_newly_sourced_outcomes() {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bot_boundaries");
-    let catalog = CooldownAssistCatalog::load(&directory).unwrap();
+    let catalog = cooldown_fixture::load_captured(&directory);
     for encoded in [
         include_str!("fixtures/bot_boundaries/native-105.json"),
         include_str!("fixtures/bot_boundaries/native-262.json"),
@@ -58,7 +61,7 @@ fn captured_player_specs_replay_recorded_or_newly_sourced_outcomes() {
 #[test]
 fn fire_cast_overlap_modifier_preserves_ordinary_usability_gates() {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bot_boundaries");
-    let catalog = CooldownAssistCatalog::load(&directory).unwrap();
+    let catalog = cooldown_fixture::load_captured(&directory);
     let capture: CapturedBoundary =
         serde_json::from_str(include_str!("fixtures/bot_boundaries/native-63.json")).unwrap();
     let evaluation: Evaluation = serde_json::from_str(&capture.evaluation_json).unwrap();

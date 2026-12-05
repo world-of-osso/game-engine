@@ -1,4 +1,6 @@
 use super::*;
+#[path = "../../../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -19,8 +21,8 @@ fn data() -> &'static NpcGearData {
 #[test]
 fn forever_npc_gear_keeps_retail_displays_and_scopes_extra_collisions() {
     let fixture = std::env::temp_dir().join(format!("forever-gear-{}", std::process::id()));
-    let retail = fixture.join("12.1.0.69933");
-    let forever = fixture.join("forever");
+    let retail = fixture.join("db2/active");
+    let forever = fixture.join("db2/forever");
     std::fs::create_dir_all(&retail).unwrap();
     std::fs::create_dir_all(&forever).unwrap();
     for (name, contents) in [
@@ -37,6 +39,8 @@ fn forever_npc_gear_keeps_retail_displays_and_scopes_extra_collisions() {
     ] {
         std::fs::write(retail.join(format!("{name}.csv")), contents).unwrap();
     }
+    routed_db2_fixture::write_routes(&fixture, &retail, "wow", "12.1.0.69933");
+    routed_db2_fixture::write_routes(&fixture, &forever, "wowf", "1.60.1.71139");
     let display_table = forever.join("CreatureDisplayInfo.csv");
     let slot_table = forever.join("NPCModelItemSlotDisplayInfo.csv");
     assert_missing_gear_table(&retail, &display_table);
@@ -45,12 +49,14 @@ fn forever_npc_gear_keeps_retail_displays_and_scopes_extra_collisions() {
         "ID,ExtendedDisplayInfoID\n10,30\n11,20\n12,20\n13,40\n",
     )
     .unwrap();
+    routed_db2_fixture::write_routes(&fixture, &forever, "wowf", "1.60.1.71139");
     assert_missing_gear_table(&retail, &slot_table);
     std::fs::write(
         forever.join("NPCModelItemSlotDisplayInfo.csv"),
         "NpcModelID,ItemSlot,ItemDisplayInfoID\n20,1,99\n30,1,100\n",
     )
     .unwrap();
+    routed_db2_fixture::write_routes(&fixture, &forever, "wowf", "1.60.1.71139");
     let gear = NpcGearData::load(&retail).unwrap();
     assert_eq!(
         gear.display_armor(10).unwrap().entries[0].display_info_id,
@@ -77,8 +83,8 @@ fn assert_missing_gear_table(retail: &Path, missing: &Path) {
 #[test]
 fn db2_follow_install_npc_gear_preserves_ids_with_quoted_emote_names() {
     let fixture = std::env::temp_dir().join(format!("quoted-emotes-{}", std::process::id()));
-    let directory = fixture.join("active");
-    let forever = fixture.join("forever");
+    let directory = fixture.join("db2/active");
+    let forever = fixture.join("db2/forever");
     std::fs::create_dir_all(&directory).unwrap();
     std::fs::create_dir_all(&forever).unwrap();
     std::fs::write(
@@ -105,6 +111,8 @@ fn db2_follow_install_npc_gear_preserves_ids_with_quoted_emote_names() {
     ] {
         std::fs::write(directory.join(format!("{name}.csv")), text).unwrap();
     }
+    routed_db2_fixture::write_routes(&fixture, &directory, "wow", "12.1.5.70448");
+    routed_db2_fixture::write_routes(&fixture, &forever, "wowf", "1.60.1.71139");
     let gear = NpcGearData::load(&directory).unwrap();
     assert_eq!(gear.emote_anim_id(599), Some(136));
     assert_eq!(gear.emote_anim_id(614), Some(136));

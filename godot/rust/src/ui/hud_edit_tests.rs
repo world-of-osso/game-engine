@@ -582,9 +582,9 @@ fn hudeditmode_extra_bar_options_toggle_gameplay_and_movers_without_moving_track
         let menu_bounds =
             super::layout::compute_layout_with_intrinsics(&menu, &HashMap::new()).unwrap();
         for number in 2..=5 {
-            let name = format!("ExtraActionBaraction_bar_{number}");
-            let id = menu.get_by_name(&name).unwrap();
-            let label = menu.get_by_name(&format!("{name}Text")).unwrap();
+            let key = format!("action_bar_{number}");
+            let id = menu.get_by_name(&format!("ToggleSwitch{key}")).unwrap();
+            let label = menu.get_by_name(&format!("ToggleLabel{key}")).unwrap();
             assert!(
                 matches!(&menu.get(label).unwrap().widget_data, Some(ui_toolkit::frame::WidgetData::FontString(data)) if data.text == format!("Action Bar {number}"))
             );
@@ -594,7 +594,7 @@ fn hudeditmode_extra_bar_options_toggle_gameplay_and_movers_without_moving_track
         }
         for number in [4, 5] {
             let id = menu
-                .get_by_name(&format!("ExtraActionBaraction_bar_{number}"))
+                .get_by_name(&format!("ToggleSwitchaction_bar_{number}"))
                 .unwrap();
             let action = menu.click_frame(id).unwrap();
             assert!(policy::apply_toggle(

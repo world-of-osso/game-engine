@@ -126,9 +126,9 @@ mod tests {
         ] {
             std::fs::write(dir.join(format!("{table}.csv")), csv).unwrap();
         }
-        let retail = dir.join("12.1.0.69933");
-        let forever = dir.join("forever");
-        std::fs::create_dir(&retail).unwrap();
+        let retail = dir.join("db2/active");
+        let forever = dir.join("db2/forever");
+        std::fs::create_dir_all(&retail).unwrap();
         std::fs::rename(&dir.join("ChrRaceXChrModel.csv"), dir.join("links.csv")).unwrap();
         std::fs::create_dir(&forever).unwrap();
         for table in ["ChrModel", "CreatureDisplayInfo", "CreatureModelData"] {
@@ -156,12 +156,15 @@ mod tests {
             .open(forever.join("ChrRaceXChrModel.csv"))
             .and_then(|mut file| std::io::Write::write_all(&mut file, b"5,1,218,0\n"))
             .unwrap();
+        crate::routed_db2_fixture::write_routes(&dir, &retail, "wow", "12.1.0.69933");
+        crate::routed_db2_fixture::write_routes(&dir, &forever, "wowf", "1.60.1.71139");
         let result = player_model_fdids(&retail);
         std::fs::write(
             forever.join("ChrRaceXChrModel.csv"),
             "ChrRacesID,ChrModelID,Sex\n95,218,0\n",
         )
         .unwrap();
+        crate::routed_db2_fixture::write_routes(&dir, &forever, "wowf", "1.60.1.71139");
         let incomplete = player_model_fdids(&retail).unwrap_err();
         assert!(incomplete.contains("race 95 sex 1"), "{incomplete}");
         std::fs::remove_dir_all(&forever).unwrap();

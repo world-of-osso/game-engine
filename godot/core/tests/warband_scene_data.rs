@@ -1,3 +1,6 @@
+#[path = "support/routed_db2_fixture.rs"]
+pub mod routed_db2_fixture;
+
 use std::path::Path;
 
 use game_engine_core::warband_scene_data::{
@@ -73,6 +76,19 @@ fn malformed_authored_option_reports_file_and_line() {
     fields[index] = "invalid".into();
     lines[1] = fields.join(",");
     std::fs::write(&path, lines.join("\n")).unwrap();
+    let active = fixture.join("db2/active");
+    std::fs::create_dir_all(&active).unwrap();
+    routed_db2_fixture::write_routes_with_aliases(
+        &fixture,
+        &active,
+        "wow",
+        "12.1.5.70448",
+        &[
+            "WarbandScene.csv",
+            "WarbandScenePlacement.csv",
+            "WarbandScenePlacementOption.csv",
+        ],
+    );
     let error = read_authored_catalog(&fixture).unwrap_err();
     std::fs::remove_dir_all(&fixture).unwrap();
     assert!(

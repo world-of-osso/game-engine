@@ -171,12 +171,15 @@ mod tests {
             "ID,CreateScreenFileDataID\n1,999\n95,8035354\n96,8035354\n",
         )
         .unwrap();
+        crate::routed_db2_fixture::write_routes(&root, &retail, "wow", "12.1.5.70448");
+        crate::routed_db2_fixture::write_routes(&root, &forever, "wowf", "1.60.1.71139");
         let loaded = CreationSceneCatalog::load(&root).unwrap();
         std::fs::write(
             forever.join("ChrRaces.csv"),
             "ID,CreateScreenFileDataID\n95,8035354\n",
         )
         .unwrap();
+        crate::routed_db2_fixture::write_routes(&root, &forever, "wowf", "1.60.1.71139");
         let incomplete = CreationSceneCatalog::load(&root).unwrap_err();
         std::fs::remove_dir_all(root).unwrap();
         assert_eq!(loaded.lookup(1).unwrap(), 623712);

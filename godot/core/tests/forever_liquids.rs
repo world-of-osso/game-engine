@@ -67,10 +67,11 @@ fn pbr_material_renders_its_own_six_textures_and_38_floats() {
     let mut maps = MapLiquidCatalog::read(&data).unwrap();
     maps.set_pbr_water(true);
     let forever = LiquidCatalog::read(&data.join("db2/forever")).unwrap();
+    // The active Forever receipt selects 1.60.1.71139, whose lake coefficients differ from 70205.
     for (kind, object) in [(1251, 18420), (1279, 21229)] {
         let source = maps.liquid_material(2991, kind, object).unwrap();
         assert_eq!(source.floats.len(), 38);
-        assert!((source.floats[23] + 0.146).abs() < 0.000_001);
+        assert!((source.floats[23] + 0.04).abs() < 0.000_001);
         let rendered = maps
             .render_material(
                 game_engine_core::liquid_data::LiquidFamily::Terrain,
@@ -97,7 +98,7 @@ fn pbr_material_renders_its_own_six_textures_and_38_floats() {
         if kind == 1251 {
             assert_eq!(
                 rendered.pbr_layer_transforms(),
-                [[0.4, 0.9, 7.85], [50.0, 1.0, 0.951], [60.0, 0.774, 26.0]]
+                [[0.4, 0.9, 4.184], [12.0, 1.0, 0.205], [1.5, 0.774, 26.0]]
             );
             assert_eq!(rendered.pbr_foam(), ([2.0, 0.015, 1.2, 12.0], 12.0));
             let batch = rendered.pbr_material_batch();
@@ -105,11 +106,11 @@ fn pbr_material_renders_its_own_six_textures_and_38_floats() {
             assert!((batch[1] - (1.0 - 219.0 / 255.0)).abs() < 0.000_001);
             assert!((batch[2] - (1.0 - 204.0 / 255.0)).abs() < 0.000_001);
             assert_eq!(batch[3], 0.4);
-            assert_eq!(&batch[4..8], &[50.0, 1.0, 0.951, 60.0]);
-            assert!((batch[8] - 251.0 / 255.0).abs() < 0.000_001);
-            assert!((batch[9] - 223.0 / 255.0).abs() < 0.000_001);
-            assert!((batch[10] - 118.0 / 255.0).abs() < 0.000_001);
-            assert_eq!(batch[11], 7.85);
+            assert_eq!(&batch[4..8], &[12.0, 1.0, 0.205, 1.5]);
+            assert!((batch[8] - 198.0 / 255.0).abs() < 0.000_001);
+            assert!((batch[9] - 255.0 / 255.0).abs() < 0.000_001);
+            assert!((batch[10] - 60.0 / 255.0).abs() < 0.000_001);
+            assert_eq!(batch[11], 4.184);
             assert!((batch[12] - 195.0 / 255.0).abs() < 0.000_001);
             assert_eq!(batch[15], 0.9);
             // Float[7..25] ascending with EF2's two overrides.
