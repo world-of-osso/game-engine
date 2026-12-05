@@ -652,7 +652,7 @@ class RootProductTests(unittest.TestCase):
         with closing(sqlite3.connect(world)) as db:
             db.executescript("""
                 CREATE TABLE content_item(ID,DisplayInfoID,InventoryType);
-                INSERT INTO content_item VALUES(1,30,13),(117,0,0),(744,0,12),(1167,0,14);
+                INSERT INTO content_item VALUES(1,30,13),(117,0,0),(744,0,12),(1167,0,14),(6218,0,29);
                 CREATE TABLE skyborne_content_item(ID,DisplayInfoID,InventoryType);
                 INSERT INTO skyborne_content_item VALUES(1,30,13),(117,0,0),(1167,0,14);
             """)
@@ -665,6 +665,7 @@ class RootProductTests(unittest.TestCase):
         }
         self.assertEqual(missing_appearances, {
             'wow owned item 1167: source-local appearance unavailable',
+            'wow owned item 6218: source-local appearance unavailable',
             'wow_classic_beta owned item 1167: source-local appearance unavailable',
         })
         self.assertEqual(

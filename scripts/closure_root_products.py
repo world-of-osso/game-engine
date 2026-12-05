@@ -6,6 +6,8 @@ constitute authenticated cache-import provenance.
 """
 
 from contextlib import contextmanager
+import json
+from pathlib import Path
 
 from asset_closure import ascii_lower
 from closure_seeds import Catalogs, number, readonly, seed_terrain, seed_skyboxes
@@ -271,13 +273,15 @@ def seed_item_displays(graph, displays):
                 )
 
 
+# Generated and drift-checked by network/tests/item_visual_slots.rs from
 # shared_protocol::EquipmentSlot::{for_inventory_type, visual_slot}.
-# Jewelry, trinkets, bags, relics and non-equipment have no character-model slot.
-VISUAL_INVENTORY_TYPES = {1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 25, 26}
+ITEM_VISUAL_SLOTS = json.loads(Path(__file__).with_name("closure_item_visual_slots.json").read_text())
 
 
 def requires_item_appearance(inventory_type):
-    return inventory_type is None or inventory_type in VISUAL_INVENTORY_TYPES
+    # Only a known explicit no-visual classification waives a missing join.
+    # Unknown/unsupported inventory types remain blocking.
+    return ITEM_VISUAL_SLOTS.get(str(inventory_type)) is not False
 
 
 def owned_displays(catalogs, items):
