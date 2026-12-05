@@ -1381,11 +1381,11 @@ fn run_fixture(
         respond_to_login(app, screen)?;
         respond_to_selection(app, screen, &mut selected, &mut remote)?;
         let status = child.try_wait().map_err(|error| error.to_string())?;
-        if status.is_some() {
-            if let Some(readers) = reader.take() {
-                for reader in readers {
-                    reader.join().map_err(|_| "Godot output reader panicked")?;
-                }
+        if status.is_some()
+            && let Some(readers) = reader.take()
+        {
+            for reader in readers {
+                reader.join().map_err(|_| "Godot output reader panicked")?;
             }
         }
         for line in lines.after_selection(selected.is_some()) {

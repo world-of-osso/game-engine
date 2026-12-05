@@ -339,11 +339,11 @@ mod tests {
                     continue;
                 };
                 let render = surfaces.highest_upward_below(x, z, floor + 1.6, floor);
-                if let Some(render) = render.map(|(height, _)| height) {
-                    if render - floor > 0.02 {
-                        over_ramp += 1;
-                        sample = sample.or(Some((x, z, floor, render)));
-                    }
+                if let Some(render) = render.map(|(height, _)| height)
+                    && render - floor > 0.02
+                {
+                    over_ramp += 1;
+                    sample = sample.or(Some((x, z, floor, render)));
                 }
             }
         }

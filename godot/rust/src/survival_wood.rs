@@ -511,19 +511,19 @@ fn animate_view(
 
 /// A fall in progress: its angle, its landing and its fade.
 fn animate_fall(view: &mut TreeView, delta: f32, effects: &mut Vec<WoodEffect>) {
-    if let Some(felled) = &mut view.felled {
-        if felled.motion.moving() {
-            match felled.motion.advance(delta) {
-                Some(FallEvent::Landed) => {
-                    for (mut batch, pressed) in std::mem::take(&mut felled.pressed) {
-                        batch.set_mesh(&pressed);
-                    }
-                    effects.push(WoodEffect::Landed(felled.landing));
+    if let Some(felled) = &mut view.felled
+        && felled.motion.moving()
+    {
+        match felled.motion.advance(delta) {
+            Some(FallEvent::Landed) => {
+                for (mut batch, pressed) in std::mem::take(&mut felled.pressed) {
+                    batch.set_mesh(&pressed);
                 }
-                Some(FallEvent::Gone) | None => {}
+                effects.push(WoodEffect::Landed(felled.landing));
             }
-            felled.pose();
+            Some(FallEvent::Gone) | None => {}
         }
+        felled.pose();
     }
 }
 

@@ -706,11 +706,11 @@ impl GameClient {
                     PrecisionSubmode::Scale => direction(8, 9),
                     PrecisionSubmode::Translate => unreachable!("handled translation"),
                 } * step;
-                if change != 0.0 {
-                    if let Err(error) = model.editor.increment_expert(change) {
-                        self.housing.expert_input.clear();
-                        return Err(error);
-                    }
+                if change != 0.0
+                    && let Err(error) = model.editor.increment_expert(change)
+                {
+                    self.housing.expert_input.clear();
+                    return Err(error);
                 }
             }
         }

@@ -18,10 +18,8 @@ fn read_model_paths(data_root: &Path) -> Result<HashMap<u32, String>, String> {
         let is_model = name
             .rsplit_once('.')
             .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("m2"));
-        if is_model {
-            if let Ok(fdid) = id.parse() {
-                models.insert(fdid, name.to_owned());
-            }
+        if is_model && let Ok(fdid) = id.parse() {
+            models.insert(fdid, name.to_owned());
         }
     }
     Ok(models)

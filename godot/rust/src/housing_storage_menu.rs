@@ -59,15 +59,17 @@ impl GameClient {
         if !open || self.game_menu_ui.is_some() {
             return false;
         }
-        if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
-            if key.is_pressed() && !key.is_echo() && key.get_keycode() == Key::ESCAPE {
-                self.housing
-                    .model
-                    .as_mut()
-                    .expect("Open storage menu model")
-                    .close_storage_menus();
-                return true;
-            }
+        if let Ok(key) = event.clone().try_cast::<InputEventKey>()
+            && key.is_pressed()
+            && !key.is_echo()
+            && key.get_keycode() == Key::ESCAPE
+        {
+            self.housing
+                .model
+                .as_mut()
+                .expect("Open storage menu model")
+                .close_storage_menus();
+            return true;
         }
         if let Ok(mouse) = event.clone().try_cast::<InputEventMouseButton>() {
             self.dismiss_or_enter_storage_menu(&mouse);

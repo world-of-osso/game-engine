@@ -449,11 +449,11 @@ impl Session {
             success: response.success,
             error: response.error,
         };
-        if response.success {
-            if let Some(character) = response.character {
-                self.characters.push(character);
-                self.select_created(self.characters.len() - 1);
-            }
+        if response.success
+            && let Some(character) = response.character
+        {
+            self.characters.push(character);
+            self.select_created(self.characters.len() - 1);
         }
         result
     }

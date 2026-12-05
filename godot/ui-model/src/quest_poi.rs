@@ -53,10 +53,10 @@ impl QuestPoiCatalog {
 
     pub fn apply(&self, entries: &mut [QuestEntrySnapshot]) {
         for entry in entries {
-            if let Some(pois) = self.quests.get(&entry.quest_id) {
-                if entry.pois != *pois {
-                    entry.pois.clone_from(pois);
-                }
+            if let Some(pois) = self.quests.get(&entry.quest_id)
+                && entry.pois != *pois
+            {
+                entry.pois.clone_from(pois);
             }
         }
     }

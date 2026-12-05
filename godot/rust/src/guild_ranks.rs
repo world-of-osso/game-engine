@@ -114,13 +114,12 @@ impl GameClient {
             .guild_ranks
             .session
             .click("guild:disband_request", &InputTexts::default())
+            && let Err(error) = self.send_guild_rank_request(query)
         {
-            if let Err(error) = self.send_guild_rank_request(query) {
-                self.guild_ranks
-                    .session
-                    .click("guild:disband_cancel", &InputTexts::default());
-                return Err(error);
-            }
+            self.guild_ranks
+                .session
+                .click("guild:disband_cancel", &InputTexts::default());
+            return Err(error);
         }
         Ok(())
     }

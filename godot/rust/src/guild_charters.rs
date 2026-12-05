@@ -140,11 +140,11 @@ impl GameClient {
                 .and_then(|id| self.replica.unit(id))
                 .and_then(|unit| unit.get::<Player>())
                 .map(|player| player.name.clone());
-            if let Some(request) = self.guild_charters.view.click(&action, &texts, target) {
-                if let Err(error) = self.account.send_guild_charter(request) {
-                    self.guild_charters.view.waiting = false;
-                    return Err(error.into());
-                }
+            if let Some(request) = self.guild_charters.view.click(&action, &texts, target)
+                && let Err(error) = self.account.send_guild_charter(request)
+            {
+                self.guild_charters.view.waiting = false;
+                return Err(error.into());
             }
         }
         Ok(())

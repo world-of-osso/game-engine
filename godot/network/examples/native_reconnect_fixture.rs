@@ -360,10 +360,10 @@ fn update_server(app: &mut App, progress: &mut Progress) -> Result<(), String> {
         .silence_until
         .is_some_and(|until| Instant::now() < until);
     if !silent {
-        if progress.phase >= 2 {
-            if let Some(player) = progress.first_player.take() {
-                app.world_mut().despawn(player);
-            }
+        if progress.phase >= 2
+            && let Some(player) = progress.first_player.take()
+        {
+            app.world_mut().despawn(player);
         }
         app.update();
         progress.receive_login(app)?;

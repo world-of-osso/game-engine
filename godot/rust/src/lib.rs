@@ -1534,10 +1534,10 @@ impl GameClient {
     fn preview_kit_anchors(&self) -> Vec<godot::obj::Gd<godot::classes::Node3D>> {
         let mut anchors = Vec::new();
         for child in self.base().get_children().iter_shared() {
-            if str::starts_with(&child.get_name().to_string(), "PreviewKit") {
-                if let Ok(node) = child.try_cast::<godot::classes::Node3D>() {
-                    anchors.push(node);
-                }
+            if str::starts_with(&child.get_name().to_string(), "PreviewKit")
+                && let Ok(node) = child.try_cast::<godot::classes::Node3D>()
+            {
+                anchors.push(node);
             }
         }
         anchors
@@ -3980,15 +3980,15 @@ impl GameClient {
 
     fn attach_terrain_materials(&mut self) -> Result<(), String> {
         let mut priority = Vec::new();
-        if self.account.session.screen == SessionScreen::Loading {
-            if let Some(transform) = self.world.local_player_transform() {
-                let origin = transform.origin;
-                let player = glam::Vec3::new(origin.x, origin.y, origin.z);
-                let center =
-                    game_engine_core::terrain_height_data::bevy_to_tile_coords(origin.x, origin.z);
-                priority = loading::nearby_tiles(player).into_iter().collect();
-                priority.sort_by_key(|tile| (*tile != center, *tile));
-            }
+        if self.account.session.screen == SessionScreen::Loading
+            && let Some(transform) = self.world.local_player_transform()
+        {
+            let origin = transform.origin;
+            let player = glam::Vec3::new(origin.x, origin.y, origin.z);
+            let center =
+                game_engine_core::terrain_height_data::bevy_to_tile_coords(origin.x, origin.z);
+            priority = loading::nearby_tiles(player).into_iter().collect();
+            priority.sort_by_key(|tile| (*tile != center, *tile));
         }
         self.terrain_materials.prioritize_tiles(priority);
         let mut parent = self.to_gd().upcast::<Node3D>();

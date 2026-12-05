@@ -223,10 +223,10 @@ impl Drop for NativeIpc {
             // A closed receiver means the worker already exited.
             let _ = stop.send(());
         }
-        if let Some(worker) = self.worker.take() {
-            if worker.join().is_err() {
-                eprintln!("native IPC: worker panicked during shutdown");
-            }
+        if let Some(worker) = self.worker.take()
+            && worker.join().is_err()
+        {
+            eprintln!("native IPC: worker panicked during shutdown");
         }
     }
 }
@@ -358,10 +358,10 @@ async fn serve(
     }
     connections.abort_all();
     while let Some(result) = connections.join_next().await {
-        if let Err(error) = result {
-            if !error.is_cancelled() {
-                eprintln!("native IPC: connection shutdown: {error}");
-            }
+        if let Err(error) = result
+            && !error.is_cancelled()
+        {
+            eprintln!("native IPC: connection shutdown: {error}");
         }
     }
 }

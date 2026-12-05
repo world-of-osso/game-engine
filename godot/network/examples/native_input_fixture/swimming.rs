@@ -255,18 +255,16 @@ fn check_decoded_input(input: &PlayerInput, progress: &mut FixtureProgress) -> R
             | Stage::RightIdle
             | Stage::Dry
             | Stage::Done
-    ) {
-        if progress
-            .released_at
-            .is_some_and(|at| at.elapsed() >= RELEASE_DRAIN)
-        {
-            return Err(format!(
-                "input after key release during {stage:?}: {input:?}"
-            ));
-        }
-        // In-flight packets from the preceding held key still count toward the
-        // ordered shore crossing; they are never discarded.
+    ) && progress
+        .released_at
+        .is_some_and(|at| at.elapsed() >= RELEASE_DRAIN)
+    {
+        return Err(format!(
+            "input after key release during {stage:?}: {input:?}"
+        ));
     }
+    // In-flight packets from the preceding held key still count toward the
+    // ordered shore crossing; they are never discarded.
     let current = Shore::from_input(input)?;
     if (current == Shore::WetLeft && !matches!(stage, Stage::Left | Stage::LeftIdle | Stage::Right))
         || (current == Shore::WetRight

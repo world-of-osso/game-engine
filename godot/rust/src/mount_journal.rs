@@ -188,17 +188,16 @@ impl GameClient {
             let Some((action, right, _)) = alternate else {
                 break;
             };
-            if right {
-                if let Some(id) = action
+            if right
+                && let Some(id) = action
                     .strip_prefix("mount:select:")
                     .and_then(|id| id.parse::<u32>().ok())
-                {
-                    self.mount_journal.view.selected = Some(id);
-                    let at = ui
-                        .bind()
-                        .read_cursor_relative_to_frame("CollectionsJournal")?;
-                    self.mount_journal.view.context = Some((id, at));
-                }
+            {
+                self.mount_journal.view.selected = Some(id);
+                let at = ui
+                    .bind()
+                    .read_cursor_relative_to_frame("CollectionsJournal")?;
+                self.mount_journal.view.context = Some((id, at));
             }
         }
         loop {
@@ -400,13 +399,12 @@ impl GameClient {
             .ui
             .as_ref()
             .and_then(|ui| ui.bind().frame_viewport_rect(MODEL));
-        if let Some([x, y, width, height]) = bounds {
-            if Rect2::new(Vector2::new(x, y), Vector2::new(width, height))
+        if let Some([x, y, width, height]) = bounds
+            && Rect2::new(Vector2::new(x, y), Vector2::new(width, height))
                 .contains_point(button.get_position())
-            {
-                self.mount_journal.dragging = button.is_pressed();
-                return true;
-            }
+        {
+            self.mount_journal.dragging = button.is_pressed();
+            return true;
         }
         false
     }

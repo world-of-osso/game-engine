@@ -67,10 +67,10 @@ fn follower_wire_sends_selected_role_and_receives_authoritative_lfg_rejection() 
     while received.is_none() && Instant::now() < deadline {
         server.update();
         for event in bridge.drain_events().unwrap() {
-            if let Event::Message(message) = event {
-                if message.is::<LfgStateUpdate>() {
-                    received = Some(message.downcast::<LfgStateUpdate>().ok().unwrap());
-                }
+            if let Event::Message(message) = event
+                && message.is::<LfgStateUpdate>()
+            {
+                received = Some(message.downcast::<LfgStateUpdate>().ok().unwrap());
             }
         }
         thread::sleep(Duration::from_millis(5));

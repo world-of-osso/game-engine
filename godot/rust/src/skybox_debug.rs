@@ -191,10 +191,8 @@ impl INode3D for WowSkyboxDebug {
             return;
         }
         let consumed = self.consume_orbit_input(event);
-        if consumed {
-            if let Some(mut viewport) = self.base().get_viewport() {
-                viewport.set_input_as_handled();
-            }
+        if consumed && let Some(mut viewport) = self.base().get_viewport() {
+            viewport.set_input_as_handled();
         }
     }
 }

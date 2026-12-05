@@ -234,10 +234,10 @@ impl GameClient {
             let Some(slot) = self.combat_stable.releasing.take() else {
                 continue;
             };
-            if result.outcome == PopupOutcome::Accepted {
-                if let Some(request) = self.combat_stable.session.abandon(slot) {
-                    self.combat_stable.queued.push(request);
-                }
+            if result.outcome == PopupOutcome::Accepted
+                && let Some(request) = self.combat_stable.session.abandon(slot)
+            {
+                self.combat_stable.queued.push(request);
             }
         }
     }
@@ -374,12 +374,11 @@ impl GameClient {
         } else {
             let from = self.combat_stable.drag_from.take();
             let dragging = std::mem::take(&mut self.combat_stable.dragging);
-            if let Some(from) = from.filter(|_| dragging) {
-                if let Some(to) = self.stable_drop_slot(mouse.get_global_position()) {
-                    if let Some(request) = self.combat_stable.session.swap(from, to) {
-                        self.combat_stable.queued.push(request);
-                    }
-                }
+            if let Some(from) = from.filter(|_| dragging)
+                && let Some(to) = self.stable_drop_slot(mouse.get_global_position())
+                && let Some(request) = self.combat_stable.session.swap(from, to)
+            {
+                self.combat_stable.queued.push(request);
             }
         }
     }
@@ -491,17 +490,17 @@ impl GameClient {
                 .ok_or("Stable model scene missing")?;
             self.combat_stable.scene = Some(Scene::new(host));
         }
-        if let Some((id, display)) = self.combat_stable.pending_model {
-            if let Some(loaded) = self.world.take_detached_visual(id) {
-                self.combat_stable.pending_model = None;
-                self.combat_stable.shown_display = Some(display);
-                let model = loaded?;
-                self.combat_stable
-                    .scene
-                    .as_mut()
-                    .expect("stable model scene")
-                    .replace_model(model);
-            }
+        if let Some((id, display)) = self.combat_stable.pending_model
+            && let Some(loaded) = self.world.take_detached_visual(id)
+        {
+            self.combat_stable.pending_model = None;
+            self.combat_stable.shown_display = Some(display);
+            let model = loaded?;
+            self.combat_stable
+                .scene
+                .as_mut()
+                .expect("stable model scene")
+                .replace_model(model);
         }
         self.combat_stable
             .scene

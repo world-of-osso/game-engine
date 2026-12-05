@@ -77,10 +77,10 @@ pub fn craft_status(error: &str, selection: &ReagentSelection) -> String {
     if selection.pending {
         return "Validating reagents...".into();
     }
-    if let Some(response) = &selection.response {
-        if let Some(error) = &response.validation_error {
-            return error.clone();
-        }
+    if let Some(response) = &selection.response
+        && let Some(error) = &response.validation_error
+    {
+        return error.clone();
     }
     // Missing operation composition is a diagnostic, not a passive player status.
     String::new()

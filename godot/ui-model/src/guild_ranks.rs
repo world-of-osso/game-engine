@@ -324,10 +324,9 @@ impl GuildRanksSession {
                 if let Ok(id) = action
                     .trim_start_matches("guild:news_filter:")
                     .parse::<usize>()
+                    && let Some(filter) = self.news.filters.get_mut(id)
                 {
-                    if let Some(filter) = self.news.filters.get_mut(id) {
-                        *filter = !*filter;
-                    }
+                    *filter = !*filter;
                 }
             }
             _ if action.starts_with("guild:news_menu:") => {
@@ -354,10 +353,9 @@ impl GuildRanksSession {
                     .state
                     .as_ref()
                     .is_some_and(|state| !state.ranks.is_empty())
+                    && let Some(command) = self.chat.query()
                 {
-                    if let Some(command) = self.chat.query() {
-                        self.commands.push(command);
-                    }
+                    self.commands.push(command);
                 }
             }
             "guild:chat_stream_menu" => self.chat.menu_open = !self.chat.menu_open,

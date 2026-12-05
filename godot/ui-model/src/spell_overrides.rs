@@ -44,14 +44,14 @@ pub fn resolve_action_slot(
     stored: Option<ActionRef>,
     auras: &[AuraView],
 ) -> Option<ActionRef> {
-    if slot < 12 {
-        if let Some(spells) = override_spell_set(auras) {
-            return (slot < 6)
-                .then(|| spells.get(slot).copied())
-                .flatten()
-                .filter(|&id| id != 0)
-                .map(ActionRef::Spell);
-        }
+    if slot < 12
+        && let Some(spells) = override_spell_set(auras)
+    {
+        return (slot < 6)
+            .then(|| spells.get(slot).copied())
+            .flatten()
+            .filter(|&id| id != 0)
+            .map(ActionRef::Spell);
     }
     stored.map(|action| resolve_action(action, auras))
 }

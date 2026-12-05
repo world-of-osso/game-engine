@@ -23,12 +23,11 @@ pub fn refresh_button_art(registry: &mut ui_toolkit::registry::FrameRegistry) {
         .collect();
     for (name, state) in buttons {
         let pushed = state == ButtonState::Pushed;
-        if let Some(id) = registry.get_by_name(&format!("{name}Box")) {
-            if let Some(WidgetData::Texture(texture)) =
+        if let Some(id) = registry.get_by_name(&format!("{name}Box"))
+            && let Some(WidgetData::Texture(texture)) =
                 &mut registry.get_mut(id).expect("checkbox box").widget_data
-            {
-                texture.source = TextureSource::FileDataId(if pushed { 130752 } else { 130755 });
-            }
+        {
+            texture.source = TextureSource::FileDataId(if pushed { 130752 } else { 130755 });
         }
         let square = ["DeleteButton", "ShiftDownButton", "ShiftUpButton"]
             .iter()
@@ -36,16 +35,15 @@ pub fn refresh_button_art(registry: &mut ui_toolkit::registry::FrameRegistry) {
         if !square {
             continue;
         }
-        if let Some(id) = registry.get_by_name(&format!("{name}Background")) {
-            if let Some(WidgetData::Texture(texture)) =
+        if let Some(id) = registry.get_by_name(&format!("{name}Background"))
+            && let Some(WidgetData::Texture(texture)) =
                 &mut registry.get_mut(id).expect("square background").widget_data
-            {
-                texture.tex_coords = if pushed {
-                    [0.453125, 0.859375, 0.234375, 0.640625]
-                } else {
-                    [0.015625, 0.421875, 0.234375, 0.640625]
-                };
-            }
+        {
+            texture.tex_coords = if pushed {
+                [0.453125, 0.859375, 0.234375, 0.640625]
+            } else {
+                [0.015625, 0.421875, 0.234375, 0.640625]
+            };
         }
         if let Some(id) = registry.get_by_name(&format!("{name}Icon")) {
             let frame = registry.get_mut(id).expect("square icon");
@@ -181,10 +179,10 @@ pub fn input(name: &str, text: &str, enabled: bool, rect: (f32, f32, f32, f32)) 
     const TEMPLATE: &str = "GuildControlField";
     let mut children = crate::bank_art::edit_box(TEMPLATE, rect);
     for child in &mut children {
-        if let ui_toolkit::widget_def::WidgetChild::Widget(widget) = child {
-            if let Some(original) = &mut widget.name {
-                *original = original.replace(TEMPLATE, name);
-            }
+        if let ui_toolkit::widget_def::WidgetChild::Widget(widget) = child
+            && let Some(original) = &mut widget.name
+        {
+            *original = original.replace(TEMPLATE, name);
         }
     }
     if !enabled {

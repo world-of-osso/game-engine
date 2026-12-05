@@ -520,21 +520,21 @@ impl StreamedTerrain {
         // Only tiles WDT MAIN marks as having an ADT exist; the rest of the load square has
         // no terrain to read. A rejection is reported once per map: returning silently left a
         // preview with `world_attached` true, no tiles, no failures and no error at all.
-        if let Some(wdt) = self.map_wdt.as_ref() {
-            if !wdt.tiles.active.contains(&tile) {
-                if !self.rejected_reported {
-                    self.rejected_reported = true;
-                    let sample: Vec<_> = wdt.tiles.active.iter().copied().take(6).collect();
-                    godot_warn!(
-                        "terrain rejects tile {:?}: not in WDT MAIN active set ({} active, first {:?}); map {}",
-                        tile,
-                        wdt.tiles.active.len(),
-                        sample,
-                        self.map.as_deref().unwrap_or("")
-                    );
-                }
-                return Ok(());
+        if let Some(wdt) = self.map_wdt.as_ref()
+            && !wdt.tiles.active.contains(&tile)
+        {
+            if !self.rejected_reported {
+                self.rejected_reported = true;
+                let sample: Vec<_> = wdt.tiles.active.iter().copied().take(6).collect();
+                godot_warn!(
+                    "terrain rejects tile {:?}: not in WDT MAIN active set ({} active, first {:?}); map {}",
+                    tile,
+                    wdt.tiles.active.len(),
+                    sample,
+                    self.map.as_deref().unwrap_or("")
+                );
             }
+            return Ok(());
         }
         if self.pending_tiles.contains(&tile)
             || self.parsed_tiles.contains_key(&tile)

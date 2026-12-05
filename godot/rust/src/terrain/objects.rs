@@ -1930,10 +1930,10 @@ impl TerrainObjects {
             }
         }
         // Annotated trees replace static authored collision with trunk/limb capsules.
-        if !model.has_node("ElasticTree") {
-            if let Some(shape) = &parsed.collision {
-                doodad_collision::attach_terrain_collision(&mut model, shape);
-            }
+        if !model.has_node("ElasticTree")
+            && let Some(shape) = &parsed.collision
+        {
+            doodad_collision::attach_terrain_collision(&mut model, shape);
         }
         let engine_axes = |[x, y, z]: [f32; 3]| Vec3::new(x, z, -y);
         let render_box = (

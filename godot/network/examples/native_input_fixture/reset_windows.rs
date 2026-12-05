@@ -227,10 +227,8 @@ fn find_md21_portal_chunk(bytes: &[u8]) -> Result<(usize, usize), String> {
         if end > bytes.len() {
             return Err("Truncated portal chunk".into());
         }
-        if &bytes[chunk..chunk + 4] == b"MD21" {
-            if md21.replace((chunk + 8, end)).is_some() {
-                return Err("Duplicate MD21 portal chunk".into());
-            }
+        if &bytes[chunk..chunk + 4] == b"MD21" && md21.replace((chunk + 8, end)).is_some() {
+            return Err("Duplicate MD21 portal chunk".into());
         }
         chunk = end;
     }

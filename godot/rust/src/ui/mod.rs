@@ -1220,11 +1220,11 @@ impl ICanvasLayer for RegistryUi {
             }
         }
         // A global release also ends repeat when the screen was hidden while held.
-        if let Ok(button) = event.try_cast::<godot::classes::InputEventMouseButton>() {
-            if button.get_button_index() == godot::global::MouseButton::LEFT && !button.is_pressed()
-            {
-                self.scroll_stepper = None;
-            }
+        if let Ok(button) = event.try_cast::<godot::classes::InputEventMouseButton>()
+            && button.get_button_index() == godot::global::MouseButton::LEFT
+            && !button.is_pressed()
+        {
+            self.scroll_stepper = None;
         }
     }
 

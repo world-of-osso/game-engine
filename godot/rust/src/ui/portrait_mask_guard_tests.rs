@@ -508,14 +508,10 @@ impl<'a> Audit<'a> {
                 self.fail(frame, format!("{mask} declared but never composed"));
                 continue;
             }
-            if is_round(mask) {
-                if let Some(rect) = self.rects.get(&frame.id).cloned() {
-                    self.check_transparent_at(
-                        frame,
-                        texture,
-                        &rect_corners(&rect, ICON_CORNER_INSET),
-                    );
-                }
+            if is_round(mask)
+                && let Some(rect) = self.rects.get(&frame.id).cloned()
+            {
+                self.check_transparent_at(frame, texture, &rect_corners(&rect, ICON_CORNER_INSET));
             }
         }
     }

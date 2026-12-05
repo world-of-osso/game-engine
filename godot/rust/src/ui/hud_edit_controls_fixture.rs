@@ -106,17 +106,17 @@ impl HudEditControlsFixture {
                 .to_string();
         }
         let action = ui.bind_mut().pop_action().to_string();
-        if !action.is_empty() {
-            if let Some(layout) = crate::hud_edit::apply_manager_action(
+        if !action.is_empty()
+            && let Some(layout) = crate::hud_edit::apply_manager_action(
                 &self.path,
                 57,
                 &action,
                 &self.draft.name_draft.clone(),
                 &self.layout,
                 &mut self.draft,
-            )? {
-                self.layout = layout;
-            }
+            )?
+        {
+            self.layout = layout;
         }
         self.refresh()
     }

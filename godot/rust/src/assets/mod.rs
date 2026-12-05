@@ -772,13 +772,12 @@ pub(super) fn build_model_filtered_with_textures(
     if let Some(lights) = m2_lights::WowM2Lights::from_model(model) {
         root.add_child(&lights);
     }
-    if let Some(annotation) = annotation {
-        if let Err(error) =
+    if let Some(annotation) = annotation
+        && let Err(error) =
             crate::terrain::elastic_tree::WowElasticTree::attach(&mut root, annotation)
-        {
-            root.free();
-            return Err(error);
-        }
+    {
+        root.free();
+        return Err(error);
     }
     Ok((root, missing))
 }

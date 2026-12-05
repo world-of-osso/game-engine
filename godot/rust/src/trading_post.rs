@@ -151,16 +151,15 @@ impl GameClient {
             self.trading_post.view.submenu = None;
             return Ok(true);
         }
-        if self.trading_post.view.visible {
-            if let Some(npc) = self
+        if self.trading_post.view.visible
+            && let Some(npc) = self
                 .trading_post
                 .view
                 .snapshot
                 .as_ref()
                 .and_then(|snapshot| snapshot.npc_net_id)
-            {
-                self.account.send_close_interaction(npc)?;
-            }
+        {
+            self.account.send_close_interaction(npc)?;
         }
         Ok(self.close_trading_post())
     }
@@ -359,20 +358,21 @@ impl GameClient {
                     .find(|row| row.id == vendor)
                     .map(|row| row.item_id)
             });
-        if self.trading_post.view.dropdown && self.trading_post.view.confirm.is_none() {
-            if let Some((name, _)) = ui.bind().hovered_button() {
-                match name.as_str() {
-                    "PerksProgramFilterTypes" => {
-                        self.trading_post.view.submenu = Some(FilterSubmenu::Types)
-                    }
-                    "PerksProgramFilterSort" => {
-                        self.trading_post.view.submenu = Some(FilterSubmenu::Sort)
-                    }
-                    "PerksProgramFilterCollected"
-                    | "PerksProgramFilterUncollected"
-                    | "PerksProgramFilterUsable" => self.trading_post.view.submenu = None,
-                    _ => {}
+        if self.trading_post.view.dropdown
+            && self.trading_post.view.confirm.is_none()
+            && let Some((name, _)) = ui.bind().hovered_button()
+        {
+            match name.as_str() {
+                "PerksProgramFilterTypes" => {
+                    self.trading_post.view.submenu = Some(FilterSubmenu::Types)
                 }
+                "PerksProgramFilterSort" => {
+                    self.trading_post.view.submenu = Some(FilterSubmenu::Sort)
+                }
+                "PerksProgramFilterCollected"
+                | "PerksProgramFilterUncollected"
+                | "PerksProgramFilterUsable" => self.trading_post.view.submenu = None,
+                _ => {}
             }
         }
         Ok(())
@@ -709,14 +709,13 @@ impl GameClient {
             .take()
             .expect("pending Trading Post visual");
         let model = loaded?;
-        if matches!(&appearance, UnitAppearance::Player(..)) {
-            if let Err(error) =
+        if matches!(&appearance, UnitAppearance::Player(..))
+            && let Err(error) =
                 self.world
                     .place_player_weapons(&model, &appearance, SheathState::Melee)
-            {
-                model.free();
-                return Err(error);
-            }
+        {
+            model.free();
+            return Err(error);
         }
         let model = if let Some(mount) = &self.trading_post.mount {
             let animation = if mount.is_self_mount() {
@@ -1003,11 +1002,11 @@ impl GameClient {
             .bind()
             .frame_viewport_rect("PerksProgramFrozenSlot")
             .is_some_and(|rect| contains_pointer(rect, button.get_position()));
-        if let Some(Action::Request(request)) = self.trading_post.view.drop_item(drag.id, dropped) {
-            if let Err(error) = self.send_trading_post_vendor_request(request) {
-                self.trading_post.view.pending = false;
-                self.trading_post.view.error = error;
-            }
+        if let Some(Action::Request(request)) = self.trading_post.view.drop_item(drag.id, dropped)
+            && let Err(error) = self.send_trading_post_vendor_request(request)
+        {
+            self.trading_post.view.pending = false;
+            self.trading_post.view.error = error;
         }
         if self.trading_post.view.confirm.as_deref() == Some("freeze") {
             self.trading_post.freeze_started_at = Some(std::time::Instant::now());

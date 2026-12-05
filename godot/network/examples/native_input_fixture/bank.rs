@@ -431,10 +431,10 @@ fn run_until_done(app: &mut App, child: &mut Child, lines: &ClientLines) -> Resu
         app.update();
         respond_to_login(app, StartupScreen::Bank)?;
         respond_to_selection(app, StartupScreen::Bank, &mut selected, &mut remote)?;
-        if session.is_none() {
-            if let Some(player) = selected {
-                session = Some(Session::new(app, player));
-            }
+        if session.is_none()
+            && let Some(player) = selected
+        {
+            session = Some(Session::new(app, player));
         }
         if let Some(session) = &mut session {
             for line in lines.after_selection(true) {

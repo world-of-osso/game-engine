@@ -73,10 +73,10 @@ fn guild_charter_registrar_crosses_real_udp() {
     while received.is_none() && Instant::now() < deadline {
         server.update();
         for event in bridge.drain_events().unwrap() {
-            if let Event::Message(message) = event {
-                if message.is::<GuildCharterReply>() {
-                    received = Some(message.downcast::<GuildCharterReply>().ok().unwrap());
-                }
+            if let Event::Message(message) = event
+                && message.is::<GuildCharterReply>()
+            {
+                received = Some(message.downcast::<GuildCharterReply>().ok().unwrap());
             }
         }
         thread::sleep(Duration::from_millis(5));
@@ -108,10 +108,10 @@ fn guild_chat_history_response_crosses_existing_real_udp_service() {
     while received.is_none() && Instant::now() < deadline {
         server.update();
         for event in bridge.drain_events().unwrap() {
-            if let Event::Message(message) = event {
-                if message.is::<ChatHistoryResponse>() {
-                    received = Some(message.downcast::<ChatHistoryResponse>().ok().unwrap());
-                }
+            if let Event::Message(message) = event
+                && message.is::<ChatHistoryResponse>()
+            {
+                received = Some(message.downcast::<ChatHistoryResponse>().ok().unwrap());
             }
         }
         thread::sleep(Duration::from_millis(5));
@@ -170,10 +170,10 @@ fn guild_chat_history_precedes_a_later_live_message_in_a_held_worker_batch() {
     while received.len() < 2 && Instant::now() < deadline {
         server.update();
         for event in bridge.drain_events().unwrap() {
-            if let Event::Message(message) = event {
-                if message.is::<ChatHistoryResponse>() || message.is::<ChatMessage>() {
-                    received.push(message);
-                }
+            if let Event::Message(message) = event
+                && (message.is::<ChatHistoryResponse>() || message.is::<ChatMessage>())
+            {
+                received.push(message);
             }
         }
         thread::sleep(Duration::from_millis(5));
@@ -239,10 +239,10 @@ fn guild_invitation_and_decline_cross_real_udp() {
         while received.is_none() && Instant::now() < deadline {
             server.update();
             for event in bridge.drain_events().unwrap() {
-                if let Event::Message(message) = event {
-                    if message.is::<GuildInvitation>() {
-                        received = Some(message.downcast::<GuildInvitation>().ok().unwrap());
-                    }
+                if let Event::Message(message) = event
+                    && message.is::<GuildInvitation>()
+                {
+                    received = Some(message.downcast::<GuildInvitation>().ok().unwrap());
                 }
             }
             thread::sleep(Duration::from_millis(5));
@@ -304,10 +304,10 @@ fn guild_member_note_profile_fields_cross_real_udp() {
     while received.is_none() && Instant::now() < deadline {
         server.update();
         for event in bridge.drain_events().unwrap() {
-            if let Event::Message(message) = event {
-                if message.is::<GuildStateUpdate>() {
-                    received = Some(message.downcast::<GuildStateUpdate>().ok().unwrap());
-                }
+            if let Event::Message(message) = event
+                && message.is::<GuildStateUpdate>()
+            {
+                received = Some(message.downcast::<GuildStateUpdate>().ok().unwrap());
             }
         }
         thread::sleep(Duration::from_millis(5));
@@ -498,10 +498,10 @@ fn guild_ranks_wire_sends_exact_requests_and_receives_ordered_authority() {
     while received.len() < 2 && Instant::now() < deadline {
         server.update();
         for event in bridge.drain_events().unwrap() {
-            if let Event::Message(message) = event {
-                if message.is::<GuildRanksState>() {
-                    received.push(message.downcast::<GuildRanksState>().ok().unwrap());
-                }
+            if let Event::Message(message) = event
+                && message.is::<GuildRanksState>()
+            {
+                received.push(message.downcast::<GuildRanksState>().ok().unwrap());
             }
         }
         thread::sleep(Duration::from_millis(5));
