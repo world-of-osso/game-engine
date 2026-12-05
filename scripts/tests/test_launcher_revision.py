@@ -40,13 +40,7 @@ class LauncherRevisionTests(unittest.TestCase):
             cache = root / 'packs'
             (output / 'manifest.json').parent.mkdir(parents=True)
             (output / 'manifest.json').write_text('{"files":[]}')
-            (cache / 'packs').mkdir(parents=True)
-            (cache / 'indexes').mkdir()
-            (cache / 'manifest-v2.json').write_text('{}')
-            (cache / 'manifest-v3.json').write_text(
-                '{"version":3,"index":{"sha256":"' + 'a' * 64 + '"}}'
-            )
-            (cache / 'indexes' / ('a' * 64 + '.json.gz')).write_bytes(b'compressed')
+            build_packs(root, cache, {'files': []})
             log = root / 'rclone.log'
             rclone = root / 'rclone'
             rclone.write_text(
