@@ -239,7 +239,7 @@ impl SpellSounds {
     ) -> Result<Gd<AudioStream>, String> {
         self.streams
             .entry((fdid, looping))
-            .or_insert_with(|| ogg_stream(fdid, looping, bytes))
+            .or_insert_with(|| spell_stream(fdid, looping, bytes))
             .clone()
     }
 
