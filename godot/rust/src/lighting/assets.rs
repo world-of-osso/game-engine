@@ -107,11 +107,11 @@ impl WaterLight {
 impl LightingCatalog {
     pub fn read(data_root: &Path) -> Result<Self, String> {
         let db2 = data_root.join("db2/active");
-        let mut catalog = Self::read_tables(data_root, &db2)?;
+        let mut catalog = Self::read_tables(data_root, data_root, &db2)?;
         catalog.forever_maps = read_forever_map_ids(data_root)?;
         if !catalog.forever_maps.is_empty() {
             let tables = data_root.join(FOREVER_DB2_DIR);
-            let forever = Self::read_tables(&tables, &tables).map(Box::new);
+            let forever = Self::read_tables(data_root, &tables, &tables).map(Box::new);
             if let Err(error) = &forever {
                 eprintln!("Failed to read Forever lighting: {error}");
             }
@@ -120,7 +120,7 @@ impl LightingCatalog {
         Ok(catalog)
     }
 
-    fn read_tables(tables: &Path, params: &Path) -> Result<Self, String> {
+    fn read_tables(data_root: &Path, tables: &Path, params: &Path) -> Result<Self, String> {
         let read = |path: &Path| {
             game_engine_core::csv_util::read_csv_text(path)
                 .map_err(|error| format!("Cannot read {}: {error}", path.display()))
