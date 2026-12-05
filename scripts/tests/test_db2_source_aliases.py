@@ -50,6 +50,10 @@ class RoutedAliases(unittest.TestCase):
             write_retail_csv_routes(data, historical, historical.name)
             with open_csv(table) as source:
                 self.assertEqual(source.read(), 'ID,Value\n2,historical\n')
+            table.write_text('ID,Value\n2,changed\n')
+            with self.assertRaisesRegex(ValueError, 'SHA-256 differs'):
+                with open_csv(table):
+                    self.fail('unchecked historical bytes')
 
     def test_any_loose_table_name_requires_an_alias_even_if_the_active_table_exists(self):
         with tempfile.TemporaryDirectory() as directory:

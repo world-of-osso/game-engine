@@ -561,8 +561,10 @@ class RetailLocalDataTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         out = Path(cls.tmp.name) / "retail.sqlite"
         pinned = out.parent / 'db2/12.1.0.69933'
-        pinned.parent.mkdir()
-        pinned.symlink_to(RETAIL_INPUTS / 'csv', target_is_directory=True)
+        pinned.mkdir(parents=True)
+        for name in ('CreatureDisplayInfo.csv', 'TextureFileData.csv'):
+            (pinned / name).write_bytes((RETAIL_INPUTS / 'csv' / name).read_bytes())
+        write_retail_csv_routes(out.parent, pinned, pinned.name)
         args = [
             "--db2-dir", str(RETAIL_INPUTS / "importdb2"),
             "--data-dir", str(RETAIL_INPUTS / "csv"),
