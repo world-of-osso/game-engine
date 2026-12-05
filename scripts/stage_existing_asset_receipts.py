@@ -2,7 +2,7 @@
 """Stage only generic receipts for present flat assets authenticated by exact local roots."""
 import argparse
 from collections import Counter, defaultdict
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 import hashlib
 import json
 from pathlib import Path
@@ -181,7 +181,7 @@ def stage(args):
     wanted = defaultdict(set)
     classified = []
     with ExitStack() as stack:
-        roots = {key: stack.enter_context(connect(path / 'resolution.sqlite')) for key, path in source_paths.items()}
+        roots = {key: stack.enter_context(closing(connect(path / 'resolution.sqlite'))) for key, path in source_paths.items()}
         for key, row in rows.items():
             result = inspect_asset(row, records[key], data, roots, routes)
             classified.append(result)

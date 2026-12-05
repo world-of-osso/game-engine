@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -23,9 +24,10 @@ def fixture_row(path, raw, fdid=1, kind='blp', edge=None):
 def write_root(directory, raw, fdid=1):
     directory.mkdir(parents=True)
     ck = hashlib.md5(raw).digest(); ek = b'e' * 16
-    with sqlite3.connect(directory/'resolution.sqlite') as db:
-        db.execute('CREATE TABLE resolution(fdid, content_key, encoding_key)')
-        db.execute('INSERT INTO resolution VALUES(?, ?, ?)', (fdid, ck, ek))
+    with closing(sqlite3.connect(directory/'resolution.sqlite')) as db:
+        with db:
+            db.execute('CREATE TABLE resolution(fdid, content_key, encoding_key)')
+            db.execute('INSERT INTO resolution VALUES(?, ?, ?)', (fdid, ck, ek))
     entry = bytes([1]) + len(raw).to_bytes(5, 'big') + ck + ek
     page = entry + bytes(1024-len(entry))
     header = struct.pack('>2sBBBHHIIBI', b'EN', 1, 16, 16, 1, 1, 1, 0, 0, 1)
