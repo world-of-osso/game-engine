@@ -34,7 +34,7 @@ pub(crate) enum SpellAsset {
 
 /// A worker's result.
 pub(crate) enum Loaded {
-    Model(ModelFiles),
+    Model(Box<ModelFiles>),
     /// Ogg Vorbis bytes.
     Sound(Vec<u8>),
 }
@@ -72,6 +72,7 @@ impl SpellAssets {
                 WORKERS,
                 move |&asset: &SpellAsset| match asset {
                     SpellAsset::Model(fdid) => load_model(&resolver, &data_root, fdid)
+                        .map(Box::new)
                         .map(Loaded::Model)
                         .map_err(|error| format!("Spell effect model {fdid}: {error}")),
                     SpellAsset::Sound(fdid) => {
@@ -115,7 +116,7 @@ impl SpellAssets {
         for (asset, loaded) in self.loader.poll() {
             match (asset, loaded) {
                 (SpellAsset::Model(fdid), Ok(Loaded::Model(files))) => {
-                    self.arrived.push_back((fdid, files));
+                    self.arrived.push_back((fdid, *files));
                 }
                 (SpellAsset::Sound(fdid), Ok(Loaded::Sound(bytes))) => {
                     self.sounds.insert(fdid, Ok(bytes.into()));

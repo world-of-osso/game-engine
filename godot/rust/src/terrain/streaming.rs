@@ -51,12 +51,12 @@ enum WorkerRequest {
 enum WorkerResult {
     Map {
         generation: u64,
-        result: Result<NativeMapWdt, String>,
+        result: Result<Box<NativeMapWdt>, String>,
     },
     Tile {
         generation: u64,
         tile: (u32, u32),
-        result: Result<NativeTerrainTile, String>,
+        result: Result<Box<NativeTerrainTile>, String>,
     },
 }
 
@@ -565,7 +565,7 @@ impl StreamedTerrain {
                 match result {
                     Ok(wdt) => {
                         let global_wmo = wdt.global_wmo.is_some();
-                        self.map_wdt = Some(wdt);
+                        self.map_wdt = Some(*wdt);
                         if !global_wmo {
                             let tiles: Vec<_> = self
                                 .initial_tiles
@@ -589,7 +589,7 @@ impl StreamedTerrain {
                 match result {
                     Ok(mut parsed) => {
                         self.drop_held_m2_tiles(&mut parsed);
-                        self.parsed_tiles.insert(tile, parsed);
+                        self.parsed_tiles.insert(tile, *parsed);
                         self.data_epoch = self.data_epoch.wrapping_add(1);
                     }
                     Err(error) => {
@@ -669,7 +669,7 @@ fn run_worker(
             }
             WorkerRequest::Map { generation, map } => WorkerResult::Map {
                 generation,
-                result: reader.read_map_wdt(&map),
+                result: reader.read_map_wdt(&map).map(Box::new),
             },
             WorkerRequest::Tile {
                 generation,
@@ -678,7 +678,7 @@ fn run_worker(
             } => WorkerResult::Tile {
                 generation,
                 tile,
-                result: reader.read_tile(&map, tile),
+                result: reader.read_tile(&map, tile).map(Box::new),
             },
         };
         if results.send(result).is_err() {
