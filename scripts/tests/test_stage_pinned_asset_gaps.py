@@ -6,7 +6,7 @@ import sqlite3
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from stage_pinned_asset_gaps import BUILD, PIN, absence, stage_payload, check_format
+from stage_pinned_asset_gaps import BUILD, PIN, absence, classify_rejection, stage_payload, check_format
 
 
 class PinnedGapPayloadTests(unittest.TestCase):
@@ -75,6 +75,18 @@ class PinnedGapPayloadTests(unittest.TestCase):
         for payload in (b'REVM\x04\0\0\0\x11\0\0\0DHOM', b'M3DT unsupported'):
             with self.assertRaisesRegex(ValueError, 'expected m2 magic'):
                 check_format(payload, 'm2', hashlib.md5(payload).hexdigest())
+
+    def test_rejection_format_requires_authenticated_bytes(self):
+        wmo, m3dt = b'REVM\x04\0\0\0\x11\0\0\0DHOM', b'M3DT unsupported'
+        self.assertEqual(classify_rejection('m2', wmo, hashlib.md5(wmo).hexdigest(), hashlib.md5(wmo).hexdigest()),
+                         'm2_request_wmo_bytes')
+        self.assertEqual(classify_rejection('m2', m3dt, hashlib.md5(m3dt).hexdigest(), hashlib.md5(m3dt).hexdigest()),
+                         'unsupported_m3dt')
+        for header in (wmo, m3dt):
+            self.assertEqual(classify_rejection('m2', header, hashlib.md5(header).hexdigest(), 'f' * 32),
+                             'payload_validation_failed')
+        self.assertEqual(classify_rejection('blp', wmo, hashlib.md5(wmo).hexdigest(), hashlib.md5(wmo).hexdigest()),
+                         'payload_validation_failed')
 
 
 if __name__ == '__main__':

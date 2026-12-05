@@ -61,6 +61,17 @@ def check_format(raw, kind, ck):
         validate_magic(raw, kind, ck)
 
 
+def classify_rejection(kind, header, decoded_md5, content_key):
+    """Name a rejected payload's format only when its bytes are the authenticated content."""
+    if decoded_md5 != content_key or kind != 'm2':
+        return 'payload_validation_failed'
+    if header[:4] == b'M3DT':
+        return 'unsupported_m3dt'
+    if header[:4] == b'REVM' and header[12:16] == b'DHOM':
+        return 'm2_request_wmo_bytes'
+    return 'payload_validation_failed'
+
+
 def stage_payload(row, source, package, data, identity, size, ck, ek):
     raw = source.read_bytes()
     digest = hashlib.md5(raw).hexdigest()
@@ -188,8 +199,7 @@ def stage(args):
                     try:
                         scoped, record = stage_payload(row, source, package, data, identity, size, ck, ek)
                     except ValueError as error:
-                        status = 'unsupported_m3dt' if kind == 'm2' and header[:4] == b'M3DT' else (
-                            'm2_request_wmo_bytes' if kind == 'm2' and header[:4] == b'REVM' and header[12:16] == b'DHOM' else 'payload_validation_failed')
+                        status = classify_rejection(kind, header, evidence['decoded_md5'], ck)
                         evidence.update(status=status, error=str(error))
                     else:
                         (records if scoped else flats).append(record)
