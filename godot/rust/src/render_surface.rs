@@ -283,13 +283,11 @@ mod tests {
             for batch in &group.batches {
                 let base = vertices.len() as u32;
                 vertices.extend(batch.positions.iter().map(|point| Vec3::from_array(*point)));
-                triangles.extend(batch.indices.as_chunks::<3>().0.iter().map(|triangle| {
-                    [
-                        base + triangle[0] as u32,
-                        base + triangle[2] as u32,
-                        base + triangle[1] as u32,
-                    ]
-                }));
+                triangles.extend(
+                    batch.indices.as_chunks::<3>().0.iter().map(|triangle| {
+                        [base + triangle[0], base + triangle[2], base + triangle[1]]
+                    }),
+                );
             }
             if let Some(surface) = RenderSurface::build(vertices, triangles) {
                 surfaces.push(surface);
