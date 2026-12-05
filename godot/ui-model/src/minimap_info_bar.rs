@@ -171,10 +171,12 @@ fn fps_color(fps: u32) -> [u8; 3] {
 }
 
 fn latency_color(milliseconds: u32) -> [u8; 3] {
-    match milliseconds {
-        ..=RTT_HEALTHY_MS => HEALTHY_GREEN,
-        ..=RTT_WARNING_MS => WARNING_YELLOW,
-        _ => CRITICAL_RED,
+    if milliseconds <= RTT_HEALTHY_MS {
+        HEALTHY_GREEN
+    } else if milliseconds <= RTT_WARNING_MS {
+        WARNING_YELLOW
+    } else {
+        CRITICAL_RED
     }
 }
 
