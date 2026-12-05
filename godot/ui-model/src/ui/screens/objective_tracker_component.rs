@@ -793,33 +793,37 @@ fn poi_button(
         )
     };
     // POIButton.lua retains NormalTexture beneath the unnumbered WorldQuest Display.
-    let mut elements = if number.is_none() {
-        let mut plate = atlas_texture(format!("{block}POIButtonNormal"), &POI_NUMBER, centre(32.0));
-        plate.extend(atlas_texture(
-            format!("{block}POIButtonWorldQuest"),
-            &POI_WORLD_QUEST,
-            centre(32.0),
-        ));
-        plate
-    } else if complete {
-        atlas_texture(
+    let mut elements = match number {
+        None => {
+            let mut plate =
+                atlas_texture(format!("{block}POIButtonNormal"), &POI_NUMBER, centre(32.0));
+            plate.extend(atlas_texture(
+                format!("{block}POIButtonWorldQuest"),
+                &POI_WORLD_QUEST,
+                centre(32.0),
+            ));
+            plate
+        }
+        Some(_) if complete => atlas_texture(
             format!("{block}POIButtonTurnIn"),
             &POI_TURN_IN,
             centre(32.0),
-        )
-    } else {
-        let mut plate = atlas_texture(format!("{block}POIButtonNormal"), &POI_NUMBER, centre(32.0));
-        let text = number.expect("numbered ordinary quest").to_string();
-        plate.extend(rsx! { fontstring {
-            name: {DynName(format!("{block}POIButtonNumber"))},
-            text: {text.as_str()}, font: GameFont::FrizQuadrata,
-            font_size: {11.0 * scale}, font_color: "1,1,1,1",
-            shadow_color: SHADOW, shadow_offset: "1,-1",
-            justify_h: "CENTER", justify_v: "MIDDLE",
-            width: {POI_SIZE * scale}, height: {POI_SIZE * scale},
-            pos_type: "absolute", left: {x * scale}, top: {y * scale},
-        }});
-        plate
+        ),
+        Some(number) => {
+            let mut plate =
+                atlas_texture(format!("{block}POIButtonNormal"), &POI_NUMBER, centre(32.0));
+            let text = number.to_string();
+            plate.extend(rsx! { fontstring {
+                name: {DynName(format!("{block}POIButtonNumber"))},
+                text: {text.as_str()}, font: GameFont::FrizQuadrata,
+                font_size: {11.0 * scale}, font_color: "1,1,1,1",
+                shadow_color: SHADOW, shadow_offset: "1,-1",
+                justify_h: "CENTER", justify_v: "MIDDLE",
+                width: {POI_SIZE * scale}, height: {POI_SIZE * scale},
+                pos_type: "absolute", left: {x * scale}, top: {y * scale},
+            }});
+            plate
+        }
     };
     let hit = DynName(format!("{block}POIButton"));
     elements.extend(rsx! {
