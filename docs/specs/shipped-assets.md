@@ -124,6 +124,12 @@ Round 3 offline dataset evidence (2026-10-10): **970,356 present /2,302 missing 
   failure.
 - **P4:** Extend deterministic seeds to all supported content; zero unresolved
   closure, scenario recordings contained in the manifest, valid receipts.
+  An owned item requires an appearance join when its authored inventory type
+  maps to a native character-model slot, or its classification is unknown or
+  unsupported. Only explicit non-equipment (InventoryType 0) and native
+  equipment slots with no character-model visual slot waive a missing join.
+  Keep valid appearance joins for all items. The census classification must
+  match the native EquipmentSlot policy.
 - **P5:** Package only verified manifest members; remove deployment's install
   requirement, compile out CASC in release, sandbox startup/scenarios and validate
   download hashes. No deployment changes are part of P1.

@@ -6,6 +6,8 @@ constitute authenticated cache-import provenance.
 """
 
 from contextlib import contextmanager
+import json
+from pathlib import Path
 
 from asset_closure import ascii_lower
 from closure_seeds import Catalogs, number, readonly, seed_terrain, seed_skyboxes
@@ -271,6 +273,17 @@ def seed_item_displays(graph, displays):
                 )
 
 
+# Generated and drift-checked by network/tests/item_visual_slots.rs from
+# shared_protocol::EquipmentSlot::{for_inventory_type, visual_slot}.
+ITEM_VISUAL_SLOTS = json.loads(Path(__file__).with_name("closure_item_visual_slots.json").read_text())
+
+
+def requires_item_appearance(inventory_type):
+    # Only a known explicit no-visual classification waives a missing join.
+    # Unknown/unsupported inventory types remain blocking.
+    return ITEM_VISUAL_SLOTS.get(str(inventory_type)) is not False
+
+
 def owned_displays(catalogs, items):
     first = {}
     for row in catalogs.rows("ItemModifiedAppearance"):
@@ -279,20 +292,20 @@ def owned_displays(catalogs, items):
             first.setdefault(identity, appearance)
     appearances = catalogs.index("ItemAppearance")
     displays = set()
-    for item in items:
+    for item, inventory_type in items:
         row = appearances.get(first.get(item))
-        if row is None:
+        if row is None and requires_item_appearance(inventory_type):
             catalogs.graph.issue(
                 "missing_metadata_row",
                 f"{catalogs.graph.product} owned item {item}: source-local appearance unavailable",
             )
-        else:
+        elif row is not None:
             displays.add(number(row, "ItemDisplayInfoID"))
     return displays - {0}
 
 
 def seed_items(graph, items):
-    groups = {source: set() for source in ITEM_SOURCES}
+    groups = {source: {} for source in ITEM_SOURCES}
     for value in items:
         item = value["id"] if isinstance(value, dict) else value
         source = value.get("definition_source") if isinstance(value, dict) else None
@@ -303,7 +316,7 @@ def seed_items(graph, items):
                 item,
             )
             continue
-        groups[source].add(item)
+        groups[source][item] = value.get("inventory_type") if isinstance(value, dict) else None
     from closure_seeds import seed_item_display_rows_from_tables
 
     for source, wanted in groups.items():
@@ -311,5 +324,5 @@ def seed_items(graph, items):
             continue
         with source_catalog(graph, ITEM_SOURCES[source], owned_items=True) as catalogs:
             seed_item_display_rows_from_tables(
-                graph, catalogs, owned_displays(catalogs, sorted(wanted))
+                graph, catalogs, owned_displays(catalogs, sorted(wanted.items()))
             )

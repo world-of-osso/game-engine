@@ -1060,10 +1060,11 @@ def seed_catalogs(graph, world_path, config):
                 # Server content_policy.project_retail_items and
                 # skyborne_data.project_items publish separate source projections.
                 items = [
-                    {"id": item, "definition_source": "Retail"} for item in items
+                    {"id": row[0], "definition_source": "Retail", "inventory_type": row[1]}
+                    for row in db.execute("SELECT ID,InventoryType FROM content_item ORDER BY ID")
                 ] + [
-                    {"id": row[0], "definition_source": "Forever70205"}
-                    for row in db.execute("SELECT ID FROM skyborne_content_item ORDER BY ID")
+                    {"id": row[0], "definition_source": "Forever70205", "inventory_type": row[1]}
+                    for row in db.execute("SELECT ID,InventoryType FROM skyborne_content_item ORDER BY ID")
                 ]
         elif items == "starting":
             item_sources = set()
