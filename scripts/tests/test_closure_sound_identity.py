@@ -1,4 +1,8 @@
-"""Unlisted sounds identify their format from real extracted bytes, not extension guesses."""
+"""Unlisted sounds identify their format from real extracted bytes, not extension guesses.
+
+Run with GAME_ENGINE_DATA_ROOT set to the extracted game data directory containing
+sounds/spells/2998601.ogg and music/53279.mp3, including on leased worktrees.
+"""
 
 from pathlib import Path
 import hashlib
@@ -18,6 +22,8 @@ from closure_spell_seeds import seed_sound_kits
 
 class SoundIdentityTests(unittest.TestCase):
     def test_native_spell_consumer_uses_only_its_exact_runtime_path(self):
+        self.assertIn('GAME_ENGINE_DATA_ROOT', os.environ,
+                      'Set GAME_ENGINE_DATA_ROOT to the extracted game data directory')
         source = Path(os.environ['GAME_ENGINE_DATA_ROOT'])
         ogg = (source / 'sounds/spells/2998601.ogg').read_bytes()
         mp3 = (source / 'music/53279.mp3').read_bytes()
