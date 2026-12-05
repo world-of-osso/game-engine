@@ -229,7 +229,7 @@ fn disc_batches_report_texture_alpha_and_wrap() {
                 );
             }
             for slot in &binding.textures {
-                match slot.and_then(|fdid| alpha_report(fdid)) {
+                match slot.and_then(alpha_report) {
                     Some(report) => println!("    t{slot:?}: {report}"),
                     None => println!("    slot {slot:?}: texture not local"),
                 }
