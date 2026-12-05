@@ -1,6 +1,6 @@
 """Real local-CASC Retail69933 DB2 exports; TRANSMOG_DB2_DIR is required."""
 import csv
-import os
+from fixture_requirements import require_fixture_path, require_db2_definitions
 from pathlib import Path
 import subprocess
 import sys
@@ -20,12 +20,13 @@ class TransmogDb2Tests(unittest.TestCase):
             ('TransmogOutfitSlotOption', 7299793, '1', {'Name_lang':'One Handed Weapon', 'TransmogOutfitSlotInfoID':'13'}),
             ('SpellItemEnchantment', 1362771, '1898', {'Name_lang':'Lifestealing', 'IconFileDataID':'136130'}),
         ]
-        source = Path(os.environ['TRANSMOG_DB2_DIR'])
+        source = require_fixture_path('TRANSMOG_DB2_DIR', 'the pinned Retail 12.1.0.69933 transmog DB2 directory')
+        definitions = require_db2_definitions()
         with tempfile.TemporaryDirectory() as directory:
             for table, fdid, identity, expected in cases:
                 with self.subTest(table=table):
                     output = Path(directory) / f'{table}.csv'
-                    run = subprocess.run([sys.executable, str(EXPORTER), table, str(source / f'{fdid}.db2'), str(output)], capture_output=True, text=True)
+                    run = subprocess.run([sys.executable, str(EXPORTER), table, str(source / f'{fdid}.db2'), str(output), '--definitions', str(definitions)], capture_output=True, text=True)
                     self.assertEqual(run.returncode, 0, run.stderr)
                     with output.open() as stream:
                         rows = {row['ID']:row for row in csv.DictReader(stream)}

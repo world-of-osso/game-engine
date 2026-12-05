@@ -1,6 +1,6 @@
 """Observable pinned local catalog decoding and SQL application to an owned fixture."""
 import importlib.util
-import os
+from fixture_requirements import require_fixture_path
 from pathlib import Path
 import sqlite3
 import unittest
@@ -13,7 +13,7 @@ SPEC.loader.exec_module(module)
 
 class TradingPostImportTests(unittest.TestCase):
     def test_authentic_vendor_categories_prices_and_featured_groups(self):
-        source = Path(os.environ['TRADING_POST_SOURCE'])
+        source = require_fixture_path('TRADING_POST_SOURCE', 'the pinned Trading Post source directory containing db2/ and definitions/')
         catalog = module.decode_catalog(source / 'db2', source / 'definitions')
         self.assertIn('perks_vendor_item', catalog)
         vendor = {row['ID']: row for row in catalog['perks_vendor_item']['records']}
@@ -33,7 +33,7 @@ class TradingPostImportTests(unittest.TestCase):
         self.assertEqual(report['sources']['PerksVendorItem']['readable'], len(vendor))
 
     def test_layout_mismatch_is_rejected(self):
-        source = Path(os.environ['TRADING_POST_SOURCE'])
+        source = require_fixture_path('TRADING_POST_SOURCE', 'the pinned Trading Post source directory containing db2/ and definitions/')
         with self.assertRaisesRegex(ValueError, 'layout'):
             module.read_table('PerksVendorItem', source / 'db2/4281310.db2', source / 'definitions/PerksVendorItem.dbd')
 
