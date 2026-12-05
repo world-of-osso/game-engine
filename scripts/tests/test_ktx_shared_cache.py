@@ -1,6 +1,6 @@
 """Exercise the real compiled build script across concurrent, fresh Cargo OUT_DIRs.
 
-Uses the newest target/debug/build/ktx2-rw-*/build-script-build of this checkout
+Uses the newest target/debug/build/ktx2-rw/*/out/build_script_build of this checkout
 (KTX_BUILD_SCRIPT overrides it). Run after one helper build has populated the host
 cache. Network is disabled.
 """
@@ -15,7 +15,10 @@ import unittest
 
 def find_ktx_build_script(root):
     if 'KTX_BUILD_SCRIPT' in os.environ:
-        return Path(os.environ['KTX_BUILD_SCRIPT']).resolve()
+        script = Path(os.environ['KTX_BUILD_SCRIPT']).resolve()
+        if not script.is_file() or not os.access(script, os.X_OK):
+            raise AssertionError(f'KTX_BUILD_SCRIPT={script}: expected a compiled executable build script')
+        return script
     # Only a binary compiled after the current build.rs/cache.rs exercises them.
     sources = root / 'vendor/ktx2-rw'
     newest_source = max(
@@ -24,8 +27,8 @@ def find_ktx_build_script(root):
     scripts = sorted(
         (
             path
-            for path in (root / 'target/debug/build').glob('ktx2-rw-*/build-script-build')
-            if path.stat().st_mtime >= newest_source
+            for path in (root / 'target/debug/build/ktx2-rw').glob('*/out/build_script_build')
+            if path.is_file() and os.access(path, os.X_OK) and path.stat().st_mtime >= newest_source
         ),
         key=lambda path: path.stat().st_mtime,
     )
