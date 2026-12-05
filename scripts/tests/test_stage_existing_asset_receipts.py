@@ -44,10 +44,11 @@ class ExistingReceiptTests(unittest.TestCase):
         self.assertEqual(select_source({PIN: ('h', 'e'), HIST: ('h', 'e')}, 'h', set())[0], PIN)
 
     def test_mp3_native_header_selection(self):
-        for raw in (b'ID3 metadata', b'\xff\xfb\x90\x00'):
+        for raw in (b'ID3 metadata', b'\xff\xfb\x90\x00', b'\0' * 522 + b'\xff\xfb\xa0\x04', b'\0' * 417 + b'\xff\xfb\x90\x04'):
             validate_format(raw, 'mp3', hashlib.md5(raw).hexdigest())
-        with self.assertRaisesRegex(ValueError, 'native MP3'):
-            validate_format(b'OggS', 'mp3', '')
+        for raw in (b'OggS', b'', b'\0' * 1024, b'\xff\xfb\xff\x00'):
+            with self.assertRaisesRegex(ValueError, 'native MP3'):
+                validate_format(raw, 'mp3', '')
 
     def test_encoding_requires_size_and_selected_key(self):
         receipt = {'build_config': PIN, 'content_key': 'a'*32, 'encoding_key': 'b'*32, 'size': 10}

@@ -76,11 +76,26 @@ def select_source(roots, md5, authored):
     return None, 'authored_content_mismatch' if authored else 'no_matching_content_key'
 
 
+def contains_mp3_frame(raw):
+    offset = raw.find(b'\xff')
+    while 0 <= offset <= len(raw) - 4:
+        header, rate = raw[offset + 1:offset + 3]
+        frame_sync = header & 0xe0 == 0xe0
+        valid_version = (header >> 3) & 3 != 1
+        valid_layer = (header >> 1) & 3 != 0
+        valid_bitrate = rate >> 4 != 15
+        valid_sample_rate = rate & 0x0c != 0x0c
+        if frame_sync and valid_version and valid_layer and valid_bitrate and valid_sample_rate:
+            return True
+        offset = raw.find(b'\xff', offset + 1)
+    return False
+
+
 def validate_format(raw, kind, content_key):
     if kind == 'mp3':
-        # Match native sound::load_stream/is_mp3_frame format selection.
-        frame = len(raw) >= 4 and raw[0] == 0xff and raw[1] & 0xe0 == 0xe0 and (raw[1] >> 3) & 3 != 1 and (raw[1] >> 1) & 3 != 0
-        if not (raw.startswith(b'ID3') or frame):
+        # Match native sound::load_stream/is_mp3_frame format selection. Keep
+        # authenticated bytes unchanged; Godot searches for the first frame.
+        if not (raw.startswith(b'ID3') or contains_mp3_frame(raw)):
             raise ValueError('expected native MP3 ID3 or MPEG frame header')
     else:
         check_format(raw, kind, content_key)
