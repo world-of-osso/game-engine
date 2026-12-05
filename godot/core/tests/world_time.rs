@@ -4,7 +4,7 @@ use game_engine_core::world_time::{half_minutes, light_half_minutes};
 fn server_local_time_is_the_lightdata_half_minute_of_the_day() {
     // 15:30:20 local is 15.5 hours and 20 s: 1860 half-minutes and two thirds.
     let at_receipt = half_minutes(15 * 3600 + 30 * 60 + 20, 0.016_666_67, 0.0);
-    assert!((at_receipt - 1860.666_7).abs() < 1e-3, "{at_receipt}");
+    assert!((at_receipt - 1_860.666_7).abs() < 1e-3, "{at_receipt}");
 }
 
 #[test]

@@ -815,7 +815,7 @@ mod tests {
         let data_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
         let catalog = LightingCatalog::read(&data_root).unwrap();
         let sample = catalog
-            .sample(2837, [181.911_45, 2500.392_3, 94.236_43], 1440.0)
+            .sample(2837, [181.911_45, 2_500.392_3, 94.236_43], 1440.0)
             .unwrap();
         let exterior = sample.fog;
         assert_eq!(apply_wmo_fog(&exterior, None), exterior);

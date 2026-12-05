@@ -1149,7 +1149,7 @@ mod tests {
         };
         // WarbandScene 5 Position (the authored camera) and WarbandScenePlacement 40.
         for point in [
-            Vec3::new(181.911_45, 94.236_43, -2500.392_3),
+            Vec3::new(181.911_45, 94.236_43, -2_500.392_3),
             Vec3::new(194.243, 91.256_2, -2500.98),
         ] {
             let blend = portals
