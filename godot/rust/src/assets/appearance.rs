@@ -332,7 +332,7 @@ fn load_selected_and_default_pixels(
         );
     }
     // The default atlas is optional in the original compositor, but failures must be visible.
-    if !decoded.contains_key(&default_fdid) {
+    if let std::collections::hash_map::Entry::Vacant(e) = decoded.entry(default_fdid) {
         match load_authored_appearance_texture(
             data_root,
             AssetTexture {
@@ -342,7 +342,7 @@ fn load_selected_and_default_pixels(
             "NPC default",
         ) {
             Ok(pixels) => {
-                decoded.insert(default_fdid, pixels);
+                e.insert(pixels);
             }
             Err(error) => eprintln!("NPC display {display_id}: {error}"),
         }

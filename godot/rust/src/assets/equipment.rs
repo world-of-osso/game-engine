@@ -325,8 +325,8 @@ impl EquipmentContext<'_> {
             })
             .collect::<Result<HashMap<_, _>, String>>()?;
         for kind in unbound {
-            if !textures.contains_key(&kind) {
-                textures.insert(kind, super::material::white_texture()?);
+            if let std::collections::hash_map::Entry::Vacant(e) = textures.entry(kind) {
+                e.insert(super::material::white_texture()?);
             }
         }
         Ok(textures)

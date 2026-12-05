@@ -172,7 +172,9 @@ impl HousingDecor {
             }
         }
         for decor in &layout.decor {
-            if !self.nodes.contains_key(&decor.instance_id) {
+            if let std::collections::btree_map::Entry::Vacant(e) =
+                self.nodes.entry(decor.instance_id)
+            {
                 let mut node = load_visual(data, catalog, decor.decor_id)?;
                 crate::targeting::attach_pick_area(&node, decor.instance_id)?;
                 node.set_name(&format!("HouseDecor_{}", decor.instance_id));
@@ -181,7 +183,7 @@ impl HousingDecor {
                     &(decor.instance_id as i64).to_variant(),
                 );
                 parent.add_child(&node);
-                self.nodes.insert(decor.instance_id, node);
+                e.insert(node);
             }
             apply_transform(
                 self.nodes

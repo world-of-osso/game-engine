@@ -408,8 +408,8 @@ impl Pixels {
             TextureSource::None => return Ok(None),
             other => return Err(format!("unsampled source {other:?}")),
         };
-        if !self.files.contains_key(&fdid) {
-            self.files.insert(fdid, load_rgba(fdid, "guard")?);
+        if let std::collections::hash_map::Entry::Vacant(e) = self.files.entry(fdid) {
+            e.insert(load_rgba(fdid, "guard")?);
         }
         Ok(Some(crop_normalized(self.files[&fdid].clone(), crop)))
     }

@@ -374,13 +374,13 @@ impl NativeTerrainAssets {
             .flat_map(|chunk| &mut chunk.layers);
         for layer in layers {
             let key = (layer.liquid_type, layer.liquid_object);
-            if !materials.contains_key(&key) {
+            if let std::collections::btree_map::Entry::Vacant(e) = materials.entry(key) {
                 let source = self.liquid_source(map_id, product);
                 let material = match source.resolve(key) {
                     Ok(params) => Ok(Arc::new(source.read_textures(params)?)),
                     Err(error) => Err(error),
                 };
-                materials.insert(key, material);
+                e.insert(material);
             }
             let Some(Ok(material)) = materials.get(&key) else {
                 continue;
