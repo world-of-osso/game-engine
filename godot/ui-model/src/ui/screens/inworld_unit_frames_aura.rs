@@ -301,10 +301,11 @@ fn flare_player_aura_button(
     } else {
         String::new()
     };
-    let border = aura
-        .is_debuff
-        .then(|| dispel_border(&name, &aura.icon, size))
-        .unwrap_or_default();
+    let border = if aura.is_debuff {
+        dispel_border(&name, &aura.icon, size)
+    } else {
+        Default::default()
+    };
     let texture = if let Some(fdid) = resolved_icon(&aura.icon) {
         rsx! {
             texture {

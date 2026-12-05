@@ -672,9 +672,11 @@ fn cs_character_list(
 /// `CharacterSelect_AllowedToEnterWorld` refuses an empty roster (`GetNumCharacters() == 0`).
 fn enter_world_button(has_characters: bool) -> Element {
     let disabled = !has_characters;
-    let onclick = has_characters
-        .then(|| CharSelectAction::EnterWorld.to_string())
-        .unwrap_or_default();
+    let onclick = if has_characters {
+        CharSelectAction::EnterWorld.to_string()
+    } else {
+        Default::default()
+    };
     rsx! {
         button {
             name: ENTER_WORLD_BUTTON,
