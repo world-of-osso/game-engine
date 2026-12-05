@@ -5,6 +5,8 @@ mod appearance_pixels;
 pub mod equipment_appearance_data;
 #[path = "../../rust/src/game/creatures/npc_gear_data.rs"]
 pub mod npc_gear_data;
+#[path = "support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
 pub use game_engine_core::{asset, outfit_data};
 
 use game_engine_core::{

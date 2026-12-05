@@ -1,8 +1,6 @@
 use game_engine_core::asset::m2_format::m2_attach::*;
 
-#[path = "../required_asset.rs"]
-mod required_asset;
-use required_asset::require_asset;
+use crate::required_asset::require_asset;
 
 #[test]
 fn a7_authentic_solar_spell_and_soul_aegis_disable_attached_children() {

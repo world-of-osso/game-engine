@@ -1,8 +1,6 @@
 use game_engine_core::asset::m2_format::m2_particle::*;
 
-#[path = "../required_asset.rs"]
-mod required_asset;
-use required_asset::require_asset;
+use crate::required_asset::require_asset;
 
 const RANDOM_TEXTURE_FLAG: u32 = 0x0010_0000;
 

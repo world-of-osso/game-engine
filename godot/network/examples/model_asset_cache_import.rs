@@ -7,6 +7,9 @@ use std::{
 pub mod equipment_appearance_data;
 #[path = "../../rust/src/game/creatures/npc_gear_data.rs"]
 pub mod npc_gear_data;
+#[cfg(test)]
+#[path = "../../core/tests/support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
 use game_engine_core::asset_product::AssetTexture;
 pub use game_engine_core::{asset, customization_data, outfit_data};
 #[path = "../../rust/src/rendering/character/appearance_options.rs"]

@@ -1,6 +1,5 @@
 use super::*;
-#[path = "../../../../core/tests/support/routed_db2_fixture.rs"]
-mod routed_db2_fixture;
+use crate::routed_db2_fixture;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 

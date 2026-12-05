@@ -1,8 +1,6 @@
 use game_engine_core::asset::m2_format::m2_anim::*;
 
-#[path = "../required_asset.rs"]
-mod required_asset;
-use required_asset::require_asset;
+use crate::required_asset::require_asset;
 
 /// Extract MD20 blob from chunked M2 data (test helper).
 fn extract_md20(data: &[u8]) -> &[u8] {
