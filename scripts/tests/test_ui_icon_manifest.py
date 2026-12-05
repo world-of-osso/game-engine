@@ -3,10 +3,12 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location("prepare_ui_icons", ROOT / "scripts/prepare_ui_icons.py")
 icons = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(icons)
