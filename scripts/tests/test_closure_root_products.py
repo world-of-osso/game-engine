@@ -256,6 +256,39 @@ class RootProductTests(unittest.TestCase):
         missing_files = {row["reason"] for row in refused["unresolved"] if row["code"] == "missing_metadata_file"}
         self.assertTrue({"db2/active/GameObjectDisplayInfo.csv", "db2/active/SpellMisc.csv"} <= missing_files)
 
+    def test_all_spell_visuals_use_the_mixed_runtime_receipt_routes(self):
+        world = self.empty_world()
+        with closing(sqlite3.connect(world)) as db:
+            db.executescript("CREATE TABLE spell_name(ID); INSERT INTO spell_name VALUES(100);")
+        old = b"ID,SpellID,DifficultyID,SpellIconFileDataID\n1,100,0,888\n"
+        current = b"ID,SpellID,DifficultyID,SpellIconFileDataID\n1,100,0,456\n2,100,7,457\n"
+        self.put("db2/fixture/SpellMisc.csv", old)
+        self.put("db2/active/SpellMisc.csv", old)
+        routed = self.put("db2/70961/SpellMisc.csv", current)
+        receipt = routed.parent / 'receipt.json'
+        document = json.loads(receipt.read_text())
+        document['identity'].update(build='12.1.5.70961', build_key='c'*32)
+        receipt.write_text(json.dumps(document))
+        active = self.data / 'db2/active/SpellMisc.csv'
+        active.write_bytes(current)
+        route_fixture_table(self.data, active, receipt, 'wow')
+        graph = self.graph()
+        seed_catalogs(graph, world, dict(self.config, spells='all'))
+        result = graph.run()
+        fdids = {row['fdid'] for row in result['assets']}
+        self.assertTrue({456, 457} <= fdids)
+        self.assertNotIn(888, fdids)
+        source = next(row for row in result['inputs'] if row['path'] == 'db2/active/SpellMisc.csv')
+        self.assertEqual(source['actual_build'], '12.1.5.70961')
+        self.assertEqual(source['identity_status'], 'verified_export')
+        self.assertFalse(any('SpellMisc' in issue['reason'] for issue in result['unresolved']))
+        self.assertNotIn('db2/fixture/SpellMisc.csv', {row['path'] for row in result['inputs']})
+        active.write_bytes(old)
+        wrong = self.graph()
+        seed_catalogs(wrong, world, dict(self.config, spells='all'))
+        self.assertTrue(any(code == 'metadata_receipt_mismatch' and 'SpellMisc' in reason for code, reason, _ in wrong.unresolved))
+        self.assertFalse({456, 457, 888} & {row['fdid'] for row in wrong.run()['assets']})
+
     def test_runtime_liquid_catalogs_preserve_paths_and_select_source_rows(self):
         from closure_seeds import record_runtime_terrain_and_spell_metadata
         from test_closure_wmo_liquid import root, group
@@ -614,6 +647,27 @@ class RootProductTests(unittest.TestCase):
             {("wow", 10), ("wow_classic_beta", 20)},
         )
         self.assertEqual(result["summary"]["missing"], 0)
+
+        world = self.empty_world()
+        with closing(sqlite3.connect(world)) as db:
+            db.executescript("""
+                CREATE TABLE content_item(ID,DisplayInfoID);
+                INSERT INTO content_item VALUES(1,30);
+                CREATE TABLE skyborne_content_item(ID,DisplayInfoID);
+                INSERT INTO skyborne_content_item VALUES(1,30);
+            """)
+        full = self.graph()
+        seed_catalogs(full, world, dict(self.config, items="all"))
+        self.assertEqual(full.seeds['world_selection']['items'], [
+            {"id": 1, "definition_source": "Retail"},
+            {"id": 1, "definition_source": "Forever70205"},
+        ])
+        audited = full.run()
+        self.assertEqual(
+            {(row["requested_product"], row["fdid"]) for row in audited["assets"] if row['type'] == 'm2'},
+            {("wow", 10), ("wow_classic_beta", 20)},
+        )
+        self.assertFalse(any(issue['code'] == 'missing_item_definition_source' for issue in audited['unresolved']))
 
     def test_missing_display_source_never_guesses_from_graph_or_csv(self):
         self.cache(

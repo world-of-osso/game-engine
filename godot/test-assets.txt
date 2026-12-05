@@ -5504,3 +5504,5 @@ db2/12.1.5.70448/GuildEmblem.csv
 db2/12.1.5.70448/GuildTabardBackground.csv
 db2/12.1.5.70448/GuildTabardBorder.csv
 db2/12.1.5.70448/GuildTabardEmblem.csv
+music/53279.mp3
+music/53301.mp3
