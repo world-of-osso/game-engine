@@ -560,7 +560,7 @@ impl RegistryModel {
                     let settings = self
                         .shared
                         .get::<game_engine_core::ui_layout_data::LayoutSettings>()
-                        .map(|settings| *settings)
+                        .copied()
                         .unwrap_or_default();
                     let state = game_engine_ui_model::group_frames_component::sorted_party_state(
                         state,

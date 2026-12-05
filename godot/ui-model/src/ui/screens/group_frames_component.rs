@@ -136,10 +136,7 @@ pub fn group_frames_screen(ctx: &SharedContext) -> Element {
     let skin = *ctx
         .get::<ActiveSkin>()
         .expect("canvas carries the active skin");
-    let settings = ctx
-        .get::<LayoutSettings>()
-        .map(|settings| *settings)
-        .unwrap_or_default();
+    let settings = ctx.get::<LayoutSettings>().copied().unwrap_or_default();
     let state = sorted_party_state(state, settings.party.sort.unwrap_or_default());
     let compact = settings.use_raid_style_party_frames.unwrap_or(true);
     let compact_members = if compact { state.party.as_slice() } else { &[] };
