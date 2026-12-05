@@ -1,6 +1,9 @@
 //! User policy, not verified Retail predicates. New spatial readings are synthetic.
+#[path = "support/cooldown_fixture.rs"]
+mod cooldown_fixture;
+
 use game_engine_core::assisted_combat::{AssistedFacts, evaluate_rule, is_spell_usable};
-use game_engine_core::cooldown_assist::{AssistedRule, CooldownAssistCatalog, Recommendation};
+use game_engine_core::cooldown_assist::{AssistedRule, Recommendation};
 use serde_json::json;
 use std::path::Path;
 
@@ -69,7 +72,7 @@ fn policy_refuses_nonzero_unused_operands_and_unqualified_nearby_counts() {
 fn captured_fury_order_replays_synthetic_spatial_readings_without_changing_later_steps() {
     let directory =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/assisted_simc_mirror");
-    let catalog = CooldownAssistCatalog::load(&directory).unwrap();
+    let catalog = cooldown_fixture::load_captured(&directory);
     let capture: serde_json::Value = serde_json::from_str(include_str!(
         "fixtures/assisted_simc_mirror/native-fury.json"
     ))

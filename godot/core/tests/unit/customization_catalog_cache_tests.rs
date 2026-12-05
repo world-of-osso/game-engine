@@ -115,6 +115,7 @@ fn pinned_customization_tracks_race_model_inputs_and_ignores_root_csvs() {
     drop(conn);
     let source = fixture.retail().join("ChrRaceXChrModel.csv");
     std::fs::write(&source, "ChrRacesID,ChrModelID,Sex\n1,20,0\n").unwrap();
+    fixture.write_routes();
     let modified = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
     std::fs::File::options()
         .write(true)
@@ -685,6 +686,7 @@ fn catalog_cache_rejects_invalid_authored_swatch_instead_of_inventing_color() {
         .unwrap()
         .replace("-26091", "not-a-color");
     std::fs::write(&path, csv).unwrap();
+    fixture.write_routes();
     let error = import_customization_cache_at(&fixture.root, &fixture.cache_path()).unwrap_err();
     assert!(
         error.contains("invalid signed integer \"not-a-color\""),

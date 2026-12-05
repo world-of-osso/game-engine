@@ -27,7 +27,8 @@ fn narrow<T: TryFrom<i64>>(value: i64, column: &str) -> Result<T, String> {
 impl AnimationReplacementCatalog {
     pub fn load(root: &Path) -> Result<Self, String> {
         let mut catalog = Self::default();
-        for [id, order] in read_rows(&root.join("AnimReplacementSet.csv"), ["ID", "ExecOrder"])? {
+        let db2 = root.join(crate::player_model_data::RETAIL_DB2_DIR);
+        for [id, order] in read_rows(&db2.join("AnimReplacementSet.csv"), ["ID", "ExecOrder"])? {
             catalog
                 .sets
                 .insert(narrow(id, "ID")?, (narrow(order, "ExecOrder")?, Vec::new()));
@@ -39,7 +40,7 @@ impl AnimationReplacementCatalog {
             "ParentAnimReplacementSetID",
         ];
         for [source, destination, flags, parent] in
-            read_rows(&root.join("AnimReplacement.csv"), columns)?
+            read_rows(&db2.join("AnimReplacement.csv"), columns)?
         {
             let id = narrow(parent, "ParentAnimReplacementSetID")?;
             let set = catalog

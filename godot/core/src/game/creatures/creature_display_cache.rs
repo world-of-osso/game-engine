@@ -811,6 +811,7 @@ mod tests {
                 "ID,FileDataID,ModelScale,CreatureGeosetDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5\n141,4559662,1,768,-1,-1,-0.5,1,1,2\n",
             )
             .unwrap();
+            write_fixture_routes(&dir);
             let error = import_creature_display_cache(&dir).unwrap_err();
             assert!(error.contains("CreatureDisplayInfo.csv"), "{error}");
             std::fs::remove_dir_all(dir).unwrap();
@@ -1092,6 +1093,7 @@ mod tests {
         )
         .unwrap();
 
+        write_fixture_routes(&dir);
         let cache_path = dir.join("creature_display.sqlite");
         let conn = Connection::open(&cache_path).unwrap();
         rebuild_cache(&conn, &display_path, &model_path).unwrap();
@@ -1285,7 +1287,7 @@ mod db2_canonical_tests {
     use super::*;
     #[test]
     fn db2_header_creatures_read_installed_model_display_chain() {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active");
         let models =
             parse_model_data(&source.join("CreatureModelData.csv"), AssetProduct::Retail).unwrap();
         let conn = Connection::open_in_memory().unwrap();

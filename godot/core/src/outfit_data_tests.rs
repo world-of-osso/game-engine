@@ -24,6 +24,12 @@ mod baked_display {
             "ID,ItemDisplayInfoID\n1,not-a-number\n",
         )
         .unwrap();
+        crate::routed_db2_fixture::write_routes(
+            &root,
+            &root.join("db2/forever"),
+            "wowf",
+            "1.60.1.70205",
+        );
         let data = OutfitData::load(&root);
         let error = data.load_owned_forever_70205().err().unwrap();
         assert!(
@@ -80,6 +86,7 @@ mod baked_display {
         ] {
             std::fs::write(gear.join(name), content).unwrap();
         }
+        crate::routed_db2_fixture::write_routes(&root, &gear, "wowf", "1.60.1.70205");
         root
     }
 
@@ -246,6 +253,7 @@ mod baked_display {
             "ItemDisplayInfoID,ModelIndex,TextureType,MaterialResourcesID\n10,0,2,200\n10,0,3,201\n10,1,2,201\n",
         )
         .unwrap();
+        crate::routed_db2_fixture::write_routes(&root, &components, "wow", "12.1.5.70448");
         let catalog = OutfitData::load(&root);
         let retail = catalog.load_owned_retail().unwrap();
         assert_eq!(
@@ -439,6 +447,8 @@ fn forever_npc_gear_reports_declared_missing_resources() {
         "ItemDisplayInfoID,ComponentSection,MaterialResourcesID\n2000000004,5,2000000005\n",
     )
     .unwrap();
+    link_receipt_roots(&source, &fixture);
+    crate::routed_db2_fixture::write_routes(&fixture, &dir, "wowf", "1.60.1.70205");
     let cache = crate::outfit_catalog_db::import_outfit_links_cache(&fixture).unwrap();
     let original = std::fs::read(&cache).unwrap();
     let lock = cache.with_extension("sqlite.lock");
@@ -538,6 +548,7 @@ fn model_asset_forever_npc_gear_cache_keeps_retail_groups_and_their_sources() {
             .unwrap()
         })
     };
+    link_receipt_roots(&source, &fixture);
     let cache = crate::outfit_catalog_db::import_outfit_links_cache(&fixture).unwrap();
     let retail = snapshot(&cache);
     let overlay = fixture.join("db2/forever");
@@ -693,6 +704,7 @@ fn concurrent_first_imports_share_one_complete_local_catalog() {
         fixture.join("db2/forever"),
     )
     .unwrap();
+    link_receipt_roots(&source, &fixture);
     let barrier = Arc::new(Barrier::new(2));
     std::thread::scope(|scope| {
         let workers = (0..2)
@@ -756,4 +768,15 @@ fn runtime_models_resolve_without_the_community_listfile() {
     std::fs::remove_dir_all(&fixture).unwrap();
     assert_eq!(sword.unwrap(), Some((148132, [148134, 0, 0])));
     assert_eq!(mace.unwrap(), Some((143001, [142735, 0, 0])));
+}
+
+fn link_receipt_roots(source: &Path, target: &Path) {
+    for entry in std::fs::read_dir(source.join("db2")).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_name() != "active" && entry.file_name() != "forever" {
+            std::os::unix::fs::symlink(entry.path(), target.join("db2").join(entry.file_name()))
+                .unwrap();
+        }
+    }
+    std::os::unix::fs::symlink(source.join("provenance"), target.join("provenance")).unwrap();
 }

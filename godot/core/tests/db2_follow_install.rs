@@ -1,3 +1,6 @@
+#[path = "support/routed_db2_fixture.rs"]
+mod routed_db2_fixture;
+
 use game_engine_core::adventure_guide::Catalog;
 use rusqlite::Connection;
 use std::path::Path;
@@ -13,6 +16,7 @@ fn db2_follow_install_adventure_cache_accepts_next_source_build() {
     for table in ["Difficulty.csv", "DungeonEncounter.csv"] {
         std::fs::copy(source.join("db2/active").join(table), active.join(table)).unwrap();
     }
+    routed_db2_fixture::write_routes(&root, &active, "wow", "12.1.5.70448");
     let path = cache.join("adventure_guide.sqlite");
     std::fs::copy(source.join("cache/adventure_guide.sqlite"), &path).unwrap();
     let db = Connection::open(&path).unwrap();

@@ -18,18 +18,18 @@ pub(crate) fn write_routes_with_aliases(
     let mut routes = Map::new();
     let receipt = catalog.join("receipt.json");
     let relative = receipt.strip_prefix(root).unwrap();
-    for entry in fs::read_dir(catalog).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().is_none_or(|ext| ext != "csv") {
-            continue;
-        }
+    for path in csv_paths(catalog) {
         let checksum = format!("{:x}", Sha256::digest(fs::read(&path).unwrap()));
         tables.insert(
             path.file_stem().unwrap().to_str().unwrap().to_owned(),
             json!({"csv_sha256":checksum}),
         );
         routes.insert(
-            path.file_name().unwrap().to_str().unwrap().to_owned(),
+            path.strip_prefix(catalog)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned(),
             json!({"product":product,"receipt":relative}),
         );
     }
@@ -53,4 +53,17 @@ pub(crate) fn write_routes_with_aliases(
         json!({"tables":Value::Object(routes),"aliases":Value::Object(aliases)}).to_string(),
     )
     .unwrap();
+}
+
+fn csv_paths(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() && !path.is_symlink() {
+            paths.extend(csv_paths(&path));
+        } else if path.extension().is_some_and(|ext| ext == "csv") {
+            paths.push(path);
+        }
+    }
+    paths
 }

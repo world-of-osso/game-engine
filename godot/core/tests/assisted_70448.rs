@@ -1,4 +1,7 @@
 //! Complete native70448 rules; SimC-mirror distance policy, not Retail certification.
+#[path = "support/cooldown_fixture.rs"]
+mod cooldown_fixture;
+
 use game_engine_core::assisted_combat::{AssistedFacts, evaluate_rule, is_spell_usable};
 use game_engine_core::cooldown_assist::{AssistedRule, CooldownAssistCatalog, Recommendation};
 use serde::Deserialize;
@@ -164,7 +167,7 @@ fn native_rule_type42equality_simc_boundary() {
 
 fn load_catalog() -> CooldownAssistCatalog {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/assisted_70448");
-    CooldownAssistCatalog::load(&dir).unwrap()
+    cooldown_fixture::load_captured(&dir)
 }
 
 fn recommend(

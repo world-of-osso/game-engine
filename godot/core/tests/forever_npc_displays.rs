@@ -18,6 +18,22 @@ fn forever_npc_displays_resolve_real_ailee_and_ventaari_without_retail_changes()
         &retail_dir,
     )
     .unwrap();
+    // Keep the original receipt paths reachable from this private data root.
+    for entry in std::fs::read_dir(source.join("db2")).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_name() != "active" && entry.file_name() != "forever" {
+            std::os::unix::fs::symlink(
+                entry.path().canonicalize().unwrap(),
+                root.join("db2").join(entry.file_name()),
+            )
+            .unwrap();
+        }
+    }
+    std::os::unix::fs::symlink(
+        source.join("provenance").canonicalize().unwrap(),
+        root.join("provenance"),
+    )
+    .unwrap();
     std::fs::create_dir_all(root.join("cache")).unwrap();
     for name in ["customization-v6.sqlite", "char_texture-v2.sqlite"] {
         let cache = source.join("cache").join(name);
@@ -29,6 +45,11 @@ fn forever_npc_displays_resolve_real_ailee_and_ventaari_without_retail_changes()
         let name = format!("{table}.csv");
         std::fs::copy(source.join("db2/forever").join(&name), forever.join(&name)).unwrap();
     }
+    std::fs::copy(
+        source.join("db2/forever/receipt-routes.json"),
+        forever.join("receipt-routes.json"),
+    )
+    .unwrap();
     // First capture the real Retail cache, then enable the product overlay.
     let held = root.join("forever-held");
     std::fs::rename(&forever, &held).unwrap();
