@@ -10,7 +10,7 @@
 //! terrain objects' spawn epoch.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::Path;
 
 use game_engine_core::tree_felling::{
     self, CUT_HEIGHT, FallCandidate, FallEvent, FallPhase, FallTiming, FellMotion, Surface,
@@ -286,7 +286,7 @@ impl SurvivalWood {
         parent: &mut Gd<Node3D>,
         objects: &mut TerrainObjects,
         site: &FallSite<'_>,
-        data_root: &PathBuf,
+        data_root: &Path,
         minutes: Option<f64>,
         delta: f32,
     ) -> Result<(), String> {
@@ -354,7 +354,7 @@ fn sync_view(
     view: &mut TreeView,
     objects: &mut TerrainObjects,
     site: &FallSite<'_>,
-    data_root: &PathBuf,
+    data_root: &Path,
     root: &Gd<Node3D>,
     effects: &mut Vec<WoodEffect>,
 ) -> Result<(), String> {
@@ -723,7 +723,7 @@ fn build_felled(
     rest: Transform3D,
     fall_yaw: f32,
     site: &FallSite<'_>,
-    data_root: &PathBuf,
+    data_root: &Path,
     root: &Gd<Node3D>,
     shown: Shown,
 ) -> Result<Felled, String> {
@@ -919,7 +919,7 @@ fn set_pick_bounds(felled: &Felled) {
 fn add_caps(
     cut: &[[Vec3; 2]],
     trunk: &Gd<ShaderMaterial>,
-    data_root: &PathBuf,
+    data_root: &Path,
     stump: &mut Gd<Node3D>,
     part: &mut Gd<Node3D>,
 ) -> Result<(), String> {
