@@ -275,6 +275,11 @@ fn crop_rgba(src: &[u8], src_w: u32, src_h: u32, x: u32, y: u32, w: u32, h: u32)
     out
 }
 
+fn is_integer_scale(destination: u32, source: u32) -> bool {
+    assert_ne!(source, 0, "source texture dimension must be nonzero");
+    destination.is_multiple_of(source)
+}
+
 pub(crate) fn scale_to(
     src: &[u8],
     src_w: u32,
@@ -285,7 +290,11 @@ pub(crate) fn scale_to(
     if src_w == dst_w && src_h == dst_h {
         return (src.to_vec(), dst_w, dst_h);
     }
-    if src_w * 2 <= dst_w && src_h * 2 <= dst_h && dst_w % src_w == 0 && dst_h % src_h == 0 {
+    if src_w * 2 <= dst_w
+        && src_h * 2 <= dst_h
+        && is_integer_scale(dst_w, src_w)
+        && is_integer_scale(dst_h, src_h)
+    {
         let (expanded, w, h) = paste_scale(src, src_w, src_h);
         return scale_to(&expanded, w, h, dst_w, dst_h);
     }

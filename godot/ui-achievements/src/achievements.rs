@@ -533,7 +533,7 @@ fn statistic_row(entry: &AchievementCatalogEntry, y: f32, index: usize) -> Eleme
     let action = format!("achievement:row:{}", entry.achievement_id);
     // Mainline Blizzard_AchievementUI.lua:2219-2228 (AchievementStatTemplateMixin:Init):
     // every second row is ADD at alpha 0.5, the others BLEND at alpha 1.
-    let (uv, blend_mode, alpha) = if index % 2 == 0 {
+    let (uv, blend_mode, alpha) = if index.is_multiple_of(2) {
         ("0,1,0.1875,0.3671875", "BLEND", 1.0)
     } else {
         ("0,1,0.375,0.5390625", "ADD", 0.5)

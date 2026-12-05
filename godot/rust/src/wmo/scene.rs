@@ -575,7 +575,7 @@ fn prepare_group_batch<'a>(
         .indices
         .iter()
         .any(|index| *index as usize >= batch.positions.len());
-    if batch.indices.len() % 3 != 0 || invalid_index {
+    if !batch.indices.len().is_multiple_of(3) || invalid_index {
         return Err(format!(
             "WMO {} group {} has invalid batch triangles",
             asset.root_fdid, group.index

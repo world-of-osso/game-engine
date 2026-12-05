@@ -131,7 +131,7 @@ fn column_display() -> Element {
 fn roster_entry(row: usize, resident: &NeighborhoodResident) -> Element {
     let prefix = format!("NeighborhoodRosterEntry{row}");
     let top = LIST.1 + (row - 1) as f32 * ROW_HEIGHT;
-    let background = if row % 2 == 0 {
+    let background = if row.is_multiple_of(2) {
         "housing-bulletinboard-list-item-bg-dark"
     } else {
         "housing-bulletinboard-list-item-bg-light"

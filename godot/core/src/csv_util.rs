@@ -54,7 +54,7 @@ pub fn parse_csv_records(text: &str) -> Vec<Vec<String>> {
             record.push('\n');
         }
         record.push_str(line);
-        if record.matches('"').count() % 2 == 0 {
+        if record.matches('"').count().is_multiple_of(2) {
             records.push(parse_csv_line(&record));
             record.clear();
         }

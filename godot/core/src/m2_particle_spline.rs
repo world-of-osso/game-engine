@@ -16,7 +16,7 @@ pub(super) struct Spline {
 
 pub(super) fn valid_controls(points: &[[f32; 3]]) -> bool {
     points.len() >= 4
-        && (points.len() - 1) % 3 == 0
+        && (points.len() - 1).is_multiple_of(3)
         && points.iter().flatten().all(|v| v.is_finite())
 }
 

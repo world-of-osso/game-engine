@@ -2031,7 +2031,7 @@ impl WorldUnits {
             // near units still ask every frame. The stride is per unit, so distant units
             // do not all query on the same frame.
             let stride = Self::foot_ik_query_stride(distance);
-            let query_ground = stride == 1 || (frame + *id) % stride == 0;
+            let query_ground = stride == 1 || (frame + *id).is_multiple_of(stride);
             let Some(mut animation) = unit.animation_player() else {
                 continue;
             };
