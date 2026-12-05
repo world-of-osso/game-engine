@@ -97,14 +97,13 @@ def stage_payload(row, source, package, data, identity, size, ck, ek):
 def absence(row, resolution, cache, install, active):
     product = row['requested_product']
     if row['class'] == 'absent_from_build':
-        if product != 'wow' or lookup(resolution, row['fdid']) is not None:
+        pinned = row['pinned_root']
+        if (product, pinned['product'], pinned['build_key']) != ('wow', 'wow', PIN) or lookup(resolution, row['fdid']) is not None:
             raise ValueError('pinned root absence no longer agrees with census')
         candidate = row.get('current_root_candidate_only')
         if candidate and candidate.get('resolution_available'):
             key = candidate['build_key']
             db_path = cache / candidate['product'] / key / 'schema-2/resolution.sqlite'
-            if not db_path.exists():
-                db_path = db_path.parent.parent / 'resolution.sqlite'
             with connect(db_path) as db:
                 result = lookup(db, row['fdid'])
             expected = (candidate['content_key'], candidate['encoding_key']) if candidate['present'] else None
@@ -164,8 +163,11 @@ def stage(args):
             if row['class'] != 'locally_fixable':
                 evidence.update(absence(row, db, args.cache, args.install, active))
             else:
+                pinned = row['pinned_root']
+                if (row['requested_product'], pinned['product'], pinned['build_key']) != ('wow', 'wow', PIN):
+                    raise ValueError(f'{fdid}: requested identity is not the pinned Retail product/build')
                 ck, ek = lookup(db, fdid) or (None, None)
-                if (ck, ek) != (row['pinned_root']['content_key'], row['pinned_root']['encoding_key']):
+                if (ck, ek) != (pinned['content_key'], pinned['encoding_key']):
                     raise ValueError(f'{fdid}: resolution changed since census')
                 size, keys = encoding[bytes.fromhex(ck)]
                 if bytes.fromhex(ek) not in keys:

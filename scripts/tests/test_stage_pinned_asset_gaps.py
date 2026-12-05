@@ -2,10 +2,11 @@ import hashlib
 from pathlib import Path
 import sys
 import tempfile
+import sqlite3
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from stage_pinned_asset_gaps import BUILD, PIN, stage_payload, check_format
+from stage_pinned_asset_gaps import BUILD, PIN, absence, stage_payload, check_format
 
 
 class PinnedGapPayloadTests(unittest.TestCase):
@@ -56,6 +57,19 @@ class PinnedGapPayloadTests(unittest.TestCase):
             check_format(adt[:-1], 'adt', '')
         with self.assertRaisesRegex(ValueError, 'MVER version 18'):
             check_format(adt[:8] + b'\x11\0\0\0' + adt[12:], 'adt', '')
+
+    def test_absence_is_specific_to_the_requested_pinned_root(self):
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE resolution(fdid, content_key, encoding_key)')
+            root = Path('/nonexistent')
+            gap = {'requested_product': 'wow', 'class': 'absent_from_build', 'fdid': 123,
+                   'pinned_root': {'product': 'wow', 'build_key': PIN}}
+            self.assertEqual(absence(gap, db, root, root, [])['status'], 'absent_from_pinned_root')
+            with self.assertRaisesRegex(ValueError, 'pinned root absence'):
+                absence(dict(gap, pinned_root={'product': 'wow', 'build_key': '0' * 32}), db, root, root, [])
+            db.execute('INSERT INTO resolution VALUES(123, ?, ?)', (b'c' * 16, b'e' * 16))
+            with self.assertRaisesRegex(ValueError, 'pinned root absence'):
+                absence(gap, db, root, root, [])
 
     def test_wmo_and_m3dt_bytes_are_not_m2(self):
         for payload in (b'REVM\x04\0\0\0\x11\0\0\0DHOM', b'M3DT unsupported'):
