@@ -3,11 +3,11 @@ use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 
 /// Give the test CSVs explicit source receipts without requiring an installed client.
-pub(crate) fn write_routes(root: &Path, catalog: &Path, product: &str, build: &str) {
+pub fn write_routes(root: &Path, catalog: &Path, product: &str, build: &str) {
     write_routes_with_aliases(root, catalog, product, build, &[]);
 }
 
-pub(crate) fn write_routes_with_aliases(
+pub fn write_routes_with_aliases(
     root: &Path,
     catalog: &Path,
     product: &str,
