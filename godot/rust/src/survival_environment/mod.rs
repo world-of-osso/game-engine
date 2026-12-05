@@ -444,7 +444,7 @@ mod tests {
             weather: SurvivalWeather::Storm,
             ..snowy_noon()
         };
-        environment.receive_clock(storm.clone());
+        environment.receive_clock(storm);
         environment.advance(5.99);
         assert!(!environment.sky().unwrap().1);
         environment.advance(0.02);

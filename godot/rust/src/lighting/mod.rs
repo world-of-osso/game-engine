@@ -310,7 +310,7 @@ impl WorldLighting {
         }
         let stars_alpha = sample.stars_alpha;
         let values = (
-            sample.retail.clone(),
+            sample.retail,
             fog,
             stops,
             sample.water.clone(),
