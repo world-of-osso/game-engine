@@ -2039,7 +2039,7 @@ impl TerrainObjects {
                 doodad.translation,
             );
         let center = world_from_model.transform_point3((render_box.0 + render_box.1) * 0.5);
-        bind_doodad_light(&model, &light, world_from_wmo, center);
+        bind_doodad_light(model, &light, world_from_wmo, center);
         // WMO doodads have no ADT unique ID; this only staggers half-rate animation.
         let stagger = wmo.wrapping_mul(8191).wrapping_add(u32::from(doodad.index));
         let scenery = SceneryDistance::new(render_box.0, render_box.1, world_from_model);

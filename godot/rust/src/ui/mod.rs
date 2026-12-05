@@ -563,7 +563,7 @@ impl RegistryModel {
                         .map(|settings| *settings)
                         .unwrap_or_default();
                     let state = game_engine_ui_model::group_frames_component::sorted_party_state(
-                        &state,
+                        state,
                         settings.party.sort.unwrap_or_default(),
                     );
                     apply_portrait_party_postsetup(&state.portrait_party, &mut self.registry);

@@ -304,7 +304,7 @@ impl crate::GameClient {
             }
         }
         if let Some(camera) = self.world_camera.camera() {
-            children.push(camera_entry(&camera));
+            children.push(camera_entry(camera));
         }
         if let Some(sun) = self.world_lighting.sun() {
             children.push(light_entry("EnvironmentSun", &sun));

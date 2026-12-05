@@ -88,9 +88,9 @@ fn record_material_texture_row(
     preferred: &mut HashMap<u32, Vec<u32>>,
     fallback: &mut HashMap<u32, u32>,
 ) -> Result<(), String> {
-    let file_data_id = crate::csv_util::parse_field::<u32>(&fields, file_data_col)?;
-    let usage_type = crate::csv_util::parse_field::<u32>(&fields, usage_type_col)?;
-    let material_resource_id = crate::csv_util::parse_field::<u32>(&fields, material_col)?;
+    let file_data_id = crate::csv_util::parse_field::<u32>(fields, file_data_col)?;
+    let usage_type = crate::csv_util::parse_field::<u32>(fields, usage_type_col)?;
+    let material_resource_id = crate::csv_util::parse_field::<u32>(fields, material_col)?;
     if file_data_id == 0 || material_resource_id == 0 {
         return Ok(());
     }

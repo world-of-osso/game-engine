@@ -49,7 +49,7 @@ pub fn survival_conditions_screen(ctx: &SharedContext) -> Element {
         .get::<SurvivalConditions>()
         .expect("SurvivalConditions must be in SharedContext");
     survival_conditions(
-        &conditions,
+        conditions,
         &default_anchor(&crate::needs_hud_component::needs_anchor(ctx)),
     )
 }

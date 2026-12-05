@@ -137,7 +137,7 @@ pub fn transmog_screen(ctx: &SharedContext) -> Element {
     ));
     children.extend(region_art());
     children.extend(outfit_region(&view.book));
-    children.extend(character_region(&view));
+    children.extend(character_region(view));
     children.extend(collection::wardrobe_region(&view.book));
     children.extend(collection::name_popup(&view.book));
     children.extend(outfit_popup::outfit_popups(&view.book));

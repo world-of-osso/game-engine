@@ -140,7 +140,7 @@ pub fn group_frames_screen(ctx: &SharedContext) -> Element {
         .get::<LayoutSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
-    let state = sorted_party_state(&state, settings.party.sort.unwrap_or_default());
+    let state = sorted_party_state(state, settings.party.sort.unwrap_or_default());
     let compact = settings.use_raid_style_party_frames.unwrap_or(true);
     let compact_members = if compact { state.party.as_slice() } else { &[] };
     let hidden_portraits = PortraitPartyFrameState::default();
