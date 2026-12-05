@@ -1,5 +1,5 @@
 #[path = "support/routed_db2_fixture.rs"]
-mod routed_db2_fixture;
+pub mod routed_db2_fixture;
 
 use std::path::Path;
 
