@@ -432,8 +432,10 @@ fn silvershard_both_skin_visible_queue_retains_cart_hud_source_column_and_result
         bg.score_a = 42;
         bg.world_states = vec![(6881, 1), (6879, 1), (6439, 0), (6440, 0)];
         bg.players[0].objective_scores = vec![(428, 3)];
-        let mut view = PvpView::default();
-        view.visible = true;
+        let mut view = PvpView {
+            visible: true,
+            ..Default::default()
+        };
         view.action("pvp:select:708");
         assert_eq!(view.selected_battleground, 708);
         assert_eq!(view.action("pvp:queue"), Some(PvpAction::Queue(708)));

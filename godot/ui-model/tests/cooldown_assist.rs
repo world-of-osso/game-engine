@@ -145,8 +145,10 @@ fn cooldown_assist_native_rows_and_highlights_share_both_skin_inventory() {
         let mut registry = FrameRegistry::new(1920.0, 1080.0);
         let mut shared = SharedContext::new();
         shared.insert(skin);
-        let mut view = CooldownViewerView::default();
-        view.enabled = true;
+        let mut view = CooldownViewerView {
+            enabled: true,
+            ..Default::default()
+        };
         view.categories[0].push(CooldownIconView {
             cooldown_id: 27,
             spell_id: 12294,
@@ -215,16 +217,18 @@ fn cooldown_assist_settings_display_the_active_spec_selection() {
     let mut registry = FrameRegistry::new(1920.0, 1080.0);
     let mut shared = SharedContext::new();
     shared.insert(ActiveSkin::Modern);
-    let mut view = CooldownViewerView::default();
-    view.settings = CooldownSettingsView {
-        open: true,
-        entries: vec![CooldownSettingEntry {
-            id: 27,
-            category: 0,
-            label: "Mortal Strike".into(),
-            icon_fdid: 132355,
-            selected: true,
-        }],
+    let mut view = CooldownViewerView {
+        settings: CooldownSettingsView {
+            open: true,
+            entries: vec![CooldownSettingEntry {
+                id: 27,
+                category: 0,
+                label: "Mortal Strike".into(),
+                icon_fdid: 132355,
+                selected: true,
+            }],
+            ..Default::default()
+        },
         ..Default::default()
     };
     shared.insert(view.clone());

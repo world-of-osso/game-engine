@@ -333,22 +333,24 @@ fn transmog() -> game_engine_ui_collections::transmog_frame::TransmogView {
         item_data::ItemDefinitionSource,
         protocol::{EquipmentSlot, TransmogChoice, TransmogSlot, TransmogState},
     };
-    let mut book = game_engine_ui_collections::transmog::TransmogBook::default();
-    book.state = Some(TransmogState {
-        npc: 54442,
-        slots: vec![TransmogSlot {
-            slot: EquipmentSlot::MainHand,
-            item_guid: 91001,
-            item_id: 2850,
-            definition_source: ItemDefinitionSource::Retail,
-            inventory_type: 13,
-            applied: TransmogChoice::Original,
-            cost: Some(1500),
-            can_hide: false,
-            sources: vec![],
-        }],
+    let book = game_engine_ui_collections::transmog::TransmogBook {
+        state: Some(TransmogState {
+            npc: 54442,
+            slots: vec![TransmogSlot {
+                slot: EquipmentSlot::MainHand,
+                item_guid: 91001,
+                item_id: 2850,
+                definition_source: ItemDefinitionSource::Retail,
+                inventory_type: 13,
+                applied: TransmogChoice::Original,
+                cost: Some(1500),
+                can_hide: false,
+                sources: vec![],
+            }],
+            ..Default::default()
+        }),
         ..Default::default()
-    });
+    };
     game_engine_ui_collections::transmog_frame::TransmogView {
         book,
         viewport_width: 1920.0,

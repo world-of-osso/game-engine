@@ -1720,9 +1720,11 @@ mod tests {
 
     #[test]
     fn survival_fire_sound_gain_uses_effect_and_master_volume_and_respects_mute() {
-        let mut settings = SoundOptionsFile::default();
-        settings.master_volume = 0.5;
-        settings.effects_volume = 0.25;
+        let mut settings = SoundOptionsFile {
+            master_volume: 0.5,
+            effects_volume: 0.25,
+            ..Default::default()
+        };
         assert!((calculate_survival_fire_sound_gain(&settings) - 0.05).abs() < 1e-6);
         settings.muted = true;
         assert_eq!(calculate_survival_fire_sound_gain(&settings), 0.0);

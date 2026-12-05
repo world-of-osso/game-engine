@@ -132,13 +132,15 @@ fn the_cut_follows_an_offset_trunk_and_stays_below_the_lowest_branches() {
 #[test]
 fn low_foliage_crossing_the_cut_goes_whole_to_its_side() {
     // A leaf card 3 yd out from the axis crossing chop height, mostly above it.
-    let mut surface = Surface::default();
-    surface.positions = vec![
-        Vec3::new(3.0, 0.8, 0.0),
-        Vec3::new(3.0, 2.5, 0.5),
-        Vec3::new(3.5, 2.5, -0.5),
-    ];
-    surface.indices = vec![0, 1, 2];
+    let surface = Surface {
+        positions: vec![
+            Vec3::new(3.0, 0.8, 0.0),
+            Vec3::new(3.0, 2.5, 0.5),
+            Vec3::new(3.5, 2.5, -0.5),
+        ],
+        indices: vec![0, 1, 2],
+        ..Default::default()
+    };
     let split = split_at_height(&surface, CUT_HEIGHT, Vec2::ZERO);
     assert!(split.cut.is_empty());
     assert!(split.below.is_empty());

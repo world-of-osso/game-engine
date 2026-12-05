@@ -641,9 +641,11 @@ mod tests {
     #[test]
     fn selected_body_uses_roster_sex_class_and_core_choices() {
         let db = load_customization_db(&data_root()).unwrap();
-        let mut appearance = CharacterAppearance::default();
-        appearance.skin_color = 1;
-        appearance.hair_style = 2;
+        let appearance = CharacterAppearance {
+            skin_color: 1,
+            hair_style: 2,
+            ..Default::default()
+        };
         let chosen = select_player_choices(&db, 1, 0, 2, &appearance).unwrap();
         let expected_skin = db
             .get_choice_for_class(1, 0, 2, OptionType::SkinColor, 1)

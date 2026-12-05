@@ -55,21 +55,23 @@ fn retail_war_mode_control_exists_but_requires_authoritative_context_in_both_ski
             ui_toolkit::widgets::button::ButtonState::Normal
         );
         assert_eq!(frame.onclick.as_deref(), Some("pvp:warmode"));
-        let mut pvp = game_engine_ui_pvp::battleground::PvpView::default();
-        pvp.snapshot = Some(shared::protocol::PvpSnapshot {
-            lifetime_honor_xp: 0,
-            account_lifetime_honor_xp: 0,
-            honor_level: None,
-            honor: 750,
-            honor_max: 15000,
-            conquest: 120,
-            conquest_max: None,
-            brackets: vec![],
-            queue: None,
-            battleground: None,
-            war_mode: Some(mode),
-            talents: None,
-        });
+        let mut pvp = game_engine_ui_pvp::battleground::PvpView {
+            snapshot: Some(shared::protocol::PvpSnapshot {
+                lifetime_honor_xp: 0,
+                account_lifetime_honor_xp: 0,
+                honor_level: None,
+                honor: 750,
+                honor_max: 15000,
+                conquest: 120,
+                conquest_max: None,
+                brackets: vec![],
+                queue: None,
+                battleground: None,
+                war_mode: Some(mode),
+                talents: None,
+            }),
+            ..Default::default()
+        };
         assert_eq!(
             pvp.action("pvp:warmode"),
             Some(game_engine_ui_pvp::battleground::PvpAction::WarMode(true))
@@ -166,21 +168,23 @@ fn three_source_pvp_slots_and_authoritative_choice_actions_render_in_both_skins(
             .get(registry.get_by_name("PvPTalentChoice5622").unwrap())
             .unwrap();
         assert_eq!(locked.onclick.as_deref(), Some(""));
-        let mut view = game_engine_ui_pvp::battleground::PvpView::default();
-        view.snapshot = Some(PvpSnapshot {
-            lifetime_honor_xp: 0,
-            account_lifetime_honor_xp: 0,
-            honor_level: None,
-            honor: 0,
-            honor_max: 15000,
-            conquest: 0,
-            conquest_max: None,
-            brackets: vec![],
-            queue: None,
-            battleground: None,
-            war_mode: None,
-            talents: Some(talents.clone()),
-        });
+        let mut view = game_engine_ui_pvp::battleground::PvpView {
+            snapshot: Some(PvpSnapshot {
+                lifetime_honor_xp: 0,
+                account_lifetime_honor_xp: 0,
+                honor_level: None,
+                honor: 0,
+                honor_max: 15000,
+                conquest: 0,
+                conquest_max: None,
+                brackets: vec![],
+                queue: None,
+                battleground: None,
+                war_mode: None,
+                talents: Some(talents.clone()),
+            }),
+            ..Default::default()
+        };
         view.action("pvp:talent-slot:1");
         assert_eq!(view.action("pvp:talent-choice:5622"), None);
         assert_eq!(

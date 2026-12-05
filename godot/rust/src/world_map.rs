@@ -210,8 +210,10 @@ mod pointer_tests {
 
     #[test]
     fn reset_repositions_an_already_open_map_to_wide_slot() {
-        let mut map = WorldMap::default();
-        map.position = Some([15.0, 20.0]);
+        let mut map = WorldMap {
+            position: Some([15.0, 20.0]),
+            ..Default::default()
+        };
         let viewport = [1280.0, 720.0];
         assert_ne!(
             placed_map_layout(viewport, map.position, false).origin,

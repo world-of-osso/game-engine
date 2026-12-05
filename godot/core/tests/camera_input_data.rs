@@ -98,8 +98,10 @@ fn both_mouse_buttons_take_right_button_facing_path() {
 
 #[test]
 fn inverted_mouse_pitch_and_keyboard_pitch_clamp_at_88_degrees() {
-    let mut camera = CameraState::default();
-    camera.pitch = 87.0_f32.to_radians();
+    let mut camera = CameraState {
+        pitch: 87.0_f32.to_radians(),
+        ..Default::default()
+    };
     let held = Held {
         mouse: vec![BindingMouseButton::Left],
         keys: vec![BindingKey::ArrowUp],
@@ -117,8 +119,10 @@ fn inverted_mouse_pitch_and_keyboard_pitch_clamp_at_88_degrees() {
     );
     near(camera.pitch, 88.0_f32.to_radians());
 
-    let mut camera = CameraState::default();
-    camera.pitch = -87.0_f32.to_radians();
+    let mut camera = CameraState {
+        pitch: -87.0_f32.to_radians(),
+        ..Default::default()
+    };
     motion.invert_y = false;
     apply_camera_input(
         &mut camera,
@@ -164,8 +168,10 @@ fn mouse_facing_precedes_keyboard_turn_and_wheel_follows_keyboard_zoom() {
         keys: vec![BindingKey::ArrowLeft, BindingKey::PageDown],
         ..Default::default()
     };
-    let mut camera = CameraState::default();
-    camera.target_distance = 39.0;
+    let mut camera = CameraState {
+        target_distance: 39.0,
+        ..Default::default()
+    };
     let mut motion = input();
     motion.delta_x = 2.0;
     motion.scroll_y = 3.0;
