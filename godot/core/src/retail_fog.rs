@@ -490,10 +490,7 @@ pub fn fog_uniforms(fog: &FogResult, sun_direction: [f32; 3]) -> FogUniforms {
         height_color: fog.fog_height_color,
         height_end_color: fog.height_end_fog_color,
         sun_color: fog.sun_fog_color,
-        range: [
-            FAR_CLIP.min(3000.0) * fog.fog_scaler,
-            FAR_CLIP.max(277.5).min(FAR_CLIP),
-        ],
+        range: [FAR_CLIP.min(3000.0) * fog.fog_scaler, FAR_CLIP],
         density: fog.fog_density * DENSITY_PER_YARD,
         height_density: fog.fog_height_density * DENSITY_PER_YARD,
         height: fog.fog_height,
