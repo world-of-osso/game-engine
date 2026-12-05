@@ -514,9 +514,11 @@ class ExportLightingTests(unittest.TestCase):
             [float(rows[0][f"MainFogCoefficients_{i}"]) for i in range(4)],
             [0.0, 0.0, 0.0, 1.0],
         )
-        header = Path(__file__).resolve().parents[2] / "data/LightData.csv"
-        if header.exists():
-            self.assertEqual(text.splitlines()[0], header.read_text().splitlines()[0])
+        from scripts.db2_source import open_csv
+
+        header = Path(__file__).resolve().parents[2] / 'data/db2/forever/LightData.csv'
+        with open_csv(header) as handle:
+            self.assertEqual(text.splitlines()[0], handle.readline().rstrip('\r\n'))
 
 
 if __name__ == "__main__":
