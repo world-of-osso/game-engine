@@ -210,7 +210,7 @@ pub fn evaluate_rule(rule: &AssistedRule, facts: &AssistedFacts) -> Result<bool,
         15 => Ok(!facts.target_auras.contains(&rule.values[0])),
         16 => Ok(!facts.player_auras.contains(&rule.values[0])),
         // SimC76f8118 player.cpp4046–4061: target/player stack inclusive thresholds.
-        52 | 53 | 54 | 55 => {
+        52..=55 => {
             if rule.values[0] == 0 || rule.values[2] != 0 {
                 return Err(format!(
                     "rule {}: aura stack operands are unverified",
