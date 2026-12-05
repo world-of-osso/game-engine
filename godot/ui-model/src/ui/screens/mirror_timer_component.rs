@@ -25,7 +25,7 @@ const BAR_Y: f32 = 2.0;
 /// `TextBorder` spans the bar and 14 below it; `Text` fills it under the bar, 2 short.
 const TEXT_BORDER_H: f32 = BAR_H + 14.0;
 const TEXT_H: f32 = TEXT_BORDER_H - BAR_H - 2.0;
-/// `GameFontHighlightSmall`: 10 pt white.
+// `GameFontHighlightSmall`: 10 pt white.
 
 /// UiTextureAtlas 1942 (`interface/castingbar/uicastingbar.blp`, FDID 4505182, 512×256).
 const fn casting_bar(rect: (f32, f32, f32, f32)) -> AtlasArt {
