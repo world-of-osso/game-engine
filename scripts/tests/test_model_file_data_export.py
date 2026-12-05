@@ -15,7 +15,7 @@ def model_table(layout=0x2AE4E788):
     data = bytearray(start)
     data[:4] = b"WDC5"
     struct.pack_into("<6I", data, 136, 2, len(fields), 40, 0, 0, layout)
-    struct.pack_into("<HH7I", data, 172, 0, 1, 0, len(fields), 120, 0, 0, 0, 1)
+    struct.pack_into("<HH7I", data, 172, 0, 1, len(fields), 0, 0, 120, 0, 0, 1)
     struct.pack_into("<Q8I", data, 204, 0, start, 2, 0, start + 80, 0, 0, 0, 0)
     storage = 204 + 40 + len(fields) * 4
     for i, (offset, width) in enumerate(fields):
