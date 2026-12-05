@@ -40,7 +40,7 @@ pub fn normalize_auth_token(token: &str) -> Option<String> {
 pub fn token_path(token_dir: &Path, server: Option<&str>) -> PathBuf {
     match server {
         Some(address) if !is_worldofosso_host(address) => {
-            let sanitized = address.replace(':', "_").replace('/', "_");
+            let sanitized = address.replace([':', '/'], "_");
             token_dir.join(format!("{TOKEN_FILE}.{sanitized}"))
         }
         _ => token_dir.join(TOKEN_FILE),
