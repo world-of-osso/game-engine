@@ -140,7 +140,7 @@ impl GameClient {
         };
         let payload = payload
             .or_else(|| self.toybox.drag.as_ref().map(|drag| drag.action.to_slot()))
-            .or_else(|| match &self.bags.cursor.item {
+            .or(match &self.bags.cursor.item {
                 CursorItem::Inventory { item_id, .. } => Some(ActionRef::Item(*item_id)),
                 _ => None,
             });

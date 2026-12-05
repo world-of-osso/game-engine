@@ -379,7 +379,7 @@ pub(crate) fn phase_at(clips: &EffectClips, held: bool, seconds: f32) -> EffectP
         Some((_, end_secs)) => seconds - end_secs,
         None => seconds,
     };
-    (seconds < clips.particle_tail).then(|| (Phase::Tail(clips.particle_tail - seconds), None))
+    (seconds < clips.particle_tail).then_some((Phase::Tail(clips.particle_tail - seconds), None))
 }
 
 /// Attachment19 is GROUND (`wow.export/src/js/wow/EquipmentSlots.js:97`).
