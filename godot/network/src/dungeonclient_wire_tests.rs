@@ -63,6 +63,21 @@ fn scenarios_wire_receives_copy_entry_and_completion_on_instance_channel() {
                 completed: false,
                 progress_supported: true,
             }],
+            bonus_objectives: vec![ScenarioBonusObjective {
+                step_id: 1178,
+                completed: false,
+                criteria: vec![AchievementCriterionLine {
+                    tree_id: 36991,
+                    order_index: 0,
+                    criteria_id: 24959,
+                    description: "Viscous Fallout defeated".into(),
+                    flags: 0,
+                    current: 0,
+                    required: 1,
+                    completed: false,
+                    progress_supported: true,
+                }],
+            }],
         }),
     };
     let mut complete = entry.clone();
@@ -71,6 +86,9 @@ fn scenarios_wire_receives_copy_entry_and_completion_on_instance_channel() {
     stage.step_id = 0;
     stage.completed = true;
     stage.criteria.clear();
+    stage.bonus_objectives[0].completed = true;
+    stage.bonus_objectives[0].criteria[0].current = 1;
+    stage.bonus_objectives[0].criteria[0].completed = true;
     {
         let world = server.world_mut();
         let mut sender = world

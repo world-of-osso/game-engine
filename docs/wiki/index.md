@@ -424,7 +424,7 @@
 
 - [Raid entry and saved instances](systems/raid-entry.md) — native both-skin private proof, persistent difficulty/locks, Tuesday reset, source-derived credit and explicit data gaps.
 - [Group loot](systems/group-loot.md) — authoritative four-choice rolls, numeric chat/history, leader methods and scoped Modern/Forever private two-account award proofs.
-- [Scenario progression](systems/scenarios.md) — local DB2/TDB joins, active-tree copy credit and shared Retail stage block; Gnomeregan649 both-skin private finisher/completion/exit proof, explicit one-stage and HP-primed fixture boundary.
+- [Scenario progression](systems/scenarios.md) — local DB2/TDB joins, copy-scoped main and optional criteria and separate Retail bonus module; Gnomeregan649 main-stage proof and 2026-12-06 Forever bonus death-credit/exit proof.
 
 - [Combat pet lifecycle](systems/combat-pet-lifecycle.md) — authoritative Retail stable host, rename chrome RED/GREEN, both-skin stable/healing/death/native-logout proof; demon render and food-data boundaries explicit.
 - [Native transmog application](systems/transmog-apply.md) — Retail12.1 both-skin selected outfit icons, popup isolation, eight-piece tooltips, two-page presets and exact paid Apply with fresh-process gold/appearance relog; PvE/PvP classifier and conditional/enchant-effect boundaries remain explicit.

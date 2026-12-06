@@ -2,7 +2,7 @@
 //! container header, the "Quests" module header and one block per watched quest with
 //! its POI button, title and objective lines.
 
-use shared::protocol::{QuestEntrySnapshot, ScenarioStage};
+use shared::protocol::{QuestEntrySnapshot, ScenarioBonusObjective, ScenarioStage};
 use ui_toolkit::atlas::ActiveSkin;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
@@ -295,11 +295,20 @@ pub fn objective_tracker_screen(ctx: &SharedContext) -> Element {
         if !state.quests.is_empty() {
             contents.extend(quests_module(state, &mut height, scale));
         }
-        if !state.world_quests.is_empty() {
-            contents.extend(world_quests_module(state, &mut height, scale));
-        }
         if let Some(window) = ctx.get::<crate::achievements::AchievementWindow>() {
             contents.extend(achievements_module(window, &mut height, scale));
+        }
+        if let Some(scenario) = &state.scenario
+            && !scenario.bonus_objectives.is_empty()
+        {
+            contents.extend(scenario_bonus_module(
+                &scenario.bonus_objectives,
+                &mut height,
+                scale,
+            ));
+        }
+        if !state.world_quests.is_empty() {
+            contents.extend(world_quests_module(state, &mut height, scale));
         }
     }
     // `SetScale` also scales the frame's own `SetPoint` offsets.
@@ -522,10 +531,14 @@ fn scenario_criteria(scenario: &ScenarioStage, height: &mut f32, scale: f32) -> 
     elements
 }
 
-fn scenario_objective_line(name: &str, line: &ObjectiveLine, top: &mut f32, scale: f32) -> Element {
-    let lines = wrapped_line_count(&line.text, BLOCK_W - DASH_W, LINE_FONT)
+fn scenario_caption_height(text: &str) -> f32 {
+    let lines = wrapped_line_count(text, BLOCK_W - DASH_W, LINE_FONT)
         .clamp(1, SCENARIO_CRITERION_MAX_LINES);
-    let text_height = lines as f32 * line_height(LINE_FONT);
+    lines as f32 * line_height(LINE_FONT)
+}
+
+fn scenario_objective_line(name: &str, line: &ObjectiveLine, top: &mut f32, scale: f32) -> Element {
+    let text_height = scenario_caption_height(&line.text);
     let mut elements = objective_line(name, line, *top, scale, Some(text_height));
     if line.style == ObjectiveLineStyle::InProgress {
         elements.extend(atlas_texture(
@@ -705,6 +718,81 @@ fn achievements_module(
     elements
 }
 
+/// Retail BonusObjectiveTrackerMixin:ProcessScenarioBonusObjectives: no block
+/// header or POI, counted captions, and one icon for the entire optional step.
+fn scenario_bonus_module(
+    bonuses: &[ScenarioBonusObjective],
+    height: &mut f32,
+    scale: f32,
+) -> Element {
+    let top = TOP_MODULE_PADDING.max(*height + 6.0);
+    let mut elements = atlas_texture(
+        "BonusObjectiveTrackerHeaderBackground".into(),
+        &TRACKER_SECONDARY_HEADER,
+        scaled((-20.0, top - 2.0, 300.0, 30.0), scale),
+    );
+    elements.extend(header_text(
+        "BonusObjectiveTrackerHeaderText",
+        "Bonus Objectives",
+        top + 5.0,
+        scale,
+    ));
+    let mut y = top + MODULE_HEADER_HEIGHT + FROM_HEADER_OFFSET_Y;
+    for (index, bonus) in bonuses.iter().enumerate() {
+        if index > 0 {
+            y += FROM_BLOCK_OFFSET_Y;
+        }
+        elements.extend(scenario_bonus_block(bonus, &mut y, scale));
+    }
+    *height = y;
+    elements
+}
+
+fn scenario_bonus_block(bonus: &ScenarioBonusObjective, top: &mut f32, scale: f32) -> Element {
+    let mut elements = Vec::new();
+    for (index, criterion) in bonus.criteria.iter().enumerate() {
+        let name = format!("ScenarioBonus{}Criterion{index}", bonus.step_id);
+        let line = ObjectiveLine {
+            text: format!(
+                "{}/{} {}",
+                criterion.current, criterion.required, criterion.description
+            ),
+            style: if criterion.completed {
+                ObjectiveLineStyle::Completed
+            } else {
+                ObjectiveLineStyle::InProgress
+            },
+        };
+        let text_height = scenario_caption_height(&line.text);
+        *top += LINE_SPACING;
+        elements.extend(objective_caption(
+            &name,
+            &line,
+            *top,
+            scale,
+            Some(text_height),
+        ));
+        if index == 0 {
+            elements.extend(scenario_bonus_icon(&name, bonus.completed, *top, scale));
+        }
+        *top += text_height;
+    }
+    elements
+}
+
+fn scenario_bonus_icon(name: &str, completed: bool, top: f32, scale: f32) -> Element {
+    let (suffix, art) = if completed {
+        ("Check", &TRACKER_CHECK)
+    } else {
+        ("Nub", &crate::quest_art::TRACKER_NUB)
+    };
+    atlas_texture(
+        format!("{name}{suffix}"),
+        art,
+        scaled((BLOCK_OFFSET_X - 10.0, top - 2.0, 16.0, 16.0), scale),
+    )
+}
+
 fn header_text(name: &str, text: &str, top: f32, scale: f32) -> Element {
     rsx! {
         fontstring {
@@ -868,6 +956,25 @@ fn objective_line(
     scale: f32,
     scenario_height: Option<f32>,
 ) -> Element {
+    let mut elements = objective_caption(name, line, top, scale, scenario_height);
+    if line.style == ObjectiveLineStyle::Completed {
+        // ObjectiveTrackerAnimLineTemplate Icon: 16×16 at TOPLEFT (-10, +2).
+        elements.extend(atlas_texture(
+            format!("{name}Check"),
+            &TRACKER_CHECK,
+            scaled((BLOCK_OFFSET_X - 10.0, top - 2.0, 16.0, 16.0), scale),
+        ));
+    }
+    elements
+}
+
+fn objective_caption(
+    name: &str,
+    line: &ObjectiveLine,
+    top: f32,
+    scale: f32,
+    scenario_height: Option<f32>,
+) -> Element {
     let scenario = scenario_height.is_some();
     let single_line_height = line_height(LINE_FONT);
     let text_height = scenario_height.unwrap_or(single_line_height);
@@ -882,7 +989,7 @@ fn objective_line(
         ObjectiveLineStyle::Completed => (COMPLETE_COLOR, ""),
         ObjectiveLineStyle::CompletionText => (NORMAL_COLOR, ""),
     };
-    let mut elements = rsx! {
+    rsx! {
         fontstring {
             name: {DynName(format!("{name}Dash"))},
             width: {DASH_W * scale},
@@ -916,16 +1023,7 @@ fn objective_line(
             left: {(BLOCK_OFFSET_X + DASH_W) * scale},
             top: {top * scale},
         }
-    };
-    if line.style == ObjectiveLineStyle::Completed {
-        // ObjectiveTrackerAnimLineTemplate Icon: 16×16 at TOPLEFT (-10, +2).
-        elements.extend(atlas_texture(
-            format!("{name}Check"),
-            &TRACKER_CHECK,
-            scaled((BLOCK_OFFSET_X - 10.0, top - 2.0, 16.0, 16.0), scale),
-        ));
     }
-    elements
 }
 
 // Bevy layout support; the Godot UI model builds without it.

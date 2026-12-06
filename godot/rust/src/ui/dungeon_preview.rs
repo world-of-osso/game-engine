@@ -272,6 +272,7 @@ impl RegistryUi {
                     description: String::new(),
                     completed: false,
                     criteria: Vec::new(),
+                    bonus_objectives: Vec::new(),
                 }),
                 ..Default::default()
             })
