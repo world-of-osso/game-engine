@@ -69,11 +69,11 @@ class Catalogs:
         return self.tables[name]
 
     def receipted_rows(self, path, name):
-        from closure_nonmodel_receipts import MATERIAL_TABLE, qualified_material_rows
+        from closure_nonmodel_receipts import ROW_RECEIPTS, qualified_selected_rows
 
         product = self.source[1] if self.source else self.graph.product
-        if str(path.relative_to(self.graph.data)) == MATERIAL_TABLE:
-            return qualified_material_rows(self.graph, path, product)
+        if str(path.relative_to(self.graph.data)) in ROW_RECEIPTS:
+            return qualified_selected_rows(self.graph, path, product)
         if not self.graph.verify_metadata(path, name, product=product):
             return []
         return self.read_rows(path)

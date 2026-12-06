@@ -1,6 +1,8 @@
 """Player body/customization source overlay; no install, renderer or extraction."""
 
 from contextlib import closing
+import hashlib
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -10,8 +12,12 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
+from closure_nonmodel_receipts import (
+    MATERIAL_IDENTITY, TEXTURE_FIELDS, TEXTURE_RAW, TEXTURE_RECEIPT, selected_tuple_hash,
+)
 from closure_seeds import LOGIN_BLP_PATHS, seed_catalogs
 from test_asset_closure import chunk, ints, model
+from test_closure_texture_rows import texture_db2
 import test_closure_root_products as fixtures
 
 CUSTOMIZATION_SCHEMA = """
@@ -349,9 +355,22 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
             model_rows = "".join(
                 f"{fdid},{resource}\n" for fdid, resource in models
             )
-            texture_csv = "FileDataID,MaterialResourcesID\n" + "".join(
-                f"{fdid},{resource}\n" for fdid, resource in textures
+            texture_csv = "FileDataID,UsageType,MaterialResourcesID\n" + "".join(
+                f"{fdid},0,{resource}\n" for fdid, resource in textures
             )
+            if product_path == "db2/forever":
+                source = [[fdid, 0, resource] for fdid, resource in textures]
+                # Two equal source rows share resource 80207, which is outside
+                # the selected singleton-row receipt policy. Keep both in the
+                # raw discovery fixture but admit only the other two resources.
+                selected = [[465002, 0, 80208], [465003, 0, 80209]]
+                raw = texture_db2(source)
+                receipt = dict(identity=MATERIAL_IDENTITY, fdid=982459,
+                               encoding_key='b' * 32, content_key=hashlib.md5(raw).hexdigest(),
+                               raw_sha256=hashlib.sha256(raw).hexdigest(), layout='BD7C74C2',
+                               rows=selected, rows_sha256=selected_tuple_hash(TEXTURE_FIELDS, selected))
+                self.files.put(TEXTURE_RAW, raw)
+                self.files.put(TEXTURE_RECEIPT, json.dumps(receipt).encode())
             material_csv = "ID,ItemDisplayInfoID,MaterialResourcesID\n" + "".join(
                 f"{index},{display},{resource}\n"
                 for index, (display, resource, _model_resource) in enumerate(
@@ -463,7 +482,9 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
             ("wow_classic_beta", 465002),
             ("wow_classic_beta", 465003),
         }
-        self.assertTrue(expected_textures <= receipt_assets)
+        unqualified_textures = {("wow_classic_beta", 465000), ("wow_classic_beta", 465001)}
+        self.assertTrue(expected_textures - unqualified_textures <= receipt_assets)
+        self.assertFalse(unqualified_textures & receipt_assets)
         self.assertEqual(
             {
                 (item["id"], item["definition_source"])
