@@ -54,6 +54,9 @@ func check_attachment(skeleton: Skeleton3D) -> bool:
 
 func check_transition(player: Node, skeleton: Skeleton3D) -> bool:
 	var corpse := palette(skeleton)
+	if not check_attachment(skeleton):
+		fail("parent palette attachment is not aligned")
+		return false
 	if not player.play_animation(0, true) or not same_pose(corpse, palette(skeleton)):
 		fail("parent to child at zero elapsed changed the native palette")
 		return false
@@ -69,6 +72,21 @@ func check_transition(player: Node, skeleton: Skeleton3D) -> bool:
 		fail("interruption changed the native palette")
 		return false
 	print("SKPD_NATIVE_TRANSITION bone_count=", skeleton.get_bone_count(), " weight=", player.animation_trace().incoming_weight)
+	if not player.advance_time_ms(4000.0) or not player.play_animation(0, true):
+		fail("could not return to child playback")
+		return false
+	var duration: float = player.animation_trace().blend_duration_ms
+	if not player.advance_time_ms(duration):
+		fail("return to child did not finish")
+		return false
+	var restored := palette(skeleton)
+	# Clearing the previous full palette must not change the settled child clip.
+	# At the same clock the ordinary writer reapplies any authored child overrides.
+	skeleton.clear_bones_global_pose_override()
+	if not player.advance_time_ms(0.0) or not same_pose(restored, palette(skeleton)):
+		fail("parent override remained after the return to the child bank")
+		return false
+	print("SKPD_CHILD_RESTORED bone_count=", skeleton.get_bone_count(), " attachments=", skeleton.get_meta("m2_attachments", PackedFloat32Array()).size() / 5)
 	return true
 
 func load_model(loader: RefCounted, assets: String, entry: Array) -> Dictionary:
