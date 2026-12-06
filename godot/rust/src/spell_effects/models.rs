@@ -174,7 +174,7 @@ impl SpellEffects {
         apply_kit_model_alpha(&mut node, model.alpha);
         let ribbons = match effect {
             EffectModel::M2(effect) => {
-                match PlacedRibbons::place(&effect.model, &node, &self.data_root.join("textures")) {
+                match PlacedRibbons::place(&effect.model, &node, &effect.texture_dir) {
                     Ok(ribbons) => ribbons,
                     Err(error) => {
                         node.free();

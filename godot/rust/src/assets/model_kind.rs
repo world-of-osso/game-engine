@@ -4,7 +4,7 @@ use std::path::Path;
 use game_engine_core::asset_product::AssetProduct;
 use osso_asset_resolver::CascListfileResolver;
 
-use super::creature::{load_asset_index, local_resolver};
+use super::creature::load_asset_index;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ModelKind {
@@ -88,15 +88,6 @@ fn require_kind(
         ));
     }
     Ok(receipt)
-}
-
-pub(crate) fn retail_model_kind(data_root: &Path, fdid: u32) -> Result<ModelKind, String> {
-    resolve_model_kind(
-        data_root,
-        AssetProduct::Retail,
-        fdid,
-        &local_resolver(data_root),
-    )
 }
 
 #[cfg(test)]

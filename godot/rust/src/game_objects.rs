@@ -205,6 +205,7 @@ impl ObjectNode {
 }
 pub(crate) struct GameObjects {
     data_root: PathBuf,
+    kind_resolver: CascListfileResolver,
     fire_sound_stream: Option<Result<Gd<AudioStream>, String>>,
     fire_sound_gain: Option<f32>,
     displays: Option<Result<HashMap<u32, u32>, String>>,
@@ -380,6 +381,7 @@ impl GameObjects {
         };
         Self {
             loader,
+            kind_resolver: crate::assets::creature::local_resolver(&data_root),
             fire_sound_stream: None,
             fire_sound_gain: None,
             arrived: VecDeque::new(),
@@ -1162,8 +1164,14 @@ impl GameObjects {
         info: &GameObjectInfo,
     ) -> Result<(), String> {
         let fdid = self.display_fdid(info)?;
-        use crate::assets::model_kind::{ModelKind, retail_model_kind};
-        match retail_model_kind(&self.data_root, fdid)? {
+        use crate::assets::model_kind::{ModelKind, resolve_model_kind};
+        let kind = resolve_model_kind(
+            &self.data_root,
+            AssetProduct::Retail,
+            fdid,
+            &self.kind_resolver,
+        )?;
+        match kind {
             ModelKind::Wmo if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT => {
                 // Riders stand on the transport's floor, so build it now.
                 let (visual, doodads) = self.load_transport(info, fdid)?;
