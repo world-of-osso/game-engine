@@ -20,7 +20,7 @@ func run_test() -> void:
 	if not account.begins_with("fb_grounddrape_") or character == "" or shots == "" or not spell in [DECAY, CONSECRATION]:
 		fail("Owned account, character, spell and screenshot destination required")
 		return
-	if not drape_case in ["carpet-full", "carpet-edge", "steps", "wall"]:
+	if not drape_case in ["carpet-full", "carpet-full-large", "carpet-edge", "steps", "wall"]:
 		fail("Unknown drape case: " + drape_case)
 		return
 	skin = "forever"
@@ -63,9 +63,12 @@ func run_test() -> void:
 		return
 	var target := player.global_position
 	if drape_case.begins_with("carpet"):
-		var rug := client.find_child("WmoDoodad294", true, false) as Node3D
+		var rug_name := OS.get_environment("DRAPE_RUG_NODE")
+		if rug_name == "":
+			rug_name = "WmoDoodad294" # Karazhan's purple rug.
+		var rug := client.find_child(rug_name, true, false) as Node3D
 		if rug == null or rug.global_position.distance_to(target) > 15.0:
-			fail("Karazhan's authored purple rug is absent near player %s (rug %s)" % [target, rug.global_position if rug != null else "not drawn"])
+			fail("Authored rug %s is absent near player %s (rug %s)" % [rug_name, target, rug.global_position if rug != null else "not drawn"])
 			return
 		print("RUG world=", rug.global_transform, " player=", target)
 	var probe: Dictionary = client.preview_probe_surface(target.x, target.z, target.y)
@@ -78,6 +81,8 @@ func run_test() -> void:
 	var eye := target + Vector3(3.6, 3.6, 4.8)
 	if drape_case == "wall":
 		eye = target + Vector3(-7.5, 9.4, 1.0)
+	elif drape_case == "steps":
+		eye = target + Vector3(8.0, 5.0, 4.0)
 	elif drape_case.begins_with("carpet"):
 		eye = target + Vector3(5.0, 8.0, 5.0)
 	observer.position = eye
