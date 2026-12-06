@@ -57,7 +57,11 @@ class Catalogs:
                     / self.graph.metadata_build
                     / (name + ".csv")
                 )
-            if not path.is_file():
+            from closure_nonmodel_receipts import ROW_SOURCE_ONLY
+
+            if self.graph.receipt_audit and str(path.relative_to(self.graph.data)) in ROW_SOURCE_ONLY:
+                self.tables[name] = self.receipted_rows(path, name)
+            elif not path.is_file():
                 self.graph.issue(
                     "missing_metadata_file", str(path.relative_to(self.graph.data))
                 )

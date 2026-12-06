@@ -45,6 +45,8 @@ The full-catalog census counts listfile candidates by extension and actual extra
 
 The material-resource join uses the separate `TextureFileData.json` and raw `982459.db2` in the same receipt directory. WDC5 layout BD7C74C2 supplies inline FileDataID, UsageType and MaterialResourcesID; the relationship map repeats the resource. Both source and runtime must have exactly one row for each selected resource before the auditor seeds its texture. All other resource joins stay unqualified.
 
+The residual row receipts also cover Forever `CreatureDisplayInfoExtra`, `ItemDisplayInfoModelMatRes`, `ItemDisplayInfoMaterialRes` and `ModelFileData`. The first two are explicit audit-only projections where the runtime CSVs do not exist. The three partially encrypted DB2s retain their encoded BLTE envelope: `closure_row_sources.py` checks the EKey, all chunk checksums and keyed-section extents, and decodes only clear sections. This does not authenticate the full decoded CKey or waive encrypted or unlisted rows. ModelFileData uses inline FileDataID and verifies all six packed GeoBox binary32 values as well as Flags, LodCount and resource.
+
 ### Named encrypted-section qualification
 
 `closure_db2_policy.py` implements [`DB2_ENCRYPTED_SECTION_KEY_UNAVAILABLE`](../../specs/offline-asset-closure.md#encrypted-db2-section-policy). It checks the retained WDC5 hash/layout and section record spans,requires matching missing-key extraction evidence,then checks a hashed build-info/keyring/external-key census. Available keys require a decrypting re-export,not exclusion. Unexplained unreadable rows refuse the whole table.

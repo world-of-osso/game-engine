@@ -1,6 +1,6 @@
 ## Selected DB2 material rows — 2026-12-06
 
-[Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records the Beta 70450 row receipt boundary, including the follow-up singleton TextureFileData resource joins; no whole-table promotion.
+[Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records the Beta 70450 row receipt boundary, including singleton texture/model resource joins and clear-section audit projections for the missing Extra and item material tables; no whole-table promotion.
 
 ## Authored model kind — 2026-12-05
 

@@ -318,6 +318,8 @@ class ReceiptClosure(RawByteGraph):
             "closure_root_products.py",
             "closure_nonmodel_receipts.py",
             "closure_db2_policy.py",
+            "closure_row_sources.py",
+            "closure_casc.py",
             "closure_player_roots.py",
         ]:
             result["resolver_tool_sha256"][name] = hashlib.sha256(
