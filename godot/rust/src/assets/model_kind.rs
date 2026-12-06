@@ -104,10 +104,15 @@ mod tests {
             ModelKind::from_path("world/wmo/expansion10/arathor/11at_arathor_airship01.wmo"),
             Some(ModelKind::Wmo)
         );
-        let wmo = b"REVM\x04\0\0\0\x11\0\0\0DHOM";
-        assert!(ModelKind::Wmo.validate_header(106869, wmo).is_ok());
-        assert!(ModelKind::M2.validate_header(106869, wmo).is_err());
-        assert!(ModelKind::M2.validate_header(199999, b"MD21").is_ok());
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/models");
+        let wmo = std::fs::read(data.join("106869.wmo")).unwrap();
+        let spell_wmo = std::fs::read(data.join("4928485.wmo")).unwrap();
+        let m2 = std::fs::read(data.join("199999.m2")).unwrap();
+        assert!(ModelKind::Wmo.validate_header(106869, &wmo).is_ok());
+        assert!(ModelKind::Wmo.validate_header(4928485, &spell_wmo).is_ok());
+        assert!(ModelKind::M2.validate_header(106869, &wmo).is_err());
+        assert!(ModelKind::M2.validate_header(199999, &m2).is_ok());
+        assert!(ModelKind::Wmo.validate_header(199999, &m2).is_err());
         assert!(
             require_kind(
                 AssetProduct::Retail,

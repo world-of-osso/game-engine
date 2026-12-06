@@ -38,19 +38,22 @@ fn spawn_controls(app: &mut App) {
 
 fn attach_aura(app: &mut App, player: Entity) {
     app.world_mut().entity_mut(player).insert(UnitAuras {
-        auras: vec![AuraView {
-            overrides: vec![],
-            instance_id: 1,
-            spell_id: 470239,
-            caster: Some(player.to_bits()),
-            stacks: 1,
-            charges: 0,
-            duration_ms: 0,
-            remaining_ms: 0,
-            harmful: false,
-            dispel_type: 0,
-            flags: 0,
-        }],
+        auras: [(1, 470239), (2, 433)]
+            .into_iter()
+            .map(|(instance_id, spell_id)| AuraView {
+                overrides: vec![],
+                instance_id,
+                spell_id,
+                caster: Some(player.to_bits()),
+                stacks: 1,
+                charges: 0,
+                duration_ms: 0,
+                remaining_ms: 0,
+                harmful: false,
+                dispel_type: 0,
+                flags: 0,
+            })
+            .collect(),
     });
 }
 

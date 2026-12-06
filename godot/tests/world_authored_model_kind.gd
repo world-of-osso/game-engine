@@ -48,8 +48,15 @@ func run_test() -> void:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var effect := client.find_child("SpellEffect4928485", true, false) as Node3D
-		if effect == null:
+		var m2_effect := client.find_child("SpellEffect960850", true, false) as Node3D
+		if effect == null or m2_effect == null:
 			continue
+		if m2_effect.find_children("*", "MeshInstance3D", true, false).is_empty():
+			fail("Ordinary spell M2 control has no meshes")
+			return
+		if effect.position.length() > 0.001:
+			fail("Airship WMO did not preserve zero authored attachment offset")
+			return
 		if effect.find_children("*", "MeshInstance3D", true, false).is_empty():
 			fail("WMO aura has no rendered meshes")
 			return
@@ -62,9 +69,12 @@ func run_test() -> void:
 	deadline = Time.get_ticks_msec() + 15000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		if client.find_child("SpellEffect4928485", true, false) == null:
+		if client.find_child("SpellEffect4928485", true, false) == null and client.find_child("SpellEffect960850", true, false) == null:
 			print("FIXTURE WMO_DONE")
-			client.free()
+			client.queue_free()
+			for frame in 10:
+				await process_frame
+				await RenderingServer.frame_post_draw
 			quit(0)
 			return
 	fail("WMO aura did not detach when the owner aura ended")

@@ -1181,6 +1181,10 @@ models/113255.wmo
 models/113256.wmo
 models/114424.wmo
 models/114425.wmo
+# Authored model kind regression roots (GO and spell WMO, M2 control)
+models/106869.wmo
+models/4928485.wmo
+models/199999.m2
 models/116317.wmo
 models/116318.wmo
 models/116319.wmo
