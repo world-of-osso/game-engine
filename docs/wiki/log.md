@@ -8,6 +8,9 @@
 ## Kotmogu carrier auras — 2026-12-06
 
 [Battlegrounds](systems/battlegrounds.md#kotmogu-carrier-auras-and-natural-victory--2026-12-06) records the source aura/kill tests, natural Forever 1500–252 result, measured zero currency deltas and independently verified return positions.
+## Ground drape grid and option — 2026-12-06
+
+[Spell visuals](systems/spell-visuals.md#ground-drape-grid-and-option--2026-12-06) records the shared rise, grid spacing, source normals, and border rounding test; native/live acceptance is pending.
 
 ## Selected DB2 material rows — 2026-12-06
 

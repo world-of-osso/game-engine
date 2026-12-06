@@ -429,6 +429,12 @@ Consequences, all measured in the offline preview:
   re-erupt. Our server sends no repeated area-trigger updates, so one burst per trigger is
   the correct client behaviour (decompilation: engine-3d/AT-PASS-CADENCE-AND-DISCS.md).
 
+### Ground drape grid and option — 2026-12-06
+
+VERIFIED (core tests, 13/13): the world-space 0.25 yd target now applies to large ground quads rather than stopping at 32 subdivisions. The per-batch vertex budget remains 64 Ki vertices. Source vertex normals and triangle orientation must both be near-horizontal. At 34 subdivisions on a 6 yd quad, 18 barycentric samples exceeded its exact bounds by one float32 ULP and missed the receiver; clamping to the authored triangle bounds fixes those misses. Production calls use `shared::ground::PLAYER_STEP_UP_HEIGHT`, including the healer ring surface query.
+
+The existing worker/cache path and rebuild-guard mesh creation remain in use. Graphics exposes `Ground Effect Draping`, default on; changes affect new casts. Native asset and Options verification and private Forever carpet/step/wall captures remain UNVERIFIED. See [graphics contract](../../specs/graphics-effects.md).
+
 ## Projected ground quads: corrected Retail evidence (2026-11-14)
 
 The 2026-11-05 offline preview records the local renderer's then-current two-texture path. It did not
