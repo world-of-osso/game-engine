@@ -231,8 +231,11 @@ def qualified_selected_rows(graph, path, product):
         row_source_product=MATERIAL_IDENTITY["product"],
         row_actual_build=MATERIAL_IDENTITY["build"],
         row_receipt=receipt_relative,
+        row_source_mode="clear_sections" if relative in CLEAR_SECTION_TABLES else "full_decoded",
         admitted_rows=len(admitted),
     )
+    if relative in CLEAR_SECTION_TABLES:
+        entry["unreadable_source_records"] = document["unreadable_records"]
     return admitted
 
 

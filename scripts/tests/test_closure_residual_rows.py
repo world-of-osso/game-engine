@@ -96,12 +96,37 @@ class ResidualRowTests(unittest.TestCase):
             self.assertIsNone(appearance.required('CreatureDisplayInfoExtra',162159))
             self.assertIsNone(appearance.required('CreatureDisplayInfoExtra',999999))
             self.assertFalse((data/EXTRA_TABLE).exists())
-            self.assertEqual(graph.inputs[ROW_RECEIPTS[EXTRA_TABLE][0]]['identity_status'],'authenticated_selected_rows')
+            entry = graph.inputs[ROW_RECEIPTS[EXTRA_TABLE][0]]
+            self.assertEqual(entry['identity_status'], 'authenticated_selected_rows')
+            self.assertEqual(entry['row_source_mode'], 'clear_sections')
+            self.assertEqual(entry['unreadable_source_records'], 1)
             # Any changed ciphertext invalidates the entire receipt before row admission.
             proof.write_bytes(proof.read_bytes()[:-1]+b'!')
             graph=ReceiptClosure(data,{},'wow_classic_beta','forever')
             self.assertEqual(Catalogs(graph).rows('CreatureDisplayInfoExtra'),[])
             self.assertTrue(any(c=='missing_metadata_receipt' for c,_,_ in graph.unresolved))
+
+    def test_clear_receipt_rejects_encrypted_span_that_overlaps_clear_rows(self):
+        values = [162126, 7, 0, 0, 0, 1063920, 1067115]
+        raw, envelope = fixed_source(0x4D9FE25C, [(162126, values, None)], [32]*7, inline=0, keyed=True)
+        # Rebuild every fixture digest around an envelope whose keyed section
+        # claims bytes inside a readable record. Authentic chunk hashes alone
+        # must not qualify that row.
+        raw = bytearray(raw)
+        start = struct.unpack_from('<I', raw, 252)[0]
+        struct.pack_into('<I', raw, 252, start - 4)
+        encoded = bytearray(envelope[0])
+        header_size = struct.unpack_from('>I', encoded, 4)[0]
+        compressed = struct.unpack_from('>I', encoded, 12)[0]
+        encoded[header_size+1:header_size+compressed] = raw[:start]
+        encoded[20:36] = hashlib.md5(encoded[header_size:header_size+compressed]).digest()
+        envelope = bytes(encoded), hashlib.md5(encoded[:header_size]).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            write_receipt(data, EXTRA_TABLE, raw, [values], envelope)
+            graph = ReceiptClosure(data, {}, 'wow_classic_beta', 'forever')
+            self.assertEqual(Catalogs(graph).rows('CreatureDisplayInfoExtra'), [])
+            self.assertTrue(any('overlap' in reason for _, reason, _ in graph.unresolved))
 
     def test_model_row_requires_matching_geo_box_and_resource(self):
         geo_box = struct.pack('<6f',-0.174945012,-0.0248363558,-0.0914241076,0.878679037,0.0505923294,0.121366613)
