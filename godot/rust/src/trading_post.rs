@@ -19,6 +19,8 @@ use ui_toolkit::lifecycle::{HoverEdge, VisibilityEdge};
 mod lifecycle_close_fixture;
 #[path = "trading_post_mount.rs"]
 mod mount_preview;
+#[path = "trading_post_preview.rs"]
+mod player_preview;
 
 fn contains_pointer([x, y, width, height]: [f32; 4], point: Vector2) -> bool {
     Rect2::new(Vector2::new(x, y), Vector2::new(width, height)).contains_point(point)
@@ -534,15 +536,17 @@ impl GameClient {
                 .iter()
                 .find_map(|slot| slot.visual_slot())
                 .ok_or_else(|| format!("Trading Post preview item{id} has no visual slot"))?;
-            equipment.entries.retain(|entry| entry.slot != slot);
-            equipment.entries.push(EquippedAppearanceEntry {
-                slot,
-                item_id: Some(*id),
-                definition_source: Some(shared::item_data::ItemDefinitionSource::Retail),
-                display_info_id: None,
-                inventory_type: item.inventory_type,
-                hidden: false,
-            });
+            player_preview::try_on_preview_item(
+                &mut equipment,
+                EquippedAppearanceEntry {
+                    slot,
+                    item_id: Some(*id),
+                    definition_source: Some(shared::item_data::ItemDefinitionSource::Retail),
+                    display_info_id: None,
+                    inventory_type: item.inventory_type,
+                    hidden: false,
+                },
+            );
         }
         Ok(Some(UnitAppearance::Player(
             player.clone(),
