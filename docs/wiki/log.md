@@ -1,3 +1,7 @@
+## Trading Post player preview — 2026-12-06
+
+[Trading Post](systems/trading-post.md#player-preview-orientation-and-weapon-visibility--2026-12-06) records the back cosmetic identity correction, Retail scene flags and two-hand preview selection, and matched Forever captures.
+
 ## SKPD parent affine palette — 2026-12-06
 
 [Animation](systems/animation.md#independent-affine-palette--2026-12-06) records the reference-client endpoint equation, seven authentic model CPU fixtures, three inspected native A/B sets and the INFERRED cross-bank interpolation policy.
