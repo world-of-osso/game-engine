@@ -349,6 +349,15 @@ pub fn parent_animation_supported(model: &Model, parent: &ParentAnimation) -> bo
     parent.bones.len() == model.bones.len()
         && parent.bone_tracks.len() == parent.bones.len()
         && acyclic_parent_hierarchy(&parent.bones)
+        && (!parent_animation_needs_affine_palette(model, parent)
+            || parent.bones.iter().all(supported_palette_flags))
+}
+
+fn supported_palette_flags(bone: &Bone) -> bool {
+    // The existing billboard evaluator supports the four ordinary billboard modes.
+    // Do not claim a new inherited palette for modes it cannot compose.
+    let billboard = bone.flags & 0x0400_0078;
+    billboard == 0 || (billboard & 0x0400_0000 == 0 && crate::m2_billboard::is_billboard(billboard))
 }
 
 /// Whether a parent clip can use child-local TRS without selecting another hierarchy.

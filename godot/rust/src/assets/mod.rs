@@ -422,7 +422,7 @@ fn warn_unsupported_parent_once(model_path: &Path) {
         .expect("parent hierarchy warnings");
     if warned.insert(model_path.to_owned()) {
         godot_warn!(
-            "M2 {}: parent skeleton cannot supply a complete acyclic palette for the child bone indices; parent sequences are unsupported, child sequences remain available",
+            "M2 {}: parent skeleton cannot supply a supported affine palette for the child bone indices; parent sequences are unsupported, child sequences remain available",
             model_path.display()
         );
     }

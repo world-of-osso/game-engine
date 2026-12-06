@@ -132,6 +132,16 @@ fn incomplete_parent_palette_keeps_child_animations_available() {
 }
 
 #[test]
+fn unsupported_parent_billboard_mode_keeps_child_animations_available() {
+    let mut model = kokia();
+    model.parent_animation.as_mut().unwrap().bones[1].flags |= 0x0400_0000;
+    let mut state = AnimationState::new(&model).unwrap();
+    assert!(state.select_animation_id(1, false).is_err());
+    state.advance(100.0).unwrap();
+    assert_eq!(state.sequences[state.current].id, 0);
+}
+
+#[test]
 fn blacklist_blocks_parent_but_not_child_and_child_only_still_plays() {
     let mut model = kokia();
     model
