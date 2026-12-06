@@ -1484,11 +1484,7 @@ impl WowAnimationPlayer {
             .animation
             .as_mut()
             .ok_or_else(|| "M2 animation has no bound model".to_string())?;
-        if !animation.play_exact_unit_emote(id)? {
-            return Err(format!(
-                "Emote animation {id} blocked by a higher-priority action"
-            ));
-        }
+        animation.play_exact_unit_emote(id)?;
         self.write_poses();
         Ok(())
     }

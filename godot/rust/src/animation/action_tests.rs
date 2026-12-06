@@ -84,7 +84,8 @@ fn swing_crossfades_in_plays_once_and_returns_to_the_locomotion_pose() {
     assert!(pose_distance(&swinging.poses(), &still.poses()) < 1e-4);
 }
 
-/// An authored roar moves the model once and releases into the original stance.
+/// A commanded roar supersedes the outgoing combat swing, moves the model once,
+/// then releases into the original stance.
 #[test]
 fn authored_roar_plays_once_and_returns_to_stand() {
     use crate::npc_gear_data::NpcGearData;
@@ -96,7 +97,16 @@ fn authored_roar_plays_once_and_returns_to_stand() {
     for unit in [&mut roaring, &mut still] {
         unit.update_locomotion(STAND, false, false).unwrap();
     }
-    assert!(roaring.play_exact_unit_emote(clip).unwrap());
+    roaring
+        .play_action(ATTACK_1H, false, ActionPriority::Combat)
+        .unwrap();
+    advance(&mut roaring, 20);
+    advance(&mut still, 20);
+    assert_eq!(roaring.action_id(), Some(ATTACK_1H));
+    let outgoing = roaring.poses();
+    roaring.play_exact_unit_emote(clip).unwrap();
+    assert_eq!(roaring.action_id(), Some(74));
+    assert!(pose_distance(&outgoing, &roaring.poses()) < 1e-4);
     advance(&mut roaring, 30);
     advance(&mut still, 30);
     assert_eq!(roaring.action_id(), Some(74));
