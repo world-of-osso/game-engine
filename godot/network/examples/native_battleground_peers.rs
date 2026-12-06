@@ -294,6 +294,8 @@ impl Peer {
         match action {
             "attack-stop" => self.bridge.send::<_, CombatChannel>(AttackStop),
             _ if action.starts_with("attack:") => self.attack_source(action),
+            _ if action.starts_with("attack-player:") => self.attack_player(action),
+            _ if action.starts_with("use-object:") => self.use_object(action),
             _ if action.starts_with("equip:") => {
                 self.bridge.send::<_, InventoryChannel>(EquipItem {
                     from: parse_bag_location(action, "equip")?,
@@ -379,6 +381,49 @@ impl Peer {
         Ok(())
     }
 
+    fn use_object(&self, action: &str) -> Result<(), String> {
+        let entry = action
+            .strip_prefix("use-object:")
+            .unwrap()
+            .parse::<u32>()
+            .map_err(|e| e.to_string())?;
+        let object = self
+            .replica
+            .units()
+            .find_map(|unit| {
+                let info = unit.get::<GameObjectInfo>()?;
+                (info.entry == entry).then_some(unit.server_id)
+            })
+            .ok_or_else(|| format!("{} cannot see object {entry}", self.username))?;
+        self.bridge
+            .send::<_, InteractionChannel>(UseGameObject { object })
+    }
+
+    fn attack_player(&self, action: &str) -> Result<(), String> {
+        let name = action.strip_prefix("attack-player:").unwrap();
+        let target = self
+            .replica
+            .units()
+            .find_map(|unit| {
+                let player = unit.get::<shared::components::Player>()?;
+                let health = unit.get::<shared::components::Health>()?;
+                (player.name == name && health.current > 0.0).then_some(unit.server_id)
+            })
+            .ok_or_else(|| format!("{} cannot see living player {name}", self.username))?;
+        self.bridge.send::<_, CombatChannel>(SetTarget {
+            target_entity: Some(target),
+        })?;
+        self.bridge.send::<_, CombatChannel>(AttackSwing { target })
+    }
+
+    fn observed_objects(&self) -> Vec<serde_json::Value> {
+        self.replica.units().filter_map(|unit| {
+            let info = unit.get::<GameObjectInfo>()?;
+            let position = unit.get::<shared::components::Position>()?;
+            Some(serde_json::json!({"server_id":unit.server_id,"entry":info.entry,"position":[position.x,position.y,position.z]}))
+        }).collect()
+    }
+
     fn observed_npcs(&self) -> Vec<serde_json::Value> {
         self.replica
             .units()
@@ -403,9 +448,10 @@ impl Peer {
                 let player = unit.get::<shared::components::Player>()?;
                 let position = unit.get::<shared::components::Position>()?;
                 let health = unit.get::<shared::components::Health>()?;
+                let auras = unit.get::<shared::components::UnitAuras>();
                 Some(
                     serde_json::json!({"server_id":unit.server_id,"name":player.name,
-                "position":[position.x,position.y,position.z],
+                "position":[position.x,position.y,position.z],"auras":auras,
                 "health":{"current":health.current,"max":health.max}}),
                 )
             })
@@ -414,7 +460,7 @@ impl Peer {
 
     fn write_state(&self, directory: &Path) -> Result<(), String> {
         let value = serde_json::json!({"entered": self.entered,"map":self.map,
-            "snapshot":self.snapshot,"npcs":self.observed_npcs(),
+            "snapshot":self.snapshot,"npcs":self.observed_npcs(),"objects":self.observed_objects(),
             "character_name":self.character_name,"group_roster":self.group_roster,
             "group_invite":self.group_invite,"group_notice":self.group_notice,
             "players":self.observed_players(),"inventory":self.inventory,

@@ -1,6 +1,9 @@
 ## SKPD parent affine palette — 2026-12-06
 
 [Animation](systems/animation.md#independent-affine-palette--2026-12-06) records the reference-client endpoint equation, seven authentic model CPU fixtures, three inspected native A/B sets and the INFERRED cross-bank interpolation policy.
+## Kotmogu carrier auras — 2026-12-06
+
+[Battlegrounds](systems/battlegrounds.md#kotmogu-carrier-auras-and-natural-victory--2026-12-06) records the source aura/kill tests, natural Forever 1500–252 result, measured zero currency deltas and independently verified return positions.
 
 ## Selected DB2 material rows — 2026-12-06
 
