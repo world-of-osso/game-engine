@@ -234,7 +234,12 @@ def seed_icons(graph, catalogs, spells):
                 graph, number(row, key), f"spell {spell} SpellMisc {row['ID']} {key}"
             )
     for spell in sorted(wanted - found):
-        graph.issue("missing_metadata_row", f"SpellMisc SpellID={spell} DifficultyID=0")
+        # Native apply_misc only updates named spells with a readable base row.
+        # Preserve source residuals separately from required metadata joins.
+        graph.issue(
+            "source_spell_misc_absent",
+            f"SpellMisc SpellID={spell} DifficultyID=0: no readable base row; native requests no icon from SpellMisc",
+        )
 
 
 def seed_terrain(graph, config):

@@ -231,6 +231,32 @@ class ClosureTests(unittest.TestCase):
             any(u["code"] == "missing_metadata_row" for u in result["unresolved"])
         )
 
+    def test_spell_misc_absent_source_row_is_not_a_required_icon_join(self):
+        sys.path.insert(0, str(Path(__file__).parents[1]))
+        self.addCleanup(sys.path.pop, 0)
+        import closure_seeds
+
+        # Retail 70961: named spell 100764 has no readable SpellMisc row;
+        # Legion Portal 245234 has base row 219040 and a negative active icon.
+        self.put(
+            "db2/fixture/SpellMisc.csv",
+            b"ID,SpellID,DifficultyID,SpellIconFileDataID,ActiveIconFileDataID\n219040,245234,0,607512,-1\n",
+        )
+        graph = self.tool.RawByteGraph(self.data, self.paths, "wow", "fixture")
+        closure_seeds.seed_icons(graph, closure_seeds.Catalogs(graph), [100764, 245234])
+        self.assertEqual(set(graph.assets), {(607512, "blp")})
+        self.assertEqual(
+            graph.unresolved,
+            {
+                (
+                    "source_spell_misc_absent",
+                    "SpellMisc SpellID=100764 DifficultyID=0: no readable base row; "
+                    "native requests no icon from SpellMisc",
+                    None,
+                )
+            },
+        )
+
     def test_late_owner_alias_expands_a_previously_missing_skeleton(self):
         self.put("models/2.m2", model(chunk("SKID", ints(6))))
         self.put("models/2.skel", chunk("AFID", struct.pack("<HHI", 1, 0, 7)))
