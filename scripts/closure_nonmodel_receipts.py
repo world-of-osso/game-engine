@@ -31,10 +31,35 @@ TEXTURE_TABLE = "db2/forever/TextureFileData.csv"
 TEXTURE_RECEIPT = "provenance/db2-row-receipts/TextureFileData.json"
 TEXTURE_RAW = "provenance/db2-row-receipts/982459.db2"
 TEXTURE_FIELDS = ("FileDataID", "UsageType", "MaterialResourcesID")
+EXTRA_TABLE = "db2/forever/CreatureDisplayInfoExtra.csv"
+MODEL_MATERIAL_TABLE = "db2/forever/ItemDisplayInfoModelMatRes.csv"
+ITEM_MATERIAL_TABLE = "db2/forever/ItemDisplayInfoMaterialRes.csv"
+MODEL_TABLE = "db2/forever/ModelFileData.csv"
+EXTRA_FIELDS = ("ID", "DisplayRaceID", "DisplaySexID", "DisplayClassID", "Flags",
+                "BakeMaterialResourcesID", "HDBakeMaterialResourcesID")
+MODEL_MATERIAL_FIELDS = ("ID", "MaterialResourcesID", "TextureType", "ModelIndex", "ItemDisplayInfoID")
+ITEM_MATERIAL_FIELDS = ("ID", "ComponentSection", "MaterialResourcesID", "ItemDisplayInfoID")
+MODEL_FIELDS = ("FileDataID", *(f"GeoBox_{i}" for i in range(6)), "Flags", "LodCount", "ModelResourcesID")
+
+
+def row_receipt_paths(name, fdid, fields, extension):
+    directory = "provenance/db2-row-receipts"
+    return f"{directory}/{name}.json", f"{directory}/{fdid}.{extension}", fdid, fields
+
+
 ROW_RECEIPTS = {
     MATERIAL_TABLE: (MATERIAL_RECEIPT, MATERIAL_RAW, 3459652, MATERIAL_FIELDS),
     TEXTURE_TABLE: (TEXTURE_RECEIPT, TEXTURE_RAW, 982459, TEXTURE_FIELDS),
+    EXTRA_TABLE: row_receipt_paths("CreatureDisplayInfoExtra", 1264997, EXTRA_FIELDS, "blte"),
+    MODEL_MATERIAL_TABLE: row_receipt_paths("ItemDisplayInfoModelMatRes", 4050937, MODEL_MATERIAL_FIELDS, "blte"),
+    ITEM_MATERIAL_TABLE: row_receipt_paths("ItemDisplayInfoMaterialRes", 1280614, ITEM_MATERIAL_FIELDS, "blte"),
+    MODEL_TABLE: row_receipt_paths("ModelFileData", 1337833, MODEL_FIELDS, "db2"),
 }
+# These two audit metadata sources have no runtime CSV. The retained source
+# receipt defines the selected projection, not a new runtime table export.
+ROW_SOURCE_ONLY = {EXTRA_TABLE, MODEL_MATERIAL_TABLE}
+CLEAR_SECTION_TABLES = {EXTRA_TABLE, MODEL_MATERIAL_TABLE, ITEM_MATERIAL_TABLE}
+SINGLETON_RESOURCE_TABLES = {TEXTURE_TABLE, MODEL_TABLE}
 
 
 def selected_tuple_hash(fields, rows):
@@ -52,25 +77,46 @@ def material_tuple_hash(rows):
 def decode_selected_source(raw, relative, document):
     from export_db2_csv import TABLES, read_wdc5
 
-    if relative == TEXTURE_TABLE:
-        # 70450 TextureFileData WDC5: inline FileDataID, UsageType, resource.
-        # The relationship map repeats MaterialResourcesID.
-        layout = 0xBD7C74C2
-    else:
-        layout, _ = TABLES["ChrCustomizationMaterial"]
+    layout = {
+        TEXTURE_TABLE: 0xBD7C74C2,
+        EXTRA_TABLE: 0x4D9FE25C,
+        MODEL_MATERIAL_TABLE: TABLES["ItemDisplayInfoModelMatRes"][0],
+        ITEM_MATERIAL_TABLE: TABLES["ItemDisplayInfoMaterialRes"][0],
+        MODEL_TABLE: TABLES["ModelFileData"][0],
+        MATERIAL_TABLE: TABLES["ChrCustomizationMaterial"][0],
+    }[relative]
     if document["layout"] != f"{layout:08X}":
         raise ValueError("selected row layout mismatch")
-    records, dropped, _, _ = read_wdc5(raw, layout)
-    if dropped:
+    records, dropped, _, _ = read_wdc5(raw, layout, id_field=int(relative == MODEL_TABLE), available_keys=set())
+    if dropped and relative not in CLEAR_SECTION_TABLES:
         raise ValueError("selected row raw DB2 has unreadable rows")
+    if relative in CLEAR_SECTION_TABLES and dropped != document["unreadable_records"]:
+        raise ValueError("clear-section unreadable row count differs")
+    return {identity: decoded_tuple(relative, identity, values, parent)
+            for identity, (values, parent, _) in records.items()}
+
+
+def decoded_tuple(relative, identity, values, parent):
     if relative == MATERIAL_TABLE:
-        return {fdid: (fdid, *values) for fdid, (values, _, _) in records.items()}
-    source = {}
-    for fdid, (values, parent, _) in records.items():
-        if len(values) != 3 or values[0] != fdid or values[2] != parent:
-            raise ValueError(f"TextureFileData {fdid}: inline ID or relationship mismatch")
-        source[fdid] = tuple(values)
-    return source
+        return (identity, *values)
+    if relative in {MODEL_MATERIAL_TABLE, ITEM_MATERIAL_TABLE}:
+        if parent is None:
+            raise ValueError(f"selected row {identity}: no ItemDisplayInfoID relationship")
+        return (identity, *values, parent)
+    if relative == EXTRA_TABLE:
+        if len(values) != 7 or values[0] != identity:
+            raise ValueError(f"CreatureDisplayInfoExtra {identity}: inline ID mismatch")
+        return tuple(values)
+    if relative == MODEL_TABLE:
+        if len(values) != 5 or values[1] != identity or values[4] != (parent or 0):
+            raise ValueError(f"ModelFileData {identity}: inline ID or relationship mismatch")
+        # The six floats occupy a single 192-bit field. Compare their binary32
+        # representations, including sign bits, rather than formatted decimals.
+        box = struct.unpack("<6I", values[0].to_bytes(24, "little"))
+        return (identity, *box, *values[2:])
+    if len(values) != 3 or values[0] != identity or values[2] != parent:
+        raise ValueError(f"TextureFileData {identity}: inline ID or relationship mismatch")
+    return tuple(values)
 
 
 def singleton_resources(rows):
@@ -86,33 +132,51 @@ def authenticated_selected_tuples(graph, relative, document):
         raise ValueError("wrong selected row source identity")
     if not is_hex(document["encoding_key"], 32):
         raise ValueError("invalid selected row encoding key")
-    raw_path = graph.data / raw_relative
-    entry = record_input(graph, raw_path)
-    raw = raw_path.read_bytes()
-    if (entry is None or entry["sha256"] != document["raw_sha256"]
-            or hashlib.sha256(raw).hexdigest() != document["raw_sha256"]
-            or hashlib.md5(raw).hexdigest() != document["content_key"]):
-        raise ValueError("selected row raw DB2 identity mismatch")
+    raw = read_selected_source(graph, relative, raw_relative, document)
     source = decode_selected_source(raw, relative, document)
     selected = document["rows"]
     tuples = {row[0]: tuple(row) for row in selected}
     if (not tuples or len(tuples) != len(selected) or selected != sorted(selected)
             or selected_tuple_hash(fields, selected) != document["rows_sha256"]):
         raise ValueError("invalid selected tuple inventory")
-    resources = singleton_resources(source.values()) if relative == TEXTURE_TABLE else None
+    resources = singleton_resources(source.values()) if relative in SINGLETON_RESOURCE_TABLES else None
     for identity, row in tuples.items():
         if source.get(identity) != row:
             raise ValueError(f"receipt tuple {identity} differs from raw DB2")
         if resources is not None and row[-1] not in resources:
-            raise ValueError(f"TextureFileData resource {row[-1]} is not a singleton in raw DB2")
+            raise ValueError(f"resource {row[-1]} is not a singleton in raw DB2")
     return tuples
+
+
+def read_selected_source(graph, relative, raw_relative, document):
+    from closure_row_sources import clear_section_db2
+
+    path = graph.data / raw_relative
+    entry = record_input(graph, path)
+    raw = path.read_bytes()
+    if entry is None or hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+        raise ValueError("selected row source changed during audit")
+    if relative in CLEAR_SECTION_TABLES:
+        if document.get("source_mode") != "clear_sections" or not is_hex(document.get("content_key"), 32):
+            raise ValueError("missing clear-section source identity")
+        return clear_section_db2(raw, document)
+    if (entry["sha256"] != document["raw_sha256"]
+            or hashlib.md5(raw).hexdigest() != document["content_key"]):
+        raise ValueError("selected row raw DB2 identity mismatch")
+    return raw
+
+
+def runtime_value(field, value):
+    if field.startswith("GeoBox_"):
+        return struct.unpack("<I", struct.pack("<f", float(value)))[0]
+    return int(value)
 
 
 def matching_runtime_rows(raw_csv, fields, selected, *, require_singletons):
     rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8-sig"), newline=""))
     by_id = defaultdict(list)
     for row in rows:
-        values = tuple(int(row[key]) for key in fields)
+        values = tuple(runtime_value(key, row[key]) for key in fields)
         by_id[values[0]].append((values, row))
     resources = (singleton_resources(values for candidates in by_id.values() for values, _ in candidates)
                  if require_singletons else None)
@@ -129,25 +193,37 @@ def matching_runtime_rows(raw_csv, fields, selected, *, require_singletons):
 def qualified_selected_rows(graph, path, product):
     """Expose only selected, source-authenticated tuples equal to the runtime CSV."""
     relative = str(path.relative_to(graph.data))
-    entry = record_input(graph, path)
-    if entry is None:
-        return []
-    entry.update(identity_status="unverified", source_product=None, actual_build=None)
+    source_only = relative in ROW_SOURCE_ONLY and not path.is_file()
+    if not source_only:
+        entry = record_input(graph, path)
+        if entry is None:
+            return []
+        entry.update(identity_status="unverified", source_product=None, actual_build=None)
     try:
         receipt_relative, _, _, fields = ROW_RECEIPTS[relative]
         if product != MATERIAL_IDENTITY["product"]:
             raise ValueError("wrong selected row runtime product")
         receipt = graph.data / receipt_relative
-        if record_input(graph, receipt) is None:
+        if source_only and not receipt.is_file():
+            graph.issue("missing_metadata_file", relative)
             return []
-        selected = authenticated_selected_tuples(graph, relative, json.loads(receipt.read_text()))
-        # Compare selected tuples against runtime bytes, not a legacy receipt.
-        raw_csv = path.read_bytes()
-        if hashlib.sha256(raw_csv).hexdigest() != entry["sha256"]:
-            raise ValueError("selected row runtime CSV changed during audit")
-        admitted = matching_runtime_rows(raw_csv, fields, selected,
-                                         require_singletons=relative == TEXTURE_TABLE)
-    except (OSError, ValueError, KeyError, TypeError, IndexError, struct.error) as error:
+        receipt_entry = record_input(graph, receipt)
+        if receipt_entry is None:
+            return []
+        document = json.loads(receipt.read_text())
+        selected = authenticated_selected_tuples(graph, relative, document)
+        if source_only:
+            entry = receipt_entry
+            entry.update(source_product=None, actual_build=None, selected_projection=relative)
+            admitted = [dict(zip(fields, map(str, row))) for row in selected.values()]
+        else:
+            # Compare selected tuples against runtime bytes, not a legacy receipt.
+            raw_csv = path.read_bytes()
+            if hashlib.sha256(raw_csv).hexdigest() != entry["sha256"]:
+                raise ValueError("selected row runtime CSV changed during audit")
+            admitted = matching_runtime_rows(raw_csv, fields, selected,
+                                             require_singletons=relative in SINGLETON_RESOURCE_TABLES)
+    except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, struct.error) as error:
         graph.issue("missing_metadata_receipt", f"{relative}: row receipt: {error}")
         return []
     entry.update(
