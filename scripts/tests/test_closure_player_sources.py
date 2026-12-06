@@ -13,11 +13,13 @@ sys.path.insert(0, str(SCRIPTS))
 from asset_closure import RawByteGraph
 from closure_receipts import ReceiptClosure
 from closure_nonmodel_receipts import (
-    MATERIAL_IDENTITY, TEXTURE_FIELDS, TEXTURE_RAW, TEXTURE_RECEIPT, selected_tuple_hash,
+    ITEM_MATERIAL_TABLE, MATERIAL_IDENTITY, MODEL_MATERIAL_TABLE, MODEL_TABLE,
+    TEXTURE_FIELDS, TEXTURE_RAW, TEXTURE_RECEIPT, selected_tuple_hash,
 )
 from closure_seeds import LOGIN_BLP_PATHS, seed_catalogs
 from test_asset_closure import chunk, ints, model
 from test_closure_texture_rows import texture_db2
+from test_closure_residual_rows import fixed_source, write_receipt
 import test_closure_root_products as fixtures
 
 CUSTOMIZATION_SCHEMA = """
@@ -353,7 +355,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
                 for display, model_resource, material_resource in displays
             )
             model_rows = "".join(
-                f"{fdid},{resource}\n" for fdid, resource in models
+                f"{fdid},0,0,0,0,0,0,0,0,{resource}\n" for fdid, resource in models
             )
             texture_csv = "FileDataID,UsageType,MaterialResourcesID\n" + "".join(
                 f"{fdid},0,{resource}\n" for fdid, resource in textures
@@ -371,16 +373,27 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
                                rows=selected, rows_sha256=selected_tuple_hash(TEXTURE_FIELDS, selected))
                 self.files.put(TEXTURE_RAW, raw)
                 self.files.put(TEXTURE_RECEIPT, json.dumps(receipt).encode())
-            material_csv = "ID,ItemDisplayInfoID,MaterialResourcesID\n" + "".join(
-                f"{index},{display},{resource}\n"
+                model_source = [(fdid, [0, fdid, 0, 0, resource], resource) for fdid, resource in models]
+                raw, _ = fixed_source(0x2AE4E788, model_source, [192, 32, 32, 32, 32], inline=1, parent_index=4)
+                write_receipt(self.data, MODEL_TABLE, raw,
+                              [[fdid, 0, 0, 0, 0, 0, 0, 0, 0, resource] for fdid, resource in models])
+                for table, layout, source in (
+                    (ITEM_MATERIAL_TABLE, 0xAA462C0E, [(i, [0, res], display) for i, (display, res, _) in enumerate(material_rows, 1)]),
+                    (MODEL_MATERIAL_TABLE, 0x52510D63, [(i, [res, 2, 0], display) for i, (display, _, res) in enumerate(material_rows, 1)]),
+                ):
+                    raw, envelope = fixed_source(layout, source, [32] * len(source[0][1]), inline=None,
+                                                 parent_index=-1, keyed=True)
+                    write_receipt(self.data, table, raw, [[i, *values, parent] for i, values, parent in source], envelope)
+            material_csv = "ID,ComponentSection,MaterialResourcesID,ItemDisplayInfoID\n" + "".join(
+                f"{index},0,{resource},{display}\n"
                 for index, (display, resource, _model_resource) in enumerate(
                     material_rows, 1
                 )
             )
             model_material_csv = (
-                "ID,ItemDisplayInfoID,MaterialResourcesID\n"
+                "ID,MaterialResourcesID,TextureType,ModelIndex,ItemDisplayInfoID\n"
                 + "".join(
-                    f"{index},{display},{resource}\n"
+                    f"{index},{resource},2,0,{display}\n"
                     for index, (display, _material_resource, resource) in enumerate(
                         material_rows, 1
                     )
@@ -390,7 +403,7 @@ INSERT INTO skinned_models VALUES(41,41),(49,49);
                 "ID,ModelResourcesID_1,ModelMaterialResourcesID_0\n"
                 f"{display_rows}"
             )
-            model_csv = f"FileDataID,ModelResourcesID\n{model_rows}"
+            model_csv = f"FileDataID,GeoBox_0,GeoBox_1,GeoBox_2,GeoBox_3,GeoBox_4,GeoBox_5,Flags,LodCount,ModelResourcesID\n{model_rows}"
             for table, content in [
                 ("ItemDisplayInfo", display_csv),
                 ("ModelFileData", model_csv),
