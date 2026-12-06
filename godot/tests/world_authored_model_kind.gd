@@ -40,7 +40,7 @@ func run_test() -> void:
 	if not controls_ready:
 		fail("GO WMO, M2 or transport control did not render")
 		return
-	if not await capture_tower(tower):
+	if not await capture_tower(client, tower):
 		return
 	print("FIXTURE WMO_GO_DONE")
 	deadline = Time.get_ticks_msec() + 60000
@@ -80,11 +80,14 @@ func game_object_model(client: Node, entry: int, display: int, fdid: int) -> Nod
 			return model
 	return null
 
-func capture_tower(tower: Node3D) -> bool:
+func capture_tower(client: Node, tower: Node3D) -> bool:
 	var bounds: AABB = tower.get_meta("m2_bounds")
 	var center := tower.to_global(bounds.get_center())
 	var camera := Camera3D.new()
 	var world_viewport := tower.get_viewport()
+	# The normal CameraController calls make_current every client process frame.
+	# Freeze only the client processing while framing the already-replicated GO.
+	client.set_process(false)
 	world_viewport.add_child(camera)
 	camera.far = 1000.0
 	camera.global_position = center + Vector3(20.0, 100.0, 70.0)
@@ -103,4 +106,5 @@ func capture_tower(tower: Node3D) -> bool:
 		return false
 	print("WMO_GO_CAPTURE display=628 fdid=106869 meshes=", tower.find_children("*", "MeshInstance3D", true, false).size(), " path=", shot)
 	camera.queue_free()
+	client.set_process(true)
 	return true
