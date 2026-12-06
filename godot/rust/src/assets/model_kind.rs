@@ -95,32 +95,79 @@ mod tests {
     use super::*;
 
     #[test]
-    fn selects_real_authored_model_formats_without_parser_fallback() {
+    fn resolves_real_authored_model_kinds_and_validates_headers() {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let resolver = super::super::creature::local_resolver(&data);
+        for (fdid, expected, wrong) in [
+            (106869, ModelKind::Wmo, ModelKind::M2),
+            (4928485, ModelKind::Wmo, ModelKind::M2),
+            (199999, ModelKind::M2, ModelKind::Wmo),
+        ] {
+            let kind = resolve_model_kind(&data, AssetProduct::Retail, fdid, &resolver).unwrap();
+            assert_eq!(kind, expected);
+            let path = data.join(format!("models/{fdid}.{}", kind.extension()));
+            let bytes = std::fs::read(path).unwrap();
+            assert!(kind.validate_header(fdid, &bytes).is_ok());
+            assert!(wrong.validate_header(fdid, &bytes).is_err());
+        }
+    }
+
+    #[test]
+    fn resolves_product_qualified_kind_and_rejects_conflicting_receipts() {
+        use game_engine_core::model_asset_index::{ModelAssetIndex, ModelAssetReceipt};
+        use osso_asset_resolver::AssetResolverConfig;
+        let data = std::env::temp_dir().join(format!("model-kind-conflict-{}", std::process::id()));
+        std::fs::create_dir_all(data.join("cache")).unwrap();
+        std::fs::write(
+            data.join("community-listfile.csv"),
+            concat!(
+                "106869;world/wmo/azeroth/buildings/guardtower/guardtower.wmo\n",
+                "4928485;world/wmo/expansion10/arathor/11at_arathor_airship01.wmo\n",
+            ),
+        )
+        .unwrap();
+        let key = "0123456789abcdef0123456789abcdef";
+        let mut index = ModelAssetIndex::default();
+        for (product, fdid, kind) in [
+            (AssetProduct::Retail, 106869, "m2"),
+            (AssetProduct::Forever, 106869, "wmo"),
+            (AssetProduct::Retail, 4928485, "m2"),
+            (AssetProduct::Retail, 4928485, "wmo"),
+        ] {
+            index
+                .insert(ModelAssetReceipt {
+                    product,
+                    fdid,
+                    kind: kind.to_owned(),
+                    build_key: key.to_owned(),
+                    build: "fixture".to_owned(),
+                    path: format!("products/{}/{key}/models/{fdid}.{kind}", product.as_str()),
+                    bytes: 1,
+                    sha256: "a".repeat(64),
+                    content_key: "b".repeat(32),
+                })
+                .unwrap();
+        }
+        std::fs::write(
+            data.join("cache/model-asset-index.json"),
+            index.to_json().unwrap(),
+        )
+        .unwrap();
+        let resolver = CascListfileResolver::new(
+            AssetResolverConfig::new()
+                .with_data_root(&data)
+                .with_shared_data_root(&data)
+                .with_cache_root(data.join("cache")),
+        );
+        let error = resolve_model_kind(&data, AssetProduct::Retail, 106869, &resolver).unwrap_err();
+        assert!(error.contains("disagrees with listfile"), "{error}");
         assert_eq!(
-            ModelKind::from_path("world/wmo/azeroth/buildings/guardtower/guardtower.wmo"),
-            Some(ModelKind::Wmo)
+            resolve_model_kind(&data, AssetProduct::Forever, 106869, &resolver).unwrap(),
+            ModelKind::Wmo
         );
-        assert_eq!(
-            ModelKind::from_path("world/wmo/expansion10/arathor/11at_arathor_airship01.wmo"),
-            Some(ModelKind::Wmo)
-        );
-        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/models");
-        let wmo = std::fs::read(data.join("106869.wmo")).unwrap();
-        let spell_wmo = std::fs::read(data.join("4928485.wmo")).unwrap();
-        let m2 = std::fs::read(data.join("199999.m2")).unwrap();
-        assert!(ModelKind::Wmo.validate_header(106869, &wmo).is_ok());
-        assert!(ModelKind::Wmo.validate_header(4928485, &spell_wmo).is_ok());
-        assert!(ModelKind::M2.validate_header(106869, &wmo).is_err());
-        assert!(ModelKind::M2.validate_header(199999, &m2).is_ok());
-        assert!(ModelKind::Wmo.validate_header(199999, &m2).is_err());
-        assert!(
-            require_kind(
-                AssetProduct::Retail,
-                106869,
-                Some(ModelKind::Wmo),
-                ModelKind::M2
-            )
-            .is_err()
-        );
+        let error =
+            resolve_model_kind(&data, AssetProduct::Retail, 4928485, &resolver).unwrap_err();
+        assert!(error.contains("ambiguous model-kind receipts"), "{error}");
+        std::fs::remove_dir_all(data).unwrap();
     }
 }
