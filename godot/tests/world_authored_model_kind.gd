@@ -86,11 +86,12 @@ func capture_tower(tower: Node3D) -> bool:
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.far = 1000.0
-	camera.global_position = center + Vector3(85.0, 35.0, 75.0)
+	camera.global_position = center + Vector3(20.0, 100.0, 70.0)
 	camera.look_at(center)
+	print("WMO_GO_POSE origin=", tower.global_position, " bounds=", bounds, " center=", center, " camera=", camera.global_position)
 	for frame in 60:
-		camera.current = true
 		await process_frame
+		camera.current = true
 		await RenderingServer.frame_post_draw
 	var shot := OS.get_environment("WMO_GO_SCREENSHOT")
 	if shot.is_empty() or root.get_texture().get_image().save_png(shot) != OK:

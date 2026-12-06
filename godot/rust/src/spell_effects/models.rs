@@ -184,10 +184,12 @@ impl SpellEffects {
             }
             EffectModel::Wmo(_) => None,
         };
-        self.drape_pending.push(super::DrapeCandidate {
-            node: node.clone(),
-            attempts: 0,
-        });
+        if matches!(effect, EffectModel::M2(_)) {
+            self.drape_pending.push(super::DrapeCandidate {
+                node: node.clone(),
+                attempts: 0,
+            });
+        }
         Ok(ActiveEffect {
             node,
             particles,
