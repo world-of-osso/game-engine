@@ -141,7 +141,10 @@ impl GameClient {
             drop(self.spell_effects.take_drape_pending());
             return;
         }
-        let drape = game_engine_core::ground_drape::GroundDrape::default();
+        let drape = game_engine_core::ground_drape::GroundDrape::new(
+            shared::ground::PLAYER_STEP_UP_HEIGHT,
+            shared::ground::min_walkable_normal_y(),
+        );
         let frame = self.frame_id;
         let space = self
             .world

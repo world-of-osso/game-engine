@@ -44,7 +44,10 @@ fn death_and_decay_ground_batches_follow_a_step() {
     );
     let batches = kit_batches(GROUND_KIT_MODEL, placement);
     assert_eq!(batches.len(), 3, "the kit draws three batches");
-    let drape = GroundDrape::default();
+    let drape = GroundDrape::new(
+        shared::ground::PLAYER_STEP_UP_HEIGHT,
+        shared::ground::min_walkable_normal_y(),
+    );
     let mut ground_batches = 0;
     for (placement, arrays) in &batches {
         let indices: Vec<u32> = arrays.indices.iter().map(|&index| index as u32).collect();
@@ -153,7 +156,10 @@ fn consecration_ground_batch_follows_a_carpet_edge() {
 
     let batches = kit_batches(1_248_077, Affine3A::IDENTITY);
     assert_eq!(batches.len(), 2);
-    let drape = GroundDrape::default();
+    let drape = GroundDrape::new(
+        shared::ground::PLAYER_STEP_UP_HEIGHT,
+        shared::ground::min_walkable_normal_y(),
+    );
     let mut ground_batches = 0;
     for (placement, arrays) in &batches {
         let indices: Vec<u32> = arrays.indices.iter().map(|&index| index as u32).collect();
