@@ -38,7 +38,7 @@ class MaterialRowReceiptTests(unittest.TestCase):
     def test_appearance_admits_only_listed_equal_tuples(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)
-            source = [[7519, 5, 1083031], [104354, 5, 1082519], [203457, 23, 56350]]
+            source = [[7519, 5, 1083031], [1, 1, 151974], [203457, 23, 56350]]
             raw = material_db2(source)
             selected = [source[0], source[2]]
             document = dict(identity=MATERIAL_IDENTITY, fdid=3459652,
@@ -49,7 +49,7 @@ class MaterialRowReceiptTests(unittest.TestCase):
                 MATERIAL_RAW: raw,
                 MATERIAL_RECEIPT: json.dumps(document).encode(),
                 MATERIAL_TABLE: b'ID,ChrModelTextureTargetID,MaterialResourcesID\n'
-                                b'7519,5,1083031\n104354,5,1082519\n203457,8,56350\n',
+                                b'7519,5,1083031\n1,1,151974\n203457,8,56350\n',
             }
             for relative, payload in files.items():
                 path = data / relative
@@ -60,7 +60,7 @@ class MaterialRowReceiptTests(unittest.TestCase):
             appearance = DisplayAppearanceReferences(graph, Catalogs(graph))
             self.assertEqual(appearance.required('ChrCustomizationMaterial', 7519)['MaterialResourcesID'], '1083031')
             self.assertIsNone(appearance.required('ChrCustomizationMaterial', 203457))
-            self.assertIsNone(appearance.required('ChrCustomizationMaterial', 104354))
+            self.assertIsNone(appearance.required('ChrCustomizationMaterial', 1))
             self.assertEqual(graph.inputs[MATERIAL_TABLE]['identity_status'], 'authenticated_selected_rows')
             self.assertEqual(graph.inputs[MATERIAL_TABLE]['admitted_rows'], 1)
             self.assertIsNone(graph.inputs[MATERIAL_TABLE]['actual_build'])
@@ -68,7 +68,7 @@ class MaterialRowReceiptTests(unittest.TestCase):
             self.assertFalse(graph.verify_metadata(data / MATERIAL_TABLE, 'ChrCustomizationMaterial'))
             self.assertEqual(graph.inputs[MATERIAL_TABLE]['identity_status'], 'authenticated_selected_rows')
             self.assertEqual({reason for code, reason, *_ in graph.unresolved if code == 'missing_metadata_row'},
-                             {'ChrCustomizationMaterial ID=203457', 'ChrCustomizationMaterial ID=104354'})
+                             {'ChrCustomizationMaterial ID=203457', 'ChrCustomizationMaterial ID=1'})
 
 
 if __name__ == '__main__':
