@@ -70,8 +70,6 @@ def authenticated_material_tuples(graph, document):
 
 def qualified_material_rows(graph, path, product):
     """Expose only selected, source-authenticated tuples equal to the runtime CSV."""
-    from db2_source import open_csv
-
     relative = str(path.relative_to(graph.data))
     entry = record_input(graph, path)
     if entry is None:
@@ -84,8 +82,12 @@ def qualified_material_rows(graph, path, product):
         if record_input(graph, receipt) is None:
             return []
         selected = authenticated_material_tuples(graph, json.loads(receipt.read_text()))
-        with open_csv(path) as stream:
-            rows = list(csv.DictReader(stream))
+        # This is not a routed whole-table export. Compare only the selected
+        # tuples against the actual runtime bytes, without consulting 70205.
+        raw_csv = path.read_bytes()
+        if hashlib.sha256(raw_csv).hexdigest() != entry["sha256"]:
+            raise ValueError("material runtime CSV changed during audit")
+        rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8-sig"), newline=""))
         by_id = defaultdict(list)
         for row in rows:
             by_id[int(row["ID"])].append(row)
