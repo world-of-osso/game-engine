@@ -242,6 +242,7 @@ fn send_story_progress(app: &mut App, copy: u32, current: u64) {
                     completed: false,
                     progress_supported: true,
                 }],
+                bonus_objectives: Vec::new(),
             }),
         },
     );

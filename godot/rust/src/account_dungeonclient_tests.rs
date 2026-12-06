@@ -54,7 +54,9 @@ fn follower_queue_native_account_retains_server_rejection_and_match_state() {
 
 #[test]
 fn scenarios_account_reduces_entry_completion_and_clears_before_transfer_snapshots() {
-    use shared::protocol::{ScenarioProgress, ScenarioStage};
+    use shared::protocol::{
+        AchievementCriterionLine, ScenarioBonusObjective, ScenarioProgress, ScenarioStage,
+    };
     let mut account = account();
     let mut output = Vec::new();
     let update = ScenarioProgress {
@@ -73,13 +75,44 @@ fn scenarios_account_reduces_entry_completion_and_clears_before_transfer_snapsho
             description: "Defeat Mekgineer Thermaplugg.".into(),
             completed: false,
             criteria: vec![],
+            bonus_objectives: vec![ScenarioBonusObjective {
+                step_id: 1178,
+                completed: false,
+                criteria: vec![AchievementCriterionLine {
+                    tree_id: 36991,
+                    order_index: 0,
+                    criteria_id: 24959,
+                    description: "Viscous Fallout defeated".into(),
+                    flags: 0,
+                    current: 0,
+                    required: 1,
+                    completed: false,
+                    progress_supported: true,
+                }],
+            }],
         }),
     };
     account
         .dispatch_message(ProtocolMessage::for_tests(update.clone()), &mut output)
         .unwrap();
     assert_eq!(account.scenario_objectives.block.as_ref().unwrap().stage, 1);
-    let mut completed = update.clone();
+    let entry = account.scenario_objectives.block.as_ref().unwrap();
+    assert!(!entry.bonus_objectives[0].completed);
+    let mut bonus_update = update.clone();
+    let bonus = &mut bonus_update.scenario.as_mut().unwrap().bonus_objectives[0];
+    bonus.completed = true;
+    bonus.criteria[0].completed = true;
+    bonus.criteria[0].current = 1;
+    account
+        .dispatch_message(
+            ProtocolMessage::for_tests(bonus_update.clone()),
+            &mut output,
+        )
+        .unwrap();
+    let stage = account.scenario_objectives.block.as_ref().unwrap();
+    assert_eq!(stage.stage, 1);
+    assert!(stage.bonus_objectives[0].completed);
+    let mut completed = bonus_update;
     let stage = completed.scenario.as_mut().unwrap();
     stage.stage = 2;
     stage.step_id = 0;

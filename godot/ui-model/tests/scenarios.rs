@@ -40,6 +40,7 @@ fn progress(completed: bool) -> ScenarioProgress {
                     progress_supported: true,
                 }]
             },
+            bonus_objectives: vec![],
         }),
     }
 }
@@ -180,6 +181,125 @@ fn forever_story_tracker_keeps_the_count_and_check_in_step() {
             !completed
         );
     }
+}
+
+#[test]
+fn scenarios_bonus_forever_tracks_optional_step_independently_and_clears_on_exit() {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    set_thread_skin(ActiveSkin::Forever);
+    let mut objectives = ScenarioObjectives::default();
+    objectives.begin_map(90);
+    let mut packet = progress(false);
+    let stage = packet.scenario.as_mut().unwrap();
+    stage.bonus_objectives = [
+        (1177, 36989, 24958, "Grubbis defeated"),
+        (1178, 36991, 24959, "Viscous Fallout defeated"),
+    ]
+    .into_iter()
+    .map(
+        |(step_id, tree_id, criteria_id, description)| ScenarioBonusObjective {
+            step_id,
+            completed: false,
+            criteria: vec![AchievementCriterionLine {
+                tree_id,
+                criteria_id,
+                description: description.into(),
+                order_index: 0,
+                flags: 0,
+                current: 0,
+                required: 1,
+                completed: false,
+                progress_supported: true,
+            }],
+        },
+    )
+    .collect();
+    let mut ctx = SharedContext::new();
+    ctx.insert(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1920., 1080.);
+    let mut screen = Screen::new(objective_tracker_screen);
+    for finished in [false, true] {
+        let bonus = &mut packet.scenario.as_mut().unwrap().bonus_objectives[1];
+        bonus.completed = finished;
+        bonus.criteria[0].completed = finished;
+        bonus.criteria[0].current = u64::from(finished);
+        assert!(objectives.apply(packet.clone()));
+        ctx.insert(ObjectiveTrackerState {
+            scenario: objectives.block.clone(),
+            ..Default::default()
+        });
+        screen.sync(&ctx, &mut registry);
+        assert_eq!(
+            text(&registry, "BonusObjectiveTrackerHeaderText"),
+            "Bonus Objectives"
+        );
+        assert_eq!(
+            text(&registry, "ScenarioBonus1177Criterion0Text"),
+            "0/1 Grubbis defeated"
+        );
+        assert_eq!(
+            text(&registry, "ScenarioBonus1178Criterion0Text"),
+            format!("{}/1 Viscous Fallout defeated", u8::from(finished))
+        );
+        assert_eq!(
+            registry
+                .get_by_name("ScenarioBonus1178Criterion0Check")
+                .is_some(),
+            finished
+        );
+        assert_eq!(
+            registry
+                .get_by_name("ScenarioBonus1178Criterion0Nub")
+                .is_some(),
+            !finished
+        );
+        assert!(
+            registry
+                .get_by_name("ScenarioBonus1177Criterion0Nub")
+                .is_some()
+        );
+        assert_eq!(
+            text(&registry, "ScenarioCriteria0Text"),
+            "Mekgineer Thermaplugg defeated"
+        );
+        let top = |name| {
+            registry
+                .get(registry.get_by_name(name).unwrap())
+                .unwrap()
+                .position
+                .top
+                .clone()
+        };
+        let (Val::Px(main), Val::Px(header), Val::Px(first), Val::Px(second)) = (
+            top("ScenarioCriteria0Text"),
+            top("BonusObjectiveTrackerHeaderText"),
+            top("ScenarioBonus1177Criterion0Text"),
+            top("ScenarioBonus1178Criterion0Text"),
+        ) else {
+            panic!("expected absolute tracker rows")
+        };
+        assert!(main < header && header < first && first < second);
+    }
+    objectives.begin_map(0);
+    assert!(!objectives.apply(packet));
+    ctx.insert(ObjectiveTrackerState {
+        scenario: objectives.block,
+        ..Default::default()
+    });
+    screen.sync(&ctx, &mut registry);
+    assert!(
+        registry
+            .get_by_name("BonusObjectiveTrackerHeaderText")
+            .is_none()
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1178Criterion0Text")
+            .is_none()
+    );
 }
 
 #[test]
