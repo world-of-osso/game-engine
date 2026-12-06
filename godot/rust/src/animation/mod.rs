@@ -1478,15 +1478,18 @@ impl WowAnimationPlayer {
         Ok(Some(clip))
     }
 
-    /// Play the exact authored emote once over locomotion, not a replacement clip.
+    /// Play the authored emote once over locomotion, without an AnimationData fallback.
     pub(crate) fn play_exact_unit_emote(&mut self, id: u16) -> Result<(), String> {
         let animation = self
             .animation
             .as_mut()
             .ok_or_else(|| "M2 animation has no bound model".to_string())?;
-        if animation.play_action(id, false, ActionPriority::Reaction)? {
-            self.write_poses();
+        if !animation.play_exact_unit_emote(id)? {
+            return Err(format!(
+                "Emote animation {id} blocked by a higher-priority action"
+            ));
         }
+        self.write_poses();
         Ok(())
     }
 

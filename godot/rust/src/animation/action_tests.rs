@@ -96,9 +96,7 @@ fn authored_roar_plays_once_and_returns_to_stand() {
     for unit in [&mut roaring, &mut still] {
         unit.update_locomotion(STAND, false, false).unwrap();
     }
-    roaring
-        .play_action(clip, false, ActionPriority::Reaction)
-        .unwrap();
+    assert!(roaring.play_exact_unit_emote(clip).unwrap());
     advance(&mut roaring, 30);
     advance(&mut still, 30);
     assert_eq!(roaring.action_id(), Some(74));
@@ -109,6 +107,8 @@ fn authored_roar_plays_once_and_returns_to_stand() {
     advance(&mut still, frames);
     assert_eq!(roaring.action_id(), None);
     assert!(pose_distance(&roaring.poses(), &still.poses()) < 1e-4);
+    assert!(roaring.play_exact_unit_emote(u16::MAX).is_err());
+    assert_eq!(roaring.action_id(), None);
 }
 
 /// A unit swinging on the run keeps its legs on the run cycle; the swing drives the

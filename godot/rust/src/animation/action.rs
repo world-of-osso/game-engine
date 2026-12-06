@@ -205,6 +205,11 @@ impl AnimationState {
         Ok(true)
     }
 
+    /// Emotes.db2 supplies the one-shot source clip. Never use AnimationData fallbacks.
+    pub(super) fn play_exact_unit_emote(&mut self, id: u16) -> Result<bool, String> {
+        self.play_action(id, false, ActionPriority::Reaction)
+    }
+
     /// Fade out the held action `id`; another clip or no action is left alone.
     pub fn stop_action(&mut self, id: u16) {
         if let Some(action) = &mut self.action
