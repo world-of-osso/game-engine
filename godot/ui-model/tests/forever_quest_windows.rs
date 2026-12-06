@@ -317,6 +317,10 @@ fn graphics_settings_remain_reachable_after_scrolling() {
             &registry.get(particles).unwrap().widget_data,
             Some(WidgetData::FontString(data)) if data.text == "Particle Density"
         ));
+        let draping = registry
+            .get_by_name("ToggleSwitchground_effect_draping_enabledChecked")
+            .unwrap();
+        assert!(registry.get(draping).unwrap().visible);
     }
     set_thread_skin(ActiveSkin::Modern);
 }

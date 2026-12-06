@@ -1,4 +1,9 @@
 # data/-relative files uploaded for `scripts/engine-build.py --test`; see docs/remote-builds.md.
+# Authored spell ground drape geometry: Death and Decay and Consecration.
+models/1522961.m2
+models/152296100.skin
+models/1248077.m2
+models/124807700.skin
 # Murder Row WMO placement and small-scale MODD records for momentum regression.
 terrain/6127148.adt
 models/5947465.wmo

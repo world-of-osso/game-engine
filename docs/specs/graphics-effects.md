@@ -57,6 +57,6 @@ Independent graphics controls use the existing `options_settings.ron` graphics s
 
 ## Out of scope
 
-- Graphics UI controls beyond the restart-required SSAO row, or live file watching; native application uses the existing startup and Options-commit paths.
+- Live file watching; native application uses the existing startup and Options-commit paths.
 - CPU improvement claims or benchmarks; switches alone do not establish savings.
 - Renderer compatibility redesign to combine SSAO and MSAA.
