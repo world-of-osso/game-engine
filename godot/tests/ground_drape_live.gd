@@ -54,13 +54,18 @@ func run_test() -> void:
 		return
 	if not await wait_until(func(): return client.spells_state().catalog_ready and client.spells_state().known.has(spell), 60000, "known spell and catalog"):
 		return
+	var planned := OS.get_environment("DRAPE_POSITION").split(",")
+	if planned.size() == 3:
+		var expected := Vector3(planned[0].to_float(), planned[1].to_float(), planned[2].to_float())
+		if not await wait_until(func(): return player.global_position.distance_to(expected) < 2.0, 120000, "server-authoritative scenario position"):
+			return
 	if not await wait_until(objects_idle, 240000, "surrounding rendered world"):
 		return
 	var target := player.global_position
 	if drape_case.begins_with("carpet"):
 		var rug := client.find_child("WmoDoodad294", true, false) as Node3D
 		if rug == null or rug.global_position.distance_to(target) > 15.0:
-			fail("Karazhan's authored large purple rug is absent at the staged location")
+			fail("Karazhan's authored purple rug is absent near player %s (rug %s)" % [target, rug.global_position if rug != null else "not drawn"])
 			return
 		print("RUG world=", rug.global_transform, " player=", target)
 	var probe: Dictionary = client.preview_probe_surface(target.x, target.z, target.y)
@@ -68,7 +73,17 @@ func run_test() -> void:
 	if is_nan(probe.floor) or is_nan(probe.surface):
 		fail("No visible surface at the actual player's position")
 		return
-	await capture(drape_case + "-" + str(spell) + "-before")
+	var observer := Camera3D.new()
+	root.add_child(observer)
+	var eye := target + Vector3(3.6, 3.6, 4.8)
+	if drape_case == "wall":
+		eye = target + Vector3(-7.5, 9.4, 1.0)
+	elif drape_case.begins_with("carpet"):
+		eye = target + Vector3(5.0, 8.0, 5.0)
+	observer.position = eye
+	observer.look_at(target)
+	await capture_receiver(observer, drape_case + "-" + str(spell) + "-before")
+	await wait_frames(2) # The native camera becomes current again before cursor input.
 	var before: int = client.spells_state().sent.size()
 	error = client.use_spell(spell)
 	if error != "":
@@ -95,19 +110,10 @@ func run_test() -> void:
 	for mesh in meshes:
 		var box: AABB = mesh.get_aabb()
 		print("GROUND_DRAPE_MESH ", mesh.name, " vertices=", mesh.mesh.surface_get_array_len(0), " bounds=", box, " placement=", mesh.global_transform)
+	# Authored opacity fades in during the first 600 ms. Keep the same receiver view.
+	await wait_frames(24)
 	await capture(drape_case + "-" + str(spell) + "-live")
-	# A camera in the same loaded room exposes the receiver and wall-depth relationship.
-	# It does not alter the effect model, player, UI or spell material.
-	var observer := Camera3D.new()
-	root.add_child(observer)
-	var eye := target + Vector3(5.0, 5.0, 5.0)
-	if drape_case == "wall":
-		eye = target + Vector3(-7.5, 9.4, 1.0)
-	observer.position = eye
-	observer.look_at(target)
-	observer.current = true
-	await wait_frames(2)
-	await capture(drape_case + "-" + str(spell) + "-receiver")
+	await capture_receiver(observer, drape_case + "-" + str(spell) + "-receiver")
 	if ClassDB.class_exists("RebuildCounters"):
 		ClassDB.class_call_static("RebuildCounters", "take")
 		await wait_frames(10)
@@ -122,6 +128,14 @@ func run_test() -> void:
 	print("GROUND_DRAPE_LIVE PASS case=", drape_case, " spell=", spell, " skin=Forever")
 	client.free()
 	quit(0)
+
+## The world camera calls make_current in every process frame. Switch only after that
+## update, immediately before drawing; leave the production world and UI in place.
+func capture_receiver(observer: Camera3D, label: String) -> void:
+	await RenderingServer.frame_pre_draw
+	observer.make_current()
+	print("RECEIVER_CAMERA ", root.get_camera_3d().global_transform)
+	await capture(label)
 
 ## Wait for the actual roster's reveal and enabled button before delivering input.
 func enter_drape_world() -> bool:
