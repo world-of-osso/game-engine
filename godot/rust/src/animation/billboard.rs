@@ -11,13 +11,42 @@ use godot::{
 use super::BonePose;
 #[cfg(test)]
 use godot::builtin::Quaternion;
+use std::sync::Arc;
 
 /// Data for bones that need exact affine overrides instead of only local TRS.
 pub(super) struct Billboards {
     flags: Vec<u32>,
     parents: Vec<i16>,
     pivots: Vec<Vec3>,
-    bone_set: Option<BoneSet>,
+    bone_set: Option<Arc<BoneSet>>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct PoseContext {
+    pub model: Affine3A,
+    pub view: Option<Affine3A>,
+}
+
+impl Default for PoseContext {
+    fn default() -> Self {
+        Self {
+            model: Affine3A::IDENTITY,
+            view: None,
+        }
+    }
+}
+
+impl PoseContext {
+    pub fn of(skeleton: &Gd<Skeleton3D>) -> Self {
+        Self {
+            model: if skeleton.is_inside_tree() {
+                glam_affine(skeleton.get_global_transform())
+            } else {
+                Affine3A::IDENTITY
+            },
+            view: view_from_skeleton(skeleton),
+        }
+    }
 }
 
 impl Billboards {
@@ -32,12 +61,15 @@ impl Billboards {
             .then(|| Self::from_model(model, None))
     }
 
-    pub(super) fn from_model(model: &m2::Model, bone_set: Option<BoneSet>) -> Self {
+    pub(super) fn from_model(model: &m2::Model, bone_set: Option<Arc<BoneSet>>) -> Self {
+        Self::from_bones(&model.bones, bone_set)
+    }
+
+    pub(super) fn from_bones(bones: &[m2::Bone], bone_set: Option<Arc<BoneSet>>) -> Self {
         Self {
-            flags: model.bones.iter().map(|bone| bone.flags).collect(),
-            parents: model.bones.iter().map(|bone| bone.parent_bone_id).collect(),
-            pivots: model
-                .bones
+            flags: bones.iter().map(|bone| bone.flags).collect(),
+            parents: bones.iter().map(|bone| bone.parent_bone_id).collect(),
+            pivots: bones
                 .iter()
                 .map(|bone| {
                     let [x, y, z] = bone.pivot;
@@ -62,28 +94,48 @@ impl Billboards {
         self.apply_locals(locals, skeleton);
     }
 
-    fn apply_locals(&self, mut locals: Vec<Affine3A>, skeleton: &mut Gd<Skeleton3D>) {
+    fn apply_locals(&self, locals: Vec<Affine3A>, skeleton: &mut Gd<Skeleton3D>) {
+        let context = PoseContext::of(skeleton);
+        for (index, global) in self.compose_locals(locals, context).into_iter().enumerate() {
+            if self.adjusted(index, context.view.is_some()) {
+                override_global(skeleton, index, global);
+            }
+        }
+    }
+
+    pub(super) fn compose(&self, poses: &[BonePose], context: PoseContext) -> Vec<Affine3A> {
+        self.compose_locals(poses.iter().map(|pose| affine(*pose)).collect(), context)
+    }
+
+    fn compose_locals(&self, mut locals: Vec<Affine3A>, context: PoseContext) -> Vec<Affine3A> {
         if let Some(set) = &self.bone_set {
             for (index, local) in locals.iter_mut().enumerate() {
                 *local = set.compose_local(index, *local);
             }
         }
-        let model = if skeleton.is_inside_tree() {
-            glam_affine(skeleton.get_global_transform())
-        } else {
-            Affine3A::IDENTITY
-        };
-        let view = view_from_skeleton(skeleton);
         let mut globals = vec![None; locals.len()];
         for index in 0..locals.len() {
-            let global = self.global(index, &locals, &mut globals, model, view);
-            if self.adjusted(index, view.is_some()) {
-                skeleton
-                    .set_bone_global_pose_override_ex(index as i32, godot_transform(global), 1.0)
-                    .persistent(true)
-                    .done();
-            }
+            self.global(index, &locals, &mut globals, context.model, context.view);
         }
+        globals.into_iter().map(Option::unwrap).collect()
+    }
+
+    pub(super) fn pivots(&self) -> &[Vec3] {
+        &self.pivots
+    }
+
+    pub(super) fn parents(&self) -> &[i16] {
+        &self.parents
+    }
+
+    pub(super) fn follows_camera(&self) -> bool {
+        self.flags
+            .iter()
+            .any(|&flags| m2_billboard::is_billboard(flags))
+    }
+
+    pub(super) fn set_bone_set(&mut self, set: Arc<BoneSet>) {
+        self.bone_set = Some(set);
     }
 
     fn adjusted(&self, index: usize, has_view: bool) -> bool {
@@ -194,6 +246,19 @@ fn affine(pose: BonePose) -> Affine3A {
         Quat::from_xyzw(q.x, q.y, q.z, q.w),
         Vec3::new(pose.position.x, pose.position.y, pose.position.z),
     )
+}
+
+pub(super) fn override_palette(skeleton: &mut Gd<Skeleton3D>, palette: &[Affine3A]) {
+    for (index, &global) in palette.iter().enumerate() {
+        override_global(skeleton, index, global);
+    }
+}
+
+fn override_global(skeleton: &mut Gd<Skeleton3D>, index: usize, global: Affine3A) {
+    skeleton
+        .set_bone_global_pose_override_ex(index as i32, godot_transform(global), 1.0)
+        .persistent(true)
+        .done();
 }
 
 fn godot_transform(transform: Affine3A) -> Transform3D {

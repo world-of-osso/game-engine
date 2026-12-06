@@ -344,18 +344,62 @@ pub fn bones_are_static(model: &Model) -> bool {
         })
 }
 
-/// Whether the parent's bone hierarchy and affine flags use the child's native skeleton.
+/// The parent must provide a complete, acyclic palette in the child's bone-index domain.
 pub fn parent_animation_supported(model: &Model, parent: &ParentAnimation) -> bool {
-    const AFFINE_FLAGS: u32 = 0x0400_007f;
     parent.bones.len() == model.bones.len()
-        && parent
-            .bones
-            .iter()
-            .zip(&model.bones)
-            .all(|(parent, child)| {
-                parent.parent_bone_id == child.parent_bone_id
-                    && (parent.flags ^ child.flags) & AFFINE_FLAGS == 0
-            })
+        && parent.bone_tracks.len() == parent.bones.len()
+        && acyclic_parent_hierarchy(&parent.bones)
+        && (!parent_animation_needs_affine_palette(model, parent)
+            || parent.bones.iter().all(supported_palette_flags))
+}
+
+fn supported_palette_flags(bone: &Bone) -> bool {
+    // The existing billboard evaluator supports the four ordinary billboard modes.
+    // Do not claim a new inherited palette for modes it cannot compose.
+    let billboard = bone.flags & 0x0400_0078;
+    billboard == 0 || (billboard & 0x0400_0000 == 0 && crate::m2_billboard::is_billboard(billboard))
+}
+
+/// Whether a parent clip can use child-local TRS without selecting another hierarchy.
+pub fn parent_animation_needs_affine_palette(model: &Model, parent: &ParentAnimation) -> bool {
+    const AFFINE_FLAGS: u32 = 0x0400_007f;
+    parent
+        .bones
+        .iter()
+        .zip(&model.bones)
+        .any(|(parent, child)| {
+            parent.parent_bone_id != child.parent_bone_id
+                || (parent.flags ^ child.flags) & AFFINE_FLAGS != 0
+        })
+}
+
+fn acyclic_parent_hierarchy(bones: &[Bone]) -> bool {
+    let mut complete = vec![false; bones.len()];
+    let mut active = vec![false; bones.len()];
+    for index in 0..bones.len() {
+        let mut chain = Vec::new();
+        let mut current = index as i32;
+        while current >= 0 {
+            let i = current as usize;
+            if i >= bones.len() || active[i] {
+                return false;
+            }
+            if complete[i] {
+                break;
+            }
+            active[i] = true;
+            chain.push(i);
+            current = i32::from(bones[i].parent_bone_id);
+        }
+        if current < -1 {
+            return false;
+        }
+        for i in chain {
+            active[i] = false;
+            complete[i] = true;
+        }
+    }
+    true
 }
 
 /// Read the parent's independent sequence, hierarchy and keyframe bank.

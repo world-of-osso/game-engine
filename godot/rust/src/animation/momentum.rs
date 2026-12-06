@@ -156,7 +156,15 @@ impl MomentumSway {
     /// `poses` with each sway bone turned so its tip moves along the swing; the
     /// skeleton-space bend axis is converted into the bone's parent frame, which its
     /// local rotation is relative to.
-    pub(super) fn apply(&self, mut poses: Vec<BonePose>) -> Vec<BonePose> {
+    pub(super) fn apply(&self, poses: Vec<BonePose>) -> Vec<BonePose> {
+        self.apply_in_hierarchy(poses, &self.parents)
+    }
+
+    pub(super) fn apply_in_hierarchy(
+        &self,
+        mut poses: Vec<BonePose>,
+        parents: &[i16],
+    ) -> Vec<BonePose> {
         let length = self.angle.length();
         if length == 0.0 {
             return poses;
@@ -164,7 +172,7 @@ impl MomentumSway {
         let swing = Vector3::new(self.angle.x, 0.0, self.angle.y) / length;
         for bone in &self.bones {
             let axis = bone.along.cross(swing);
-            let parent = self.model_rotation(&poses, self.parents[bone.index]);
+            let parent = Self::model_rotation(&poses, parents[bone.index], parents);
             let local_axis = (Basis::from_quaternion(parent.inverse()) * axis).normalized();
             let turn = Quaternion::from_axis_angle(local_axis, length * bone.weight);
             let pose = &mut poses[bone.index];
@@ -174,12 +182,12 @@ impl MomentumSway {
     }
 
     /// Skeleton-space rotation of `bone` (identity above the root).
-    fn model_rotation(&self, poses: &[BonePose], bone: i16) -> Quaternion {
+    fn model_rotation(poses: &[BonePose], bone: i16, parents: &[i16]) -> Quaternion {
         let mut rotation = Quaternion::IDENTITY;
         let mut bone = bone;
         while let Ok(index) = usize::try_from(bone) {
             rotation = poses[index].rotation * rotation;
-            bone = self.parents[index];
+            bone = parents[index];
         }
         rotation
     }

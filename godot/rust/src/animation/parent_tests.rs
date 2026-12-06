@@ -108,10 +108,10 @@ fn inherited_motion_prevents_static_model_classification() {
 }
 
 #[test]
-fn different_hierarchy_keeps_child_animations_available() {
+fn cyclic_parent_hierarchy_keeps_child_animations_available() {
     let mut model = kokia();
     let parent = model.parent_animation.as_mut().unwrap();
-    parent.bones[0].parent_bone_id = 1;
+    parent.bones[0].parent_bone_id = 0;
     let mut state = AnimationState::new(&model).unwrap();
     assert!(!state.select_animation_id(0, true).unwrap());
     assert!(state.select_animation_id(1, false).is_err());
@@ -120,12 +120,22 @@ fn different_hierarchy_keeps_child_animations_available() {
 }
 
 #[test]
-fn different_parent_affine_flags_keep_child_animations_available() {
+fn incomplete_parent_palette_keeps_child_animations_available() {
     let mut model = kokia();
     let parent = model.parent_animation.as_mut().unwrap();
-    parent.bones[1].flags ^= 1;
+    parent.bones.pop();
     let mut state = AnimationState::new(&model).unwrap();
     assert!(!state.select_animation_id(0, true).unwrap());
+    assert!(state.select_animation_id(1, false).is_err());
+    state.advance(100.0).unwrap();
+    assert_eq!(state.sequences[state.current].id, 0);
+}
+
+#[test]
+fn unsupported_parent_billboard_mode_keeps_child_animations_available() {
+    let mut model = kokia();
+    model.parent_animation.as_mut().unwrap().bones[1].flags |= 0x0400_0000;
+    let mut state = AnimationState::new(&model).unwrap();
     assert!(state.select_animation_id(1, false).is_err());
     state.advance(100.0).unwrap();
     assert_eq!(state.sequences[state.current].id, 0);

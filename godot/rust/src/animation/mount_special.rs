@@ -1,5 +1,5 @@
 //! MountSpecial owns the mount sequence until completion; rider kits layer all segments.
-use super::{AnimationState, BonePose, WowAnimationPlayer};
+use super::{AnimationState, WowAnimationPlayer};
 use game_engine_core::mount_special::{KitSegment, KitTimeline};
 use std::collections::HashMap;
 
@@ -89,7 +89,7 @@ impl AnimationState {
         }
     }
 
-    pub(super) fn apply_mount_kits(&self, mut base: Vec<BonePose>) -> Vec<BonePose> {
+    pub(super) fn apply_mount_kits(&self, mut base: super::PoseFrame) -> super::PoseFrame {
         let Some(kits) = &self.rider_kits else {
             return base;
         };
@@ -100,7 +100,7 @@ impl AnimationState {
         for timeline in &kits.timelines {
             for sample in timeline.sample(elapsed) {
                 let index = kits.sequences[&(sample.animation, sample.variation)];
-                let poses = self.sample_sequence(index, sample.time_ms);
+                let poses = self.sample_frame(index, sample.time_ms);
                 for scope in sample.bones {
                     layers.push((
                         scope.priority,
@@ -114,11 +114,13 @@ impl AnimationState {
         // Equal-priority authored order is stable; higher priorities compose last.
         layers.sort_by_key(|(priority, _, _, _)| *priority);
         for (_, root, weight, poses) in layers {
-            for (bone, (current, target)) in base.iter_mut().zip(poses).enumerate() {
+            base = self.blend_frame_bones(base, poses, |bone| {
                 if root.is_none_or(|root| self.kit_bones[&root][bone]) {
-                    *current = current.blend(target, weight);
+                    weight
+                } else {
+                    0.0
                 }
-            }
+            });
         }
         base
     }
