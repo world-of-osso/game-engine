@@ -38,7 +38,7 @@ use game_engine_ui_model::ui::{
     },
     strata::FrameStrata,
 };
-pub use outfit::{apply_rotation_icon_positions, load_scene_autodress};
+pub use outfit::{PreviewWeaponFlags, apply_rotation_icon_positions, load_scene_autodress};
 use shared::protocol::{
     TradingPostItem, TradingPostReplyKind, TradingPostRequest, TradingPostSnapshot,
 };

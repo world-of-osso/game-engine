@@ -84,6 +84,27 @@ pub fn read_scene_actors(
     Ok(actors)
 }
 
+/// PerksProgram_TranslateDisplayInfo takes the rotation of the first scene actor,
+/// even for transmog scenes whose default race/gender actor supplies the position.
+pub fn read_perks_actor_rotation(root: &Path, scene_id: u32) -> Result<Quat, String> {
+    let mut rotation = None;
+    read_db2_rows(&root.join("db2/active/UiModelSceneActor.csv"), |row| {
+        if row.parse::<u32>("UiModelSceneID")? == scene_id && rotation.is_none() {
+            let angles = [
+                row.parse::<f32>("OrientationYaw")?,
+                row.parse::<f32>("OrientationPitch")?,
+                row.parse::<f32>("OrientationRoll")?,
+            ];
+            // Products.lua rounds degrees to one decimal before SetActorRotation.
+            let angles =
+                angles.map(|radians| ((radians.to_degrees() * 10.).round() / 10.).to_radians());
+            rotation = Some(engine_rotation(angles));
+        }
+        Ok(())
+    })?;
+    rotation.ok_or_else(|| format!("Trading Post UiModelScene {scene_id} has no actor rotation"))
+}
+
 pub(crate) fn normalized_actor_scale(requested: f32, normalized: f32, size: Vec3) -> f32 {
     if normalized <= 0.0 {
         return requested;

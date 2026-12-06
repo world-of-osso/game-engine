@@ -23,6 +23,13 @@ pub(super) fn try_on_preview_item(
     equipment.entries.push(item);
 }
 
+/// SetSheathed's hidden argument suppresses the player's weapons, not their armor.
+pub(super) fn hide_preview_weapons(equipment: &mut EquipmentAppearance) {
+    equipment
+        .entries
+        .retain(|entry| !is_hand_slot(entry.slot) && entry.slot != EquipmentVisualSlot::Ranged);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -41,6 +48,23 @@ mod tests {
             inventory_type,
             hidden: false,
         }
+    }
+
+    #[test]
+    fn hidden_weapon_preview_keeps_back_cosmetic_and_armor() {
+        let armor = entry(Chest, 187748, 5);
+        let bow = entry(Back, 212369, 16);
+        let mut equipment = EquipmentAppearance {
+            entries: vec![
+                entry(MainHand, 25, 13),
+                entry(OffHand, 2362, 14),
+                entry(Ranged, 156940, 26),
+                armor.clone(),
+                bow.clone(),
+            ],
+        };
+        hide_preview_weapons(&mut equipment);
+        assert_eq!(equipment.entries, [armor, bow]);
     }
 
     #[test]
