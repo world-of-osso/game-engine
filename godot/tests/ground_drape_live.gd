@@ -39,6 +39,19 @@ func run_test() -> void:
 	player = client.get_node("WorldUnits/" + character) as Node3D
 	client.set_world_minutes(720.0)
 	client.set_camera_orbit(PI, -0.4, 10.0)
+	var ready := OS.get_environment("DRAPE_READY_FILE")
+	var continued := OS.get_environment("DRAPE_CONTINUE_FILE")
+	if ready == "" or continued == "" or FileAccess.file_exists(ready) or FileAccess.file_exists(continued):
+		fail("Fresh online spell-setup barrier paths required")
+		return
+	var signal_file := FileAccess.open(ready, FileAccess.WRITE)
+	if signal_file == null:
+		fail("Could not signal online spell setup")
+		return
+	signal_file.store_string(character)
+	signal_file.close()
+	if not await wait_until(func(): return FileAccess.file_exists(continued), 120000, "admin learned spell online"):
+		return
 	if not await wait_until(func(): return client.spells_state().catalog_ready and client.spells_state().known.has(spell), 60000, "known spell and catalog"):
 		return
 	if not await wait_until(objects_idle, 240000, "surrounding rendered world"):
