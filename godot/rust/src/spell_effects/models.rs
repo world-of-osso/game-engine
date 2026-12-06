@@ -12,6 +12,30 @@ impl SpellEffects {
         fdid: u32,
         parent: &Gd<Node3D>,
     ) -> Result<(Gd<Node3D>, Option<PlacedParticles>), String> {
+        let effect = match effect {
+            EffectModel::M2(effect) => effect,
+            EffectModel::Wmo(files) => {
+                let built = crate::wmo::scene::build_wmo_node(
+                    &files.asset,
+                    &files.resolver,
+                    &self.data_root,
+                    Some(game_engine_core::asset_product::AssetProduct::Retail),
+                    &[0],
+                    None,
+                )?;
+                let mut node = built.node;
+                if !built.batch_errors.is_empty() {
+                    node.free();
+                    return Err(format!(
+                        "Spell WMO {fdid}: {}",
+                        built.batch_errors.join("; ")
+                    ));
+                }
+                node.set_name(&format!("SpellEffect{fdid}"));
+                parent.clone().add_child(&node);
+                return Ok((node, None));
+            }
+        };
         let (mut node, missing) = build_model(&effect.model, &effect.path, &[0; 3], None)?;
         if !missing.is_empty() {
             godot_error!("Spell effect model {fdid}: missing textures {missing:?}");
@@ -82,10 +106,30 @@ impl SpellEffects {
         world: &WorldUnits,
     ) -> Result<(), String> {
         let model = &pending.model;
-        let clips = effect_clips(&effect.model, model);
         let late = self.clock - pending.due_at;
         let held = pending.lifetime != Lifetime::OneShot;
-        let Some((phase, clip)) = phase_at(&clips, held, late) else {
+        let (clips, timeline) = match effect {
+            EffectModel::M2(m2) => {
+                let clips = effect_clips(&m2.model, model);
+                (clips, phase_at(&clips, held, late))
+            }
+            EffectModel::Wmo(_) if held => (
+                EffectClips {
+                    start: (0, 0.0),
+                    hold: None,
+                    end: None,
+                    particle_tail: 0.0,
+                },
+                Some((Phase::Hold, None)),
+            ),
+            EffectModel::Wmo(_) => {
+                return Err(format!(
+                    "Spell {} kit {} WMO {}: one-shot lifetime has no authored clip",
+                    pending.spell_id, pending.kit_id, model.model_fdid
+                ));
+            }
+        };
+        let Some((phase, clip)) = timeline else {
             godot_print!(
                 "Spell {} kit {}: model {} loaded {late:.3} s late, after its kit ended; not shown",
                 pending.spell_id,
@@ -128,14 +172,18 @@ impl SpellEffects {
         let (mut node, particles) = self.build_effect(effect, model.model_fdid, &parent)?;
         node.set_transform(kit_model_transform(model, owner_scale));
         apply_kit_model_alpha(&mut node, model.alpha);
-        let ribbons =
-            match PlacedRibbons::place(&effect.model, &node, &self.data_root.join("textures")) {
-                Ok(ribbons) => ribbons,
-                Err(error) => {
-                    node.free();
-                    return Err(error);
+        let ribbons = match effect {
+            EffectModel::M2(effect) => {
+                match PlacedRibbons::place(&effect.model, &node, &self.data_root.join("textures")) {
+                    Ok(ribbons) => ribbons,
+                    Err(error) => {
+                        node.free();
+                        return Err(error);
+                    }
                 }
-            };
+            }
+            EffectModel::Wmo(_) => None,
+        };
         self.drape_pending.push(super::DrapeCandidate {
             node: node.clone(),
             attempts: 0,

@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 import subprocess
 import tempfile
 
-from closure_seeds import add_spell_icon
+from closure_seeds import add_spell_icon, authored_model_kind
 
 
 def value(row, key):
@@ -226,7 +226,10 @@ def seed_spell_visuals(graph, catalogs, spells):
             continue
         model = value(row, "ModelFileDataID")
         if model > 0:
-            graph.add(model, "m2", f"SpellVisualEffectName {effect} model")
+            reason = f"SpellVisualEffectName {effect} model"
+            kind = authored_model_kind(graph, model, reason)
+            if kind is not None:
+                graph.add(model, kind, reason)
         elif model < 0:
             graph.issue(
                 "unsupported_spell_procedural_model",

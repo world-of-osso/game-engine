@@ -207,6 +207,7 @@ fn read_root(
     let root_path = read_required_wmo(resolver, data_root, root_fdid, "root")?;
     let root_bytes = fs::read(&root_path)
         .map_err(|error| format!("WMO root {}: {error}", root_path.display()))?;
+    crate::assets::model_kind::ModelKind::Wmo.validate_header(root_fdid, &root_bytes)?;
     drop(io);
     let _parse = crate::profile::span(|| "phase.wmo_parse.root".to_owned());
     wmo::parse_root(&root_bytes)

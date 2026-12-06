@@ -619,6 +619,7 @@ pub(crate) fn cache_model_files(
     let model_path = models.join(format!("{model_fdid}.m2"));
     let path = cache_required(resolver, model_fdid, &model_path)?;
     let bytes = fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    super::model_kind::ModelKind::M2.validate_header(model_fdid, &bytes)?;
     let references = m2::parse_asset_references(&bytes)
         .map_err(|error| format!("{}: {error}", path.display()))?;
     let skin_fdid = references

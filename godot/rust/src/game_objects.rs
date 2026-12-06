@@ -1162,23 +1162,30 @@ impl GameObjects {
         info: &GameObjectInfo,
     ) -> Result<(), String> {
         let fdid = self.display_fdid(info)?;
-        if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT {
-            // Riders stand on the transport's floor, so build it now.
-            let (visual, doodads) = self.load_transport(info, fdid)?;
-            self.attach_visual(parent, id, visual, None, None)?;
-            for doodad in doodads {
-                self.queue_visual(VisualRequest {
-                    object: id,
-                    fdid: doodad.fdid,
-                    doodad: Some(Box::new(doodad)),
-                });
+        use crate::assets::model_kind::{ModelKind, retail_model_kind};
+        match retail_model_kind(&self.data_root, fdid)? {
+            ModelKind::Wmo if info.go_type == transport_wmo::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT => {
+                // Riders stand on the transport's floor, so build it now.
+                let (visual, doodads) = self.load_transport(info, fdid)?;
+                self.attach_visual(parent, id, visual, None, None)?;
+                for doodad in doodads {
+                    self.queue_visual(VisualRequest {
+                        object: id,
+                        fdid: doodad.fdid,
+                        doodad: Some(Box::new(doodad)),
+                    });
+                }
             }
-        } else {
-            self.queue_visual(VisualRequest {
+            ModelKind::Wmo => {
+                let visual =
+                    transport_wmo::load_display_wmo(&self.data_root, fdid, self.light.as_ref())?;
+                self.attach_visual(parent, id, visual, None, None)?;
+            }
+            ModelKind::M2 => self.queue_visual(VisualRequest {
                 object: id,
                 fdid,
                 doodad: None,
-            });
+            }),
         }
         Ok(())
     }

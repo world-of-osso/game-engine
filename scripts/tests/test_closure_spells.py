@@ -34,6 +34,27 @@ class SpellRootsTests(unittest.TestCase):
                     )
                     self.assertFalse(any(issue['fdid'] == -1 for issue in manifest['unresolved']))
 
+    def test_real_airship_aura_attachment_requests_wmo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            root = data / 'db2/fixture'
+            root.mkdir(parents=True)
+            tables = {
+                'SpellMisc': 'ID,SpellID\n',
+                'SpellXSpellVisual': 'ID,SpellID,SpellVisualID\n440273,468212,151066\n',
+                'SpellVisual': 'ID\n151066\n',
+                'SpellVisualEvent': 'ID,SpellVisualID,SpellVisualKitID\n394301,151066,214713\n',
+                'SpellVisualKit': 'ID\n214713\n',
+                'SpellVisualKitModelAttach': 'ID,ParentSpellVisualKitID,SpellVisualEffectNameID\n548787,214713,45813\n',
+                'SpellVisualEffectName': 'ID,ModelFileDataID,TextureFileDataID\n45813,4928485,0\n',
+            }
+            for name, text in tables.items():
+                (root / (name + '.csv')).write_text(text)
+            write_retail_csv_routes(data, root)
+            graph = RawByteGraph(data, {4928485: 'world/wmo/expansion10/arathor/11at_arathor_airship01.wmo'}, 'wow', 'fixture')
+            seed_spell_visuals(graph, Catalogs(graph), [468212])
+            self.assertEqual(set(graph.assets), {(4928485, 'wmo')})
+
     def test_spell_visual_chain_and_authored_kit_cycle(self):
         from closure_spell_seeds import seed_spell_visuals
         tables = {
@@ -57,7 +78,7 @@ class SpellRootsTests(unittest.TestCase):
             write_retail_csv_routes(data, root)
             (data / 'sounds/spells').mkdir(parents=True)
             (data / 'sounds/spells/80.ogg').write_bytes(b'OggSfixture')
-            graph = RawByteGraph(data, {80: 'sound/a.ogg', 81: 'sound/b.mp3'}, 'wow', 'fixture')
+            graph = RawByteGraph(data, {60: 'world/a.m2', 61: 'world/b.m2', 62: 'world/c.m2', 80: 'sound/a.ogg', 81: 'sound/b.mp3'}, 'wow', 'fixture')
             seed_spell_visuals(graph, Catalogs(graph), [100])
             self.assertEqual(sorted(graph.assets), [(60, 'm2'), (61, 'm2'), (62, 'm2'), (70, 'blp'), (71, 'blp'), (72, 'blp'), (80, 'ogg'), (81, 'mp3'), (82, 'audio')])
             self.assertTrue(any(code == 'unsupported_spell_kit_effect' and '99' in reason for code, reason, _ in graph.unresolved))

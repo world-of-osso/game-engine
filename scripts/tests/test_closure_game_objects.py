@@ -46,7 +46,8 @@ class GameObjectRootsTests(unittest.TestCase):
         self.db.commit()
 
     def seed(self, selector, tiles):
-        graph = RawByteGraph(self.data, {}, "wow", "fixture")
+        paths = {200010: "world/a.m2", 200011: "world/b.wmo", 200012: "world/c.m2", 200013: "world/d.m2", 106869: "world/wmo/azeroth/buildings/guardtower/guardtower.wmo", 106877: "world/wmo/unrendered.wmo", 116317: "world/wmo/transport.wmo"}
+        graph = RawByteGraph(self.data, paths, "wow", "fixture")
         selected = closure_seeds.seed_game_objects(
             graph, closure_seeds.Catalogs(graph), self.db, selector, tiles
         )
@@ -88,11 +89,11 @@ class GameObjectRootsTests(unittest.TestCase):
         _, result = self.seed("all", set())
         self.assertEqual(
             {(r["fdid"], r["type"]) for r in result["assets"]},
-            {(106869, "m2"), (116317, "wmo")},
+            {(106869, "wmo"), (116317, "wmo")},
         )
         self.assertFalse(any(r["code"] == "missing_metadata_row" for r in result["unresolved"]))
-        m2 = next(r for r in result["assets"] if r["fdid"] == 106869)
-        self.assertEqual([r["reason"] for r in m2["edges"]], ["game object template 20816 display 628"])
+        wmo = next(r for r in result["assets"] if r["fdid"] == 106869)
+        self.assertEqual([r["reason"] for r in wmo["edges"]], ["game object template 20816 display 628"])
 
     def test_missing_display_is_named_without_blocking_other_templates(self):
         self.db.execute("INSERT INTO content_gameobject_template VALUES(202592,5,8100)")
@@ -123,7 +124,8 @@ class GameObjectRootsTests(unittest.TestCase):
             "spells": [],
             "customization_cache": "cache/customization-v6.sqlite",
         }
-        graph = RawByteGraph(self.data, {}, "wow", "fixture")
+        paths = {200010: "world/a.m2", 200011: "world/b.wmo", 200012: "world/c.m2", 200013: "world/d.m2"}
+        graph = RawByteGraph(self.data, paths, "wow", "fixture")
         closure_seeds.seed_catalogs(graph, self.data / "world.db", config)
         self.assertIn(
             (200010, "m2"),
@@ -134,7 +136,7 @@ class GameObjectRootsTests(unittest.TestCase):
             "UPDATE content_gameobject_template SET displayId=2701 WHERE entry=202588"
         )
         self.db.commit()
-        changed = RawByteGraph(self.data, {}, "wow", "fixture")
+        changed = RawByteGraph(self.data, paths, "wow", "fixture")
         closure_seeds.seed_catalogs(changed, self.data / "world.db", config)
         self.assertNotEqual(changed.seeds["world_selection_sha256"], before)
 

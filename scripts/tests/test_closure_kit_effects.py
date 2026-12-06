@@ -71,7 +71,7 @@ class KitEffectsTests(unittest.TestCase):
             for name, text in tables.items():
                 (root / (name + ".csv")).write_text(text)
             write_retail_csv_routes(data, root)
-            graph = RawByteGraph(data, {700: "sound/beam.ogg"}, "wow", "fixture")
+            graph = RawByteGraph(data, {500: "world/area.m2", 501: "world/barrage.m2", 700: "sound/beam.ogg"}, "wow", "fixture")
             seed_spell_visuals(graph, Catalogs(graph), [100])
             self.assertEqual(
                 sorted(graph.assets),

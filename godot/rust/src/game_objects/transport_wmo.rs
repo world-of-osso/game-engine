@@ -82,6 +82,23 @@ pub(super) fn load_object_wmo(
     draw_wmo(&asset, &resolver, data_root, part.fit, light)
 }
 
+/// A normal display WMO shares the root/group renderer, not transport-only semantics.
+pub(super) fn load_display_wmo(
+    data_root: &Path,
+    fdid: u32,
+    light: Option<&TerrainLight>,
+) -> Result<Gd<Node3D>, String> {
+    let (asset, resolver) = read_transport_wmo(data_root, fdid)?;
+    let ObjectWmo {
+        mut node, bounds, ..
+    } = draw_wmo(&asset, &resolver, data_root, WmoPartFit::Native, light)?;
+    node.set_name("GameObjectModel");
+    node.set_meta(crate::assets::M2_BOUNDS_META, &bounds.to_variant());
+    node.set_meta("model_file_data_id", &(fdid as i64).to_variant());
+    node.set_rotation(Vector3::new(0.0, super::MODEL_YAW, 0.0));
+    Ok(node)
+}
+
 fn draw_wmo(
     asset: &NativeWmoAsset,
     resolver: &CascListfileResolver,

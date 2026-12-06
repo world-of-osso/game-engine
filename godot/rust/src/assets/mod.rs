@@ -8,6 +8,7 @@ pub(crate) mod creature_template;
 pub(crate) mod equipment;
 pub(crate) mod m2_lights;
 pub(crate) mod material;
+pub(crate) mod model_kind;
 #[cfg(test)]
 #[path = "model_parser_isolation_tests.rs"]
 mod parser_isolation_tests;

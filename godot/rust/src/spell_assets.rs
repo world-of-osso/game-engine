@@ -17,8 +17,11 @@ use osso_asset_resolver::CascListfileResolver;
 
 use crate::assets::creature::{cache_model_files, cache_model_textures, local_resolver};
 use crate::assets::material::insert_shared_texture;
+use crate::assets::model_kind::{ModelKind, resolve_model_kind};
 use crate::assets::read_model_file;
 use crate::particles::ModelParticles;
+use crate::wmo::assets::{NativeWmoAsset, read_wmo_with_product};
+use game_engine_core::asset_product::AssetProduct;
 
 /// Two workers: one long extraction (a cold CASC read) does not hold up the next asset.
 const WORKERS: usize = 2;
@@ -35,6 +38,7 @@ pub(crate) enum SpellAsset {
 /// A worker's result.
 pub(crate) enum Loaded {
     Model(Box<ModelFiles>),
+    Wmo(Box<WmoFiles>),
     /// Authored audio bytes.
     Sound(Vec<u8>),
 }
@@ -47,10 +51,20 @@ pub(crate) struct ModelFiles {
 }
 
 /// A parsed kit model, reused by every kit that attaches it.
-pub(crate) struct EffectModel {
+pub(crate) enum EffectModel {
+    M2(Box<M2EffectModel>),
+    Wmo(Box<WmoFiles>),
+}
+
+pub(crate) struct M2EffectModel {
     pub path: GString,
     pub model: m2::Model,
     pub particles: Option<Rc<ModelParticles>>,
+}
+
+pub(crate) struct WmoFiles {
+    pub asset: NativeWmoAsset,
+    pub resolver: Arc<CascListfileResolver>,
 }
 
 pub(crate) struct SpellAssets {
@@ -71,9 +85,7 @@ impl SpellAssets {
                 "spell-assets",
                 WORKERS,
                 move |&asset: &SpellAsset| match asset {
-                    SpellAsset::Model(fdid) => load_model(&resolver, &data_root, fdid)
-                        .map(Box::new)
-                        .map(Loaded::Model)
+                    SpellAsset::Model(fdid) => load_effect_model(&resolver, &data_root, fdid)
                         .map_err(|error| format!("Spell effect model {fdid}: {error}")),
                     SpellAsset::Sound(fdid) => {
                         load_sound(&resolver, &data_root, fdid).map(Loaded::Sound)
@@ -118,6 +130,10 @@ impl SpellAssets {
                 (SpellAsset::Model(fdid), Ok(Loaded::Model(files))) => {
                     self.arrived.push_back((fdid, *files));
                 }
+                (SpellAsset::Model(fdid), Ok(Loaded::Wmo(files))) => {
+                    self.models
+                        .insert(fdid, Ok(Rc::new(EffectModel::Wmo(files))));
+                }
                 (SpellAsset::Sound(fdid), Ok(Loaded::Sound(bytes))) => {
                     self.sounds.insert(fdid, Ok(bytes.into()));
                 }
@@ -153,11 +169,11 @@ impl SpellAssets {
         }
         // Its textures were just registered under `texture_dir`, the shared-texture key.
         let particles = ModelParticles::from_model(fdid, &files.model, self.texture_dir.clone());
-        Ok(Rc::new(EffectModel {
+        Ok(Rc::new(EffectModel::M2(Box::new(M2EffectModel {
             path: GString::from(files.path.to_string_lossy().as_ref()),
             model: files.model,
             particles,
-        }))
+        }))))
     }
 }
 
@@ -199,6 +215,25 @@ pub(crate) fn sound_assets(sound: &KitSound) -> impl Iterator<Item = SpellAsset>
         .iter()
         .filter(|file| file.frequency > 0)
         .map(|file| SpellAsset::Sound(file.fdid))
+}
+
+fn load_effect_model(
+    resolver: &CascListfileResolver,
+    data_root: &Path,
+    fdid: u32,
+) -> Result<Loaded, String> {
+    match resolve_model_kind(data_root, AssetProduct::Retail, fdid, resolver)? {
+        ModelKind::M2 => load_model(resolver, data_root, fdid)
+            .map(Box::new)
+            .map(Loaded::Model),
+        ModelKind::Wmo => {
+            let resolver =
+                crate::assets::creature::wmo_resolver(data_root, AssetProduct::Retail, fdid)?;
+            let asset =
+                read_wmo_with_product(&resolver, data_root, fdid, Some(AssetProduct::Retail))?;
+            Ok(Loaded::Wmo(Box::new(WmoFiles { asset, resolver })))
+        }
+    }
 }
 
 /// Worker: extract model `fdid` and its companions and textures, parse it and decode
