@@ -20,43 +20,40 @@ pub(crate) struct BatchArrays {
 
 /// The result of draping one batch.
 pub(crate) enum Drape {
-    /// Not a flat ground batch; it keeps its mesh.
-    NotGround,
-    /// No column found a surface yet; the batch keeps its mesh and the kit retries.
-    NoSurface,
+    /// Qualifying batch with no surviving receiver triangles.
+    NoSurface(Option<DrapedBatch>),
     /// The draped arrays and whether their winding normals must be negated.
     Draped(DrapedBatch, bool),
 }
 
 impl BatchArrays {
-    /// Drapes the batch placed by `placement` over `floor_at` and `surface_at`.
-    pub fn drape(
-        &self,
-        drape: &GroundDrape,
-        placement: Affine3A,
-        ground_y: f32,
-        window: f32,
-        floor_at: &dyn Fn(f32, f32) -> Option<f32>,
-        surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<f32>,
-    ) -> Drape {
-        let Some(normals) = self.normals.as_deref() else {
-            return Drape::NotGround;
-        };
-        let batch = BatchMesh {
+    pub fn mesh(&self) -> BatchMesh<'_> {
+        BatchMesh {
             positions: &self.positions,
-            normals,
+            normals: self.normals.as_deref().unwrap_or(&[]),
             uvs: &self.uvs,
             uvs2: self.uvs2.as_deref(),
             colors: self.colors.as_deref(),
             indices: &self.indices,
-        };
+        }
+    }
+
+    /// Only previously classified ground batches reach this method.
+    pub fn drape(
+        &self,
+        drape: &GroundDrape,
+        placement: Affine3A,
+        base_plane: f32,
+        floor_at: &dyn Fn(f32, f32) -> Option<f32>,
+        surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<f32>,
+    ) -> Drape {
         let Some(draped) =
-            drape.drape_batch(&batch, placement, ground_y, window, floor_at, surface_at)
+            drape.drape_batch(&self.mesh(), placement, base_plane, floor_at, surface_at)
         else {
-            return Drape::NotGround;
+            return Drape::NoSurface(None);
         };
-        if draped.dropped == 0 {
-            return Drape::NoSurface;
+        if draped.indices.is_empty() {
+            return Drape::NoSurface(Some(draped));
         }
         let flip =
             winding_normals_are_inward(&self.positions, &self.indices, self.normals.as_deref());

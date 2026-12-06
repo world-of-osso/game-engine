@@ -132,8 +132,7 @@ impl GameClient {
     /// Drape the flat ground batches of newly spawned spell models onto the visible render
     /// surface (carpets, stair treads), leaving vertical parts and particles alone.
     ///
-    /// A model whose column has no render geometry yet is retried for a bounded number of
-    /// frames while the surrounding terrain and world objects spawn.
+    /// Hidden ground batches retry only when the receiver epoch changes.
     fn drape_ground_effects(&mut self) {
         self.apply_finished_drapes();
         if !self.client_options.graphics.ground_effect_draping_enabled {
@@ -143,15 +142,14 @@ impl GameClient {
             return;
         }
         let drape = game_engine_core::ground_drape::GroundDrape::default();
-        // A vertex may follow a carpet or one tread, never a wall top or a shelf higher up.
-        let window = shared::ground::PLAYER_STEP_UP_HEIGHT;
         let frame = self.frame_id;
         let space = self
             .world
             .local_player_node()
             .and_then(|node| node.get_world_3d())
             .and_then(|world| world.get_direct_space_state());
-        let storable = self.drape_cache.observe(self.ground_epoch(frame), frame);
+        let epoch = self.ground_epoch(frame);
+        let storable = self.drape_cache.observe(epoch, frame);
         let mut pending = self.spell_effects.take_drape_pending();
         if pending.is_empty() {
             return;
@@ -161,35 +159,28 @@ impl GameClient {
             if !candidate.node.is_instance_valid() {
                 continue;
             }
+            if candidate.last_epoch == Some(epoch) {
+                self.spell_effects.requeue_drape(candidate);
+                continue;
+            }
             let anchor = candidate.node.get_global_position();
             let anchor = glam::Vec3::new(anchor.x, anchor.y, anchor.z);
-            // A kit model node can be the mesh itself or wrap its batches.
-            let mut instances: Vec<Gd<godot::classes::MeshInstance3D>> = candidate
-                .node
-                .clone()
-                .try_cast::<godot::classes::MeshInstance3D>()
-                .into_iter()
-                .collect();
-            instances.extend(
-                candidate
-                    .node
-                    .find_children_ex("*")
-                    .type_("MeshInstance3D")
-                    .owned(false)
-                    .recursive(true)
-                    .done()
-                    .iter_shared()
-                    .filter_map(|node| node.try_cast::<godot::classes::MeshInstance3D>().ok()),
-            );
-            let (low, high) = drape_footprint(anchor, &instances);
-            let mut misses = Vec::new();
-            for mut instance in instances {
-                let Some(mesh) = instance
-                    .get_mesh()
-                    .and_then(|mesh| mesh.try_cast::<godot::classes::ArrayMesh>().ok())
-                else {
+            let sources = if candidate.last_epoch.is_none() {
+                let Some((base_plane, sources)) = self.ground_batches(&candidate.node) else {
                     continue;
                 };
+                candidate.base_plane = base_plane;
+                sources
+            } else {
+                std::mem::take(&mut candidate.hidden)
+            };
+            candidate.last_epoch = Some(epoch);
+            let (low, high) = drape_footprint(anchor, &sources);
+            let mut misses = Vec::new();
+            for (mut instance, mesh) in sources {
+                if !instance.is_instance_valid() {
+                    continue;
+                }
                 let key = drape_key(&mesh, &instance, anchor);
                 match self.drape_cache.get(&key) {
                     Some(draped) => install_draped(&mut instance, &draped),
@@ -213,7 +204,7 @@ impl GameClient {
                     global_wmo,
                     anchor,
                     drape,
-                    window,
+                    base_plane: candidate.base_plane,
                 };
                 self.submit_drape(candidate, inputs, misses, storable);
                 continue;
@@ -229,22 +220,20 @@ impl GameClient {
             };
             let footprint = ground.footprint_floors(low, high);
             let floor_at = |x: f32, z: f32| {
-                self.terrain
-                    .height_at(x, z)
-                    .into_iter()
-                    .chain(ground.collision_floor_in(&footprint, glam::Vec3::new(x, anchor.y, z)))
-                    .max_by(f32::total_cmp)
+                ground.collision_floor_in(&footprint, glam::Vec3::new(x, anchor.y, z))
             };
-            let ground_y = floor_at(anchor.x, anchor.z).unwrap_or(anchor.y);
-            let mut retry = false;
+            let global_wmo = ground.global_wmo_map();
             for (mut instance, mesh, key) in misses {
-                let arrays = self.batch_arrays.read(&mesh);
+                let arrays = self
+                    .batch_arrays
+                    .read(&mesh)
+                    .expect("classified ground batch");
                 let outcome = drape_mesh(
                     &mut instance,
-                    arrays.as_deref(),
+                    &arrays,
                     &drape,
-                    ground_y,
-                    window,
+                    candidate.base_plane,
+                    global_wmo,
                     frame,
                     &mut self.world_objects,
                     &self.terrain,
@@ -259,14 +248,49 @@ impl GameClient {
                             self.drape_cache.insert(key, draped);
                         }
                     }
-                    DrapeOutcome::Draped | DrapeOutcome::NotGround => {}
-                    DrapeOutcome::NoSurface => retry = true,
+                    DrapeOutcome::Draped => {}
+                    DrapeOutcome::NoSurface => candidate.hidden.push((instance, mesh)),
                 }
             }
-            if retry && candidate.retry() {
+            if !candidate.hidden.is_empty() {
                 self.spell_effects.requeue_drape(candidate);
             }
         }
+    }
+
+    /// Gather ground candidates before replacing any source meshes. Plane elevations
+    /// are measured in authored model space, not from the collision floor.
+    fn ground_batches(&mut self, node: &Gd<Node3D>) -> Option<(f32, Vec<DrapeSource>)> {
+        let instances = model_mesh_instances(node);
+        let mut planes = Vec::new();
+        for instance in instances {
+            let Some(mesh) = instance
+                .get_mesh()
+                .and_then(|mesh| mesh.try_cast::<godot::classes::ArrayMesh>().ok())
+            else {
+                continue;
+            };
+            let Some(arrays) = self.batch_arrays.read(&mesh) else {
+                continue;
+            };
+            let placement = crate::render_surface::affine(instance.get_global_transform());
+            if let Some(plane) =
+                game_engine_core::ground_drape::ground_plane(&arrays.mesh(), placement)
+            {
+                planes.push((plane, (instance, mesh)));
+            }
+        }
+        let base = planes
+            .iter()
+            .map(|(plane, _)| *plane)
+            .min_by(f32::total_cmp)?;
+        Some((
+            base,
+            planes
+                .into_iter()
+                .filter_map(|(plane, source)| (plane == base).then_some(source))
+                .collect(),
+        ))
     }
 
     /// Collision ground with no game-object floor, for the off-main-thread snapshot.
@@ -279,11 +303,11 @@ impl GameClient {
         }
     }
 
-    /// Hands a kit's uncached batches to the drape workers and hides the kit until all of
-    /// them are back, so it never shows flat in the meantime.
+    /// Hands uncached ground batches to workers and removes their source meshes from
+    /// rendering until an actual receiver has been sampled.
     fn submit_drape(
         &mut self,
-        mut candidate: crate::spell_effects::DrapeCandidate,
+        candidate: crate::spell_effects::DrapeCandidate,
         inputs: DrapeInputs,
         misses: Vec<(
             Gd<godot::classes::MeshInstance3D>,
@@ -295,10 +319,11 @@ impl GameClient {
         let inputs = std::sync::Arc::new(inputs);
         let kit = self.drape_flights.next_kit();
         let mut batches = Vec::new();
-        for (instance, mesh, key) in misses {
-            let Some(arrays) = self.batch_arrays.read(&mesh) else {
-                continue;
-            };
+        for (mut instance, mesh, key) in misses {
+            let arrays = self
+                .batch_arrays
+                .read(&mesh)
+                .expect("classified ground batch");
             let placement = crate::render_surface::affine(instance.get_global_transform());
             self.drape_workers.submit(DrapeJob {
                 kit,
@@ -307,8 +332,12 @@ impl GameClient {
                 arrays,
                 placement,
             });
+            if instance.get_mesh().is_some() {
+                instance.set_mesh(Gd::null_arg());
+            }
             batches.push(FlightBatch {
                 instance,
+                mesh,
                 key,
                 placement,
                 result: None,
@@ -317,13 +346,10 @@ impl GameClient {
         if batches.is_empty() {
             return;
         }
-        let shown = candidate.node.is_visible();
-        candidate.node.set_visible(false);
         self.drape_flights.kits.insert(
             kit,
             KitFlight {
                 candidate,
-                shown,
                 inputs,
                 batches,
                 epoch: self.drape_cache.epoch,
@@ -351,10 +377,10 @@ impl GameClient {
             if !flight.candidate.node.is_instance_valid() {
                 continue;
             }
-            let mut retry = false;
             for batch in flight.batches {
                 let FlightBatch {
                     mut instance,
+                    mesh,
                     key,
                     placement,
                     result,
@@ -373,12 +399,11 @@ impl GameClient {
                             self.drape_cache.insert(key, draped);
                         }
                     }
-                    DrapeOutcome::Draped | DrapeOutcome::NotGround => {}
-                    DrapeOutcome::NoSurface => retry = true,
+                    DrapeOutcome::Draped => {}
+                    DrapeOutcome::NoSurface => flight.candidate.hidden.push((instance, mesh)),
                 }
             }
-            flight.candidate.node.set_visible(flight.shown);
-            if retry && flight.candidate.retry() {
+            if !flight.candidate.hidden.is_empty() {
                 self.spell_effects.requeue_drape(flight.candidate);
             }
         }
@@ -475,8 +500,6 @@ impl GameClient {
 
 /// What draping one of a spell model's meshes did.
 enum DrapeOutcome {
-    /// Not a flat ground batch (a vertical part, a particle plane, a plinth).
-    NotGround,
     /// A ground batch, but the client has no visible render surface under it yet.
     NoSurface,
     /// The batch now follows the visible surface.
@@ -489,23 +512,25 @@ enum DrapeOutcome {
 #[allow(clippy::too_many_arguments)]
 fn drape_mesh(
     instance: &mut Gd<godot::classes::MeshInstance3D>,
-    arrays: Option<&BatchArrays>,
+    arrays: &BatchArrays,
     drape: &game_engine_core::ground_drape::GroundDrape,
-    ground_y: f32,
-    window: f32,
+    base_plane: f32,
+    global_wmo: bool,
     frame: u64,
     surfaces: &mut crate::terrain::objects::TerrainObjects,
     terrain: &crate::terrain::streaming::StreamedTerrain,
     floor_at: &dyn Fn(f32, f32) -> Option<f32>,
 ) -> DrapeOutcome {
-    let Some(arrays) = arrays else {
-        return DrapeOutcome::NotGround;
-    };
     let placement = crate::render_surface::affine(instance.get_global_transform());
     let mut surface = |x: f32, z: f32, ceiling: f32, floor: f32| {
-        surfaces.visible_surface(terrain.height_at(x, z), x, z, floor, ceiling - floor, frame)
+        let height = if global_wmo {
+            None
+        } else {
+            terrain.height_at(x, z)
+        };
+        surfaces.visible_surface(height, x, z, floor, ceiling - floor, frame)
     };
-    let result = arrays.drape(drape, placement, ground_y, window, floor_at, &mut surface);
+    let result = arrays.drape(drape, placement, base_plane, floor_at, &mut surface);
     apply_drape(instance, placement, result)
 }
 
@@ -516,8 +541,24 @@ fn apply_drape(
     result: Drape,
 ) -> DrapeOutcome {
     match result {
-        Drape::NotGround => DrapeOutcome::NotGround,
-        Drape::NoSurface => DrapeOutcome::NoSurface,
+        Drape::NoSurface(draped) => {
+            if let Some(draped) = draped {
+                log_draped_batch(instance, placement, &draped);
+                godot_print!(
+                    "drape hidden batch {}: no surviving receiver triangles",
+                    instance.get_name()
+                );
+            } else {
+                godot_warn!(
+                    "drape hidden batch {}: invalid streams or tessellation budget exceeded",
+                    instance.get_name()
+                );
+            }
+            if instance.get_mesh().is_some() {
+                instance.set_mesh(Gd::null_arg());
+            }
+            DrapeOutcome::NoSurface
+        }
         Drape::Draped(draped, flip_normals) => {
             log_draped_batch(instance, placement, &draped);
             let mesh = draped_mesh(&draped, flip_normals);
@@ -527,34 +568,50 @@ fn apply_drape(
     }
 }
 
-/// Margin of a kit's floor footprint over its batch bounds: covers the rounding between
-/// Godot's transformed bounds and the drape's own world points.
-const DRAPE_FOOTPRINT_MARGIN: f32 = 0.5;
+type DrapeSource = (
+    Gd<godot::classes::MeshInstance3D>,
+    Gd<godot::classes::ArrayMesh>,
+);
 
-/// XZ bounds of every column a kit's drape samples: its anchor and its batches' world
-/// bounds, widened by [`DRAPE_FOOTPRINT_MARGIN`].
-fn drape_footprint(
-    anchor: glam::Vec3,
-    instances: &[Gd<godot::classes::MeshInstance3D>],
-) -> (glam::Vec2, glam::Vec2) {
-    let corners = instances.iter().flat_map(|instance| {
-        let transform = instance.get_global_transform();
-        let bounds = instance
-            .get_mesh()
-            .map(|mesh| mesh.get_aabb())
-            .unwrap_or_default();
-        (0..8).map(move |corner: usize| {
-            let pick = |bit: usize, size: f32| if corner & bit == 0 { 0.0 } else { size };
-            let local = bounds.position
-                + Vector3::new(
-                    pick(1, bounds.size.x),
-                    pick(2, bounds.size.y),
-                    pick(4, bounds.size.z),
-                );
-            let point = transform * local;
-            glam::Vec2::new(point.x, point.z)
-        })
-    });
+fn model_mesh_instances(node: &Gd<Node3D>) -> Vec<Gd<godot::classes::MeshInstance3D>> {
+    let mut instances: Vec<_> = node
+        .clone()
+        .try_cast::<godot::classes::MeshInstance3D>()
+        .into_iter()
+        .collect();
+    instances.extend(
+        node.find_children_ex("*")
+            .type_("MeshInstance3D")
+            .owned(false)
+            .recursive(true)
+            .done()
+            .iter_shared()
+            .filter_map(|node| node.try_cast::<godot::classes::MeshInstance3D>().ok()),
+    );
+    instances
+}
+
+/// XZ bounds of every sampled authored column. The render grid clamps samples to
+/// the source triangle bounds, so no additional gameplay-distance margin is needed.
+fn drape_footprint(anchor: glam::Vec3, sources: &[DrapeSource]) -> (glam::Vec2, glam::Vec2) {
+    let corners = sources
+        .iter()
+        .filter(|(instance, _)| instance.is_instance_valid())
+        .flat_map(|(instance, mesh)| {
+            let transform = instance.get_global_transform();
+            let bounds = mesh.get_aabb();
+            (0..8).map(move |corner: usize| {
+                let pick = |bit: usize, size: f32| if corner & bit == 0 { 0.0 } else { size };
+                let local = bounds.position
+                    + Vector3::new(
+                        pick(1, bounds.size.x),
+                        pick(2, bounds.size.y),
+                        pick(4, bounds.size.z),
+                    );
+                let point = transform * local;
+                glam::Vec2::new(point.x, point.z)
+            })
+        });
     let (low, high) = corners.fold(
         (
             glam::Vec2::new(anchor.x, anchor.z),
@@ -562,8 +619,7 @@ fn drape_footprint(
         ),
         |(low, high), corner| (low.min(corner), high.max(corner)),
     );
-    let margin = glam::Vec2::splat(DRAPE_FOOTPRINT_MARGIN);
-    (low - margin, high + margin)
+    (low, high)
 }
 
 /// Shows `draped` on `instance` as the static ground decal it now is.
@@ -624,11 +680,9 @@ impl DrapeFlights {
     }
 }
 
-/// A hidden kit waiting for its draped batches.
+/// An active kit waiting for its draped ground batches.
 struct KitFlight {
     candidate: crate::spell_effects::DrapeCandidate,
-    /// The kit's visibility before it was hidden.
-    shown: bool,
     inputs: std::sync::Arc<DrapeInputs>,
     batches: Vec<FlightBatch>,
     /// The cache's ground epoch at submission; a result drawn from another is not stored.
@@ -638,6 +692,7 @@ struct KitFlight {
 
 struct FlightBatch {
     instance: Gd<godot::classes::MeshInstance3D>,
+    mesh: Gd<godot::classes::ArrayMesh>,
     key: DrapeKey,
     placement: glam::Affine3A,
     result: Option<Drape>,
@@ -704,14 +759,15 @@ fn log_draped_batch(
         .map(|material| material.get_class().to_string())
         .unwrap_or_else(|| "none".to_string());
     godot_print!(
-        "drape batch {}: vertices={} triangles={} hits={} discarded={} steep={} steep_floor_vertices={} max_edge_span={:.3} min_normal_y={:.3} x={:.2}..{:.2} z={:.2}..{:.2} y={:.2}..{:.2} uv2={} colors={} material={}",
+        "drape batch {}: vertices={} triangles={} hits={} discarded={} steep={} missing_vertices={} missing_triangles={} max_edge_span={:.3} min_normal_y={:.3} x={:.2}..{:.2} z={:.2}..{:.2} y={:.2}..{:.2} uv2={} colors={} material={}",
         instance.get_name(),
         draped.positions.len(),
         draped.triangle_count(),
         draped.dropped,
         draped.discarded,
         draped.steep_discarded,
-        draped.steep_floor_vertices,
+        draped.missing_vertices,
+        draped.missing_triangles,
         draped.max_edge_span,
         draped.min_normal_y,
         min.x,

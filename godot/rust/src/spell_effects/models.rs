@@ -187,7 +187,9 @@ impl SpellEffects {
         if matches!(effect, EffectModel::M2(_)) {
             self.drape_pending.push(super::DrapeCandidate {
                 node: node.clone(),
-                attempts: 0,
+                last_epoch: None,
+                base_plane: 0.0,
+                hidden: Vec::new(),
             });
         }
         Ok(ActiveEffect {

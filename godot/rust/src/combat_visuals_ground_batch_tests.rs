@@ -1,6 +1,6 @@
 //! Authored spell ground batches conform to a stepped surface.
 
-use game_engine_core::ground_drape::{BatchMesh, GroundDrape, MAX_DRAPED_EDGE_SPAN};
+use game_engine_core::ground_drape::{BatchMesh, GroundDrape, ground_plane};
 use glam::{Affine3A, Quat, Vec3};
 use shared::ground::PLAYER_STEP_UP_HEIGHT;
 
@@ -56,7 +56,11 @@ fn death_and_decay_ground_batches_follow_a_step() {
             colors: None,
             indices: &indices,
         };
-        if !drape.is_ground_batch(&mesh, *placement, 0.0) {
+        let Some(base) = ground_plane(&mesh, *placement) else {
+            continue;
+        };
+        assert!(base.abs() < 1e-5, "authored near-origin plane {base}");
+        if !drape.is_ground_batch(&mesh, *placement, base) {
             continue;
         }
         ground_batches += 1;
@@ -82,8 +86,7 @@ fn death_and_decay_ground_batches_follow_a_step() {
             .drape_batch(
                 &mesh,
                 *placement,
-                0.0,
-                PLAYER_STEP_UP_HEIGHT,
+                base,
                 |x, _| Some(step(x)),
                 |x, _, _, _| Some(step(x)),
             )
@@ -114,7 +117,7 @@ fn death_and_decay_ground_batches_follow_a_step() {
             let span = heights.iter().copied().fold(f32::NEG_INFINITY, f32::max)
                 - heights.iter().copied().fold(f32::INFINITY, f32::min);
             assert!(
-                span <= MAX_DRAPED_EDGE_SPAN,
+                span <= PLAYER_STEP_UP_HEIGHT,
                 "kept triangle spans {span}: {heights:?}"
             );
         }
@@ -167,7 +170,6 @@ fn consecration_ground_batch_follows_a_carpet_edge() {
             &mesh,
             *placement,
             0.0,
-            PLAYER_STEP_UP_HEIGHT,
             |_, _| Some(0.0),
             |x, _, _, _| Some(surface(x)),
         ) else {

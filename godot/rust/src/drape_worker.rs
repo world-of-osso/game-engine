@@ -24,7 +24,7 @@ pub(crate) struct DrapeInputs {
     /// The kit's position; its height bounds each column's collision floor search.
     pub anchor: Vec3,
     pub drape: GroundDrape,
-    pub window: f32,
+    pub base_plane: f32,
 }
 
 impl DrapeInputs {
@@ -32,30 +32,25 @@ impl DrapeInputs {
     pub fn floor_at(&self, x: f32, z: f32) -> Option<f32> {
         let terrain = self.heights.height_at(x, z);
         let ground_terrain = if self.global_wmo { None } else { terrain };
-        let collision =
-            self.floors
-                .collision_floor(Vec3::new(x, self.anchor.y, z), ground_terrain, None);
-        terrain.into_iter().chain(collision).max_by(f32::total_cmp)
-    }
-
-    /// The kit's own floor, which places its batches' flat plane.
-    pub fn ground_y(&self) -> f32 {
-        self.floor_at(self.anchor.x, self.anchor.z)
-            .unwrap_or(self.anchor.y)
+        self.floors
+            .collision_floor(Vec3::new(x, self.anchor.y, z), ground_terrain, None)
     }
 
     fn drape(&self, arrays: &BatchArrays, placement: Affine3A) -> Drape {
         let mut scratch = SurfaceScratch::default();
         let mut surface = |x: f32, z: f32, ceiling: f32, floor: f32| {
-            let terrain = self.heights.height_at(x, z);
+            let terrain = if self.global_wmo {
+                None
+            } else {
+                self.heights.height_at(x, z)
+            };
             self.surfaces
                 .visible_surface(&mut scratch, terrain, x, z, floor, ceiling - floor)
         };
         arrays.drape(
             &self.drape,
             placement,
-            self.ground_y(),
-            self.window,
+            self.base_plane,
             &|x, z| self.floor_at(x, z),
             &mut surface,
         )
