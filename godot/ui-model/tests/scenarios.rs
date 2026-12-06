@@ -303,6 +303,98 @@ fn scenarios_bonus_forever_tracks_optional_step_independently_and_clears_on_exit
 }
 
 #[test]
+fn scenarios_bonus_forever_multi_criterion_block_uses_only_the_step_icon() {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    set_thread_skin(ActiveSkin::Forever);
+    // Authored Blackrock Depths optional step1228, three independent criteria.
+    let mut packet = progress(false);
+    packet.map_id = 230;
+    let stage = packet.scenario.as_mut().unwrap();
+    stage.scenario_id = 671;
+    stage.name = "Blackrock Depths".into();
+    stage.title = stage.name.clone();
+    stage.step_id = 1218;
+    stage.description = "Defeat the bosses of Blackrock Depths".into();
+    stage.criteria.clear(); // This registry fixture isolates the optional block.
+    stage.bonus_objectives = vec![ScenarioBonusObjective {
+        step_id: 1228,
+        completed: false,
+        criteria: [
+            (37258, 25083, "Ribbly Screwspigot defeat"),
+            (37259, 25084, "Hurley Blackbreath defeated"),
+            (37260, 25085, "Plugger Spazzring defeated"),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(
+            |(index, (tree_id, criteria_id, description))| AchievementCriterionLine {
+                tree_id,
+                criteria_id,
+                description: description.into(),
+                order_index: index as i32,
+                flags: 0,
+                current: u64::from(index < 2),
+                required: 1,
+                completed: index < 2,
+                progress_supported: true,
+            },
+        )
+        .collect(),
+    }];
+    let mut objectives = ScenarioObjectives::default();
+    assert!(objectives.apply(packet.clone()));
+    let registry = render(&objectives, ActiveSkin::Forever);
+    assert_eq!(
+        text(&registry, "ScenarioBonus1228Criterion0Text"),
+        "1/1 Ribbly Screwspigot defeat"
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1228Criterion0Nub")
+            .is_some()
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1228Criterion0Check")
+            .is_none()
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1228Criterion1Check")
+            .is_none()
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1228Criterion2Nub")
+            .is_none()
+    );
+    let bonus = &mut packet.scenario.as_mut().unwrap().bonus_objectives[0];
+    bonus.completed = true;
+    bonus.criteria[2].current = 1;
+    bonus.criteria[2].completed = true;
+    assert!(objectives.apply(packet));
+    let registry = render(&objectives, ActiveSkin::Forever);
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1228Criterion0Check")
+            .is_some()
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1228Criterion1Check")
+            .is_none()
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioBonus1228Criterion2Check")
+            .is_none()
+    );
+}
+
+#[test]
 fn scenarios_gnomeregan_stage_and_completion_same_elements_both_skins() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
