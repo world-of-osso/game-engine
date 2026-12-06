@@ -72,6 +72,28 @@ class GameObjectRootsTests(unittest.TestCase):
             {200010, 200011, 200012, 200013, 505852},
         )
 
+    def test_real_nonrenderable_templates_do_not_request_models(self):
+        # Actual frozen world templates and Retail GameObjectDisplayInfo rows.
+        csv = self.data / "db2/fixture/GameObjectDisplayInfo.csv"
+        csv.write_text("ID,FileDataID\n628,106869\n7541,106877\n3015,116317\n")
+        write_retail_csv_routes(self.data, csv.parent)
+        self.db.execute("DELETE FROM content_gameobject_template")
+        self.db.executemany(
+            "INSERT INTO content_gameobject_template VALUES(?,?,?)",
+            [(190790, 33, 7541), (190568, 33, 628), (20816, 5, 628),
+             (20808, 15, 3015), (182522, 29, 1287), (182523, 29, 1287),
+             (185324, 30, 1287)],
+        )
+        self.db.commit()
+        _, result = self.seed("all", set())
+        self.assertEqual(
+            {(r["fdid"], r["type"]) for r in result["assets"]},
+            {(106869, "m2"), (116317, "wmo")},
+        )
+        self.assertFalse(any(r["code"] == "missing_metadata_row" for r in result["unresolved"]))
+        m2 = next(r for r in result["assets"] if r["fdid"] == 106869)
+        self.assertEqual([r["reason"] for r in m2["edges"]], ["game object template 20816 display 628"])
+
     def test_missing_display_is_named_without_blocking_other_templates(self):
         self.db.execute("INSERT INTO content_gameobject_template VALUES(202592,5,8100)")
         self.db.commit()

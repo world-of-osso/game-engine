@@ -234,7 +234,12 @@ def seed_icons(graph, catalogs, spells):
                 graph, number(row, key), f"spell {spell} SpellMisc {row['ID']} {key}"
             )
     for spell in sorted(wanted - found):
-        graph.issue("missing_metadata_row", f"SpellMisc SpellID={spell} DifficultyID=0")
+        # Native apply_misc only updates named spells with a readable base row.
+        # Preserve source residuals separately from required metadata joins.
+        graph.issue(
+            "source_spell_misc_absent",
+            f"SpellMisc SpellID={spell} DifficultyID=0: no readable base row; native requests no icon from SpellMisc",
+        )
 
 
 def seed_terrain(graph, config):
@@ -394,6 +399,13 @@ def select_game_object_templates(db, selector, tiles):
     return [templates[entry] for entry in sorted(templates)]
 
 
+# Matches game_objects.rs::game_object_is_renderable and game_object_cursor.
+RENDERABLE_GAME_OBJECT_TYPES = frozenset({
+    0, 1, 3, 5, 6, 7, 8, 10, 15, 17, 18, 19, 22, 23, 24, 34, 35,
+    36, 37, 42, 48, 49, 50,
+})
+
+
 def seed_game_objects(graph, catalogs, db, selector, tiles):
     templates = select_game_object_templates(db, selector, tiles)
     if not templates:
@@ -401,10 +413,12 @@ def seed_game_objects(graph, catalogs, db, selector, tiles):
     if selector == "all":
         graph.issue(
             "game_object_reachability_superset",
-            "all game-object templates, including unspawned/script-summoned objects; not a pruned native-renderable set",
+            "all native-renderable game-object templates, including unspawned/script-summoned objects; not a pruned server-reachable set",
         )
     displays = catalogs.index("GameObjectDisplayInfo")
     for template in templates:
+        if template["type"] not in RENDERABLE_GAME_OBJECT_TYPES:
+            continue
         display = template["display_id"]
         if not display:
             continue
