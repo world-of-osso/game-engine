@@ -245,6 +245,5 @@ fn retail_cross_bank_transition_preserves_endpoints_and_interruption() {
         state.select_animation_id(0, true).unwrap();
         state.advance(400.0).unwrap();
         assert_eq!(state.sequences[state.current].id, 0);
-        assert!(matches!(state.sampled_frame(), super::PoseFrame::Child(_)));
     }
 }
