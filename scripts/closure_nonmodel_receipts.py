@@ -7,7 +7,9 @@ inventories into source identity.
 """
 
 from collections import defaultdict
+import csv
 import hashlib
+import io
 import json
 from pathlib import Path
 import struct
@@ -17,6 +19,88 @@ from db2_source import RETAIL_ROOT_ALIASES
 
 
 SOUND_KINDS = {"ogg", "mp3", "wav", "audio"}
+MATERIAL_TABLE = "db2/forever/ChrCustomizationMaterial.csv"
+MATERIAL_RECEIPT = "provenance/db2-row-receipts/ChrCustomizationMaterial.json"
+MATERIAL_RAW = "provenance/db2-row-receipts/3459652.db2"
+MATERIAL_IDENTITY = {
+    "product": "wow_classic_beta", "build": "1.60.1.70450",
+    "build_key": "84bea4233331e390fda8724c6f91ffa5",
+}
+MATERIAL_FIELDS = ("ID", "ChrModelTextureTargetID", "MaterialResourcesID")
+
+
+def material_tuple_hash(rows):
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow(MATERIAL_FIELDS)
+    writer.writerows(rows)
+    return hashlib.sha256(stream.getvalue().encode()).hexdigest()
+
+
+def authenticated_material_tuples(graph, document):
+    from export_db2_csv import TABLES, read_wdc5
+
+    if document["identity"] != MATERIAL_IDENTITY or document["fdid"] != 3459652:
+        raise ValueError("wrong material row source identity")
+    if not is_hex(document["encoding_key"], 32):
+        raise ValueError("invalid material encoding key")
+    raw_path = graph.data / MATERIAL_RAW
+    entry = record_input(graph, raw_path)
+    raw = raw_path.read_bytes()
+    if (entry is None or entry["sha256"] != document["raw_sha256"]
+            or hashlib.sha256(raw).hexdigest() != document["raw_sha256"]
+            or hashlib.md5(raw).hexdigest() != document["content_key"]):
+        raise ValueError("material raw DB2 identity mismatch")
+    layout, _ = TABLES["ChrCustomizationMaterial"]
+    if document["layout"] != f"{layout:08X}":
+        raise ValueError("material row layout mismatch")
+    records, dropped, _, _ = read_wdc5(raw, layout)
+    if dropped:
+        raise ValueError("material raw DB2 has unreadable rows")
+    selected = document["rows"]
+    tuples = {row[0]: tuple(row) for row in selected}
+    if (not tuples or len(tuples) != len(selected) or selected != sorted(selected)
+            or material_tuple_hash(selected) != document["rows_sha256"]):
+        raise ValueError("invalid selected material tuple inventory")
+    for identity, row in tuples.items():
+        if len(row) != 3 or identity not in records or tuple(records[identity][0]) != row[1:]:
+            raise ValueError(f"material receipt tuple {identity} differs from raw DB2")
+    return tuples
+
+
+def qualified_material_rows(graph, path, product):
+    """Expose only selected, source-authenticated tuples equal to the runtime CSV."""
+    from db2_source import open_csv
+
+    relative = str(path.relative_to(graph.data))
+    entry = record_input(graph, path)
+    if entry is None:
+        return []
+    entry.update(identity_status="unverified", source_product=None, actual_build=None)
+    try:
+        if relative != MATERIAL_TABLE or product != MATERIAL_IDENTITY["product"]:
+            raise ValueError("wrong material row runtime path or product")
+        receipt = graph.data / MATERIAL_RECEIPT
+        if record_input(graph, receipt) is None:
+            return []
+        selected = authenticated_material_tuples(graph, json.loads(receipt.read_text()))
+        with open_csv(path) as stream:
+            rows = list(csv.DictReader(stream))
+        by_id = defaultdict(list)
+        for row in rows:
+            by_id[int(row["ID"])].append(row)
+        admitted = []
+        for identity, expected in selected.items():
+            candidates = by_id[identity]
+            if len(candidates) == 1 and tuple(int(candidates[0][key]) for key in MATERIAL_FIELDS) == expected:
+                admitted.append(candidates[0])
+    except (OSError, ValueError, KeyError, TypeError, IndexError, struct.error) as error:
+        graph.issue("missing_metadata_receipt", f"{relative}: row receipt: {error}")
+        return []
+    entry.update(identity_status="authenticated_selected_rows",
+                 source_product=MATERIAL_IDENTITY["product"], actual_build=MATERIAL_IDENTITY["build"],
+                 row_receipt=MATERIAL_RECEIPT, admitted_rows=len(admitted))
+    return admitted
 
 
 def is_hex(value, size):
