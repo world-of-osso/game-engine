@@ -1,3 +1,7 @@
+## Scenario bonus objectives — 2026-12-06
+
+[Scenario progression](systems/scenarios.md) records DB2 optional-step admission, independent copy-scoped evaluation, snapshot fields and the Retail BonusObjectiveTracker layout.
+
 ## SKPD parent affine palette — 2026-12-06
 
 [Animation](systems/animation.md#independent-affine-palette--2026-12-06) records the reference-client endpoint equation, seven authentic model CPU fixtures, three inspected native A/B sets and the INFERRED cross-bank interpolation policy.
