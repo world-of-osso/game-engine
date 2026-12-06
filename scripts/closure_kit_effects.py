@@ -98,12 +98,16 @@ class KitEffectReferences:
             self.graph.issue("unsupported_spell_kit_effect", reason)
 
     def seed_unit_sounds(self):
-        # The event's unit is conditional; enumerate every authored voice, not a
-        # guessed type-10 -> SoundKit mapping (native spell_visual_voice.rs).
+        # Match native spell_visual_voice.rs::VOICE_COLUMNS. Other fields
+        # include selectors, foreign keys and delays, not native voice kit IDs.
+        fields = (
+            "SoundExertionID", "SoundExertionCriticalID", "SpellCastDirectedSoundID",
+            "WindupSoundID", "WindupCriticalSoundID", "ChargeSoundID",
+            "ChargeCriticalSoundID", "BattleShoutSoundID", "BattleShoutCriticalSoundID",
+            "TauntSoundID", "SoundInjuryID", "SoundInjuryCriticalID", "SoundDeathID",
+        )
         for row in self.catalogs.rows("CreatureSoundData"):
-            for field in row:
-                if field != "ID" and ("Sound" in field or field.startswith("Fidget")):
-                    self.sounds.add(value(row, field))
+            self.sounds.update(value(row, field) for field in fields)
 
     def walk(self, table, identity):
         pending = deque([(table, identity)])
