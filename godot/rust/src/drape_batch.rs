@@ -39,8 +39,12 @@ impl BatchArrays {
         floor_at: &dyn Fn(f32, f32) -> Option<f32>,
         surface_at: &mut dyn FnMut(f32, f32, f32, f32) -> Option<f32>,
     ) -> Drape {
+        let Some(normals) = self.normals.as_deref() else {
+            return Drape::NotGround;
+        };
         let batch = BatchMesh {
             positions: &self.positions,
+            normals,
             uvs: &self.uvs,
             uvs2: self.uvs2.as_deref(),
             colors: self.colors.as_deref(),

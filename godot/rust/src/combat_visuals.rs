@@ -135,13 +135,16 @@ impl GameClient {
     /// A model whose column has no render geometry yet is retried for a bounded number of
     /// frames while the surrounding terrain and world objects spawn.
     fn drape_ground_effects(&mut self) {
+        self.apply_finished_drapes();
         if !self.client_options.graphics.ground_effect_draping_enabled {
+            // Turning the option off affects new kits; finish already submitted work
+            // and discard pending candidates instead of retaining their nodes.
+            drop(self.spell_effects.take_drape_pending());
             return;
         }
-        self.apply_finished_drapes();
         let drape = game_engine_core::ground_drape::GroundDrape::default();
         // A vertex may follow a carpet or one tread, never a wall top or a shelf higher up.
-        let window = game_engine_core::ground_drape::MAX_SURFACE_RISE;
+        let window = shared::ground::PLAYER_STEP_UP_HEIGHT;
         let frame = self.frame_id;
         let space = self
             .world

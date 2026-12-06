@@ -1,9 +1,8 @@
 //! Authored spell ground batches conform to a stepped surface.
 
-use game_engine_core::ground_drape::{
-    BatchMesh, GroundDrape, MAX_DRAPED_EDGE_SPAN, MAX_SURFACE_RISE,
-};
+use game_engine_core::ground_drape::{BatchMesh, GroundDrape, MAX_DRAPED_EDGE_SPAN};
 use glam::{Affine3A, Quat, Vec3};
+use shared::ground::PLAYER_STEP_UP_HEIGHT;
 
 /// Death and Decay's ground kit (visual 173378, kit 230208) draws two flat quads.
 const GROUND_KIT_MODEL: u32 = 1_522_961;
@@ -48,6 +47,7 @@ fn death_and_decay_ground_batches_follow_a_step() {
         let indices: Vec<u32> = arrays.indices.iter().map(|&index| index as u32).collect();
         let mesh = BatchMesh {
             positions: &arrays.positions,
+            normals: &arrays.normals,
             uvs: &arrays.uv,
             uvs2: Some(&arrays.uv2),
             colors: None,
@@ -80,7 +80,7 @@ fn death_and_decay_ground_batches_follow_a_step() {
                 &mesh,
                 *placement,
                 0.0,
-                MAX_SURFACE_RISE,
+                PLAYER_STEP_UP_HEIGHT,
                 |x, _| Some(step(x)),
                 |x, _, _, _| Some(step(x)),
             )

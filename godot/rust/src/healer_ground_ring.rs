@@ -871,7 +871,7 @@ fn surface_under(context: &mut DrapeContext<'_>, x: f32, z: f32, near: f32) -> O
             x,
             z,
             floor,
-            game_engine_core::ground_drape::MAX_SURFACE_RISE,
+            shared::ground::PLAYER_STEP_UP_HEIGHT,
             context.frame,
         )
         .or(Some(floor))
