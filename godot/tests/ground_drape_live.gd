@@ -31,7 +31,7 @@ func run_test() -> void:
 	if error != "":
 		fail(error)
 		return
-	if not await enter_world():
+	if not await enter_drape_world():
 		return
 	if client.preview_world_skin(true) != "" or client.account_state().ui_skin != "Forever":
 		fail("Forever interface unavailable")
@@ -122,6 +122,36 @@ func run_test() -> void:
 	print("GROUND_DRAPE_LIVE PASS case=", drape_case, " spell=", spell, " skin=Forever")
 	client.free()
 	quit(0)
+
+## Wait for the actual roster's reveal and enabled button before delivering input.
+func enter_drape_world() -> bool:
+	if not await wait_until(func():
+		var state: Dictionary = client.account_state()
+		var ui := client.get_node_or_null("CharacterSelectUI")
+		if not state.reply_received or state.screen != "CharacterSelect" or state.character_count != 1 or ui == null:
+			return false
+		var enter := ui.find_child("EnterWorld", true, false) as BaseButton
+		return enter != null and enter.is_visible_in_tree() and not enter.disabled
+	, 120000, "revealed roster and enabled EnterWorld"):
+		return false
+	var ui := client.get_node("CharacterSelectUI")
+	var roster_name := ui.find_child("CharCard_0Name", true, false) as Label
+	if roster_name == null or roster_name.text != character:
+		fail("The roster does not contain " + character)
+		return false
+	var enter := ui.find_child("EnterWorld", true, false) as BaseButton
+	var at := enter.get_global_rect().get_center()
+	root.notify_mouse_entered()
+	await pointer(at)
+	await mouse(at, MOUSE_BUTTON_LEFT, true)
+	await mouse(at, MOUSE_BUTTON_LEFT, false)
+	if not await wait_until(func():
+		var state: Dictionary = client.account_state()
+		return state.screen == "InWorld" and state.selected_character_name == character and state.local_server_position != null and state.terrain.pending_count == 0 and not state.terrain.parsed_tiles.is_empty()
+	, 240000, "enter named private character"):
+		return false
+	await wait_frames(60)
+	return true
 
 func objects_idle() -> bool:
 	var state: Dictionary = JSON.parse_string(client.preview_objects_debug())
