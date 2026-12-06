@@ -1,3 +1,7 @@
+## Kotmogu carrier auras — 2026-12-06
+
+[Battlegrounds](systems/battlegrounds.md#kotmogu-carrier-auras-and-natural-victory--2026-12-06) records the source aura/kill tests, natural Forever 1500–252 result, measured zero currency deltas and independently verified return positions.
+
 ## Selected DB2 material rows — 2026-12-06
 
 [Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records the Beta 70450 row receipt boundary, including the follow-up singleton TextureFileData resource joins; no whole-table promotion.
