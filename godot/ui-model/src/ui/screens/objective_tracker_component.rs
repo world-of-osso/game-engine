@@ -531,10 +531,14 @@ fn scenario_criteria(scenario: &ScenarioStage, height: &mut f32, scale: f32) -> 
     elements
 }
 
-fn scenario_objective_line(name: &str, line: &ObjectiveLine, top: &mut f32, scale: f32) -> Element {
-    let lines = wrapped_line_count(&line.text, BLOCK_W - DASH_W, LINE_FONT)
+fn scenario_caption_height(text: &str) -> f32 {
+    let lines = wrapped_line_count(text, BLOCK_W - DASH_W, LINE_FONT)
         .clamp(1, SCENARIO_CRITERION_MAX_LINES);
-    let text_height = lines as f32 * line_height(LINE_FONT);
+    lines as f32 * line_height(LINE_FONT)
+}
+
+fn scenario_objective_line(name: &str, line: &ObjectiveLine, top: &mut f32, scale: f32) -> Element {
+    let text_height = scenario_caption_height(&line.text);
     let mut elements = objective_line(name, line, *top, scale, Some(text_height));
     if line.style == ObjectiveLineStyle::InProgress {
         elements.extend(atlas_texture(
@@ -759,9 +763,7 @@ fn scenario_bonus_block(bonus: &ScenarioBonusObjective, top: &mut f32, scale: f3
                 ObjectiveLineStyle::InProgress
             },
         };
-        let lines = wrapped_line_count(&line.text, BLOCK_W - DASH_W, LINE_FONT)
-            .clamp(1, SCENARIO_CRITERION_MAX_LINES);
-        let text_height = lines as f32 * line_height(LINE_FONT);
+        let text_height = scenario_caption_height(&line.text);
         *top += LINE_SPACING;
         elements.extend(objective_caption(
             &name,
@@ -771,20 +773,24 @@ fn scenario_bonus_block(bonus: &ScenarioBonusObjective, top: &mut f32, scale: f3
             Some(text_height),
         ));
         if index == 0 {
-            let (suffix, art) = if bonus.completed {
-                ("Check", &TRACKER_CHECK)
-            } else {
-                ("Nub", &crate::quest_art::TRACKER_NUB)
-            };
-            elements.extend(atlas_texture(
-                format!("{name}{suffix}"),
-                art,
-                scaled((BLOCK_OFFSET_X - 10.0, *top - 2.0, 16.0, 16.0), scale),
-            ));
+            elements.extend(scenario_bonus_icon(&name, bonus.completed, *top, scale));
         }
         *top += text_height;
     }
     elements
+}
+
+fn scenario_bonus_icon(name: &str, completed: bool, top: f32, scale: f32) -> Element {
+    let (suffix, art) = if completed {
+        ("Check", &TRACKER_CHECK)
+    } else {
+        ("Nub", &crate::quest_art::TRACKER_NUB)
+    };
+    atlas_texture(
+        format!("{name}{suffix}"),
+        art,
+        scaled((BLOCK_OFFSET_X - 10.0, top - 2.0, 16.0, 16.0), scale),
+    )
 }
 
 fn header_text(name: &str, text: &str, top: f32, scale: f32) -> Element {
