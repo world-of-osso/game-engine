@@ -517,6 +517,11 @@ fn graphics_items(graphics: &GraphicsOptionsView, open: Option<&OptionsDropdownM
         ),
         bloom_items(graphics),
         particle_density_item(graphics),
+        toggle_row(
+            "ground_effect_draping_enabled",
+            "Ground Effect Draping",
+            graphics.ground_effect_draping_enabled,
+        ),
     ]
     .into_iter()
     .flatten()

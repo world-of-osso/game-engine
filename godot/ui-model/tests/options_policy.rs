@@ -266,6 +266,31 @@ fn water_scene_reflections_only_change_after_graphics_apply() {
 }
 
 #[test]
+fn ground_effect_draping_defaults_on_and_changes_on_apply() {
+    let mut model = model();
+    let mut output = GraphicsOptionsFile::default();
+    assert!(output.ground_effect_draping_enabled);
+    assert!(apply_toggle("ground_effect_draping_enabled", &mut model));
+    assert!(model.committed_graphics.ground_effect_draping_enabled);
+    assert!(
+        !build_view_model(&model)
+            .options
+            .graphics
+            .ground_effect_draping_enabled
+    );
+    let snapshot = apply_snapshot(&mut model);
+    apply_graphics_file_snapshot(&mut output, &snapshot.graphics);
+    assert!(!output.ground_effect_draping_enabled);
+    let mut reopened = model;
+    reopened.draft_graphics = graphics_draft_from_file(&output);
+    assert!(!reopened.draft_graphics.ground_effect_draping_enabled);
+    reset_category_defaults(&mut reopened);
+    let snapshot = apply_snapshot(&mut reopened);
+    apply_graphics_file_snapshot(&mut output, &snapshot.graphics);
+    assert!(output.ground_effect_draping_enabled);
+}
+
+#[test]
 fn camera_and_nameplate_actions_preserve_existing_bounds_and_resets() {
     let mut m = model();
     m.category = OptionsCategory::Camera;

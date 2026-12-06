@@ -45,6 +45,7 @@ fn model() -> GameMenuViewModel {
                 bloom_intensity: 0.08,
                 ssao_enabled: false,
                 water_scene_reflections: false,
+                ground_effect_draping_enabled: true,
             },
             sound: SoundOptionsView {
                 muted: false,
