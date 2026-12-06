@@ -4,7 +4,13 @@
 
 Officer Jaxon (entry14423, spawn20313917) carries aura18950: visual8089 → event3123 → kit7034 → attachment279645 → effect3253 → model165945 on attachment20. A Forever before capture shows this eye to a non-stealthed viewer. The [visibility policy and source limits](../../specs/spell-visuals.md#detection-aura-visibility-2026-10-31) distinguish the Retail observation from the approved aura-type generalization; no DB2 visibility bit was established. The client reevaluates held aura kits when viewer concealment changes.
 
-The Godot client plays each spell's Retail visual kits on replicated units. That means the caster's cast animation, the kit M2 models on attachment points, missiles, and impact kits on hit units. The data is the spell visual DB2 chain, exported from local CASC 12.1.0.69933. Server `SpellGo` and replicated `CastState` drive it. Melee swings and hit reactions come from `CombatEvent` (see [[animation]]).
+The Godot client plays each spell's Retail visual kits on replicated units. That means the caster's cast animation, the kit models on attachment points, missiles, and impact kits on hit units. The data is the spell visual DB2 chain, exported from local CASC 12.1.0.69933. Server `SpellGo` and replicated `CastState` drive it. Melee swings and hit reactions come from `CombatEvent` (see [[animation]]).
+
+## Authored WMO attachments — 2026-12-05
+
+VERIFIED: SpellVisualEffectName 45813 points to WMO 4928485. Attach 550625 in kit 216270 is selected for difficulty-0 spell 470239 and lasts from AuraStart to AuraEnd. The native loader now selects a model kind once from the product-specific receipt and listfile; an incompatible header fails without another parser attempt. The WMO path loads the root, groups and materials, attaches the scene at the authored transform, and follows the held aura's lifetime without M2 clips, particles, ribbons or ground draping. A one-shot WMO without an authored duration fails explicitly. Modern Retail loader parity is UNVERIFIED.
+
+VERIFIED by the owned UDP `native_input_fixture wmo-kind` on extracted-only data: 4928485 attached and detached on aura removal; ordinary M2 aura model 960850 still attached and detached. The same resolver rendered generic GO entry 20816, display 628, WMO 106869 (38 meshes); the type-15 WMO collision and ordinary M2 GO remained intact. The Forever capture is `/syncthing/AgentShared/2026-12-05/p4-wmo-go/guardtower-106869-forever.png`. See [authored model kind](../../specs/authored-model-kind.md) for the tested contract and unverified missile boundary.
 
 ## Data
 

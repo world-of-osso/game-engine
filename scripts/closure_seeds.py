@@ -406,6 +406,19 @@ RENDERABLE_GAME_OBJECT_TYPES = frozenset({
 })
 
 
+def authored_model_kind(graph, fdid, reason):
+    path = graph.paths.get(fdid, "")
+    listed = path.rsplit(".", 1)[-1].lower()
+    receipts = getattr(graph, "receipts", {})
+    kinds = {kind for kind in ("m2", "wmo") if (graph.product, fdid, kind) in receipts}
+    if listed in {"m2", "wmo"}:
+        kinds.add(listed)
+    if len(kinds) == 1:
+        return next(iter(kinds))
+    graph.issue("unresolved_model_kind", f"{reason}: FDID {fdid} path {path!r} kinds {sorted(kinds)}", fdid)
+    return None
+
+
 def seed_game_objects(graph, catalogs, db, selector, tiles):
     templates = select_game_object_templates(db, selector, tiles)
     if not templates:
@@ -429,13 +442,11 @@ def seed_game_objects(graph, catalogs, db, selector, tiles):
                 f"GameObjectDisplayInfo ID={display} FileDataID for template {template['entry']}",
             )
             continue
-        # Native game_objects::load_visual dispatches only type15 map transports to WMO.
-        kind = "wmo" if template["type"] == 15 else "m2"
-        graph.add(
-            number(row, "FileDataID"),
-            kind,
-            f"game object template {template['entry']} display {display}",
-        )
+        fdid = number(row, "FileDataID")
+        reason = f"game object template {template['entry']} display {display}"
+        kind = authored_model_kind(graph, fdid, reason)
+        if kind is not None:
+            graph.add(fdid, kind, reason)
     return templates
 
 

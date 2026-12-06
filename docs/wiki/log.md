@@ -1,3 +1,7 @@
+## Authored model kind — 2026-12-05
+
+[Spell visuals](systems/spell-visuals.md#authored-wmo-attachments--2026-12-05) records shared native kind selection, actual generic GO 106869 and WMO aura 4928485, clean loopback M2/transport controls, and the unverified Retail parity and missile boundaries.
+
 ## Native spell MP3 paths — 2026-12-05
 
 [Sound](systems/sound.md#native-spell-visual-kit-sounds) records byte-based Ogg/MP3 playback at the unchanged spell path and native decode qualification for non-Ogg receipt bytes.

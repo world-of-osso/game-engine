@@ -93,6 +93,8 @@ mod swimming;
 mod trade;
 #[path = "native_input_fixture/ui_ownership.rs"]
 mod ui_ownership;
+#[path = "native_input_fixture/wmo_kind.rs"]
+mod wmo_kind;
 
 const NAME: &str = "Input Fixture";
 const SWIM_START: [f32; 3] = [-8558.0, 144.960_08, 522.0];
@@ -132,6 +134,7 @@ enum StartupScreen {
     BagsDrag,
     Bank,
     GuildBank,
+    WmoKind,
     Footsteps,
     ResetWindows,
     SettingsReload,
@@ -168,6 +171,7 @@ impl StartupScreen {
             Some("bags-drag") => Self::BagsDrag,
             Some("bank") => Self::Bank,
             Some("guild-bank") => Self::GuildBank,
+            Some("wmo-kind") => Self::WmoKind,
             Some("footsteps") => Self::Footsteps,
             Some("reset-windows") => Self::ResetWindows,
             Some("settings-reload") => Self::SettingsReload,
@@ -212,6 +216,7 @@ impl StartupScreen {
             | Self::BagsDrag
             | Self::Bank
             | Self::GuildBank
+            | Self::WmoKind
             | Self::Footsteps
             | Self::ResetWindows
             | Self::SettingsReload
@@ -487,6 +492,7 @@ fn fixture_script(screen: StartupScreen) -> &'static str {
         StartupScreen::BagsDrag => "res://tests/world_bags_drag_flow.gd",
         StartupScreen::Bank => "res://tests/world_bank_flow.gd",
         StartupScreen::GuildBank => "res://tests/world_guild_bank_flow.gd",
+        StartupScreen::WmoKind => "res://tests/world_authored_model_kind.gd",
         StartupScreen::PortalParticlesEnabled | StartupScreen::PortalParticlesDisabled => {
             "res://tests/world_portal_particles_flow.gd"
         }
@@ -531,6 +537,7 @@ fn launch_godot(
             | StartupScreen::BagsDrag
             | StartupScreen::Bank
             | StartupScreen::GuildBank
+            | StartupScreen::WmoKind
             | StartupScreen::Footsteps
             | StartupScreen::ResetWindows
             | StartupScreen::PortalParticlesEnabled
@@ -594,6 +601,7 @@ fn launch_godot(
                         | StartupScreen::BagsDrag
                         | StartupScreen::Bank
                         | StartupScreen::GuildBank
+                        | StartupScreen::WmoKind
                         | StartupScreen::Footsteps
                         | StartupScreen::ResetWindows
                         | StartupScreen::SettingsReload
@@ -1670,6 +1678,7 @@ fn main() {
             | StartupScreen::BagsDrag
             | StartupScreen::Bank
             | StartupScreen::GuildBank
+            | StartupScreen::WmoKind
             | StartupScreen::Footsteps
             | StartupScreen::ResetWindows
             | StartupScreen::PortalParticlesEnabled
@@ -1725,6 +1734,7 @@ fn main() {
         StartupScreen::BagsCursor => bags_cursor::run(&mut app, &mut child, lines, reader),
         StartupScreen::BagsDrag => bags_drag::run(&mut app, &mut child, lines, reader),
         StartupScreen::Bank => bank::run(&mut app, &mut child, lines, reader),
+        StartupScreen::WmoKind => wmo_kind::run(&mut app, &mut child, lines, reader),
         StartupScreen::GuildBank => {
             guild_bank::install(&mut app);
             guild_bank::run(&mut app, &mut child, lines, reader)

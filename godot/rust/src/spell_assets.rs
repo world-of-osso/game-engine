@@ -10,15 +10,21 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use game_engine_core::asset_loader::{AssetLoader, Priority};
+use game_engine_core::m2;
 use game_engine_core::spell_visual::{KitSound, SpellVisualCatalog, VisualEvent};
-use game_engine_core::{blp, m2};
 use godot::prelude::*;
 use osso_asset_resolver::CascListfileResolver;
 
-use crate::assets::creature::{cache_model_files, cache_model_textures, local_resolver};
-use crate::assets::material::insert_shared_texture;
+use crate::assets::creature::{
+    DecodedTextures, asset_root, authored_model_resolver, cache_model_files, cache_model_textures,
+    decode_new_textures, load_asset_index, local_resolver, model_texture_dir,
+    publish_decoded_texture,
+};
+use crate::assets::model_kind::{ModelKind, resolve_model_kind};
 use crate::assets::read_model_file;
 use crate::particles::ModelParticles;
+use crate::wmo::assets::{NativeWmoAsset, read_wmo_with_product};
+use game_engine_core::asset_product::AssetProduct;
 
 /// Two workers: one long extraction (a cold CASC read) does not hold up the next asset.
 const WORKERS: usize = 2;
@@ -35,6 +41,7 @@ pub(crate) enum SpellAsset {
 /// A worker's result.
 pub(crate) enum Loaded {
     Model(Box<ModelFiles>),
+    Wmo(Box<WmoFiles>),
     /// Authored audio bytes.
     Sound(Vec<u8>),
 }
@@ -43,19 +50,29 @@ pub(crate) enum Loaded {
 pub(crate) struct ModelFiles {
     path: PathBuf,
     model: m2::Model,
-    textures: Vec<(u32, blp::GpuImage)>,
+    textures: DecodedTextures,
 }
 
 /// A parsed kit model, reused by every kit that attaches it.
-pub(crate) struct EffectModel {
+pub(crate) enum EffectModel {
+    M2(Box<M2EffectModel>),
+    Wmo(Box<WmoFiles>),
+}
+
+pub(crate) struct M2EffectModel {
     pub path: GString,
+    pub texture_dir: PathBuf,
     pub model: m2::Model,
     pub particles: Option<Rc<ModelParticles>>,
 }
 
+pub(crate) struct WmoFiles {
+    pub asset: NativeWmoAsset,
+    pub resolver: Arc<CascListfileResolver>,
+}
+
 pub(crate) struct SpellAssets {
     loader: AssetLoader<SpellAsset, Loaded>,
-    texture_dir: PathBuf,
     /// Arrived models waiting for their main-thread textures.
     arrived: VecDeque<(u32, ModelFiles)>,
     models: HashMap<u32, Result<Rc<EffectModel>, String>>,
@@ -65,15 +82,12 @@ pub(crate) struct SpellAssets {
 impl SpellAssets {
     pub fn new(data_root: PathBuf) -> Self {
         let resolver = Arc::new(local_resolver(&data_root));
-        let texture_dir = data_root.join("textures");
         let loader =
             AssetLoader::new(
                 "spell-assets",
                 WORKERS,
                 move |&asset: &SpellAsset| match asset {
-                    SpellAsset::Model(fdid) => load_model(&resolver, &data_root, fdid)
-                        .map(Box::new)
-                        .map(Loaded::Model)
+                    SpellAsset::Model(fdid) => load_effect_model(&resolver, &data_root, fdid)
                         .map_err(|error| format!("Spell effect model {fdid}: {error}")),
                     SpellAsset::Sound(fdid) => {
                         load_sound(&resolver, &data_root, fdid).map(Loaded::Sound)
@@ -82,7 +96,6 @@ impl SpellAssets {
             );
         Self {
             loader,
-            texture_dir,
             arrived: VecDeque::new(),
             models: HashMap::new(),
             sounds: HashMap::new(),
@@ -118,6 +131,10 @@ impl SpellAssets {
                 (SpellAsset::Model(fdid), Ok(Loaded::Model(files))) => {
                     self.arrived.push_back((fdid, *files));
                 }
+                (SpellAsset::Model(fdid), Ok(Loaded::Wmo(files))) => {
+                    self.models
+                        .insert(fdid, Ok(Rc::new(EffectModel::Wmo(files))));
+                }
                 (SpellAsset::Sound(fdid), Ok(Loaded::Sound(bytes))) => {
                     self.sounds.insert(fdid, Ok(bytes.into()));
                 }
@@ -147,17 +164,18 @@ impl SpellAssets {
 
     /// Main thread: the model's textures and particles.
     fn finish_model(&self, fdid: u32, files: ModelFiles) -> Result<Rc<EffectModel>, String> {
-        for (texture, image) in files.textures {
-            insert_shared_texture(texture, &self.texture_dir, image)
+        for (address, image) in files.textures {
+            publish_decoded_texture(address, image)
                 .map_err(|error| format!("Spell effect model {fdid}: {error}"))?;
         }
-        // Its textures were just registered under `texture_dir`, the shared-texture key.
-        let particles = ModelParticles::from_model(fdid, &files.model, self.texture_dir.clone());
-        Ok(Rc::new(EffectModel {
+        let texture_dir = model_texture_dir(&files.path)?;
+        let particles = ModelParticles::from_model(fdid, &files.model, texture_dir.clone());
+        Ok(Rc::new(EffectModel::M2(Box::new(M2EffectModel {
             path: GString::from(files.path.to_string_lossy().as_ref()),
+            texture_dir,
             model: files.model,
             particles,
-        }))
+        }))))
     }
 }
 
@@ -201,6 +219,40 @@ pub(crate) fn sound_assets(sound: &KitSound) -> impl Iterator<Item = SpellAsset>
         .map(|file| SpellAsset::Sound(file.fdid))
 }
 
+fn load_effect_model(
+    resolver: &CascListfileResolver,
+    data_root: &Path,
+    fdid: u32,
+) -> Result<Loaded, String> {
+    match resolve_model_kind(data_root, AssetProduct::Retail, fdid, resolver)? {
+        ModelKind::M2 => {
+            let scoped = if data_root.join("cache/model-asset-index.json").is_file()
+                && load_asset_index(data_root)?
+                    .receipt(AssetProduct::Retail, fdid, "m2")
+                    .is_ok()
+            {
+                Some(authored_model_resolver(
+                    data_root,
+                    AssetProduct::Retail,
+                    fdid,
+                )?)
+            } else {
+                None
+            };
+            load_model(scoped.as_deref().unwrap_or(resolver), data_root, fdid)
+                .map(Box::new)
+                .map(Loaded::Model)
+        }
+        ModelKind::Wmo => {
+            let resolver =
+                crate::assets::creature::wmo_resolver(data_root, AssetProduct::Retail, fdid)?;
+            let asset =
+                read_wmo_with_product(&resolver, data_root, fdid, Some(AssetProduct::Retail))?;
+            Ok(Loaded::Wmo(Box::new(WmoFiles { asset, resolver })))
+        }
+    }
+}
+
 /// Worker: extract model `fdid` and its companions and textures, parse it and decode
 /// the textures it has (a texture missing from local CASC stays the material loader's
 /// reported missing FDID).
@@ -211,18 +263,8 @@ fn load_model(
 ) -> Result<ModelFiles, String> {
     let path = cache_model_files(resolver, data_root, fdid)?;
     let model = read_model_file(&path)?;
-    let textures = cache_model_textures(resolver, data_root, &[0; 3], &model)?
-        .into_iter()
-        .filter_map(|texture| {
-            let file = data_root.join("textures").join(format!("{texture}.blp"));
-            let bytes = std::fs::read(&file).ok()?;
-            Some(
-                blp::decode_gpu(&bytes)
-                    .map(|image| (texture, image))
-                    .map_err(|error| format!("Texture {texture}: {error}")),
-            )
-        })
-        .collect::<Result<Vec<_>, String>>()?;
+    let fdids = cache_model_textures(resolver, data_root, &[0; 3], &model)?;
+    let textures = decode_new_textures(asset_root(&path)?, &fdids)?;
     Ok(ModelFiles {
         path,
         model,

@@ -31,20 +31,12 @@ pub(crate) const GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT: u8 = 15;
 /// (`wmo/global.rs` adds the placement's own set on top; a game object has none).
 const DEFAULT_DOODAD_SETS: [u16; 1] = [0];
 
-/// The WMO root `fdid` and its groups; the local listfile must name it a `.wmo`.
+/// Read a selected WMO root and its groups. The WMO parser validates the root header.
 fn read_transport_wmo(
     data_root: &Path,
     fdid: u32,
 ) -> Result<(NativeWmoAsset, Arc<CascListfileResolver>), String> {
     let resolver = crate::assets::creature::wmo_resolver(data_root, AssetProduct::Retail, fdid)?;
-    let path = resolver
-        .resolve_path(fdid)
-        .ok_or_else(|| format!("Transport display FDID {fdid} is not in the listfile"))?;
-    if !path.ends_with(".wmo") {
-        return Err(format!(
-            "Transport display FDID {fdid} is {path}, not a WMO root"
-        ));
-    }
     let asset = read_wmo_with_product(&resolver, data_root, fdid, Some(AssetProduct::Retail))?;
     Ok((asset, resolver))
 }
@@ -80,6 +72,23 @@ pub(super) fn load_object_wmo(
     }
     asset.fit_drawn_batches(part.fit);
     draw_wmo(&asset, &resolver, data_root, part.fit, light)
+}
+
+/// A normal display WMO shares the root/group renderer, not transport-only semantics.
+pub(super) fn load_display_wmo(
+    data_root: &Path,
+    fdid: u32,
+    light: Option<&TerrainLight>,
+) -> Result<Gd<Node3D>, String> {
+    let (asset, resolver) = read_transport_wmo(data_root, fdid)?;
+    let ObjectWmo {
+        mut node, bounds, ..
+    } = draw_wmo(&asset, &resolver, data_root, WmoPartFit::Native, light)?;
+    node.set_name("GameObjectModel");
+    node.set_meta(crate::assets::M2_BOUNDS_META, &bounds.to_variant());
+    node.set_meta("model_file_data_id", &(fdid as i64).to_variant());
+    node.set_rotation(Vector3::new(0.0, super::MODEL_YAW, 0.0));
+    Ok(node)
 }
 
 fn draw_wmo(
@@ -279,6 +288,13 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn receipt_only_fixture() -> PathBuf {
+        receipt_only_fixture_as(
+            307812,
+            "world/wmo/northrend/buildings/human/nd_alliancegunship_bg.wmo",
+        )
+    }
+
+    fn receipt_only_fixture_as(root_fdid: u32, root_name: &str) -> PathBuf {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let data = std::env::temp_dir().join(format!(
@@ -293,12 +309,12 @@ pub(crate) mod tests {
         std::fs::create_dir_all(data.join("db2/active")).unwrap();
         std::fs::write(
             data.join("community-listfile.csv"),
-            "307812;world/wmo/northrend/buildings/human/nd_alliancegunship_bg.wmo\n",
+            format!("{root_fdid};{root_name}\n"),
         )
         .unwrap();
         std::fs::write(
             data.join("db2/active/GameObjectDisplayInfo.csv"),
-            "ID,FileDataID\n9002,307812\n",
+            format!("ID,FileDataID\n9002,{root_fdid}\n"),
         )
         .unwrap();
         crate::routed_db2_fixture::write_routes(
@@ -334,6 +350,11 @@ pub(crate) mod tests {
                 flat_texture_written = true;
                 continue;
             }
+            let fdid = if fdid == 307812 && kind == "wmo" {
+                root_fdid
+            } else {
+                fdid
+            };
             let path = format!("products/wow/{key}/{directory}/{fdid}.{kind}");
             std::fs::create_dir_all(data.join(&path).parent().unwrap()).unwrap();
             std::fs::write(data.join(&path), &bytes).unwrap();
@@ -420,14 +441,25 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn m2_displays_are_not_read_as_transport_wmos() {
-        let data = data_root();
-        // Goldshire Mailbox display 1907 is the M2 FDID 199999.
-        let error = read_transport_wmo(&data, 199999)
-            .err()
-            .expect("an M2 FDID is not a WMO root");
-        assert!(error.contains("199999"), "{error}");
-        assert!(error.contains(".m2"), "{error}");
+    fn selected_wmo_receipt_loads_game_object_without_listfile_kind() {
+        use crate::assets::model_kind::{ModelKind, resolve_model_kind};
+        // Use the real gunship bytes and GFID chain at a fixture-only FDID so
+        // the shared local listfile cache cannot supply the original WMO name.
+        let fdid = 4_000_000_000;
+        let data = receipt_only_fixture_as(fdid, "world/gunship");
+        let resolver =
+            crate::assets::creature::wmo_resolver(&data, AssetProduct::Retail, fdid).unwrap();
+        assert_eq!(
+            resolver.resolve_path(fdid).as_deref(),
+            Some("world/gunship")
+        );
+        let kind = resolve_model_kind(&data, AssetProduct::Retail, fdid, &resolver).unwrap();
+        assert_eq!(kind, ModelKind::Wmo);
+        let (asset, _) = read_transport_wmo(&data, fdid).unwrap();
+        assert_eq!(asset.root_fdid, fdid);
+        assert_eq!(asset.groups.len(), 5);
+        assert!(!collision_faces(&asset).is_empty());
+        std::fs::remove_dir_all(data).unwrap();
     }
 
     #[test]
