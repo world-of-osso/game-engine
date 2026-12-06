@@ -1,3 +1,7 @@
+## Selected DB2 material rows — 2026-12-06
+
+[Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records the Beta 70450 row receipt boundary; no whole-table promotion.
+
 ## Authored model kind — 2026-12-05
 
 [Spell visuals](systems/spell-visuals.md#authored-wmo-attachments--2026-12-05) records shared native kind selection, actual generic GO 106869 and WMO aura 4928485, clean loopback M2/transport controls, and the unverified Retail parity and missile boundaries.

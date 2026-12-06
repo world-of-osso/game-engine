@@ -99,9 +99,13 @@ def qualified_material_rows(graph, path, product):
     except (OSError, ValueError, KeyError, TypeError, IndexError, struct.error) as error:
         graph.issue("missing_metadata_receipt", f"{relative}: row receipt: {error}")
         return []
-    entry.update(identity_status="authenticated_selected_rows",
-                 source_product=MATERIAL_IDENTITY["product"], actual_build=MATERIAL_IDENTITY["build"],
-                 row_receipt=MATERIAL_RECEIPT, admitted_rows=len(admitted))
+    entry.update(
+        identity_status="authenticated_selected_rows",
+        row_source_product=MATERIAL_IDENTITY["product"],
+        row_actual_build=MATERIAL_IDENTITY["build"],
+        row_receipt=MATERIAL_RECEIPT,
+        admitted_rows=len(admitted),
+    )
     return admitted
 
 
@@ -203,6 +207,12 @@ def verify_table(graph, path, name, *, product=None, receipt_path=None):
     graph.db2_policy_exclusions.pop(relative, None)
     entry = record_input(graph, path)
     if entry is None:
+        return False
+    if relative == MATERIAL_TABLE:
+        entry.setdefault("identity_status", "unverified")
+        entry.setdefault("source_product", None)
+        entry.setdefault("actual_build", None)
+        graph.issue("missing_metadata_receipt", f"{relative}: only selected-row admission is supported")
         return False
     entry.update(identity_status="unverified", source_product=None, actual_build=None)
     requested = product if product is not None else graph.product

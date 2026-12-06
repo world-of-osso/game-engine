@@ -63,6 +63,10 @@ class MaterialRowReceiptTests(unittest.TestCase):
             self.assertIsNone(appearance.required('ChrCustomizationMaterial', 104354))
             self.assertEqual(graph.inputs[MATERIAL_TABLE]['identity_status'], 'authenticated_selected_rows')
             self.assertEqual(graph.inputs[MATERIAL_TABLE]['admitted_rows'], 1)
+            self.assertIsNone(graph.inputs[MATERIAL_TABLE]['actual_build'])
+            self.assertEqual(graph.inputs[MATERIAL_TABLE]['row_actual_build'], '1.60.1.70450')
+            self.assertFalse(graph.verify_metadata(data / MATERIAL_TABLE, 'ChrCustomizationMaterial'))
+            self.assertEqual(graph.inputs[MATERIAL_TABLE]['identity_status'], 'authenticated_selected_rows')
             self.assertEqual({reason for code, reason, *_ in graph.unresolved if code == 'missing_metadata_row'},
                              {'ChrCustomizationMaterial ID=203457', 'ChrCustomizationMaterial ID=104354'})
 
