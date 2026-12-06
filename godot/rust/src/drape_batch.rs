@@ -89,6 +89,72 @@ pub(crate) fn winding_normals_are_inward(
     agreement < 0.0
 }
 
+/// Recover the exactly vertical directions from ArrayMesh's octahedral UNORM16 normals.
+/// Godot's rendering_server.cpp ARRAY_NORMAL writer truncates each encoded component
+/// to u16, then surface_get_arrays decodes the stored coordinates. Match only the two
+/// encoded vertical directions (within float32 rounding), not a yard or angle threshold.
+fn decode_authored_axis(normal: Vector3) -> [f32; 3] {
+    let max = f32::from(u16::MAX);
+    let middle = f32::from(u16::MAX / 2) / max;
+    let axis = if normal.y >= 0.0 {
+        Vector3::UP
+    } else {
+        Vector3::DOWN
+    };
+    let end = if normal.y >= 0.0 { 1.0 } else { 0.0 };
+    let encoded_axis = Vector3::octahedron_decode(Vector2::new(middle, end));
+    let delta = normal - encoded_axis;
+    let normal = if delta.x.abs().max(delta.y.abs()).max(delta.z.abs()) <= f32::EPSILON {
+        axis
+    } else {
+        normal
+    };
+    [normal.x, normal.y, normal.z]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn packed_normal(normal: Vector3) -> Vector3 {
+        let encoded = normal.octahedron_encode();
+        let max = f32::from(u16::MAX);
+        let component = |value: f32| f32::from((value * max) as u16) / max;
+        Vector3::octahedron_decode(Vector2::new(component(encoded.x), component(encoded.y)))
+    }
+
+    #[test]
+    fn godot_packed_vertical_normals_still_classify_as_ground() {
+        let positions = [[-1.0, 0.0, -1.0], [1.0, 0.0, -1.0], [1.0, 0.0, 1.0]];
+        let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+        let indices = [0, 1, 2];
+        for normal in [
+            Vector3::UP,
+            Vector3::DOWN,
+            Vector3::RIGHT,
+            Vector3::new(0.01, 1.0, 0.0).normalized(),
+        ] {
+            let stored = packed_normal(normal);
+            let normals = [decode_authored_axis(stored); 3];
+            let mesh = BatchMesh {
+                positions: &positions,
+                normals: &normals,
+                uvs: &uvs,
+                uvs2: None,
+                colors: None,
+                indices: &indices,
+            };
+            let actual = game_engine_core::ground_drape::ground_plane(&mesh, Affine3A::IDENTITY);
+            let expected = if normal == Vector3::UP || normal == Vector3::DOWN {
+                Some(0.0)
+            } else {
+                None
+            };
+            assert_eq!(actual, expected, "authored {normal:?}, stored {stored:?}");
+        }
+    }
+}
+
 /// The vertex streams of `mesh`'s single surface; `None` for any other mesh, or one
 /// without positions or UVs, which is not a drapeable batch.
 fn read_batch(mesh: &Gd<godot::classes::ArrayMesh>) -> Option<BatchArrays> {
@@ -135,7 +201,14 @@ fn read_batch(mesh: &Gd<godot::classes::ArrayMesh>) -> Option<BatchArrays> {
         .unwrap_or_else(|| (0..positions.len() as u32).collect());
     let normals: Option<Vec<[f32; 3]>> = array(ArrayType::NORMAL)
         .and_then(|value| value.try_to::<PackedVector3Array>().ok())
-        .map(|normals| normals.as_slice().iter().map(|n| [n.x, n.y, n.z]).collect());
+        .map(|normals| {
+            normals
+                .as_slice()
+                .iter()
+                .copied()
+                .map(decode_authored_axis)
+                .collect()
+        });
     Some(BatchArrays {
         positions,
         uvs,
