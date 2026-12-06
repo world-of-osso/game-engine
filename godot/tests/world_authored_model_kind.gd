@@ -84,7 +84,8 @@ func capture_tower(tower: Node3D) -> bool:
 	var bounds: AABB = tower.get_meta("m2_bounds")
 	var center := tower.to_global(bounds.get_center())
 	var camera := Camera3D.new()
-	root.add_child(camera)
+	var world_viewport := tower.get_viewport()
+	world_viewport.add_child(camera)
 	camera.far = 1000.0
 	camera.global_position = center + Vector3(20.0, 100.0, 70.0)
 	camera.look_at(center)
@@ -93,6 +94,9 @@ func capture_tower(tower: Node3D) -> bool:
 		await process_frame
 		camera.current = true
 		await RenderingServer.frame_post_draw
+	if world_viewport.get_camera_3d() != camera:
+		fail("WMO capture camera is not the world viewport camera")
+		return false
 	var shot := OS.get_environment("WMO_GO_SCREENSHOT")
 	if shot.is_empty() or root.get_texture().get_image().save_png(shot) != OK:
 		fail("WMO GO screenshot write failed")
