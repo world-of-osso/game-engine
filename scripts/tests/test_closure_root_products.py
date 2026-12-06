@@ -599,6 +599,9 @@ class RootProductTests(unittest.TestCase):
         )
 
     def test_explicit_owned_item_sources_do_not_use_borrowed_npc_resource_groups(self):
+        from closure_nonmodel_receipts import MODEL_TABLE, MODEL_FIELDS
+        from test_closure_residual_rows import fixed_source, write_receipt
+
         for source, build, product, fdid in [
             ("Retail", "active", "wow", 10),
             ("Forever70205", "forever", "wow_classic_beta", 20),
@@ -614,8 +617,12 @@ class RootProductTests(unittest.TestCase):
             )
             self.put(
                 f"db2/{build}/ModelFileData.csv",
-                f"FileDataID,ModelResourcesID\n{fdid},50\n".encode(),
+                (','.join(MODEL_FIELDS) + f'\n{fdid},0,0,0,0,0,0,0,0,50\n').encode(),
             )
+            if product == 'wow_classic_beta':
+                raw, _ = fixed_source(0x2AE4E788, [(fdid, [0, fdid, 0, 0, 50], 50)],
+                                      [192, 32, 32, 32, 32], inline=1, parent_index=4)
+                write_receipt(self.data, MODEL_TABLE, raw, [[fdid, 0, 0, 0, 0, 0, 0, 0, 0, 50]])
             self.put(
                 f"db2/{build}/TextureFileData.csv", b"FileDataID,MaterialResourcesID\n"
             )
