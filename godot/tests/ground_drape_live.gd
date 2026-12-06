@@ -1,0 +1,125 @@
+extends "res://tests/spell_overrides_live.gd"
+
+## Private-realm acceptance for the production area-trigger renderer. No preview kits.
+## The runner stages the character on the authored Karazhan rug or Stormwind stairs/wall.
+const DECAY := 43265
+const CONSECRATION := 26573
+const PRIVATE_SERVER := "127.0.0.1:5986"
+var drape_case := ""
+var spell := 0
+var model_name := ""
+
+func run_test() -> void:
+	Engine.max_fps = 30
+	root.size = Vector2i(1280, 720)
+	var account := OS.get_environment("DRAPE_ACCOUNT")
+	character = OS.get_environment("DRAPE_CHARACTER")
+	shots = OS.get_environment("DRAPE_SHOTS")
+	drape_case = OS.get_environment("DRAPE_CASE")
+	spell = OS.get_environment("DRAPE_SPELL").to_int()
+	if not account.begins_with("fb_grounddrape_") or character == "" or shots == "" or not spell in [DECAY, CONSECRATION]:
+		fail("Owned account, character, spell and screenshot destination required")
+		return
+	if not drape_case in ["carpet-full", "carpet-edge", "steps", "wall"]:
+		fail("Unknown drape case: " + drape_case)
+		return
+	skin = "forever"
+	model_name = "SpellEffect1522961" if spell == DECAY else "SpellEffect1248077"
+	client = load("res://scenes/client.tscn").instantiate()
+	root.add_child(client)
+	var error: String = client.connect_account(PRIVATE_SERVER, account, PASSWORD, false)
+	if error != "":
+		fail(error)
+		return
+	if not await enter_world():
+		return
+	if client.preview_world_skin(true) != "" or client.account_state().ui_skin != "Forever":
+		fail("Forever interface unavailable")
+		return
+	player = client.get_node("WorldUnits/" + character) as Node3D
+	client.set_world_minutes(720.0)
+	client.set_camera_orbit(PI, -0.4, 10.0)
+	if not await wait_until(func(): return client.spells_state().catalog_ready and client.spells_state().known.has(spell), 60000, "known spell and catalog"):
+		return
+	if not await wait_until(objects_idle, 240000, "surrounding rendered world"):
+		return
+	var target := player.global_position
+	if drape_case.begins_with("carpet"):
+		var rug := client.find_child("WmoDoodad294", true, false) as Node3D
+		if rug == null or rug.global_position.distance_to(target) > 15.0:
+			fail("Karazhan's authored large purple rug is absent at the staged location")
+			return
+		print("RUG world=", rug.global_transform, " player=", target)
+	var probe: Dictionary = client.preview_probe_surface(target.x, target.z, target.y)
+	print("GROUND_DRAPE_CASE ", drape_case, " spell=", spell, " point=", target, " surface=", probe)
+	if is_nan(probe.floor) or is_nan(probe.surface):
+		fail("No visible surface at the actual player's position")
+		return
+	await capture(drape_case + "-" + str(spell) + "-before")
+	var before: int = client.spells_state().sent.size()
+	error = client.use_spell(spell)
+	if error != "":
+		fail("Cast request: " + error)
+		return
+	if client.spells_state().sent.size() == before:
+		# A real ground cursor must submit the destination through the game's world input.
+		var at := root.get_camera_3d().unproject_position(target + Vector3(0.2, 0.0, 0.0))
+		root.notify_mouse_entered()
+		await pointer(at)
+		if not await wait_until(func():
+			var reticle := client.get_node_or_null("GroundSpellReticle") as Node3D
+			return reticle != null and reticle.visible
+		, 5000, "ground spell reticle"):
+			return
+		await mouse(at, MOUSE_BUTTON_LEFT, true)
+		await mouse(at, MOUSE_BUTTON_LEFT, false)
+	if not await wait_until(func(): return client.spells_state().sent.size() == before + 1, 5000, "spell intent sent"):
+		return
+	if not await wait_until(func(): return not draped_meshes().is_empty(), 20000, "visible draped area trigger mesh"):
+		return
+	var meshes := draped_meshes()
+	print("GROUND_DRAPE_ACTUAL_MESHES ", meshes.size(), " state=", client.spell_visuals_state())
+	for mesh in meshes:
+		var box: AABB = mesh.get_aabb()
+		print("GROUND_DRAPE_MESH ", mesh.name, " vertices=", mesh.mesh.surface_get_array_len(0), " bounds=", box, " placement=", mesh.global_transform)
+	await capture(drape_case + "-" + str(spell) + "-live")
+	# A camera in the same loaded room exposes the receiver and wall-depth relationship.
+	# It does not alter the effect model, player, UI or spell material.
+	var observer := Camera3D.new()
+	root.add_child(observer)
+	var eye := target + Vector3(5.0, 5.0, 5.0)
+	if drape_case == "wall":
+		eye = target + Vector3(-7.5, 9.4, 1.0)
+	observer.position = eye
+	observer.look_at(target)
+	observer.current = true
+	await wait_frames(2)
+	await capture(drape_case + "-" + str(spell) + "-receiver")
+	if ClassDB.class_exists("RebuildCounters"):
+		ClassDB.class_call_static("RebuildCounters", "take")
+		await wait_frames(10)
+		var counts: Dictionary = ClassDB.class_call_static("RebuildCounters", "take")
+		print("GROUND_DRAPE_REBUILD_WINDOW ", counts)
+		if counts.counts.mesh_build > 0 and "drape" in str(counts.sites.get("mesh_build", "")):
+			fail("Steady frames rebuilt a draped mesh")
+			return
+	else:
+		fail("Native rebuild counters unavailable")
+		return
+	print("GROUND_DRAPE_LIVE PASS case=", drape_case, " spell=", spell, " skin=Forever")
+	client.free()
+	quit(0)
+
+func objects_idle() -> bool:
+	var state: Dictionary = JSON.parse_string(client.preview_objects_debug())
+	return state.waiting_assets == 0 and state.pending == 0 and state.loading == 0 and state.waiting == 0 and state.spawned_wmos > 0
+
+func draped_meshes() -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	for anchor in root.find_children("AreaTrigger*", "", true, false):
+		for model in anchor.find_children(model_name, "", true, false):
+			for instance in model.find_children("*", "MeshInstance3D", true, false):
+				var mesh := instance as MeshInstance3D
+				if mesh.is_visible_in_tree() and mesh.mesh != null and mesh.mesh.surface_get_array_len(0) > 64:
+					result.append(mesh)
+	return result
