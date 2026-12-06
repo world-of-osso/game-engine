@@ -76,6 +76,8 @@ pub(super) fn player(with_running_landing: bool) -> AnimationState {
         global_sequences: Vec::new(),
         global_ms: 0.0,
         parent: None,
+        affine_banks: None,
+        pose_context: Default::default(),
         tracks,
         local_pivots: vec![godot::builtin::Vector3::ZERO],
         current: 0,

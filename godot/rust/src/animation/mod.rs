@@ -28,8 +28,12 @@ mod momentum;
 mod mount_special;
 mod parent;
 #[cfg(test)]
+mod parent_affine_tests;
+#[cfg(test)]
 mod parent_tests;
+mod pose_frame;
 mod pose_writer;
+use pose_frame::{AffineBanks, PoseFrame};
 #[cfg(test)]
 mod replacement_tests;
 mod sequence_plan;
@@ -164,7 +168,7 @@ fn blend_rotation(start: Quaternion, target: Quaternion, weight: f32) -> Quatern
 
 enum Outgoing {
     Sequence { index: usize, time_ms: f64 },
-    Snapshot(Vec<BonePose>),
+    Snapshot(PoseFrame),
 }
 
 struct Transition {
@@ -214,6 +218,8 @@ pub struct AnimationState {
     /// Per own sequence: the bone components that do not depend on time.
     plans: std::sync::Arc<sequence_plan::SequencePlans>,
     parent: Option<parent::ParentBank>,
+    affine_banks: Option<AffineBanks>,
+    pose_context: billboard::PoseContext,
     material_tracks: MaterialTracks,
     material_snapshot: MaterialSnapshot,
     /// Global sequence durations (ms) and the model's global clock, which runs
@@ -310,6 +316,10 @@ impl AnimationState {
             .collect();
         let mut sequences = model.sequences.clone();
         let parent = parent::ParentBank::new(model, &mut sequences, &mut sequence_animated)?;
+        let affine_banks = parent
+            .as_ref()
+            .filter(|parent| parent.affine)
+            .map(|_| AffineBanks::new(model));
         let mut release_ms = action::missile_release_times(model);
         release_ms.resize(sequences.len(), None);
         let mut action_events = action::reported_events(model);
@@ -323,6 +333,8 @@ impl AnimationState {
             tracks: model.bone_tracks.clone(),
             plans: sequence_plan::SequencePlans::shared(&model.bone_tracks, model.sequences.len()),
             parent,
+            affine_banks,
+            pose_context: Default::default(),
             global_sequences: model.global_sequences.clone(),
             global_ms: 0.0,
             local_pivots,
@@ -414,6 +426,14 @@ impl AnimationState {
             || self.rider_kits.is_some()
             || self.momentum.active()
             || self.sequence_animated[self.current]
+            || (self
+                .parent
+                .as_ref()
+                .is_some_and(|parent| parent.contains(self.current))
+                && self
+                    .affine_banks
+                    .as_ref()
+                    .is_some_and(AffineBanks::parent_follows_camera))
     }
 
     /// The unit's horizontal velocity changed by `change` (yd/s, skeleton space) since
@@ -508,26 +528,28 @@ impl AnimationState {
             .unwrap_or(Vector3::ONE)
     }
 
-    fn sampled_poses(&self) -> Vec<BonePose> {
-        self.momentum
-            .apply(self.apply_mount_kits(self.apply_action(self.sampled_base_poses())))
+    fn sampled_frame(&self) -> PoseFrame {
+        self.with_momentum(self.apply_mount_kits(self.apply_action(self.sampled_base_frame())))
     }
 
-    fn sampled_base_poses(&self) -> Vec<BonePose> {
-        let current = self.sample_sequence(self.current, self.time_ms);
+    #[cfg(test)]
+    fn sampled_poses(&self) -> Vec<BonePose> {
+        let PoseFrame::Child(poses) = self.sampled_frame() else {
+            panic!("Sampled frame does not use the child's local TRS");
+        };
+        poses
+    }
+
+    fn sampled_base_frame(&self) -> PoseFrame {
+        let current = self.sample_frame(self.current, self.time_ms);
         let Some(transition) = &self.transition else {
             return current;
         };
-        let weight = transition.weight();
         let outgoing = match &transition.outgoing {
-            Outgoing::Sequence { index, time_ms } => self.sample_sequence(*index, *time_ms),
+            Outgoing::Sequence { index, time_ms } => self.sample_frame(*index, *time_ms),
             Outgoing::Snapshot(poses) => poses.clone(),
         };
-        outgoing
-            .into_iter()
-            .zip(current)
-            .map(|(from, to)| from.blend(to, weight))
-            .collect()
+        self.blend_frames(outgoing, current, transition.weight())
     }
 
     /// Local Godot bone poses, including rest-relative pivot translations.
@@ -800,7 +822,7 @@ impl AnimationState {
     fn start_transition(&mut self, index: usize, looping: bool) {
         self.capture_material_transition();
         let outgoing = if self.transition.is_some() {
-            Outgoing::Snapshot(self.sampled_base_poses())
+            Outgoing::Snapshot(self.sampled_base_frame())
         } else {
             Outgoing::Sequence {
                 index: self.current,
@@ -1002,6 +1024,8 @@ pub struct WowAnimationPlayer {
     participation: std::cell::Cell<Option<(u64, bool)>>,
     /// The pose last written to each bone; an unchanged component is not written again.
     written: Vec<BonePose>,
+    /// Exact global overrides while a differently authored animation bank is active.
+    written_affine: Option<Vec<glam::Affine3A>>,
     /// Poses written to the skeleton so far; a reader holding bone poses re-reads them
     /// when it changes.
     pose_writes: u64,
@@ -1027,6 +1051,7 @@ impl INode for WowAnimationPlayer {
             head_bone: None,
             participation: std::cell::Cell::new(None),
             written: Vec::new(),
+            written_affine: None,
             pose_writes: 0,
         }
     }
@@ -1200,7 +1225,7 @@ pub(crate) fn apply_rest_bone_set(
     set: game_engine_core::asset::m2_bone_set::BoneSet,
     skeleton: &mut Gd<Skeleton3D>,
 ) {
-    billboard::Billboards::from_model(model, Some(set)).apply_rest(skeleton);
+    billboard::Billboards::from_model(model, Some(std::sync::Arc::new(set))).apply_rest(skeleton);
 }
 
 impl WowAnimationPlayer {
@@ -1209,13 +1234,25 @@ impl WowAnimationPlayer {
         model: &m2::Model,
         set: game_engine_core::asset::m2_bone_set::BoneSet,
     ) {
-        self.billboards = Some(billboard::Billboards::from_model(model, Some(set)));
+        let set = std::sync::Arc::new(set);
+        self.billboards = Some(billboard::Billboards::from_model(model, Some(set.clone())));
+        if let Some(banks) = self
+            .animation
+            .as_mut()
+            .and_then(|animation| animation.affine_banks.as_mut())
+        {
+            banks.set_bone_set(set);
+        }
         self.write_poses();
     }
 
     pub fn from_model(model: &m2::Model, skeleton: Gd<Skeleton3D>) -> Result<Gd<Self>, String> {
         let animation = AnimationState::new(model)?;
         let billboards = billboard::Billboards::new(model);
+        let parent_follows_camera = animation
+            .affine_banks
+            .as_ref()
+            .is_some_and(AffineBanks::parent_follows_camera);
         let attachments = attachment::AttachmentGates::new(model, &skeleton)?;
         if skeleton.get_bone_count() as usize != model.bones.len() {
             return Err(format!(
@@ -1231,7 +1268,10 @@ impl WowAnimationPlayer {
             paused: false,
             sampling: true,
             stale: false,
-            animates: !m2::bones_are_static(model) || billboards.is_some() || attachments.is_some(),
+            animates: !m2::bones_are_static(model)
+                || billboards.is_some()
+                || parent_follows_camera
+                || attachments.is_some(),
             billboards,
             attachments,
             bounds_sequence: None,
@@ -1240,6 +1280,7 @@ impl WowAnimationPlayer {
             head_bone: momentum::key_bone(model, momentum::HEAD),
             participation: std::cell::Cell::new(None),
             written: Vec::new(),
+            written_affine: None,
             pose_writes: 0,
             pose_written_this_frame: false,
         });
@@ -1264,8 +1305,12 @@ impl WowAnimationPlayer {
 
     /// Reapply the last pose's exact affine overrides after a skeleton rebuild.
     pub(crate) fn reapply_bone_overrides(&mut self) {
-        if let (Some(billboards), Some(skeleton)) = (&self.billboards, &mut self.skeleton) {
-            billboards.apply(&self.written, skeleton);
+        if let Some(skeleton) = &mut self.skeleton {
+            if let Some(palette) = &self.written_affine {
+                billboard::override_palette(skeleton, palette);
+            } else if let Some(billboards) = &self.billboards {
+                billboards.apply(&self.written, skeleton);
+            }
         }
     }
 
@@ -1276,7 +1321,11 @@ impl WowAnimationPlayer {
 
     /// The leg chains foot IK can solve, when the model defines both feet.
     pub(crate) fn leg_rig(&self) -> Option<game_engine_core::foot_ik::LegRig> {
-        self.leg_rig
+        // The IK pass writes child-local TRS, not the independent full palette.
+        self.written_affine
+            .is_none()
+            .then_some(self.leg_rig)
+            .flatten()
     }
 
     pub(crate) fn head_bone(&self) -> Option<usize> {
@@ -1438,6 +1487,9 @@ impl WowAnimationPlayer {
     /// The authored local rotations retained before the later foot-IK pose pass.
     pub(crate) fn pose_diagnostic_sample(&self) -> Option<PoseDiagnosticSample> {
         let animation = self.animation.as_ref()?;
+        if self.written_affine.is_some() {
+            return None;
+        }
         let sequence_index = animation.current;
         let sequence_id = animation.sequences.get(sequence_index)?.id;
         Some(PoseDiagnosticSample {
@@ -1628,10 +1680,25 @@ impl WowAnimationPlayer {
             self.stale = true;
             return;
         }
-        let (Some(animation), Some(skeleton)) = (&self.animation, &mut self.skeleton) else {
+        let (Some(animation), Some(skeleton)) = (&mut self.animation, &mut self.skeleton) else {
             return;
         };
-        let poses = animation.sampled_poses();
+        if animation.affine_banks.is_some() {
+            animation.pose_context = billboard::PoseContext::of(skeleton);
+        }
+        let frame = animation.sampled_frame();
+        let PoseFrame::Child(poses) = frame else {
+            let palette = animation.compose_frame(frame);
+            billboard::override_palette(skeleton, &palette);
+            self.written_affine = Some(palette);
+            self.pose_writes += 1;
+            self.apply_sequence_bounds();
+            return;
+        };
+        if self.written_affine.take().is_some() {
+            skeleton.clear_bones_global_pose_override();
+            self.written.clear();
+        }
         // Foot IK rewrites these bones after the pose pass, so the skeleton no longer
         // holds what was written to them.
         let solved = self.leg_rig.map(|rig| {

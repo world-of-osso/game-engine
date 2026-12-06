@@ -6,7 +6,10 @@ Authored M2 bone-parent selection and attachment participation follow the user-s
 
 ### Parent skeleton animations
 - [ ] Resolve base animations in the child skeleton first, then its SKPD parent unless PABC excludes the ID. Sample the selected bank's sequences, bone tracks, global timelines, hierarchy, pivots and flags.
-- [ ] Preserve smooth transitions and attachment/bone correspondence when the two skeleton hierarchies or affine flags differ. Until supported, retain child clips and warn once per model. WebWowViewerCpp `animationManager.cpp:101–127,392–405,410–413,472–490` selects the parent's complete bone definitions for inherited clips. Of 31 locally available Retail creature models with SKPD parents, six have differing hierarchies and one more has matching hierarchy but different affine flags; 6,278 catalog models were unavailable for this census.
+- [ ] Preserve smooth transitions and attachment/bone correspondence when the two skeleton hierarchies or affine flags differ. If the parent cannot supply a complete acyclic palette for the child bone indices, retain child clips and warn once per model.
+- VERIFIED (reference-client endpoint composition): WebWowViewerCpp `1a8cccbeffc46231c6497e6b3f5bfbf3507d8071`, `animationManager.cpp:101–130,392–494`, selects the parent's complete bone definitions and applies the authored parent indices, low-bit contribution and `T(pivot) T(translation) R S T(-pivot)`. Its `m2Object.cpp:667–687` applies the same indexed skin matrix to child attachment positions. The native joint pose must produce this matrix when multiplied by the child's inverse bind.
+- INFERRED (cross-bank transitions, approved 2026-12-06): compose both banks in the common indexed affine palette, then interpolate its entries without decomposition using the existing M2 blend-time clock (150 ms minimum), preserving the reached palette on interruption. Same-bank transitions continue local TRS blending. The reference blends same-bank variations (`animationManager.cpp:832–855,879–913`; `animate.h:363–393`); its explicit clip selection resets playback, so it does not establish Retail's cross-bank interpolation algorithm.
+- Of 31 locally available Retail creature models with SKPD parents, six have differing hierarchies and one more has matching hierarchy but different affine flags; 6,278 catalog models were unavailable for this census.
 - [ ] Verify Kokia's inherited Death with real assets and a native corpse capture, plus a child-only control.
 
 ### A6
@@ -47,6 +50,7 @@ Clean-room user-supplied M2-MAT requirements; W/C labels are provenance only.
 
 - `godot/core/src/m2_inheritance.rs` — pure affine parent selection in converted axes.
 - `godot/rust/src/animation/billboard.rs` — parent-first native affine composition and subsequent billboards.
+- `godot/rust/src/animation/pose_frame.rs` — bank-specific local poses and common exact palette endpoints/transitions.
 - `godot/rust/src/animation/mod.rs` — ordinary local poses followed by flagged affine overrides; child sampling/callback gates.
 - `godot/core/src/asset/m2_format/m2_attach.rs` — MD20/SKA1 activation retention and timeline sampling.
 - `godot/rust/src/animation/attachment.rs` — ancestor eligibility and reversible native shadow settings.
@@ -56,6 +60,7 @@ Clean-room user-supplied M2-MAT requirements; W/C labels are provenance only.
 
 - `godot/core/src/m2_inheritance.rs` — uniform scale, translation, rotation, pivot and nonidentity-model fixtures.
 - `godot/rust/src/animation/billboard.rs` — root and ordinary-descendant controls.
+- `godot/rust/src/animation/parent_affine_tests.rs` — seven authentic exception models: independent parent skin matrix and attachment point checks, transition endpoints and interrupted transitions.
 - `godot/core/tests/unit/asset/m2_attach_tests.rs` — MD20/SKA1 keys, global/local controls, malformed records, real1081566/971117 zero keys.
 - `godot/rust/src/animation/action_tests.rs` — actual HumanMaleHD `$SCD` marker delivery/consumption while active/inactive.
 - `godot/tests/m2_attachment_activation.gd`, `scripts/agent/m2-anim-fixtures.py` — private solar-spell track fixture with actual equipped item25, child pose writes, callback eligibility, shadows, identity, sequence/control tracks and existing native clock/color-state measurements.

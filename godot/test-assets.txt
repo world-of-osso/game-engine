@@ -50,6 +50,32 @@ products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/968755.skin
 products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1839011.skel
 products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1067023.bone
 products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1067017.bone
+# Real SKPD hierarchy and affine-flag exceptions; Stand and Death use embedded keys.
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1738454.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1738507.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2175336.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1964411.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1029309.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1029519.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2182500.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1699583.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1699637.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2183342.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1786170.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1786226.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2199377.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2184855.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1786229.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1786279.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2199360.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2184754.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1934101.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1934266.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2404278.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/2175552.skel
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1968587.m2
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1968878.skin
+products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1969462.skel
 # Dornogal cross-build M2 texture ownership regression.
 cache/model-asset-index.json
 cache/model-asset-index-noinstall-model-recovery-69933.json

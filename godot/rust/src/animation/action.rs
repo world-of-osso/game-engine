@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use game_engine_core::m2;
 
-use super::{AnimationState, BonePose, MIN_MOVEMENT_BLEND_MS};
+use super::{AnimationState, MIN_MOVEMENT_BLEND_MS, PoseFrame};
 
 /// M2 key bone id of SpineLow, the root of `AnimKitBoneSet` 1 (upper body).
 const UPPER_BODY_KEY_BONE: i32 = 4;
@@ -54,7 +54,7 @@ pub(super) struct ActionLayer {
     time_ms: f64,
     pub(super) looping: bool,
     /// Pose of the action this one replaced, faded out over `fade_ms`.
-    outgoing: Option<(Vec<BonePose>, f32)>,
+    outgoing: Option<(PoseFrame, f32)>,
     fade_ms: f32,
     pub(super) upper: f32,
     pub(super) lower: f32,
@@ -284,32 +284,27 @@ impl AnimationState {
         }
     }
 
-    fn sample_action(&self, action: &ActionLayer) -> Vec<BonePose> {
-        let current = self.sample_sequence(action.index, action.time_ms);
+    fn sample_action(&self, action: &ActionLayer) -> PoseFrame {
+        let current = self.sample_frame(action.index, action.time_ms);
         let Some((outgoing, elapsed)) = &action.outgoing else {
             return current;
         };
         let weight = (elapsed / action.fade_ms).clamp(0.0, 1.0);
-        outgoing
-            .iter()
-            .zip(current)
-            .map(|(from, to)| from.blend(to, weight))
-            .collect()
+        self.blend_frames(outgoing.clone(), current, weight)
     }
 
     /// `base` with the action layer blended per bone.
-    pub(super) fn apply_action(&self, base: Vec<BonePose>) -> Vec<BonePose> {
+    pub(super) fn apply_action(&self, base: PoseFrame) -> PoseFrame {
         let Some(action) = &self.action else {
             return base;
         };
         let poses = self.sample_action(action);
-        base.into_iter()
-            .zip(poses)
-            .zip(&self.upper_body)
-            .map(|((base, pose), &upper)| {
-                let weight = if upper { action.upper } else { action.lower };
-                base.blend(pose, weight)
-            })
-            .collect()
+        self.blend_frame_bones(base, poses, |bone| {
+            if self.upper_body[bone] {
+                action.upper
+            } else {
+                action.lower
+            }
+        })
     }
 }

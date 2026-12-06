@@ -11,6 +11,7 @@ pub(super) struct ParentBank {
     globals: Vec<u32>,
     bones: Vec<m2::Bone>,
     child_bones: Vec<m2::Bone>,
+    pub(super) affine: bool,
 }
 
 impl ParentBank {
@@ -77,6 +78,7 @@ impl ParentBank {
             globals: parent.global_sequences.clone(),
             bones: parent.bones.clone(),
             child_bones: model.bones.clone(),
+            affine: m2::parent_animation_needs_affine_palette(model, parent),
         }))
     }
 
@@ -100,45 +102,41 @@ impl ParentBank {
                 let parent_pivot = parent_index
                     .map(|parent| wow_vec3(self.bones[parent].pivot))
                     .unwrap_or(Vector3::ZERO);
-                let parent_offset = parent_index
-                    .map(|parent| {
-                        wow_vec3(self.child_bones[parent].pivot)
-                            - wow_vec3(self.bones[parent].pivot)
-                    })
-                    .unwrap_or(Vector3::ZERO);
-                if bone.flags & 0x280 == 0 {
-                    let child_pivot = wow_vec3(self.child_bones[index].pivot);
-                    let child_parent_pivot = parent_index
-                        .map(|parent| wow_vec3(self.child_bones[parent].pivot))
+                let mut pose = BonePose {
+                    position: pivot - parent_pivot,
+                    rotation: Quaternion::IDENTITY,
+                    scale: Vector3::ONE,
+                };
+                if bone.flags & 0x280 != 0 {
+                    let (timeline, time) = track_time(&track.translation);
+                    pose.position +=
+                        m2_anim::evaluate_vec3_track(&track.translation, timeline, time)
+                            .map(wow_vec3)
+                            .unwrap_or(Vector3::ZERO);
+                    let (timeline, time) =
+                        m2::global_track_time(&track.rotation, &self.globals, global_ms)
+                            .unwrap_or((source, time_ms as u32));
+                    pose.rotation =
+                        m2_anim::evaluate_rotation_track(&track.rotation, timeline, time)
+                            .map(|q| Quaternion::new(q[0], q[1], q[2], q[3]).normalized())
+                            .unwrap_or(Quaternion::IDENTITY);
+                    let (timeline, time) = track_time(&track.scale);
+                    pose.scale = m2_anim::evaluate_vec3_track(&track.scale, timeline, time)
+                        .map(|s| Vector3::new(s[0], s[2], s[1]))
+                        .unwrap_or(Vector3::ONE);
+                }
+                // A different hierarchy needs this bank's actual local pose. The
+                // child bind pivot is applied only after parent-first composition.
+                if !self.affine {
+                    let parent_offset = parent_index
+                        .map(|parent| wow_vec3(self.child_bones[parent].pivot) - parent_pivot)
                         .unwrap_or(Vector3::ZERO);
-                    return BonePose {
-                        position: child_pivot - child_parent_pivot,
-                        rotation: Quaternion::IDENTITY,
-                        scale: Vector3::ONE,
-                    };
+                    let bind_offset = wow_vec3(self.child_bones[index].pivot) - pivot;
+                    let rotated_offset = super::Basis::from_quaternion(pose.rotation)
+                        * (super::Basis::from_scale(pose.scale) * bind_offset);
+                    pose.position = pose.position - parent_offset + rotated_offset;
                 }
-                let (timeline, time) = track_time(&track.translation);
-                let translation = m2_anim::evaluate_vec3_track(&track.translation, timeline, time)
-                    .map(wow_vec3)
-                    .unwrap_or(Vector3::ZERO);
-                let (timeline, time) =
-                    m2::global_track_time(&track.rotation, &self.globals, global_ms)
-                        .unwrap_or((source, time_ms as u32));
-                let rotation = m2_anim::evaluate_rotation_track(&track.rotation, timeline, time)
-                    .map(|q| Quaternion::new(q[0], q[1], q[2], q[3]).normalized())
-                    .unwrap_or(Quaternion::IDENTITY);
-                let (timeline, time) = track_time(&track.scale);
-                let scale = m2_anim::evaluate_vec3_track(&track.scale, timeline, time)
-                    .map(|s| Vector3::new(s[0], s[2], s[1]))
-                    .unwrap_or(Vector3::ONE);
-                let bind_offset = wow_vec3(self.child_bones[index].pivot) - pivot;
-                let rotated_offset = super::Basis::from_quaternion(rotation)
-                    * (super::Basis::from_scale(scale) * bind_offset);
-                BonePose {
-                    position: pivot - parent_pivot + translation - parent_offset + rotated_offset,
-                    rotation,
-                    scale,
-                }
+                pose
             })
             .collect()
     }
