@@ -62,19 +62,30 @@ class Catalogs:
                     "missing_metadata_file", str(path.relative_to(self.graph.data))
                 )
                 self.tables[name] = []
-            elif self.graph.receipt_audit and not self.graph.verify_metadata(
-                path, name, product=self.source[1] if self.source else None
-            ):
-                self.tables[name] = []
+            elif self.graph.receipt_audit:
+                self.tables[name] = self.receipted_rows(path, name)
             else:
-                self.graph.input_file(path)
-                try:
-                    with open_csv(path) as stream:
-                        self.tables[name] = list(csv.DictReader(stream))
-                except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
-                    self.graph.issue('metadata_receipt_mismatch', f'{path}: {error}')
-                    self.tables[name] = []
+                self.tables[name] = self.read_rows(path)
         return self.tables[name]
+
+    def receipted_rows(self, path, name):
+        from closure_nonmodel_receipts import MATERIAL_TABLE, qualified_material_rows
+
+        product = self.source[1] if self.source else self.graph.product
+        if str(path.relative_to(self.graph.data)) == MATERIAL_TABLE:
+            return qualified_material_rows(self.graph, path, product)
+        if not self.graph.verify_metadata(path, name, product=product):
+            return []
+        return self.read_rows(path)
+
+    def read_rows(self, path):
+        self.graph.input_file(path)
+        try:
+            with open_csv(path) as stream:
+                return list(csv.DictReader(stream))
+        except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+            self.graph.issue('metadata_receipt_mismatch', f'{path}: {error}')
+            return []
 
     def index(self, name, key="ID"):
         identity = name, key
