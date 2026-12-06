@@ -787,6 +787,77 @@ fn tracker_click_super_tracks_beating_them_back() {
 }
 
 #[test]
+fn forever_tracker_shows_known_spell_progress_and_completion_check() {
+    use game_engine_ui_model::objective_tracker_component::{
+        ObjectiveTrackerState, objective_tracker_screen,
+    };
+    use ui_toolkit::atlas::ActiveSkin;
+    configure_assets();
+    let mut entry = worgs(0);
+    entry.quest_id = 26201;
+    entry.title = "The Power of a Warlock".into();
+    entry.objectives = vec![
+        QuestObjectiveSnapshot {
+            text: "Practice casting Corruption".into(),
+            current: 0,
+            required: 5,
+            completed: false,
+            optional: false,
+            kind: QuestObjectiveKind::Monster,
+            object_id: 44175,
+        },
+        QuestObjectiveSnapshot {
+            text: "Reach Level 3 to Learn Corruption".into(),
+            current: 0,
+            required: 1,
+            completed: false,
+            optional: false,
+            kind: QuestObjectiveKind::LearnSpell,
+            object_id: 172,
+        },
+    ];
+    let mut runtime = QuestRuntime::default();
+    runtime.apply_snapshot(QuestLogSnapshot {
+        entries: vec![entry.clone()],
+        watched_quest_ids: vec![26201],
+    });
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut context = SharedContext::new();
+    context.insert(ActiveSkin::Forever);
+    context.insert(ObjectiveTrackerState::from_runtime(&runtime, false, false));
+    let mut screen = Screen::new(objective_tracker_screen);
+    screen.sync(&context, &mut registry);
+    assert_eq!(
+        text(&registry, "QuestBlock26201Line1Text"),
+        "0/1 Reach Level 3 to Learn Corruption"
+    );
+    assert!(registry.get_by_name("QuestBlock26201Line1Check").is_none());
+
+    entry.objectives[1].current = 1;
+    entry.objectives[1].completed = true;
+    runtime.apply_update(QuestLogUpdate {
+        changed: vec![entry],
+        removed: Vec::new(),
+        watched_quest_ids: vec![26201],
+    });
+    context.insert(ObjectiveTrackerState::from_runtime(&runtime, false, false));
+    screen.sync(&context, &mut registry);
+    assert_eq!(
+        text(&registry, "QuestBlock26201Line0Text"),
+        "0/5 Practice casting Corruption"
+    );
+    assert_eq!(
+        text(&registry, "QuestBlock26201Line1Text"),
+        "1/1 Reach Level 3 to Learn Corruption"
+    );
+    let check = registry
+        .get_by_name("QuestBlock26201Line1Check")
+        .expect("learned objective check");
+    assert!(registry.get(check).unwrap().visible);
+    assert!(registry.get_by_name("QuestBlock26201Line0Check").is_none());
+}
+
+#[test]
 fn tracker_poi_numbers_follow_watch_order_in_both_skins() {
     use game_engine_ui_model::objective_tracker_component::{
         ObjectiveTrackerState, objective_tracker_screen,
