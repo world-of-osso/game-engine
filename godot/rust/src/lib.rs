@@ -3595,6 +3595,15 @@ impl GameClient {
                     godot_error!("Emote of {}: {error}", event.sender);
                 }
             }
+            AccountEvent::UnitEmote(event) => {
+                if let Err(error) = self.world.receive_unit_emote(event) {
+                    godot_error!(
+                        "Unit {} emote {}: {error}",
+                        event.actor_entity,
+                        event.emote_id
+                    );
+                }
+            }
             AccountEvent::GroupNotice(text) => self.receive_group_notice(&text),
             AccountEvent::MinimapPing(ping) => self.receive_minimap_ping(&ping),
             AccountEvent::Quest(message) => self.receive_quest_message(message)?,

@@ -1478,6 +1478,18 @@ impl WowAnimationPlayer {
         Ok(Some(clip))
     }
 
+    /// Play the exact authored emote once over locomotion, not a replacement clip.
+    pub(crate) fn play_exact_unit_emote(&mut self, id: u16) -> Result<(), String> {
+        let animation = self
+            .animation
+            .as_mut()
+            .ok_or_else(|| "M2 animation has no bound model".to_string())?;
+        if animation.play_action(id, false, ActionPriority::Reaction)? {
+            self.write_poses();
+        }
+        Ok(())
+    }
+
     /// The playing sequence index and its time (ms), for keyframed particle emission.
     pub(crate) fn playback(&self) -> Option<(usize, u32)> {
         let animation = self.animation.as_ref()?;

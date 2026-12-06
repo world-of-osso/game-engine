@@ -10,6 +10,14 @@ const WRATH := 5176
 const REGROWTH := 8936
 const AMBUSH_NAMES := ["Dark Strand Assassin", "Forsaken Scout", "Aligar the Tormentor", "Balizar the Umbrage", "Caedakar the Vicious"]
 var seen_ambushes: Dictionary = {}
+# TDB 448404 row1: Emotes15 ONESHOT_ROAR -> AnimationData74.
+const ROAR := 74
+var escort_id: int = 0
+var roar_frames: int = 0
+var roar_returned: bool = false
+var next_roar_capture: int = 0
+var roar_camera: Transform3D
+var roar_capture: String = ""
 
 func run_test() -> void:
 	root.size = Vector2i(1920, 1080)
@@ -27,6 +35,8 @@ func run_test() -> void:
 	if not await check_skin() or not await check_escort():
 		fail("Native escort acceptance did not complete")
 		return
+	RenderingServer.frame_pre_draw.disconnect(observe_roar)
+	RenderingServer.frame_post_draw.disconnect(capture_roar)
 	client.free()
 	quit(0)
 
@@ -60,6 +70,9 @@ func check_escort() -> bool:
 		return false
 	await capture("01-accept.png")
 	var start: Vector3 = unit_by_id(giver.id).global_position
+	escort_id = giver.id
+	RenderingServer.frame_pre_draw.connect(observe_roar)
+	RenderingServer.frame_post_draw.connect(capture_roar)
 	await click_control(quest_control("QuestFrameUI", "QuestFrameAcceptButton"))
 	if not await wait_quest(func(s): return in_log(s, ESCORT_QUEST), "real escort acceptance"):
 		return false
@@ -81,8 +94,8 @@ func check_escort() -> bool:
 					heard_source_speech = true
 					await capture("02-source-speech.png")
 		if entry.get("completed", false):
-			if not walked or not heard_source_speech or seen_ambushes.size() != AMBUSH_NAMES.size():
-				fail("Credit without observed walking/source speech/all five authored ambusher identities")
+			if not walked or not heard_source_speech or seen_ambushes.size() != AMBUSH_NAMES.size() or not roar_returned:
+				fail("Credit without observed walking/source speech/all five ambusher identities and completed roar")
 				return false
 			await capture("05-complete.png")
 			print("PASS ESCORT976 skin=", OS.get_environment("QF_SKIN"), " walked=true ambushes=", seen_ambushes.keys(), " server_completed=true")
@@ -125,6 +138,45 @@ func check_escort() -> bool:
 	await capture("timeout.png")
 	fail("Escort976 did not complete in1200s; inspect authored path/ambush trace")
 	return false
+
+# The regular combat loop waits on timers during the second wave. Observe each render
+# independently so those waits cannot hide the short one-shot action.
+func observe_roar() -> void:
+	if escort_id == 0 or roar_returned:
+		return
+	var action: int = client.unit_action_id(escort_id)
+	if action == ROAR:
+		roar_frames += 1
+		var now := Time.get_ticks_msec()
+		if now >= next_roar_capture:
+			if prepare_roar_capture("04-roar-%04d.png" % roar_frames):
+				next_roar_capture = now + 150
+	elif roar_frames > 0:
+		roar_returned = true
+		prepare_roar_capture("04-roar-returned.png")
+		print("PASS ESCORT_ROAR actor=", escort_id, " action=74 rendered_frames=", roar_frames, " returned_action=", action)
+
+# Focus the test camera on the live actor for readable pose evidence (no model or
+# gameplay changes). Restore the normal camera immediately after the rendered frame.
+func prepare_roar_capture(file: String) -> bool:
+	var escort := unit_by_id(escort_id) as Node3D
+	var view := root.get_camera_3d()
+	if escort == null or view == null:
+		return false
+	roar_camera = view.global_transform
+	var focus := escort.global_position + Vector3.UP * 1.0
+	var direction := (view.global_position - focus).slide(Vector3.UP).normalized()
+	view.global_position = focus + direction * 4.0 + Vector3.UP * 0.5
+	view.look_at(focus)
+	roar_capture = file
+	return true
+
+func capture_roar() -> void:
+	if roar_capture.is_empty():
+		return
+	save_capture(roar_capture)
+	root.get_camera_3d().global_transform = roar_camera
+	roar_capture = ""
 
 func abandon_previous_escort() -> bool:
 	await tap(KEY_L)
