@@ -83,6 +83,51 @@ class TextureRowReceiptTests(unittest.TestCase):
             self.assertFalse(graph.verify_metadata(data / TEXTURE_TABLE, 'TextureFileData'))
             self.assertEqual(entry['identity_status'], 'authenticated_selected_rows')
 
+    def test_receipt_extension_resolves_shared_item_material_resource(self):
+        from closure_nonmodel_receipts import ITEM_MATERIAL_TABLE
+        from closure_seeds import seed_item_display_rows_from_tables
+        from db2_route_fixture import write_retail_csv_routes
+        from test_closure_residual_rows import fixed_source, write_receipt
+
+        source = [[7743333, 0, 1103712], [7743347, 0, 1103726], [7743348, 0, 1103727]]
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            self.prepare(data, source, source[:1], source)
+            table = data / ITEM_MATERIAL_TABLE
+            table.write_text('ID,ComponentSection,MaterialResourcesID,ItemDisplayInfoID\n'
+                             '1442647,6,1103726,735350\n1460635,6,1103726,748219\n')
+            material_rows = [(1442647, [6, 1103726], 735350), (1460635, [6, 1103726], 748219)]
+            raw, envelope = fixed_source(0xAA462C0E, material_rows, [32, 32], inline=None,
+                                         parent_index=-1, keyed=True)
+            write_receipt(data, ITEM_MATERIAL_TABLE, raw,
+                          [[identity, *values, parent] for identity, values, parent in material_rows], envelope)
+            (table.parent / 'ItemDisplayInfo.csv').write_text(
+                'ID,ModelMaterialResourcesID_0\n735350,1103712\n748219,0\n')
+            write_retail_csv_routes(data, table.parent, build='1.60.1.70450', product='wow_classic_beta')
+            receipt = table.parent / 'receipt.json'
+            document = json.loads(receipt.read_text())
+            document['tables']['ItemDisplayInfo']['content_authenticated'] = True
+            receipt.write_text(json.dumps(document))
+
+            def seed():
+                graph = ReceiptClosure(data, {}, 'wow_classic_beta', 'forever')
+                seed_item_display_rows_from_tables(graph, Catalogs(graph), [735350, 748219])
+                return graph
+
+            missing = {f'item display {display} MaterialResourcesID=1103726' for display in (735350, 748219)}
+            before = seed()
+            self.assertEqual({r['fdid'] for r in before.assets.values()}, {7743333})
+            self.assertEqual({reason for code, reason, _ in before.unresolved if code == 'missing_metadata_row'}, missing)
+            runtime_bytes = (data / TEXTURE_TABLE).read_bytes()
+            write_receipt(data, TEXTURE_TABLE, texture_db2(source), source[:2])
+            after = seed()
+            self.assertEqual({r['fdid'] for r in after.assets.values()}, {7743333, 7743347})
+            self.assertFalse(missing & {reason for _, reason, _ in after.unresolved})
+            shared = next(r for r in after.assets.values() if r['fdid'] == 7743347)
+            self.assertEqual(shared['edges'], {(None, f'item display {display} MaterialResourcesID 1103726')
+                                               for display in (735350, 748219)})
+            self.assertEqual((data / TEXTURE_TABLE).read_bytes(), runtime_bytes)
+
     def test_receipt_cannot_omit_source_variants_or_change_raw_tuple(self):
         source = [[1098086, 0, 207341], [1098087, 0, 207341], [1098088, 0, 207343]]
         for selected in ([source[0]], [[1098088, 1, 207343]]):
