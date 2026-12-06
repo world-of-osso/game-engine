@@ -27,48 +27,106 @@ MATERIAL_IDENTITY = {
     "build_key": "84bea4233331e390fda8724c6f91ffa5",
 }
 MATERIAL_FIELDS = ("ID", "ChrModelTextureTargetID", "MaterialResourcesID")
+TEXTURE_TABLE = "db2/forever/TextureFileData.csv"
+TEXTURE_RECEIPT = "provenance/db2-row-receipts/TextureFileData.json"
+TEXTURE_RAW = "provenance/db2-row-receipts/982459.db2"
+TEXTURE_FIELDS = ("FileDataID", "UsageType", "MaterialResourcesID")
+ROW_RECEIPTS = {
+    MATERIAL_TABLE: (MATERIAL_RECEIPT, MATERIAL_RAW, 3459652, MATERIAL_FIELDS),
+    TEXTURE_TABLE: (TEXTURE_RECEIPT, TEXTURE_RAW, 982459, TEXTURE_FIELDS),
+}
 
 
-def material_tuple_hash(rows):
+def selected_tuple_hash(fields, rows):
     stream = io.StringIO(newline="")
     writer = csv.writer(stream)
-    writer.writerow(MATERIAL_FIELDS)
+    writer.writerow(fields)
     writer.writerows(rows)
     return hashlib.sha256(stream.getvalue().encode()).hexdigest()
 
 
-def authenticated_material_tuples(graph, document):
+def material_tuple_hash(rows):
+    return selected_tuple_hash(MATERIAL_FIELDS, rows)
+
+
+def decode_selected_source(raw, relative, document):
     from export_db2_csv import TABLES, read_wdc5
 
-    if document["identity"] != MATERIAL_IDENTITY or document["fdid"] != 3459652:
-        raise ValueError("wrong material row source identity")
+    if relative == TEXTURE_TABLE:
+        # 70450 TextureFileData WDC5: inline FileDataID, UsageType, resource.
+        # The relationship map repeats MaterialResourcesID.
+        layout = 0xBD7C74C2
+    else:
+        layout, _ = TABLES["ChrCustomizationMaterial"]
+    if document["layout"] != f"{layout:08X}":
+        raise ValueError("selected row layout mismatch")
+    records, dropped, _, _ = read_wdc5(raw, layout)
+    if dropped:
+        raise ValueError("selected row raw DB2 has unreadable rows")
+    if relative == MATERIAL_TABLE:
+        return {fdid: (fdid, *values) for fdid, (values, _, _) in records.items()}
+    source = {}
+    for fdid, (values, parent, _) in records.items():
+        if len(values) != 3 or values[0] != fdid or values[2] != parent:
+            raise ValueError(f"TextureFileData {fdid}: inline ID or relationship mismatch")
+        source[fdid] = tuple(values)
+    return source
+
+
+def singleton_resources(rows):
+    counts = defaultdict(int)
+    for row in rows:
+        counts[row[-1]] += 1
+    return {resource for resource, count in counts.items() if count == 1}
+
+
+def authenticated_selected_tuples(graph, relative, document):
+    _, raw_relative, fdid, fields = ROW_RECEIPTS[relative]
+    if document["identity"] != MATERIAL_IDENTITY or document["fdid"] != fdid:
+        raise ValueError("wrong selected row source identity")
     if not is_hex(document["encoding_key"], 32):
-        raise ValueError("invalid material encoding key")
-    raw_path = graph.data / MATERIAL_RAW
+        raise ValueError("invalid selected row encoding key")
+    raw_path = graph.data / raw_relative
     entry = record_input(graph, raw_path)
     raw = raw_path.read_bytes()
     if (entry is None or entry["sha256"] != document["raw_sha256"]
             or hashlib.sha256(raw).hexdigest() != document["raw_sha256"]
             or hashlib.md5(raw).hexdigest() != document["content_key"]):
-        raise ValueError("material raw DB2 identity mismatch")
-    layout, _ = TABLES["ChrCustomizationMaterial"]
-    if document["layout"] != f"{layout:08X}":
-        raise ValueError("material row layout mismatch")
-    records, dropped, _, _ = read_wdc5(raw, layout)
-    if dropped:
-        raise ValueError("material raw DB2 has unreadable rows")
+        raise ValueError("selected row raw DB2 identity mismatch")
+    source = decode_selected_source(raw, relative, document)
     selected = document["rows"]
     tuples = {row[0]: tuple(row) for row in selected}
     if (not tuples or len(tuples) != len(selected) or selected != sorted(selected)
-            or material_tuple_hash(selected) != document["rows_sha256"]):
-        raise ValueError("invalid selected material tuple inventory")
+            or selected_tuple_hash(fields, selected) != document["rows_sha256"]):
+        raise ValueError("invalid selected tuple inventory")
+    resources = singleton_resources(source.values()) if relative == TEXTURE_TABLE else None
     for identity, row in tuples.items():
-        if len(row) != 3 or identity not in records or tuple(records[identity][0]) != row[1:]:
-            raise ValueError(f"material receipt tuple {identity} differs from raw DB2")
+        if source.get(identity) != row:
+            raise ValueError(f"receipt tuple {identity} differs from raw DB2")
+        if resources is not None and row[-1] not in resources:
+            raise ValueError(f"TextureFileData resource {row[-1]} is not a singleton in raw DB2")
     return tuples
 
 
-def qualified_material_rows(graph, path, product):
+def matching_runtime_rows(raw_csv, fields, selected, *, require_singletons):
+    rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8-sig"), newline=""))
+    by_id = defaultdict(list)
+    for row in rows:
+        values = tuple(int(row[key]) for key in fields)
+        by_id[values[0]].append((values, row))
+    resources = (singleton_resources(values for candidates in by_id.values() for values, _ in candidates)
+                 if require_singletons else None)
+    admitted = []
+    for identity, expected in selected.items():
+        candidates = by_id[identity]
+        if len(candidates) != 1 or candidates[0][0] != expected:
+            continue
+        if resources is None or expected[-1] in resources:
+            admitted.append(candidates[0][1])
+    return admitted
+
+
+def qualified_selected_rows(graph, path, product):
     """Expose only selected, source-authenticated tuples equal to the runtime CSV."""
     relative = str(path.relative_to(graph.data))
     entry = record_input(graph, path)
@@ -76,26 +134,19 @@ def qualified_material_rows(graph, path, product):
         return []
     entry.update(identity_status="unverified", source_product=None, actual_build=None)
     try:
-        if relative != MATERIAL_TABLE or product != MATERIAL_IDENTITY["product"]:
-            raise ValueError("wrong material row runtime path or product")
-        receipt = graph.data / MATERIAL_RECEIPT
+        receipt_relative, _, _, fields = ROW_RECEIPTS[relative]
+        if product != MATERIAL_IDENTITY["product"]:
+            raise ValueError("wrong selected row runtime product")
+        receipt = graph.data / receipt_relative
         if record_input(graph, receipt) is None:
             return []
-        selected = authenticated_material_tuples(graph, json.loads(receipt.read_text()))
-        # This is not a routed whole-table export. Compare only the selected
-        # tuples against the actual runtime bytes, without consulting 70205.
+        selected = authenticated_selected_tuples(graph, relative, json.loads(receipt.read_text()))
+        # Compare selected tuples against runtime bytes, not a legacy receipt.
         raw_csv = path.read_bytes()
         if hashlib.sha256(raw_csv).hexdigest() != entry["sha256"]:
-            raise ValueError("material runtime CSV changed during audit")
-        rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8-sig"), newline=""))
-        by_id = defaultdict(list)
-        for row in rows:
-            by_id[int(row["ID"])].append(row)
-        admitted = []
-        for identity, expected in selected.items():
-            candidates = by_id[identity]
-            if len(candidates) == 1 and tuple(int(candidates[0][key]) for key in MATERIAL_FIELDS) == expected:
-                admitted.append(candidates[0])
+            raise ValueError("selected row runtime CSV changed during audit")
+        admitted = matching_runtime_rows(raw_csv, fields, selected,
+                                         require_singletons=relative == TEXTURE_TABLE)
     except (OSError, ValueError, KeyError, TypeError, IndexError, struct.error) as error:
         graph.issue("missing_metadata_receipt", f"{relative}: row receipt: {error}")
         return []
@@ -103,7 +154,7 @@ def qualified_material_rows(graph, path, product):
         identity_status="authenticated_selected_rows",
         row_source_product=MATERIAL_IDENTITY["product"],
         row_actual_build=MATERIAL_IDENTITY["build"],
-        row_receipt=MATERIAL_RECEIPT,
+        row_receipt=receipt_relative,
         admitted_rows=len(admitted),
     )
     return admitted
@@ -208,7 +259,7 @@ def verify_table(graph, path, name, *, product=None, receipt_path=None):
     entry = record_input(graph, path)
     if entry is None:
         return False
-    if relative == MATERIAL_TABLE:
+    if relative in ROW_RECEIPTS:
         entry.setdefault("identity_status", "unverified")
         entry.setdefault("source_product", None)
         entry.setdefault("actual_build", None)

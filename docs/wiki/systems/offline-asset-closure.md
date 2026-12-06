@@ -41,7 +41,9 @@ The full-catalog census counts listfile candidates by extension and actual extra
 
 ### Selected material row receipt (2026-12-06)
 
-`closure_nonmodel_receipts.qualified_material_rows` is the selected-row boundary in `Catalogs.receipted_rows`. The separate `provenance/db2-row-receipts/ChrCustomizationMaterial.json` lists source tuples and a sorted CSV tuple hash; `3459652.db2` in the same directory retains the decoded Beta 70450 file. The auditor re-decodes the WDC5 layout, checks the receipt CKey and SHA-256, validates every listed source tuple, and compares it to exactly one consumed runtime CSV row. The input status is `authenticated_selected_rows`, not `verified_export`. An omitted or mismatched ID stays missing to appearance joins; the runtime CSV and its legacy route do not change. See the [selected-row contract](../../specs/offline-asset-closure.md#selected-db2-row-receipt).
+`closure_nonmodel_receipts.qualified_selected_rows` is the selected-row boundary in `Catalogs.receipted_rows`. The separate `provenance/db2-row-receipts/ChrCustomizationMaterial.json` lists source tuples and a sorted CSV tuple hash; `3459652.db2` in the same directory retains the decoded Beta 70450 file. The auditor re-decodes the WDC5 layout, checks the receipt CKey and SHA-256, validates every listed source tuple, and compares it to exactly one consumed runtime CSV row. The input status is `authenticated_selected_rows`, not `verified_export`. An omitted or mismatched ID stays missing to appearance joins; the runtime CSV and its legacy route do not change. See the [selected-row contract](../../specs/offline-asset-closure.md#selected-db2-row-receipt).
+
+The material-resource join uses the separate `TextureFileData.json` and raw `982459.db2` in the same receipt directory. WDC5 layout BD7C74C2 supplies inline FileDataID, UsageType and MaterialResourcesID; the relationship map repeats the resource. Both source and runtime must have exactly one row for each selected resource before the auditor seeds its texture. All other resource joins stay unqualified.
 
 ### Named encrypted-section qualification
 
