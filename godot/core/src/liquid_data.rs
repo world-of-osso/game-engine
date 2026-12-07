@@ -490,11 +490,8 @@ impl MapLiquidCatalog {
             .forever
             .as_ref()
             .map_err(|error| format!("Forever map {map_id}: {error}"))?;
-        // A LiquidObject without a DB2 row (the ocean object 42 on every Forever map, plus a
-        // few authored ids the shipped table omits) takes the layer's own `liquid_type` with
-        // no flow, exactly as the Retail path and WebWowViewerCpp
-        // `CSqliteDB::getLiquidObjectData` do. Returning an error dropped the layer instead:
-        // map 2959 alone carries 73 ocean layers, so whole seas were missing.
+        // Use the same authored terrain type and object-flow rules as Retail.
+        // Missing object rows supply no flow; map 2959 alone carries 73 ocean layers.
         let material = catalog
             .surface(family, liquid_type, liquid_object)
             .map_err(|error| format!("Forever map {map_id}: {error}"))?;
@@ -581,10 +578,8 @@ impl LiquidCatalog {
     }
 
     /// The surface of one `MH2O` layer, resolved on the terrain path: the layer's type id is
-    /// used verbatim with no 1..20 rewrite and no miss retry (G7). A LiquidObject without a
-    /// DB2 row (ocean object 42 and a few authored IDs the shipped table omits) takes the
-    /// instance's own `liquid_type` with no flow, as WebWowViewerCpp
-    /// `CSqliteDB::getLiquidObjectData` does.
+    /// used verbatim with no 1..20 rewrite and no miss retry (G7). A LiquidObject row
+    /// supplies flow only; a missing object row supplies no flow.
     pub fn liquid_material(
         &self,
         liquid_type: u16,
@@ -606,10 +601,15 @@ impl LiquidCatalog {
         let object = (liquid_object > FIRST_LIQUID_OBJECT)
             .then(|| self.objects.get(&u32::from(liquid_object)))
             .flatten();
-        let (type_id, flow_direction, flow_speed) = match object {
-            Some(object) => (object.liquid_type, object.flow_direction, object.flow_speed),
-            None => (u32::from(liquid_type), 0.0, 0.0),
+        // G7: the terrain record stores its first u16 verbatim. Only WMO may use
+        // an object's LiquidTypeID in place of the supplied type.
+        let type_id = match (family, object) {
+            (LiquidFamily::Wmo, Some(object)) => object.liquid_type,
+            _ => u32::from(liquid_type),
         };
+        let (flow_direction, flow_speed) = object.map_or((0.0, 0.0), |object| {
+            (object.flow_direction, object.flow_speed)
+        });
         let (type_id, row) = self.resolve_type_row(family, type_id)?;
         let material = self
             .materials
