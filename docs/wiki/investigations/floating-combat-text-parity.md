@@ -36,6 +36,14 @@ Native edge/overlap parity, the CVar for every auto swing, and the event-to-vect
 
 The motion samples are label geometry and alpha, not pixel-derived glyph metrics. The capture uses Forever only; it does not verify Modern rendering or Retail raster parity. Rust tests cover the world Resist word and partial self-resist formatting. No live Resist event was captured: the stun-resistance aura applied, but the sampled Snap Kicks did not produce Resist. See `/syncthing/AgentShared/2026-11-19/combat-text-parity/README.md` and its paired events and frame samples.
 
+## Forever integer-format check — December 7, 2026
+
+**VERIFIED (engine `34c916e50`):** Two private Forever runs used server-delivered combat events. The same 1,234-point world hit and 12,345-point self hit rendered `1,234` / `-12,345` with default options and `1234` / `-12345` with `breakUpLargeNumbers` off. A normal Flash Heal cast rendered `+11,807` and `+11894`, respectively; the individual cast amounts differ. The damage events used the private server's direct-damage command, not a client preview. All six 3× captures were inspected. Both clients had at least 18 GiB available at launch and a 12 GiB cgroup limit, with swap disabled.
+
+**VERIFIED (rendered fixture, not live combat):** The Forever `combat-scene` case displayed `1,234`, `2,345`, `Dodge`, green `700` without a plus sign, and red `-12,345`. The 3× crop shows the commas and the two white numbers' black shadow without overlap. This does not prove Retail raster parity. The targeted tests passed 23 Godot and 2 core cases.
+
+Captures: `/syncthing/AgentShared/2026-12-07/fct/`. Event, screenshot hash, and resource receipt: `/home/osso/.worktrees/logs/fct-parity-run/receipt.json` on the agent host.
+
 ## Sources
 
 - [Gethe Retail UI mirror](https://github.com/Gethe/wow-ui-source/tree/live/Interface/AddOns/Blizzard_CombatText) — `Shared/CombatText.lua`, `CombatTextUtil.lua`, `CombatTextConstants.lua`, and Mainline overrides; audited using the local Retail cache.
