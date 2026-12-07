@@ -519,6 +519,11 @@ textures/4672345.blp
 textures/5930301.blp
 textures/7446932.blp
 db2/active/UiTextureAtlasElement.csv
+db2/active/UiWidget.csv
+db2/active/UiWidgetDataSource.csv
+db2/active/UiWidgetMap.csv
+db2/active/UiWidgetStringSource.csv
+db2/active/UiWidgetVisualization.csv
 db2/active/UiTextureAtlas.csv
 db2/active/UiTextureAtlasMember.csv
 db2/active/receipt.json

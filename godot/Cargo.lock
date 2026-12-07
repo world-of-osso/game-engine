@@ -3332,6 +3332,7 @@ dependencies = [
 name = "game-engine-ui-pvp"
 version = "0.1.0"
 dependencies = [
+ "game-engine-core",
  "game-engine-ui-model",
  "shared",
  "ui-toolkit-core",
