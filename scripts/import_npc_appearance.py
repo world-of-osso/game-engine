@@ -13,6 +13,7 @@ from pathlib import Path
 # Callers also load this module by path; resolve its sibling helper from here.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from db2_source import is_pinned_export, open_csv
+from npc_bake import uses_hd_bake
 from server_db2 import db2_casc
 
 # WoWDBDefs: only the three locally observed layouts, not a general DB2 reader.
@@ -252,10 +253,8 @@ def read_wdc5(data, kind, *, skipped=None, available_keys=None):
 
 
 def select_material(values, model_path):
-    path = model_path.replace("\\", "/").lower()
-    if not path.endswith(".m2"):
-        raise ValueError(f"unsupported model path {path!r}")
-    return values[6 if Path(path).stem.endswith("_hd") else 5]
+    hd = uses_hd_bake(model_path, values[5], values[6])
+    return values[6 if hd else 5]
 
 
 def join_appearances(displays, extras, options, geosets, model_paths, textures):

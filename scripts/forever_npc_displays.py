@@ -140,13 +140,7 @@ def collect_item_assets(item_ids, tables, texture_rows, include_components=True)
 
 
 def select_body_material(values, model_fdid, model_paths):
-    # Forever 70205 ChrModel 218/219 → CDI → CMD identifies these HD bodies.
-    # Their FDIDs have no listfile names; HD bake selection must not require one.
-    if model_fdid in (7478487, 7478494):
-        return values[6]
-    if model_fdid not in model_paths:
-        raise ValueError(f"missing model path for body FDID {model_fdid}")
-    return import_npc_appearance.select_material(values, model_paths[model_fdid])
+    return import_npc_appearance.select_material(values, model_paths.get(model_fdid))
 
 
 def collect_baked_asset(extra, model_fdid, model_paths, textures):

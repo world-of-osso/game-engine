@@ -1,15 +1,14 @@
 """CreatureDisplayInfoExtra asset joins from local DB2s, not cache coverage guesses.
 
 WoWDBDefs CreatureDisplayInfoExtra, CreatureDisplayInfoOption,
-NPCModelItemSlotDisplayInfo and ChrCustomization*.dbd. Bake selection agrees
-with scripts/import_npc_appearance.py::select_material: actual model path
-ending _hd selects HD even when zero; never substitute the SD bake.
+NPCModelItemSlotDisplayInfo and ChrCustomization*.dbd. Named models follow
+their HD/SD path; an unnamed model requires an exclusive authored HD bake.
 """
 
 from collections import defaultdict
-from pathlib import PurePosixPath
 
 from closure_seeds import number, seed_displays, seed_item_displays
+from npc_bake import uses_hd_bake
 
 
 class DisplayAppearanceReferences:
@@ -67,18 +66,22 @@ class DisplayAppearanceReferences:
         )
 
     def seed_bake(self, display, extra_id, extra, model_fdid):
-        logical = self.graph.logical_path(model_fdid)
-        if not logical:
+        sd_material = number(extra, "BakeMaterialResourcesID")
+        hd_material = number(extra, "HDBakeMaterialResourcesID")
+        try:
+            hd = uses_hd_bake(
+                self.graph.logical_path(model_fdid), sd_material, hd_material
+            )
+        except ValueError as error:
             self.graph.issue(
                 "appearance_model_path",
-                f"display {display} model FDID {model_fdid}: HD/SD selector has no runtime logical path",
+                f"display {display} model FDID {model_fdid}: {error}",
             )
             return
-        hd = PurePosixPath(logical).stem.endswith("_hd")
         field = "HDBakeMaterialResourcesID" if hd else "BakeMaterialResourcesID"
-        resource = number(extra, field)
+        resource = hd_material if hd else sd_material
         if resource:
-            self.seed_material(resource, f"display {display} Extra {extra_id} {field}")
+            self.seed_bake_texture(resource, f"display {display} Extra {extra_id} {field}")
         else:
             self.graph.resolve(
                 "npc_bake",
@@ -86,6 +89,16 @@ class DisplayAppearanceReferences:
                 "not_needed",
                 f"display {display} {field}=0; select_material does not substitute other bake",
             )
+
+    def seed_bake_texture(self, resource, reason):
+        rows = self.grouped("TextureFileData", "MaterialResourcesID")[resource]
+        files = {number(row, "FileDataID") for row in rows if number(row, "UsageType") == 0}
+        if len(files) != 1 or 0 in files:
+            self.graph.issue(
+                "missing_metadata_row", f"{reason} MaterialResourcesID={resource}"
+            )
+            return
+        self.graph.add(next(iter(files)), "blp", reason)
 
     def seed_material(self, resource, reason):
         rows = self.grouped("TextureFileData", "MaterialResourcesID")[resource]
