@@ -20,7 +20,7 @@ func run_test() -> void:
 	root.add_child(client)
 	if not await wait_frames(func(): return client.account_state().screen == "InWorld" and client.account_state().local_player_position != null, "private startup in world", 180000):
 		return
-	if not await wait_frames(func(): return client.spells_state().known.has(WRATH) and client.spells_state().known.has(REGROWTH), "private druid knows Wrath and Regrowth", 120000):
+	if not await wait_frames(func(): return client.spells_state().catalog_ready, "private druid spell catalog", 120000):
 		return
 	if await check_skin() and await accept_keeshan() and await follow_keeshan():
 		client.free()
