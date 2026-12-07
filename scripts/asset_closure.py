@@ -342,6 +342,7 @@ class RawByteGraph:
                     "closure_kit_effects.py",
                     "closure_emitters.py",
                     "closure_appearance.py",
+                    "npc_bake.py",
                     "closure_cache_receipts.py",
                     "closure_music.py",
                     "closure_footsteps.py",
