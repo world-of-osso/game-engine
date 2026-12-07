@@ -1,3 +1,7 @@
+## MH2O missing row and MapWater inputs — 2026-12-07
+
+[[mh2o-terrain-water-audit]] traces missing-row descriptor admission and the distinct WDT `MAIN` / WDL `MAOE` inputs for MapWater. The missing-row render state and the full MapWater render path remain open.
+
 ## Forever texture and choice row receipts — 2026-12-07
 
 [Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records complete texture resource groups and the clear-section Option projection.
