@@ -3,7 +3,6 @@ extends "res://tests/questlog_fidelity_live.gd"
 ## Real account/UDP5931 only. Source Feero4484/quest976/path35873.
 ## QF_STEPS=check_skin,check_escort; QF_ACCOUNT=fb_escort_modern|fb_escort_forever.
 ## Ambient world population is excluded by private fixture, not actor stat edits.
-## QF_EMOTE_ONLY=1 stops after the second-camp roar and return; default covers full quest.
 const ESCORT_QUEST := 976
 const ESCORT_NAME := "Feero Ironhand"
 # SpellName/SpellEffect.csv70391: Wrath effect2; Regrowth heal10 + periodic heal8.
@@ -17,8 +16,7 @@ var escort_id: int = 0
 var roar_frames: int = 0
 var roar_returned: bool = false
 var next_roar_capture: int = 0
-var original_view: Camera3D
-var roar_view: Camera3D
+var roar_positioned: bool = false
 var roar_capture: String = ""
 var wave_captures: Array[String] = []
 
@@ -103,12 +101,6 @@ func check_escort() -> bool:
 			await capture("05-complete.png")
 			print("PASS ESCORT976 skin=", OS.get_environment("QF_SKIN"), " walked=true ambushes=", seen_ambushes.keys(), " server_completed=true")
 			return true
-		if OS.get_environment("QF_EMOTE_ONLY") == "1" and roar_returned and roar_capture.is_empty():
-			if not walked or not heard_source_speech or not seen_ambushes.has("Forsaken Scout") or not seen_ambushes.has("Dark Strand Assassin"):
-				fail("Roar without observed acceptance, walking, speech and both initial waves")
-				return false
-			print("PASS ESCORT_EMOTE976 skin=", OS.get_environment("QF_SKIN"))
-			return true
 		var escort := unit_by_id(giver.id) as Node3D
 		if escort == null or not client.unit_alive(giver.id):
 			# The authored final waypoint despawns Feero. Credit and despawn can arrive
@@ -127,9 +119,10 @@ func check_escort() -> bool:
 					continue
 				var id: int = area.get_meta("unit_server_id")
 				if client.unit_alive(id):
-					if name == "Forsaken Scout" and roar_view == null and not roar_returned:
-						if not await prepare_roar_view(escort):
+					if name == "Forsaken Scout" and not roar_positioned and not roar_returned:
+						if not await separate_player_for_roar(escort):
 							return false
+						roar_positioned = true
 					await cast_live_spell(WRATH, id)
 					await create_timer(2.5).timeout
 					await cast_live_spell(REGROWTH, giver.id)
@@ -194,23 +187,15 @@ func observe_roar() -> void:
 		roar_capture = "04-roar-returned.png"
 		print("PASS ESCORT_ROAR actor=", escort_id, " action=74 rendered_frames=", roar_frames, " returned_action=", action)
 
-# Reposition the actual player away from the escort with ordinary movement, then
-# attach a fixture-only camera to the *live* actor before the short emote arrives.
-func prepare_roar_view(escort: Node3D) -> bool:
+# Separate the two live bodies with ordinary movement before the short emote,
+# so the normal gameplay camera can see Feero's pose without player occlusion.
+func separate_player_for_roar(escort: Node3D) -> bool:
 	if player_position().distance_to(escort.global_position) < 3.0:
 		var side := escort.global_basis.x.slide(Vector3.UP).normalized()
 		var heading := rad_to_deg(atan2(side.x, side.z))
 		if not await send_live_cli(["movement", "forward", "--seconds", "0.8", "--yaw-degrees", str(heading)]):
 			return false
 		await create_timer(1.0).timeout
-	original_view = root.get_camera_3d()
-	if original_view == null:
-		return false
-	roar_view = Camera3D.new()
-	escort.add_child(roar_view)
-	roar_view.position = Vector3(2.5, 1.4, 3.5)
-	roar_view.look_at(escort.global_position + Vector3.UP)
-	roar_view.make_current()
 	return true
 
 func capture_roar() -> void:
@@ -221,10 +206,6 @@ func capture_roar() -> void:
 		return
 	save_capture(roar_capture)
 	roar_capture = ""
-	if roar_returned and is_instance_valid(roar_view):
-		original_view.make_current()
-		roar_view.queue_free()
-		roar_view = null
 
 func abandon_previous_escort() -> bool:
 	await tap(KEY_L)

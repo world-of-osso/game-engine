@@ -261,6 +261,14 @@ Proof so far: ordinary mode2 returned0 instead of0.25 (RED); no-blend baseline f
 
 Native proof at20a220fa7: batch0 half-transition opacity changes0.5500046→0.43086034, with incoming75ms/outgoing208ms and weight0.5. Interrupted opacity0.53276777 is exactly retained at zero elapsed instead of dropping to0. Gold stays[0.86666673,0.7372549,0.38823533]. All eight original PNGs are1920×1080: half-blend pixels change50,391/56,262 (Modern/Forever), while both Hold controls are pixel-identical before/after. Originals, parameter readbacks, binary hashes and pixel counts live in `data/diagnostics/m2-material-2026-10-17/`. Baseline extension is c9d72c77c (current-only bridge), not a disabled branch in the new executable; both binaries use the same final capture fixture. No Retail cubic-material or multi-value-global timeline selection oracle is claimed.
 
+## SmartAI unit emote commands — 2026-12-06
+
+VERIFIED local TDB Feero4484 counter2=3 invokes list448404; row1 action5 sends emote15 to SELF 200ms after orientation. Active Emotes.csv 15 is `ONESHOT_ROAR(DNR)`, AnimID74; AnimationData74 fallback=0. Feero display2594 → model7661 → FDID1011653 HumanMale HD. TC local `ea5113cce9d3317cd9e65ea48f16608c0b0a5c17` SmartScript.cpp calls `HandleEmoteCommand` for selected units; Unit.cpp sends GUID+ID to the visible set rather than writing the persistent emote state. Server action5 was absent; the client previously only accepted limited social `EmoteEvent` values and held `UnitPose` states.
+
+The new server→client `UnitEmoteEvent` carries actor entity and Emotes.db2 ID. `WorldUnits::receive_unit_emote` resolves the exact AnimID (no AnimationData fallback), then blends through the existing non-looping action layer. VERIFIED live RED: the first command reached Feero but a Combat-priority swing blocked Reaction-priority playback. INFERRED from TC's unconditional command, not verified Retail client-priority data: a scripted emote replaces the outgoing action; subsequent ordinary combat still uses existing priorities. The actual HumanMale HD regression tests swing→roar continuity, changed pose and return to Stand.
+
+VERIFIED native Forever full quest976 on private UDP5931: action74 visible for seven captured frames, returned_action=-1, five authored loaded ambusher identities, earned credit and process exit0. The first green run also persisted credit after fresh relog despite the former fixture's false failure. Original1920×1080 captures, chronological 2× actor crop sheet, logs and binary hashes: `/syncthing/AgentShared/2026-12-06/escort-emote/`. No actual Retail render or new Modern run is claimed. [Escort contract](../../specs/escort-quests.md).
+
 ## Sources
 
 - User-supplied clean-room M2-MAT section (approved2026-10-17), `/home/osso/.worktrees/logs/m2-p5-s1-mat-source-assistance-2026-10-17.md`, SHA256 `b16ad486bd0e706d2369679f91ef24569959e7b5709ca4d29503701482edb204`. W/C labels are provenance only; no underlying source accessed.
