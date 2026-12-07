@@ -1,3 +1,7 @@
+## Karazhan stair receiver window — 2026-12-07
+
+[Ground drape](systems/spell-visuals.md#karazhan-stair-receiver-window--2026-12-07) records the collision-only ramp/render-only tread geometry and replaces the lower ground-snap bound with the shared player step height. Retail receiver parity remains open.
+
 ## Pinned scoped asset staging — 2026-12-07
 
 [Offline asset closure](systems/offline-asset-closure.md#staging-a-pinned-scoped-asset-frontier) records the bounded local source staging workflow and retained receipt proof.

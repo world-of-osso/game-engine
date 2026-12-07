@@ -143,7 +143,6 @@ impl GameClient {
         }
         let drape = game_engine_core::ground_drape::GroundDrape::new(
             shared::ground::PLAYER_STEP_UP_HEIGHT,
-            shared::movement::GROUND_SNAP_THRESHOLD,
             shared::ground::min_walkable_normal_y(),
         );
         let frame = self.frame_id;
