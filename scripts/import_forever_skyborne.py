@@ -594,9 +594,8 @@ def import_assets(data, staging, tables, npc_roots=None, priority_displays=froze
         retail_maps = {int(row["ID"]) for row in csv.DictReader(handle)}
     skies = lighting_assets(tables, retail_maps)
     scenes = creation_scene_assets(tables)
-    pending |= {
-        (fdid, "m2") for fdid in collections | skies | scenes | {7478487, 7478494}
-    }
+    bodies = npc.unnamed_hd_bake_roots(data, tables)
+    pending.update((fdid, "m2") for fdid in collections | skies | scenes | bodies)
     npc_roots = npc_roots or {}
     primary = {
         asset
@@ -756,6 +755,9 @@ def main():
             for display, errors in npc_errors.items()
         )
     required = {
+        "CreatureDisplayInfo",
+        "CreatureDisplayInfoExtra",
+        "CreatureModelData",
         "ChrCustomizationOption",
         "ChrCustomizationChoice",
         "ChrCustomizationElement",

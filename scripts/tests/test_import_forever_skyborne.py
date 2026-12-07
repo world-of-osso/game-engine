@@ -334,7 +334,7 @@ $noninline,relation$Parent<32>
 
 
 class CreationSceneAssetTests(unittest.TestCase):
-    def test_skyborne_scene_imports_recursive_files_and_skin_alias(self):
+    def test_skyborne_import_derives_bodies_and_follows_scene_dependencies(self):
         import json
         import sqlite3
         import tempfile
@@ -367,6 +367,20 @@ class CreationSceneAssetTests(unittest.TestCase):
             {"ID": 96, "CreateScreenFileDataID": 8035354},
             {"ID": 1, "CreateScreenFileDataID": 666},
         ]
+        tables["CreatureDisplayInfo"] = [
+            {"ModelID": identity, "ExtendedDisplayInfoID": extra}
+            for identity, extra in ((1, 20), (2, 20), (3, 20), (4, 21), (5, 20), (6, 0))
+        ]
+        tables["CreatureModelData"] = [
+            {"ID": identity, "FileDataID": fdid}
+            for identity, fdid in (
+                (1, 9101), (2, 9102), (3, 9103), (4, 9104), (5, 0), (6, 9106)
+            )
+        ]
+        tables["CreatureDisplayInfoExtra"] = [
+            {"ID": 20, "BakeMaterialResourcesID": 0, "HDBakeMaterialResourcesID": 31},
+            {"ID": 21, "BakeMaterialResourcesID": 30, "HDBakeMaterialResourcesID": 31},
+        ]
         model = chunk(b"MD21", b"")
         scene = model + chunk(b"SFID", struct.pack("<I", 7501))
         scene += chunk(b"TXID", struct.pack("<I", 7502))
@@ -376,8 +390,8 @@ class CreationSceneAssetTests(unittest.TestCase):
             "7501.skin": b"SKIN",
             "7502.blp": b"BLP2",
             "7503.anim": chunk(b"AFM2", b""),
-            "7478487.m2": model,
-            "7478494.m2": model,
+            "9101.m2": model,
+            "9102.m2": model,
             "8200220.blp": b"BLP2",
             "8199012.blp": b"BLP2",
         }
@@ -394,6 +408,7 @@ class CreationSceneAssetTests(unittest.TestCase):
             ):
                 directory.mkdir(parents=True, exist_ok=True)
             (data / "db2/active/Map.csv").write_text("ID\n0\n")
+            (data / "community-listfile.csv").write_text("9103;character/named_hd.m2\n")
             write_retail_csv_routes(data)
             for name, raw in sources.items():
                 (staging / name).write_bytes(raw)
@@ -430,6 +445,11 @@ class CreationSceneAssetTests(unittest.TestCase):
             )
             self.assertEqual(manifest["counts"]["total"], 8)
             self.assertNotIn("666.m2", manifest["assets"])
+            for name in ("9101.m2", "9102.m2"):
+                self.assertEqual((data / "models" / name).read_bytes(), model)
+                self.assertIn(name, manifest["assets"])
+            for name in ("0.m2", "9103.m2", "9104.m2", "9106.m2"):
+                self.assertNotIn(name, manifest["assets"])
 
 
 def light_data_fixture():

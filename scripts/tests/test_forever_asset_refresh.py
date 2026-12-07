@@ -18,7 +18,6 @@ class RefreshTests(unittest.TestCase):
             return tag + struct.pack("<I", len(payload)) + payload
 
         current = {
-            "7478487.m2": chunk(b"MD21", b""),
             "7478494.m2": chunk(b"MD21", b"") + chunk(b"SFID", struct.pack("<I", 9002)),
             "9002.skin": b"SKINcurrent",
             "8200220.blp": b"BLP2current",
@@ -40,6 +39,11 @@ class RefreshTests(unittest.TestCase):
                 "ChrRaces",
             )
         }
+        tables["CreatureDisplayInfo"] = [{"ModelID": 1, "ExtendedDisplayInfoID": 2}]
+        tables["CreatureDisplayInfoExtra"] = [
+            {"ID": 2, "BakeMaterialResourcesID": 0, "HDBakeMaterialResourcesID": 3}
+        ]
+        tables["CreatureModelData"] = [{"ID": 1, "FileDataID": 7478494}]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             staging = root / "staging"
@@ -47,6 +51,7 @@ class RefreshTests(unittest.TestCase):
             (root / "db2/active").mkdir(parents=True)
             (root / "db2" / importer.BUILD).mkdir()
             (root / "db2/active/Map.csv").write_text("ID\n0\n")
+            (root / "community-listfile.csv").write_text("")
             write_retail_csv_routes(root, build='12.1.5.70391')
             for name, raw in current.items():
                 folder = root / ("textures" if name.endswith(".blp") else "models")

@@ -367,6 +367,18 @@ class ForeverNpcDisplayTests(unittest.TestCase):
         self.assertIn((700, "m2"), assets[136968])
         self.assertIn((803, "blp"), assets[136968])
 
+    def test_zero_model_fdid_rejects_hd_only_bake_in_both_paths(self):
+        tables = self.tables()
+        tables["CreatureModelData"][0]["FileDataID"] = 0
+        tables["CreatureDisplayInfoExtra"][0]["BakeMaterialResourcesID"] = 0
+        assets, failures = importer.npc_asset_roots(tables, {136968}, set(), {})
+        self.assertEqual(assets, {})
+        self.assertEqual(failures, {136968: ["missing CreatureModelData ModelID 1"]})
+        with self.assertRaisesRegex(
+            ValueError, "display 136968: missing CreatureModelData ModelID 1"
+        ):
+            importer.npc.npc_appearance_rows(tables, {136968}, {})
+
     def test_missing_model_and_requested_display_fail_explicitly(self):
         tables = self.tables()
         tables["CreatureModelData"] = []
@@ -490,6 +502,9 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                 "LightParams",
                 "LightSkybox",
                 "ChrRaces",
+                "CreatureDisplayInfo",
+                "CreatureDisplayInfoExtra",
+                "CreatureModelData",
             )
         }
         with tempfile.TemporaryDirectory() as directory:
@@ -501,8 +516,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
             (data / "db2/active/Map.csv").write_text("ID\n0\n")
             write_retail_csv_routes(data)
             for name, raw in {
-                "7478487.m2": chunk(b"MD21", b""),
-                "7478494.m2": chunk(b"MD21", b"")
+                "9101.m2": chunk(b"MD21", b"")
                 + chunk(b"TXID", struct.pack("<I", 8200220)),
                 "8200220.blp": b"BLP2",
                 "8199012.blp": b"BLP2",
@@ -529,7 +543,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                         data,
                         staging,
                         tables,
-                        {1: {(7478494, "m2")}, 2: {(9001, "m2")}},
+                        {1: {(9101, "m2")}, 2: {(9001, "m2")}},
                         {1},
                     ),
                     [],

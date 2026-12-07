@@ -120,7 +120,7 @@ Verification: integrated Python 42 passed/3 skipped; desktop core outfit 7/7 and
 
 ## Unnamed Skyborne NPC bodies — FDID profile repair
 
-`5f612d83` originally selected HD by two explicit Forever FDIDs. The importer and closure auditor now use the same [authored bake rule](../../specs/npc-appearance.md) without FDID lists. VERIFIED: every one of the 150 P4 displays on the two unnamed bodies has a Beta 70450 clear Extra row with HD authored and SD zero. Four other unnamed `ChrModel` bodies have readable display rows but no Extra bake. Ailee 136968 and Ventaari 139694 both author female body 7478494; Ventaari is not a male-body fixture.
+`5f612d83` originally selected HD by two explicit Forever FDIDs. The importer and closure auditor now use the same [authored bake rule](../../specs/npc-appearance.md) without FDID lists. Extraction derives its unnamed body roots from the CDI → Extra and CDI → CMD joins and excludes models with a listfile path. VERIFIED: every one of the 150 P4 displays on the two unnamed bodies has a Beta 70450 clear Extra row with HD authored and SD zero. Four other unnamed `ChrModel` bodies have readable display rows but no Extra bake. Ailee 136968 and Ventaari 139694 both author female body 7478494; Ventaari is not a male-body fixture.
 
 The single import at this revision (`/tmp/skyborne-npc-profiles-import.log`, exit 1) publishes **134/162 required profiles**, up from 7; metadata blocks fall **155 → 28**. Known reachable assets are **4411/4411** current-root accepted (152 newly extracted). Remaining blocks are absent TextureFileData resources: 1102747 affects five displays, 1102759 six, 1102772 three, 1102870 six and 1102900 eight. Asset availability is not native acceptance.
 
