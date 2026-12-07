@@ -8,11 +8,36 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from asset_closure import RawByteGraph
 from db2_route_fixture import write_retail_csv_routes
+from closure_appearance import DisplayAppearanceReferences
 from closure_seeds import Catalogs, seed_displays, apply_choices
 import sqlite3
 
 
 class AppearanceTests(unittest.TestCase):
+    def test_unnamed_body_uses_only_unambiguous_hd_color_bake(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            root = data / "db2/fixture"
+            root.mkdir(parents=True)
+            (root / "TextureFileData.csv").write_text(
+                "FileDataID,UsageType,MaterialResourcesID\n"
+                "800,0,400\n801,0,401\n802,2,401\n"
+            )
+            write_retail_csv_routes(data, root)
+            graph = RawByteGraph(data, {99: "known.m2"}, "wow", "fixture")
+            appearances = DisplayAppearanceReferences(graph, Catalogs(graph))
+            hd_only = {"BakeMaterialResourcesID": "0", "HDBakeMaterialResourcesID": "401"}
+            appearances.seed_bake(10, 20, hd_only, 990100)
+            self.assertEqual(set(graph.assets), {(801, "blp")})
+            self.assertFalse(graph.unresolved)
+
+            appearances.seed_bake(11, 21, hd_only, 99)
+            appearances.seed_bake(12, 22, dict(hd_only, BakeMaterialResourcesID="400"), 990100)
+            self.assertEqual(set(graph.assets), {(801, "blp")})
+            appearances.seed_bake(13, 23, hd_only, 0)
+            self.assertEqual(len(graph.unresolved), 2)
+            self.assertEqual({code for code, _, _ in graph.unresolved}, {"appearance_model_path"})
+
     def test_hd_bake_choices_and_npc_item_materials(self):
         tables = {
             "CreatureDisplayInfo": "ID,ModelID,ExtendedDisplayInfoID\n1,10,20\n2,11,21\n",

@@ -451,6 +451,11 @@ class ImportTests(unittest.TestCase):
                 {31: 501},
             )
 
+    def test_standalone_join_requires_path_even_for_hd_only_extra(self):
+        extras = {17: ((17, 1, 0, 2, 0, 0, 32), None)}
+        with self.assertRaisesRegex(ValueError, "display 7: missing model path"):
+            self.m.join_appearances({7: 17}, extras, {}, {}, {}, {32: 501})
+
     def test_missing_extra_model_material_fail(self):
         extra = {17: ((17, 1, 0, 2, 0, 31, 32), None)}
         for extras, paths, textures, error in [

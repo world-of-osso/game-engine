@@ -7,6 +7,7 @@ from collections import defaultdict
 from contextlib import closing
 
 from db2_source import open_csv
+from npc_bake import has_exclusive_hd_bake
 from server_db2 import db2_casc
 
 try:
@@ -139,14 +140,16 @@ def collect_item_assets(item_ids, tables, texture_rows, include_components=True)
     return assets
 
 
+def require_body_model(display, models):
+    model_id = int(display["ModelID"])
+    model = models.get(model_id)
+    if model is None or not int(model["FileDataID"]):
+        raise ValueError(f"missing CreatureModelData ModelID {model_id}")
+    return model
+
+
 def select_body_material(values, model_fdid, model_paths):
-    # Forever 70205 ChrModel 218/219 → CDI → CMD identifies these HD bodies.
-    # Their FDIDs have no listfile names; HD bake selection must not require one.
-    if model_fdid in (7478487, 7478494):
-        return values[6]
-    if model_fdid not in model_paths:
-        raise ValueError(f"missing model path for body FDID {model_fdid}")
-    return import_npc_appearance.select_material(values, model_paths[model_fdid])
+    return import_npc_appearance.select_material(values, model_paths.get(model_fdid))
 
 
 def collect_baked_asset(extra, model_fdid, model_paths, textures):
@@ -193,10 +196,10 @@ def npc_asset_roots(tables, requested, retail_ids, model_paths):
         if row is None:
             failures[display_id] = ["missing readable CreatureDisplayInfo"]
             continue
-        model_id = int(row["ModelID"])
-        model = models.get(model_id)
-        if model is None or not int(model["FileDataID"]):
-            failures[display_id] = [f"missing CreatureModelData ModelID {model_id}"]
+        try:
+            model = require_body_model(row, models)
+        except ValueError as error:
+            failures[display_id] = [str(error)]
             continue
         fdid = int(model["FileDataID"])
         roots.add((fdid, "m2"))
@@ -279,17 +282,44 @@ def overlay_gear_tables(forever, retail):
     return merged
 
 
+def read_body_paths(data, needed):
+    if not needed:
+        return {}
+    with (data / "community-listfile.csv").open(newline="") as handle:
+        return {
+            int(fdid): path
+            for fdid, path in csv.reader(handle, delimiter=";")
+            if int(fdid) in needed and path
+        }
+
+
+def unnamed_hd_bake_roots(data, tables):
+    extra_ids = {
+        int(row["ID"])
+        for row in tables["CreatureDisplayInfoExtra"]
+        if has_exclusive_hd_bake(
+            int(row["BakeMaterialResourcesID"]), int(row["HDBakeMaterialResourcesID"])
+        )
+    } - {0}
+    model_ids = {
+        int(row["ModelID"])
+        for row in tables["CreatureDisplayInfo"]
+        if int(row["ExtendedDisplayInfoID"]) in extra_ids
+    }
+    fdids = {
+        int(row["FileDataID"])
+        for row in tables["CreatureModelData"]
+        if int(row["ID"]) in model_ids
+    } - {0}
+    return fdids - read_body_paths(data, fdids).keys()
+
+
 def read_npc_import_inputs(data, requested, tables):
     with open_csv(data / "db2/active/CreatureDisplayInfo.csv") as handle:
         retail_ids = {int(row["ID"]) for row in csv.DictReader(handle)}
-    models = index_rows(tables, "CreatureModelData", "ID")
-    needed = {int(row["FileDataID"]) for row in models.values()}
-    with (data / "community-listfile.csv").open(newline="") as handle:
-        paths = {
-            int(fdid): path
-            for fdid, path in csv.reader(handle, delimiter=";")
-            if int(fdid) in needed
-        }
+    paths = read_body_paths(
+        data, {int(row["FileDataID"]) for row in tables["CreatureModelData"]}
+    )
     retail_gear = {}
     for table in GEAR_KEYS:
         with open_csv(data / 'db2/active' / f"{table}.csv") as handle:
@@ -368,15 +398,16 @@ def npc_appearance_rows(tables, selected, model_paths):
     chosen = {
         display: int(displays[display]["ExtendedDisplayInfoID"]) for display in selected
     }
-    body_materials = {
-        display: select_body_material(
-            extras[extra][0],
-            int(models[int(displays[display]["ModelID"])]["FileDataID"]),
-            model_paths,
-        )
-        for display, extra in chosen.items()
-        if extra
-    }
+    body_materials = {}
+    for display, extra in chosen.items():
+        try:
+            model = require_body_model(displays[display], models)
+        except ValueError as error:
+            raise ValueError(f"display {display}: {error}") from error
+        if extra:
+            body_materials[display] = select_body_material(
+                extras[extra][0], int(model["FileDataID"]), model_paths
+            )
     materials = set(body_materials.values())
     textures = {}
     for row in tables.get("TextureFileData", []):

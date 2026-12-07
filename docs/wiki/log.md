@@ -1,3 +1,7 @@
+## Authored bake rule for unnamed NPC models — 2026-12-07
+
+[Forever NPC appearance](systems/forever-data.md#unnamed-skyborne-npc-bodies--fdid-profile-repair) records why the shared selector uses the authored bake fields rather than model IDs.
+
 ## MH2O missing row and MapWater inputs — 2026-12-07
 
 [[mh2o-terrain-water-audit]] traces missing-row descriptor admission and the distinct WDT `MAIN` / WDL `MAOE` inputs for MapWater. The missing-row render state and the full MapWater render path remain open.

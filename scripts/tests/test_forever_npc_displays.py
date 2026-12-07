@@ -115,7 +115,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                     writer.writeheader()
                     writer.writerows(rows)
                 (data / path.name).write_bytes(path.read_bytes())
-            (data / 'community-listfile.csv').write_text('7478494;creature/example.m2\n')
+            (data / 'community-listfile.csv').write_text('7478494;creature/example_hd.m2\n')
             write_retail_csv_routes(data)
 
             def selected_assets():
@@ -216,7 +216,9 @@ class ForeverNpcDisplayTests(unittest.TestCase):
         tables = self.ailee_tables()
         tables["CreatureDisplayInfoExtra"][0]["HDBakeMaterialResourcesID"] = 0
         tables["CreatureDisplayInfoExtra"][0]["BakeMaterialResourcesID"] = 400
-        _, failures = importer.npc_asset_roots(tables, {136968}, set(), {})
+        _, failures = importer.npc_asset_roots(
+            tables, {136968}, set(), {7478494: "skybornefemale_hd.m2"}
+        )
         self.assertEqual(
             failures,
             {136968: ["missing TextureFileData material resources [1102747]"]},
@@ -225,7 +227,9 @@ class ForeverNpcDisplayTests(unittest.TestCase):
     def test_no_bake_keeps_resolved_component_assets(self):
         tables = self.tables()
         tables["CreatureDisplayInfoExtra"][0]["HDBakeMaterialResourcesID"] = 0
-        assets, failures = importer.npc_asset_roots(tables, {136968}, set(), {})
+        assets, failures = importer.npc_asset_roots(
+            tables, {136968}, set(), {7478494: "skybornefemale_hd.m2"}
+        )
         self.assertEqual(failures, {})
         self.assertEqual(
             assets[136968],
@@ -263,32 +267,24 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                     },
                 )
 
-    def test_unnamed_skyborne_bodies_use_authored_hd_bakes(self):
-        for fdid in (7478487, 7478494):
-            with self.subTest(fdid=fdid):
-                tables = self.tables()
-                tables["CreatureModelData"][0]["FileDataID"] = fdid
-                tables["CreatureDisplayInfoExtra"][1]["HDBakeMaterialResourcesID"] = 402
-                assets, failures = importer.npc_asset_roots(
-                    tables, {136968, 139694}, set(), {}
-                )
-                self.assertEqual(failures, {})
-                self.assertIn((801, "blp"), assets[136968])
-                self.assertNotIn((800, "blp"), assets[136968])
-                self.assertIn((fdid, "m2"), assets[139694])
-                rows = importer.npc.npc_appearance_rows(tables, {136968, 139694}, {})
-                self.assertEqual(
-                    rows[0], [(136968, 95, 1, 1, 801), (139694, 95, 1, 1, 802)]
-                )
-                self.assertEqual(rows[1], [(136968, 50)])
-                self.assertEqual(rows[2], [(136968, 2, 3)])
+    def test_unnamed_body_uses_exclusive_authored_hd_bake(self):
+        tables = self.tables()
+        tables["CreatureModelData"][0]["FileDataID"] = 990100
+        tables["CreatureDisplayInfoExtra"][0]["BakeMaterialResourcesID"] = 0
+        assets, failures = importer.npc_asset_roots(tables, {136968, 139694}, set(), {})
+        self.assertIn((801, "blp"), assets[136968])
+        self.assertNotIn((800, "blp"), assets[136968])
+        self.assertNotIn(136968, failures)
+        self.assertIn("no exclusive authored HD bake", failures[139694][0])
+        rows = importer.npc.npc_appearance_rows(tables, {136968}, {})
+        self.assertEqual(rows[0], [(136968, 95, 1, 1, 801)])
 
     def test_npc_assets_follow_display_body_bake_customization_and_items(self):
         assets, failures = importer.npc_asset_roots(
             self.tables(),
             {10, 136968, 139694},
             {10},
-            {7478494: "character/skyborne/female/skybornefemale.m2"},
+            {7478494: "character/skyborne/female/skybornefemale_hd.m2"},
         )
         self.assertEqual(set(assets), {136968, 139694})
         self.assertEqual(failures, {})
@@ -371,6 +367,18 @@ class ForeverNpcDisplayTests(unittest.TestCase):
         self.assertIn((700, "m2"), assets[136968])
         self.assertIn((803, "blp"), assets[136968])
 
+    def test_zero_model_fdid_rejects_hd_only_bake_in_both_paths(self):
+        tables = self.tables()
+        tables["CreatureModelData"][0]["FileDataID"] = 0
+        tables["CreatureDisplayInfoExtra"][0]["BakeMaterialResourcesID"] = 0
+        assets, failures = importer.npc_asset_roots(tables, {136968}, set(), {})
+        self.assertEqual(assets, {})
+        self.assertEqual(failures, {136968: ["missing CreatureModelData ModelID 1"]})
+        with self.assertRaisesRegex(
+            ValueError, "display 136968: missing CreatureModelData ModelID 1"
+        ):
+            importer.npc.npc_appearance_rows(tables, {136968}, {})
+
     def test_missing_model_and_requested_display_fail_explicitly(self):
         tables = self.tables()
         tables["CreatureModelData"] = []
@@ -382,7 +390,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
         rows = importer.npc.npc_appearance_rows(
             self.tables(), {136968, 139694}, {7478494: "skybornefemale.m2"}
         )
-        self.assertEqual(rows[0], [(136968, 95, 1, 1, 801), (139694, 95, 1, 1, 802)])
+        self.assertEqual(rows[0], [(136968, 95, 1, 1, 800), (139694, 95, 1, 1, 802)])
         self.assertEqual(rows[1], [(136968, 50)])
         self.assertEqual(rows[2], [(136968, 2, 3)])
         self.assertEqual(rows[3], [(136968, 1), (139694, 1)])
@@ -425,7 +433,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                     (7478494,),
                 )
             rows = importer.npc.npc_appearance_rows(
-                self.tables(), {136968}, {7478494: "skybornefemale.m2"}
+                self.tables(), {136968}, {7478494: "skybornefemale_hd.m2"}
             )
             from scripts import import_npc_appearance
 
@@ -494,6 +502,9 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                 "LightParams",
                 "LightSkybox",
                 "ChrRaces",
+                "CreatureDisplayInfo",
+                "CreatureDisplayInfoExtra",
+                "CreatureModelData",
             )
         }
         with tempfile.TemporaryDirectory() as directory:
@@ -505,8 +516,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
             (data / "db2/active/Map.csv").write_text("ID\n0\n")
             write_retail_csv_routes(data)
             for name, raw in {
-                "7478487.m2": chunk(b"MD21", b""),
-                "7478494.m2": chunk(b"MD21", b"")
+                "9101.m2": chunk(b"MD21", b"")
                 + chunk(b"TXID", struct.pack("<I", 8200220)),
                 "8200220.blp": b"BLP2",
                 "8199012.blp": b"BLP2",
@@ -533,7 +543,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                         data,
                         staging,
                         tables,
-                        {1: {(7478494, "m2")}, 2: {(9001, "m2")}},
+                        {1: {(9101, "m2")}, 2: {(9001, "m2")}},
                         {1},
                     ),
                     [],
