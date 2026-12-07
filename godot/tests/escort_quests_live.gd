@@ -55,7 +55,7 @@ func check_escort(prove_death: bool) -> bool:
 		return false
 	if not await wait_frames(func(): return not player_dead(), "private account alive"):
 		return false
-	if not await accept_escort():
+	if not await accept_escort(prove_death):
 		return false
 	if prove_death:
 		return await watch_escort_death()
@@ -66,7 +66,7 @@ func prepare_credit_run() -> bool:
 		and admin(["learn-spell", character_name(), str(WRATH)]) \
 		and admin(["learn-spell", character_name(), str(REGROWTH)])
 
-func accept_escort() -> bool:
+func accept_escort(prove_death: bool) -> bool:
 	var giver := await locate(ESCORT_NAME)
 	if giver.is_empty():
 		return false
@@ -77,9 +77,15 @@ func accept_escort() -> bool:
 	if not await approach(giver.id, 5.0):
 		fail("Could not reach native interaction range for Feero")
 		return false
-	var visible := await find_unit(ESCORT_NAME)
-	if not await open_giver(visible):
-		return false
+	if prove_death:
+		if not await send_live_cli(["quest", "interact", "--npc", ESCORT_NAME]):
+			return false
+		if not await wait_quest(func(s): return s.frame_open and s.get("page") == "Greeting" and s.npc == giver.id, "real escort greeting"):
+			return false
+	else:
+		var visible := await find_unit(ESCORT_NAME)
+		if not await open_giver(visible):
+			return false
 	var index: int = Array(client.quest_state().greeting_quests).find("Supplies to Auberdine")
 	if index < 0:
 		fail("Authentic quest976 not offered")
