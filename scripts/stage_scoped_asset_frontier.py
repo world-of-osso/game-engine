@@ -258,7 +258,7 @@ def stage(args):
             previous=expected[source.identity['build_key']]['rows'][str(fdid)]
             current=source.candidates[fdid]
             if previous['status'] != 'local_index_candidate' or current['status']!='located' or any(
-                current[k]!=previous[k] for k in ('content_key','resolution_encoding_key','decoded_size','encoding_keys')):
+                current[k]!=previous[k] for k in ('content_key','resolution_encoding_key','encoding_keys')) or current['decoded_size'] != previous['decoded_bytes']:
                 raise ValueError(f'FDID {fdid}: pinned candidate differs from census')
     indices,_,index_files=load_indices(args.install)
     runtime=connect(data/'cache/runtime-listfile.sqlite')
