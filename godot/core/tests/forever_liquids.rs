@@ -287,8 +287,14 @@ fn liquid_object_is_a_hybrid_of_format_key_and_sentinel() {
     let missing = forever.surface(LiquidFamily::Terrain, 1251, 65535).unwrap();
     assert_eq!(missing.liquid_type, 1251);
     assert_eq!(missing.flow_speed, 0.0);
-    // A real key still supplies its own type and flow.
-    let keyed = forever.surface(LiquidFamily::Terrain, 0, 18420).unwrap();
+    // A real key supplies flow, but cannot replace the terrain layer's type.
+    let keyed = forever.surface(LiquidFamily::Terrain, 1251, 18420).unwrap();
     assert_eq!(keyed.liquid_type, 1251);
     assert_eq!(keyed.flow_speed, 0.0);
+    assert_eq!(
+        forever
+            .surface(LiquidFamily::Terrain, 0, 18420)
+            .unwrap_err(),
+        "LiquidType 0 has no DB2 row"
+    );
 }
