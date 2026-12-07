@@ -1,4 +1,4 @@
-use game_engine_core::model_scene_actor::read_scene_actors;
+use game_engine_core::model_scene_actor::{read_perks_actor_rotation, read_scene_actors};
 use glam::Vec3;
 use std::path::Path;
 
@@ -28,6 +28,18 @@ fn trading_post_mount_scene_preserves_installed_actor_transforms() {
     );
     assert_eq!(rider.actor_scale(size), 1.);
     assert_eq!(rider.actor_origin(Vec3::ONE, 1.), Vec3::ZERO);
+}
+
+#[test]
+fn trading_post_transmog_rotates_actor_by_authored_scene_angles() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    for (scene, degrees) in [(583, -57.3_f32), (613, -34.4_f32)] {
+        let rotation = read_perks_actor_rotation(&root, scene).unwrap();
+        let yaw = degrees.to_radians();
+        let forward = rotation * Vec3::X;
+        assert!(forward.abs_diff_eq(Vec3::new(yaw.cos(), 0., -yaw.sin()), 1e-5));
+    }
+    assert!(read_perks_actor_rotation(&root, u32::MAX).is_err());
 }
 
 #[test]

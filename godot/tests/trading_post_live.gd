@@ -34,7 +34,7 @@ func run_fixture() -> void:
 		fail("Private compositor must expose 1920x1080 output")
 		return
 	var account := OS.get_environment("TP_ACCOUNT")
-	if server != "127.0.0.1:5791" or not account.begins_with("fb_") or shots.is_empty() or receipts.is_empty() or not phase in ["product-selection-sound", "keyboard-navigation", "purchase-price-sort", "frozen-row-exclusion", "freeze-lock-sound", "product-hover-sound", "refund-icon-blend", "refund-icon-tooltip", "row-cart-toggle", "frozen-tooltip", "cart-tooltips", "pending-dialogs", "confirmations", "button-tooltips", "item-tooltips", "menu-sounds", "layout", "layout-proof", "browse", "relog", "purchase", "refund", "cart", "cart-lifetime", "rotate-controls", "mount-rider", "mount-rider-cancel", "freeze-workflow", "authored-camera", "frozen-slot-before", "frozen-slot-after"]:
+	if server != "127.0.0.1:5791" or not account.begins_with("fb_") or shots.is_empty() or receipts.is_empty() or not phase in ["product-selection-sound", "keyboard-navigation", "purchase-price-sort", "frozen-row-exclusion", "freeze-lock-sound", "product-hover-sound", "refund-icon-blend", "refund-icon-tooltip", "row-cart-toggle", "frozen-tooltip", "cart-tooltips", "pending-dialogs", "confirmations", "button-tooltips", "item-tooltips", "menu-sounds", "layout", "layout-proof", "browse", "relog", "purchase", "refund", "cart", "cart-lifetime", "rotate-controls", "mount-rider", "mount-rider-cancel", "freeze-workflow", "authored-camera", "ranged-preview", "frozen-slot-before", "frozen-slot-after"]:
 		fail("Explicit private 127.0.0.1:5791, fb_* account, phase and evidence paths required")
 		return
 	for directory in [shots, receipts]:
@@ -58,7 +58,7 @@ func run_fixture() -> void:
 	if not await wait_until(func(): return float(client.account_state().local_player_health) > 0.0, "private character alive", 120000): return
 	client.set_world_minutes(720.0)
 	await wait_frames(120)
-	if not phase in ["product-selection-sound", "keyboard-navigation", "purchase-price-sort", "frozen-row-exclusion", "freeze-lock-sound", "product-hover-sound", "refund-icon-blend", "refund-icon-tooltip", "row-cart-toggle", "frozen-tooltip", "cart-tooltips", "pending-dialogs", "confirmations", "button-tooltips", "item-tooltips", "menu-sounds", "layout", "layout-proof", "cart", "cart-lifetime", "rotate-controls", "mount-rider", "mount-rider-cancel", "freeze-workflow", "authored-camera", "frozen-slot-before", "frozen-slot-after"] and not await travelers_log(): return
+	if not phase in ["product-selection-sound", "keyboard-navigation", "purchase-price-sort", "frozen-row-exclusion", "freeze-lock-sound", "product-hover-sound", "refund-icon-blend", "refund-icon-tooltip", "row-cart-toggle", "frozen-tooltip", "cart-tooltips", "pending-dialogs", "confirmations", "button-tooltips", "item-tooltips", "menu-sounds", "layout", "layout-proof", "cart", "cart-lifetime", "rotate-controls", "mount-rider", "mount-rider-cancel", "freeze-workflow", "authored-camera", "ranged-preview", "frozen-slot-before", "frozen-slot-after"] and not await travelers_log(): return
 	if phase in ["product-selection-sound", "menu-sounds", "product-hover-sound", "freeze-lock-sound"] and not watch_menu_sound_players(): return
 	if not await open_vendor(): return
 	if phase in ["cart", "cart-lifetime"]:
@@ -92,6 +92,7 @@ func run_fixture() -> void:
 		"mount-rider-cancel": await mount_rider_cancel_proof()
 		"freeze-workflow": await freeze_workflow_proof()
 		"authored-camera": await authored_camera_proof()
+		"ranged-preview": await ranged_preview_proof()
 		"menu-sounds": await menu_sound_proof()
 		"product-hover-sound": await product_hover_sound_proof()
 		"product-selection-sound": await product_selection_sound_proof()
@@ -1962,6 +1963,51 @@ func menu_sound_proof() -> void:
 	print("TRADING_POST_LIVE PASS skin=", skin, " phase=menu-sounds audio=", menu_audio_events)
 	client.free()
 	quit(0)
+
+# September 2026 catalog contains both authored products, on a Warrior with shield and sword.
+func ranged_preview_proof() -> void:
+	if not await choose_category(1): return
+	for vendor in [582, 575]:
+		if not await select_preview_product(vendor): return
+		var scene := control("PerksProgramMainModelScene").find_child("CharacterModelSceneRoot", true, false)
+		var actor := scene.get_node_or_null("PlayerModel") as Node3D
+		if actor == null: fail("Selected product has no player preview actor"); return
+		var expected_camera := 599 if vendor == 582 else 570
+		if int(client.trading_post_state().camera_id) != expected_camera:
+			fail("Selected product changed its authored camera"); return
+		var expected_yaw := deg_to_rad(-34.4 if vendor == 582 else -57.3)
+		var expected_basis := Basis(Vector3.UP, expected_yaw)
+		if not actor.basis.orthonormalized().is_equal_approx(expected_basis):
+			fail("Missing authored actor rotation for %d: %s" % [vendor, actor.basis]); return
+		var main := actor.find_child("EquipmentMainHand", true, false) as Node3D
+		var off := actor.find_child("EquipmentOffHand", true, false) as Node3D
+		if off != null and off.is_visible_in_tree(): fail("Preview retained the equipped shield"); return
+		if vendor == 582:
+			if main == null or not main.is_visible_in_tree() or main.get_parent().name != "Attachment2":
+				fail("Real longbow is not visible in the left hand"); return
+		else:
+			var back := actor.find_child("EquipmentBack", true, false) as Node3D
+			if back == null or not back.is_visible_in_tree() or back.get_parent().name != "Attachment12":
+				fail("Back cosmetic is not visible on the back"); return
+			if main != null and main.is_visible_in_tree(): fail("HideWeapon left the sword visible"); return
+		await motion(Vector2(1500, 900), false)
+		await capture("vendor-%d" % vendor)
+	await finish("ranged-preview")
+
+func select_preview_product(vendor: int) -> bool:
+	# Rows are virtualized; Down moves the selection and scrolls the selected row into view.
+	for step in range(int(client.trading_post_state().items)):
+		if int(client.trading_post_state().selected) == vendor:
+			return await wait_until(func(): return client.trading_post_state().preview_ready, "requested product %d" % vendor, 120000)
+		var visible := control("PerksProgramProduct%d" % vendor)
+		if visible != null and visible.get_global_rect().get_center().y < 760:
+			await click(visible.name)
+			if int(client.trading_post_state().selected) == vendor: continue
+		var previous := int(client.trading_post_state().selected)
+		await tap(KEY_DOWN)
+		if int(client.trading_post_state().selected) == previous: break
+	fail("Reached end before vendor %d" % vendor)
+	return false
 
 func authored_camera_proof() -> void:
 	if not await choose_category(2): return

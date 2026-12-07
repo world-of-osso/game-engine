@@ -19,6 +19,8 @@ use ui_toolkit::lifecycle::{HoverEdge, VisibilityEdge};
 mod lifecycle_close_fixture;
 #[path = "trading_post_mount.rs"]
 mod mount_preview;
+#[path = "trading_post_preview.rs"]
+mod player_preview;
 
 fn contains_pointer([x, y, width, height]: [f32; 4], point: Vector2) -> bool {
     Rect2::new(Vector2::new(x, y), Vector2::new(width, height)).contains_point(point)
@@ -534,15 +536,20 @@ impl GameClient {
                 .iter()
                 .find_map(|slot| slot.visual_slot())
                 .ok_or_else(|| format!("Trading Post preview item{id} has no visual slot"))?;
-            equipment.entries.retain(|entry| entry.slot != slot);
-            equipment.entries.push(EquippedAppearanceEntry {
-                slot,
-                item_id: Some(*id),
-                definition_source: Some(shared::item_data::ItemDefinitionSource::Retail),
-                display_info_id: None,
-                inventory_type: item.inventory_type,
-                hidden: false,
-            });
+            player_preview::try_on_preview_item(
+                &mut equipment,
+                EquippedAppearanceEntry {
+                    slot,
+                    item_id: Some(*id),
+                    definition_source: Some(shared::item_data::ItemDefinitionSource::Retail),
+                    display_info_id: None,
+                    inventory_type: item.inventory_type,
+                    hidden: false,
+                },
+            );
+        }
+        if self.trading_post.view.preview_weapon_flags()?.hidden {
+            player_preview::hide_preview_weapons(&mut equipment);
         }
         Ok(Some(UnitAppearance::Player(
             player.clone(),
@@ -599,7 +606,17 @@ impl GameClient {
 
     fn prepare_trading_model(&mut self) -> Result<(), String> {
         let desired = self.desired_trading_appearance()?;
+        let previous_scene = self
+            .trading_post
+            .camera_key
+            .map(|(_, scene, cart)| (scene, cart));
         self.prepare_trading_camera(desired.is_some())?;
+        let next_scene = self
+            .trading_post
+            .camera_key
+            .map(|(_, scene, cart)| (scene, cart));
+        let player_scene_changed =
+            matches!(desired, Some(UnitAppearance::Player(..))) && previous_scene != next_scene;
         let current = self
             .trading_post
             .pending
@@ -612,7 +629,10 @@ impl GameClient {
             .preview_product()
             .filter(|row| row.category_id == 2 && desired.is_some())
             .map(|row| row.id);
-        if desired.as_ref() != current || mount_product != self.trading_post.mount_product {
+        if player_scene_changed
+            || desired.as_ref() != current
+            || mount_product != self.trading_post.mount_product
+        {
             self.clear_trading_model();
             if let Some(product) = mount_product {
                 self.trading_post.mount = Some(self.read_trading_mount()?);
@@ -708,11 +728,9 @@ impl GameClient {
             .pending
             .take()
             .expect("pending Trading Post visual");
-        let model = loaded?;
+        let mut model = loaded?;
         if matches!(&appearance, UnitAppearance::Player(..))
-            && let Err(error) =
-                self.world
-                    .place_player_weapons(&model, &appearance, SheathState::Melee)
+            && let Err(error) = self.prepare_trading_player_actor(&mut model, &appearance)
         {
             model.free();
             return Err(error);
@@ -746,6 +764,27 @@ impl GameClient {
         self.trading_post.shown = Some(appearance);
         Ok(())
     }
+    fn prepare_trading_player_actor(
+        &mut self,
+        model: &mut Gd<Node3D>,
+        appearance: &UnitAppearance,
+    ) -> Result<(), String> {
+        let view = &self.trading_post.view;
+        let rotation = game_engine_core::model_scene_actor::read_perks_actor_rotation(
+            &self.data_root,
+            view.preview_scene_id()?,
+        )?;
+        model.set_quaternion(Quaternion::new(
+            rotation.x, rotation.y, rotation.z, rotation.w,
+        ));
+        let sheath = if view.preview_weapon_flags()?.sheathed {
+            SheathState::Unarmed
+        } else {
+            SheathState::Melee
+        };
+        self.world.place_player_weapons(model, appearance, sheath)
+    }
+
     fn desired_trading_rider(&self) -> Option<UnitAppearance> {
         let mut appearance = self.world.local_player_appearance()?.clone();
         let UnitAppearance::Player(_, equipped, _) = &mut appearance else {

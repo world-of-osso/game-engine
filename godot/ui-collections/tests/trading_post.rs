@@ -2283,6 +2283,25 @@ fn trading_post_mount_hide_character_checkbox_defaults_visible_and_retains_user_
 }
 
 #[test]
+fn trading_post_preview_weapon_flags_follow_authored_scenes() {
+    let mut view = View {
+        visible: true,
+        snapshot: Some(Arc::new(snapshot())),
+        selected: Some(4),
+        ..Default::default()
+    };
+    for (scene, hidden, sheathed) in [(583, true, false), (613, false, false), (634, false, true)] {
+        Arc::make_mut(view.snapshot.as_mut().unwrap()).items[0].model_scene_id = scene;
+        let flags = view.preview_weapon_flags().unwrap();
+        assert_eq!((flags.hidden, flags.sheathed), (hidden, sheathed));
+        assert!(!view.hide_armor().unwrap());
+    }
+    view.cart_visible = true;
+    let flags = view.preview_weapon_flags().unwrap();
+    assert!(!flags.hidden && !flags.sheathed);
+}
+
+#[test]
 fn trading_post_hide_armor_uses_authored_default_and_persists_toggle_between_products() {
     for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
         let mut view = View {

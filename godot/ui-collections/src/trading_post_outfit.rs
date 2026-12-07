@@ -15,19 +15,43 @@ fn load_scene_flags() -> Result<BTreeMap<u32, u32>, String> {
     Ok(flags)
 }
 
-/// Installed 70391 UIModelSceneFlags.Autodress = 4. No category-derived defaults.
-pub fn load_scene_autodress(scene: u32) -> Result<bool, String> {
-    let flags = FLAGS
+// Retail UIModelSceneFlags (UiModelSceneConstantsDocumentation.lua).
+const SHEATHE_WEAPON: u32 = 1;
+const HIDE_WEAPON: u32 = 2;
+const AUTODRESS: u32 = 4;
+
+fn scene_flags(scene: u32) -> Result<u32, String> {
+    FLAGS
         .get_or_init(load_scene_flags)
         .as_ref()
-        .map_err(Clone::clone)?;
-    flags
+        .map_err(Clone::clone)?
         .get(&scene)
-        .map(|flags| flags & 4 != 0)
+        .copied()
         .ok_or_else(|| format!("Trading Post UiModelScene {scene} unavailable"))
 }
 
+pub fn load_scene_autodress(scene: u32) -> Result<bool, String> {
+    Ok(scene_flags(scene)? & AUTODRESS != 0)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PreviewWeaponFlags {
+    pub sheathed: bool,
+    pub hidden: bool,
+}
+
 impl View {
+    pub fn preview_weapon_flags(&self) -> Result<PreviewWeaponFlags, String> {
+        // PlayerTryOnOverrideSet calls SetSheathed(false, false) for cart data.
+        if self.cart_visible {
+            return Ok(PreviewWeaponFlags::default());
+        }
+        let flags = scene_flags(self.preview_scene_id()?)?;
+        Ok(PreviewWeaponFlags {
+            sheathed: flags & SHEATHE_WEAPON != 0,
+            hidden: flags & HIDE_WEAPON != 0,
+        })
+    }
     pub fn hide_armor(&self) -> Result<bool, String> {
         if let Some(setting) = self.hide_armor_setting {
             return Ok(setting);
