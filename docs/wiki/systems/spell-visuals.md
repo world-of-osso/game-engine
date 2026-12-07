@@ -435,7 +435,20 @@ The ground drape selects the lowest qualifying horizontal authored plane in each
 
 The shared collision query sets the receiver window from `floor - shared::movement::GROUND_SNAP_THRESHOLD` through `floor + shared::ground::PLAYER_STEP_UP_HEIGHT`; only a visible render surface inside that window can receive a vertex. Both limits come from movement because render floors can sit just below collision. The drape log reports signed render-minus-collision offsets in hundredths of a yard, before the bias, and distinguishes absent collision floors from absent visible receivers. A missing collision floor or visible sample removes the affected triangles. Triangles spanning more than one shared step or violating `min_walkable_normal_y()` are omitted. Empty batches have no rendered mesh and retry only when the ground epoch changes. The worker and main-thread paths use the same rules. Nonqualifying geometry and particles retain their authored representation. Graphics exposes `Ground Effect Draping`, default on; changes affect new casts.
 
-Historical proof at pre-remediation commit `957ab728b` (superseded): 42 focused tests and eight private Forever captures passed, but claim 3 failed independent verification because of unsourced thresholds and collision-floor substitution. Historical evidence remains in `/syncthing/AgentShared/2026-12-06/ground-drape/`. No post-remediation acceptance is asserted here until new tests and screenshots are reviewed. See [graphics contract](../../specs/graphics-effects.md).
+Historical proof at pre-remediation commit `957ab728b` (superseded): 42 focused tests and eight private Forever captures passed, but claim 3 failed independent verification because of unsourced thresholds and collision-floor substitution. The strict lower-bound remediation also left visible holes at carpet edges and stairs. Neither historical result is current acceptance.
+
+VERIFIED (private native proof, engine `f23f44155`, server `a4c8fa2d3e`, shared `0802568`): 47 focused tests passed (one fixture capture ignored); native extension, CLI and private server builds passed; eight Forever fixtures passed, and all eight selected screenshots were visually reviewed. Missing samples per ground batch, after the shared snap-window change:
+
+| Receiver | Death and Decay (2 × 2,450) | Consecration (12,432) |
+| --- | ---: | ---: |
+| Full carpet | 0 | 0 |
+| Carpet edge | 0 | 167 |
+| Steps | 272 | 501 |
+| Wall | 29 | 237 |
+
+All remaining misses had collision but no visible hit in the allowed window. The stairs show the effect on both landings and the intervening treads, with narrow gaps still visible; seamless tread coverage is not established. Both wall views show masonry occlusion, with horizontal rail caps inside the receiver window also receiving the effect. Zero entire batches were hidden during these eight cases. Three post-cast ten-frame samples had zero mesh builds; the other first counted sites were creature/scenery meshes or ribbons, not drape work. This is not a complete world-idle rebuild-guard pass.
+
+Full per-batch signed offset histograms, missing counts, screenshot hashes and review notes are in `/syncthing/AgentShared/2026-12-06/ground-drape/snap-window/proof-ledger.txt` and the corresponding case logs and PNGs. The strict-window and rejected attempts remain in the sibling evidence directory. See [graphics contract](../../specs/graphics-effects.md).
 
 ## Projected ground quads: corrected Retail evidence (2026-11-14)
 

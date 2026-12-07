@@ -10,7 +10,7 @@
 [Battlegrounds](systems/battlegrounds.md#kotmogu-carrier-auras-and-natural-victory--2026-12-06) records the source aura/kill tests, natural Forever 1500–252 result, measured zero currency deltas and independently verified return positions.
 ## Ground drape grid and option — 2026-12-06
 
-[Spell visuals](systems/spell-visuals.md#ground-drape-grid-and-option--2026-12-06) records the shared rise, grid spacing, source normals, border rounding test, native Options and authored model proof, and eight visually reviewed private Forever cases.
+[Spell visuals](systems/spell-visuals.md#ground-drape-grid-and-option--2026-12-06) records authored plane eligibility, shared ground-snap and step-height limits, explicit missing-receiver omission, offset histograms, 47 focused tests and eight visually reviewed private Forever cases with remaining stair gaps.
 
 ## Selected DB2 material rows — 2026-12-06
 

@@ -1,4 +1,4 @@
-- [Ground drape grid and option](systems/spell-visuals.md#ground-drape-grid-and-option--2026-12-06) — shared step height, authored vertex normals, fine grid and border-rounding regression; private Forever proof for both spells on carpet, edge, steps and behind walls.
+- [Ground drape grid and option](systems/spell-visuals.md#ground-drape-grid-and-option--2026-12-06) — shared ground-snap and step-height receiver window, authored plane eligibility and no collision fallback; eight reviewed Forever captures with missing-sample ledger.
 - [Ghoul locomotion playback speed](investigations/ghoul-locomotion-speed.md) — zero authored gait speeds and Retail's ordinary type-3 playback rule; live speed complaint remains open.
 - [Reachable step landing](systems/player-ground.md#reachable-step-landing--2026-12-03) — Academy cross-surface landing, connected ramp proof and shared player step admission.
 - [Human inn table step allowance](systems/player-ground.md#human-inn-table-step-allowance--2026-12-02) — the Retail default, separate floor-search reach, and the measured M2 hulls.
