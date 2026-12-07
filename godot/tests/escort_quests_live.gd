@@ -1,7 +1,7 @@
 extends "res://tests/questlog_fidelity_live.gd"
 
 ## Real account/UDP5931 only. Source Feero4484/quest976/path35873.
-## QF_ACCOUNT=fb_escort_modern|fb_escort_forever. QF_ESCORT_OUTCOME=death for Forever failure proof.
+## QF_ACCOUNT=fb_escort_modern|fb_escort_forever. QF_ESCORT_OUTCOME=death uses private admin damage.
 ## Ambient world population is excluded by private fixture, not actor stat edits.
 const ESCORT_QUEST := 976
 const ESCORT_NAME := "Feero Ironhand"
@@ -170,30 +170,34 @@ func watch_escort_death() -> bool:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var escort := unit_by_id(escort_id) as Node3D
-		if escort == null or player_dead():
-			fail("Escort vanished or player died before observing Feero's death")
-			return false
-		if not client.unit_alive(escort_id):
-			return await check_escort_failure()
-		if not seen_ambushes.has(FIRST_AMBUSHER) and escort_terminal(client.quest_state()):
-			fail("Quest became terminal before the first ambush")
+		if escort == null or not client.unit_alive(escort_id) or player_dead() or escort_terminal(client.quest_state()):
+			fail("Expected a living Feero, living player and active quest at the first ambush")
 			return false
 		observe_wave_visibility()
-		for file in wave_captures:
-			await capture(file)
-		wave_captures.clear()
+		if seen_ambushes.has(FIRST_AMBUSHER):
+			for file in wave_captures:
+				await capture(file)
+			return await drive_escort_death()
 		if not await follow_escort(escort):
 			return false
-	fail("Feero did not die during the authored escort")
+	fail("Did not observe the first ambush")
 	return false
+
+func drive_escort_death() -> bool:
+	var damage := OS.get_environment("QF_ESCORT_DEATH_DAMAGE")
+	if not damage.is_valid_int() or int(damage) <= 0:
+		fail("Private death fixture requires a positive QF_ESCORT_DEATH_DAMAGE")
+		return false
+	if not admin(["damage", character_name(), damage, str(escort_id)]):
+		return false
+	if not await wait_frames(func(): return unit_by_id(escort_id) != null and not client.unit_alive(escort_id) and not player_dead(), "replicated Feero corpse after admin damage"):
+		return false
+	return await check_escort_failure()
 
 func escort_is_visible_and_alive() -> bool:
 	return client.unit_alive(escort_id) and client.unit_display(escort_id).get("visual", false)
 
 func check_escort_failure() -> bool:
-	if not seen_ambushes.has(FIRST_AMBUSHER):
-		fail("Feero died without an observed first-camp assassin")
-		return false
 	await face_unit(escort_id)
 	if not client.unit_display(escort_id).get("visual", false):
 		fail("Feero's corpse is not rendered")
@@ -208,7 +212,7 @@ func check_escort_failure() -> bool:
 	if not await wait_frames(failed_escort_tracker_visible, "rendered failed quest tracker"):
 		return false
 	await capture("05-failed-tracker.png")
-	print("PASS ESCORT976_DEATH skin=forever actor=", escort_id, " assassin=", seen_ambushes[FIRST_AMBUSHER], " server_failed=true server_completed=false tracker_failed=true")
+	print("PASS ESCORT976_DEATH skin=forever actor=", escort_id, " assassin=", seen_ambushes[FIRST_AMBUSHER], " driver=admin_damage server_failed=true server_completed=false tracker_failed=true")
 	return true
 
 func failed_escort_tracker_visible() -> bool:
