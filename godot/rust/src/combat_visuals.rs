@@ -143,6 +143,7 @@ impl GameClient {
         }
         let drape = game_engine_core::ground_drape::GroundDrape::new(
             shared::ground::PLAYER_STEP_UP_HEIGHT,
+            shared::movement::GROUND_SNAP_THRESHOLD,
             shared::ground::min_walkable_normal_y(),
         );
         let frame = self.frame_id;
@@ -787,6 +788,13 @@ fn log_draped_batch(
         draped.uvs2.is_some(),
         draped.colors.is_some(),
         material,
+    );
+    godot_print!(
+        "drape offsets {}: render_minus_collision_yd_x100={:?} missing_floor={} missing_visible={}",
+        instance.get_name(),
+        draped.receiver_offsets,
+        draped.missing_floors,
+        draped.missing_vertices - draped.missing_floors
     );
 }
 

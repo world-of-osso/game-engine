@@ -146,6 +146,7 @@ mod tests {
         };
         let drape = GroundDrape::new(
             shared::ground::PLAYER_STEP_UP_HEIGHT,
+            shared::movement::GROUND_SNAP_THRESHOLD,
             shared::ground::min_walkable_normal_y(),
         );
         let Drape::Draped(batch, _) = arrays.drape(
