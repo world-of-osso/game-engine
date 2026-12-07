@@ -251,7 +251,7 @@ impl GameClient {
                             self.drape_cache.insert(key, draped);
                         }
                     }
-                    DrapeOutcome::Draped => {}
+                    DrapeOutcome::Draped | DrapeOutcome::Invalid => {}
                     DrapeOutcome::NoSurface => candidate.hidden.push((instance, mesh)),
                 }
             }
@@ -335,9 +335,7 @@ impl GameClient {
                 arrays,
                 placement,
             });
-            if instance.get_mesh().is_some() {
-                instance.set_mesh(Gd::null_arg());
-            }
+            hide_ground_batch(&mut instance);
             batches.push(FlightBatch {
                 instance,
                 mesh,
@@ -402,7 +400,7 @@ impl GameClient {
                             self.drape_cache.insert(key, draped);
                         }
                     }
-                    DrapeOutcome::Draped => {}
+                    DrapeOutcome::Draped | DrapeOutcome::Invalid => {}
                     DrapeOutcome::NoSurface => flight.candidate.hidden.push((instance, mesh)),
                 }
             }
@@ -507,6 +505,8 @@ enum DrapeOutcome {
     NoSurface,
     /// The batch now follows the visible surface.
     Draped,
+    /// Invalid source or resource limit; the batch stays hidden without retry.
+    Invalid,
 }
 
 /// Drapes one `MeshInstance3D` of a spell model, keeping its UVs, second UVs, colours and
@@ -545,22 +545,21 @@ fn apply_drape(
 ) -> DrapeOutcome {
     match result {
         Drape::NoSurface(draped) => {
-            if let Some(draped) = draped {
-                log_draped_batch(instance, placement, &draped);
-                godot_print!(
-                    "drape hidden batch {}: no surviving receiver triangles",
-                    instance.get_name()
-                );
-            } else {
-                godot_warn!(
-                    "drape hidden batch {}: invalid streams or tessellation budget exceeded",
-                    instance.get_name()
-                );
-            }
-            if instance.get_mesh().is_some() {
-                instance.set_mesh(Gd::null_arg());
-            }
+            log_draped_batch(instance, placement, &draped);
+            godot_print!(
+                "drape hidden batch {}: no surviving receiver triangles",
+                instance.get_name()
+            );
+            hide_ground_batch(instance);
             DrapeOutcome::NoSurface
+        }
+        Drape::Invalid(error) => {
+            godot_warn!(
+                "drape hidden batch {}: invalid streams or tessellation budget exceeded: {error}",
+                instance.get_name()
+            );
+            hide_ground_batch(instance);
+            DrapeOutcome::Invalid
         }
         Drape::Draped(draped, flip_normals) => {
             log_draped_batch(instance, placement, &draped);
@@ -568,6 +567,12 @@ fn apply_drape(
             install_draped(instance, &mesh);
             DrapeOutcome::Draped
         }
+    }
+}
+
+fn hide_ground_batch(instance: &mut Gd<godot::classes::MeshInstance3D>) {
+    if instance.get_mesh().is_some() {
+        instance.set_mesh(Gd::null_arg());
     }
 }
 

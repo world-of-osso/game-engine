@@ -21,7 +21,9 @@ pub(crate) struct BatchArrays {
 /// The result of draping one batch.
 pub(crate) enum Drape {
     /// Qualifying batch with no surviving receiver triangles.
-    NoSurface(Option<DrapedBatch>),
+    NoSurface(DrapedBatch),
+    /// Qualifying batch with invalid geometry or an exceeded resource budget.
+    Invalid(String),
     /// The draped arrays and whether their winding normals must be negated.
     Draped(DrapedBatch, bool),
 }
@@ -32,8 +34,8 @@ impl BatchArrays {
             positions: &self.positions,
             normals: self.normals.as_deref().unwrap_or(&[]),
             uvs: &self.uvs,
-            uvs2: self.uvs2.as_deref(),
-            colors: self.colors.as_deref(),
+            uvs2: self.uvs2.as_deref().filter(|stream| !stream.is_empty()),
+            colors: self.colors.as_deref().filter(|stream| !stream.is_empty()),
             indices: &self.indices,
         }
     }
@@ -50,10 +52,19 @@ impl BatchArrays {
         let Some(draped) =
             drape.drape_batch(&self.mesh(), placement, base_plane, floor_at, surface_at)
         else {
-            return Drape::NoSurface(None);
+            return Drape::Invalid(format!(
+                "vertices={} uv={} uv2={:?} colors={:?} indices={} base_plane={} actual_plane={:?}",
+                self.positions.len(),
+                self.uvs.len(),
+                self.uvs2.as_ref().map(Vec::len),
+                self.colors.as_ref().map(Vec::len),
+                self.indices.len(),
+                base_plane,
+                game_engine_core::ground_drape::ground_plane(&self.mesh(), placement),
+            ));
         };
         if draped.indices.is_empty() {
-            return Drape::NoSurface(Some(draped));
+            return Drape::NoSurface(draped);
         }
         let flip =
             winding_normals_are_inward(&self.positions, &self.indices, self.normals.as_deref());
@@ -124,6 +135,33 @@ mod tests {
     }
 
     #[test]
+    fn empty_optional_godot_streams_do_not_hide_a_valid_batch() {
+        let arrays = BatchArrays {
+            positions: vec![[-1.0, 0.0, -1.0], [1.0, 0.0, -1.0], [1.0, 0.0, 1.0]],
+            normals: Some(vec![[0.0, 1.0, 0.0]; 3]),
+            uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]],
+            uvs2: Some(vec![]),
+            colors: Some(vec![]),
+            indices: vec![0, 1, 2],
+        };
+        let drape = GroundDrape::new(
+            shared::ground::PLAYER_STEP_UP_HEIGHT,
+            shared::ground::min_walkable_normal_y(),
+        );
+        let Drape::Draped(batch, _) = arrays.drape(
+            &drape,
+            Affine3A::IDENTITY,
+            0.0,
+            &|_, _| Some(0.0),
+            &mut |_, _, _, _| Some(0.0),
+        ) else {
+            panic!("empty optional streams are absent, not invalid")
+        };
+        assert!(!batch.indices.is_empty());
+        assert!(batch.uvs2.is_none() && batch.colors.is_none());
+    }
+
+    #[test]
     fn godot_packed_vertical_normals_still_classify_as_ground() {
         let positions = [[-1.0, 0.0, -1.0], [1.0, 0.0, -1.0], [1.0, 0.0, 1.0]];
         let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
@@ -163,7 +201,11 @@ fn read_batch(mesh: &Gd<godot::classes::ArrayMesh>) -> Option<BatchArrays> {
         return None;
     }
     let arrays = mesh.surface_get_arrays(0);
-    let array = |kind: ArrayType| arrays.get(kind.ord() as usize);
+    let array = |kind: ArrayType| {
+        arrays
+            .get(kind.ord() as usize)
+            .filter(|value| !value.is_nil())
+    };
     let positions = array(ArrayType::VERTEX)?
         .try_to::<PackedVector3Array>()
         .ok()?;
