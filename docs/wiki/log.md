@@ -1,6 +1,6 @@
 ## Seething and Deephaul edge lifecycle — 2026-12-07
 
-[Battlegrounds](systems/battlegrounds.md#seething-and-deephaul-edge-lifecycle--2026-12-07) separates source channel coverage from the bounded Forever Seething departure proof.
+[Battlegrounds](systems/battlegrounds.md#seething-and-deephaul-edge-lifecycle--2026-12-07) records source channel coverage, both Forever victories and automatic returns, and the separate Seething departure proof.
 
 ## Karazhan stair receiver window — 2026-12-07
 
