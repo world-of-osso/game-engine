@@ -365,6 +365,7 @@ impl SpellCensusFixture {
                 animation.looping,
                 ActionPriority::Spell,
                 self.fallbacks.as_ref().expect("loaded fallbacks"),
+                animation.intro,
             )?
         } else {
             None

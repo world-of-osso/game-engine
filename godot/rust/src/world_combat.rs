@@ -290,6 +290,7 @@ impl WorldUnits {
         anim: u16,
         looping: bool,
         priority: ActionPriority,
+        intro: Option<u16>,
     ) -> Result<Option<u16>, String> {
         let fallbacks = load_fallbacks(&mut self.anim_fallbacks, &self.data_root);
         let Some(unit) = self.units.get(&id) else {
@@ -303,7 +304,7 @@ impl WorldUnits {
         };
         animation
             .bind_mut()
-            .play_action(anim, looping, priority, fallbacks)
+            .play_action(anim, looping, priority, fallbacks, intro)
             .map_err(|error| format!("{} action {anim}: {error}", unit.name))
     }
 
@@ -325,8 +326,13 @@ impl WorldUnits {
         }
         let victim_weapon = self.unit_weapon(event.target);
         if let Some(reaction) = melee_reaction(&event.event_type, victim_weapon)
-            && let Err(error) =
-                self.play_unit_action(event.target, reaction, false, ActionPriority::Reaction)
+            && let Err(error) = self.play_unit_action(
+                event.target,
+                reaction,
+                false,
+                ActionPriority::Reaction,
+                None,
+            )
         {
             errors.push(error);
         }
@@ -342,7 +348,8 @@ impl WorldUnits {
             || self.unit_weapon(event.attacker).attack_anim(),
             ranged_attack_anim,
         );
-        let playing = self.play_unit_action(event.attacker, clip, false, ActionPriority::Combat)?;
+        let playing =
+            self.play_unit_action(event.attacker, clip, false, ActionPriority::Combat, None)?;
         let (Some(clip), Some(unit)) = (playing, self.units.get_mut(&event.attacker)) else {
             return Ok(());
         };

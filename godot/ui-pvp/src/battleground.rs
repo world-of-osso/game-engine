@@ -5,7 +5,7 @@ use game_engine_ui_model::minimal_scroll_bar::{
     MinimalScrollBar, Unscrollable, pixel_geometry, scroll_list_attr,
 };
 use game_engine_ui_model::quest_art::{
-    DynName, NORMAL_FONT_COLOR, panel_button, window_chrome_no_portrait,
+    DynName, NORMAL_FONT_COLOR, named_atlas_texture, panel_button, window_chrome_no_portrait,
 };
 use shared::battleground::{BgOutcome, BgPhase, BgTeam, FlagState};
 use shared::protocol::{
@@ -810,6 +810,94 @@ fn objective_value(
         .map_or("—".into(), |(_, value)| value.to_string())
 }
 
+/// DB2 UiWidget723/794/795 use Vis4 Capture Bar, Kit5254 factions.
+/// Blizzard_UIWidgetTemplateCaptureBar.xml and .lua: 196×26 frame,
+/// 124-wide strip, 36 inset, neutral zone centered at 50, 0–100 left to right.
+const CAPTURE_BAR_HEIGHT: f32 = 26.0;
+const CAPTURE_BAR_WIDTH: f32 = 196.0;
+const CAPTURE_STRIP_WIDTH: f32 = 124.0;
+const CAPTURE_STRIP_INSET: f32 = 36.0;
+
+fn capture_bar(widget: u32, progress: i32, neutral: i32, origin: (f32, f32)) -> Element {
+    let (x, y) = origin;
+    let strip = x + CAPTURE_STRIP_INSET;
+    let neutral_width = CAPTURE_STRIP_WIDTH * neutral as f32 / 100.0;
+    let side_width = (CAPTURE_STRIP_WIDTH - neutral_width) / 2.0;
+    let strip_top = y + (CAPTURE_BAR_HEIGHT - 9.0) / 2.0;
+    let neutral_left = strip + side_width;
+    let neutral_right = neutral_left + neutral_width;
+    let spark = strip + CAPTURE_STRIP_WIDTH * progress as f32 / 100.0;
+    let regions = [
+        (
+            "LeftBar",
+            "leftfill-factions",
+            (strip, strip_top, side_width, 9.0),
+        ),
+        (
+            "RightBar",
+            "rightfill-factions",
+            (neutral_right, strip_top, side_width, 9.0),
+        ),
+        (
+            "NeutralBar",
+            "neutralfill-factions",
+            (neutral_left, strip_top, neutral_width, 9.0),
+        ),
+        (
+            "Frame",
+            "frame-factions",
+            (
+                x + (CAPTURE_BAR_WIDTH - 173.0) / 2.0,
+                y,
+                173.0,
+                CAPTURE_BAR_HEIGHT,
+            ),
+        ),
+        (
+            "LeftLine",
+            "frame-separater",
+            (neutral_left - 2.0, strip_top + 0.5, 3.0, 8.0),
+        ),
+        (
+            "RightLine",
+            "frame-separater",
+            (neutral_right - 1.0, strip_top + 0.5, 3.0, 8.0),
+        ),
+        ("Spark", "spark-factions", (spark - 2.5, y + 4.0, 5.0, 18.0)),
+    ];
+    regions
+        .into_iter()
+        .flat_map(|(region, atlas, rect)| {
+            named_atlas_texture(
+                format!("WorldStateCaptureBar{widget}{region}"),
+                &format!("worldstate-capturebar-{atlas}"),
+                rect,
+            )
+        })
+        .collect()
+}
+
+fn capture_bars(bg: &BattlegroundSnapshot) -> Vec<(u32, i32, i32)> {
+    if bg.phase == BgPhase::Ended {
+        return Vec::new();
+    }
+    let mut bars: Vec<_> = shared::battleground::SILVERSHARD_CARTS
+        .iter()
+        .filter_map(|cart| {
+            let [show, progress, neutral] = cart.control_world_states;
+            if world_state(bg, show) != Some(1) {
+                return None;
+            }
+            let progress = world_state(bg, progress)?;
+            let neutral = world_state(bg, neutral)?;
+            Some((cart.control_widget, progress, neutral))
+        })
+        .collect();
+    // UiWidget OrderIndex440 (east),540 (north),541 (south).
+    bars.sort_by_key(|(widget, _, _)| *widget);
+    bars
+}
+
 fn hud(view: &PvpView) -> Element {
     let Some(bg) = view.battleground().filter(|b| b.accepted) else {
         return vec![];
@@ -831,9 +919,22 @@ fn hud(view: &PvpView) -> Element {
         true,
         (150.0, 49.0, 130.0, 22.0),
     ));
+    let bars = capture_bars(bg);
+    let height = 72.0 + bars.len() as f32 * CAPTURE_BAR_HEIGHT;
+    for (index, (widget, progress, neutral)) in bars.into_iter().enumerate() {
+        children.extend(capture_bar(
+            widget,
+            progress,
+            neutral,
+            (
+                (430.0 - CAPTURE_BAR_WIDTH) / 2.0,
+                72.0 + index as f32 * CAPTURE_BAR_HEIGHT,
+            ),
+        ));
+    }
     frame(
         "WorldStateAlwaysUpFrame",
-        (430.0, 72.0),
+        (430.0, height),
         ((view.viewport[0] - 430.0) / 2.0, 18.0),
         children,
     )

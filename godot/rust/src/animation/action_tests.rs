@@ -84,6 +84,53 @@ fn swing_crossfades_in_plays_once_and_returns_to_the_locomotion_pose() {
     assert!(pose_distance(&swinging.poses(), &still.poses()) < 1e-4);
 }
 
+/// The source Track Switch M2 has actual Open/Opened and Close/Closed clips.
+#[test]
+fn silvershard_switch_intro_transitions_to_held_pose_and_releases() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/models");
+    let model = game_engine_core::m2::parse_model_with_skeleton(
+        &fs::read(root.join("604785.m2")).unwrap(),
+        &fs::read(root.join("604786.skin")).unwrap(),
+        None,
+        |_| None,
+    )
+    .unwrap();
+    let mut switch = AnimationState::new(&model).unwrap();
+    switch.update_locomotion(STAND, false, false).unwrap();
+    let mut poses = Vec::new();
+    for (intro, held) in [(148, 149), (146, 147)] {
+        assert!(
+            switch
+                .play_action_then_loop(intro, held, ActionPriority::Spell)
+                .unwrap()
+        );
+        assert_eq!(switch.action_id(), Some(intro));
+        let duration = switch.sequences[switch.base_sequence(intro).unwrap()].duration;
+        switch.advance(f64::from(duration) + 300.0).unwrap();
+        assert_eq!(switch.action_id(), Some(held));
+        advance(&mut switch, 180);
+        assert_eq!(switch.action_id(), Some(held));
+        poses.push(switch.poses());
+    }
+    assert!(
+        pose_distance(&poses[0], &poses[1]) > 0.05,
+        "native opened and closed poses differ"
+    );
+    switch.stop_action(147);
+    advance(&mut switch, 60);
+    assert_eq!(switch.action_id(), None);
+    switch
+        .play_action_then_loop(148, 149, ActionPriority::Spell)
+        .unwrap();
+    switch.stop_action(149);
+    advance(&mut switch, 180);
+    assert_eq!(
+        switch.action_id(),
+        None,
+        "removing the held aura cancels its unfinished intro"
+    );
+}
+
 /// A commanded roar supersedes the outgoing combat swing, moves the model once,
 /// then releases into the original stance.
 #[test]

@@ -476,6 +476,63 @@ fn silvershard_both_skin_visible_queue_retains_cart_hud_source_column_and_result
 }
 
 #[test]
+fn silvershard_capture_bars_use_recipient_states_and_move_the_faction_spark() {
+    use ui_toolkit::layout_values::Val;
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        let mut state = snapshot(BgPhase::InProgress, true);
+        let bg = state.battleground.as_mut().unwrap();
+        bg.battleground_id = 708;
+        bg.map_id = 727;
+        bg.world_states = vec![(6875, 1), (6876, 50), (6877, 2), (9601, 0), (9602, 0)];
+        let mut view = PvpView::default();
+        receive(&mut view, state.clone());
+        let mut context = SharedContext::new();
+        context.insert(skin);
+        context.insert(view.clone());
+        let mut registry = FrameRegistry::new(1280.0, 720.0);
+        let mut screen = Screen::new(pvp_screen);
+        screen.sync(&context, &mut registry);
+        let spark_left = |r: &FrameRegistry| {
+            let frame = r
+                .get(r.get_by_name("WorldStateCaptureBar723Spark").unwrap())
+                .unwrap();
+            let Val::Px(left) = frame.position.left else {
+                panic!("absolute capture spark")
+            };
+            left
+        };
+        let before = spark_left(&registry);
+        assert_size(&registry, "WorldStateCaptureBar723Frame", 173.0, 26.0);
+        assert!(
+            registry
+                .get_by_name("WorldStateCaptureBar794Spark")
+                .is_none()
+        );
+        state.battleground.as_mut().unwrap().world_states =
+            vec![(6875, 1), (6876, 80), (6877, 2), (9601, 0), (9602, 0)];
+        receive(&mut view, state.clone());
+        context.insert(view.clone());
+        screen.sync(&context, &mut registry);
+        assert!((spark_left(&registry) - before - 37.2).abs() < 0.01);
+        state.battleground.as_mut().unwrap().world_states = vec![(6875, 0), (9601, 0), (9602, 0)];
+        receive(&mut view, state);
+        context.insert(view);
+        screen.sync(&context, &mut registry);
+        assert!(
+            registry
+                .get_by_name("WorldStateCaptureBar723Spark")
+                .is_none()
+        );
+    }
+    set_thread_skin(ActiveSkin::Modern);
+}
+
+#[test]
 fn epic_both_skin_source_queue_reinforcement_hud_columns_and_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),

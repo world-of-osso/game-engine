@@ -31,7 +31,7 @@ pub use sounds::{BOW_RELEASE_KIT, CROSSBOW_RELEASE_KIT, GUN_RELEASE_KIT};
 pub use voice::{UnitSound, VoiceSource, player_displays};
 
 /// Bump when the cached catalog layout or its build rules change.
-const CACHE_FORMAT: u32 = 23;
+const CACHE_FORMAT: u32 = 24;
 
 const SOURCE_TABLES: [&str; 31] = [
     "SpellEffect",
@@ -326,6 +326,8 @@ pub struct KitAnimation {
     pub anim_id: u16,
     /// Held until the kit ends (a precast or channel loop) rather than played once.
     pub looping: bool,
+    /// Authored one-shot segment before a held self-loop.
+    pub intro: Option<u16>,
 }
 
 /// A `ShadowyEffect` row referenced by `SpellVisualKitEffect` type 7.
@@ -388,6 +390,8 @@ struct SegmentRow {
     order: u32,
     anim_id: i32,
     loop_to: i32,
+    start_condition: u32,
+    start_reference: u32,
 }
 
 /// A kit started at one visual event.

@@ -53,6 +53,8 @@ pub(super) struct ActionLayer {
     pub(super) priority: ActionPriority,
     time_ms: f64,
     pub(super) looping: bool,
+    /// The held clip that starts when an authored intro finishes.
+    pub(super) followup_loop: Option<(u16, usize)>,
     /// Pose of the action this one replaced, faded out over `fade_ms`.
     outgoing: Option<(PoseFrame, f32)>,
     fade_ms: f32,
@@ -125,6 +127,39 @@ pub(super) fn upper_body_bones(model: &m2::Model) -> Vec<bool> {
         .collect()
 }
 
+fn advance_clip_boundary(
+    action: &mut ActionLayer,
+    sequences: &[m2::Sequence],
+    release_ms: &[Option<u32>],
+) {
+    let duration = f64::from(sequences[action.index].duration);
+    if action.time_ms < duration {
+        return;
+    }
+    if !action.releasing
+        && let Some((held, index)) = action.followup_loop.take()
+    {
+        // The source self-loop begins at the previous segment's end.
+        action.index = index;
+        action.source_id = held;
+        action.looping = true;
+        let held_duration = f64::from(sequences[index].duration);
+        action.time_ms = if held_duration > 0.0 {
+            (action.time_ms - duration) % held_duration
+        } else {
+            0.0
+        };
+        action.awaits_release = release_ms[index].is_some();
+        action.next_event = 0;
+    } else if action.looping && duration > 0.0 {
+        action.time_ms %= duration;
+        action.next_event = 0;
+    } else {
+        action.time_ms = duration;
+        action.releasing = true;
+    }
+}
+
 fn approach(value: f32, target: f32, step: f32) -> f32 {
     if value < target {
         (value + step).min(target)
@@ -180,7 +215,24 @@ impl AnimationState {
         Ok(true)
     }
 
-    fn action_sequence(&self, source_id: u16) -> Result<usize, String> {
+    pub(super) fn play_action_then_loop(
+        &mut self,
+        intro: u16,
+        held: u16,
+        priority: ActionPriority,
+    ) -> Result<bool, String> {
+        let held_index = self.action_sequence(held)?;
+        if !self.play_action(intro, false, priority)? {
+            return Ok(false);
+        }
+        self.action
+            .as_mut()
+            .expect("accepted intro action")
+            .followup_loop = Some((held, held_index));
+        Ok(true)
+    }
+
+    pub(super) fn action_sequence(&self, source_id: u16) -> Result<usize, String> {
         let id = self.replacement_id(source_id);
         self.base_sequence(id)
             .ok_or_else(|| format!("M2 animation ID {id} has no base variation"))
@@ -207,6 +259,7 @@ impl AnimationState {
             priority,
             time_ms: 0.0,
             looping,
+            followup_loop: None,
             outgoing,
             fade_ms,
             upper,
@@ -228,8 +281,9 @@ impl AnimationState {
     /// Fade out the held action `id`; another clip or no action is left alone.
     pub fn stop_action(&mut self, id: u16) {
         if let Some(action) = &mut self.action
-            && action.source_id == id
+            && (action.source_id == id || action.followup_loop.is_some_and(|(held, _)| held == id))
         {
+            action.followup_loop = None;
             action.releasing = true;
         }
     }
@@ -261,7 +315,6 @@ impl AnimationState {
         let Some(action) = &mut self.action else {
             return;
         };
-        let duration = f64::from(self.sequences[action.index].duration);
         action.time_ms += delta_ms;
         if self.release_ms[action.index].is_some_and(|release| action.time_ms >= f64::from(release))
         {
@@ -275,15 +328,7 @@ impl AnimationState {
             self.fired_events.push(identifier);
             action.next_event += 1;
         }
-        if action.time_ms >= duration {
-            if action.looping && duration > 0.0 {
-                action.time_ms %= duration;
-                action.next_event = 0;
-            } else {
-                action.time_ms = duration;
-                action.releasing = true;
-            }
-        }
+        advance_clip_boundary(action, &self.sequences, &self.release_ms);
         let step = delta_ms as f32 / action.fade_ms;
         if let Some((_, elapsed)) = &mut action.outgoing {
             *elapsed += delta_ms as f32;

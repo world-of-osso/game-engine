@@ -595,8 +595,16 @@ impl AnimationState {
         self.select_animation_id(self.source_id, self.looping)?;
         if let Some(action) = &self.action {
             let (source, looping, priority) = (action.source_id, action.looping, action.priority);
+            let held = action.followup_loop.map(|(held, _)| held);
             if !action.releasing && self.sequences[action.index].id != self.replacement_id(source) {
-                self.play_action(source, looping, priority)?;
+                if let Some(held) = held {
+                    self.play_action_then_loop(source, held, priority)?;
+                } else {
+                    self.play_action(source, looping, priority)?;
+                }
+            } else if let Some(held) = held {
+                let index = self.action_sequence(held)?;
+                self.action.as_mut().expect("playing intro").followup_loop = Some((held, index));
             }
         }
         Ok(())
@@ -1463,6 +1471,7 @@ impl WowAnimationPlayer {
         looping: bool,
         priority: ActionPriority,
         fallbacks: &std::collections::HashMap<u16, u16>,
+        intro: Option<u16>,
     ) -> Result<Option<u16>, String> {
         let animation = self
             .animation
@@ -1471,7 +1480,15 @@ impl WowAnimationPlayer {
         let Some(clip) = animation.resolve_clip(id, fallbacks) else {
             return Ok(None);
         };
-        if !animation.play_action(clip, looping, priority)? {
+        let played = if let Some(intro) = intro {
+            let Some(intro) = animation.resolve_clip(intro, fallbacks) else {
+                return Ok(None);
+            };
+            animation.play_action_then_loop(intro, clip, priority)?
+        } else {
+            animation.play_action(clip, looping, priority)?
+        };
+        if !played {
             return Ok(None);
         }
         self.write_poses();

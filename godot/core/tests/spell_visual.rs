@@ -80,7 +80,8 @@ fn retail_meal_and_drink_kits_hold_the_eating_clip_and_authored_props() {
             shown.animation,
             Some(KitAnimation {
                 anim_id: 61,
-                looping: true
+                looping: true,
+                intro: None,
             })
         );
         let held = shown
@@ -101,9 +102,31 @@ fn retail_meal_and_drink_kits_hold_the_eating_clip_and_authored_props() {
         drink.animation,
         Some(KitAnimation {
             anim_id: 61,
-            looping: false
+            looping: false,
+            intro: None,
         })
     );
+}
+
+#[test]
+fn silvershard_switch_anim_kits_play_transition_then_held_pose() {
+    let catalog = catalog();
+    for (spell, kit, intro, held) in [(120228, 24970, 148, 149), (120229, 24971, 146, 147)] {
+        let visual = catalog
+            .visual_for_spell(spell, &CasterContext::default())
+            .unwrap();
+        let kits = catalog.kits(visual, VisualEvent::AuraStart);
+        let switch = kits.iter().find(|entry| entry.kit_id == kit).unwrap();
+        assert_eq!(switch.end, VisualEvent::AuraEnd);
+        assert_eq!(
+            switch.animation,
+            Some(KitAnimation {
+                anim_id: held,
+                looping: true,
+                intro: Some(intro)
+            })
+        );
+    }
 }
 
 #[test]
@@ -172,6 +195,7 @@ fn toyfx71_rezan_roar_resolves_one_shot_caster_sound_and_animation() {
         Some(KitAnimation {
             anim_id: 74,
             looping: false,
+            intro: None,
         })
     );
     assert_eq!(kit.sounds.len(), 1);
@@ -522,7 +546,8 @@ fn slam_uses_the_weapon_class_combat_ability_and_authored_target_impact() {
         cast[0].animation,
         Some(KitAnimation {
             anim_id: 818,
-            looping: false
+            looping: false,
+            intro: None,
         })
     );
     let two_hand_cast = catalog.kits(two_hand, VisualEvent::Cast);
@@ -552,7 +577,8 @@ fn battle_shout_roars_once_with_a_base_effect_and_buffs_each_hit_unit() {
         cast[0].animation,
         Some(KitAnimation {
             anim_id: 55,
-            looping: false
+            looping: false,
+            intro: None,
         })
     );
     assert_eq!(cast[0].models[0].model_fdid, 1138011);
@@ -589,7 +615,8 @@ fn frostbolt_holds_a_directed_ready_loop_with_hand_effects_then_launches_a_missi
         precast[0].animation,
         Some(KitAnimation {
             anim_id: 51,
-            looping: true
+            looping: true,
+            intro: None,
         })
     );
     let hands: Vec<_> = precast[0]
@@ -603,7 +630,8 @@ fn frostbolt_holds_a_directed_ready_loop_with_hand_effects_then_launches_a_missi
         cast[0].animation,
         Some(KitAnimation {
             anim_id: 53,
-            looping: false
+            looping: false,
+            intro: None,
         })
     );
     let missile = catalog.missile(visual).unwrap();

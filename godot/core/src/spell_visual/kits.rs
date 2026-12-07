@@ -19,6 +19,7 @@ pub(super) fn consumption_animation(
     (held && has_consumption_sound).then_some(KitAnimation {
         anim_id: EMOTE_EAT,
         looping: true,
+        intro: None,
     })
 }
 
@@ -118,11 +119,13 @@ impl SpellVisualCatalog {
 
     pub(super) fn read_anims(&mut self, dir: &Path) -> Result<(), String> {
         let segments = Table::read(dir, "AnimKitSegment")?;
-        for [kit, order, anim, loop_to] in segments.ints([
+        for [kit, order, anim, loop_to, start_condition, start_reference] in segments.ints([
             "ParentAnimKitID",
             "OrderIndex",
             "AnimID",
             "LoopToSegmentIndex",
+            "StartCondition",
+            "StartConditionParam",
         ])? {
             self.anim_kits
                 .entry(kit as u32)
@@ -131,6 +134,8 @@ impl SpellVisualCatalog {
                     order: order as u32,
                     anim_id: anim as i32,
                     loop_to: loop_to as i32,
+                    start_condition: start_condition as u32,
+                    start_reference: start_reference as u32,
                 });
         }
         for segments in self.anim_kits.values_mut() {
@@ -139,9 +144,10 @@ impl SpellVisualCatalog {
         Ok(())
     }
 
-    /// `SpellVisualAnim`: an `AnimKit`'s first segment (looping when a segment loops
-    /// back), else the loop clip (held until the kit ends unless the kit is a
-    /// one-shot), else the initial clip once.
+    /// Resolve an authored two-segment intro followed by a held self-loop.
+    /// DB2 AnimKit2275/2276: segments3964–67. Condition2 refers to completion
+    /// of the segment at StartConditionParam (mount_special_kit). Other kit
+    /// forms keep their existing single-clip projection.
     pub(super) fn kit_animation(
         &self,
         (initial, looped, kit): (i32, i32, u32),
@@ -151,20 +157,36 @@ impl SpellVisualCatalog {
         if kit != 0 {
             let segments = self.anim_kits.get(&kit)?;
             let first = segments.first()?;
+            if held
+                && let [intro, looped] = segments.as_slice()
+                && intro.loop_to < 0
+                && looped.start_condition == 2
+                && looped.start_reference == intro.order
+                && looped.loop_to == looped.order as i32
+            {
+                return Some(KitAnimation {
+                    anim_id: anim_id(i64::from(looped.anim_id))?,
+                    looping: true,
+                    intro: Some(anim_id(i64::from(intro.anim_id))?),
+                });
+            }
             return Some(KitAnimation {
                 anim_id: anim_id(i64::from(first.anim_id))?,
                 looping: held && segments.iter().any(|segment| segment.loop_to >= 0),
+                intro: None,
             });
         }
         if let Some(id) = anim_id(i64::from(looped)) {
             return Some(KitAnimation {
                 anim_id: id,
                 looping: held,
+                intro: None,
             });
         }
         anim_id(i64::from(initial)).map(|anim_id| KitAnimation {
             anim_id,
             looping: false,
+            intro: None,
         })
     }
 }

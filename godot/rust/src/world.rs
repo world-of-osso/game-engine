@@ -2560,7 +2560,7 @@ impl WorldUnits {
             emotes::EmoteClip::Once(id) => {
                 animation
                     .bind_mut()
-                    .play_action(id, false, ActionPriority::Reaction, fallbacks)?
+                    .play_action(id, false, ActionPriority::Reaction, fallbacks, None)?
                     .ok_or_else(missing)?;
             }
         }
