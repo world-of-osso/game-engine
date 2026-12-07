@@ -165,12 +165,7 @@ impl AnimationState {
         looping: bool,
         priority: ActionPriority,
     ) -> Result<bool, String> {
-        let source_id = id;
-        let id = self.replacement_id(source_id);
-        let index = self
-            .base_sequence(id)
-            .ok_or_else(|| format!("M2 animation ID {id} has no base variation"))?;
-        let fade_ms = (self.sequences[index].blend_time as f32).max(MIN_MOVEMENT_BLEND_MS);
+        let index = self.action_sequence(id)?;
         if let Some(action) = &mut self.action
             && !action.releasing
         {
@@ -181,6 +176,24 @@ impl AnimationState {
                 return Ok(true);
             }
         }
+        self.replace_action(id, index, looping, priority);
+        Ok(true)
+    }
+
+    fn action_sequence(&self, source_id: u16) -> Result<usize, String> {
+        let id = self.replacement_id(source_id);
+        self.base_sequence(id)
+            .ok_or_else(|| format!("M2 animation ID {id} has no base variation"))
+    }
+
+    fn replace_action(
+        &mut self,
+        source_id: u16,
+        index: usize,
+        looping: bool,
+        priority: ActionPriority,
+    ) {
+        let fade_ms = (self.sequences[index].blend_time as f32).max(MIN_MOVEMENT_BLEND_MS);
         let (outgoing, upper, lower) = match self.action.take() {
             Some(previous) => {
                 let pose = self.sample_action(&previous);
@@ -202,7 +215,14 @@ impl AnimationState {
             awaits_release: self.release_ms[index].is_some(),
             next_event: 0,
         });
-        Ok(true)
+    }
+
+    /// A server-scripted emote is a command, not an opportunistic reaction. Replace
+    /// the outgoing action now, but let later combat actions interrupt the emote.
+    pub(super) fn play_exact_unit_emote(&mut self, id: u16) -> Result<(), String> {
+        let index = self.action_sequence(id)?;
+        self.replace_action(id, index, false, ActionPriority::Reaction);
+        Ok(())
     }
 
     /// Fade out the held action `id`; another clip or no action is left alone.

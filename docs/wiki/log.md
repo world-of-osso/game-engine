@@ -637,3 +637,8 @@ VERIFIED: updated [[forever-data#profession-ui-atlas-rows--2026-11-15]] with the
 ## 2026-11-19 — Forever `/loc`
 
 Updated [[chat-frame]] with the addon and TrinityCore references, replicated-position authority, and shared World Map percentages.
+
+
+## 2026-12-06 — SmartAI authored one-shot emote
+
+VERIFIED: [animation](systems/animation.md#smartai-unit-emote-commands--2026-12-06) records Feero action5→Emotes15→Anim74, the live Combat-priority rejection and generic continuous replacement. Forever full escort exit0 with seven original roar captures, return and earned976 credit; priority inference distinguished from TC packet evidence. Captures/logs in `/syncthing/AgentShared/2026-12-06/escort-emote/`.

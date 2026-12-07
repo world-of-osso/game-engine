@@ -2567,6 +2567,22 @@ impl WorldUnits {
         Ok(None)
     }
 
+    /// Play an authored Emotes.db2 command once, without changing the replicated pose.
+    pub fn receive_unit_emote(
+        &mut self,
+        event: shared::protocol::UnitEmoteEvent,
+    ) -> Result<(), String> {
+        let Some(unit) = self.units.get(&event.actor_entity) else {
+            return Ok(());
+        };
+        let Some(mut animation) = unit.animation_player() else {
+            return Ok(());
+        };
+        let clip = emotes::authored_emote_anim(event.emote_id, self.models.visual_gear()?)?;
+        animation.bind_mut().play_exact_unit_emote(clip)?;
+        Ok(())
+    }
+
     pub fn local_player_mounted(&self) -> bool {
         self.local_player_id
             .and_then(|id| self.units.get(&id))

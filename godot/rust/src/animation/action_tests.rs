@@ -84,6 +84,43 @@ fn swing_crossfades_in_plays_once_and_returns_to_the_locomotion_pose() {
     assert!(pose_distance(&swinging.poses(), &still.poses()) < 1e-4);
 }
 
+/// A commanded roar supersedes the outgoing combat swing, moves the model once,
+/// then releases into the original stance.
+#[test]
+fn authored_roar_plays_once_and_returns_to_stand() {
+    use crate::npc_gear_data::NpcGearData;
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/db2/active");
+    let gear = NpcGearData::load(&dir).unwrap();
+    let clip = gear.emote_anim_id(15).unwrap();
+    let mut roaring = human_male_hd();
+    let mut still = human_male_hd();
+    for unit in [&mut roaring, &mut still] {
+        unit.update_locomotion(STAND, false, false).unwrap();
+    }
+    roaring
+        .play_action(ATTACK_1H, false, ActionPriority::Combat)
+        .unwrap();
+    advance(&mut roaring, 20);
+    advance(&mut still, 20);
+    assert_eq!(roaring.action_id(), Some(ATTACK_1H));
+    let outgoing = roaring.poses();
+    roaring.play_exact_unit_emote(clip).unwrap();
+    assert_eq!(roaring.action_id(), Some(74));
+    assert!(pose_distance(&outgoing, &roaring.poses()) < 1e-4);
+    advance(&mut roaring, 30);
+    advance(&mut still, 30);
+    assert_eq!(roaring.action_id(), Some(74));
+    assert!(pose_distance(&roaring.poses(), &still.poses()) > 0.05);
+    let duration_ms = roaring.sequences[roaring.base_sequence(clip).unwrap()].duration;
+    let frames = ((f64::from(duration_ms) + 1000.0) / FRAME_MS).ceil() as usize;
+    advance(&mut roaring, frames);
+    advance(&mut still, frames);
+    assert_eq!(roaring.action_id(), None);
+    assert!(pose_distance(&roaring.poses(), &still.poses()) < 1e-4);
+    assert!(roaring.play_exact_unit_emote(u16::MAX).is_err());
+    assert_eq!(roaring.action_id(), None);
+}
+
 /// A unit swinging on the run keeps its legs on the run cycle; the swing drives the
 /// upper body only.
 #[test]

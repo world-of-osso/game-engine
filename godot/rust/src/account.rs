@@ -380,6 +380,7 @@ pub enum AccountEvent {
     XpGain(shared::protocol::LogXpGain),
     /// A player's social emote, played on its model.
     Emote(EmoteEvent),
+    UnitEmote(shared::protocol::UnitEmoteEvent),
     CreatureTextSound(shared::protocol::CreatureTextSound),
     /// A survival world's radio report of a horde.
     HordeWarning(shared::protocol::HordeWarning),
@@ -2496,6 +2497,10 @@ impl Account {
         }
         if message.is::<EmoteEvent>() {
             output.push(AccountEvent::Emote(decode(message)?));
+            return Ok(());
+        }
+        if message.is::<shared::protocol::UnitEmoteEvent>() {
+            output.push(AccountEvent::UnitEmote(decode(message)?));
             return Ok(());
         }
         if message.is::<CreatureTooltip>() {

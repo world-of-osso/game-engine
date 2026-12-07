@@ -45,6 +45,12 @@ pub(crate) fn emote_clip(
     }))
 }
 
+/// Resolve the exact animation authored by an Emotes.db2 command.
+pub(crate) fn authored_emote_anim(emote_id: u32, gear: &NpcGearData) -> Result<u16, String> {
+    gear.emote_anim_id(emote_id)
+        .ok_or_else(|| format!("Emotes.db2 has no animation for emote {emote_id}"))
+}
+
 /// The movement clip a player with held emote `held` plays for locomotion `movement`:
 /// the emote while it stands still out of combat, else the movement, which ends the
 /// emote (`*held` is cleared).
@@ -88,6 +94,14 @@ mod tests {
         assert_eq!(clip(EmoteKind::Love), None);
         // EmotesText56 also has EmoteID0: no invented hug animation.
         assert_eq!(clip(EmoteKind::Hug), None);
+    }
+
+    #[test]
+    fn authored_emote_commands_use_exact_db2_animations() {
+        let gear = gear();
+        assert_eq!(authored_emote_anim(15, &gear), Ok(74));
+        assert_eq!(authored_emote_anim(3, &gear), Ok(67));
+        assert!(authored_emote_anim(u32::MAX, &gear).is_err());
     }
 
     #[test]

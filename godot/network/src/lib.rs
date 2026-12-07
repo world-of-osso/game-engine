@@ -506,6 +506,7 @@ impl NetworkBridge {
             .receive::<protocol::CreatureTextSound>()
             // Players' social emotes, played on their models.
             .receive::<protocol::EmoteEvent>()
+            .receive::<protocol::UnitEmoteEvent>()
             // Party/raid roster, member states, invites and results (group-frames.md).
             .receive_group()
             // The owner's pet action bar and its removal.
