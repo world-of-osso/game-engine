@@ -85,6 +85,19 @@ products/wow/88d5e8ef05ec5a8446cdec93d142d7c6/models/1969462.skel
 cache/model-asset-index.json
 cache/model-asset-index-noinstall-model-recovery-69933.json
 cache/model-asset-index-orgrimmar-20261030.json
+# Dawnbreaker transport WMO native LOD0 hull.
+cache/model-asset-index-dawnbreaker-ship-70575-20261031.json
+model:wow:6080695:wmo
+model:wow:6081377:wmo
+model:wow:6081380:wmo
+model:wow:6081384:wmo
+model:wow:6081388:wmo
+model:wow:6081392:wmo
+model:wow:6081396:wmo
+model:wow:6081400:wmo
+model:wow:6081404:wmo
+model:wow:6081408:wmo
+model:wow:6081412:wmo
 model:wow:645372:m2
 model:wow:305632:blp
 # Real map2991 terrain M2/SFID product-isolation regression (current authenticated index).

@@ -441,6 +441,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn dawnbreaker_transport_loads_all_ten_hull_groups() {
+        const ROOT: u32 = 6_080_695;
+        const GROUPS: [u32; 10] = [
+            6_081_377, 6_081_380, 6_081_384, 6_081_388, 6_081_392, 6_081_396, 6_081_400, 6_081_404,
+            6_081_408, 6_081_412,
+        ];
+        let data = std::env::var_os("GAME_ENGINE_DAWNBREAKER_TEST_DATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(data_root);
+        let (asset, _) = read_transport_wmo(&data, ROOT).unwrap();
+        assert_eq!(asset.root_fdid, ROOT);
+        assert_eq!(asset.groups.len(), GROUPS.len());
+        let loaded_fdids: Vec<_> = asset
+            .groups
+            .iter()
+            .map(|group| asset.root.group_file_data_ids[group.index as usize])
+            .collect();
+        assert_eq!(loaded_fdids, GROUPS);
+        assert!(asset.groups.iter().all(|group| !group.batches.is_empty()));
+        let faces = collision_faces(&asset);
+        assert!(!faces.is_empty());
+        assert_eq!(faces.len() % 3, 0);
+        assert!(faces.iter().all(|point| point.is_finite()));
+    }
+
+    #[test]
     fn selected_wmo_receipt_loads_game_object_without_listfile_kind() {
         use crate::assets::model_kind::{ModelKind, resolve_model_kind};
         // Use the real gunship bytes and GFID chain at a fixture-only FDID so
