@@ -288,6 +288,7 @@ fn play_kit_animation(
             animation.anim_id,
             animation.looping,
             ActionPriority::Spell,
+            animation.intro,
         ),
         None => Ok(None),
     }
