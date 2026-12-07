@@ -7,8 +7,6 @@ const SIT_GROUND := 97
 const WALK := 4
 const RUN := 5
 const THREATS := ["Blackrock Tracker", "Blackrock Summoner", "Overlord Barbarius", "Blackrock Renegade", "Blackrock Scout", "Redridge Basher", "Redridge Mystic", "Redridge Alpha"]
-const WRATH := 5176
-const REGROWTH := 8936
 var heal_next := true
 
 func run_test() -> void:
