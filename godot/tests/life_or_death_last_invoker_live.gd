@@ -29,11 +29,9 @@ func run_test() -> void:
 	DirAccess.make_dir_recursive_absolute(shots)
 	client = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
-	var error: String = client.connect_account(server, OS.get_environment("QF_ACCOUNT"), PASSWORD, false)
-	if error != "":
-		fail("Fixture connection: " + error)
+	if not await wait_frames(func(): return client.account_state().screen == "InWorld" and client.account_state().local_player_position != null, "private startup in world", 180000):
 		return
-	if not await enter_world() or not await check_skin():
+	if not await check_skin():
 		return
 	if not admin(["learn-spell", character_name(), str(REGROWTH)]):
 		return
