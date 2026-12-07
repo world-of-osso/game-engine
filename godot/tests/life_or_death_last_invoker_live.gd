@@ -35,6 +35,8 @@ func run_test() -> void:
 		return
 	if not await enter_world() or not await check_skin():
 		return
+	if not admin(["learn-spell", character_name(), str(REGROWTH)]):
+		return
 	if not await wait_frames(func(): return client.spells_state().catalog_ready, "Regrowth catalog", 120000):
 		return
 	if not await accept_life_or_death():
