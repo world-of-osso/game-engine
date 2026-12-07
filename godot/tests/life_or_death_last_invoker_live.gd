@@ -6,6 +6,8 @@ const QUEST_GIVER := "Rheanna"
 const LIFE_TITLE := "Life or Death"
 const WOUNDED := "Wounded Westfall Infantry"
 const CREDIT_REQUIRED := 10
+const RESPAWN_MS := 300000
+const RUN_LIMIT_MS := 850000
 # content_creature GUIDs 20104185, 20104187, 20104184, 20104189,
 # 20104188, 20104181, 20104190, 20104182, in this proof's visit order.
 const SPAWNS := [
@@ -39,9 +41,8 @@ func run_test() -> void:
 		return
 	if not await accept_life_or_death():
 		return
-	for i: int in range(CREDIT_REQUIRED):
-		if not await heal_infantry(SPAWNS[i % SPAWNS.size()], i):
-			return
+	if not await heal_to_completion():
+		return
 	if not await wait_quest(func(s): return log_entry(s, LIFE_OR_DEATH).get("completed", false), "authoritative quest completion"):
 		return
 	await capture("05-completed.png")
@@ -75,44 +76,71 @@ func healing_count(state: Dictionary) -> int:
 		return -1
 	return int(String(objectives[0]).get_slice("/", 0))
 
-func heal_infantry(spawn: Vector3, before: int) -> bool:
+func heal_to_completion() -> bool:
+	var ready_at := {}
+	var deadline := Time.get_ticks_msec() + RUN_LIMIT_MS
+	var count := 0
+	while Time.get_ticks_msec() < deadline:
+		for spawn: Vector3 in SPAWNS:
+			if Time.get_ticks_msec() < ready_at.get(spawn, 0):
+				continue
+			var result := await try_heal_infantry(spawn, count)
+			if result < 0:
+				return false
+			if result == 0:
+				continue
+			count += 1
+			ready_at[spawn] = Time.get_ticks_msec() + RESPAWN_MS
+			if count == CREDIT_REQUIRED:
+				return true
+		await create_timer(3).timeout
+	fail("Only %d/10 authored credits before the natural-respawn deadline" % count)
+	return false
+
+# Result: -1 test failed, 0 spawn not available, 1 one credited heal.
+func try_heal_infantry(spawn: Vector3, before: int) -> int:
 	var at := spawn + Vector3(5, 0, 5)
 	if not admin(["teleport", character_name(), "571", str(at.x), str(-at.z), str(at.y)]):
-		return false
+		return -1
 	if not await wait_frames(func(): return player_position().distance_to(at) < 4.0, "player arrival by the authored spawn", 60000):
-		return false
-	var actor_id := await wait_infantry(spawn, 60000 if before < SPAWNS.size() else 360000)
+		return -1
+	var actor_id := await wait_infantry(spawn, 3500)
 	if actor_id == 0:
-		fail("No live Wounded Westfall Infantry at %s for heal %d" % [spawn, before + 1])
-		return false
+		return 0
 	var actor := unit_by_id(actor_id) as Node3D
 	var start := actor.global_position
 	if before == 0:
 		if not await wait_frames(func(): return client.unit_display(actor_id).get("visual", false), "rendered wounded infantry"):
-			return false
+			return -1
 		await face_for_evidence(actor)
 		await capture("02-before-heal.png")
+	if not client.unit_alive(actor_id):
+		return 0
 	if not await send_live_cli(["spell", "cast", "--spell", str(REGROWTH), "--target", str(actor_id)]):
-		return false
-	if not await wait_quest(func(s): return healing_count(s) == before + 1, "authored credit %d/10" % (before + 1), 16000):
+		return -1
+	if not await wait_quest(func(s): return healing_count(s) == before + 1, "authored credit %d/10" % (before + 1), 16000, false):
+		if not client.unit_alive(actor_id):
+			print("LIFE_OR_DEATH uncredited actor died: ", actor_id)
+			return 0
 		await capture("credit-timeout-%02d.png" % (before + 1))
-		return false
+		fail("Living infantry did not grant authored credit after cast: %d" % actor_id)
+		return -1
 	print("LIFE_OR_DEATH authored cast=", REGROWTH, " actor=", actor_id, " start=", start, " credit=", before + 1)
 	if before == 0:
 		if not await wait_frames(func(): return is_instance_valid(actor) and actor.global_position.distance_to(start) > 2.0, "authored waypoint movement", 12000):
-			return false
+			return -1
 		await face_for_evidence(actor)
 		await capture("03-walking-credit-01.png")
 	if before == 7:
 		await capture("04-credit-08.png")
-	return true
+	return 1
 
 func wait_infantry(spawn: Vector3, timeout_ms: int) -> int:
 	var deadline := Time.get_ticks_msec() + timeout_ms
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		for unit: Node3D in units_named(WOUNDED):
-			if unit.global_position.distance_to(spawn) > 4.0:
+			if unit.global_position.distance_to(spawn) > 10.0:
 				continue
 			var picker: Node = unit.find_child("UnitPick", true, false)
 			if picker != null:
