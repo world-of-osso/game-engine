@@ -21,6 +21,10 @@ VERIFIED on cached ADT `1097023.adt` (HellfireRaid62 32_37), chunk 12 layer 0: t
 
 VERIFIED: G7's missing-type draw branch does not skip, while the engine reports the miss and omits the layer. Both this behavior and the separate ocean MapWater object remain open, outside this correction.
 
+**Proof:** Native extension rebuilt on local master `f4366de1b` and corrected code `138e2ce8b`, with fixture update `ea511c5f4`. Core suites passed: `liquid_water` 23/23, `adt_water_geometry` 5/5, `forever_liquids` 7/7, `wmo_liquid` 5/5.
+
+**Forever A/B (2026-12-06):** `/syncthing/AgentShared/2026-12-06/mh2o/`, 1280x720 PNG captures using the offline production terrain preview and frozen liquid clock. HellfireRaid62 looks at engine point `(-2697.916, 316.987274, 431.25)` from `(-2722.916, 381.9873, 456.25)`. Both runs load FDID 1097023, with identical `Liquid876_4013_Block3` bounds. The actual shader's `floats_8.w` changes from 0.5 to 5, and `fel_params_0.y` from 2 to 0.2. VERIFIED by inspection: the dark Fel becomes vivid green with a wider luminous shore band, while rock silhouettes and terrain placement remain aligned. 200,603 of 921,600 pixels differ by more than eight RGB levels (any channel). The Northshire control at `(-8558,143.98892,500)` changes only 181 of 921,600 pixels by that threshold (0.020%); the water appears unchanged. This proves the correction changes visible material inputs, not exact Retail pixel parity.
+
 ## Ocean vertex-format gap fixed — 2026-11-08
 
 `6cf912f36` — the ocean vertex-format rule was keyed on `liquid_object == 42`
