@@ -649,3 +649,7 @@ Updated [[chat-frame]] with the addon and TrinityCore references, replicated-pos
 ## 2026-12-06 — SmartAI authored one-shot emote
 
 VERIFIED: [animation](systems/animation.md#smartai-unit-emote-commands--2026-12-06) records Feero action5→Emotes15→Anim74, the live Combat-priority rejection and generic continuous replacement. Forever full escort exit0 with seven original roar captures, return and earned976 credit; priority inference distinguished from TC packet evidence. Captures/logs in `/syncthing/AgentShared/2026-12-06/escort-emote/`.
+
+## 2026-12-06 — Silvershard objective-control live proof
+
+VERIFIED: [objective controls](systems/battlegrounds.md#silvershard-objective-controls--2026-12-06), Forever six-account natural1500–7, nine inspected captures, zero currency deltas, actual origin return independently established despite the final raw runner predicate failure. Source AnimKit held-pose tests passed.
