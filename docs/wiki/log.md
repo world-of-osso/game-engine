@@ -1,3 +1,7 @@
+## Silvershard objective controls — 2026-12-06
+
+[Battlegrounds](systems/battlegrounds.md#silvershard-objective-controls--2026-12-06) records the focused source lifecycle, aura, depot, reward and both-skin capture-bar tests.
+
 ## Scenario bonus objectives — 2026-12-06
 
 [Scenario progression](systems/scenarios.md) records DB2 optional-step admission, independent copy-scoped evaluation, snapshot fields and the Retail BonusObjectiveTracker layout.
