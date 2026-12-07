@@ -1,3 +1,7 @@
+## Pinned scoped asset staging — 2026-12-07
+
+[Offline asset closure](systems/offline-asset-closure.md#staging-a-pinned-scoped-asset-frontier) records the bounded local source staging workflow and retained receipt proof.
+
 ## Scenario bonus objectives — 2026-12-06
 
 [Scenario progression](systems/scenarios.md) records DB2 optional-step admission, independent copy-scoped evaluation, snapshot fields and the Retail BonusObjectiveTracker layout.
