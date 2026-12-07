@@ -1,4 +1,5 @@
 //! Screen-anchored messages from Blizzard_CombatText.
+use super::format_amount;
 use game_engine_core::combat_text_options::CombatTextOptions;
 use shared::protocol::{CombatLogEvent, CombatLogKind, MissKind};
 
@@ -46,7 +47,9 @@ pub(crate) fn message_for(
     }
     match event.kind {
         CombatLogKind::Damage => incoming_damage(event, options),
-        CombatLogKind::Environmental(_) if event.amount > 0 => Some(damage_message(event)),
+        CombatLogKind::Environmental(_) if event.amount > 0 => {
+            Some(damage_message(event, options.group_amounts))
+        }
         CombatLogKind::Heal => incoming_heal(event, options, healer_name),
         CombatLogKind::Miss(kind) => incoming_miss(event, options, kind),
         _ => None,
@@ -60,20 +63,16 @@ fn incoming_damage(event: &CombatLogEvent, options: &CombatTextOptions) -> Optio
         return incoming_miss(event, options, kind);
     }
     let Some((kind, amount)) = reduction else {
-        return Some(damage_message(event));
+        return Some(damage_message(event, options.group_amounts));
     };
-    Some(reduced_damage_message(
-        event,
-        options.reductions,
-        kind,
-        amount,
-    ))
+    Some(reduced_damage_message(event, options, kind, amount))
 }
 
-fn damage_message(event: &CombatLogEvent) -> Message {
+fn damage_message(event: &CombatLogEvent, group_amounts: bool) -> Message {
     let spell = event.spell_id.is_some();
+    let amount = format_amount(i64::from(event.amount), group_amounts);
     Message {
-        text: format!("-{}", grouped(event.amount)),
+        text: format!("-{amount}"),
         color: if spell { SPELL_PURPLE } else { DAMAGE_RED },
         crit: event.crit,
         stagger: !event.crit && !spell,
@@ -84,15 +83,15 @@ fn damage_message(event: &CombatLogEvent) -> Message {
 /// A visible reduction is not a crit; arg4 only makes the fallback damage animate as one.
 fn reduced_damage_message(
     event: &CombatLogEvent,
-    show_reduction: bool,
+    options: &CombatTextOptions,
     kind: MissKind,
     amount: i32,
 ) -> Message {
     let spell = event.spell_id.is_some();
-    let mut message = damage_message(event);
+    let mut message = damage_message(event, options.group_amounts);
     message.color = miss_color(kind, spell);
     message.stagger = false;
-    if show_reduction {
+    if options.reductions {
         let label = match kind {
             MissKind::Block => "blocked",
             MissKind::Absorb => "absorbed",
@@ -117,7 +116,8 @@ fn incoming_heal(
     if event.amount <= 0 && !show_absorb {
         return None;
     }
-    let mut text = format!("+{}", grouped(event.amount));
+    let amount = format_amount(i64::from(event.amount), options.group_amounts);
+    let mut text = format!("+{amount}");
     let show_name = options.friendly_healers && heal_names_source(event, show_absorb);
     if let Some(name) = healer_name.filter(|_| show_name) {
         text.push_str(&format!(" [{name}]"));
@@ -186,21 +186,6 @@ fn miss_staggers(kind: MissKind) -> bool {
         kind,
         MissKind::Miss | MissKind::Dodge | MissKind::Parry | MissKind::Evade
     )
-}
-
-fn grouped(amount: i32) -> String {
-    let digits = amount.unsigned_abs().to_string();
-    let mut formatted = String::with_capacity(digits.len() + digits.len() / 3);
-    if amount < 0 {
-        formatted.push('-');
-    }
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            formatted.push(',');
-        }
-        formatted.push(digit);
-    }
-    formatted
 }
 
 /// Nominal self-frame font height for this crit state and viewport.

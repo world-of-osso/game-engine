@@ -21,7 +21,14 @@ This compares the native world strings in Retail 12.1.5.70688 and its Lua self-f
 
 ### Evidence limits
 
-`0x142252c10` has grouped and ungrouped integer format branches, controlled by a runtime global. The exact world grouping default and any separate suffix behavior are not inferred from the function name. Outgoing heal absorb, directional vector admission, native edge/overlap parity, and the CVar for every auto swing remain open. Logs can prove outcome and ownership, not Retail pixel position or style.
+Native edge/overlap parity, the CVar for every auto swing, and the event-to-vector mapping for directional numbers remain open. Logs can prove outcome and ownership, not Retail pixel position or style.
+
+## Integer format and directional inputs — December 7, 2026
+
+- **VERIFIED (bytes and en-US data):** `breakUpLargeNumbers` registers with default `1` (`0x14017ede7–0x14017ee64`; also local `cvars.yaml:94`). Native damage at `0x142143ee6`, including the amount later wrapped by Block or Absorb, and healing at `0x1421440df` go through `0x142252c10`. Its integer paths use `LARGE_NUMBER_SEPERATOR` (GlobalStrings ID 22544, `,`) or plain decimal, not suffix abbreviation. The Lua `BreakUpLargeNumbers` call reaches `0x1428558a0` from `0x1412779ef`; that wrapper uses the two numeric formatters which read the same CVar. The engine keeps raw values where `Blizzard_CombatText` does not call that API.
+- **VERIFIED (bytes):** World healing passes that buffer directly to `WorldText_Add` at `0x142144165` with style 13 or 14 (both `0xFF00FF00` in the style table). It does not prefix `+`. The Lua self frame does prefix `+` at `CombatText.lua:160–182`.
+- **VERIFIED (bytes and en-US data):** `floatingCombatTextCombatHealingAbsorbTarget_v2` means a shield added to the target. The handler checks the CVar at `0x141f72a82` and formats `COMBAT_TEXT_ABSORB_ADDED` at `0x141f72b96` (GlobalStrings ID 24154, `+%s (Absorb)`). The engine's heal `absorbed` field is not this shield-added amount.
+- **VERIFIED (bytes):** The directional scale and offset both register a default of `1`. `WorldText_Add` only takes the directional-scale branch with the auxiliary argument and a nonzero field at `+0x98` (`0x141e64aed–0x141e64b25`); `+0x9d` selects the separate override branch (`0x141e64a72`). The directional arm reads a vector at `+0x40…+0x48` and an origin at `+0x70…+0x78` (`0x141e64d08–0x141e64d8d`). The engine combat event has no such vector or origin. Do not substitute a source-to-target position delta.
 
 ## Engine live check — November 19, 2026
 

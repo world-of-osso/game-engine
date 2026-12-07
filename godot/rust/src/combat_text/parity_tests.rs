@@ -507,8 +507,74 @@ fn world_reductions_and_overflow_use_the_original_amount_not_remaining_health() 
         overflow: 110,
         ..event(CombatLogKind::Heal, 360)
     };
-    assert_eq!(world(&heal), "+360");
+    assert_eq!(world(&heal), "360");
     assert_eq!(message_for(&heal, &enabled(), None).unwrap().text, "+360");
+}
+
+#[test]
+fn world_amounts_use_full_decimal_digits_with_optional_grouping() {
+    let options = CombatTextOptions::default();
+    let ungrouped = CombatTextOptions {
+        group_amounts: false,
+        ..options
+    };
+    let hit = event(CombatLogKind::Damage, 1_234_567);
+    let cases = [
+        (hit.clone(), "1,234,567", "1234567"),
+        (
+            CombatLogEvent { blocked: 50, ..hit },
+            "1,234,567 (Block)",
+            "1234567 (Block)",
+        ),
+        (
+            CombatLogEvent {
+                absorbed: 12_345,
+                ..event(CombatLogKind::Damage, 0)
+            },
+            "Absorb (12,345)",
+            "Absorb (12345)",
+        ),
+        (event(CombatLogKind::Heal, 12_345), "12,345", "12345"),
+    ];
+    for (event, grouped, plain) in cases {
+        let world = |options| text_for_with_options(&event, Attacker::Player, options).unwrap();
+        assert_eq!(world(&options).text, grouped);
+        assert_eq!(world(&ungrouped).text, plain);
+        assert_eq!(world(&options).slot_amount, world(&ungrouped).slot_amount);
+    }
+}
+
+#[test]
+fn self_grouping_switch_preserves_signs_and_raw_lua_reduction_operands() {
+    let options = CombatTextOptions {
+        reductions: true,
+        ..enabled()
+    };
+    let ungrouped = CombatTextOptions {
+        group_amounts: false,
+        ..options
+    };
+    let amount = 1_234_567;
+    let cases = [
+        (
+            event(CombatLogKind::Damage, amount),
+            "-1,234,567",
+            "-1234567",
+        ),
+        (event(CombatLogKind::Heal, amount), "+1,234,567", "+1234567"),
+        (
+            CombatLogEvent {
+                absorbed: 1_002,
+                ..event(CombatLogKind::Damage, amount)
+            },
+            "-1234567  (1002 absorbed)",
+            "-1234567  (1002 absorbed)",
+        ),
+    ];
+    for (event, grouped, plain) in cases {
+        assert_eq!(message_for(&event, &options, None).unwrap().text, grouped);
+        assert_eq!(message_for(&event, &ungrouped, None).unwrap().text, plain);
+    }
 }
 
 #[test]

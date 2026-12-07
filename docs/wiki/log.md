@@ -1,3 +1,7 @@
+## Floating combat-text integer format — 2026-12-07
+
+[Source audit](investigations/floating-combat-text-parity.md#integer-format-and-directional-inputs--december-7-2026) records the Retail grouping default, world heal’s unsigned string, shield-added CVar, and the native inputs for directional text.
+
 ## Kotmogu player kill credit — 2026-12-07
 
 [Battlegrounds](systems/battlegrounds.md#kotmogu-player-kill-credit--2026-12-07) records two private Forever spell kills, orb return, the killer and teammate's credit, and the separate melee diagnostic.
