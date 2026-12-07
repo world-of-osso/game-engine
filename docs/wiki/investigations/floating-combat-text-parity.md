@@ -21,13 +21,28 @@ This compares the native world strings in Retail 12.1.5.70688 and its Lua self-f
 
 ### Evidence limits
 
-`0x142252c10` has grouped and ungrouped integer format branches, controlled by a runtime global. The exact world grouping default and any separate suffix behavior are not inferred from the function name. Outgoing heal absorb, directional vector admission, native edge/overlap parity, and the CVar for every auto swing remain open. Logs can prove outcome and ownership, not Retail pixel position or style.
+Native edge/overlap parity, the CVar for every auto swing, and the event-to-vector mapping for directional numbers remain open. Logs can prove outcome and ownership, not Retail pixel position or style.
+
+## Integer format and directional inputs — December 7, 2026
+
+- **VERIFIED (bytes and en-US data):** `breakUpLargeNumbers` registers with default `1` (`0x14017ede7–0x14017ee64`; also local `cvars.yaml:94`). Native damage at `0x142143ee6`, including the amount later wrapped by Block or Absorb, and healing at `0x1421440df` go through `0x142252c10`. Its integer paths use `LARGE_NUMBER_SEPERATOR` (GlobalStrings ID 22544, `,`) or plain decimal, not suffix abbreviation. The Lua `BreakUpLargeNumbers` call reaches `0x1428558a0` from `0x1412779ef`; that wrapper uses the two numeric formatters which read the same CVar. The engine keeps raw values where `Blizzard_CombatText` does not call that API.
+- **VERIFIED (bytes):** World healing passes that buffer directly to `WorldText_Add` at `0x142144165` with style 13 or 14 (both `0xFF00FF00` in the style table). It does not prefix `+`. The Lua self frame does prefix `+` at `CombatText.lua:160–182`.
+- **VERIFIED (bytes and en-US data):** `floatingCombatTextCombatHealingAbsorbTarget_v2` means a shield added to the target. The handler checks the CVar at `0x141f72a82` and formats `COMBAT_TEXT_ABSORB_ADDED` at `0x141f72b96` (GlobalStrings ID 24154, `+%s (Absorb)`). The engine's heal `absorbed` field is not this shield-added amount.
+- **VERIFIED (bytes):** The directional scale and offset both register a default of `1`. `WorldText_Add` only takes the directional-scale branch with the auxiliary argument and a nonzero field at `+0x98` (`0x141e64aed–0x141e64b25`); `+0x9d` selects the separate override branch (`0x141e64a72`). The directional arm reads a vector at `+0x40…+0x48` and an origin at `+0x70…+0x78` (`0x141e64d08–0x141e64d8d`). The engine combat event has no such vector or origin. Do not substitute a source-to-target position delta.
 
 ## Engine live check — November 19, 2026
 
 **VERIFIED (Forever):** Private-server combat-log events matched 3× crops for received melee and Frostbolt, healing, full and partial absorb, Miss, player damage from physical and Arcane spells, and the pet's orange swing and yellow Bite. `Absorb` also appeared when Frostbolt arrived as `Damage` with `amount=0` and `absorbed=510`. A final Steady Shot displayed `486` with `amount=486`, `overflow=265`, and `crit=true` in the event. The projected em sampled 37.1 → 55.2 → 29.9 px at a fixed label center. A Flash Heal label traveled along the self fountain and faded; a regular Arcane Shot label traveled and faded on the shorter world clock.
 
 The motion samples are label geometry and alpha, not pixel-derived glyph metrics. The capture uses Forever only; it does not verify Modern rendering or Retail raster parity. Rust tests cover the world Resist word and partial self-resist formatting. No live Resist event was captured: the stun-resistance aura applied, but the sampled Snap Kicks did not produce Resist. See `/syncthing/AgentShared/2026-11-19/combat-text-parity/README.md` and its paired events and frame samples.
+
+## Forever integer-format check — December 7, 2026
+
+**VERIFIED (engine `34c916e50`):** Two private Forever runs used server-delivered combat events. The same 1,234-point world hit and 12,345-point self hit rendered `1,234` / `-12,345` with default options and `1234` / `-12345` with `breakUpLargeNumbers` off. A normal Flash Heal cast rendered `+11,807` and `+11894`, respectively; the individual cast amounts differ. The damage events used the private server's direct-damage command, not a client preview. All six 3× captures were inspected. Both clients had at least 18 GiB available at launch and a 12 GiB cgroup limit, with swap disabled.
+
+**VERIFIED (rendered fixture, not live combat):** The Forever `combat-scene` case displayed `1,234`, `2,345`, `Dodge`, green `700` without a plus sign, and red `-12,345`. The 3× crop shows the commas and the two white numbers' black shadow without overlap. This does not prove Retail raster parity. The targeted tests passed 23 Godot and 2 core cases.
+
+Captures: `/syncthing/AgentShared/2026-12-07/fct/`. Event, screenshot hash, and resource receipt: `/home/osso/.worktrees/logs/fct-parity-run/receipt.json` on the agent host.
 
 ## Sources
 

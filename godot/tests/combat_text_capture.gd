@@ -125,17 +125,17 @@ func capture_combat_scene() -> void:
 	var world_texts: Array[String] = []
 	for label in world_labels:
 		world_texts.append(label.text)
-	for expected in ["1234", "2345", "Dodge", "+700"]:
+	for expected in ["1,234", "2,345", "Dodge", "700"]:
 		check(world_texts.has(expected), "outgoing scene includes %s" % expected)
-	var hit_shadow_px := measure_shadow_offset_pixels("1234")
-	var crit_shadow_px := measure_shadow_offset_pixels("2345")
+	var hit_shadow_px := measure_shadow_offset_pixels("1,234")
+	var crit_shadow_px := measure_shadow_offset_pixels("2,345")
 	check(hit_shadow_px > 1.0 and crit_shadow_px > 1.0, "hit and crit keep black font shadows")
 	var hit: Label3D
 	var crit: Label3D
 	for label in world_labels:
-		if label.text == "1234":
+		if label.text == "1,234":
 			hit = label
-		if label.text == "2345":
+		if label.text == "2,345":
 			crit = label
 	if hit != null and crit != null:
 		check(hit.font == crit.font, "crit uses the same font as a hit")

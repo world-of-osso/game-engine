@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CombatTextOptions {
+    #[serde(rename = "breakUpLargeNumbers")]
+    pub group_amounts: bool,
     #[serde(rename = "enableFloatingCombatText")]
     pub self_enabled: bool,
     #[serde(rename = "floatingCombatTextCombatDamage_v2")]
@@ -49,6 +51,7 @@ pub struct CombatTextOptions {
 impl Default for CombatTextOptions {
     fn default() -> Self {
         Self {
+            group_amounts: true,
             self_enabled: false,
             world_damage: true,
             world_healing: true,
@@ -83,12 +86,16 @@ mod tests {
         assert_eq!(parsed, CombatTextOptions::default());
         let old: CombatTextOptions = ron::from_str("(enableFloatingCombatText:true)").unwrap();
         assert!(old.self_enabled);
+        assert!(old.group_amounts);
         assert!(old.world_damage && old.world_healing && old.periodic);
+        let ungrouped: CombatTextOptions = ron::from_str("(breakUpLargeNumbers:false)").unwrap();
+        assert!(!ungrouped.group_amounts);
     }
 
     #[test]
     fn cvar_named_fields_round_trip_without_losing_values() {
         let options = CombatTextOptions {
+            group_amounts: false,
             self_enabled: true,
             world_damage: false,
             avoidance: true,

@@ -8,7 +8,9 @@ pub(crate) mod incoming;
 #[path = "combat_text/parity_tests.rs"]
 mod parity_tests;
 
-use game_engine_core::combat_text_options::CombatTextOptions;
+use game_engine_core::{
+    combat_text_options::CombatTextOptions, status_text_data::break_up_large_numbers,
+};
 use shared::protocol::{CombatLogEvent, CombatLogKind, MissKind};
 
 pub(crate) const WHITE: [f32; 3] = [1.0, 1.0, 1.0];
@@ -244,20 +246,33 @@ pub(crate) fn text_for_with_options(
     }
     match event.kind {
         CombatLogKind::Damage if attacker.world_damage_enabled(options) => {
-            damage_text(event, attacker)
+            damage_text(event, attacker, options.group_amounts)
         }
         CombatLogKind::Miss(kind) if attacker.world_damage_enabled(options) => {
             Some(miss_text(kind, attacker))
         }
         CombatLogKind::Heal if options.world_healing && attacker == Attacker::Player => {
-            heal_text(event)
+            heal_text(event, options.group_amounts)
         }
         _ => None,
     }
 }
 
-fn damage_text(event: &CombatLogEvent, attacker: Attacker) -> Option<FloatText> {
-    let (text, style) = world_damage_outcome(event)?;
+/// World publishers call 0x142252c10; Lua's BreakUpLargeNumbers shares its CVar.
+fn format_amount(amount: i64, group_amounts: bool) -> String {
+    if group_amounts {
+        break_up_large_numbers(amount)
+    } else {
+        amount.to_string()
+    }
+}
+
+fn damage_text(
+    event: &CombatLogEvent,
+    attacker: Attacker,
+    group_amounts: bool,
+) -> Option<FloatText> {
+    let (text, style) = world_damage_outcome(event, group_amounts)?;
     Some(FloatText {
         text,
         color: attacker.color(),
@@ -268,7 +283,7 @@ fn damage_text(event: &CombatLogEvent, attacker: Attacker) -> Option<FloatText> 
 
 /// World publisher 0x142143ec3–0x142143f73: the amount includes any shield absorb;
 /// zero landed damage with a shield absorb uses COMBAT_TEXT_ABSORB_AMOUNT instead.
-fn world_damage_outcome(event: &CombatLogEvent) -> Option<(String, Style)> {
+fn world_damage_outcome(event: &CombatLogEvent, group_amounts: bool) -> Option<(String, Style)> {
     let amount = i64::from(event.amount) + i64::from(event.absorbed);
     if event.amount <= 0 {
         if event.absorbed > 0 {
@@ -277,11 +292,13 @@ fn world_damage_outcome(event: &CombatLogEvent) -> Option<(String, Style)> {
             } else {
                 Style::Absorb
             };
+            let amount = format_amount(amount, group_amounts);
             return Some((format!("Absorb ({amount})"), style));
         }
         let (kind, _) = single_reduction(event)?;
         return Some((miss_word(kind).into(), Style::Avoidance));
     }
+    let amount = format_amount(amount, group_amounts);
     if event.blocked > 0 {
         return Some((format!("{amount} (Block)"), Style::Block));
     }
@@ -291,15 +308,16 @@ fn world_damage_outcome(event: &CombatLogEvent) -> Option<(String, Style)> {
         (false, true) => Style::SpellDamage,
         (false, false) => Style::MeleeDamage,
     };
-    Some((amount.to_string(), style))
+    Some((amount, style))
 }
 
-fn heal_text(event: &CombatLogEvent) -> Option<FloatText> {
+fn heal_text(event: &CombatLogEvent, group_amounts: bool) -> Option<FloatText> {
     let amount = u32::try_from(event.amount)
         .ok()
         .filter(|&amount| amount > 0)?;
     Some(FloatText {
-        text: format!("+{amount}"),
+        // Native heals pass the formatted amount straight to WorldText_Add (0x142144165).
+        text: format_amount(i64::from(amount), group_amounts),
         color: HEAL_GREEN,
         style: if event.crit {
             Style::HealCrit
