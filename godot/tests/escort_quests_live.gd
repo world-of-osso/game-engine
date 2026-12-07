@@ -73,6 +73,10 @@ func accept_escort() -> bool:
 	if in_log(client.quest_state(), ESCORT_QUEST):
 		if not await abandon_previous_escort():
 			return false
+	# Native right-click only interacts within 5 yards (merchant.rs INTERACT_RANGE).
+	if not await approach(giver.id, 5.0):
+		fail("Could not reach native interaction range for Feero")
+		return false
 	var visible := await find_unit(ESCORT_NAME)
 	if not await open_giver(visible):
 		return false
