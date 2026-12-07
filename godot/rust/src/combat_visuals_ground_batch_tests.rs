@@ -46,7 +46,6 @@ fn death_and_decay_ground_batches_follow_a_step() {
     assert_eq!(batches.len(), 3, "the kit draws three batches");
     let drape = GroundDrape::new(
         shared::ground::PLAYER_STEP_UP_HEIGHT,
-        shared::movement::GROUND_SNAP_THRESHOLD,
         shared::ground::min_walkable_normal_y(),
     );
     let mut ground_batches = 0;
@@ -159,7 +158,6 @@ fn consecration_ground_batch_follows_a_carpet_edge() {
     assert_eq!(batches.len(), 2);
     let drape = GroundDrape::new(
         shared::ground::PLAYER_STEP_UP_HEIGHT,
-        shared::movement::GROUND_SNAP_THRESHOLD,
         shared::ground::min_walkable_normal_y(),
     );
     let mut ground_batches = 0;
