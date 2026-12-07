@@ -1,6 +1,6 @@
 ## End Time authored stages — 2026-12-07
 
-[Scenario progression](systems/scenarios.md#end-time-two-stage-selection--2026-12-07) records the heroic End Time two-of-four tree, final stage and completion-only quest persistence tests.
+[Scenario progression](systems/scenarios.md#end-time-two-stage-selection--2026-12-07) records the heroic End Time two-of-four tree, targeted persistence tests, and the private Forever full-health kills and completion-only quest receipt.
 
 ## Forever texture and choice row receipts — 2026-12-07
 
