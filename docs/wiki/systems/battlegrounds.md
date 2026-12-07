@@ -161,6 +161,12 @@ One native Forever client and nine real UDP peers completed15 normal Azerite gat
 
 The run began15:22:53UTC on actual capacity ADD. The previously offered live window expired15:02:42UTC, before entry; it did not cause this success. Run-wide memory-full PSI maxima avg10=2.02/avg60=1.25 exclude latency/stall acceptance despite low start/end samples. Natural departure, full-body framing and AV/IoC/Siege/arena acceptance remain open; this evidence does not certify them.
 
+## Seething and Deephaul edge lifecycle — 2026-12-07
+
+VERIFIED in server channel tests: the third preparation stage starts Seething's fissure schedule and Deephaul's cart schedule. Deephaul carts move before scoring starts. The crystal uses its authored pickup aura on home and dropped pickup, with the source three-second lockout only for the player who dropped it. Shared result settlement runs before the first Ended snapshot. The server returns present players after 120 seconds and preserves a disconnected player's saved origin. See the [server contract](../../../../game-server/docs/specs/battleground-lifecycle.md) for source references and timing.
+
+VERIFIED on GS `7ba49a2517`, GE `6d955f587`, SP `e9891bd`: Seething queue 894 admitted one Forever client and nine UDP peers, entered the authored ship and reached active play. The native client departed with normal movement and rendered the parachute. Client peak RSS was 6,738,720 KiB with zero swap and no `SizeMismatch`. Inspected capture `894-20261207-012157-03-landed.png` in `/syncthing/AgentShared/2026-12-06/seething-deephaul/` shows the descent, not ground contact. A support peer stayed attached after the diagnostic used the position command; that run did not reach Gathering or results. A later run did not clear the deck, so continuous departure, victory and automatic return in the same run are UNVERIFIED. The previous [functional victory and durable return proof](#forever-seething70--functional-acceptance-2026-10-14) remains a separate boundary.
+
 ## PvP progression integration — verified 2026-10-11
 
 The same PvP view owns Quick Match/Rated/Premade categories and authoritative Honor/Conquest wallet text. Unknown season cap/rating are optional fields, not zero/default policy. ClassTalentsFrame contains the separate Mainline three-slot talent tray and War Mode control. Runtime source catalogs are mandatory; the [server progression contract](../../../../game-server/docs/specs/pvp-progression.md#lead-import-checklist) owns import instructions and remaining numeric gaps.

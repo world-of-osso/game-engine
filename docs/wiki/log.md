@@ -1,3 +1,7 @@
+## Seething and Deephaul edge lifecycle — 2026-12-07
+
+[Battlegrounds](systems/battlegrounds.md#seething-and-deephaul-edge-lifecycle--2026-12-07) separates source channel coverage from the bounded Forever Seething departure proof.
+
 ## Karazhan stair receiver window — 2026-12-07
 
 [Ground drape](systems/spell-visuals.md#karazhan-stair-receiver-window--2026-12-07) records collision-only ramp/render-only tread geometry, the symmetric step-height receiver window and matched live Forever stairs proof (0/3 remaining missing vertices). Retail receiver parity remains open.
