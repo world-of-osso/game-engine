@@ -115,7 +115,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                     writer.writeheader()
                     writer.writerows(rows)
                 (data / path.name).write_bytes(path.read_bytes())
-            (data / 'community-listfile.csv').write_text('7478494;creature/example.m2\n')
+            (data / 'community-listfile.csv').write_text('7478494;creature/example_hd.m2\n')
             write_retail_csv_routes(data)
 
             def selected_assets():
@@ -421,7 +421,7 @@ class ForeverNpcDisplayTests(unittest.TestCase):
                     (7478494,),
                 )
             rows = importer.npc.npc_appearance_rows(
-                self.tables(), {136968}, {7478494: "skybornefemale.m2"}
+                self.tables(), {136968}, {7478494: "skybornefemale_hd.m2"}
             )
             from scripts import import_npc_appearance
 

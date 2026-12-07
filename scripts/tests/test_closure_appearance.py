@@ -23,6 +23,7 @@ class AppearanceTests(unittest.TestCase):
                 "FileDataID,UsageType,MaterialResourcesID\n"
                 "800,0,400\n801,0,401\n802,2,401\n"
             )
+            write_retail_csv_routes(data, root)
             graph = RawByteGraph(data, {99: "known.m2"}, "wow", "fixture")
             appearances = DisplayAppearanceReferences(graph, Catalogs(graph))
             hd_only = {"BakeMaterialResourcesID": "0", "HDBakeMaterialResourcesID": "401"}
