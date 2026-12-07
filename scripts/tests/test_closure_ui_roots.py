@@ -86,7 +86,7 @@ class UiRootsTests(unittest.TestCase):
                     6725697, 237699, 237700, 4613342, 4708813, 5228950,
                     136431, 136477, 136484, 4618651, 4618654, 4618663,
                     342529, 342531, 533895, 1083696, 137012, 1113812, 1339312,
-                    3509168, 5320671, 5320914, 5423566, 5735970, 7518377,
+                    3509168, 5320671, 5320914, 5423566, 5735970, 7518377, 2829779,
                     131071, 3056750, 3056755, 3058483, 7367529, 1318750, 4614134},
             'wowf': {8311977, 8165538, 8069114, 8069116, 8069118, 8086476, 8187737,
                      7948328, 8069120, 8069122, 8069124, 8063723, 8086434, 8086468,
@@ -143,6 +143,8 @@ class UiRootsTests(unittest.TestCase):
             'SkillLineXTraitTree', 'TradeSkillCategory', 'SpellReagents', 'CraftingQualityAtlasSet',
             'CraftingQuality', 'CraftingReagentQuality', 'MCRSlotXMCRCategory',
             'ModifiedCraftingReagentSlot', 'ModifiedCraftingSpellSlot',
+            'UiWidget', 'UiWidgetMap', 'UiWidgetVisualization', 'UiWidgetDataSource',
+            'UiWidgetStringSource', 'UiTextureKit',
         }
         for index, name in enumerate(sorted(names - {'QuestPOIBlob'}), 1):
             self.put(f'db2/active/{name}.csv', f'ID,Value\n{index},2\n'.encode())
