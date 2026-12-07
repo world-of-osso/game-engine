@@ -1,3 +1,7 @@
+## Kotmogu player kill credit — 2026-12-07
+
+[Battlegrounds](systems/battlegrounds.md#kotmogu-player-kill-credit--2026-12-07) records two private Forever spell kills, orb return, the killer and teammate's credit, and the separate melee diagnostic.
+
 ## Authored bake rule for unnamed NPC models — 2026-12-07
 
 [Forever NPC appearance](systems/forever-data.md#unnamed-skyborne-npc-bodies--fdid-profile-repair) records why the shared selector uses the authored bake fields rather than model IDs.
