@@ -1,6 +1,6 @@
 ## Karazhan stair receiver window — 2026-12-07
 
-[Ground drape](systems/spell-visuals.md#karazhan-stair-receiver-window--2026-12-07) records the collision-only ramp/render-only tread geometry and replaces the lower ground-snap bound with the shared player step height. Retail receiver parity remains open.
+[Ground drape](systems/spell-visuals.md#karazhan-stair-receiver-window--2026-12-07) records collision-only ramp/render-only tread geometry, the symmetric step-height receiver window and matched live Forever stairs proof (0/3 remaining missing vertices). Retail receiver parity remains open.
 
 ## Pinned scoped asset staging — 2026-12-07
 
