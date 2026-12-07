@@ -901,6 +901,7 @@ impl GameClient {
             quest.set("quest_id", i64::from(entry.quest_id));
             quest.set("title", entry.title.as_str());
             quest.set("completed", entry.completed);
+            quest.set("failed", entry.failed);
             let objectives: PackedStringArray = entry
                 .objectives
                 .iter()
