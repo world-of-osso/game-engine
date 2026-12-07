@@ -34,6 +34,8 @@ class AppearanceTests(unittest.TestCase):
             appearances.seed_bake(11, 21, hd_only, 99)
             appearances.seed_bake(12, 22, dict(hd_only, BakeMaterialResourcesID="400"), 990100)
             self.assertEqual(set(graph.assets), {(801, "blp")})
+            appearances.seed_bake(13, 23, hd_only, 0)
+            self.assertEqual(len(graph.unresolved), 2)
             self.assertEqual({code for code, _, _ in graph.unresolved}, {"appearance_model_path"})
 
     def test_hd_bake_choices_and_npc_item_materials(self):

@@ -69,6 +69,8 @@ class DisplayAppearanceReferences:
         sd_material = number(extra, "BakeMaterialResourcesID")
         hd_material = number(extra, "HDBakeMaterialResourcesID")
         try:
+            if not model_fdid:
+                raise ValueError("display has no model FDID")
             hd = uses_hd_bake(
                 self.graph.logical_path(model_fdid), sd_material, hd_material
             )
