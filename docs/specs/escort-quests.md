@@ -2,6 +2,14 @@
 
 Source fixture: TDB1210 Feero Ironhand4484, quest976 Supplies to Auberdine, path35873. Extend existing authoritative server SmartAI; no client-invented quest completion or escort movement. Server contract and pinned TC source hashes: `../game-server/docs/specs/escort-quests.md` in the sibling checkout.
 
+## Keeshan: Missing In Action (219)
+
+`godot/tests/keeshan_escort_live.gd` starts Forever on private UDP5949 and observes normal quest acceptance and the escort's replicated animation. Use an unaccepted quest log, the exact legacy spawn `creature.guid=17874` in a private world copy, and an Alliance druid who can cast Wrath 5176 and Regrowth 8936. No admin command changes the quest log, the NPC, or the escort scripts.
+
+VERIFIED December 7, 2026: a level 80 druid accepted quest 219, used ordinary casts and movement, and reached Marshal Marris. Native `quest show --id 219` returned `completed: true`; the inspected Lakeshire capture shows the yellow turn-in marker. The run received sit animation 97 for display 1826 at waypoint 39, then observed that animation end and movement resume. The cave wall obscures the actor in the pause captures, so those images do not prove the pose on screen. The player needed manual native movement around the cave exit; this was not an unattended fixture pass or a reward turn-in proof. The separate unprotected run shows gossip acceptance, authored walking, and natural escort death failing quest 219.
+
+Captures and logs: `/syncthing/AgentShared/2026-12-07/escort-coverage/`.
+
 ## Required proof
 
 - Native fixture `godot/tests/escort_quests_live.gd` extends existing real-account quest pixel-input harness. `QF_STEPS=check_skin,check_escort`, `QF_SKIN=modern|forever`, `QF_ACCOUNT=fb_escort_modern|fb_escort_forever`, `GODOT_TEST_SERVER=127.0.0.1:5931`; `QF_ADMIN` points at owned server admin binary with matching GAME_SERVER_ADMIN_SOCKET.
