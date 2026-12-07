@@ -97,6 +97,16 @@ fn water_scene_reflections_default_on_and_round_trip_independently() {
 }
 
 #[test]
+fn ground_effect_draping_defaults_on_and_round_trips() {
+    let mut options: ClientOptionsFile = ron::de::from_str("(graphics:())").unwrap();
+    assert!(options.graphics.ground_effect_draping_enabled);
+    options.graphics.ground_effect_draping_enabled = false;
+    let saved = ron::ser::to_string(&options).unwrap();
+    let restored: ClientOptionsFile = ron::de::from_str(&saved).unwrap();
+    assert!(!restored.graphics.ground_effect_draping_enabled);
+}
+
+#[test]
 fn frame_rate_limit_defaults_on_at_120() {
     let fresh = ClientOptionsFile::default();
     assert!(fresh.graphics.frame_rate_limit_enabled);

@@ -357,19 +357,16 @@ pub struct SpellEffects {
     drape_pending: Vec<DrapeCandidate>,
 }
 
-/// A spawned spell model awaiting ground draping, with the attempts made so far.
+/// A spawned spell model awaiting ground draping. Hidden batches retain their source
+/// geometry for retry only after the receiver epoch changes.
 pub(crate) struct DrapeCandidate {
     pub node: Gd<Node3D>,
-    pub attempts: u8,
-}
-
-impl DrapeCandidate {
-    /// Retry a model whose render geometry was not spawned yet; bounded so a model with
-    /// no surface anywhere is not scanned every frame for its whole life.
-    pub(crate) fn retry(&mut self) -> bool {
-        self.attempts = self.attempts.saturating_add(1);
-        self.attempts < 120 && self.node.is_instance_valid()
-    }
+    pub last_epoch: Option<u64>,
+    pub base_plane: f32,
+    pub hidden: Vec<(
+        Gd<godot::classes::MeshInstance3D>,
+        Gd<godot::classes::ArrayMesh>,
+    )>,
 }
 
 const STARTED_KEEP: usize = 64;
@@ -380,7 +377,7 @@ impl SpellEffects {
         std::mem::take(&mut self.drape_pending)
     }
 
-    /// Puts a model back for another attempt, while its attempts allow it.
+    /// Puts a model back to await a receiver epoch change.
     pub(crate) fn requeue_drape(&mut self, candidate: DrapeCandidate) {
         self.drape_pending.push(candidate);
     }

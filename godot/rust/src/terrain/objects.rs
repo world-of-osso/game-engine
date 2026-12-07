@@ -803,7 +803,7 @@ pub(crate) struct TerrainObjects {
     /// Drawn triangles of spawned doodads and WMO batches, for visible-surface queries.
     render_surface: crate::render_surface::RenderSurfaceCache,
     surface_frame: u64,
-    surface_columns: HashMap<(u32, u32, u32), Option<VisibleSurfaceSample>>,
+    surface_columns: HashMap<(u32, u32, u32, u32), Option<VisibleSurfaceSample>>,
     /// Doodad indices by the `(x, z)` cells their world bounds cover, so a column query
     /// tests the doodads over the column instead of all of them.
     surface_cells: HashMap<(i32, i32), Vec<u32>>,
@@ -1020,7 +1020,7 @@ impl TerrainObjects {
             self.surface_frame = frame;
             self.surface_columns.clear();
         }
-        let key = (x.to_bits(), z.to_bits(), floor.to_bits());
+        let key = (x.to_bits(), z.to_bits(), floor.to_bits(), window.to_bits());
         if let Some(cached) = self.surface_columns.get(&key) {
             return *cached;
         }

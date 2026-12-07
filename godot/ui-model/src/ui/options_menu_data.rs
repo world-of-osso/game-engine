@@ -248,6 +248,7 @@ pub struct GraphicsDraft {
     pub bloom_intensity: f32,
     pub ssao_enabled: bool,
     pub water_scene_reflections: bool,
+    pub ground_effect_draping_enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -375,6 +376,7 @@ pub fn graphics_draft_from_file(graphics: &GraphicsOptionsFile) -> GraphicsDraft
         bloom_intensity: graphics.bloom_intensity,
         ssao_enabled: graphics.ssao_enabled,
         water_scene_reflections: graphics.water_scene_reflections,
+        ground_effect_draping_enabled: graphics.ground_effect_draping_enabled,
     }
 }
 
@@ -432,6 +434,7 @@ fn graphics_to_view(g: &GraphicsDraft) -> GraphicsOptionsView {
         bloom_intensity: g.bloom_intensity,
         ssao_enabled: g.ssao_enabled,
         water_scene_reflections: g.water_scene_reflections,
+        ground_effect_draping_enabled: g.ground_effect_draping_enabled,
     }
 }
 
@@ -1049,6 +1052,11 @@ pub fn parse_display_mode_action(action: &str) -> Option<DisplayMode> {
 
 pub fn apply_toggle(key: &str, model: &mut OptionsModel) -> bool {
     match key {
+        "ground_effect_draping_enabled" => {
+            model.draft_graphics.ground_effect_draping_enabled =
+                !model.draft_graphics.ground_effect_draping_enabled;
+            true
+        }
         "water_scene_reflections" => {
             model.draft_graphics.water_scene_reflections =
                 !model.draft_graphics.water_scene_reflections;
@@ -1260,6 +1268,7 @@ pub fn apply_graphics_file_snapshot(graphics: &mut GraphicsOptionsFile, draft: &
     graphics.bloom_intensity = draft.bloom_intensity.clamp(0.0, 1.0);
     graphics.ssao_enabled = draft.ssao_enabled;
     graphics.water_scene_reflections = draft.water_scene_reflections;
+    graphics.ground_effect_draping_enabled = draft.ground_effect_draping_enabled;
 }
 
 pub fn apply_sound_file_snapshot(s: &mut SoundOptionsFile, d: &SoundDraft) {
