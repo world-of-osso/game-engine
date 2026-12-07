@@ -6,6 +6,10 @@ const KEESHAN_TITLE := "Missing In Action"
 const SIT_GROUND := 97
 const WALK := 4
 const RUN := 5
+const THREATS := ["Blackrock Tracker", "Blackrock Summoner", "Overlord Barbarius", "Blackrock Renegade", "Blackrock Scout", "Redridge Basher", "Redridge Mystic", "Redridge Alpha"]
+const WRATH := 5176
+const REGROWTH := 8936
+var heal_next := true
 
 func run_test() -> void:
 	root.size = Vector2i(1920, 1080)
@@ -92,12 +96,39 @@ func follow_keeshan() -> bool:
 			if rose and not ran and animation == RUN and actor.global_position.distance_to(rest_point) > 8.0:
 				ran = true
 				await capture("05-running.png")
+		await protect_keeshan(actor)
 		if not await follow_escort(actor):
 			return false
-		await create_timer(0.15).timeout
+		await create_timer(0.20).timeout
 	await capture("timeout.png")
 	fail("No authoritative completion of quest 219 within 900s")
 	return false
+
+func protect_keeshan(actor: Node3D) -> void:
+	var threat := nearby_threat(actor.global_position)
+	if threat == 0:
+		return
+	if heal_next:
+		await cast_live_spell(REGROWTH, escort_id)
+	else:
+		await cast_live_spell(WRATH, threat)
+	heal_next = not heal_next
+	await create_timer(2.5).timeout
+
+func nearby_threat(point: Vector3) -> int:
+	var closest := 16.0
+	var selected := 0
+	for threat_name: String in THREATS:
+		for unit: Node3D in units_named(threat_name):
+			var area := unit.find_child("UnitPick", true, false)
+			if area == null or unit.global_position.distance_to(player_position()) > 28.0:
+				continue
+			var id: int = area.get_meta("unit_server_id")
+			var distance := unit.global_position.distance_to(point)
+			if distance < closest and client.unit_alive(id):
+				closest = distance
+				selected = id
+	return selected
 
 func face_for_capture(actor: Node3D, file: String) -> bool:
 	var to_actor := actor.global_position - player_position()
