@@ -6,7 +6,7 @@ extract, try another product after a failed route, or promote hash-only UI
 inventories into source identity.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import csv
 import hashlib
 import io
@@ -32,6 +32,8 @@ TEXTURE_RECEIPT = "provenance/db2-row-receipts/TextureFileData.json"
 TEXTURE_RAW = "provenance/db2-row-receipts/982459.db2"
 TEXTURE_FIELDS = ("FileDataID", "UsageType", "MaterialResourcesID")
 EXTRA_TABLE = "db2/forever/CreatureDisplayInfoExtra.csv"
+OPTION_TABLE = "db2/forever/CreatureDisplayInfoOption.csv"
+OPTION_FIELDS = ("ID", "ChrCustomizationOptionID", "ChrCustomizationChoiceID", "CreatureDisplayInfoExtraID")
 MODEL_MATERIAL_TABLE = "db2/forever/ItemDisplayInfoModelMatRes.csv"
 ITEM_MATERIAL_TABLE = "db2/forever/ItemDisplayInfoMaterialRes.csv"
 MODEL_TABLE = "db2/forever/ModelFileData.csv"
@@ -51,15 +53,16 @@ ROW_RECEIPTS = {
     MATERIAL_TABLE: (MATERIAL_RECEIPT, MATERIAL_RAW, 3459652, MATERIAL_FIELDS),
     TEXTURE_TABLE: (TEXTURE_RECEIPT, TEXTURE_RAW, 982459, TEXTURE_FIELDS),
     EXTRA_TABLE: row_receipt_paths("CreatureDisplayInfoExtra", 1264997, EXTRA_FIELDS, "blte"),
+    OPTION_TABLE: row_receipt_paths("CreatureDisplayInfoOption", 3692043, OPTION_FIELDS, "blte"),
     MODEL_MATERIAL_TABLE: row_receipt_paths("ItemDisplayInfoModelMatRes", 4050937, MODEL_MATERIAL_FIELDS, "blte"),
     ITEM_MATERIAL_TABLE: row_receipt_paths("ItemDisplayInfoMaterialRes", 1280614, ITEM_MATERIAL_FIELDS, "blte"),
     MODEL_TABLE: row_receipt_paths("ModelFileData", 1337833, MODEL_FIELDS, "db2"),
 }
-# These two audit metadata sources have no runtime CSV. The retained source
+# These audit metadata sources have no runtime CSV. The retained source
 # receipt defines the selected projection, not a new runtime table export.
-ROW_SOURCE_ONLY = {EXTRA_TABLE, MODEL_MATERIAL_TABLE}
-CLEAR_SECTION_TABLES = {EXTRA_TABLE, MODEL_MATERIAL_TABLE, ITEM_MATERIAL_TABLE}
-SINGLETON_RESOURCE_TABLES = {TEXTURE_TABLE, MODEL_TABLE}
+ROW_SOURCE_ONLY = {EXTRA_TABLE, OPTION_TABLE, MODEL_MATERIAL_TABLE}
+CLEAR_SECTION_TABLES = ROW_SOURCE_ONLY | {ITEM_MATERIAL_TABLE}
+RESOURCE_TABLES = {TEXTURE_TABLE, MODEL_TABLE}
 
 
 def selected_tuple_hash(fields, rows):
@@ -80,6 +83,7 @@ def decode_selected_source(raw, relative, document):
     layout = {
         TEXTURE_TABLE: 0xBD7C74C2,
         EXTRA_TABLE: 0x4D9FE25C,
+        OPTION_TABLE: 0x2F331C33,
         MODEL_MATERIAL_TABLE: TABLES["ItemDisplayInfoModelMatRes"][0],
         ITEM_MATERIAL_TABLE: TABLES["ItemDisplayInfoMaterialRes"][0],
         MODEL_TABLE: TABLES["ModelFileData"][0],
@@ -99,9 +103,9 @@ def decode_selected_source(raw, relative, document):
 def decoded_tuple(relative, identity, values, parent):
     if relative == MATERIAL_TABLE:
         return (identity, *values)
-    if relative in {MODEL_MATERIAL_TABLE, ITEM_MATERIAL_TABLE}:
+    if relative in {OPTION_TABLE, MODEL_MATERIAL_TABLE, ITEM_MATERIAL_TABLE}:
         if parent is None:
-            raise ValueError(f"selected row {identity}: no ItemDisplayInfoID relationship")
+            raise ValueError(f"selected row {identity}: missing parent relationship")
         return (identity, *values, parent)
     if relative == EXTRA_TABLE:
         if len(values) != 7 or values[0] != identity:
@@ -119,11 +123,18 @@ def decoded_tuple(relative, identity, values, parent):
     return tuple(values)
 
 
-def singleton_resources(rows):
-    counts = defaultdict(int)
-    for row in rows:
-        counts[row[-1]] += 1
-    return {resource for resource, count in counts.items() if count == 1}
+def resource_counts(rows):
+    return Counter(row[-1] for row in rows)
+
+
+def verify_selected_resources(relative, selected, source):
+    selected_counts = resource_counts(selected)
+    source_counts = resource_counts(source)
+    for resource, count in selected_counts.items():
+        if relative == MODEL_TABLE and count != 1:
+            raise ValueError(f"model resource {resource} is not a singleton")
+        if count != source_counts[resource]:
+            raise ValueError(f"resource {resource} receipt does not cover every source row")
 
 
 def authenticated_selected_tuples(graph, relative, document):
@@ -139,12 +150,11 @@ def authenticated_selected_tuples(graph, relative, document):
     if (not tuples or len(tuples) != len(selected) or selected != sorted(selected)
             or selected_tuple_hash(fields, selected) != document["rows_sha256"]):
         raise ValueError("invalid selected tuple inventory")
-    resources = singleton_resources(source.values()) if relative in SINGLETON_RESOURCE_TABLES else None
     for identity, row in tuples.items():
         if source.get(identity) != row:
             raise ValueError(f"receipt tuple {identity} differs from raw DB2")
-        if resources is not None and row[-1] not in resources:
-            raise ValueError(f"resource {row[-1]} is not a singleton in raw DB2")
+    if relative in RESOURCE_TABLES:
+        verify_selected_resources(relative, tuples.values(), source.values())
     return tuples
 
 
@@ -172,22 +182,24 @@ def runtime_value(field, value):
     return int(value)
 
 
-def matching_runtime_rows(raw_csv, fields, selected, *, require_singletons):
+def matching_runtime_rows(raw_csv, fields, selected, *, require_complete_resources):
     rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8-sig"), newline=""))
     by_id = defaultdict(list)
     for row in rows:
         values = tuple(runtime_value(key, row[key]) for key in fields)
         by_id[values[0]].append((values, row))
-    resources = (singleton_resources(values for candidates in by_id.values() for values, _ in candidates)
-                 if require_singletons else None)
-    admitted = []
+    matched = {}
     for identity, expected in selected.items():
         candidates = by_id[identity]
-        if len(candidates) != 1 or candidates[0][0] != expected:
-            continue
-        if resources is None or expected[-1] in resources:
-            admitted.append(candidates[0][1])
-    return admitted
+        if len(candidates) == 1 and candidates[0][0] == expected:
+            matched[identity] = candidates[0][1]
+    if not require_complete_resources:
+        return list(matched.values())
+    runtime_counts = resource_counts(values for candidates in by_id.values() for values, _ in candidates)
+    matched_counts = resource_counts(selected[identity] for identity in matched)
+    complete = {resource for resource, count in resource_counts(selected.values()).items()
+                if count == runtime_counts[resource] == matched_counts[resource]}
+    return [row for identity, row in matched.items() if selected[identity][-1] in complete]
 
 
 def qualified_selected_rows(graph, path, product):
@@ -222,7 +234,7 @@ def qualified_selected_rows(graph, path, product):
             if hashlib.sha256(raw_csv).hexdigest() != entry["sha256"]:
                 raise ValueError("selected row runtime CSV changed during audit")
             admitted = matching_runtime_rows(raw_csv, fields, selected,
-                                             require_singletons=relative in SINGLETON_RESOURCE_TABLES)
+                                             require_complete_resources=relative in RESOURCE_TABLES)
     except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, struct.error) as error:
         graph.issue("missing_metadata_receipt", f"{relative}: row receipt: {error}")
         return []

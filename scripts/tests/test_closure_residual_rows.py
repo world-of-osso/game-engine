@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from closure_nonmodel_receipts import (
     EXTRA_TABLE, ITEM_MATERIAL_TABLE, MATERIAL_IDENTITY, MODEL_MATERIAL_TABLE,
-    MODEL_TABLE, ROW_RECEIPTS, selected_tuple_hash,
+    MODEL_TABLE, OPTION_TABLE, ROW_RECEIPTS, selected_tuple_hash,
 )
 from closure_appearance import DisplayAppearanceReferences
 from closure_receipts import ReceiptClosure
@@ -148,6 +148,23 @@ class ResidualRowTests(unittest.TestCase):
             self.assertEqual(set(rows),{142631})
             self.assertEqual(rows[142631]['ModelResourcesID'],'17318')
             self.assertFalse(graph.verify_metadata(p,'ModelFileData'))
+
+    def test_clear_option_receipt_supplies_only_selected_parent_choices(self):
+        source = [(918731, [80, 1176], 162126), (918732, [81, 1185], 162126),
+                  (918733, [82, 1199], 162159)]
+        raw, envelope = fixed_source(0x2F331C33, source, [32, 32], inline=None,
+                                     parent_index=-1, keyed=True)
+        selected = [[identity, *values, parent] for identity, values, parent in source[:2]]
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            write_receipt(data, OPTION_TABLE, raw, selected, envelope)
+            graph = ReceiptClosure(data, {}, 'wow_classic_beta', 'forever')
+            appearance = DisplayAppearanceReferences(graph, Catalogs(graph))
+            options = appearance.grouped('CreatureDisplayInfoOption', 'CreatureDisplayInfoExtraID')
+            self.assertEqual([r['ChrCustomizationChoiceID'] for r in options[162126]], ['1176', '1185'])
+            self.assertNotIn(162159, options)
+            self.assertFalse((data / OPTION_TABLE).exists())
+            self.assertFalse(graph.unresolved)
 
     def test_model_material_receipt_uses_authored_parent(self):
         source=[(57254,[22971,2,0],8104),(57279,[23069,2,0],2704)]

@@ -1,3 +1,7 @@
+## Forever texture and choice row receipts — 2026-12-07
+
+[Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records complete texture resource groups and the clear-section Option projection.
+
 ## Karazhan stair receiver window — 2026-12-07
 
 [Ground drape](systems/spell-visuals.md#karazhan-stair-receiver-window--2026-12-07) records collision-only ramp/render-only tread geometry, the symmetric step-height receiver window and matched live Forever stairs proof (0/3 remaining missing vertices). Retail receiver parity remains open.
