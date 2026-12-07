@@ -466,6 +466,38 @@ fn terrain_water_resolves_its_type_verbatim_without_a_wmo_rewrite_or_type_eight_
     );
 }
 
+/// HellfireRaid62 tile 32_37 carries type 876, but object 4013 names type 869.
+/// The terrain type controls the material, vertex format, textures and shore width;
+/// the LiquidObject supplies the authored flow. The WMO resolver is unchanged.
+#[test]
+fn hellfire_terrain_uses_authored_type_despite_conflicting_liquid_object() {
+    let bytes = std::fs::read(data_root().join("terrain/1097023.adt")).expect("cached ADT");
+    let water = parse_mh2o(mh2o_chunk(&bytes)).expect("Hellfire MH2O");
+    let layer = &water.chunks[12].layers[0];
+    assert_eq!((layer.liquid_type, layer.liquid_object), (876, 4013));
+
+    let catalog = catalog();
+    let material = catalog
+        .liquid_material(layer.liquid_type, layer.liquid_object)
+        .expect("authored Hellfire terrain liquid");
+    let direct = catalog.liquid_material(876, 42).unwrap();
+    assert_eq!(material.liquid_type, 876);
+    assert_eq!((material.material_id, material.lvf), (13, 3));
+    assert_eq!(material.floats[11], 5.0);
+    assert_eq!(
+        material,
+        LiquidMaterial {
+            flow_speed: 1.0,
+            ..direct
+        }
+    );
+
+    let wmo = catalog.wmo_material(876, 4013).unwrap();
+    assert_eq!(wmo.liquid_type, 869);
+    assert_eq!(wmo.floats[11], 0.5);
+    assert_eq!((wmo.flow_direction, wmo.flow_speed), (0.0, 1.0));
+}
+
 #[test]
 fn terrain_draw_skips_the_fog_material_column_only() {
     let catalog = catalog();
