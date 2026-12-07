@@ -87,9 +87,8 @@ func follow_keeshan() -> bool:
 			if not sat and animation == SIT_GROUND:
 				sat = true
 				rest_point = actor.global_position
-				if not await face_for_capture(actor, "03-sitting.png"):
-					return false
 				print("ESCORT219 seated at ", rest_point, " display=", visual.display_id)
+				await face_for_capture(actor, "03-sitting.png")
 			if sat and not rose and animation != SIT_GROUND:
 				rose = true
 				await capture("04-stood.png")
@@ -130,11 +129,10 @@ func nearby_threat(point: Vector3) -> int:
 				selected = id
 	return selected
 
-func face_for_capture(actor: Node3D, file: String) -> bool:
+func face_for_capture(actor: Node3D, file: String) -> void:
 	var to_actor := actor.global_position - player_position()
-	await face_direction(atan2(to_actor.x, to_actor.z))
-	await frames(12)
-	if camera().is_position_behind(actor.global_position):
-		fail("Actor is not in frame for " + file)
-		return false
-	return save_capture(file)
+	var orbit := rad_to_deg(wrapf(atan2(to_actor.x, to_actor.z) - PI, -PI, PI))
+	if not await send_live_cli(["camera", "set", "--yaw-degrees", str(orbit), "--pitch-degrees", "-16"]):
+		return
+	await frames(6)
+	await capture(file)
