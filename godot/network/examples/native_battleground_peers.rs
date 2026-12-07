@@ -420,7 +420,9 @@ impl Peer {
         self.replica.units().filter_map(|unit| {
             let info = unit.get::<GameObjectInfo>()?;
             let position = unit.get::<shared::components::Position>()?;
-            Some(serde_json::json!({"server_id":unit.server_id,"entry":info.entry,"position":[position.x,position.y,position.z]}))
+            let animation = unit.get::<GameObjectAnimation>();
+            let collision = unit.get::<GameObjectCollision>();
+            Some(serde_json::json!({"server_id":unit.server_id,"entry":info.entry,"position":[position.x,position.y,position.z],"animation":animation,"collision":collision}))
         }).collect()
     }
 
@@ -433,9 +435,10 @@ impl Peer {
                 let health = unit
                     .get::<shared::components::Health>()
                     .map(|health| serde_json::json!({"current":health.current,"max":health.max}));
+                let auras = unit.get::<shared::components::UnitAuras>();
                 Some(
                     serde_json::json!({"server_id":unit.server_id,"entry":npc.template_id,
-                "name":npc.name,"position":[position.x,position.y,position.z],"health":health}),
+                "name":npc.name,"position":[position.x,position.y,position.z],"health":health,"auras":auras}),
                 )
             })
             .collect()
