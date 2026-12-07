@@ -1,3 +1,7 @@
+## End Time authored stages — 2026-12-07
+
+[Scenario progression](systems/scenarios.md#end-time-two-stage-selection--2026-12-07) records the heroic End Time two-of-four tree, final stage and completion-only quest persistence tests.
+
 ## Forever texture and choice row receipts — 2026-12-07
 
 [Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records complete texture resource groups and the clear-section Option projection.
