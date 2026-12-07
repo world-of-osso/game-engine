@@ -128,6 +128,17 @@ class TextureRowReceiptTests(unittest.TestCase):
                                                for display in (735350, 748219)})
             self.assertEqual((data / TEXTURE_TABLE).read_bytes(), runtime_bytes)
 
+    def test_bake_resource_is_admitted_only_as_an_exact_complete_group(self):
+        source = [[8270160, 0, 1132659], [8270161, 2, 1132659]]
+        variants = (source, source[:1], [source[0], [8270161, 1, 1132659]])
+        for runtime in variants:
+            with self.subTest(runtime=runtime), tempfile.TemporaryDirectory() as tmp:
+                graph, appearance = self.prepare(Path(tmp), source, source, runtime)
+                appearance.seed_material(1132659, 'authored HD bake')
+                expected = {8270160, 8270161} if runtime == source else set()
+                self.assertEqual({r['fdid'] for r in graph.assets.values()}, expected)
+                self.assertEqual(bool(graph.unresolved), not expected)
+
     def test_receipt_cannot_omit_source_variants_or_change_raw_tuple(self):
         source = [[1098086, 0, 207341], [1098087, 0, 207341], [1098088, 0, 207343]]
         for selected in ([source[0]], [[1098088, 1, 207343]]):
