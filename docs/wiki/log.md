@@ -1,6 +1,9 @@
 ## Forever texture and choice row receipts — 2026-12-07
 
 [Offline asset closure](systems/offline-asset-closure.md#selected-material-row-receipt-2026-12-06) records complete texture resource groups and the clear-section Option projection.
+## Seething and Deephaul edge lifecycle — 2026-12-07
+
+[Battlegrounds](systems/battlegrounds.md#seething-and-deephaul-edge-lifecycle--2026-12-07) records source channel coverage, both Forever victories and automatic returns, and the separate Seething departure proof.
 
 ## Karazhan stair receiver window — 2026-12-07
 
