@@ -4338,12 +4338,9 @@ impl Account {
             .as_ref()
             .map(|state| state.world_id)
             .or_else(|| phase.map(|phase| phase.world_id))
-            .or_else(|| modes.survivor(character).map(|info| info.world_id));
-        if world != Some(stormwind_gate::WORLD_ID) {
-            return None;
-        }
-        // Do not show the city open while waiting for its first phase snapshot.
-        Some(phase.is_none_or(|phase| phase.world_id != stormwind_gate::WORLD_ID || phase.closed))
+            .or_else(|| modes.survivor(character).map(|info| info.world_id))?;
+        // Do not show the city open while waiting for this campaign's first phase snapshot.
+        Some(phase.is_none_or(|phase| phase.world_id != world || phase.closed))
     }
 
     /// Record the replicated plot and signal a ripe edge for an already observed crop.
@@ -4401,7 +4398,15 @@ impl Account {
                     .select_character()
                     .map(|selection| selection.character_id)
             });
-            if character == Some(phase.character_id) {
+            let current_world = self
+                .session
+                .game_modes
+                .session
+                .as_ref()
+                .map(|state| state.world_id);
+            if character == Some(phase.character_id)
+                && current_world.is_none_or(|world| world == phase.world_id)
+            {
                 self.stormwind_gate = Some(phase);
             }
         } else if message.is::<p::SurvivalStoryPois>() {
