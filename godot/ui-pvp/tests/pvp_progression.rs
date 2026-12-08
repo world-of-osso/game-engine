@@ -125,6 +125,111 @@ fn quick_match_and_rated_tabs_show_wallet_balances_without_fake_season_policy() 
 }
 
 #[test]
+fn rated_arena_tooltips_show_individual_bracket_counters_after_snapshot_updates() {
+    use game_engine_ui_pvp::battleground::PvpView;
+    use shared::protocol::{PvpBracketSnapshot as Bracket, PvpBracketStatsSnapshot, PvpSnapshot};
+
+    let mut view = PvpView::default();
+    assert!(view.rated_arena_tooltip("ConquestFrameArena2v2").is_none());
+    view.snapshot = Some(PvpSnapshot {
+        lifetime_honor_xp: 0,
+        account_lifetime_honor_xp: 0,
+        honor_level: None,
+        honor: 0,
+        honor_max: 15000,
+        conquest: 0,
+        conquest_max: None,
+        brackets: vec![
+            PvpBracketStatsSnapshot {
+                bracket: Bracket::Arena2v2,
+                rating: Some(550),
+                weekly_wins: 2,
+                weekly_losses: 1,
+                season_wins: 5,
+                season_losses: 4,
+            },
+            PvpBracketStatsSnapshot {
+                bracket: Bracket::Arena3v3,
+                rating: Some(1000),
+                weekly_wins: 3,
+                weekly_losses: 5,
+                season_wins: 10,
+                season_losses: 7,
+            },
+        ],
+        queue: None,
+        battleground: None,
+        war_mode: None,
+        talents: None,
+    });
+    let assert_tooltip = |view: &PvpView, row, title, expected: [&str; 7]| {
+        let tooltip = view.rated_arena_tooltip(row).unwrap();
+        assert_eq!(tooltip.content.title, title);
+        let actual: Vec<_> = tooltip
+            .content
+            .lines
+            .iter()
+            .map(|line| line.left_text.as_str())
+            .collect();
+        assert_eq!(actual, expected);
+    };
+    assert_tooltip(
+        &view,
+        "ConquestFrameArena2v2",
+        "2v2 Arena Battles",
+        [
+            "Weekly Stats",
+            "Games Won: 2",
+            "Games Played: 3",
+            "",
+            "Season Stats",
+            "Games Won: 5",
+            "Games Played: 9",
+        ],
+    );
+    assert_tooltip(
+        &view,
+        "ConquestFrameArena3v3",
+        "3v3 Arena Battles",
+        [
+            "Weekly Stats",
+            "Games Won: 3",
+            "Games Played: 8",
+            "",
+            "Season Stats",
+            "Games Won: 10",
+            "Games Played: 17",
+        ],
+    );
+    let stats = &mut view.snapshot.as_mut().unwrap().brackets[0];
+    stats.weekly_wins = 0;
+    stats.weekly_losses = 0;
+    assert_tooltip(
+        &view,
+        "ConquestFrameArena2v2",
+        "2v2 Arena Battles",
+        [
+            "Weekly Stats",
+            "Games Won: 0",
+            "Games Played: 0",
+            "",
+            "Season Stats",
+            "Games Won: 5",
+            "Games Played: 9",
+        ],
+    );
+    for unsupported in [
+        "ConquestFrameRatedBG",
+        "ConquestFrameRatedBGBlitz",
+        "ConquestFrameRatedSoloShuffle",
+    ] {
+        assert!(view.rated_arena_tooltip(unsupported).is_none());
+    }
+    view.snapshot.as_mut().unwrap().brackets.clear();
+    assert!(view.rated_arena_tooltip("ConquestFrameArena3v3").is_none());
+}
+
+#[test]
 fn honor_lifetime_display_never_substitutes_spendable_cap_for_unknown_level_curve() {
     use game_engine_ui_pvp::battleground::{PvpView, pvp_screen};
     let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");

@@ -161,6 +161,7 @@ impl GameClient {
             "trading_post_cart" => self.trading_post_cart_tooltip(hit),
             "guild_perk" => self.guild_perk_tooltip(hit),
             "pvp_honor" => self.pvp_honor_tooltip(hit),
+            "pvp_rated_arena" => self.pvp_rated_arena_tooltip(hit),
             "guild_news" => self.guild_news_tooltip(hit),
             "trading_post_button" => self.trading_post_button_tooltip(hit),
             "trading_post_refund" => self.trading_post_refund_tooltip(hit),
@@ -287,6 +288,15 @@ impl GameClient {
         })?;
         drop(ui);
         let tooltip = self.battleground.view.honor_tooltip()?;
+        Some(HoveredTooltip::text(tooltip))
+    }
+
+    /// Mainline PVPUI.lua1682: tooltip BOTTOMLEFT on the hovered row TOPRIGHT.
+    fn pvp_rated_arena_tooltip(&mut self, hit: &HoveredFrame) -> Option<HoveredTooltip> {
+        let ui = hit.ui.bind();
+        let tooltip = read_owner(ui.registry()?, hit.frame, |frame| {
+            self.battleground.view.rated_arena_tooltip(name_of(frame)?)
+        })?;
         Some(HoveredTooltip::text(tooltip))
     }
 
