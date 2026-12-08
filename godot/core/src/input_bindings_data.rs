@@ -472,7 +472,7 @@ impl InputAction {
         Self::HousingExpertNextAxis,
     ];
 
-    pub const ALL: [Self; 158] = [
+    pub const ALL: [Self; 159] = [
         Self::MoveForward,
         Self::MoveBackward,
         Self::StrafeLeft,
