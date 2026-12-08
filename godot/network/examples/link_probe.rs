@@ -126,7 +126,7 @@ fn summarize(samples: &mut [Duration]) -> Option<[f64; 3]> {
         return None;
     }
     samples.sort_unstable();
-    let nearest_rank = |percent| samples[(samples.len() * percent).div_ceil(100) - 1];
+    let nearest_rank = |percent: usize| samples[(samples.len() * percent).div_ceil(100) - 1];
     Some([50, 95, 100].map(|percent| millis(nearest_rank(percent))))
 }
 
