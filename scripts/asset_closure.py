@@ -337,6 +337,7 @@ class RawByteGraph:
             "resolver_tool_sha256": {
                 name: digest(Path(__file__).with_name(name))
                 for name in [
+                    "closure_contract.py",
                     "closure_seeds.py",
                     "closure_spell_seeds.py",
                     "closure_kit_effects.py",
