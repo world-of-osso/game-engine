@@ -1,3 +1,7 @@
+## Survival reclamation pressure tracker — 2026-12-08
+
+[Survival story](systems/survival-story.md#state-and-routing) records the existing progress-bar criterion wire path and reclamation visibility rule.
+
 ## Native asset-closure selectors — 2026-12-07
 
 [Offline asset closure](systems/offline-asset-closure.md#native-selector-contract) records how to regenerate the Rust contract that supplies game-object types and unit voice columns.
