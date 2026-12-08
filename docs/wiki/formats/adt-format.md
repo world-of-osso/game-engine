@@ -14,6 +14,12 @@ Parser ownership/features: [shared wow-formats crates](../systems/wow-formats.md
 
 Companion files share a base FDID; the engine derives `_tex0` and `_obj0` FDIDs from the root FDID via the community listfile (path-based sibling lookup).
 
+## Far-terrain LOD liquid
+
+**VERIFIED:** The retained `_lod.adt` payloads `4334712`, `4335067`, and `4335112` contain `MLLD`. The [liquid investigation](../investigations/northshire-pale-water.md#retail70688-clean-room-corrections--2026-11-05) records the 128×128 depth map, independent one-bit coverage, and depth-unit evidence. This is a per-tile companion, not `MH2O` from the root ADT, WMO `MLIQ`, or map-wide `WDL`.
+
+**VERIFIED (2026-12-08):** The [root ADT stream](../../../godot/rust/src/terrain/streaming.rs) requests a 3×3 window; the [tile builder](../../../godot/rust/src/terrain/material.rs) draws its root MH2O. Outside loaded ADT tiles, the [WDL horizon](../../../godot/rust/src/terrain/horizon.rs) draws fog-colored height meshes from `MAOF`/`MARE`/`MAHO`. It does not read `_lod.adt` or draw liquid. The [liquid spec](../../specs/liquid-rendering.md#known-gaps-current-cycle) keeps MLLD rendering open until there is a native `_lod.adt` draw path.
+
 ## MCNK Chunks
 
 Each MCNK is a 33×33 vertex heightmap (inner 9×9 grid + outer ring, interleaved). Key sub-chunks:
@@ -64,6 +70,7 @@ For character-select scenes, the primary tile must be loaded first; sorting the 
 - `../../../game-server/crates/server/src/terrain_height.rs` — matching server sampler
 - [docs/world-object-rotation-investigation-2026-03-22.md](../world-object-rotation-investigation-2026-03-22.md) — MDDF/MODF rotation mapping derivation
 - [Shared format readers](../systems/wow-formats.md) — split-file parser ownership and client re-exports
+- [wowdev wiki: ADT/v18, `_lod.adt` / MLLD](https://wowdev.wiki/ADT/v18#MLLD) — external format reference; page not reachable during this audit. The retained payloads and the linked liquid investigation are the evidence for the decoded layout.
 
 ## See Also
 
