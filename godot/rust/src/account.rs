@@ -729,12 +729,17 @@ impl Account {
         let Some(request) = self.session.select_character() else {
             return Ok(());
         };
+        self.send_character_selection(request).map_err(SessionError)
+    }
+
+    fn send_character_selection(
+        &mut self,
+        request: shared::protocol::SelectCharacter,
+    ) -> Result<(), String> {
         self.session.begin_enter_world();
         self.survival_story = Default::default();
         self.stormwind_gate = None;
-        self.bridge()?
-            .send::<_, AuthChannel>(request)
-            .map_err(SessionError)
+        self.connected_bridge()?.send::<_, AuthChannel>(request)
     }
 
     pub fn send_create_character(&self, request: CreateCharacter) -> Result<(), SessionError> {
@@ -3311,7 +3316,7 @@ impl Account {
                 SessionEffect::PersistToken(token) => self.persist_token(&token)?,
                 SessionEffect::RemoveSavedToken => self.remove_saved_token()?,
                 SessionEffect::SelectCharacter(request) => {
-                    self.connected_bridge()?.send::<_, AuthChannel>(request)?
+                    self.send_character_selection(request)?
                 }
                 SessionEffect::RequestDisconnect => self.connected_bridge()?.disconnect()?,
                 SessionEffect::ResetNetworkWorld => {
@@ -4332,15 +4337,18 @@ impl Account {
         let phase = self
             .stormwind_gate
             .filter(|phase| phase.character_id == character);
-        let modes = &session.game_modes;
-        let world = modes
+        let world = self.selected_survival_world(character);
+        // Do not show the city open until the selected campaign and its phase are known.
+        Some(phase.is_none_or(|phase| Some(phase.world_id) != world || phase.closed))
+    }
+
+    fn selected_survival_world(&self, character_id: u64) -> Option<u16> {
+        let modes = &self.session.game_modes;
+        modes
             .session
             .as_ref()
             .map(|state| state.world_id)
-            .or_else(|| phase.map(|phase| phase.world_id))
-            .or_else(|| modes.survivor(character).map(|info| info.world_id))?;
-        // Do not show the city open while waiting for this campaign's first phase snapshot.
-        Some(phase.is_none_or(|phase| phase.world_id != world || phase.closed))
+            .or_else(|| modes.survivor(character_id).map(|info| info.world_id))
     }
 
     /// Record the replicated plot and signal a ripe edge for an already observed crop.
@@ -4398,12 +4406,7 @@ impl Account {
                     .select_character()
                     .map(|selection| selection.character_id)
             });
-            let current_world = self
-                .session
-                .game_modes
-                .session
-                .as_ref()
-                .map(|state| state.world_id);
+            let current_world = self.selected_survival_world(phase.character_id);
             if character == Some(phase.character_id)
                 && current_world.is_none_or(|world| world == phase.world_id)
             {

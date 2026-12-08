@@ -104,13 +104,49 @@ fn stormwind_gate_follows_only_the_selected_survivors_campaign() {
 }
 
 #[test]
-fn stormwind_gate_retains_a_snapshot_before_the_world_entry_reply() {
+fn stormwind_gate_uses_the_roster_world_before_the_survival_session() {
     use shared::protocol::SurvivalStormwindGate;
     let mut account = Account::new(PathBuf::from("/unused-stormwind-gate-data"));
     account.session.game_modes.current = GAME_MODE_SURVIVAL;
     account.session.characters = vec![character(22, "Wren")];
     account.session.selected_index = Some(0);
+    account.session.game_modes.survivors = vec![SurvivalCharacterInfo {
+        character_id: 22,
+        world_id: 2,
+        background: SurvivalBackground::Medic,
+    }];
     assert!(account.session.selected_character_id.is_none());
+    let phase = SurvivalStormwindGate {
+        character_id: 22,
+        world_id: 1,
+        closed: false,
+    };
+    dispatch(&mut account, ProtocolMessage::for_tests(phase));
+    account.session.selected_character_id = Some(22);
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    let current = SurvivalStormwindGate {
+        world_id: 2,
+        ..phase
+    };
+    dispatch(&mut account, ProtocolMessage::for_tests(current));
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalStormwindGate {
+            closed: true,
+            ..phase
+        }),
+    );
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+}
+
+#[test]
+fn stormwind_gate_retains_a_matching_snapshot_before_the_world_entry_reply() {
+    use shared::protocol::SurvivalStormwindGate;
+    let mut account = Account::new(PathBuf::from("/unused-stormwind-gate-data"));
+    account.session.game_modes.current = GAME_MODE_SURVIVAL;
+    account.session.characters = vec![character(22, "Wren")];
+    account.session.selected_index = Some(0);
     dispatch(
         &mut account,
         ProtocolMessage::for_tests(SurvivalStormwindGate {
@@ -120,7 +156,97 @@ fn stormwind_gate_retains_a_snapshot_before_the_world_entry_reply() {
         }),
     );
     account.session.selected_character_id = Some(22);
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalRoster {
+            characters: vec![SurvivalCharacterInfo {
+                character_id: 22,
+                world_id: 2,
+                background: SurvivalBackground::Medic,
+            }],
+        }),
+    );
     assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+}
+
+#[test]
+fn stormwind_gate_requires_a_fresh_snapshot_after_automatic_reconnect() {
+    use shared::protocol::{SurvivalSession, SurvivalStormwindGate};
+    let mut account = Account::new(PathBuf::from("/unused-stormwind-gate-data"));
+    let survivor = character(22, "Wren");
+    let info = SurvivalCharacterInfo {
+        character_id: 22,
+        world_id: 2,
+        background: SurvivalBackground::Medic,
+    };
+    account.session.token = Some("reconnect-gate-token".into());
+    account.session.screen = SessionScreen::InWorld;
+    account.session.characters = vec![survivor.clone()];
+    account.session.selected_index = Some(0);
+    account.session.selected_character_id = Some(22);
+    account.session.selected_character_name = Some(survivor.name.clone());
+    account.session.game_modes.current = GAME_MODE_SURVIVAL;
+    account.session.game_modes.survivors = vec![info.clone()];
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalSession {
+            world_id: 2,
+            world_name: "Stormwind Countryside".into(),
+            map_id: 0,
+            background: SurvivalBackground::Medic,
+        }),
+    );
+    let open = SurvivalStormwindGate {
+        character_id: 22,
+        world_id: 2,
+        closed: false,
+    };
+    dispatch(&mut account, ProtocolMessage::for_tests(open));
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+
+    let effects = account.session.receive_disconnected_with_reason(None);
+    account.apply_effects(effects, &mut Vec::new()).unwrap();
+    assert_eq!(
+        account.session.reconnect_phase,
+        ReconnectPhase::PendingConnect
+    );
+    account.session.receive_connected();
+    let effects = account.session.receive_login(
+        LoginResponse {
+            success: true,
+            token: "reconnect-gate-token".into(),
+            characters: vec![],
+            error: None,
+        },
+        SessionOptions::default(),
+    );
+    assert!(
+        effects
+            .iter()
+            .any(|effect| matches!(effect, SessionEffect::SelectGameMode(_)))
+    );
+    // The worker accepts the auto-entry request; the test supplies decoded login/roster replies.
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    account.bridge = Some(NetworkBridge::connect(socket.local_addr().unwrap(), 49822).unwrap());
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(GameModeCharacterList {
+            mode_id: GAME_MODE_SURVIVAL,
+            characters: vec![survivor],
+            error: None,
+        }),
+    );
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalRoster {
+            characters: vec![info],
+        }),
+    );
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    dispatch(&mut account, ProtocolMessage::for_tests(open));
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+    account.stop().unwrap();
 }
 
 fn dispatch_named(
