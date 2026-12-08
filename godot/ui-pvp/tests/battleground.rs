@@ -394,10 +394,28 @@ fn kotmogu_both_skin_orb_hud_source_columns_queue_and_results() {
             "WorldStateScore",
             "Alliance 42 / 1500    Horde 1 / 1500",
         );
-        assert_text(&registry, "WorldStateOrb212094", "Orange Orb\nAlliance");
-        assert_text(&registry, "WorldStateOrb212091", "Blue Orb\nHorde");
-        assert_text(&registry, "WorldStateOrb212093", "Green Orb\nAt base");
-        assert_text(&registry, "WorldStateOrb212092", "Purple Orb\nAt base");
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget1683leftIcon4",
+            (182.0, 26.0),
+            [305, 341, 191, 227],
+        );
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget1683rightIcon2",
+            (222.0, 26.0),
+            [381, 417, 191, 227],
+        );
+        assert!(
+            registry
+                .get_by_name("WorldStateWidget1683leftIcon1")
+                .is_none()
+        );
+        assert!(
+            registry
+                .get_by_name("WorldStateWidget1683leftIcon2")
+                .is_none()
+        );
         assert_text(&registry, "PVPMatchCategory7", "Orb Possessions");
         assert_text(&registry, "PVPMatchCategory8", "Victory Points");
         assert_text(&registry, "PVPMatchPlayer81Stat418", "1");
@@ -406,9 +424,27 @@ fn kotmogu_both_skin_orb_hud_source_columns_queue_and_results() {
         let bg = state.battleground.as_mut().unwrap();
         bg.phase = BgPhase::Ended;
         bg.outcome = Some(BgOutcome::Winner(BgTeam::A));
+        bg.world_states = vec![(6966, 1), (6969, 0), (6964, 1)];
         receive(&mut view, state);
         context.insert(view);
         screen.sync(&context, &mut registry);
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget1683leftIcon1",
+            (182.0, 26.0),
+            [191, 227, 191, 227],
+        );
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget1683leftIcon4",
+            (155.0, 26.0),
+            [305, 341, 191, 227],
+        );
+        assert!(
+            registry
+                .get_by_name("WorldStateWidget1683rightIcon2")
+                .is_none()
+        );
         assert_text(&registry, "PVPMatchOutcome", "Victory");
         assert!(registry.get_by_name("PVPMatchHonorReward").is_none());
     }
@@ -457,9 +493,28 @@ fn silvershard_both_skin_visible_queue_retains_cart_hud_source_column_and_result
             "WorldStateScore",
             "Alliance 42 / 1500    Horde 1 / 1500",
         );
-        assert_text(&registry, "WorldStateCart0", "South Cart\nAlliance");
-        assert_text(&registry, "WorldStateCart1", "North Cart\nHorde");
-        assert_text(&registry, "WorldStateCart2", "East Cart\nNeutral");
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget1700leftIcon2",
+            (190.0, 18.0),
+            [191, 227, 267, 303],
+        );
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget1700rightIcon3",
+            (222.0, 18.0),
+            [191, 227, 419, 455],
+        );
+        assert!(
+            registry
+                .get_by_name("WorldStateWidget1700leftIcon3")
+                .is_none()
+        );
+        assert!(
+            registry
+                .get_by_name("WorldStateWidget1700rightIcon1")
+                .is_none()
+        );
         assert_text(&registry, "PVPMatchCategory7", "Carts Controlled");
         assert_text(&registry, "PVPMatchPlayer81Stat428", "3");
         assert!(registry.get_by_name("WorldStateFlags").is_none());
@@ -763,6 +818,32 @@ fn seething_both_skin_resource_score_source_column_and_automatic_results() {
         assert_text(&registry, "PVPMatchPlayer81Stat744", "15");
     }
     set_thread_skin(ActiveSkin::Modern);
+}
+
+fn assert_objective_icon(
+    registry: &FrameRegistry,
+    name: &str,
+    (left, size): (f32, f32),
+    pixels: [u16; 4],
+) {
+    use ui_toolkit::{layout_values::Val, widgets::texture::TextureSource};
+    let frame = registry
+        .get(registry.get_by_name(name).expect(name))
+        .unwrap();
+    assert!(frame.visible);
+    assert_eq!(frame.position.left, Val::Px(left));
+    assert_eq!((frame.width.value(), frame.height.value()), (size, size));
+    let art = registry
+        .get(registry.get_by_name(&format!("{name}Art")).unwrap())
+        .unwrap();
+    let Some(WidgetData::Texture(texture)) = &art.widget_data else {
+        panic!("{name} must draw a texture");
+    };
+    assert_eq!(texture.source, TextureSource::FileDataId(2829779));
+    assert_eq!(
+        texture.tex_coords,
+        pixels.map(|pixel| f32::from(pixel) / 512.0)
+    );
 }
 
 fn assert_text(registry: &FrameRegistry, name: &str, expected: &str) {

@@ -68,6 +68,7 @@ WORLD_UI_TEXTURES = (
     ("wow", 5320914, "objective tracker quest POI sheet"),
     ("wow", 5423566, "objective tracker in-progress quest sheet"),
     ("wow", 5735970, "shared objective tracker scenario header"),
+    ("wow", 2829779, "battleground double-state objective icon atlas"),
     # game_menu_main projects the dialog background, border and title on Escape.
     ("wow", 131071, "game menu tiled background"),
     ("wow", 3056750, "Modern game menu corners and horizontal edges"),
@@ -122,6 +123,9 @@ WORLD_UI_TABLES = (
     "SkillLineXTraitTree", "TradeSkillCategory", "SpellReagents", "CraftingQualityAtlasSet",
     "CraftingQuality", "CraftingReagentQuality", "MCRSlotXMCRCategory",
     "ModifiedCraftingReagentSlot", "ModifiedCraftingSpellSlot",
+    # Double-state icon rows join authenticated map, visualization, state and tooltip data.
+    "UiWidget", "UiWidgetMap", "UiWidgetVisualization", "UiWidgetDataSource",
+    "UiWidgetStringSource", "UiTextureKit",
 )
 
 

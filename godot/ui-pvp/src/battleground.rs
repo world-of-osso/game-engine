@@ -7,7 +7,7 @@ use game_engine_ui_model::minimal_scroll_bar::{
 use game_engine_ui_model::quest_art::{
     DynName, NORMAL_FONT_COLOR, named_atlas_texture, panel_button, window_chrome_no_portrait,
 };
-use shared::battleground::{BgOutcome, BgPhase, BgTeam, FlagState};
+use shared::battleground::{BgObjective, BgOutcome, BgPhase, BgTeam, FlagState};
 use shared::protocol::{
     ArenaQueueMode, BattlegroundSnapshot, PvpBracketSnapshot, PvpSnapshot, PvpStateUpdate,
 };
@@ -17,6 +17,8 @@ mod arena_ui;
 mod bonus_ui;
 #[path = "pvp_honor_ui.rs"]
 mod honor_ui;
+#[path = "worldstate_icon_row.rs"]
+mod worldstate_icon_row;
 use ui_toolkit::{rsx, screen::SharedContext, strata::FrameStrata, widget_def::Element};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -683,24 +685,6 @@ fn eye_hud(rules: &shared::battleground::EyeRules, bg: &BattlegroundSnapshot) ->
     ));
     hud_cells(cells)
 }
-fn kotmogu_hud(bg: &BattlegroundSnapshot) -> Element {
-    let cells = shared::battleground::KOTMOGU_ORBS
-        .iter()
-        .map(|orb| {
-            let [base, horde, alliance] = orb.world_states;
-            let owner = [(alliance, "Alliance"), (horde, "Horde"), (base, "At base")]
-                .into_iter()
-                .find(|(state, _)| world_state(bg, *state) == Some(1))
-                .map_or("—", |(_, owner)| owner);
-            (
-                format!("WorldStateOrb{}", orb.entry),
-                format!("{}\n{owner}", orb.name),
-            )
-        })
-        .collect();
-    hud_cells(cells)
-}
-
 fn cart_cells(
     bg: &BattlegroundSnapshot,
     definitions: impl Iterator<Item = (&'static str, [u32; 2])>,
@@ -718,15 +702,6 @@ fn cart_cells(
             (format!("WorldStateCart{index}"), format!("{name}\n{owner}"))
         })
         .collect()
-}
-
-fn silvershard_hud(bg: &BattlegroundSnapshot) -> Element {
-    hud_cells(cart_cells(
-        bg,
-        shared::battleground::SILVERSHARD_CARTS
-            .iter()
-            .map(|cart| (cart.name, cart.world_states)),
-    ))
 }
 
 fn deephaul_hud(bg: &BattlegroundSnapshot) -> Element {
@@ -755,18 +730,9 @@ fn deephaul_hud(bg: &BattlegroundSnapshot) -> Element {
 }
 
 fn objective_hud(bg: &BattlegroundSnapshot) -> Element {
-    if bg.map_id == 2656 {
-        return deephaul_hud(bg);
-    }
     if matches!(bg.map_id, 30 | 628 | 1803) {
         // Reinforcements/resource race: no unrelated team-flag cells.
         return vec![];
-    }
-    if bg.map_id == 727 {
-        return silvershard_hud(bg);
-    }
-    if bg.map_id == 998 {
-        return kotmogu_hud(bg);
     }
     if let Some(rules) = shared::battleground::eye_rules(bg.map_id) {
         return eye_hud(rules, bg);
@@ -898,6 +864,22 @@ fn capture_bars(bg: &BattlegroundSnapshot) -> Vec<(u32, i32, i32)> {
     bars
 }
 
+fn render_objectives(bg: &BattlegroundSnapshot) -> (Element, f32) {
+    if bg.map_id == 2656 {
+        return (deephaul_hud(bg), 24.0);
+    }
+    let template =
+        shared::battleground::template_by_id(bg.battleground_id).expect("source match template");
+    if matches!(
+        template.objective,
+        BgObjective::PowerOrbs | BgObjective::Payload
+    ) {
+        worldstate_icon_row::render_for_map(bg.map_id, 215.0, 25.0, |id| world_state(bg, id))
+    } else {
+        (objective_hud(bg), 24.0)
+    }
+}
+
 fn hud(view: &PvpView) -> Element {
     let Some(bg) = view.battleground().filter(|b| b.accepted) else {
         return vec![];
@@ -911,16 +893,19 @@ fn hud(view: &PvpView) -> Element {
         (0.0, 0.0, 430.0, 24.0),
         (16.0, NORMAL_FONT_COLOR, "CENTER"),
     );
-    children.extend(objective_hud(bg));
+    let (objectives, height) = render_objectives(bg);
+    children.extend(objectives);
+    let controls_offset = (height - 24.0).max(0.0);
     children.extend(panel_button(
         "WorldStateScoreboardButton".into(),
         "Scoreboard",
         "pvp:scoreboard",
         true,
-        (150.0, 49.0, 130.0, 22.0),
+        (150.0, 49.0 + controls_offset, 130.0, 22.0),
     ));
     let bars = capture_bars(bg);
-    let height = 72.0 + bars.len() as f32 * CAPTURE_BAR_HEIGHT;
+    let bars_top = 72.0 + controls_offset;
+    let height = bars_top + bars.len() as f32 * CAPTURE_BAR_HEIGHT;
     for (index, (widget, progress, neutral)) in bars.into_iter().enumerate() {
         children.extend(capture_bar(
             widget,
@@ -928,7 +913,7 @@ fn hud(view: &PvpView) -> Element {
             neutral,
             (
                 (430.0 - CAPTURE_BAR_WIDTH) / 2.0,
-                72.0 + index as f32 * CAPTURE_BAR_HEIGHT,
+                bars_top + index as f32 * CAPTURE_BAR_HEIGHT,
             ),
         ));
     }
