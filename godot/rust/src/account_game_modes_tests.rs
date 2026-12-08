@@ -63,6 +63,33 @@ fn stormwind_gate_follows_only_the_selected_survivors_campaign() {
     assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
     dispatch(&mut account, ProtocolMessage::for_tests(phase));
     assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+
+    // The same survivor can move to a newer campaign after prestige.
+    account
+        .session
+        .game_modes
+        .session
+        .as_mut()
+        .unwrap()
+        .world_id = 2;
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    dispatch(&mut account, ProtocolMessage::for_tests(phase));
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    let second = SurvivalStormwindGate {
+        world_id: 2,
+        closed: true,
+        ..phase
+    };
+    dispatch(&mut account, ProtocolMessage::for_tests(second));
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(true));
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalStormwindGate {
+            closed: false,
+            ..second
+        }),
+    );
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
     assert_eq!(account.stormwind_gate_pose(Some(34)), None);
     account.session.game_modes.current = GAME_MODE_STANDARD;
     assert_eq!(account.stormwind_gate_pose(Some(0)), None);
@@ -80,7 +107,7 @@ fn stormwind_gate_retains_a_snapshot_before_the_world_entry_reply() {
         &mut account,
         ProtocolMessage::for_tests(SurvivalStormwindGate {
             character_id: 22,
-            world_id: 1,
+            world_id: 2,
             closed: false,
         }),
     );
