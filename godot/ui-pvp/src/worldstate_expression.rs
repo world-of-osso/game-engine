@@ -84,7 +84,7 @@ fn decode_comparison(bytes: &[u8]) -> Result<(Comparison, u8, &[u8]), String> {
         c3,
         0,
         logic,
-        rest @ ..,
+        ref rest @ ..,
     ] = *bytes
     else {
         return Err(format!(
