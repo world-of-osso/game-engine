@@ -12,6 +12,7 @@ import sqlite3
 from collections import defaultdict
 from contextlib import closing, contextmanager
 
+from closure_contract import load_contract
 from db2_source import open_csv
 
 
@@ -414,13 +415,6 @@ def select_game_object_templates(db, selector, tiles):
     return [templates[entry] for entry in sorted(templates)]
 
 
-# Matches game_objects.rs::game_object_is_renderable and game_object_cursor.
-RENDERABLE_GAME_OBJECT_TYPES = frozenset({
-    0, 1, 3, 5, 6, 7, 8, 10, 15, 17, 18, 19, 22, 23, 24, 34, 35,
-    36, 37, 42, 48, 49, 50,
-})
-
-
 def authored_model_kind(graph, fdid, reason):
     path = graph.paths.get(fdid, "")
     listed = path.rsplit(".", 1)[-1].lower()
@@ -443,9 +437,10 @@ def seed_game_objects(graph, catalogs, db, selector, tiles):
             "game_object_reachability_superset",
             "all native-renderable game-object templates, including unspawned/script-summoned objects; not a pruned server-reachable set",
         )
+    renderable_types = load_contract()["renderable_game_object_types"]
     displays = catalogs.index("GameObjectDisplayInfo")
     for template in templates:
-        if template["type"] not in RENDERABLE_GAME_OBJECT_TYPES:
+        if template["type"] not in renderable_types:
             continue
         display = template["display_id"]
         if not display:

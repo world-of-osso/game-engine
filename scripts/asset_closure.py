@@ -694,9 +694,15 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--estimate-output", type=Path)
     args = parser.parse_args()
+    from closure_contract import load_contract
     from closure_seeds import seed_catalogs
     from closure_receipts import ReceiptClosure
     from runtime_listfile_bundle import RUNTIME_LISTFILE_FILES, verify_runtime_listfile
+
+    try:
+        load_contract()
+    except ValueError as error:
+        parser.error(str(error))
 
     config = json.loads(args.config.read_text())
     listfile_error = None

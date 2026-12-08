@@ -11,6 +11,7 @@ Offline audit tooling in `scripts/asset_closure.py` computes a content-rooted de
 - [x] Traverse each WMO root and every GFID group; resolve all MOMT texture fields, including MOTX offset zero when it names the first string, and retain texture paths for every group.
 - [x] Seed selected maps' authored skybox/celestial models through every Light.LightParamsID slot, LightParams.LightSkyboxID and LightSkybox FDIDs, including maps without terrain tiles; retain positive missing joins and traverse model descendants.
 - [x] Seed dynamic game-object templates through GameObjectDisplayInfo.FileDataID: explicit tile/all selectors, unspawned templates in the full superset, native type15 transport WMOs versus other model requests, and selected template identities in the world fingerprint. Receipt-audited dynamic game objects and spellbook icons read native Retail `db2/active/{GameObjectDisplayInfo,SpellMisc}.csv`, never an unrelated metadata-build export.
+- [x] Read the native [selector contract](../wiki/systems/offline-asset-closure.md#native-selector-contract) for game-object types and unit voice columns. Refuse to run if the contract is missing or its Rust sources have changed.
 - [x] Emit deterministic JSON with FDID/type/path, edges, product/build provenance status, presence, sizes and SHA-256; fingerprint every resolver module, not just the entrypoint.
 - [x] Report unknown joins, malformed bytes, missing expansion boundaries and conflicting local aliases instead of silently dropping dependencies.
 - [x] Resolve named references with the runtime's persisted-local precedence and surviving SQLite import binding, not largest/minimum FDID heuristics; retain displacement gaps. Prefer declared Map.WdtFileDataID, M2 TXID and ADT MDID over stale names; a present TXID/MDID never falls back to names for zero/short slots. Hash the explicit read-only local-listfile snapshot used by the audit.
@@ -59,6 +60,7 @@ Offline audit tooling in `scripts/asset_closure.py` computes a content-rooted de
 
 - `scripts/asset_closure.py` — raw producer/parser graph traversal,manifest and census CLI; the CLI always constructs the receipt-qualified auditor.
 - `scripts/closure_receipts.py` — receipt-selected model IO,product/build-qualified graph identities and native flat-reader boundary.
+- `scripts/closure_contract.py` — load and check the selector contract from the native test exporter in `godot/rust/src/game_objects.rs`.
 - `scripts/closure_root_products.py` — native map/display/NPC resource ownership and explicit source-local owned-item roots.
 - `scripts/closure_player_roots.py` — explicit native Skyborne-only player body/customization overlay; source-local body joins avoid the merged NPC display cache.
 - `scripts/closure_nonmodel_receipts.py` — actual flat byte receipts and DB2 export provenance; no extraction or index publication.
@@ -77,6 +79,7 @@ Offline audit tooling in `scripts/asset_closure.py` computes a content-rooted de
 - `scripts/tests/test_closure_db2_policy.py` — ignored RED-first readable rows,per-section exclusion counts,available-key refusal,unproven input rejection and key-census drift.
 - `scripts/tests/test_closure_skyboxes.py` — map isolation, all authored lighting slots, skybox7345733/skin7345740, celestial roots, positive missing joins versus zero and tile-free catalog entrypoint.
 - `scripts/tests/test_closure_game_objects.py` — observed entry202588/display2690/model200010/skin505852 chain, map/tile selection, transport WMO identity, unspawned roots, named missing rows and selection fingerprint changes.
+- `scripts/tests/test_closure_contract.py` and `test_closure_kit_effects.py` — missing or stale native export refusal and unit voice selection.
 - `scripts/tests/test_staged_asset_fragment.py` — canonical cross-fragment uniqueness, equal-byte/different-scope ownership, conflicting payload rejection and preserved legacy alias metadata.
 - `scripts/tests/test_closure_terrain.py` — repeated MCNK layers, liquid/object joins, global blob, FDIDs versus flags, malformed offsets and not-needed evidence.
 - `scripts/tests/test_closure_paths.py` — runtime SQLite displacement, local precedence, explicit FDIDs over names and visible unmapped gaps.
