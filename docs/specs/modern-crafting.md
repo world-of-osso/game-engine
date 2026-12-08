@@ -116,7 +116,9 @@ Reuse the existing authoritative trait engine and its authored currency mapping;
 ## Explicit gaps
 
 - Effect288 quality crafting and effect157 loot-derived crafts require authored output selection and operation rules; fixed-output effect24 support is not evidence for either.
-- Concentration/inspiration/resourcefulness/multicraft and quality-dependent skill contributions must not use invented formulas. Static difficulty/bonus percentages alone do not derive the server operation.
+- `CRAFTING_REAGENT_SKILL_COMPOSITION`: require a sourced tier-to-skill weighting, mixed-quantity aggregation and rounding rule before enabling effect288. The existing threshold evaluator accepts an already-composed skill; it does not derive that skill from reagents. Recipe375188 demonstrates the distinction: authored thresholds are0,16,40,64,80, but its six basic quality choices have identical zero reagent modifier fields despite different tiers.
+- `CRAFTING_OUTPUT_QUALITY_APPLICATION`: require an authored quality-to-output item or instance-modifier rule; recipe375188 has a base item/bonus tree but no `CraftingDataItemQuality` rows in the pinned export. Never record a default tier or substitute its base item as a known quality result.
+- `CRAFTING_CONCENTRATION_COST`: require the sourced domain, composition and rounding of both authored concentration curves and the spend rule; resolve `CRAFTING_CONCENTRATION_ORIGIN` independently before implementing live recharge. Inspiration/resourcefulness/multicraft also remain unsourced. See the [concrete DB2 rows and Mainline API boundary](../sources/modern-crafting/gaps.md). These named subgaps remain covered by the existing `CRAFTING_OPERATION_COMPOSITION` refusal; no new wire codes or crafting authority are introduced.
 - Missing quality-reagent alternatives/slot bindings remain gaps; an item quality ID is not permission to substitute another item or aggregate tier inventories.
 - Gathering branch `gathering-nodes` is independent and not integrated here. No canonical world.db writes.
 
