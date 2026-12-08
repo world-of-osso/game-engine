@@ -81,7 +81,7 @@ Queue708/map727 uses the source3–10 per-team roster and source1500 victory. Ca
 
 ## Recipient capture bars
 
-- [ ] Eye of the Storm widget 521 and Deephaul widgets 5383/5384 use their Retail widget map bindings. The client shows and moves a bar only from that recipient's authoritative shown, progress, and neutral-zone-size inputs; it hides the bar when the shown state clears. Do not synthesize data for the unsourced widgets in the [server contract](../../../game-server/docs/specs/battleground-lifecycle.md#battleground-widget-inputs).
+- [x] Eye of the Storm widget 521 and Deephaul widgets 5383/5384 use their Retail widget map bindings. The client shows and moves a bar only from that recipient's authoritative shown, progress, and neutral-zone-size inputs; it hides the bar when the shown state clears. Do not synthesize data for the unsourced widgets in the [server contract](../../../game-server/docs/specs/battleground-lifecycle.md#battleground-widget-inputs).
 
 ## Known gaps (current cycle)
 
