@@ -40,7 +40,7 @@ sha2 = "0.10"
 game-engine-network = { path = "../network" }
 game-engine-session = { path = "../session" }
 # Authoritative wire message types; engine scheduling stays inside the network worker.
-shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "793984aa80f3b601c0bc582f10959a34dd19d505" }
+shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "a869de938b83fe7e0d600ca5ad3ad89b4250e207" }
 game-engine-ui-model = { path = "../ui-model" }
 game-engine-ui-housing = { path = "../ui-housing" }
 game-engine-ui-adventure = { path = "../ui-adventure" }
