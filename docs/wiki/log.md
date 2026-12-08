@@ -1,3 +1,7 @@
+## Personal Resource Display visibility — 2026-12-08
+
+[Native HUD Edit Mode](systems/native-hud-edit-mode.md#personal-resource-display-visibility) records the per-layout draft and the live combat-state readback used for Forever.
+
 ## Survival reclamation pressure tracker — 2026-12-08
 
 [Survival story](systems/survival-story.md#state-and-routing) records the existing progress-bar criterion wire path and reclamation visibility rule.
