@@ -22,7 +22,7 @@ only by `take`.
 | `mesh_build` | `new_array_mesh`, ribbon surface rebuilds (dynamic region uploads are not rebuilds) |
 | `shader_material` | `new_shader_material`, particle material duplicates |
 | `theme` | `ThemeOverrides::change_theme_*_override` (sets only a changed value), `new_style_box` |
-| `ui_tree` | registry projection node creation/removal and part rebuilds, nameplate spawn/free |
+| `ui_tree` | registry projection node creation/removal and part rebuilds, nameplate spawn/free, and battleground art discovery |
 | `shadow_atlas` | root viewport/directional atlas settings changing between frames (`tests/rebuild_guard.gd`; no client code sets them) |
 
 `take()` also returns `world_events` (unit visuals attached: the world changed) and
@@ -91,6 +91,10 @@ minute tick, master counted `ui_tree` 1 and the fix 0 in all three windows; 10 s
 passed 5 of 5 (logs `data/diagnostics/fps-120-close-2026-11-06/profile/g{m,f}-long.log`, `gf-*.log`).
 `ui_projection_parity.gd` steps 10-11 check that a dirty mark keeps a dynamic texture's
 parts and new pixels redraw them.
+
+## Battleground HUD art discovery
+
+The native PvP host discovers screen texture FileDataIDs only when the `PvpView` or active skin changes. Discovery rebuilds a temporary registry and counts once as `ui_tree`; the steady frame has no allowance for this work. The targeted Forever test activates a Silvershard HUD, checks that a cart ownership update discovers its atlas, and checks that the next 120 identical updates do not run discovery.
 
 ## Rule
 
