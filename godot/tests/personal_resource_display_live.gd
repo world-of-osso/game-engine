@@ -161,11 +161,18 @@ func dump() -> void:
 		print("FIXTURE %s visible=%s rect=%s" % [name, node != null and node.is_visible_in_tree(), node.get_global_rect() if node != null else null])
 
 func visible(name: String) -> bool:
-	var node := control("UnitFramesUI", name)
+	return control_visible("UnitFramesUI", name)
+
+func control_visible(host: String, name: String) -> bool:
+	var node := control(host, name)
 	return node != null and node.is_visible_in_tree()
 
 func enter_world() -> bool:
-	if not await wait_until(func(): return client.account_state().screen == "CharacterSelect" and control("CharacterSelectUI", "CharCard_0") != null and control("CharacterSelectUI", "EnterWorld") != null, 60000, "character select controls"):
+	var roster_ready := func() -> bool:
+		return client.account_state().screen == "CharacterSelect" \
+			and control_visible("CharacterSelectUI", "CharCard_0") \
+			and control_visible("CharacterSelectUI", "EnterWorld")
+	if not await wait_until(roster_ready, 120000, "visible character select controls"):
 		return false
 	await click(control("CharacterSelectUI", "CharCard_0"))
 	await click(control("CharacterSelectUI", "EnterWorld"))
