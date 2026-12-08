@@ -20,7 +20,7 @@ serde = "1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Execute the original synchronous ui.* script compiler, without Godot objects in JS.
 quick-js = "0.4"
-shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "793984aa80f3b601c0bc582f10959a34dd19d505" }
+shared = { git = "https://github.com/world-of-osso/shared-protocol.git", rev = "a869de938b83fe7e0d600ca5ad3ad89b4250e207" }
 
 [dev-dependencies]
 # Live protocol peer fixtures persist authoritative JSON evidence for inspection.

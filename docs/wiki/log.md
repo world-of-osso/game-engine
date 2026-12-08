@@ -4,7 +4,7 @@
 
 ## Retail battleground widget selection — 2026-12-07
 
-[Battlegrounds](systems/battlegrounds.md#retail-battleground-widget-selection) records DB2 dispatch and the widget inputs that current snapshots cannot supply.
+[Battlegrounds](systems/battlegrounds.md#retail-battleground-widget-selection) records DB2 dispatch, authored Eye tower and Eye/Deephaul recipient inputs, and the unsourced widget inputs.
 
 ## Kotmogu and Silvershard ownership HUD — 2026-12-07
 

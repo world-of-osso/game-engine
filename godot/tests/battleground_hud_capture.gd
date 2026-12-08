@@ -7,8 +7,8 @@ const CASES := [
 	[2107, 1018, [[17325, 2], [17330, 1]], "WorldStateWidget1645leftIcon1Art"],
 	[761, 120, [[17359, 2], [17355, 1]], "WorldStateWidget1670leftIcon1Art"],
 	[726, 108, [[1545, 2], [1546, 1]], "WorldStateWidget1640rightIcon1Art"],
-	[566, 7, [[9808, 2], [9809, 1], [2726, 1], [2724, 1], [2731, 1], [2728, 1]], "WorldStateWidget1672leftIcon1Art"],
-	[2656, 1110, [[7852, 1], [1545, 2], [1546, 1], [25415, 1], [25420, 1]], "WorldStateWidget5385leftIcon2Art"],
+	[566, 7, [[9808, 2], [9809, 1], [17367, 2], [17363, 2], [2718, 1], [2719, 70], [2720, 40]], "WorldStateWidget1672leftIcon3Art"],
+	[2656, 1110, [[7852, 1], [1545, 2], [1546, 1], [25415, 1], [25420, 1], [25424, 1], [25423, 25], [25422, 0]], "WorldStateCaptureBar5384Spark"],
 ]
 
 func _initialize() -> void:

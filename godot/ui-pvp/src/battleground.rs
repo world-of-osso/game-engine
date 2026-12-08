@@ -642,48 +642,6 @@ fn world_state(bg: &BattlegroundSnapshot, id: u32) -> Option<i32> {
         .find(|(state, _)| *state == id)
         .map(|(_, value)| *value)
 }
-fn hud_cells(cells: Vec<(String, String)>, top: f32) -> Element {
-    let width = 430.0 / cells.len() as f32;
-    cells
-        .into_iter()
-        .enumerate()
-        .flat_map(|(index, (name, text))| {
-            label(
-                name,
-                &text,
-                (index as f32 * width, top, width, 24.0),
-                (9.0, WHITE, "CENTER"),
-            )
-        })
-        .collect()
-}
-// The current server sends POI ownership, not the authored VisType-14 tower inputs.
-fn eye_tower_labels(
-    rules: &shared::battleground::EyeRules,
-    bg: &BattlegroundSnapshot,
-    top: f32,
-) -> Element {
-    let cells = rules
-        .towers
-        .iter()
-        .map(|tower| {
-            let owner = [
-                (tower.alliance_state, "Alliance"),
-                (tower.horde_state, "Horde"),
-                (tower.uncontrolled_state, "Uncontrolled"),
-            ]
-            .into_iter()
-            .find(|(state, _)| world_state(bg, *state) == Some(1))
-            .map_or("—", |(_, owner)| owner);
-            (
-                format!("WorldStateNode{}", tower.entry),
-                format!("{}\n{owner}", tower.name),
-            )
-        })
-        .collect();
-    hud_cells(cells, top)
-}
-
 fn legacy_flag_hud(bg: &BattlegroundSnapshot) -> Element {
     label(
         "WorldStateFlags".into(),
@@ -817,10 +775,6 @@ fn render_objectives(
         let (row, row_height) = worldstate_icon_row::render(widget, 215.0, TOP + height, &state);
         children.extend(row);
         height += row_height;
-    }
-    if let Some(rules) = shared::battleground::eye_rules(bg.map_id) {
-        children.extend(eye_tower_labels(rules, bg, TOP + height));
-        height += 24.0;
     }
     (children, height)
 }

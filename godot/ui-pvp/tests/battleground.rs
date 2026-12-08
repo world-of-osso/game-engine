@@ -329,16 +329,8 @@ fn eye_of_the_storm_forever_tower_flag_hud_and_results() {
         bg.map_id = template.map_id;
         bg.name = template.name.clone();
         bg.score_a = 75;
-        // Fel Reaver Alliance 2726, Blood Elf Horde 2724, Draenei uncontrolled 2731,
-        // Netherstorm flag carried (8863 = FlagState::Taken).
-        bg.world_states = vec![
-            (2726, 1),
-            (2724, 1),
-            (2731, 1),
-            (8863, 2),
-            (9808, 2),
-            (9809, 1),
-        ];
+        // Authored Fel Reaver Alliance, Blood Elf Horde, and a carried Alliance flag.
+        bg.world_states = vec![(17367, 2), (17363, 2), (17366, 0), (9808, 2), (9809, 1)];
         bg.players[0].objective_scores = vec![(183, 1)];
         let mut view = PvpView::default();
         receive(&mut view, state.clone());
@@ -354,18 +346,23 @@ fn eye_of_the_storm_forever_tower_flag_hud_and_results() {
             "WorldStateScore",
             "Alliance 75 / 1500    Horde 1 / 1500",
         );
-        assert_text(
-            &registry,
-            "WorldStateNode184081",
-            "Fel Reaver Ruins\nAlliance",
+        for name in [
+            "WorldStateWidget1672leftIcon3Art",
+            "WorldStateWidget1672rightIcon5Art",
+        ] {
+            assert!(
+                registry
+                    .get(registry.get_by_name(name).expect(name))
+                    .unwrap()
+                    .visible
+            );
+        }
+        assert!(
+            registry
+                .get_by_name("WorldStateWidget1672leftIcon4")
+                .is_none()
         );
-        assert_text(&registry, "WorldStateNode184080", "Blood Elf Tower\nHorde");
-        assert_text(
-            &registry,
-            "WorldStateNode184083",
-            "Draenei Ruins\nUncontrolled",
-        );
-        assert_text(&registry, "WorldStateNode184082", "Mage Tower\n—");
+        assert!(registry.get_by_name("WorldStateNode184081").is_none());
         assert_objective_icon(
             &registry,
             "WorldStateWidget1672leftIcon1",
@@ -560,20 +557,26 @@ fn silvershard_forever_visible_queue_retains_cart_hud_and_results() {
 }
 
 #[test]
-fn silvershard_forever_capture_bars_use_recipient_states_and_move_the_faction_spark() {
+fn forever_capture_bars_use_recipient_states_and_move_the_faction_spark() {
     use ui_toolkit::layout_values::Val;
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    {
+    for (queue, map, widget, [show, value, neutral], neutral_size) in [
+        (708, 727, 723, [6875, 6876, 6877], 2),
+        (7, 566, 521, [2718, 2719, 2720], 40),
+        (1110, 2656, 5383, [25416, 25417, 25418], 0),
+        (1110, 2656, 5384, [25424, 25423, 25422], 0),
+    ] {
         let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let mut state = snapshot(BgPhase::InProgress, true);
         let bg = state.battleground.as_mut().unwrap();
-        bg.battleground_id = 708;
-        bg.map_id = 727;
-        bg.world_states = vec![(6875, 1), (6876, 50), (6877, 2), (9601, 0), (9602, 0)];
+        bg.battleground_id = queue;
+        bg.map_id = map;
+        bg.world_states = vec![(show, 1), (value, 50), (neutral, neutral_size)];
+        let spark = format!("WorldStateCaptureBar{widget}Spark");
         let mut view = PvpView::default();
         receive(&mut view, state.clone());
         let mut context = SharedContext::new();
@@ -583,36 +586,26 @@ fn silvershard_forever_capture_bars_use_recipient_states_and_move_the_faction_sp
         let mut screen = Screen::new(pvp_screen);
         screen.sync(&context, &mut registry);
         let spark_left = |r: &FrameRegistry| {
-            let frame = r
-                .get(r.get_by_name("WorldStateCaptureBar723Spark").unwrap())
-                .unwrap();
+            let frame = r.get(r.get_by_name(&spark).unwrap()).unwrap();
             let Val::Px(left) = frame.position.left else {
                 panic!("absolute capture spark")
             };
             left
         };
         let before = spark_left(&registry);
-        assert_size(&registry, "WorldStateCaptureBar723Frame", 173.0, 26.0);
-        assert!(
-            registry
-                .get_by_name("WorldStateCaptureBar794Spark")
-                .is_none()
-        );
+        let frame = format!("WorldStateCaptureBar{widget}Frame");
+        assert_size(&registry, &frame, 173.0, 26.0);
         state.battleground.as_mut().unwrap().world_states =
-            vec![(6875, 1), (6876, 80), (6877, 2), (9601, 0), (9602, 0)];
+            vec![(show, 1), (value, 80), (neutral, neutral_size)];
         receive(&mut view, state.clone());
         context.insert(view.clone());
         screen.sync(&context, &mut registry);
         assert!((spark_left(&registry) - before - 37.2).abs() < 0.01);
-        state.battleground.as_mut().unwrap().world_states = vec![(6875, 0), (9601, 0), (9602, 0)];
+        state.battleground.as_mut().unwrap().world_states = vec![(show, 0)];
         receive(&mut view, state);
         context.insert(view);
         screen.sync(&context, &mut registry);
-        assert!(
-            registry
-                .get_by_name("WorldStateCaptureBar723Spark")
-                .is_none()
-        );
+        assert!(registry.get_by_name(&spark).is_none());
     }
     set_thread_skin(ActiveSkin::Modern);
 }
