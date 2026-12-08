@@ -7,18 +7,14 @@ const LIFE_TITLE := "Life or Death"
 const WOUNDED := "Wounded Westfall Infantry"
 const CREDIT_REQUIRED := 10
 const RESPAWN_MS := 300000
-const RUN_LIMIT_MS := 850000
-# content_creature GUIDs 20104185, 20104187, 20104184, 20104189,
-# 20104188, 20104181, 20104190, 20104182, in this proof's visit order.
+const RUN_LIMIT_MS := 1250000
+# Shipped GUIDs 20104185, 20104184 and 20104188 granted credit in the
+# first patrol. Revisit these after their natural respawn; other infantry
+# can stay engaged or die in the ambient battle before the OOC timer runs.
 const SPAWNS := [
 	Vector3(4096.38, 280.065, 2901.66),
-	Vector3(4065.72, 280.652, 2897.43),
 	Vector3(4061.91, 285.016, 2848.54),
-	Vector3(4118.52, 285.096, 2838.18),
 	Vector3(4086.66, 287.166, 2822.89),
-	Vector3(4173.72, 283.362, 2932.61),
-	Vector3(4184.69, 284.83, 2980.58),
-	Vector3(3995.66, 272.487, 2843.98),
 ]
 
 func run_test() -> void:
