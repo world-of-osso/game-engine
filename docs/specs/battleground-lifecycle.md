@@ -7,7 +7,7 @@ Native Retail Mainline battleground PvP UI, backed by existing shared PvP messag
 - [x] Expose the source-backed WSG specific queue, leave queue and server refusals. Requests remain pending until authority responds; errors preserve the retained snapshot and release pending.
 - [x] Show an invitation independently of queue-window visibility. Enter Battle/Leave Queue echo match identity; accepted invitations stop offering another acceptance.
 - [x] Render usable authored type36 flags and display server flag/score updates after entry. No locally invented objective outcome.
-- [ ] Use Retail map membership and visualization type to select existing battleground objective widgets. Use authored icons, visibility conditions, and recipient capture progress. Keep existing presentation for unsupported widgets; do not show an authored widget with an unsupported condition.
+- [x] Use Retail map membership and visualization type to select existing battleground objective widgets. Use authored icons, visibility conditions, and recipient capture progress. Keep existing presentation for unsupported widgets; do not show an authored widget with an unsupported condition.
 - [ ] Verify Kotmogu possession tooltips and random-queue completion in a fresh Forever run.
 - [x] Display retained roster/objective columns, All/Alliance/Horde filters and winner/defeat results. Ended opens results even after closing the live scoreboard; unknown honor is absent and uninstrumented combat columns are explicitly unknown.
 - [x] Submit leave for an accepted match, including Waiting; the server decides whether arrival is complete and performs the authoritative origin transfer. Modern and Forever share the same native behavior.
