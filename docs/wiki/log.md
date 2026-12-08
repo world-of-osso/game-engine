@@ -1,3 +1,7 @@
+## Personal Resource Display alternate bars — 2026-12-08
+
+[Personal Resource Display](systems/personal-resource-display.md) records the Stagger pool's owner-only wire field and the Ebon Might aura clock.
+
 ## Personal Resource Display visibility — 2026-12-08
 
 [Native HUD Edit Mode](systems/native-hud-edit-mode.md#personal-resource-display-visibility) records the per-layout draft and the live combat-state readback used for Forever.

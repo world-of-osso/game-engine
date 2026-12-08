@@ -539,6 +539,7 @@ The Bevy client was retired on 2026-10-02 ([log](log.md#2026-10-02--bevy-client-
 - [Extracted-only assets](systems/shipped-assets.md) — P1 startup/CASC policy, mapped packaging and release-template runtime proof; Windows real-player login and complete closure remain open.
 
 - [Native HUD edit mode](systems/native-hud-edit-mode.md) — authenticated account/realm layouts, account-wide optional-mover checkboxes, shared mover registry, draft/save/autosave-on-exit, authored-bounds projection, Retail-style label/manager clearance, 19-default/21-enabled offline inventory, native mouse/relog fixture, and [Personal Resource Display visibility](systems/native-hud-edit-mode.md#personal-resource-display-visibility).
+- [Personal Resource Display alternate bars](systems/personal-resource-display.md) — Brewmaster's owner-only Stagger pool, Augmentation's aura clock, and the paired protocol hashes.
 
 - [Dungeon objectives and achievements](systems/dungeon-achievements.md) — copy-scoped boss tracker, cursor-cached native AchievementFrame and earned alerts in both skins; live Stockade paladin proof covers three kills, toast, 633 dated 2026-10-06 and tracker clearing.
 

@@ -17,10 +17,12 @@ Visibility reference (Gethe Retail mirror `440c243e015489ff216f2f57a92530ee10643
 - [x] `ClassFrameContainer` 200×15 for classes in `CLASS_FRAME_INFO_MAP`, TOP at the last bar's BOTTOM + (0, yOffset − 4) (Paladin −14, Rogue/DK −10, Evoker −12, others −8), with the display's own copy of the class bar (same bar objects as the PlayerFrame's) centred on it. The container counts toward the frame height unless the druid is out of cat form (`HasClassInfo`), so a Frost mage's frame is 61 tall with no points.
 - [ ] Not built: Edit Mode settings (size, width, heights, padding, opacity, hide bars, class colour, bar text, hide class bar on the PlayerFrame); heal prediction, absorbs and temp max-health loss; mana cost prediction, builder/spender feedback and full-power pulse.
 
-- [ ] Brewmaster shows Stagger even with an empty pool. The fill is unpaid Stagger divided by maximum health, capped at full width. It is green below 30%, yellow at 30%, and red at 60% of maximum health. Other Monk specializations do not show it.
-- [ ] Augmentation shows Ebon Might even when inactive. Its fill counts down the remaining duration of self aura 395296 on a 0–20 second scale. Other Evoker specializations do not show it.
+- [x] Brewmaster shows Stagger even with an empty pool. The fill is unpaid Stagger divided by maximum health, capped at full width. It is green below 30%, yellow at 30%, and red at 60% of maximum health. Other Monk specializations do not show it.
+- [x] Augmentation shows Ebon Might even when inactive. Its fill counts down the remaining duration of self aura 395296 on a 0–20 second scale. Other Evoker specializations do not show it.
 
 Retail source: Gethe `live`, `Blizzard_PersonalResourceDisplay/AlternatePowerBars/MonkAlternatePower.lua`, `EvokerAlternatePower.lua`, and `Blizzard_UnitFrame/Mainline/PowerBarColorUtil.lua`.
+
+See [Personal Resource Display alternate bars](../wiki/systems/personal-resource-display.md) for the owner-state and aura timing paths.
 
 ## Tests asserting this spec
 
@@ -28,7 +30,7 @@ Retail source: Gethe `live`, `Blizzard_PersonalResourceDisplay/AlternatePowerBar
 - `godot/rust/src/ui/hud_edit_polish_tests.rs`: select, save, reload, switch layouts, and revert Personal Resource Display visibility.
 - `godot/ui-model/tests/options_policy.rs`: `personal_resource_display_toggle_persists`.
 - `godot/ui-model/tests/personal_resource_display.rs`: Brewmaster Stagger width and threshold colors, specialization gating, and the Augmentation Ebon Might range and empty state.
-- Live: `godot/tests/personal_resource_display_live.gd` (rogue enables the option, saves In Combat in Edit Mode, and verifies the HUD before and during combat).
+- Live: `godot/tests/personal_resource_display_live.gd` covers Rogue visibility and combat; `godot/tests/personal_resource_stagger_live.gd` covers the empty and active Brewmaster bar in Forever.
 
 ## Known gaps (current cycle)
 
