@@ -63,8 +63,8 @@ func run_test() -> void:
 	await capture("01-always.png")
 	if not await select_in_combat():
 		return
-	if visible("PlayerCombatIcon") or visible("PersonalResourceDisplayFrame"):
-		fail("Expected the In Combat display and combat icon both hidden before the fight")
+	if in_combat() or visible("PersonalResourceDisplayFrame"):
+		fail("Expected the player out of combat and the display hidden before the fight")
 		return
 	dump()
 	await capture("02-out-of-combat.png")
@@ -153,14 +153,12 @@ func fight() -> bool:
 		return false
 	# Sinister Strike starts the fight and awards a combo point.
 	var deadline := Time.get_ticks_msec() + 20000
-	while Time.get_ticks_msec() < deadline and not (lit(0) and visible("PlayerCombatIcon")):
+	while Time.get_ticks_msec() < deadline and not (in_combat() and lit(0)):
 		await press(BAR_KEYS[strike])
-		await wait_frames(30)
-	if not (lit(0) and visible("PlayerCombatIcon")):
-		fail("No combat with a lit combo point: combat=%s lit=%s %s" % [visible("PlayerCombatIcon"), lit(0), client.target_state()])
+		await wait_frames(12)
+	if not (in_combat() and visible("PersonalResourceDisplayFrame") and lit(0)):
+		fail("Combat proof failed: combat=%s display=%s lit=%s %s" % [in_combat(), visible("PersonalResourceDisplayFrame"), lit(0), client.target_state()])
 		return false
-	# Let the point's activate animation settle.
-	await wait_frames(90)
 	print("FIXTURE COMBAT target=%s lit=%s" % [client.target_state().target_name, range(5).filter(func(i): return lit(i))])
 	return true
 
@@ -180,8 +178,13 @@ func worg_in_reach() -> int:
 func lit(index: int) -> bool:
 	return visible(PIP % index + "IconUncharged")
 
+# The combat icon exists only in Modern; use the replicated player combat state.
+func in_combat() -> bool:
+	return client.assisted_combat_state().in_combat
+
 func dump() -> void:
-	for name in ["PersonalResourceDisplayFrame", "PersonalResourceDisplayHealthBar", "PersonalResourceDisplayHealthBarFill", "PersonalResourceDisplayPowerBar", "PersonalResourceDisplayPowerBarFill", "PersonalResourceDisplayClassFrame", "PlayerCombatIcon"]:
+	print("FIXTURE PLAYER in_combat=", in_combat())
+	for name in ["PersonalResourceDisplayFrame", "PersonalResourceDisplayHealthBar", "PersonalResourceDisplayHealthBarFill", "PersonalResourceDisplayPowerBar", "PersonalResourceDisplayPowerBarFill", "PersonalResourceDisplayClassFrame"]:
 		var node := control("UnitFramesUI", name)
 		print("FIXTURE %s visible=%s rect=%s" % [name, node != null and node.is_visible_in_tree(), node.get_global_rect() if node != null else null])
 
