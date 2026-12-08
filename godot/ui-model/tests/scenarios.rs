@@ -159,6 +159,8 @@ fn forever_story_tracker_keeps_the_count_and_check_in_step() {
 
     for (current, completed, shown) in [
         (0, false, "0/6 Plagued Granaries burned"),
+        // A completed Destroy fixture site publishes this same UseObjects criterion.
+        (1, false, "1/6 Plagued Granaries burned"),
         (5, false, "5/6 Plagued Granaries burned"),
         (6, true, "6/6 Plagued Granaries burned"),
     ] {
