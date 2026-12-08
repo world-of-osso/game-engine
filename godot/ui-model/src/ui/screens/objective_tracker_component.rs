@@ -2,7 +2,10 @@
 //! container header, the "Quests" module header and one block per watched quest with
 //! its POI button, title and objective lines.
 
-use shared::protocol::{QuestEntrySnapshot, ScenarioBonusObjective, ScenarioStage};
+use shared::protocol::{
+    ACHIEVEMENT_CRITERION_FLAG_PROGRESS_BAR, AchievementCriterionLine, QuestEntrySnapshot,
+    ScenarioBonusObjective, ScenarioStage,
+};
 use ui_toolkit::atlas::ActiveSkin;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
@@ -450,8 +453,8 @@ fn world_quests_module(state: &ObjectiveTrackerState, height: &mut f32, scale: f
         if let Some(progress) = progress {
             y += LINE_SPACING;
             elements.extend(crate::world_quest_ui::progress_bar(
-                quest.quest_id,
-                *progress,
+                &format!("WorldQuest{}", quest.quest_id),
+                (u64::from(progress.0), u64::from(progress.1)),
                 y,
                 scale,
             ));
@@ -508,6 +511,13 @@ fn scenario_criteria(scenario: &ScenarioStage, height: &mut f32, scale: f32) -> 
     let mut y = *height;
     let mut elements = Vec::new();
     for (index, criterion) in scenario.criteria.iter().enumerate() {
+        let name = format!("ScenarioCriteria{index}");
+        if criterion.flags & ACHIEVEMENT_CRITERION_FLAG_PROGRESS_BAR != 0
+            && criterion.progress_supported
+        {
+            elements.extend(scenario_progress_bar(&name, criterion, &mut y, scale));
+            continue;
+        }
         let text = if criterion.required > 1 {
             format!(
                 "{}/{} {}",
@@ -524,10 +534,32 @@ fn scenario_criteria(scenario: &ScenarioStage, height: &mut f32, scale: f32) -> 
                 ObjectiveLineStyle::InProgress
             },
         };
-        let name = format!("ScenarioCriteria{index}");
         elements.extend(scenario_objective_line(&name, &line, &mut y, scale));
     }
     *height = y;
+    elements
+}
+
+fn scenario_progress_bar(
+    name: &str,
+    criterion: &AchievementCriterionLine,
+    top: &mut f32,
+    scale: f32,
+) -> Element {
+    let line = ObjectiveLine {
+        text: criterion.description.clone(),
+        style: ObjectiveLineStyle::InProgress,
+    };
+    let mut elements = scenario_objective_line(name, &line, top, scale);
+    // The existing tracker bar frame extends 17 units up from its fill.
+    *top += 17.0;
+    elements.extend(crate::world_quest_ui::progress_bar(
+        name,
+        (criterion.current, criterion.required),
+        *top,
+        scale,
+    ));
+    *top += 38.0;
     elements
 }
 

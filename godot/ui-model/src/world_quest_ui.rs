@@ -188,7 +188,7 @@ fn time_left(seconds: i64) -> String {
 }
 
 /// BonusTrackerProgressBarTemplate: 191x17 fill, 192x38 block.
-pub fn progress_bar(id: u32, progress: (u32, u32), y: f32, scale: f32) -> Element {
+pub fn progress_bar(name: &str, progress: (u64, u64), y: f32, scale: f32) -> Element {
     let (current, total) = progress;
     let fraction = if total == 0 {
         0.
@@ -198,15 +198,15 @@ pub fn progress_bar(id: u32, progress: (u32, u32), y: f32, scale: f32) -> Elemen
     let text = format!("{}%", (fraction * 100.).round() as u32);
     let fill = 191. * fraction * scale;
     let mut elements = rsx! {
-        r#frame {name: {DynName(format!("WorldQuest{id}ProgressBackground"))},width: {191.*scale},height:{17.*scale},background_color:"0.04,0.07,0.18,1",pos_type:"absolute",left:{30.*scale},top:{y*scale}}
-        texture {name: {DynName(format!("WorldQuest{id}ProgressFill"))},texture_fdid:137012u32,width:{fill},height:{17.*scale},hidden:{fill <= 0.},vertex_color:"0.26,0.42,1,1",pos_type:"absolute",left:{30.*scale},top:{y*scale}}
+        r#frame {name: {DynName(format!("{name}ProgressBackground"))},width: {191.*scale},height:{17.*scale},background_color:"0.04,0.07,0.18,1",pos_type:"absolute",left:{30.*scale},top:{y*scale}}
+        texture {name: {DynName(format!("{name}ProgressFill"))},texture_fdid:137012u32,width:{fill},height:{17.*scale},hidden:{fill <= 0.},vertex_color:"0.26,0.42,1,1",pos_type:"absolute",left:{30.*scale},top:{y*scale}}
     };
     elements.extend(crate::quest_art::named_atlas_texture(
-        format!("WorldQuest{id}ProgressFrame"),
+        format!("{name}ProgressFrame"),
         "bonusobjectives-bar-frame-5",
         (22. * scale, (y - 17.) * scale, 240. * scale, 51. * scale),
     ));
-    elements.extend(rsx! {fontstring {name: {DynName(format!("WorldQuest{id}ProgressLabel"))},text:{text.as_str()},font:GameFont::FrizQuadrata,font_size:{12.*scale},font_color:"1,1,1,1",justify_h:"CENTER",width:{191.*scale},height:{17.*scale},pos_type:"absolute",left:{30.*scale},top:{y*scale}}});
+    elements.extend(rsx! {fontstring {name: {DynName(format!("{name}ProgressLabel"))},text:{text.as_str()},font:GameFont::FrizQuadrata,font_size:{12.*scale},font_color:"1,1,1,1",justify_h:"CENTER",width:{191.*scale},height:{17.*scale},pos_type:"absolute",left:{30.*scale},top:{y*scale}}});
     elements
 }
 

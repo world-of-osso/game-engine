@@ -184,6 +184,76 @@ fn forever_story_tracker_keeps_the_count_and_check_in_step() {
 }
 
 #[test]
+fn forever_reclamation_pressure_bar_fills_and_disappears_with_the_snapshot() {
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    set_thread_skin(ActiveSkin::Forever);
+    let mut packet = progress(false);
+    packet.map_id = 0;
+    packet.instance_id = 0x8000_0001;
+    let stage = packet.scenario.as_mut().unwrap();
+    stage.name = "After the Harvest".into();
+    stage.kind = 0;
+    stage.completed = true;
+    stage.criteria.clear();
+    stage.criteria.push(AchievementCriterionLine {
+        tree_id: u32::MAX,
+        order_index: 0,
+        criteria_id: u32::MAX,
+        description: "Horde Pressure".into(),
+        flags: ACHIEVEMENT_CRITERION_FLAG_PROGRESS_BAR,
+        current: 0,
+        required: 100,
+        completed: false,
+        progress_supported: true,
+    });
+    let mut objectives = ScenarioObjectives::default();
+    objectives.begin_map(0);
+    let mut ctx = SharedContext::new();
+    ctx.insert(ActiveSkin::Forever);
+    let mut registry = FrameRegistry::new(1920., 1080.);
+    let mut screen = Screen::new(objective_tracker_screen);
+    for points in [0, 30, 29, 100] {
+        packet.scenario.as_mut().unwrap().criteria[0].current = points;
+        assert!(objectives.apply(packet.clone()));
+        ctx.insert(ObjectiveTrackerState {
+            scenario: objectives.block.clone(),
+            ..Default::default()
+        });
+        screen.sync(&ctx, &mut registry);
+        assert_eq!(text(&registry, "ScenarioCriteria0Text"), "Horde Pressure");
+        assert_eq!(
+            text(&registry, "ScenarioCriteria0ProgressLabel"),
+            format!("{points}%")
+        );
+        let frame = |name| registry.get(registry.get_by_name(name).unwrap()).unwrap();
+        let fill = frame("ScenarioCriteria0ProgressFill").width.value();
+        let full = frame("ScenarioCriteria0ProgressBackground").width.value();
+        assert!((fill - full * points as f32 / 100.0).abs() < 0.01);
+        assert!(registry.get_by_name("ScenarioCriteria0Check").is_none());
+    }
+    packet.scenario.as_mut().unwrap().criteria.clear();
+    assert!(objectives.apply(packet));
+    ctx.insert(ObjectiveTrackerState {
+        scenario: objectives.block.clone(),
+        ..Default::default()
+    });
+    screen.sync(&ctx, &mut registry);
+    assert!(
+        registry
+            .get_by_name("ScenarioCriteria0ProgressLabel")
+            .is_none()
+    );
+    assert!(
+        registry
+            .get_by_name("ScenarioCriteria0ProgressFill")
+            .is_none()
+    );
+}
+
+#[test]
 fn scenarios_bonus_forever_tracks_optional_step_independently_and_clears_on_exit() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),

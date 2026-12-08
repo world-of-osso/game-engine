@@ -5,6 +5,7 @@ The client presents the world-shared survival story and prestige decisions from 
 ## What it must do
 
 - [x] Present server story progress in the existing scenario tracker, approved radio lines in TalkingHead, and chapter rewards in the invasion alert toast.
+- [x] During reclamation, show the server's Horde Pressure as a 0–100% bar in the story tracker, including at zero or maximum pressure. Outside reclamation, omit the bar. It is not a completion objective.
 - [x] Show the server-authored Act II work title and Retail item icon on the existing player cast bar. Show the precise refusal in UIErrorsFrame; interrupt the cast on server cancellation.
 - [ ] Wrap long scenario objective labels to two lines without covering the next objective.
 - [ ] Replace the active chapter's area POIs on the world map and minimap, without showing another campaign's pins. The world map shows the place label on hover.
@@ -33,7 +34,7 @@ The client presents the world-shared survival story and prestige decisions from 
 ## Tests asserting this spec
 
 - `godot/ui-survival/tests/story.rs` — layouts, local child coordinates, state colours, paging and popup actions.
-- `godot/ui-model/tests/scenarios.rs` — a long Act I criterion stays above the next objective; the Forever Act II tracker changes the granary count from 0/6 through 5/6 to 6/6 and shows the check only at completion.
+- `godot/ui-model/tests/scenarios.rs` — a long Act I criterion stays above the next objective; the Forever Act II tracker changes the granary count from 0/6 through 5/6 to 6/6 and shows the check only at completion; the reclamation bar fills at the authoritative pressure, never shows a completion check, and disappears when absent from the snapshot.
 - `godot/ui-model/src/survival_story.rs` tests — collector identity, approved server radio and offered legacy selection.
 - `godot/rust/src/account_game_modes_tests.rs` — real decoded messages reach the correct client state.
 - `godot/ui-model/tests/roster_mapping.rs` — campaign/reset card mapping.
