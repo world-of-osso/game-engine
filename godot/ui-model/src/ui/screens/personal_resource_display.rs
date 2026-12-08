@@ -67,7 +67,7 @@ const STAGGER_LIGHT_RGB: [f32; 3] = [0.52, 1.0, 0.52];
 const STAGGER_MODERATE_RGB: [f32; 3] = [1.0, 0.98, 0.72];
 const STAGGER_HEAVY_RGB: [f32; 3] = [1.0, 0.42, 0.42];
 pub const EBON_MIGHT_SELF: u32 = 395_296;
-const EBON_MIGHT_MAX_SECONDS: f32 = 20.0;
+const EBON_MIGHT_MAX_MS: u32 = 20_000;
 const EBON_MIGHT_RGB: [f32; 3] = [0.9, 0.55, 0.3];
 
 /// `UpdateShownState` (Blizzard_PersonalResourceDisplay.lua:178-190).
@@ -243,17 +243,26 @@ fn alternate_bar(
             (pool, max, stagger_rgb(fraction(pool, max)))
         }
         (CLASS_EVOKER, SPEC_EVOKER_AUGMENTATION) => {
-            let seconds = vitals.ebon_might_remaining_ms as f32 / 1000.0;
-            (seconds, EBON_MIGHT_MAX_SECONDS, EBON_MIGHT_RGB)
+            return Some(ebon_might_bar(vitals.ebon_might_remaining_ms, hovered));
         }
         _ => return None,
     };
-    let mut bar = AlternateBar::new(value, max, rgb, hovered);
-    if player.spec == Some(SPEC_EVOKER_AUGMENTATION) {
-        // The default bar is 200 UI pixels. Skip state updates for sub-pixel countdown steps.
-        bar.fill = (bar.fill * FRAME_W).ceil() / FRAME_W;
+    Some(AlternateBar::new(value, max, rgb, hovered))
+}
+
+fn ebon_might_bar(remaining_ms: u32, hovered: bool) -> AlternateBar {
+    // Commit display state only when the countdown crosses a whole UI pixel.
+    let ms_per_pixel = EBON_MIGHT_MAX_MS / FRAME_W as u32;
+    let pixels = remaining_ms.min(EBON_MIGHT_MAX_MS).div_ceil(ms_per_pixel);
+    AlternateBar {
+        fill: pixels as f32 / FRAME_W,
+        rgb: EBON_MIGHT_RGB,
+        text: value_text(
+            hovered,
+            remaining_ms as f32 / 1000.0,
+            EBON_MIGHT_MAX_MS as f32 / 1000.0,
+        ),
     }
-    Some(bar)
 }
 
 fn stagger_rgb(ratio: f32) -> [f32; 3] {

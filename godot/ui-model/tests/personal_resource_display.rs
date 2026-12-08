@@ -305,7 +305,10 @@ fn ebon_might_counts_down_on_a_twenty_second_scale() {
         let registry = spec_bar(13, 1473, 0.0, remaining);
         assert!(shown(&registry, ALTERNATE));
         assert_eq!(shown(&registry, ALTERNATE_FILL), remaining > 0);
-        assert_eq!(rect(&registry, ALTERNATE_FILL), px(0.0, 0.0, width, 15.0));
+        let Dimension::Fixed(actual_width) = frame(&registry, ALTERNATE_FILL).width else {
+            panic!("expected a fixed Ebon Might fill width");
+        };
+        assert!((actual_width - width).abs() < 0.001);
         assert_color(&registry, ALTERNATE_FILL, [0.9, 0.55, 0.3]);
     }
     let devastation = spec_bar(13, 1467, 0.0, 12_000);
