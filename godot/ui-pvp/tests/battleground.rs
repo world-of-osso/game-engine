@@ -330,7 +330,7 @@ fn eye_of_the_storm_forever_tower_flag_hud_and_results() {
         bg.name = template.name.clone();
         bg.score_a = 75;
         // Authored Fel Reaver Alliance, Blood Elf Horde, and a carried Alliance flag.
-        bg.world_states = vec![(17367, 1), (17363, 1), (17366, 0), (9808, 2), (9809, 1)];
+        bg.world_states = vec![(17367, 2), (17363, 2), (17366, 0), (9808, 2), (9809, 1)];
         bg.players[0].objective_scores = vec![(183, 1)];
         let mut view = PvpView::default();
         receive(&mut view, state.clone());
