@@ -37,6 +37,8 @@ func run_test() -> void:
 	DirAccess.make_dir_recursive_absolute(shots)
 	client = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
+	if not await wait_until(func(): return not client.account_state().assets_starting, 180000, "asset startup"):
+		return
 	var error = client.connect_account(server, account, PASSWORD, false)
 	if error != "":
 		fail("Fixture connection: " + error)
@@ -163,25 +165,19 @@ func visible(name: String) -> bool:
 	return node != null and node.is_visible_in_tree()
 
 func enter_world() -> bool:
-	var deadline := Time.get_ticks_msec() + 60000
-	var ui = null
-	while Time.get_ticks_msec() < deadline:
-		await process_frame
-		var state: Dictionary = client.account_state()
-		ui = client.get_node_or_null("CharacterSelectUI")
-		if state.reply_received and state.screen == "CharacterSelect" and state.character_count >= 1 and ui != null:
-			break
-	if ui == null:
-		fail("No character select: " + str(client.account_state()))
+	if not await wait_until(func(): return client.account_state().screen == "CharacterSelect" and control("CharacterSelectUI", "CharCard_0") != null and control("CharacterSelectUI", "EnterWorld") != null, 60000, "character select controls"):
 		return false
-	await click(ui.find_child("CharCard_0", true, false))
-	await click(ui.find_child("EnterWorld", true, false))
-	deadline = Time.get_ticks_msec() + 300000
+	await click(control("CharacterSelectUI", "CharCard_0"))
+	await click(control("CharacterSelectUI", "EnterWorld"))
+	var deadline := Time.get_ticks_msec() + 300000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var state: Dictionary = client.account_state()
 		if state.screen == "InWorld" and state.local_player_position != null and state.terrain.pending_count == 0 and not state.terrain.parsed_tiles.is_empty():
-			print("FIXTURE IN_WORLD at ", state.local_player_position)
+			if state.ui_skin != "Forever":
+				fail("Expected Forever UI, got " + str(state.ui_skin))
+				return false
+			print("FIXTURE IN_WORLD skin=%s position=%s" % [state.ui_skin, state.local_player_position])
 			await wait_frames(60)
 			return true
 	fail("Timed out entering the world: " + str(client.account_state()))
