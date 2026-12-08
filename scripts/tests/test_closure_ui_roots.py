@@ -144,7 +144,7 @@ class UiRootsTests(unittest.TestCase):
             'CraftingQuality', 'CraftingReagentQuality', 'MCRSlotXMCRCategory',
             'ModifiedCraftingReagentSlot', 'ModifiedCraftingSpellSlot',
             'UiWidget', 'UiWidgetMap', 'UiWidgetVisualization', 'UiWidgetDataSource',
-            'UiWidgetStringSource', 'UiTextureKit',
+            'UiWidgetStringSource', 'UiTextureKit', 'WorldStateExpression',
         }
         for index, name in enumerate(sorted(names - {'QuestPOIBlob'}), 1):
             self.put(f'db2/active/{name}.csv', f'ID,Value\n{index},2\n'.encode())

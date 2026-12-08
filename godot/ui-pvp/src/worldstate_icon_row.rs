@@ -1,15 +1,10 @@
 //! Retail UIWidgetTemplateDoubleStateIconRow (visualization type 14).
-use std::collections::HashMap;
-use std::sync::OnceLock;
-
-use game_engine_core::csv_util::{Db2Row, read_db2_rows};
-use game_engine_ui_model::paths::resolve_data_path;
 use game_engine_ui_model::quest_art::{DynName, named_atlas_texture};
 use ui_toolkit::{atlas::get_region, rsx, widget_def::Element};
 
-const VIS_TYPE_DOUBLE_STATE_ICON_ROW: u32 = 14;
+use super::worldstate_widgets::Widget;
+
 const REQ_SHOWN: u32 = 219;
-const WORLD_STATE_SOURCE: u32 = 0;
 const FIRST_ICON_INSET: f32 = 7.0;
 const BETWEEN_ICONS: f32 = 1.0;
 
@@ -29,94 +24,6 @@ const RIGHT: [(u32, u32, u32); 5] = [
     (238, 239, 249),
 ];
 
-#[derive(Default)]
-struct IconRow {
-    kit: String,
-    states: HashMap<u32, u32>,
-    tooltips: HashMap<u32, String>,
-}
-
-struct Catalog {
-    by_map: HashMap<u32, Vec<u32>>,
-    rows: HashMap<u32, IconRow>,
-}
-
-fn read_rows(
-    table: &str,
-    consume: impl FnMut(&Db2Row<'_>) -> Result<(), String>,
-) -> Result<(), String> {
-    read_db2_rows(
-        &resolve_data_path(format!("db2/active/{table}.csv")),
-        consume,
-    )
-}
-
-fn load_rows() -> Result<HashMap<u32, IconRow>, String> {
-    let mut kits = HashMap::<u32, String>::new();
-    read_rows("UiTextureKit", |row| {
-        kits.insert(row.parse("ID")?, row.field("KitPrefix")?.to_owned());
-        Ok(())
-    })?;
-    let mut vis_kits = HashMap::new();
-    read_rows("UiWidgetVisualization", |row| {
-        if row.parse::<u32>("VisType")? == VIS_TYPE_DOUBLE_STATE_ICON_ROW {
-            vis_kits.insert(row.parse::<u32>("ID")?, row.parse::<u32>("TextureKit")?);
-        }
-        Ok(())
-    })?;
-    let mut rows = HashMap::new();
-    read_rows("UiWidget", |row| {
-        let Some(kit_id) = vis_kits.get(&row.parse("VisID")?) else {
-            return Ok(());
-        };
-        let id = row.parse("ID")?;
-        let kit = kits
-            .get(kit_id)
-            .ok_or_else(|| format!("UiWidget {id}: missing texture kit {kit_id}"))?;
-        rows.insert(
-            id,
-            IconRow {
-                kit: kit.clone(),
-                ..Default::default()
-            },
-        );
-        Ok(())
-    })?;
-    Ok(rows)
-}
-
-fn load_catalog() -> Result<Catalog, String> {
-    let mut rows = load_rows()?;
-    read_rows("UiWidgetDataSource", |row| {
-        let widget = row.parse("ParentWidgetID")?;
-        if let Some(icon_row) = rows.get_mut(&widget)
-            && row.parse::<u32>("SourceType")? == WORLD_STATE_SOURCE
-        {
-            icon_row
-                .states
-                .insert(row.parse("ReqID")?, row.parse("SourceID")?);
-        }
-        Ok(())
-    })?;
-    read_rows("UiWidgetStringSource", |row| {
-        if let Some(icon_row) = rows.get_mut(&row.parse("ParentWidgetID")?) {
-            icon_row
-                .tooltips
-                .insert(row.parse("ReqID")?, row.field("Value_lang")?.to_owned());
-        }
-        Ok(())
-    })?;
-    let mut by_map = HashMap::<u32, Vec<u32>>::new();
-    read_rows("UiWidgetMap", |row| {
-        let widget = row.parse("ParentWidgetID")?;
-        if rows.contains_key(&widget) {
-            by_map.entry(row.parse("MapID")?).or_default().push(widget);
-        }
-        Ok(())
-    })?;
-    Ok(Catalog { by_map, rows })
-}
-
 struct Icon {
     name: String,
     atlas: String,
@@ -125,17 +32,16 @@ struct Icon {
     height: f32,
 }
 
-impl IconRow {
+impl Widget {
     fn icon(
         &self,
-        widget: u32,
         side: &str,
         index: usize,
         requirements: (u32, u32, u32),
         state: impl Fn(u32) -> Option<i32>,
     ) -> Option<Icon> {
         let (state_req, tooltip_one, tooltip_two) = requirements;
-        let value = state(*self.states.get(&state_req)?)?;
+        let value = self.value(state_req, &state)?;
         let tooltip_req = match value {
             1 => tooltip_one,
             2 => tooltip_two,
@@ -144,9 +50,9 @@ impl IconRow {
         let atlas = format!("{}-{side}Icon{}-state{value}", self.kit, index + 1);
         let region = get_region(&atlas)?;
         Some(Icon {
-            name: format!("WorldStateWidget{widget}{side}Icon{}", index + 1),
+            name: format!("WorldStateWidget{}{side}Icon{}", self.id, index + 1),
             atlas,
-            tooltip: self.tooltips.get(&tooltip_req).cloned().unwrap_or_default(),
+            tooltip: self.strings.get(&tooltip_req).cloned().unwrap_or_default(),
             width: region.width,
             height: region.height,
         })
@@ -172,8 +78,7 @@ impl Icon {
 }
 
 fn render_side(
-    row: &IconRow,
-    widget: u32,
+    widget: &Widget,
     left_side: bool,
     center: f32,
     top: f32,
@@ -188,7 +93,7 @@ fn render_side(
     let mut height = 0.0_f32;
     let mut children = Element::new();
     for (index, reqs) in requirements.into_iter().enumerate() {
-        let Some(icon) = row.icon(widget, side, index, reqs, &state) else {
+        let Some(icon) = widget.icon(side, index, reqs, &state) else {
             continue;
         };
         let left = if left_side { edge - icon.width } else { edge };
@@ -199,35 +104,20 @@ fn render_side(
     (children, height)
 }
 
-pub(super) fn render_for_map(
-    map: u32,
+pub(super) fn render(
+    widget: &Widget,
     center: f32,
     top: f32,
-    state: impl Fn(u32) -> Option<i32>,
+    state: &impl Fn(u32) -> Option<i32>,
 ) -> (Element, f32) {
-    static CATALOG: OnceLock<Result<Catalog, String>> = OnceLock::new();
-    let catalog = CATALOG
-        .get_or_init(load_catalog)
-        .as_ref()
-        .expect("load Retail double-state icon rows");
-    let widgets = catalog
-        .by_map
-        .get(&map)
-        .expect("battleground needs an authored double-state icon row");
-    let mut children = Element::new();
-    let mut height = 0.0_f32;
-    for &widget in widgets {
-        let row = &catalog.rows[&widget];
-        if let Some(source) = row.states.get(&REQ_SHOWN)
-            && state(*source) != Some(1)
-        {
-            continue;
-        }
-        let (left, left_height) = render_side(row, widget, true, center, top + height, &state);
-        let (right, right_height) = render_side(row, widget, false, center, top + height, &state);
-        children.extend(left);
-        children.extend(right);
-        height += left_height.max(right_height).max(1.0);
+    if !widget.is_visible(state) {
+        return (vec![], 0.0);
     }
-    (children, height)
+    if widget.has_source(REQ_SHOWN) && widget.value(REQ_SHOWN, state) != Some(1) {
+        return (vec![], 0.0);
+    }
+    let (mut left, left_height) = render_side(widget, true, center, top, state);
+    let (right, right_height) = render_side(widget, false, center, top, state);
+    left.extend(right);
+    (left, left_height.max(right_height).max(1.0))
 }

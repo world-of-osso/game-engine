@@ -220,6 +220,44 @@ impl RegistryUi {
             .into()
     }
 
+    /// Project an offline Forever HUD through the same registry as a live match.
+    #[func]
+    fn show_battleground_hud_preview(
+        &mut self,
+        battleground_id: u32,
+        map_id: u32,
+        world_states: Array<Vector2i>,
+    ) -> GString {
+        let result = (|| {
+            party_preview::load_data_root()?;
+            set_thread_skin(ActiveSkin::Forever);
+            self.set_ui_scale(1.0)?;
+            let mut view = scoreboard_view();
+            view.scoreboard = false;
+            let bg = view
+                .snapshot
+                .as_mut()
+                .unwrap()
+                .battleground
+                .as_mut()
+                .unwrap();
+            let template = shared::battleground::template_by_id(battleground_id)
+                .ok_or("Unknown battleground preview template")?;
+            bg.battleground_id = battleground_id;
+            bg.map_id = map_id;
+            bg.name = template.name;
+            bg.world_states = world_states
+                .iter_shared()
+                .map(|entry| (entry.x as u32, entry.y))
+                .collect();
+            self.show_pvp(view)
+        })();
+        match result {
+            Ok(()) => GString::new(),
+            Err(error) => error.as_str().into(),
+        }
+    }
+
     #[func]
     pub fn show_gameplay_panels_preview(&mut self, forever: bool, page: GString) -> GString {
         let page = page.to_string();

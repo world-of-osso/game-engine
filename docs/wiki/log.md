@@ -1,6 +1,11 @@
 ## Floating combat-text integer format — 2026-12-07
 
 [Source audit](investigations/floating-combat-text-parity.md#integer-format-and-directional-inputs--december-7-2026) records the Retail grouping default, world heal’s unsigned string, shield-added CVar, and the native inputs for directional text.
+
+## Retail battleground widget selection — 2026-12-07
+
+[Battlegrounds](systems/battlegrounds.md#retail-battleground-widget-selection) records DB2 dispatch and the widget inputs that current snapshots cannot supply.
+
 ## Kotmogu and Silvershard ownership HUD — 2026-12-07
 
 [Battlegrounds](systems/battlegrounds.md#kotmogu-and-silvershard-ownership-hud--2026-12-07) records the Retail widget joins, authored atlas and targeted native UI proof.

@@ -17,8 +17,12 @@ mod arena_ui;
 mod bonus_ui;
 #[path = "pvp_honor_ui.rs"]
 mod honor_ui;
+#[path = "worldstate_expression.rs"]
+mod worldstate_expression;
 #[path = "worldstate_icon_row.rs"]
 mod worldstate_icon_row;
+#[path = "worldstate_widgets.rs"]
+mod worldstate_widgets;
 use ui_toolkit::{rsx, screen::SharedContext, strata::FrameStrata, widget_def::Element};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -638,7 +642,7 @@ fn world_state(bg: &BattlegroundSnapshot, id: u32) -> Option<i32> {
         .find(|(state, _)| *state == id)
         .map(|(_, value)| *value)
 }
-fn hud_cells(cells: Vec<(String, String)>) -> Element {
+fn hud_cells(cells: Vec<(String, String)>, top: f32) -> Element {
     let width = 430.0 / cells.len() as f32;
     cells
         .into_iter()
@@ -647,15 +651,19 @@ fn hud_cells(cells: Vec<(String, String)>) -> Element {
             label(
                 name,
                 &text,
-                (index as f32 * width, 25.0, width, 24.0),
+                (index as f32 * width, top, width, 24.0),
                 (9.0, WHITE, "CENTER"),
             )
         })
         .collect()
 }
-/// Eye of the Storm: tower control WorldStates and Netherstorm flag WorldState 8863.
-fn eye_hud(rules: &shared::battleground::EyeRules, bg: &BattlegroundSnapshot) -> Element {
-    let mut cells: Vec<_> = rules
+// The current server sends POI ownership, not the authored VisType-14 tower inputs.
+fn eye_tower_labels(
+    rules: &shared::battleground::EyeRules,
+    bg: &BattlegroundSnapshot,
+    top: f32,
+) -> Element {
+    let cells = rules
         .towers
         .iter()
         .map(|tower| {
@@ -673,87 +681,10 @@ fn eye_hud(rules: &shared::battleground::EyeRules, bg: &BattlegroundSnapshot) ->
             )
         })
         .collect();
-    let flag = match world_state(bg, 8863) {
-        Some(2) => "Carried",
-        Some(3) => "Dropped",
-        Some(4) => "Respawning",
-        _ => "At base",
-    };
-    cells.push((
-        "WorldStateEyeFlag".into(),
-        format!("Netherstorm Flag\n{flag}"),
-    ));
-    hud_cells(cells)
-}
-fn cart_cells(
-    bg: &BattlegroundSnapshot,
-    definitions: impl Iterator<Item = (&'static str, [u32; 2])>,
-) -> Vec<(String, String)> {
-    definitions
-        .enumerate()
-        .map(|(index, (name, states))| {
-            let owner = match (world_state(bg, states[0]), world_state(bg, states[1])) {
-                (Some(1), Some(1)) => "—",
-                (Some(1), _) => "Alliance",
-                (_, Some(1)) => "Horde",
-                (Some(0), Some(0)) => "Neutral",
-                _ => "—",
-            };
-            (format!("WorldStateCart{index}"), format!("{name}\n{owner}"))
-        })
-        .collect()
+    hud_cells(cells, top)
 }
 
-fn deephaul_hud(bg: &BattlegroundSnapshot) -> Element {
-    let mut cells = cart_cells(
-        bg,
-        shared::battleground::DEEPHAUL_CARTS
-            .iter()
-            .map(|cart| (cart.name, cart.world_states)),
-    );
-    let crystal = if world_state(bg, 1545) == Some(2) {
-        "Alliance"
-    } else if world_state(bg, 1546) == Some(2) {
-        "Horde"
-    } else {
-        match world_state(bg, 25412) {
-            Some(3) => "Unclaimed",
-            Some(0) => "Inactive",
-            _ => "—",
-        }
-    };
-    cells.push((
-        "WorldStateCrystal".into(),
-        format!("Deephaul Crystal\n{crystal}"),
-    ));
-    hud_cells(cells)
-}
-
-fn objective_hud(bg: &BattlegroundSnapshot) -> Element {
-    if matches!(bg.map_id, 30 | 628 | 1803) {
-        // Reinforcements/resource race: no unrelated team-flag cells.
-        return vec![];
-    }
-    if let Some(rules) = shared::battleground::eye_rules(bg.map_id) {
-        return eye_hud(rules, bg);
-    }
-    if let Some(rules) = shared::battleground::node_rules(bg.map_id) {
-        let cells = rules.nodes.iter().map(|node| {
-            let status = match world_state(bg, node.poi) {
-                Some(1) => "Neutral",
-                Some(2) => "Horde assault",
-                Some(3) => "Alliance assault",
-                Some(4) => "Horde",
-                Some(5) => "Alliance",
-                _ => "—",
-            };
-            (
-                format!("WorldStateNode{}", node.entry),
-                format!("{}\n{status}", node.name),
-            )
-        });
-        return hud_cells(cells.collect());
-    }
+fn legacy_flag_hud(bg: &BattlegroundSnapshot) -> Element {
     label(
         "WorldStateFlags".into(),
         &format!(
@@ -776,7 +707,7 @@ fn objective_value(
         .map_or("—".into(), |(_, value)| value.to_string())
 }
 
-/// DB2 UiWidget723/794/795 use Vis4 Capture Bar, Kit5254 factions.
+/// DB2 Visualization 4 is VisType 1 (Capture Bar).
 /// Blizzard_UIWidgetTemplateCaptureBar.xml and .lua: 196×26 frame,
 /// 124-wide strip, 36 inset, neutral zone centered at 50, 0–100 left to right.
 const CAPTURE_BAR_HEIGHT: f32 = 26.0;
@@ -784,7 +715,12 @@ const CAPTURE_BAR_WIDTH: f32 = 196.0;
 const CAPTURE_STRIP_WIDTH: f32 = 124.0;
 const CAPTURE_STRIP_INSET: f32 = 36.0;
 
-fn capture_bar(widget: u32, progress: i32, neutral: i32, origin: (f32, f32)) -> Element {
+fn capture_bar(
+    widget: &worldstate_widgets::Widget,
+    progress: i32,
+    neutral: i32,
+    origin: (f32, f32),
+) -> Element {
     let (x, y) = origin;
     let strip = x + CAPTURE_STRIP_INSET;
     let neutral_width = CAPTURE_STRIP_WIDTH * neutral as f32 / 100.0;
@@ -794,24 +730,20 @@ fn capture_bar(widget: u32, progress: i32, neutral: i32, origin: (f32, f32)) -> 
     let neutral_right = neutral_left + neutral_width;
     let spark = strip + CAPTURE_STRIP_WIDTH * progress as f32 / 100.0;
     let regions = [
-        (
-            "LeftBar",
-            "leftfill-factions",
-            (strip, strip_top, side_width, 9.0),
-        ),
+        ("LeftBar", "leftfill", (strip, strip_top, side_width, 9.0)),
         (
             "RightBar",
-            "rightfill-factions",
+            "rightfill",
             (neutral_right, strip_top, side_width, 9.0),
         ),
         (
             "NeutralBar",
-            "neutralfill-factions",
+            "neutralfill",
             (neutral_left, strip_top, neutral_width, 9.0),
         ),
         (
             "Frame",
-            "frame-factions",
+            "frame",
             (
                 x + (CAPTURE_BAR_WIDTH - 173.0) / 2.0,
                 y,
@@ -829,55 +761,68 @@ fn capture_bar(widget: u32, progress: i32, neutral: i32, origin: (f32, f32)) -> 
             "frame-separater",
             (neutral_right - 1.0, strip_top + 0.5, 3.0, 8.0),
         ),
-        ("Spark", "spark-factions", (spark - 2.5, y + 4.0, 5.0, 18.0)),
+        ("Spark", "spark", (spark - 2.5, y + 4.0, 5.0, 18.0)),
     ];
     regions
         .into_iter()
         .flat_map(|(region, atlas, rect)| {
+            let kit = &widget.kit;
+            let name = if atlas == "frame-separater" {
+                format!("worldstate-capturebar-{atlas}")
+            } else {
+                format!("worldstate-capturebar-{atlas}-{kit}")
+            };
             named_atlas_texture(
-                format!("WorldStateCaptureBar{widget}{region}"),
-                &format!("worldstate-capturebar-{atlas}"),
+                format!("WorldStateCaptureBar{}{region}", widget.id),
+                &name,
                 rect,
             )
         })
         .collect()
 }
 
-fn capture_bars(bg: &BattlegroundSnapshot) -> Vec<(u32, i32, i32)> {
-    if bg.phase == BgPhase::Ended {
-        return Vec::new();
+fn capture_bar_values(
+    widget: &worldstate_widgets::Widget,
+    state: &impl Fn(u32) -> Option<i32>,
+) -> Option<(i32, i32)> {
+    // UiWidgetVisTypeDataReq for CaptureBar: shown, value, and neutral zone size.
+    const SHOWN: u32 = 5;
+    const VALUE: u32 = 6;
+    const NEUTRAL_ZONE: u32 = 7;
+    if !widget.is_visible(state) || widget.value(SHOWN, state) != Some(1) {
+        return None;
     }
-    let mut bars: Vec<_> = shared::battleground::SILVERSHARD_CARTS
-        .iter()
-        .filter_map(|cart| {
-            let [show, progress, neutral] = cart.control_world_states;
-            if world_state(bg, show) != Some(1) {
-                return None;
-            }
-            let progress = world_state(bg, progress)?;
-            let neutral = world_state(bg, neutral)?;
-            Some((cart.control_widget, progress, neutral))
-        })
-        .collect();
-    // UiWidget OrderIndex440 (east),540 (north),541 (south).
-    bars.sort_by_key(|(widget, _, _)| *widget);
-    bars
+    Some((
+        widget.value(VALUE, state)?,
+        widget.value(NEUTRAL_ZONE, state)?,
+    ))
 }
 
-fn render_objectives(bg: &BattlegroundSnapshot) -> (Element, f32) {
-    if bg.map_id == 2656 {
-        return (deephaul_hud(bg), 24.0);
-    }
+fn render_objectives(
+    bg: &BattlegroundSnapshot,
+    widgets: impl Iterator<Item = &'static worldstate_widgets::Widget>,
+) -> (Element, f32) {
+    const TOP: f32 = 25.0;
+    let state = |id| world_state(bg, id);
+    let mut icons = widgets.filter(|widget| widget.is_icon_row()).peekable();
     let template =
         shared::battleground::template_by_id(bg.battleground_id).expect("source match template");
-    if matches!(
-        template.objective,
-        BgObjective::PowerOrbs | BgObjective::Payload
-    ) {
-        worldstate_icon_row::render_for_map(bg.map_id, 215.0, 25.0, |id| world_state(bg, id))
-    } else {
-        (objective_hud(bg), 24.0)
+    if icons.peek().is_none() && template.objective == BgObjective::FlagCapture {
+        // The legacy flag HUD has no corresponding authored icon row on this map.
+        return (legacy_flag_hud(bg), 24.0);
     }
+    let mut children = Element::new();
+    let mut height = 0.0;
+    for widget in icons {
+        let (row, row_height) = worldstate_icon_row::render(widget, 215.0, TOP + height, &state);
+        children.extend(row);
+        height += row_height;
+    }
+    if let Some(rules) = shared::battleground::eye_rules(bg.map_id) {
+        children.extend(eye_tower_labels(rules, bg, TOP + height));
+        height += 24.0;
+    }
+    (children, height)
 }
 
 fn hud(view: &PvpView) -> Element {
@@ -893,7 +838,8 @@ fn hud(view: &PvpView) -> Element {
         (0.0, 0.0, 430.0, 24.0),
         (16.0, NORMAL_FONT_COLOR, "CENTER"),
     );
-    let (objectives, height) = render_objectives(bg);
+    let widgets = worldstate_widgets::for_map(bg.map_id);
+    let (objectives, height) = render_objectives(bg, widgets.clone());
     children.extend(objectives);
     let controls_offset = (height - 24.0).max(0.0);
     children.extend(panel_button(
@@ -903,7 +849,14 @@ fn hud(view: &PvpView) -> Element {
         true,
         (150.0, 49.0 + controls_offset, 130.0, 22.0),
     ));
-    let bars = capture_bars(bg);
+    let state = |id| world_state(bg, id);
+    let bars = widgets
+        .filter(|widget| widget.is_capture_bar() && bg.phase != BgPhase::Ended)
+        .filter_map(|widget| {
+            capture_bar_values(widget, &state)
+                .map(|(progress, neutral)| (widget, progress, neutral))
+        })
+        .collect::<Vec<_>>();
     let bars_top = 72.0 + controls_offset;
     let height = bars_top + bars.len() as f32 * CAPTURE_BAR_HEIGHT;
     for (index, (widget, progress, neutral)) in bars.into_iter().enumerate() {
