@@ -81,13 +81,15 @@ func enable_option() -> bool:
 	await press(KEY_ESCAPE)
 	if not await wait_until(func(): return control("GameMenuUI", "MenuBtnOptions") != null, 5000, "game menu"):
 		return false
-	for name in ["MenuBtnOptions", "OptionsTabhud", "ToggleSwitchpersonal_resource_display", "OptionsCloseButton"]:
-		var target := control("GameMenuUI", name)
-		if target == null or not target.is_visible_in_tree():
-			fail("Options control absent: " + name)
+	for name in ["MenuBtnOptions", "OptionsTabhud"]:
+		if not await wait_until(func(): return control_visible("GameMenuUI", name), 5000, name):
 			return false
-		await click(target)
-	if control("GameMenuUI", "MenuBtnResume") != null:
+		await click(control("GameMenuUI", name))
+	if not await scroll_to_option("ToggleSwitchpersonal_resource_display"):
+		return false
+	await click(control("GameMenuUI", "ToggleSwitchpersonal_resource_display"))
+	await click(control("GameMenuUI", "OptionsCloseButton"))
+	if control_visible("GameMenuUI", "MenuBtnResume"):
 		await click(control("GameMenuUI", "MenuBtnResume"))
 	var path := OS.get_environment("XDG_CONFIG_HOME").path_join("world-of-osso/options_settings.ron")
 	var file := FileAccess.get_file_as_string(path).replace(" ", "")
@@ -96,6 +98,29 @@ func enable_option() -> bool:
 		return false
 	print("FIXTURE OPTION nameplateShowSelf:true saved")
 	return true
+
+func scroll_to_option(name: String) -> bool:
+	var list := control("GameMenuUI", "OptionsContentScroll")
+	if list == null:
+		fail("HUD Options scroll list is absent")
+		return false
+	var viewport := list.get_global_rect()
+	var point := viewport.get_center()
+	await move_mouse(point)
+	for step in range(16):
+		var target := control("GameMenuUI", name)
+		if target != null and target.is_visible_in_tree() and viewport.has_point(target.get_global_rect().get_center()):
+			return true
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.position = point
+		wheel.global_position = point
+		wheel.pressed = true
+		root.push_input(wheel, true)
+		await process_frame
+		await process_frame
+	fail("HUD Options did not scroll to " + name)
+	return false
 
 func select_in_combat() -> bool:
 	await press(KEY_F10)
