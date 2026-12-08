@@ -2,13 +2,13 @@ extends "res://tests/personal_resource_display_live.gd"
 
 ## Run against an owned server with a level-10+ Monk and a reachable hostile.
 ## Uses the base fixture's GODOT_TEST_SERVER, PRD_ACCOUNT, PRD_SHOTS and fbtest password.
-## PRD_ATTACKER names the creature (defaults to Blackrock Worg).
+## PRD_ATTACKER names the creature to taunt. Stage it within Provoke's 30 yd range.
 
 const BREWMASTER := 268
 const STAGGER := 115069
 const STAGGER_NODE := "TalentNode109827Entry136086Spell115069Button"
 const PROVOKE := 115546
-const TIGER_PALM := 100780
+const PROVOKE_RANGE := 30.0
 const ALTERNATE := "PersonalResourceDisplayAlternatePowerBar"
 const FILL := ALTERNATE + "Fill"
 
@@ -91,7 +91,8 @@ func stagger_selected() -> bool:
 func take_stagger_damage() -> bool:
 	var attacker := OS.get_environment("PRD_ATTACKER")
 	if attacker == "":
-		attacker = MOB
+		fail("PRD_ATTACKER is required")
+		return false
 	var deadline := Time.get_ticks_msec() + 30000
 	while Time.get_ticks_msec() < deadline:
 		if in_combat() and visible(FILL):
@@ -101,10 +102,13 @@ func take_stagger_damage() -> bool:
 		if target.target == null or target.target_name != attacker:
 			continue
 		var gap: float = client.unit_transform(local_id).origin.distance_to(client.unit_transform(target.target).origin)
-		if gap > MELEE_REACH:
+		if gap > PROVOKE_RANGE:
 			continue
-		var known: Array = client.spells_state().known
-		client.use_spell(PROVOKE if known.has(PROVOKE) else TIGER_PALM)
+		var error: String = client.use_spell(PROVOKE)
+		if error != "":
+			fail(error)
+			return false
+		print("FIXTURE PROVOKE ", attacker, " gap=", gap)
 		for _frame in range(180):
 			await process_frame
 			if in_combat() and visible(FILL):
