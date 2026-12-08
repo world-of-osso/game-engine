@@ -175,6 +175,31 @@ fn scoreboard_view() -> game_engine_ui_pvp::battleground::PvpView {
     }
 }
 
+fn battleground_hud_view(
+    battleground_id: u32,
+    map_id: u32,
+    viewport: [f32; 2],
+    world_states: Vec<(u32, i32)>,
+) -> Result<game_engine_ui_pvp::battleground::PvpView, String> {
+    let template = shared::battleground::template_by_id(battleground_id)
+        .ok_or("Unknown battleground preview template")?;
+    let mut view = scoreboard_view();
+    view.viewport = viewport;
+    view.scoreboard = false;
+    let bg = view
+        .snapshot
+        .as_mut()
+        .unwrap()
+        .battleground
+        .as_mut()
+        .unwrap();
+    bg.battleground_id = battleground_id;
+    bg.map_id = map_id;
+    bg.name = template.name;
+    bg.world_states = world_states;
+    Ok(view)
+}
+
 fn ready_dialog_view(
     waiting: bool,
     viewport: [f32; 2],
@@ -218,6 +243,38 @@ impl RegistryUi {
             .and_then(|id| self.model.as_ref()?.registry.get(id)?.name.as_deref())
             .unwrap_or_default()
             .into()
+    }
+
+    /// Project an offline Forever HUD through the same registry as a live match.
+    #[func]
+    fn show_battleground_hud_preview(
+        &mut self,
+        battleground_id: u32,
+        map_id: u32,
+        world_states: Array<Vector2i>,
+    ) -> GString {
+        let result = (|| {
+            party_preview::load_data_root()?;
+            set_thread_skin(ActiveSkin::Forever);
+            self.set_ui_scale(1.0)?;
+            let size = self
+                .base()
+                .get_viewport()
+                .ok_or("Preview has no viewport")?
+                .get_visible_rect()
+                .size;
+            let world_states = world_states
+                .iter_shared()
+                .map(|entry| (entry.x as u32, entry.y))
+                .collect();
+            let view =
+                battleground_hud_view(battleground_id, map_id, [size.x, size.y], world_states)?;
+            self.show_pvp(view)
+        })();
+        match result {
+            Ok(()) => GString::new(),
+            Err(error) => error.as_str().into(),
+        }
     }
 
     #[func]

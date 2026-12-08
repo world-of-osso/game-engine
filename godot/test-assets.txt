@@ -520,6 +520,7 @@ textures/5930301.blp
 textures/7446932.blp
 db2/active/UiTextureAtlasElement.csv
 db2/active/UiWidget.csv
+db2/active/WorldStateExpression.csv
 db2/active/UiWidgetDataSource.csv
 db2/active/UiWidgetMap.csv
 db2/active/UiWidgetStringSource.csv

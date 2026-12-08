@@ -1,15 +1,38 @@
 //! Native PvP queue, entry dialog, objective HUD and match score/results.
-use crate::{GameClient, frame_error::FrameError, ui::RegistryUi};
+use crate::{
+    GameClient,
+    frame_error::FrameError,
+    rebuild_guard::{self, Rebuild},
+    ui::RegistryUi,
+};
 use game_engine_core::input_bindings_data::InputAction;
 use game_engine_session::SessionScreen;
 use game_engine_ui_pvp::battleground::{PvpView, pvp_screen};
 use godot::prelude::*;
+use ui_toolkit::atlas::{ActiveSkin, thread_skin};
+
 #[derive(Default)]
 pub(crate) struct BattlegroundUi {
     pub(crate) view: PvpView,
     pub(crate) ui: Option<Gd<RegistryUi>>,
+    art_view: Option<(ActiveSkin, PvpView)>,
 }
 impl BattlegroundUi {
+    fn discover_changed_art(&mut self) -> Option<Vec<u32>> {
+        let skin = thread_skin();
+        if self
+            .art_view
+            .as_ref()
+            .is_some_and(|(last_skin, last_view)| *last_skin == skin && *last_view == self.view)
+        {
+            return None;
+        }
+        rebuild_guard::count_detail(Rebuild::UiTree, 1, || Some("PvP art discovery".into()));
+        let fdids = crate::quests::screen_texture_fdids(self.view.clone(), pvp_screen);
+        self.art_view = Some((skin, self.view.clone()));
+        Some(fdids)
+    }
+
     pub(crate) fn visit_uis(
         &mut self,
         visit: &mut impl FnMut(&mut Gd<RegistryUi>) -> Result<(), String>,
@@ -121,11 +144,10 @@ impl GameClient {
             .find(|entry| Some(entry.character_id) == self.account.session.selected_character_id)
             .and_then(|entry| game_engine_ui_model::char_create_data::race_by_id(entry.race))
             .map(|race| race.faction);
+        if let Some(fdids) = self.battleground.discover_changed_art() {
+            self.extract_art(&fdids);
+        }
         let view = self.battleground.view.clone();
-        self.extract_art(&crate::quests::screen_texture_fdids(
-            view.clone(),
-            pvp_screen,
-        ));
         if let Some(ui) = &mut self.battleground.ui {
             ui.bind_mut().set_ui_scale(scale)?;
             return ui.bind_mut().set_state(view);
@@ -144,5 +166,75 @@ impl GameClient {
         }
         self.battleground.ui = Some(ui);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shared::{
+        battleground::{BgPhase, BgTeam, FlagObjective},
+        protocol::{BattlegroundSnapshot, PvpSnapshot},
+    };
+
+    fn silvershard_snapshot() -> PvpSnapshot {
+        let template = shared::battleground::silvershard_mines();
+        PvpSnapshot {
+            lifetime_honor_xp: 0,
+            account_lifetime_honor_xp: 0,
+            honor_level: None,
+            honor: 0,
+            honor_max: 0,
+            conquest: 0,
+            conquest_max: None,
+            brackets: vec![],
+            queue: None,
+            war_mode: None,
+            talents: None,
+            battleground: Some(BattlegroundSnapshot {
+                match_id: 1,
+                battleground_id: template.id,
+                name: template.name,
+                map_id: template.map_id,
+                team: BgTeam::A,
+                phase: BgPhase::InProgress,
+                accepted: true,
+                invitation_time_left_secs: None,
+                score_a: 42,
+                score_b: 1,
+                flags: FlagObjective::default(),
+                world_states: vec![(6881, 0)],
+                outcome: None,
+                players: vec![],
+                honor_reward: None,
+                arena: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn forever_battleground_idle_frames_do_not_discover_art_again() {
+        let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        game_engine_ui_model::paths::set_data_root(data).unwrap();
+        ui_toolkit::atlas::set_thread_skin(ActiveSkin::Forever);
+        let mut bg = BattlegroundUi::default();
+        bg.view.snapshot = Some(silvershard_snapshot());
+        const OWNERSHIP_ATLAS: u32 = 2829779;
+        let first = bg.discover_changed_art().expect("initial HUD discovery");
+        assert!(!first.contains(&OWNERSHIP_ATLAS));
+
+        bg.view
+            .snapshot
+            .as_mut()
+            .unwrap()
+            .battleground
+            .as_mut()
+            .unwrap()
+            .world_states = vec![(6881, 1)];
+        let changed = bg.discover_changed_art().expect("cart ownership changed");
+        assert!(changed.contains(&OWNERSHIP_ATLAS));
+        for frame in 0..120 {
+            assert_eq!(bg.discover_changed_art(), None, "idle frame {frame}");
+        }
     }
 }

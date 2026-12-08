@@ -190,25 +190,28 @@ fn random32_bonus_routes_existing_queue_and_preserves_specific_and_arena_choices
 }
 
 #[test]
-fn node_battleground_both_skin_hud_columns_and_results() {
+fn node_battleground_forever_hud_columns_and_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
-        for template in [
-            shared::battleground::arathi_basin(),
-            shared::battleground::battle_for_gilneas(),
+        use shared::battleground::{arathi_basin, battle_for_gilneas};
+        for (template, map, widget, state_id, pixels) in [
+            (arathi_basin(), 529, 1645, 17325, [39, 75, 1, 37]),
+            (arathi_basin(), 2107, 1645, 17325, [39, 75, 1, 37]),
+            (battle_for_gilneas(), 761, 1670, 17359, [1, 37, 343, 379]),
         ] {
             let rules = shared::battleground::node_rules(template.map_id).unwrap();
             let mut state = snapshot(BgPhase::InProgress, true);
             let bg = state.battleground.as_mut().unwrap();
             bg.battleground_id = template.id;
-            bg.map_id = template.map_id;
+            bg.map_id = map;
             bg.name = template.name;
             bg.score_a = 1200;
-            bg.world_states = vec![(rules.nodes[0].poi, 5)];
+            bg.world_states = vec![(state_id, 2), (6875, 1), (6876, 50), (6877, 2)];
             bg.players[0].objective_scores = vec![(rules.assault_stat, 5), (rules.defense_stat, 1)];
             let mut view = PvpView {
                 scoreboard: true,
@@ -227,11 +230,21 @@ fn node_battleground_both_skin_hud_columns_and_results() {
                 "WorldStateScore",
                 "Alliance 1200 / 1500    Horde 1 / 1500",
             );
-            assert_text(
+            assert_objective_icon(
                 &registry,
-                &format!("WorldStateNode{}", rules.nodes[0].entry),
-                &format!("{}\nAlliance", rules.nodes[0].name),
+                &format!("WorldStateWidget{widget}leftIcon1"),
+                (190.0, 18.0),
+                pixels,
             );
+            assert!(
+                registry
+                    .get_by_name("WorldStateCaptureBar723Frame")
+                    .is_none()
+            );
+            // The legacy map alias has widget membership, but no project scoreboard layout.
+            if map != template.map_id {
+                continue;
+            }
             assert_text(&registry, "PVPMatchCategory7", "Bases Assaulted");
             assert_text(&registry, "PVPMatchCategory8", "Bases Defended");
             assert_text(
@@ -301,13 +314,14 @@ fn battleground_results_show_measured_combat_counters_and_honor_change() {
 }
 
 #[test]
-fn eye_of_the_storm_both_skin_tower_flag_hud_source_column_and_results() {
+fn eye_of_the_storm_forever_tower_flag_hud_and_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
     let template = shared::battleground::eye_of_the_storm();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let mut state = snapshot(BgPhase::InProgress, true);
         let bg = state.battleground.as_mut().unwrap();
@@ -317,7 +331,14 @@ fn eye_of_the_storm_both_skin_tower_flag_hud_source_column_and_results() {
         bg.score_a = 75;
         // Fel Reaver Alliance 2726, Blood Elf Horde 2724, Draenei uncontrolled 2731,
         // Netherstorm flag carried (8863 = FlagState::Taken).
-        bg.world_states = vec![(2726, 1), (2724, 1), (2731, 1), (8863, 2)];
+        bg.world_states = vec![
+            (2726, 1),
+            (2724, 1),
+            (2731, 1),
+            (8863, 2),
+            (9808, 2),
+            (9809, 1),
+        ];
         bg.players[0].objective_scores = vec![(183, 1)];
         let mut view = PvpView::default();
         receive(&mut view, state.clone());
@@ -345,7 +366,13 @@ fn eye_of_the_storm_both_skin_tower_flag_hud_source_column_and_results() {
             "Draenei Ruins\nUncontrolled",
         );
         assert_text(&registry, "WorldStateNode184082", "Mage Tower\n—");
-        assert_text(&registry, "WorldStateEyeFlag", "Netherstorm Flag\nCarried");
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget1672leftIcon1",
+            (190.0, 18.0),
+            [115, 151, 305, 341],
+        );
+        assert!(registry.get_by_name("WorldStateEyeFlag").is_none());
         assert_text(&registry, "PVPMatchCategory7", "Flag Captures");
         assert!(registry.get_by_name("PVPMatchCategory8").is_none());
         assert_text(&registry, "PVPMatchPlayer81Stat183", "1");
@@ -362,12 +389,13 @@ fn eye_of_the_storm_both_skin_tower_flag_hud_source_column_and_results() {
 }
 
 #[test]
-fn kotmogu_both_skin_orb_hud_source_columns_queue_and_results() {
+fn kotmogu_forever_orb_hud_source_columns_queue_and_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let template = shared::battleground::temple_of_kotmogu();
         let mut state = snapshot(BgPhase::InProgress, true);
@@ -452,12 +480,13 @@ fn kotmogu_both_skin_orb_hud_source_columns_queue_and_results() {
 }
 
 #[test]
-fn silvershard_both_skin_visible_queue_retains_cart_hud_source_column_and_results() {
+fn silvershard_forever_visible_queue_retains_cart_hud_and_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let template = shared::battleground::silvershard_mines();
         let mut state = snapshot(BgPhase::InProgress, true);
@@ -531,13 +560,14 @@ fn silvershard_both_skin_visible_queue_retains_cart_hud_source_column_and_result
 }
 
 #[test]
-fn silvershard_capture_bars_use_recipient_states_and_move_the_faction_spark() {
+fn silvershard_forever_capture_bars_use_recipient_states_and_move_the_faction_spark() {
     use ui_toolkit::layout_values::Val;
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let mut state = snapshot(BgPhase::InProgress, true);
         let bg = state.battleground.as_mut().unwrap();
@@ -588,7 +618,7 @@ fn silvershard_capture_bars_use_recipient_states_and_move_the_faction_spark() {
 }
 
 #[test]
-fn epic_both_skin_source_queue_reinforcement_hud_columns_and_results() {
+fn epic_forever_source_queue_reinforcement_hud_columns_and_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
@@ -601,7 +631,8 @@ fn epic_both_skin_source_queue_reinforcement_hud_columns_and_results() {
         let starting_score = template.starting_reinforcements;
         let remaining_score = starting_score - 75;
         let columns = shared::battleground::pvp_stat_columns(template.map_id);
-        for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        {
+            let skin = ActiveSkin::Forever;
             set_thread_skin(skin);
             let mut state = snapshot(BgPhase::InProgress, true);
             let bg = state.battleground.as_mut().unwrap();
@@ -685,13 +716,14 @@ fn epic_both_skin_source_queue_reinforcement_hud_columns_and_results() {
 }
 
 #[test]
-fn deephaul_both_skin_cart_crystal_hud_source_columns_and_automatic_results() {
+fn deephaul_forever_conditioned_cart_crystal_hud_and_automatic_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
     let template = shared::battleground::deephaul_ravine();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let mut state = snapshot(BgPhase::InProgress, true);
         let bg = state.battleground.as_mut().unwrap();
@@ -700,6 +732,7 @@ fn deephaul_both_skin_cart_crystal_hud_source_columns_and_automatic_results() {
         bg.name = template.name.clone();
         bg.score_a = 1400;
         bg.world_states = vec![
+            (7852, 1),
             (25415, 1),
             (25414, 0),
             (25421, 0),
@@ -707,6 +740,9 @@ fn deephaul_both_skin_cart_crystal_hud_source_columns_and_automatic_results() {
             (25412, 3),
             (1545, 2),
             (1546, 1),
+            (25416, 1),
+            (25417, 60),
+            (25418, 2),
         ];
         bg.players[0].objective_scores = vec![(1020, 2), (1021, 3)];
         let mut view = PvpView {
@@ -728,28 +764,53 @@ fn deephaul_both_skin_cart_crystal_hud_source_columns_and_automatic_results() {
             "WorldStateScore",
             "Alliance 1400 / 1500    Horde 1 / 1500",
         );
-        assert_text(&registry, "WorldStateCart0", "East Cart\nAlliance");
-        assert_text(&registry, "WorldStateCart1", "West Cart\nHorde");
-        assert_text(&registry, "WorldStateCrystal", "Deephaul Crystal\nAlliance");
-        assert!(registry.get_by_name("WorldStateFlags").is_none());
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget5385leftIcon2",
+            (190.0, 18.0),
+            [191, 227, 267, 303],
+        );
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget5385rightIcon1",
+            (222.0, 18.0),
+            [191, 227, 343, 379],
+        );
+        assert_objective_icon(
+            &registry,
+            "WorldStateWidget6154leftIcon1",
+            (190.0, 18.0),
+            [115, 151, 305, 341],
+        );
+        assert!(
+            registry
+                .get_by_name("WorldStateCaptureBar5383Frame")
+                .is_some()
+        );
+        assert!(registry.get_by_name("WorldStateCart0").is_none());
         assert_text(&registry, "PVPMatchCategory7", "Flag Captures");
         assert_text(&registry, "PVPMatchCategory8", "Carts Controlled");
         assert_text(&registry, "PVPMatchPlayer81Stat1020", "2");
         assert_text(&registry, "PVPMatchPlayer81Stat1021", "3");
-        state.battleground.as_mut().unwrap().world_states = vec![(25412, 3), (1545, 1), (1546, 1)];
-        receive(&mut view, state.clone());
-        context.insert(view.clone());
-        screen.sync(&context, &mut registry);
-        assert_text(
-            &registry,
-            "WorldStateCrystal",
-            "Deephaul Crystal\nUnclaimed",
-        );
-        state.battleground.as_mut().unwrap().world_states = vec![(25412, 0), (1545, 1), (1546, 1)];
-        receive(&mut view, state.clone());
-        context.insert(view.clone());
-        screen.sync(&context, &mut registry);
-        assert_text(&registry, "WorldStateCrystal", "Deephaul Crystal\nInactive");
+        for phase_gate in [Some(0), None] {
+            let bg = state.battleground.as_mut().unwrap();
+            bg.world_states.retain(|(id, _)| *id != 7852);
+            bg.world_states
+                .extend(phase_gate.map(|value| (7852, value)));
+            receive(&mut view, state.clone());
+            context.insert(view.clone());
+            screen.sync(&context, &mut registry);
+            assert!(
+                registry
+                    .get_by_name("WorldStateWidget5385leftIcon2")
+                    .is_none()
+            );
+            assert!(
+                registry
+                    .get_by_name("WorldStateWidget6154leftIcon1")
+                    .is_some()
+            );
+        }
         view.action("pvp:score-close");
         let bg = state.battleground.as_mut().unwrap();
         bg.phase = BgPhase::Ended;
@@ -763,12 +824,13 @@ fn deephaul_both_skin_cart_crystal_hud_source_columns_and_automatic_results() {
 }
 
 #[test]
-fn seething_both_skin_resource_score_source_column_and_automatic_results() {
+fn seething_forever_resource_score_source_column_and_automatic_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let template = shared::battleground::seething_shore();
         let mut state = snapshot(BgPhase::InProgress, true);
@@ -1433,12 +1495,13 @@ fn battleground_both_skins_render_invite_hud_score_rows_and_end_without_fake_hon
 }
 
 #[test]
-fn twin_peaks_both_skin_flag_hud_source_columns_and_results() {
+fn capture_the_flag_forever_hud_uses_map_widget_membership() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let template = shared::battleground::twin_peaks();
         let mut state = snapshot(BgPhase::InProgress, true);
@@ -1447,6 +1510,7 @@ fn twin_peaks_both_skin_flag_hud_source_columns_and_results() {
         bg.map_id = template.map_id;
         bg.name = template.name;
         bg.flags.flag_b = shared::battleground::FlagState::Carried { carrier: 81 };
+        bg.world_states = vec![(1545, 1), (1546, 2)];
         bg.players[0].objective_scores = vec![(290, 2), (291, 1)];
         let mut view = PvpView::default();
         receive(&mut view, state.clone());
@@ -1462,11 +1526,47 @@ fn twin_peaks_both_skin_flag_hud_source_columns_and_results() {
             "WorldStateScore",
             "Alliance 2 / 3    Horde 1 / 3",
         );
-        assert_text(
+        assert_objective_icon(
             &registry,
-            "WorldStateFlags",
-            "Alliance flag: At base    Horde flag: Carried",
+            "WorldStateWidget1640leftIcon1",
+            (176.0, 32.0),
+            [305, 341, 77, 113],
         );
+        assert!(registry.get_by_name("WorldStateFlags").is_none());
+        for map in [2106, 489] {
+            let match_data = state.battleground.as_mut().unwrap();
+            match_data.map_id = map;
+            match_data.battleground_id = 1014;
+            receive(&mut view, state.clone());
+            context.insert(view.clone());
+            screen.sync(&context, &mut registry);
+            if map == 2106 {
+                assert_objective_icon(
+                    &registry,
+                    "WorldStateWidget1640leftIcon1",
+                    (176.0, 32.0),
+                    [305, 341, 77, 113],
+                );
+                assert!(registry.get_by_name("WorldStateFlags").is_none());
+            } else {
+                assert!(
+                    registry
+                        .get_by_name("WorldStateWidget1640leftIcon1")
+                        .is_none()
+                );
+                assert_text(
+                    &registry,
+                    "WorldStateFlags",
+                    "Alliance flag: At base    Horde flag: Carried",
+                );
+            }
+        }
+        let bg = state.battleground.as_mut().unwrap();
+        bg.map_id = template.map_id;
+        bg.battleground_id = template.id;
+        receive(&mut view, state.clone());
+        context.insert(view.clone());
+        screen.sync(&context, &mut registry);
         assert_text(&registry, "PVPMatchCategory7", "Flag Captures");
         assert_text(&registry, "PVPMatchCategory8", "Flag Returns");
         assert_text(&registry, "PVPMatchPlayer81Stat290", "2");

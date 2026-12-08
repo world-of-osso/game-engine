@@ -125,7 +125,7 @@ WORLD_UI_TABLES = (
     "ModifiedCraftingReagentSlot", "ModifiedCraftingSpellSlot",
     # Double-state icon rows join authenticated map, visualization, state and tooltip data.
     "UiWidget", "UiWidgetMap", "UiWidgetVisualization", "UiWidgetDataSource",
-    "UiWidgetStringSource", "UiTextureKit",
+    "UiWidgetStringSource", "UiTextureKit", "WorldStateExpression",
 )
 
 

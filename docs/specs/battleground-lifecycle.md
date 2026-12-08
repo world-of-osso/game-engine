@@ -7,7 +7,7 @@ Native Retail Mainline battleground PvP UI, backed by existing shared PvP messag
 - [x] Expose the source-backed WSG specific queue, leave queue and server refusals. Requests remain pending until authority responds; errors preserve the retained snapshot and release pending.
 - [x] Show an invitation independently of queue-window visibility. Enter Battle/Leave Queue echo match identity; accepted invitations stop offering another acceptance.
 - [x] Render usable authored type36 flags and display server flag/score updates after entry. No locally invented objective outcome.
-- [x] Show Kotmogu orb possession and Silvershard cart ownership with the Retail double-state icon row and its authored atlas. Hide objectives with no owning faction instead of showing substitute text. Keep the separate Silvershard capture progress bar driven by the recipient's server states.
+- [x] Use Retail map membership and visualization type to select existing battleground objective widgets. Use authored icons, visibility conditions, and recipient capture progress. Keep existing presentation for unsupported widgets; do not show an authored widget with an unsupported condition.
 - [ ] Verify Kotmogu possession tooltips and random-queue completion in a fresh Forever run.
 - [x] Display retained roster/objective columns, All/Alliance/Horde filters and winner/defeat results. Ended opens results even after closing the live scoreboard; unknown honor is absent and uninstrumented combat columns are explicitly unknown.
 - [x] Submit leave for an accepted match, including Waiting; the server decides whether arrival is complete and performs the authoritative origin transfer. Modern and Forever share the same native behavior.
@@ -21,7 +21,7 @@ Retail source geometry: PVPUIFrame 563×428, PVPReadyDialog 306×210 with 115×2
 
 ## Implementation inventory
 
-- `godot/ui-model/src/battleground.rs` — view, pending/actions, native panels/HUD, filters and results.
+- `godot/ui-pvp/src/battleground.rs` — view, pending/actions, native panels/HUD, filters and results.
 - `godot/rust/src/battleground.rs`, `account.rs`, `lib.rs` — mounted native canvas, transport event dispatch and lifecycle.
 - `godot/rust/src/game_objects.rs` — normal source-display flag rendering and interaction.
 - `godot/network/src/lib.rs`, `ipc/wire.rs`, `godot/cli/src/{main,requests}.rs` — PvP receipt and typed diagnostic access.
@@ -34,7 +34,8 @@ The private native fixture's read-only `visuals` action reports actual camera po
 ## Tests asserting this spec
 
 - `godot/network/examples/native_battleground_peers.rs::tests::peer_snapshot_readers_always_observe_complete_json_during_publication` — real concurrent file reads retain complete receipts across successive publications.
-- `godot/ui-model/tests/battleground.rs` — identity/pending/refusal behavior; both-skin invitation, HUD, roster filters, rewards and closed-scoreboard/end transition.
+- `godot/ui-pvp/tests/battleground.rs` — identity/pending/refusal behavior; invitation, authored widget membership, roster filters, rewards and closed-scoreboard/end transition.
+- `godot/tests/battleground_hud_capture.gd` — Forever captures of changed objective HUDs from seeded recipient snapshots through the production registry.
 - `godot/rust/src/game_objects.rs::tests::battleground_flags_render_and_offer_object_use` — source flag type remains visible/usable; six related object tests pass.
 - Server `crates/server/src/maps/tests.rs::ten_warsong_players_accept_over_the_channel_then_ack_one_reserved_map` — retained ten-player typed-channel entry, physical source objectives, outcome and origin return.
 - Native private UDP5710 runs,2026-10-11: Modern and Forever, ten real accounts each; source-position travel acceleration, native object use, three captures, complete roster/outcome and all-player origin-map returns. Native invite decline in both skins; Modern automatic end-results regression. [Receipt boundaries](../wiki/systems/battlegrounds.md#bounded-live-proof).
