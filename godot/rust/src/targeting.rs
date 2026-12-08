@@ -19,7 +19,8 @@ use game_engine_ui_model::inworld_unit_frames_component::class_bars::{
     ClassBarAnimator, ClassBarView,
 };
 use game_engine_ui_model::inworld_unit_frames_component::personal_resource_display::{
-    self, DisplayVisibility, PersonalResourceDisplayState,
+    self, DisplayVisibility, EBON_MIGHT_SELF, PersonalResourceDisplayState, ResourceVitals,
+    SPEC_EVOKER_AUGMENTATION,
 };
 use game_engine_ui_model::inworld_unit_frames_component::{
     InWorldUnitFramesState, PetFrameState, PowerBarState, SmallUnitFrameState, UnitFrameMenuState,
@@ -36,7 +37,8 @@ use godot::{
     prelude::*,
 };
 use shared::components::{
-    CreatureClassification, Health, Player, PowerType, UnitLevel, UnitPowers, UnitRunes,
+    CreatureClassification, DerivedStats, Health, Player, PowerType, UnitLevel, UnitPowers,
+    UnitRunes,
 };
 use shared::faction_reaction::FactionTemplateEntry;
 use shared::level_scaling::{LevelScaling, level_for_viewer};
@@ -579,6 +581,7 @@ fn personal_resource_state(
     class_frame: &mut ClassBarAnimator,
     now: f64,
     hovered: Option<&str>,
+    ebon_might_remaining_ms: u32,
 ) -> Option<PersonalResourceDisplayState> {
     let player = class_bar_player(unit, spec)?;
     if !visibility.shown(player.in_combat) {
@@ -590,9 +593,15 @@ fn personal_resource_state(
     let health = unit
         .get::<Health>()
         .map_or((0.0, 0.0), |health| (health.current, health.max));
-    PersonalResourceDisplayState::for_player(
-        visibility, &player, health, &powers, class_bar, hovered,
-    )
+    let vitals = ResourceVitals {
+        health,
+        powers: &powers,
+        stagger_pool: unit
+            .get::<DerivedStats>()
+            .map_or(0.0, |stats| stats.stagger_pool),
+        ebon_might_remaining_ms,
+    };
+    PersonalResourceDisplayState::for_player(visibility, &player, vitals, class_bar, hovered)
 }
 
 /// `TargetOfTargetMixin:Update` (TargetFrame.lua:889-892): the target's own target, a
@@ -1036,6 +1045,12 @@ impl GameClient {
             .local_player_id()
             .and_then(|id| self.replica.unit(id))
             .and_then(|unit| {
+                let spec = self.account.spells.spec();
+                let ebon_might_remaining_ms = if spec == Some(SPEC_EVOKER_AUGMENTATION) {
+                    self.self_aura_remaining_ms(unit.server_id, EBON_MIGHT_SELF)
+                } else {
+                    0
+                };
                 personal_resource_state(
                     DisplayVisibility {
                         enabled: self.client_options.hud.personal_resource_display,
@@ -1043,10 +1058,11 @@ impl GameClient {
                         edit_preview: crate::ui::hud_edit_layout::editor_active(),
                     },
                     unit,
-                    self.account.spells.spec(),
+                    spec,
                     &mut self.targeting.personal_class_bar,
                     self.targeting.started.elapsed().as_secs_f64(),
                     texts.hovered.as_deref(),
+                    ebon_might_remaining_ms,
                 )
             });
         let personal_class_bar = personal_resource.as_mut().and_then(|display| {

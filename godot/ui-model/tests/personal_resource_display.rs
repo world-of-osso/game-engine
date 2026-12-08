@@ -4,7 +4,7 @@
 use game_engine_core::ui_layout_data::PersonalResourceVisibility;
 use game_engine_ui_model::inworld_unit_frames_component::class_bars::{ClassBarView, settled_view};
 use game_engine_ui_model::inworld_unit_frames_component::personal_resource_display::{
-    DisplayVisibility, FRAME_NAME, PersonalResourceDisplayState,
+    DisplayVisibility, FRAME_NAME, PersonalResourceDisplayState, ResourceVitals,
 };
 use game_engine_ui_model::inworld_unit_frames_component::{
     InWorldUnitFramesState, UnitFrameMenuState, UnitFrameState, inworld_unit_frames_screen,
@@ -69,7 +69,13 @@ fn hovering(
         enabled,
         ..Default::default()
     };
-    PersonalResourceDisplayState::for_player(visibility, player, health, powers, class_bar, hovered)
+    let vitals = ResourceVitals {
+        health,
+        powers,
+        stagger_pool: 0.0,
+        ebon_might_remaining_ms: 0,
+    };
+    PersonalResourceDisplayState::for_player(visibility, player, vitals, class_bar, hovered)
 }
 
 fn combat_visibility(
@@ -94,8 +100,12 @@ fn combat_visibility(
         let state = PersonalResourceDisplayState::for_player(
             visibility,
             &mage,
-            (850.0, 1000.0),
-            &powers,
+            ResourceVitals {
+                health: (850.0, 1000.0),
+                powers: &powers,
+                stagger_pool: 0.0,
+                ebon_might_remaining_ms: 0,
+            },
             None,
             None,
         );
@@ -235,6 +245,71 @@ fn assert_anchored(registry: &FrameRegistry, height: f32) {
     assert_eq!(root.position.bottom, Val::Px(380.0));
     assert_eq!(root.width, Dimension::Fixed(200.0));
     assert_eq!(root.height, Dimension::Fixed(height));
+}
+
+const ALTERNATE: &str = "PersonalResourceDisplayAlternatePowerBar";
+const ALTERNATE_FILL: &str = "PersonalResourceDisplayAlternatePowerBarFill";
+
+fn spec_bar(
+    class: u8,
+    spec: u32,
+    stagger_pool: f32,
+    ebon_might_remaining_ms: u32,
+) -> FrameRegistry {
+    let player = player(class, Some(spec));
+    let visibility = DisplayVisibility {
+        enabled: true,
+        ..Default::default()
+    };
+    let powers = UnitPowers::default();
+    let vitals = ResourceVitals {
+        health: (450.0, 1_000.0),
+        powers: &powers,
+        stagger_pool,
+        ebon_might_remaining_ms,
+    };
+    frames(PersonalResourceDisplayState::for_player(
+        visibility, &player, vitals, None, None,
+    ))
+}
+
+#[test]
+fn brewmaster_stagger_uses_max_health_and_retails_inclusive_colors() {
+    for (pool, fill_width, rgb) in [
+        (0.0, 0.0, [0.52, 1.0, 0.52]),
+        (299.0, 59.8, [0.52, 1.0, 0.52]),
+        (300.0, 60.0, [1.0, 0.98, 0.72]),
+        (599.0, 119.8, [1.0, 0.98, 0.72]),
+        (600.0, 120.0, [1.0, 0.42, 0.42]),
+        (1_250.0, 200.0, [1.0, 0.42, 0.42]),
+    ] {
+        let registry = spec_bar(10, 268, pool, 0);
+        assert!(shown(&registry, ALTERNATE));
+        assert_eq!(shown(&registry, ALTERNATE_FILL), pool > 0.0);
+        let Dimension::Fixed(width) = frame(&registry, ALTERNATE_FILL).width else {
+            panic!("expected a fixed Stagger fill width");
+        };
+        assert!(
+            (width - fill_width).abs() < 0.001,
+            "pool {pool}: width {width}"
+        );
+        assert_color(&registry, ALTERNATE_FILL, rgb);
+    }
+    let windwalker = spec_bar(10, 269, 600.0, 0);
+    assert!(!shown(&windwalker, ALTERNATE));
+}
+
+#[test]
+fn ebon_might_counts_down_on_a_twenty_second_scale() {
+    for (remaining, width) in [(25_000, 200.0), (12_000, 120.0), (4_000, 40.0), (0, 0.0)] {
+        let registry = spec_bar(13, 1473, 0.0, remaining);
+        assert!(shown(&registry, ALTERNATE));
+        assert_eq!(shown(&registry, ALTERNATE_FILL), remaining > 0);
+        assert_eq!(rect(&registry, ALTERNATE_FILL), px(0.0, 0.0, width, 15.0));
+        assert_color(&registry, ALTERNATE_FILL, [0.9, 0.55, 0.3]);
+    }
+    let devastation = spec_bar(13, 1467, 0.0, 12_000);
+    assert!(!shown(&devastation, ALTERNATE));
 }
 
 /// A rogue: green health, yellow Energy, and its own combo point bar (`RogueComboPointBar

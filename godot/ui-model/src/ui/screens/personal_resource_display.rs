@@ -53,8 +53,22 @@ const BAR_BG: AtlasArt = AtlasArt {
 /// `ChrSpecialization` ids gating the alternate mana bar (ManaAlternatePower.lua:51-57).
 const SPEC_PRIEST_SHADOW: u32 = 258;
 const SPEC_DRUID_BALANCE: u32 = 102;
+const SPEC_MONK_BREWMASTER: u32 = 268;
+pub const SPEC_EVOKER_AUGMENTATION: u32 = 1473;
 const CLASS_PRIEST: u8 = 5;
 const CLASS_DRUID: u8 = 11;
+const CLASS_MONK: u8 = 10;
+const CLASS_EVOKER: u8 = 13;
+
+// Blizzard_PersonalResourceDisplay/AlternatePowerBars and PowerBarColorUtil.lua.
+const STAGGER_YELLOW: f32 = 0.30;
+const STAGGER_RED: f32 = 0.60;
+const STAGGER_LIGHT_RGB: [f32; 3] = [0.52, 1.0, 0.52];
+const STAGGER_MODERATE_RGB: [f32; 3] = [1.0, 0.98, 0.72];
+const STAGGER_HEAVY_RGB: [f32; 3] = [1.0, 0.42, 0.42];
+pub const EBON_MIGHT_SELF: u32 = 395_296;
+const EBON_MIGHT_MAX_SECONDS: f32 = 20.0;
+const EBON_MIGHT_RGB: [f32; 3] = [0.9, 0.55, 0.3];
 
 /// `UpdateShownState` (Blizzard_PersonalResourceDisplay.lua:178-190).
 #[derive(Clone, Copy, Debug, Default)]
@@ -88,8 +102,7 @@ pub struct PersonalResourceDisplayState {
     pub power: Option<PowerBarState>,
     pub power_text: StatusBarText,
     /// The class's alternate power bar when its requirements are met.
-    pub alternate_power: Option<PowerBarState>,
-    pub alternate_text: StatusBarText,
+    alternate: Option<AlternateBar>,
     /// `ClassFrameContainer`, shown for classes with a class frame.
     pub class_frame: Option<ClassFrame>,
 }
@@ -104,26 +117,48 @@ pub struct ClassFrame {
     pub bar: Option<ClassBarView>,
 }
 
+pub struct ResourceVitals<'a> {
+    pub health: (f32, f32),
+    pub powers: &'a UnitPowers,
+    pub stagger_pool: f32,
+    pub ebon_might_remaining_ms: u32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct AlternateBar {
+    fill: f32,
+    rgb: [f32; 3],
+    text: StatusBarText,
+}
+
+impl AlternateBar {
+    fn new(value: f32, max: f32, rgb: [f32; 3], hovered: bool) -> Self {
+        Self {
+            fill: fraction(value, max),
+            rgb,
+            text: value_text(hovered, value, max),
+        }
+    }
+}
+
 impl PersonalResourceDisplayState {
     /// `class_bar` is the display's own class frame; `hovered` names the bar under the pointer.
     pub fn for_player(
         visibility: DisplayVisibility,
         player: &ClassBarPlayer,
-        (health, max_health): (f32, f32),
-        powers: &UnitPowers,
+        vitals: ResourceVitals<'_>,
         class_bar: Option<ClassBarView>,
         hovered: Option<&str>,
     ) -> Option<Self> {
         if !visibility.shown(player.in_combat) {
             return None;
         }
-        let display_power = powers.entries.first().map(|entry| entry.power);
+        let (health, max_health) = vitals.health;
+        let display_power = vitals.powers.entries.first().map(|entry| entry.power);
         let hovered =
             |bar: &str| hovered.and_then(|name| name.strip_prefix(FRAME_PREFIX)) == Some(bar);
-        let power = PowerBarState::primary(powers);
-        let alternate_power = alternate_mana(player)
-            .then(|| PowerBarState::of(powers, PowerType::Mana))
-            .flatten();
+        let power = PowerBarState::primary(vitals.powers);
+        let alternate = alternate_bar(player, &vitals, hovered("AlternatePowerBar"));
         Some(Self {
             health_fraction: fraction(health, max_health),
             health_text: both_text(
@@ -135,12 +170,8 @@ impl PersonalResourceDisplayState {
                 .as_ref()
                 .map(|power| both_text(hovered("PowerBar"), power.current.into(), power.max.into()))
                 .unwrap_or_default(),
-            alternate_text: alternate_power
-                .as_ref()
-                .map(|power| value_text(hovered("AlternatePowerBar"), power))
-                .unwrap_or_default(),
             power,
-            alternate_power,
+            alternate,
             class_frame: class_frame_y_offset(player.class).map(|y_offset| ClassFrame {
                 y_offset,
                 counted: has_class_info(player.class, display_power),
@@ -163,12 +194,12 @@ fn both_text(hovered: bool, value: i64, max: i64) -> StatusBarText {
 
 /// The alternate bar: `showPercentage` false leaves Numeric, `disableMaxValue` drops the
 /// max, so its `TextString` holds the value alone.
-fn value_text(hovered: bool, power: &PowerBarState) -> StatusBarText {
-    if !hovered || power.max <= 0 {
+fn value_text(hovered: bool, value: f32, max: f32) -> StatusBarText {
+    if !hovered || max <= 0.0 {
         return StatusBarText::default();
     }
     StatusBarText {
-        center: abbreviate_large_numbers(power.current.into()),
+        center: abbreviate_large_numbers(value as i64),
         ..Default::default()
     }
 }
@@ -192,14 +223,47 @@ fn has_class_info(class: u8, display_power: Option<PowerType>) -> bool {
     class != CLASS_DRUID || display_power == Some(PowerType::Energy)
 }
 
-/// `PriestAlternatePowerBarMixin` / `DruidAlternatePowerBarMixin` requirements. The
-/// Brewmaster stagger, Devourer soul fragment and Augmentation Ebon Might bars are not
-/// drawn: the client has no stagger, soul fragment or aura-duration feed for them.
-fn alternate_mana(player: &ClassBarPlayer) -> bool {
-    matches!(
-        (player.class, player.spec),
-        (CLASS_PRIEST, Some(SPEC_PRIEST_SHADOW)) | (CLASS_DRUID, Some(SPEC_DRUID_BALANCE))
-    )
+fn alternate_bar(
+    player: &ClassBarPlayer,
+    vitals: &ResourceVitals<'_>,
+    hovered: bool,
+) -> Option<AlternateBar> {
+    let (value, max, rgb) = match (player.class, player.spec?) {
+        (CLASS_PRIEST, SPEC_PRIEST_SHADOW) | (CLASS_DRUID, SPEC_DRUID_BALANCE) => {
+            let mana = PowerBarState::of(vitals.powers, PowerType::Mana)?;
+            (
+                mana.current as f32,
+                mana.max as f32,
+                power_bar_rgb(PowerType::Mana),
+            )
+        }
+        (CLASS_MONK, SPEC_MONK_BREWMASTER) => {
+            let max = vitals.health.1;
+            let pool = vitals.stagger_pool;
+            (pool, max, stagger_rgb(fraction(pool, max)))
+        }
+        (CLASS_EVOKER, SPEC_EVOKER_AUGMENTATION) => {
+            let seconds = vitals.ebon_might_remaining_ms as f32 / 1000.0;
+            (seconds, EBON_MIGHT_MAX_SECONDS, EBON_MIGHT_RGB)
+        }
+        _ => return None,
+    };
+    let mut bar = AlternateBar::new(value, max, rgb, hovered);
+    if player.spec == Some(SPEC_EVOKER_AUGMENTATION) {
+        // The default bar is 200 UI pixels. Skip state updates for sub-pixel countdown steps.
+        bar.fill = (bar.fill * FRAME_W).ceil() / FRAME_W;
+    }
+    Some(bar)
+}
+
+fn stagger_rgb(ratio: f32) -> [f32; 3] {
+    if ratio >= STAGGER_RED {
+        STAGGER_HEAVY_RGB
+    } else if ratio >= STAGGER_YELLOW {
+        STAGGER_MODERATE_RGB
+    } else {
+        STAGGER_LIGHT_RGB
+    }
 }
 
 /// Bar tops and the frame height: `UpdatePowerBarAnchor`, `UpdateAdditionalBarAnchors`
@@ -215,7 +279,7 @@ fn layout(state: &PersonalResourceDisplayState) -> Layout {
     let power_y = HEALTH_H + PADDING;
     let mut bottom = power_y + POWER_H;
     let alternate_y = bottom + PADDING;
-    if state.alternate_power.is_some() {
+    if state.alternate.is_some() {
         bottom = alternate_y + POWER_H;
     }
     let y_offset = state
@@ -246,7 +310,8 @@ pub(super) fn frame(state: Option<&PersonalResourceDisplayState>) -> Element {
     };
     let layout = layout(state);
     let power = state.power.as_ref();
-    let alternate = state.alternate_power.as_ref();
+    let alternate = state.alternate.as_ref();
+    let no_text = StatusBarText::default();
     rsx! {
         r#frame {
             name: {dyn_name(FRAME_NAME.into())},
@@ -258,7 +323,7 @@ pub(super) fn frame(state: Option<&PersonalResourceDisplayState>) -> Element {
             bottom: ANCHOR_BOTTOM,
             {bar("HealthBar", (0.0, HEALTH_H), state.health_fraction, Some(HEALTH_RGB), &state.health_text)}
             {bar("PowerBar", (layout.power_y, POWER_H), power.map_or(0.0, power_fraction), power.map(|power| power_rgb(power.power)), &state.power_text)}
-            {bar("AlternatePowerBar", (layout.alternate_y, POWER_H), alternate.map_or(0.0, power_fraction), alternate.map(|power| power_bar_rgb(power.power)), &state.alternate_text)}
+            {bar("AlternatePowerBar", (layout.alternate_y, POWER_H), alternate.map_or(0.0, |bar| bar.fill), alternate.map(|bar| bar.rgb), alternate.map_or(&no_text, |bar| &bar.text))}
             {class_container(state.class_frame.as_ref(), layout.class_y)}
         }
     }

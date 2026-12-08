@@ -219,6 +219,26 @@ fn counted_down(mut auras: Vec<AuraInstance>, elapsed: f32) -> Vec<AuraInstance>
 }
 
 impl GameClient {
+    fn aura_elapsed_ms(&self, unit: u64) -> u32 {
+        self.auras.received.get(&unit).map_or(0, |arrived| {
+            arrived.elapsed().as_millis().min(u128::from(u32::MAX)) as u32
+        })
+    }
+
+    pub(crate) fn self_aura_remaining_ms(&self, unit: u64, spell: u32) -> u32 {
+        self.replica
+            .unit(unit)
+            .and_then(|unit| unit.get::<UnitAuras>())
+            .and_then(|views| {
+                views.auras.iter().find(|aura| {
+                    aura.spell_id == spell && aura.caster == Some(unit) && aura.duration_ms != 0
+                })
+            })
+            .map_or(0, |aura| {
+                aura.remaining_ms.saturating_sub(self.aura_elapsed_ms(unit))
+            })
+    }
+
     /// All authoritative auras at the current clock, including hidden gameplay auras.
     /// Cooldown Viewer/rotation predicates must not inherit BuffFrame visibility filters.
     pub(crate) fn unit_aura_views_now(&self, unit: u64) -> Vec<shared::components::AuraView> {
@@ -229,9 +249,7 @@ impl GameClient {
         else {
             return Vec::new();
         };
-        let elapsed = self.auras.received.get(&unit).map_or(0, |arrived| {
-            arrived.elapsed().as_millis().min(u128::from(u32::MAX)) as u32
-        });
+        let elapsed = self.aura_elapsed_ms(unit);
         views
             .auras
             .iter()
