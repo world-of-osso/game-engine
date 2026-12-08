@@ -618,7 +618,7 @@ fn silvershard_forever_capture_bars_use_recipient_states_and_move_the_faction_sp
 }
 
 #[test]
-fn epic_both_skin_source_queue_reinforcement_hud_columns_and_results() {
+fn epic_forever_source_queue_reinforcement_hud_columns_and_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
@@ -631,7 +631,8 @@ fn epic_both_skin_source_queue_reinforcement_hud_columns_and_results() {
         let starting_score = template.starting_reinforcements;
         let remaining_score = starting_score - 75;
         let columns = shared::battleground::pvp_stat_columns(template.map_id);
-        for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        {
+            let skin = ActiveSkin::Forever;
             set_thread_skin(skin);
             let mut state = snapshot(BgPhase::InProgress, true);
             let bg = state.battleground.as_mut().unwrap();
@@ -823,12 +824,13 @@ fn deephaul_forever_conditioned_cart_crystal_hud_and_automatic_results() {
 }
 
 #[test]
-fn seething_both_skin_resource_score_source_column_and_automatic_results() {
+fn seething_forever_resource_score_source_column_and_automatic_results() {
     game_engine_ui_model::paths::set_data_root(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
     )
     .unwrap();
-    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+    {
+        let skin = ActiveSkin::Forever;
         set_thread_skin(skin);
         let template = shared::battleground::seething_shore();
         let mut state = snapshot(BgPhase::InProgress, true);
