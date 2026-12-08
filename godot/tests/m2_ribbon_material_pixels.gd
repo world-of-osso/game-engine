@@ -39,15 +39,21 @@ func prove_materials() -> void:
 	await process_frame
 	strip = ClassDB.instantiate("RibbonMaterialFixture")
 	scene.add_child(strip)
-	assert_input(strip.add_strip(2, -3, Color.RED, 0.3))
-	assert_input(strip.add_strip(2, 7, Color.GREEN, -0.3))
+	assert_input(strip.add_strip(2, 125, Color.RED, 0.3))
+	assert_input(strip.add_strip(2, 135, Color.GREEN, -0.3))
 	await settle()
 	var ordered_pixel := center_pixel()
-	save_capture("priority", ordered_pixel, [{"blend": 2, "priority": -3, "rgba": [1.0, 0.0, 0.0, 1.0], "depth": 0.3}, {"blend": 2, "priority": 7, "rgba": [0.0, 1.0, 0.0, 1.0], "depth": -0.3}])
-	if ordered_pixel.g < 0.9 or ordered_pixel.r > 0.1:
-		push_error("Higher authored priority must draw farther green over nearer red, got %s" % ordered_pixel)
-		failed = true
+	save_capture("priority", ordered_pixel, [{"blend": 2, "priority": 125, "rgba": [1.0, 0.0, 0.0, 1.0], "depth": 0.3}, {"blend": 2, "priority": 135, "rgba": [0.0, 1.0, 0.0, 1.0], "depth": -0.3}])
+	assert_green_over_red(ordered_pixel, 125, 135)
 	assert_input(strip.add_strip(2, 128, Color.BLUE, 0.0), true)
+	strip.queue_free()
+	await process_frame
+	strip = ClassDB.instantiate("RibbonMaterialFixture")
+	scene.add_child(strip)
+	assert_input(strip.add_strip(2, 254, Color.RED, 0.3))
+	assert_input(strip.add_strip(2, 255, Color.GREEN, -0.3))
+	await settle()
+	assert_green_over_red(center_pixel(), 254, 255)
 	strip.queue_free()
 	await process_frame
 	strip = ClassDB.instantiate("RibbonMaterialFixture")
@@ -106,6 +112,11 @@ func prove_materials() -> void:
 	print("Ribbon material raster alpha=", alpha_pixel, " priority=", ordered_pixel)
 	if not failed: print("PASS native ribbon source opaque-alpha and priority raster")
 	quit(1 if failed else 0)
+
+func assert_green_over_red(pixel: Color, lower: int, higher: int) -> void:
+	if pixel.g < 0.9 or pixel.r > 0.1:
+		push_error("Priority %d far green must draw over priority %d near red, got %s" % [higher, lower, pixel])
+		failed = true
 
 func assert_input(error: String, expect_error := false) -> void:
 	if error.is_empty() == expect_error:

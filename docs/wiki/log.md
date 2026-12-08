@@ -1,6 +1,9 @@
 ## Personal Resource Display visibility — 2026-12-08
 
 [Native HUD Edit Mode](systems/native-hud-edit-mode.md#personal-resource-display-visibility) records the per-layout draft and the live combat-state readback used for Forever.
+## Ribbon priority census — 2026-12-08
+
+[The M2 format page](formats/m2-format.md#ribbon-emitter-scalars-2026-10-13) records the signed field, Dark Harvest’s source values, and the native rank mapping.
 
 ## Survival reclamation pressure tracker — 2026-12-08
 

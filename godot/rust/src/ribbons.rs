@@ -15,6 +15,9 @@ use godot::{
 };
 use std::path::Path;
 
+mod priorities;
+mod priority;
+
 struct RibbonMaterial {
     material: Gd<ShaderMaterial>,
     transform: Option<usize>,
@@ -342,15 +345,11 @@ fn create_ribbon_material(
     image: &Gd<godot::classes::ImageTexture>,
     priority: i16,
 ) -> Result<Gd<ShaderMaterial>, String> {
-    if !(-128..=127).contains(&priority) {
-        return Err(format!(
-            "Ribbon priority{priority} exceeds native render priority range"
-        ));
-    }
+    let render_priority = priority::render_priority(priority)?;
     let (shader, blend) = material::ribbon_material_shader(authored)?;
     let mut material = crate::rebuild_guard::new_shader_material();
     material.set_shader(&shader);
-    material.set_render_priority(i32::from(priority));
+    material.set_render_priority(render_priority);
     material.set_shader_parameter("ribbon_texture", &image.to_variant());
     material.set_shader_parameter("gx_blend", &i32::from(blend).to_variant());
     Ok(material)
