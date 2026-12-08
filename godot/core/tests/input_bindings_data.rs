@@ -306,6 +306,7 @@ fn interface_catalog_matches_retail_source_order_and_defaults() {
         InputAction::ToggleWorldStateScores,       // TOGGLEWORLDSTATESCORES
         InputAction::ToggleGuildTab,               // TOGGLEGUILDTAB
         InputAction::ToggleSocial,                 // TOGGLESOCIAL
+        InputAction::ToggleRaidTab,                // TOGGLERAIDTAB
         InputAction::ToggleGroupFinder,            // TOGGLEGROUPFINDER
         InputAction::ToggleDungeonsAndRaids,       // TOGGLEDUNGEONSANDRAIDS
         InputAction::ToggleCharacterPvp,           // TOGGLECHARACTER4
@@ -330,6 +331,7 @@ fn interface_catalog_matches_retail_source_order_and_defaults() {
             Some(InputBinding::Keyboard(BindingKey::KeyU)),
         ),
         (InputAction::ToggleCurrency, "Currency", None),
+        (InputAction::ToggleRaidTab, "Raid", None),
         (
             InputAction::ToggleCooldownViewerSettings,
             "Cooldown Viewer Settings",

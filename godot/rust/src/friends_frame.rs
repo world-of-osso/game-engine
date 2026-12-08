@@ -65,16 +65,7 @@ impl GameClient {
             self.friends_frame.reset();
             return Ok(());
         }
-        if self.game_menu_ui.is_none() && self.account.session.gameplay_input_allowed() {
-            let input = self.physical_input.gameplay_state(self.keyboard_free());
-            if self
-                .client_options
-                .bindings
-                .is_just_pressed(InputAction::ToggleSocial, &input)
-            {
-                self.toggle_friends_frame()?;
-            }
-        }
+        self.poll_social_bindings()?;
         if !self.friends_frame.state.open {
             self.friends_frame.free_ui();
             return Ok(());
@@ -87,18 +78,35 @@ impl GameClient {
         Ok(())
     }
 
-    pub(crate) fn toggle_friends_frame(&mut self) -> Result<(), FrameError> {
-        if self.friends_frame.state.toggle() {
-            self.friends_frame.error = None;
-            self.friends_frame.focus_add_friend = false;
-            self.account.friends_error = None;
-            self.account.friends_message = None;
-            self.account.query_friends()?;
-        } else {
-            self.friends_frame.focus_add_friend = false;
-            self.friends_frame.free_ui();
+    fn poll_social_bindings(&mut self) -> Result<(), FrameError> {
+        if self.game_menu_ui.is_some() || !self.account.session.gameplay_input_allowed() {
+            return Ok(());
+        }
+        let input = self.physical_input.gameplay_state(self.keyboard_free());
+        let bindings = &self.client_options.bindings;
+        if bindings.is_just_pressed(InputAction::ToggleRaidTab, &input) {
+            return self.toggle_raid_tab();
+        }
+        if bindings.is_just_pressed(InputAction::ToggleSocial, &input) {
+            self.toggle_friends_frame()?;
         }
         Ok(())
+    }
+
+    pub(crate) fn toggle_friends_frame(&mut self) -> Result<(), FrameError> {
+        if self.friends_frame.state.open {
+            self.close_friends_frame()?;
+            return Ok(());
+        }
+        self.open_friends_tab(FriendsTab::Friends)
+    }
+
+    fn toggle_raid_tab(&mut self) -> Result<(), FrameError> {
+        if self.friends_frame.state.is_open_to(FriendsTab::Raid) {
+            self.close_friends_frame()?;
+            return Ok(());
+        }
+        self.open_friends_tab(FriendsTab::Raid)
     }
 
     pub(super) fn close_friends_frame(&mut self) -> Result<bool, FrameError> {
@@ -106,6 +114,7 @@ impl GameClient {
         if closed {
             self.friends_frame.focus_add_friend = false;
             self.friends_frame.free_ui();
+            self.close_raid_info();
         }
         Ok(closed)
     }
@@ -178,7 +187,7 @@ impl GameClient {
             return Ok(true);
         }
         if let Some(tab) = FriendsTab::from_action(action) {
-            self.select_friends_tab(tab)?;
+            self.open_friends_tab(tab)?;
             return Ok(false);
         }
         if self.select_friends_row(action, false) {
@@ -190,15 +199,32 @@ impl GameClient {
         Ok(false)
     }
 
-    fn select_friends_tab(&mut self, tab: FriendsTab) -> Result<(), FrameError> {
+    pub(super) fn open_friends_tab(&mut self, tab: FriendsTab) -> Result<(), FrameError> {
+        let was_open = self.friends_frame.state.open;
         self.release_friends_input_focus(tab);
-        self.friends_frame.state.select_tab(tab);
+        self.friends_frame.state.open_to(tab);
         self.friends_frame.error = None;
-        if tab == FriendsTab::Who {
-            self.account.who_error = None;
-            self.account.who_message = None;
-            self.account
-                .query_who(self.friends_frame.state.who_query.clone())?;
+        if tab != FriendsTab::Raid {
+            self.close_raid_info();
+        }
+        self.refresh_friends_tab(tab, was_open)
+    }
+
+    fn refresh_friends_tab(&mut self, tab: FriendsTab, was_open: bool) -> Result<(), FrameError> {
+        match tab {
+            FriendsTab::Friends if was_open => {}
+            FriendsTab::Friends => {
+                self.account.friends_error = None;
+                self.account.friends_message = None;
+                self.account.query_friends()?;
+            }
+            FriendsTab::Who => {
+                self.account.who_error = None;
+                self.account.who_message = None;
+                self.account
+                    .query_who(self.friends_frame.state.who_query.clone())?;
+            }
+            FriendsTab::Raid => self.account.send_request_raid_info()?,
         }
         Ok(())
     }
@@ -223,7 +249,7 @@ impl GameClient {
             ACTION_WHO_ADD | ACTION_CONTEXT_ADD => self.add_selected_who_friend()?,
             ACTION_WHO_INVITE | ACTION_CONTEXT_INVITE => self.invite_selected_who_player()?,
             ACTION_RAID_CONVERT => self.account.send_group(GroupCommand::ConvertToRaid)?,
-            ACTION_RAID_INFO => self.open_raid_info()?,
+            ACTION_RAID_INFO => self.toggle_raid_info()?,
             _ => return Ok(false),
         }
         Ok(true)
