@@ -4398,7 +4398,15 @@ impl Account {
                     .select_character()
                     .map(|selection| selection.character_id)
             });
-            if character == Some(phase.character_id) {
+            let current_world = self
+                .session
+                .game_modes
+                .session
+                .as_ref()
+                .map(|state| state.world_id);
+            if character == Some(phase.character_id)
+                && current_world.is_none_or(|world| world == phase.world_id)
+            {
                 self.stormwind_gate = Some(phase);
             }
         } else if message.is::<p::SurvivalStoryPois>() {

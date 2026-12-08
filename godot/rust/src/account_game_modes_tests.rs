@@ -90,6 +90,14 @@ fn stormwind_gate_follows_only_the_selected_survivors_campaign() {
         }),
     );
     assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
+    dispatch(
+        &mut account,
+        ProtocolMessage::for_tests(SurvivalStormwindGate {
+            closed: true,
+            ..phase
+        }),
+    );
+    assert_eq!(account.stormwind_gate_pose(Some(0)), Some(false));
     assert_eq!(account.stormwind_gate_pose(Some(34)), None);
     account.session.game_modes.current = GAME_MODE_STANDARD;
     assert_eq!(account.stormwind_gate_pose(Some(0)), None);
