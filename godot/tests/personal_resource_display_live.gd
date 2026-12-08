@@ -8,8 +8,8 @@ extends SceneTree
 ##   PRD_SHOTS                  screenshot directory
 ## Off by default (`nameplateShowSelf` 0). Options → HUD → Personal Resource Display, Done,
 ## saves `nameplateShowSelf: true` and shows PersonalResourceDisplayFrame (health, energy and
-## its own five combo points) at the Modern preset; the fixture then fights a worg with
-## Sinister Strike and captures the display in combat with a lit combo point.
+## its own five combo points). Edit Mode sets In Combat and saves a player layout.
+## The fixture captures before and during real combat with a worg using Sinister Strike.
 
 const PASSWORD := "fbtest"
 const MOB := "Blackrock Worg"
@@ -58,11 +58,18 @@ func run_test() -> void:
 		fail("A rogue shows an alternate power bar or a sixth point")
 		return
 	dump()
-	await capture("01-enabled.png")
+	await capture("01-always.png")
+	if not await select_in_combat():
+		return
+	if visible("PlayerCombatIcon") or visible("PersonalResourceDisplayFrame"):
+		fail("Expected the In Combat display and combat icon both hidden before the fight")
+		return
+	dump()
+	await capture("02-out-of-combat.png")
 	if not await fight():
 		return
 	dump()
-	await capture("02-combat.png")
+	await capture("03-in-combat.png")
 	print("FIXTURE PRD_LIVE_DONE")
 	client.free()
 	quit(0)
@@ -86,6 +93,20 @@ func enable_option() -> bool:
 		fail("Options did not save nameplateShowSelf: " + path)
 		return false
 	print("FIXTURE OPTION nameplateShowSelf:true saved")
+	return true
+
+func select_in_combat() -> bool:
+	await press(KEY_F10)
+	var mover := "EditModeSelection_personal_resource_display"
+	if not await wait_until(func(): return control("HudEditUI", mover) != null, 5000, "Personal Resource Display mover"):
+		return false
+	for name in [mover, "EditModePrdVisibilityDropdown", "EditModePrdVisibilityChoice1", "EditModeManagerFrameSave", "EditModeManagerFrameExit"]:
+		if not await wait_until(func(): return control("HudEditUI", name) != null, 5000, name):
+			return false
+		await click(control("HudEditUI", name))
+	if not await wait_until(func(): return not visible("PersonalResourceDisplayFrame"), 5000, "In Combat visibility after exit"):
+		return false
+	print("FIXTURE EDIT_MODE saved In Combat and exited")
 	return true
 
 ## Tab to a worg in melee reach and Sinister Strike it until in combat with a lit combo point.

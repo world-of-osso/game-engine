@@ -423,7 +423,14 @@ fn hudeditshowlist_account_preferences_survive_reopen_character_layout_and_exit(
         "Modern"
     );
     draft.enter(&second);
-    ui_layout_data::create_layout(&path, 58, "Raid Night", Default::default()).unwrap();
+    ui_layout_data::create_layout(
+        &path,
+        58,
+        "Raid Night",
+        Default::default(),
+        Default::default(),
+    )
+    .unwrap();
     let reloaded = ui_layout_data::edit_mode_account_settings(&path).unwrap();
     assert!(!system_is_shown(&reloaded, "party_frames"));
     assert!(system_is_shown(
@@ -485,6 +492,99 @@ fn click_manager_button(state: EditModePanelState, button: &str) -> Option<Strin
     actions.pop_front()
 }
 
+#[test]
+fn personal_resource_visibility_saves_and_reloads_only_for_the_edited_layout() {
+    use game_engine_core::ui_layout_data::PersonalResourceVisibility::{Always, Hidden, InCombat};
+    use game_engine_ui_model::hud_edit_elements::PERSONAL_RESOURCE_DISPLAY_KEY;
+
+    let path = std::env::temp_dir().join(format!("hudedit-prd-{}.ron", std::process::id()));
+    let mut layout = ui_layout_data::active_layout(&path, 57).unwrap();
+    assert_eq!(layout.settings.personal_resource_visibility, Always);
+    let mut draft = EditDraft::default();
+    draft.enter(&layout);
+    draft.selected = Some(PERSONAL_RESOURCE_DISPLAY_KEY.into());
+    click_and_apply_manager(
+        &path,
+        &mut layout,
+        &mut draft,
+        "EditModePrdVisibilityDropdown",
+        ACTION_EDIT_MODE_PRD_MENU,
+        "",
+    );
+    click_and_apply_manager(
+        &path,
+        &mut layout,
+        &mut draft,
+        "EditModePrdVisibilityChoice1",
+        "edit_mode_prd_in_combat",
+        "",
+    );
+    assert_eq!(
+        ui_layout_data::active_layout(&path, 57)
+            .unwrap()
+            .settings
+            .personal_resource_visibility,
+        Always
+    );
+    click_and_apply_manager(
+        &path,
+        &mut layout,
+        &mut draft,
+        "EditModeManagerFrameSave",
+        ACTION_EDIT_MODE_SAVE,
+        "",
+    );
+    let saved = ui_layout_data::active_layout(&path, 57).unwrap();
+    assert_eq!(saved.settings.personal_resource_visibility, InCombat);
+    assert_eq!(saved.skin, ui_layout_data::LayoutSkin::Forever);
+    assert_eq!(
+        ui_layout_data::active_layout(&path, 58)
+            .unwrap()
+            .settings
+            .personal_resource_visibility,
+        Always
+    );
+
+    draft.selected = Some(PERSONAL_RESOURCE_DISPLAY_KEY.into());
+    click_and_apply_manager(
+        &path,
+        &mut layout,
+        &mut draft,
+        "EditModePrdVisibilityDropdown",
+        ACTION_EDIT_MODE_PRD_MENU,
+        "",
+    );
+    click_and_apply_manager(
+        &path,
+        &mut layout,
+        &mut draft,
+        "EditModePrdVisibilityChoice2",
+        "edit_mode_prd_hidden",
+        "",
+    );
+    assert_eq!(draft.settings.personal_resource_visibility, Hidden);
+    click_and_apply_manager(
+        &path,
+        &mut layout,
+        &mut draft,
+        "EditModeManagerFrameRevert",
+        ACTION_EDIT_MODE_REVERT,
+        "",
+    );
+    assert_eq!(draft.settings.personal_resource_visibility, InCombat);
+    ui_layout_data::set_active_layout(&path, 57, "Forever").unwrap();
+    assert_eq!(
+        ui_layout_data::active_layout(&path, 57)
+            .unwrap()
+            .settings
+            .personal_resource_visibility,
+        Always
+    );
+    ui_layout_data::set_active_layout(&path, 57, &saved.name).unwrap();
+    assert_eq!(ui_layout_data::active_layout(&path, 57).unwrap(), saved);
+    std::fs::remove_file(path).unwrap();
+}
+
 fn click_and_apply_manager(
     path: &std::path::Path,
     layout: &mut ui_layout_data::ActiveLayout,
@@ -497,13 +597,14 @@ fn click_and_apply_manager(
         layout_name: layout.name.clone(),
         name_draft: name.into(),
         layout_menu_open: draft.layout_menu_open,
+        personal_resource: draft.personal_resource_control(),
         name_dialog: draft.name_dialog,
         layout_names: ui_layout_data::layout_names(path).unwrap(),
         pending_delete: draft.pending_delete.clone(),
         preset: ui_layout_data::SYSTEM_PRESETS
             .iter()
             .any(|(name, _)| *name == layout.name),
-        dirty: draft.working != layout.elements,
+        dirty: draft.is_dirty(layout),
         ..Default::default()
     };
     let action = click_manager_button(state, button).expect("enabled button emits action");
@@ -614,9 +715,14 @@ fn hud_edit_exit_autosaves_pending_changes_and_reloads_like_save() {
             ] {
                 let mut layout = ui_layout_data::set_active_layout(path, 57, skin).unwrap();
                 if !preset {
-                    layout =
-                        ui_layout_data::create_layout(path, 57, "Custom", layout.elements.clone())
-                            .unwrap();
+                    layout = ui_layout_data::create_layout(
+                        path,
+                        57,
+                        "Custom",
+                        layout.elements.clone(),
+                        layout.settings,
+                    )
+                    .unwrap();
                 }
                 let mut draft = EditDraft::default();
                 draft.enter(&layout);
@@ -1012,7 +1118,14 @@ fn hudeditmodepolish_tracker_selection_follows_retail_default_height_below_heade
 fn hudnames_new_dialog_rejects_empty_names_without_action_or_persistence() {
     let path = std::env::temp_dir().join(format!("hudnames-invalid-{}.ron", std::process::id()));
     let layout = ui_layout_data::set_active_layout(&path, 57, "Modern").unwrap();
-    ui_layout_data::create_layout(&path, 58, "Raid Night", Default::default()).unwrap();
+    ui_layout_data::create_layout(
+        &path,
+        58,
+        "Raid Night",
+        Default::default(),
+        Default::default(),
+    )
+    .unwrap();
     for name in ["", "   ", "Modern", "Forever", "Raid Night", " Raid Night "] {
         let state = EditModePanelState {
             name_draft: name.into(),
@@ -1072,8 +1185,14 @@ fn hudnames_new_dialog_rejects_empty_names_without_action_or_persistence() {
 fn hudnames_delete_request_keeps_layout_and_active_selection() {
     let path = std::env::temp_dir().join(format!("hudnames-delete-{}.ron", std::process::id()));
     ui_layout_data::set_active_layout(&path, 57, "Forever").unwrap();
-    let layout =
-        ui_layout_data::create_layout(&path, 57, "Raid Night", Default::default()).unwrap();
+    let layout = ui_layout_data::create_layout(
+        &path,
+        57,
+        "Raid Night",
+        Default::default(),
+        Default::default(),
+    )
+    .unwrap();
     let mut draft = EditDraft::default();
     draft.enter(&layout);
     assert!(

@@ -62,7 +62,7 @@ Skipped Retail entries: all 25 below lack a registered native mover in our curre
 | PossessActionBar | `POSSESS_ACTION_BAR_LABEL` | — / Combat:6 | 345-351 |
 | EncounterBar | `ENCOUNTER_BAR_LABEL` | — / Combat:7 | 352-358 |
 | CooldownViewer | `COOLDOWN_VIEWER_LABEL` | — / Combat:8 | 359-368 |
-| PersonalResourceDisplay | `PERSONAL_RESOURCE_DISPLAY_LABEL` | — / Combat:9 | 369-378 |
+| PersonalResourceDisplay (mover now registered; advanced checkbox still absent) | `PERSONAL_RESOURCE_DISPLAY_LABEL` | — / Combat:9 | 369-378 |
 | EncounterEvents | `ENCOUNTER_EVENTS_LABEL` | — / Combat:10 | 379-388 |
 | DamageMeter | `DAMAGE_METER_LABEL` | — / Combat:11 | 389-398 |
 | TotemActionBar | `TOTEM_ACTION_BAR_LABEL` | — / Combat:13 | 399-405 |
@@ -149,7 +149,7 @@ Locked helper tests on that Rust revision: touched-crate `hud` filter **69 passe
 ## What it must do
 
 - [x] F10 toggles edit mode (World input mode only). Escape exits it, as a step after "close the top popup" and before "close all windows".
-- [x] Registered elements (by root frame name; absent or hidden frames are skipped): player frame, target frame, target of target, focus frame, cast bar (`PlayerCastingBarFrame`), action bars 1–5, status bar 1 (native `ExperienceBar`, Retail `MainStatusTrackingBarContainer`, [XP bar](xp-bar.md)), minimap, objective tracker, buffs, debuffs, party frames, raid frames, error text (`UIErrorsFrame`), micro menu, bags bar. Each has a default anchor (screen edge, corner or center).
+- [x] Registered elements (by root frame name; absent or hidden frames are skipped): player frame, [personal resource display](personal-resource-display.md), target frame, target of target, focus frame, cast bar (`PlayerCastingBarFrame`), action bars 1–5, status bar 1 (native `ExperienceBar`, Retail `MainStatusTrackingBarContainer`, [XP bar](xp-bar.md)), minimap, objective tracker, buffs, debuffs, party frames, raid frames, error text (`UIErrorsFrame`), micro menu, bags bar. Each has a default anchor (screen edge, corner or center).
 - [x] In edit mode each mounted element shows a selection box; the selected one uses selected art and its name. Idle highlights are unlabelled; hover shows edit instructions (see offline polish above).
 - [x] The objective tracker's selection box follows Retail's container height, not the content-height frame: in its default position (no saved placement) it reaches `max(parentHeight + offsetY, 20)` tracker units (`ObjectiveTrackerContainerMixin:UpdateHeight`, `Blizzard_ObjectiveTrackerContainer.lua:203-209`), and its label is centred in it as Retail's `setAllPoints` Label is (`EditModeSystemTemplates.xml:41`), so it does not cover the "All Objectives" header. At 1920×1080: Modern (0, 275) box 805 tall; Forever top 272 (268 + 4 × 260/288 = 271.61, pixel-rounded; the tracker sits under the minimap, see the Forever tracker item), 703 tall, ending at 1080 tracker units (975). A moved tracker keeps its content-height box; Retail's moved height (`max(editModeHeight or 800, content)`, `:190-200`) needs the tracker Height setting, which is not implemented.
 - [x] Dragging an element snaps its top-left to an 8-unit grid, then to a screen edge within 8 units, and clamps it to the screen.

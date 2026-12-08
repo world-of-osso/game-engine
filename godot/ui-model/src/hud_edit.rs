@@ -1,7 +1,9 @@
 //! Edit-mode drafts and mouse geometry, independent of native rendering and persistence.
 use crate::hud_edit_component::{EditModeSelectionBox, PANEL_H, PANEL_TITLE_H, PANEL_W};
-use crate::hud_edit_elements::element_by_key;
-use game_engine_core::ui_layout_data::{ActiveLayout, HudAnchor, SavedElement};
+use crate::hud_edit_elements::{PERSONAL_RESOURCE_DISPLAY_KEY, element_by_key};
+use game_engine_core::ui_layout_data::{
+    ActiveLayout, HudAnchor, LayoutSettings, PersonalResourceVisibility, SavedElement,
+};
 use std::collections::BTreeMap;
 
 pub const SNAP_GRID: f32 = 8.0;
@@ -78,6 +80,8 @@ pub enum LayoutNameOperation {
 pub struct EditDraft {
     pub active: bool,
     pub working: Placements,
+    pub settings: LayoutSettings,
+    pub personal_resource_menu_open: bool,
     pub selected: Option<String>,
     pub drag: Option<Drag>,
     pub hovered: Option<String>,
@@ -93,12 +97,25 @@ impl EditDraft {
     pub fn enter(&mut self, layout: &ActiveLayout) {
         self.active = true;
         self.working = layout.elements.clone();
+        self.settings = layout.settings;
+        self.personal_resource_menu_open = false;
         self.selected = None;
         self.drag = None;
         self.pending_delete = None;
         self.layout_menu_open = false;
         self.name_dialog = None;
         self.name_draft.clear();
+    }
+
+    pub fn personal_resource_control(&self) -> Option<(PersonalResourceVisibility, bool)> {
+        (self.selected.as_deref() == Some(PERSONAL_RESOURCE_DISPLAY_KEY)).then_some((
+            self.settings.personal_resource_visibility,
+            self.personal_resource_menu_open,
+        ))
+    }
+
+    pub fn is_dirty(&self, layout: &ActiveLayout) -> bool {
+        self.working != layout.elements || self.settings != layout.settings
     }
 
     /// Clear transient editor state after the host persists pending changes.
@@ -117,6 +134,7 @@ impl EditDraft {
                 at[0] >= x && at[0] <= x + w && at[1] >= y && at[1] <= y + h
             })
             .min_by(|a, b| (a.rect[2] * a.rect[3]).total_cmp(&(b.rect[2] * b.rect[3])));
+        self.personal_resource_menu_open = false;
         self.selected = hit.map(|entry| entry.key.clone());
         self.drag = hit.map(|entry| Drag {
             key: entry.key.clone(),
@@ -179,6 +197,7 @@ impl EditDraft {
             .is_some_and(|key| movers.contains(&key))
         {
             self.selected = None;
+            self.personal_resource_menu_open = false;
         }
         if self
             .drag
@@ -199,6 +218,10 @@ impl EditDraft {
     pub fn reset_selected(&mut self) {
         if let Some(key) = &self.selected {
             self.working.remove(key);
+            if key == PERSONAL_RESOURCE_DISPLAY_KEY {
+                self.settings.personal_resource_visibility = Default::default();
+                self.personal_resource_menu_open = false;
+            }
         }
         self.drag = None;
     }

@@ -20,7 +20,7 @@ pub(crate) fn publish_account_settings(settings: BTreeMap<String, bool>) {
     SHOW_SYSTEMS.with(|value| *value.borrow_mut() = settings);
 }
 
-pub(super) fn editor_active() -> bool {
+pub(crate) fn editor_active() -> bool {
     EDITOR_ACTIVE.with(Cell::get)
 }
 

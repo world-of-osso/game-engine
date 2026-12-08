@@ -4,6 +4,8 @@
 
 use game_engine_core::ui_layout_data::HudAnchor;
 
+pub const PERSONAL_RESOURCE_DISPLAY_KEY: &str = "personal_resource_display";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EditModeElement {
     /// Stable layout key.
@@ -56,6 +58,12 @@ pub const EDIT_MODE_ELEMENTS: &[EditModeElement] = &[
         "player_frame",
         "Player Frame",
         "PlayerFrame",
+        HudAnchor::Bottom,
+    ),
+    element(
+        PERSONAL_RESOURCE_DISPLAY_KEY,
+        "Personal Resource Display",
+        crate::inworld_unit_frames_component::personal_resource_display::FRAME_NAME,
         HudAnchor::Bottom,
     ),
     element(

@@ -147,8 +147,14 @@ mod tests {
                 offset: [96.0, -240.0],
             },
         )]);
-        let created =
-            ui_layout_data::create_layout(&first, 30, "HudPersistent", elements.clone()).unwrap();
+        let created = ui_layout_data::create_layout(
+            &first,
+            30,
+            "HudPersistent",
+            elements.clone(),
+            Default::default(),
+        )
+        .unwrap();
         assert_eq!(created.elements, elements);
         assert_eq!(
             ui_layout_data::layout_names(&first).unwrap(),

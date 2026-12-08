@@ -2,6 +2,7 @@
 //! (Retail `EditModeManagerFrame`-like).
 
 pub use crate::hud_edit::LayoutNameOperation;
+use game_engine_core::ui_layout_data::PersonalResourceVisibility;
 use std::collections::BTreeMap;
 use ui_toolkit::rsx;
 use ui_toolkit::screen::SharedContext;
@@ -30,6 +31,24 @@ pub const ACTION_EDIT_MODE_EXIT: &str = "edit_mode_exit";
 pub const ACTION_EDIT_MODE_RESET: &str = "edit_mode_reset";
 pub const ACTION_EDIT_MODE_CONFIRM_DELETE: &str = "edit_mode_confirm_delete";
 pub const ACTION_EDIT_MODE_CANCEL_DELETE: &str = "edit_mode_cancel_delete";
+pub const ACTION_EDIT_MODE_PRD_MENU: &str = "edit_mode_prd_menu";
+pub const PRD_VISIBILITY_CHOICES: &[(PersonalResourceVisibility, &str, &str)] = &[
+    (
+        PersonalResourceVisibility::Always,
+        "Always",
+        "edit_mode_prd_always",
+    ),
+    (
+        PersonalResourceVisibility::InCombat,
+        "In Combat",
+        "edit_mode_prd_in_combat",
+    ),
+    (
+        PersonalResourceVisibility::Hidden,
+        "Hidden",
+        "edit_mode_prd_hidden",
+    ),
+];
 
 /// Retail EditModeSystemSelectionLayout uses 16-unit atlas pieces offset by 8.
 /// Map the authored pieces to 8-unit inset corners, preserving mover bounds.
@@ -111,6 +130,8 @@ pub struct EditModePanelState {
     pub layout_name: String,
     pub name_draft: String,
     pub layout_menu_open: bool,
+    /// Selected Personal Resource Display's settings and dropdown state.
+    pub personal_resource: Option<(PersonalResourceVisibility, bool)>,
     pub name_dialog: Option<LayoutNameOperation>,
     pub layout_names: Vec<String>,
     pub pending_delete: Option<String>,
@@ -301,6 +322,7 @@ pub fn edit_mode_panel_screen(ctx: &SharedContext) -> Element {
             {panel_text("EditModeManagerFrameTitle", "Edit Mode", 16.0, COLOR_TITLE, 14.0)}
             {layout_dropdown(state, interactive)}
             {layout_menu(state)}
+            {personal_resource_settings(state, interactive)}
             {panel_button("EditModeManagerFrameNew", "New", ACTION_EDIT_MODE_NAME_NEW, BUTTON_SIDE_INSET, 188.0, action_width, interactive)}
             {panel_button("EditModeManagerFrameRename", "Rename", ACTION_EDIT_MODE_NAME_RENAME, BUTTON_SIDE_INSET + action_step, 188.0, action_width, user_layout)}
             {panel_button("EditModeManagerFrameDelete", "Delete", ACTION_EDIT_MODE_DELETE, BUTTON_SIDE_INSET + 2.0 * action_step, 188.0, action_width, user_layout)}
@@ -498,6 +520,86 @@ fn layout_dropdown(state: &EditModePanelState, enabled: bool) -> Element {
             ..Default::default()
         },
     ))
+}
+
+fn personal_resource_settings(state: &EditModePanelState, enabled: bool) -> Element {
+    use crate::menu_primitives::{DropdownButton, DropdownState, dropdown_button_with_state};
+    let Some((visibility, open)) = state.personal_resource else {
+        return Element::default();
+    };
+    let &(_, label, _) = PRD_VISIBILITY_CHOICES
+        .iter()
+        .find(|(mode, _, _)| *mode == visibility)
+        .expect("Every Personal Resource Display visibility mode has a choice");
+    let dropdown = fullscreen_dialog_elements(dropdown_button_with_state(
+        DropdownButton {
+            frame_name: "EditModePrdVisibilityDropdown",
+            label_name: "EditModePrdVisibilityText",
+            arrow_name: "EditModePrdVisibilityArrow",
+            text: label,
+            width: PRD_MENU_WIDTH,
+            height: 25.0,
+            x: PRD_MENU_X,
+            y: -52.0,
+            background_color: "",
+            text_color: "",
+            arrow_color: "",
+            onclick: Some(ACTION_EDIT_MODE_PRD_MENU),
+        },
+        DropdownState {
+            open,
+            enabled,
+            ..Default::default()
+        },
+    ));
+    rsx! {
+        fontstring {
+            name: "EditModePrdVisibilityLabel", width: 88.0, height: 25.0,
+            text: "Visibility", font: GameFont::FrizQuadrata, font_size: 12.0,
+            font_color: COLOR_TEXT, justify_h: "RIGHT",
+            strata: FrameStrata::FullscreenDialog,
+            pos_type: "absolute", left: {PRD_MENU_X - 98.0}, top: 52.0,
+        }
+        {dropdown}
+        {personal_resource_menu(visibility, open && enabled)}
+    }
+}
+
+const PRD_MENU_X: f32 = 303.0;
+const PRD_MENU_WIDTH: f32 = 132.0;
+
+fn personal_resource_menu(visibility: PersonalResourceVisibility, open: bool) -> Element {
+    use crate::menu_primitives::{ContextMenuItem, MenuElementKind, menu_element};
+    if !open {
+        return Element::default();
+    }
+    let height = 8.0 + PRD_VISIBILITY_CHOICES.len() as f32 * 20.0 + 15.0;
+    let mut rows = crate::selection_list::menu_background(
+        "EditModePrdVisibilityMenuBackground".into(),
+        (PRD_MENU_WIDTH, height),
+    );
+    for (index, &(mode, label, action)) in PRD_VISIBILITY_CHOICES.iter().enumerate() {
+        rows.extend(fullscreen_dialog_elements(menu_element(
+            ContextMenuItem {
+                name: &format!("EditModePrdVisibilityChoice{index}"),
+                label,
+                action,
+            },
+            MenuElementKind::Radio {
+                checked: mode == visibility,
+            },
+            true,
+            (8.0, 8.0 + index as f32 * 20.0, PRD_MENU_WIDTH - 16.0, 20.0),
+        )));
+    }
+    rsx! {
+        r#frame {
+            name: "EditModePrdVisibilityMenu", width: PRD_MENU_WIDTH, height,
+            left: PRD_MENU_X, top: 77.0, pos_type: "absolute",
+            strata: FrameStrata::FullscreenDialog, frame_level: 90,
+            {rows}
+        }
+    }
 }
 
 fn layout_menu(state: &EditModePanelState) -> Element {

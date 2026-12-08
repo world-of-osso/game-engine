@@ -1,8 +1,11 @@
 //! Retail Personal Resource Display (Blizzard_PersonalResourceDisplay) at the Modern Edit
 //! Mode preset, enabled by the `nameplateShowSelf` option.
 
+use game_engine_core::ui_layout_data::PersonalResourceVisibility;
 use game_engine_ui_model::inworld_unit_frames_component::class_bars::{ClassBarView, settled_view};
-use game_engine_ui_model::inworld_unit_frames_component::personal_resource_display::PersonalResourceDisplayState;
+use game_engine_ui_model::inworld_unit_frames_component::personal_resource_display::{
+    DisplayVisibility, FRAME_NAME, PersonalResourceDisplayState,
+};
 use game_engine_ui_model::inworld_unit_frames_component::{
     InWorldUnitFramesState, UnitFrameMenuState, UnitFrameState, inworld_unit_frames_screen,
 };
@@ -62,7 +65,78 @@ fn hovering(
     let class_bar: Option<ClassBarView> =
         ClassBarResource::for_player(powers, None, player).and_then(|r| settled_view(&r));
     let health = (health_fraction * 1000.0, 1000.0);
-    PersonalResourceDisplayState::for_player(enabled, player, health, powers, class_bar, hovered)
+    let visibility = DisplayVisibility {
+        enabled,
+        ..Default::default()
+    };
+    PersonalResourceDisplayState::for_player(visibility, player, health, powers, class_bar, hovered)
+}
+
+fn combat_visibility(
+    setting: PersonalResourceVisibility,
+    edit_preview: bool,
+    enabled: bool,
+) -> [bool; 2] {
+    let powers = UnitPowers {
+        entries: vec![entry(PowerType::Mana, 800, 1000)],
+        ..Default::default()
+    };
+    let visibility = DisplayVisibility {
+        enabled,
+        setting,
+        edit_preview,
+    };
+    [false, true].map(|in_combat| {
+        let mage = ClassBarPlayer {
+            in_combat,
+            ..player(MAGE, Some(FROST))
+        };
+        let state = PersonalResourceDisplayState::for_player(
+            visibility,
+            &mage,
+            (850.0, 1000.0),
+            &powers,
+            None,
+            None,
+        );
+        shown(&frames(state), FRAME_NAME)
+    })
+}
+
+#[test]
+fn always_shows_in_and_out_of_combat() {
+    assert_eq!(
+        PersonalResourceVisibility::default(),
+        PersonalResourceVisibility::Always
+    );
+    assert_eq!(
+        combat_visibility(PersonalResourceVisibility::Always, false, true),
+        [true, true]
+    );
+}
+
+#[test]
+fn in_combat_mode_follows_the_player_combat_flag() {
+    assert_eq!(
+        combat_visibility(PersonalResourceVisibility::InCombat, false, true),
+        [false, true]
+    );
+}
+
+#[test]
+fn hidden_mode_never_shows_during_play() {
+    assert_eq!(
+        combat_visibility(PersonalResourceVisibility::Hidden, false, true),
+        [false, false]
+    );
+}
+
+#[test]
+fn edit_mode_previews_a_hidden_display_even_if_the_option_is_off() {
+    assert_eq!(
+        combat_visibility(PersonalResourceVisibility::Hidden, true, false),
+        [true, true]
+    );
 }
 
 fn frames(display: Option<PersonalResourceDisplayState>) -> FrameRegistry {

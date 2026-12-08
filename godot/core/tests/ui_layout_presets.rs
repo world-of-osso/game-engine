@@ -202,7 +202,14 @@ fn forever_default_layout_created_after_migration_survives_reload() {
         },
     )]
     .into();
-    let created = create_layout(&path, 17, "After migration", elements).unwrap();
+    let created = create_layout(
+        &path,
+        17,
+        "After migration",
+        elements,
+        LayoutSettings::default(),
+    )
+    .unwrap();
     let settings = LayoutSettings {
         show_micro_menu: Some(true),
         ..Default::default()

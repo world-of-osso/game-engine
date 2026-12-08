@@ -1,7 +1,7 @@
 //! Canonical UI layout file operation shared with the legacy client schema.
 mod edit_layouts;
 pub use edit_layouts::{
-    create_layout, delete_layout, edit_mode_account_settings, rename_layout, save_layout_elements,
+    create_layout, delete_layout, edit_mode_account_settings, rename_layout, save_layout_draft,
     set_edit_mode_system_shown,
 };
 use serde::{Deserialize, Serialize};
@@ -180,6 +180,15 @@ impl PartyFrameSettings {
     }
 }
 
+/// `Enum.PersonalResourceDisplayVisibleSetting` (Edit Mode → Personal Resource Display).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PersonalResourceVisibility {
+    #[default]
+    Always,
+    InCombat,
+    Hidden,
+}
+
 /// A layout's per-system settings over its preset: every field absent means the preset's
 /// own value, so a file saved before a setting existed loads unchanged.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -199,6 +208,7 @@ pub struct LayoutSettings {
     pub chat: FrameSizeSettings,
     /// [`DAMAGE_METER_WIDTH_RANGE`] × [`DAMAGE_METER_HEIGHT_RANGE`].
     pub damage_meter: FrameSizeSettings,
+    pub personal_resource_visibility: PersonalResourceVisibility,
 }
 
 /// The art a layout draws its frames with: Retail atlases, or Forever's set-1 re-skin.
