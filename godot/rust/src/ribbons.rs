@@ -15,6 +15,7 @@ use godot::{
 };
 use std::path::Path;
 
+mod priorities;
 mod priority;
 
 struct RibbonMaterial {

@@ -1,4 +1,4 @@
-const SOURCE_PLANES: &[i16] = include!("priorities.in");
+use super::priorities::SOURCE_PLANES;
 
 pub(super) fn render_priority(plane: i16) -> Result<i32, String> {
     map_rank(SOURCE_PLANES, plane).ok_or_else(|| {
