@@ -8,6 +8,8 @@ The server owns world progress, approved text, campaigns and resets. The native 
 
 `survival_story.rs` compares the current view with the last shown view before updating its RegistryUi. The chapter toast uses the existing timed alpha progression. Radio messages use the shared [[survival-hordes]] TalkingHead model host, not a second portrait implementation.
 
+The scenario tracker renders a progress-bar criterion when `ScenarioProgress` carries the existing `ACHIEVEMENT_CRITERION_FLAG_PROGRESS_BAR`. The server sends Horde Pressure with that flag only during reclamation. The tracker displays the percentage of the authoritative maximum and does not mark the pressure as complete. A replacement scenario snapshot without the criterion removes the bar; no protocol layout changes.
+
 ## Act II: work at story objects
 
 Using a granary or the signal-tower worksite starts the existing field-work cast. `SurvivalFieldWorkProgress` provides the approved title and a Retail item ID for the icon. `SurvivalFieldWorkFailed` carries the approved refusal to UIErrorsFrame. The client does not infer a title from the object entry. The server owns duration, eligibility, interruption and contribution; the client sends the same object-use and cancel requests it sends for the other field activities.
