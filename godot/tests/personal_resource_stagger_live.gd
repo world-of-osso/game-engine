@@ -29,9 +29,11 @@ func run_test() -> void:
 	if error != "":
 		fail(error)
 		return
-	if not await enter_world() or not await select_brewmaster() or not await enable_option():
+	if not await enter_world():
 		return
 	local_id = client.account_state().local_player_id
+	if not await select_brewmaster() or not await enable_option():
+		return
 	if not await wait_until(func(): return visible(ALTERNATE) and not visible(FILL), 5000, "empty Stagger bar"):
 		return
 	await capture("01-stagger-empty.png")
@@ -64,18 +66,27 @@ func select_brewmaster() -> bool:
 			return false
 		if not await wait_until(func(): return client.spells_state().spec == BREWMASTER, 10000, "Brewmaster specialization"):
 			return false
-	var learned := func(): return client.spells_state().known.has(STAGGER)
-	if learned.call():
+	if stagger_selected():
 		return true
 	await press(KEY_N)
 	if not await wait_until(func(): return control_visible("SpellBookUI", STAGGER_NODE), 10000, "Stagger talent node"):
 		return false
 	await click(control("SpellBookUI", STAGGER_NODE))
 	await click(control("SpellBookUI", "TalentApply"))
-	if not await wait_until(learned, 10000, "learned Stagger talent"):
+	if not await wait_until(stagger_selected, 10000, "server-confirmed Stagger talent"):
 		return false
 	await press(KEY_N)
 	return true
+
+func stagger_selected() -> bool:
+	var query: Dictionary = client.spell_priority_state(local_id, PackedInt32Array([STAGGER]))
+	var state = JSON.parse_string(query.get("state_json", ""))
+	if not state is Dictionary or not state.get("trait_config") is Dictionary:
+		return false
+	for entry: Dictionary in state.trait_config.entries:
+		if entry.node_id == 109827 and entry.entry_id == 136086 and entry.rank > 0:
+			return true
+	return false
 
 func take_stagger_damage() -> bool:
 	var attacker := OS.get_environment("PRD_ATTACKER")
@@ -94,7 +105,7 @@ func take_stagger_damage() -> bool:
 			continue
 		var known: Array = client.spells_state().known
 		client.use_spell(PROVOKE if known.has(PROVOKE) else TIGER_PALM)
-		for frame in range(180):
+		for _frame in range(180):
 			await process_frame
 			if in_combat() and visible(FILL):
 				return true
