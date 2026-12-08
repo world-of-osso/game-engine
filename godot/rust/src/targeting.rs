@@ -19,7 +19,7 @@ use game_engine_ui_model::inworld_unit_frames_component::class_bars::{
     ClassBarAnimator, ClassBarView,
 };
 use game_engine_ui_model::inworld_unit_frames_component::personal_resource_display::{
-    self, PersonalResourceDisplayState,
+    self, DisplayVisibility, PersonalResourceDisplayState,
 };
 use game_engine_ui_model::inworld_unit_frames_component::{
     InWorldUnitFramesState, PetFrameState, PowerBarState, SmallUnitFrameState, UnitFrameMenuState,
@@ -571,26 +571,28 @@ fn player_class_resource(unit: Unit, spec: Option<u32>) -> Option<ClassBarResour
 }
 
 /// PersonalResourceDisplayFrame with its own class frame, fed like the PlayerFrame's;
-/// `None` while the `nameplateShowSelf` option is off.
+/// `None` when the active layout hides the display outside its Edit Mode preview.
 fn personal_resource_state(
-    enabled: bool,
+    visibility: DisplayVisibility,
     unit: Unit,
     spec: Option<u32>,
     class_frame: &mut ClassBarAnimator,
     now: f64,
     hovered: Option<&str>,
 ) -> Option<PersonalResourceDisplayState> {
-    if !enabled {
+    let player = class_bar_player(unit, spec)?;
+    if !visibility.shown(player.in_combat) {
         return None;
     }
-    let player = class_bar_player(unit, spec)?;
     let powers = unit.get::<UnitPowers>().cloned().unwrap_or_default();
     let resource = ClassBarResource::for_player(&powers, unit.get::<UnitRunes>(), &player);
     let class_bar = class_frame.update_received(unit.server_id, resource.as_ref(), now);
     let health = unit
         .get::<Health>()
         .map_or((0.0, 0.0), |health| (health.current, health.max));
-    PersonalResourceDisplayState::for_player(enabled, &player, health, &powers, class_bar, hovered)
+    PersonalResourceDisplayState::for_player(
+        visibility, &player, health, &powers, class_bar, hovered,
+    )
 }
 
 /// `TargetOfTargetMixin:Update` (TargetFrame.lua:889-892): the target's own target, a
@@ -1035,7 +1037,11 @@ impl GameClient {
             .and_then(|id| self.replica.unit(id))
             .and_then(|unit| {
                 personal_resource_state(
-                    self.client_options.hud.personal_resource_display,
+                    DisplayVisibility {
+                        enabled: self.client_options.hud.personal_resource_display,
+                        setting: self.ui_layout.settings.personal_resource_visibility,
+                        edit_preview: crate::ui::hud_edit_layout::editor_active(),
+                    },
                     unit,
                     self.account.spells.spec(),
                     &mut self.targeting.personal_class_bar,

@@ -30,6 +30,10 @@ The manager's optional-system checkboxes use Retail's basic order, filtered to r
 
 `apply_manager_action` is the persisted transition used by native clicks and CPU behavioral tests. The tests dispatch through the registry's actual enabled-button action queue before applying draft, layout cycling and RON changes; they do not instantiate a live `GameClient`. `capture_ui_screen.gd` shares its two-skin offline capture function with the live fixture, then clears transient preview state before `GameClient` creation. `hud_edit_live.gd` exercises native keys, mouse down/motion/up, Save, Escape, reset/discard and normal logout/login relog; it never writes mover offsets directly.
 
+### Personal Resource Display visibility
+
+The selected Personal Resource Display mover exposes Visibility in the manager. That choice stays in `EditDraft.settings` until Save or Exit writes settings and placement together to the active layout. The normal HUD reads the saved mode and the local player's replicated combat flag; the editor previews the frame so a hidden display is still selectable. [Personal Resource Display](../../specs/personal-resource-display.md) owns the Retail choices and acceptance conditions. The [live fixture](../../../godot/tests/personal_resource_display_live.gd) uses replicated combat state, not `PlayerCombatIcon`, which the Forever player frame does not mount.
+
 ## Fractional opacity boundary
 
 The pinned sibling `ui-toolkit-macros` parser truncates fractional numeric literals (`parse_attr_value`, `LitFloat` branch). The mover's literal `alpha: 0.7` therefore produced zero opacity despite correct art and geometry; waiting for textures did not fix it. The authorized client code uses the macro's numeric-expression path, `alpha: {0.7}`, and tests effective projected opacity. The dependency is outside this change's authorized paths; retire this syntax constraint when its literal parser preserves fractions.

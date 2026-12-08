@@ -8,8 +8,8 @@ extends SceneTree
 ##   PRD_SHOTS                  screenshot directory
 ## Off by default (`nameplateShowSelf` 0). Options → HUD → Personal Resource Display, Done,
 ## saves `nameplateShowSelf: true` and shows PersonalResourceDisplayFrame (health, energy and
-## its own five combo points) at the Modern preset; the fixture then fights a worg with
-## Sinister Strike and captures the display in combat with a lit combo point.
+## its own five combo points). Edit Mode sets In Combat and saves a player layout.
+## The fixture captures before and during real combat with a worg using Sinister Strike.
 
 const PASSWORD := "fbtest"
 const MOB := "Blackrock Worg"
@@ -37,6 +37,8 @@ func run_test() -> void:
 	DirAccess.make_dir_recursive_absolute(shots)
 	client = load("res://scenes/client.tscn").instantiate()
 	root.add_child(client)
+	if not await wait_until(func(): return not client.account_state().assets_starting, 180000, "asset startup"):
+		return
 	var error = client.connect_account(server, account, PASSWORD, false)
 	if error != "":
 		fail("Fixture connection: " + error)
@@ -58,11 +60,18 @@ func run_test() -> void:
 		fail("A rogue shows an alternate power bar or a sixth point")
 		return
 	dump()
-	await capture("01-enabled.png")
+	await capture("01-always.png")
+	if not await select_in_combat():
+		return
+	if in_combat() or visible("PersonalResourceDisplayFrame"):
+		fail("Expected the player out of combat and the display hidden before the fight")
+		return
+	dump()
+	await capture("02-out-of-combat.png")
 	if not await fight():
 		return
 	dump()
-	await capture("02-combat.png")
+	await capture("03-in-combat.png")
 	print("FIXTURE PRD_LIVE_DONE")
 	client.free()
 	quit(0)
@@ -72,13 +81,15 @@ func enable_option() -> bool:
 	await press(KEY_ESCAPE)
 	if not await wait_until(func(): return control("GameMenuUI", "MenuBtnOptions") != null, 5000, "game menu"):
 		return false
-	for name in ["MenuBtnOptions", "OptionsTabhud", "ToggleSwitchpersonal_resource_display", "OptionsCloseButton"]:
-		var target := control("GameMenuUI", name)
-		if target == null or not target.is_visible_in_tree():
-			fail("Options control absent: " + name)
+	for name in ["MenuBtnOptions", "OptionsTabhud"]:
+		if not await wait_until(func(): return control_visible("GameMenuUI", name), 5000, name):
 			return false
-		await click(target)
-	if control("GameMenuUI", "MenuBtnResume") != null:
+		await click(control("GameMenuUI", name))
+	if not await scroll_to_option("ToggleSwitchpersonal_resource_display"):
+		return false
+	await click(control("GameMenuUI", "ToggleSwitchpersonal_resource_display"))
+	await click(control("GameMenuUI", "OptionsCloseButton"))
+	if control_visible("GameMenuUI", "MenuBtnResume"):
 		await click(control("GameMenuUI", "MenuBtnResume"))
 	var path := OS.get_environment("XDG_CONFIG_HOME").path_join("world-of-osso/options_settings.ron")
 	var file := FileAccess.get_file_as_string(path).replace(" ", "")
@@ -86,6 +97,43 @@ func enable_option() -> bool:
 		fail("Options did not save nameplateShowSelf: " + path)
 		return false
 	print("FIXTURE OPTION nameplateShowSelf:true saved")
+	return true
+
+func scroll_to_option(name: String) -> bool:
+	var list := control("GameMenuUI", "OptionsContentScroll")
+	if list == null:
+		fail("HUD Options scroll list is absent")
+		return false
+	var viewport := list.get_global_rect()
+	var point := viewport.get_center()
+	await move_mouse(point)
+	for step in range(16):
+		var target := control("GameMenuUI", name)
+		if target != null and target.is_visible_in_tree() and viewport.has_point(target.get_global_rect().get_center()):
+			return true
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.position = point
+		wheel.global_position = point
+		wheel.pressed = true
+		root.push_input(wheel, true)
+		await process_frame
+		await process_frame
+	fail("HUD Options did not scroll to " + name)
+	return false
+
+func select_in_combat() -> bool:
+	await press(KEY_F10)
+	var mover := "EditModeSelection_personal_resource_display"
+	if not await wait_until(func(): return control("HudEditUI", mover) != null, 5000, "Personal Resource Display mover"):
+		return false
+	for name in [mover, "EditModePrdVisibilityDropdown", "EditModePrdVisibilityChoice1", "EditModeManagerFrameSave", "EditModeManagerFrameExit"]:
+		if not await wait_until(func(): return control("HudEditUI", name) != null, 5000, name):
+			return false
+		await click(control("HudEditUI", name))
+	if not await wait_until(func(): return not visible("PersonalResourceDisplayFrame"), 5000, "In Combat visibility after exit"):
+		return false
+	print("FIXTURE EDIT_MODE saved In Combat and exited")
 	return true
 
 ## Tab to a worg in melee reach and Sinister Strike it until in combat with a lit combo point.
@@ -105,14 +153,12 @@ func fight() -> bool:
 		return false
 	# Sinister Strike starts the fight and awards a combo point.
 	var deadline := Time.get_ticks_msec() + 20000
-	while Time.get_ticks_msec() < deadline and not (lit(0) and visible("PlayerCombatIcon")):
+	while Time.get_ticks_msec() < deadline and not (in_combat() and lit(0)):
 		await press(BAR_KEYS[strike])
-		await wait_frames(30)
-	if not (lit(0) and visible("PlayerCombatIcon")):
-		fail("No combat with a lit combo point: combat=%s lit=%s %s" % [visible("PlayerCombatIcon"), lit(0), client.target_state()])
+		await wait_frames(12)
+	if not (in_combat() and visible("PersonalResourceDisplayFrame") and lit(0)):
+		fail("Combat proof failed: combat=%s display=%s lit=%s %s" % [in_combat(), visible("PersonalResourceDisplayFrame"), lit(0), client.target_state()])
 		return false
-	# Let the point's activate animation settle.
-	await wait_frames(90)
 	print("FIXTURE COMBAT target=%s lit=%s" % [client.target_state().target_name, range(5).filter(func(i): return lit(i))])
 	return true
 
@@ -132,35 +178,41 @@ func worg_in_reach() -> int:
 func lit(index: int) -> bool:
 	return visible(PIP % index + "IconUncharged")
 
+# The combat icon exists only in Modern; use the replicated player combat state.
+func in_combat() -> bool:
+	return client.assisted_combat_state().in_combat
+
 func dump() -> void:
-	for name in ["PersonalResourceDisplayFrame", "PersonalResourceDisplayHealthBar", "PersonalResourceDisplayHealthBarFill", "PersonalResourceDisplayPowerBar", "PersonalResourceDisplayPowerBarFill", "PersonalResourceDisplayClassFrame", "PlayerCombatIcon"]:
+	print("FIXTURE PLAYER in_combat=", in_combat())
+	for name in ["PersonalResourceDisplayFrame", "PersonalResourceDisplayHealthBar", "PersonalResourceDisplayHealthBarFill", "PersonalResourceDisplayPowerBar", "PersonalResourceDisplayPowerBarFill", "PersonalResourceDisplayClassFrame"]:
 		var node := control("UnitFramesUI", name)
 		print("FIXTURE %s visible=%s rect=%s" % [name, node != null and node.is_visible_in_tree(), node.get_global_rect() if node != null else null])
 
 func visible(name: String) -> bool:
-	var node := control("UnitFramesUI", name)
+	return control_visible("UnitFramesUI", name)
+
+func control_visible(host: String, name: String) -> bool:
+	var node := control(host, name)
 	return node != null and node.is_visible_in_tree()
 
 func enter_world() -> bool:
-	var deadline := Time.get_ticks_msec() + 60000
-	var ui = null
-	while Time.get_ticks_msec() < deadline:
-		await process_frame
-		var state: Dictionary = client.account_state()
-		ui = client.get_node_or_null("CharacterSelectUI")
-		if state.reply_received and state.screen == "CharacterSelect" and state.character_count >= 1 and ui != null:
-			break
-	if ui == null:
-		fail("No character select: " + str(client.account_state()))
+	var roster_ready := func() -> bool:
+		return client.account_state().screen == "CharacterSelect" \
+			and control_visible("CharacterSelectUI", "CharCard_0") \
+			and control_visible("CharacterSelectUI", "EnterWorld")
+	if not await wait_until(roster_ready, 120000, "visible character select controls"):
 		return false
-	await click(ui.find_child("CharCard_0", true, false))
-	await click(ui.find_child("EnterWorld", true, false))
-	deadline = Time.get_ticks_msec() + 300000
+	await click(control("CharacterSelectUI", "CharCard_0"))
+	await click(control("CharacterSelectUI", "EnterWorld"))
+	var deadline := Time.get_ticks_msec() + 300000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var state: Dictionary = client.account_state()
 		if state.screen == "InWorld" and state.local_player_position != null and state.terrain.pending_count == 0 and not state.terrain.parsed_tiles.is_empty():
-			print("FIXTURE IN_WORLD at ", state.local_player_position)
+			if state.ui_skin != "Forever":
+				fail("Expected Forever UI, got " + str(state.ui_skin))
+				return false
+			print("FIXTURE IN_WORLD skin=%s position=%s" % [state.ui_skin, state.local_player_position])
 			await wait_frames(60)
 			return true
 	fail("Timed out entering the world: " + str(client.account_state()))

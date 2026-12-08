@@ -168,13 +168,14 @@ impl GameClient {
             layout_name: self.ui_layout.name.clone(),
             name_draft: self.hud_editor.draft.name_draft.clone(),
             layout_menu_open: self.hud_editor.draft.layout_menu_open,
+            personal_resource: self.hud_editor.draft.personal_resource_control(),
             name_dialog: self.hud_editor.draft.name_dialog,
             layout_names: ui_layout_data::layout_names(&self.account.hud_layout_path()?)?,
             pending_delete: self.hud_editor.draft.pending_delete.clone(),
             preset: SYSTEM_PRESETS
                 .iter()
                 .any(|(name, _)| *name == self.ui_layout.name),
-            dirty: self.hud_editor.draft.working != self.ui_layout.elements,
+            dirty: self.hud_editor.draft.is_dirty(&self.ui_layout),
             status: self.hud_editor.status.clone(),
             position: self.hud_editor.draft.panel_position.or_else(|| {
                 find_panel_position(self.hud_edit_screen_size(), &self.hud_editor.boxes)
@@ -402,8 +403,14 @@ pub(crate) fn apply_manager_action(
         persist_system_visibility(path, key, draft)?;
         return Ok(None);
     }
+    if apply_personal_resource_action(draft, action) {
+        return Ok(None);
+    }
     match action {
-        ACTION_EDIT_MODE_LAYOUT_MENU => draft.layout_menu_open = !draft.layout_menu_open,
+        ACTION_EDIT_MODE_LAYOUT_MENU => {
+            draft.layout_menu_open = !draft.layout_menu_open;
+            draft.personal_resource_menu_open = false;
+        }
         ACTION_EDIT_MODE_NAME_NEW | ACTION_EDIT_MODE_NAME_RENAME => {
             if action == ACTION_EDIT_MODE_NAME_RENAME
                 && SYSTEM_PRESETS.iter().any(|(name, _)| *name == layout.name)
@@ -432,8 +439,7 @@ pub(crate) fn apply_manager_action(
                 LayoutNameOperation::New => ACTION_EDIT_MODE_NEW,
                 LayoutNameOperation::Rename => ACTION_EDIT_MODE_RENAME,
             };
-            let updated =
-                persist_manager_layout(path, id, action, name, layout, draft.working.clone())?;
+            let updated = persist_manager_layout(path, id, action, name, layout, draft)?;
             draft.enter(&updated);
             return Ok(Some(updated));
         }
@@ -457,14 +463,14 @@ pub(crate) fn apply_manager_action(
             return Ok(Some(updated));
         }
         ACTION_EDIT_MODE_EXIT => {
-            let saved = if draft.working != layout.elements {
+            let saved = if draft.is_dirty(layout) {
                 Some(persist_manager_layout(
                     path,
                     id,
                     ACTION_EDIT_MODE_SAVE,
                     "",
                     layout,
-                    draft.working.clone(),
+                    draft,
                 )?)
             } else {
                 None
@@ -475,13 +481,32 @@ pub(crate) fn apply_manager_action(
         ACTION_EDIT_MODE_REVERT => draft.enter(layout),
         ACTION_EDIT_MODE_RESET => draft.reset_selected(),
         _ => {
-            let updated =
-                persist_manager_layout(path, id, action, name, layout, draft.working.clone())?;
+            let updated = persist_manager_layout(path, id, action, name, layout, draft)?;
             draft.enter(&updated);
             return Ok(Some(updated));
         }
     }
     Ok(None)
+}
+
+fn apply_personal_resource_action(draft: &mut EditDraft, action: &str) -> bool {
+    if draft.name_dialog.is_some() || draft.personal_resource_control().is_none() {
+        return false;
+    }
+    if action == ACTION_EDIT_MODE_PRD_MENU {
+        draft.personal_resource_menu_open = !draft.personal_resource_menu_open;
+        draft.layout_menu_open = false;
+        return true;
+    }
+    if let Some(&(mode, _, _)) = PRD_VISIBILITY_CHOICES
+        .iter()
+        .find(|(_, _, key)| *key == action)
+    {
+        draft.settings.personal_resource_visibility = mode;
+        draft.personal_resource_menu_open = false;
+        return true;
+    }
+    false
 }
 
 fn persist_system_visibility(
@@ -509,11 +534,15 @@ fn persist_manager_layout(
     action: &str,
     name: &str,
     layout: &ActiveLayout,
-    working: game_engine_ui_model::hud_edit::Placements,
+    draft: &EditDraft,
 ) -> Result<ActiveLayout, String> {
     match action {
-        ACTION_EDIT_MODE_SAVE => ui_layout_data::save_layout_elements(path, id, working),
-        ACTION_EDIT_MODE_NEW => ui_layout_data::create_layout(path, id, name, working),
+        ACTION_EDIT_MODE_SAVE => {
+            ui_layout_data::save_layout_draft(path, id, draft.working.clone(), draft.settings)
+        }
+        ACTION_EDIT_MODE_NEW => {
+            ui_layout_data::create_layout(path, id, name, draft.working.clone(), draft.settings)
+        }
         ACTION_EDIT_MODE_RENAME => {
             ui_layout_data::rename_layout(path, &layout.name, name)?;
             ui_layout_data::active_layout(path, id)

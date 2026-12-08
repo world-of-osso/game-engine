@@ -117,7 +117,9 @@ fn hudeditmode_save_round_trip_layout_settings_characters_rename_delete() {
                 [1366.0, 768.0],
             ),
         )]);
-        let saved = ui_layout_data::save_layout_elements(&path, 17, elements.clone()).unwrap();
+        let saved =
+            ui_layout_data::save_layout_draft(&path, 17, elements.clone(), original.settings)
+                .unwrap();
         assert_ne!(saved.name, skin);
         assert_eq!(saved.skin, original.skin);
         assert_eq!(saved.elements, elements);

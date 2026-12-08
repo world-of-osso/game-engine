@@ -1,10 +1,9 @@
 //! Retail `PersonalResourceDisplayFrame` (Blizzard_PersonalResourceDisplay.xml:37-134,
 //! `PersonalResourceDisplayMixin`): health, power, the class's alternate power and its
-//! own copy of the class resource bar, stacked top-down. The client has no Edit Mode for
-//! the system, so it keeps the Modern preset (EditModePresetLayouts.lua:756-780): BOTTOM to
-//! UIParent BOTTOM at (-410, 380), Size and Bar Width 100%, both bar heights 15, Padding 0,
-//! Opacity 100%, Visible Always, nothing hidden, no class colour, Show Bar Text off.
+//! own copy of the class resource bar, stacked top-down. Edit Mode controls visibility and
+//! placement; the appearance keeps the Modern preset (EditModePresetLayouts.lua:756-780).
 
+use game_engine_core::ui_layout_data::PersonalResourceVisibility;
 use shared::components::{PowerType, UnitPowers};
 use ui_toolkit::rsx;
 use ui_toolkit::widget_def::Element;
@@ -57,22 +56,27 @@ const SPEC_DRUID_BALANCE: u32 = 102;
 const CLASS_PRIEST: u8 = 5;
 const CLASS_DRUID: u8 = 11;
 
-/// `Enum.PersonalResourceDisplayVisibleSetting`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VisibleSetting {
-    Always,
-    InCombat,
-    Hidden,
+/// `UpdateShownState` (Blizzard_PersonalResourceDisplay.lua:178-190).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DisplayVisibility {
+    /// The `nameplateShowSelf` option.
+    pub enabled: bool,
+    pub setting: PersonalResourceVisibility,
+    pub edit_preview: bool,
 }
 
-/// `UpdateShownState` (Blizzard_PersonalResourceDisplay.lua:181-194) outside Edit Mode.
-pub fn shown(enabled: bool, setting: VisibleSetting, in_combat: bool) -> bool {
-    enabled
-        && match setting {
-            VisibleSetting::Always => true,
-            VisibleSetting::InCombat => in_combat,
-            VisibleSetting::Hidden => false,
+impl DisplayVisibility {
+    pub fn shown(self, in_combat: bool) -> bool {
+        if self.edit_preview {
+            return true;
         }
+        self.enabled
+            && match self.setting {
+                PersonalResourceVisibility::Always => true,
+                PersonalResourceVisibility::InCombat => in_combat,
+                PersonalResourceVisibility::Hidden => false,
+            }
+    }
 }
 
 /// The display as drawn this frame.
@@ -101,17 +105,16 @@ pub struct ClassFrame {
 }
 
 impl PersonalResourceDisplayState {
-    /// `enabled` is the `nameplateShowSelf` option; `class_bar` is the display's own class
-    /// frame, driven like the PlayerFrame's; `hovered` names the bar under the pointer.
+    /// `class_bar` is the display's own class frame; `hovered` names the bar under the pointer.
     pub fn for_player(
-        enabled: bool,
+        visibility: DisplayVisibility,
         player: &ClassBarPlayer,
         (health, max_health): (f32, f32),
         powers: &UnitPowers,
         class_bar: Option<ClassBarView>,
         hovered: Option<&str>,
     ) -> Option<Self> {
-        if !shown(enabled, VisibleSetting::Always, player.in_combat) {
+        if !visibility.shown(player.in_combat) {
             return None;
         }
         let display_power = powers.entries.first().map(|entry| entry.power);

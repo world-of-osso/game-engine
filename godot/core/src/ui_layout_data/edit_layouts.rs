@@ -17,11 +17,12 @@ pub fn set_edit_mode_system_shown(
     Ok(file.edit_mode.show_systems)
 }
 
-/// Save a draft. Presets always create a player layout; settings survive frame moves.
-pub fn save_layout_elements(
+/// Save settings and placements together. Presets always create a player layout.
+pub fn save_layout_draft(
     path: &Path,
     character_id: u64,
     elements: BTreeMap<String, SavedElement>,
+    settings: LayoutSettings,
 ) -> Result<ActiveLayout, String> {
     let mut file = read_layout(path)?;
     let active = active_layout_in(&file, character_id)?;
@@ -30,7 +31,14 @@ pub fn save_layout_elements(
     } else {
         active.name.clone()
     };
-    store_layout(&mut file, character_id, &name, &active, elements);
+    store_layout(
+        &mut file,
+        character_id,
+        &name,
+        active.skin,
+        elements,
+        settings,
+    );
     write_layout(path, &file)?;
     active_layout_in(&file, character_id)
 }
@@ -39,14 +47,15 @@ fn store_layout(
     file: &mut LayoutFile,
     character_id: u64,
     name: &str,
-    source: &ActiveLayout,
+    skin: LayoutSkin,
     elements: BTreeMap<String, SavedElement>,
+    settings: LayoutSettings,
 ) {
     file.edit_mode.layouts.insert(
         name.into(),
         EditLayout {
-            skin: source.skin,
-            settings: source.settings,
+            skin,
+            settings,
             elements,
         },
     );
@@ -61,6 +70,7 @@ pub fn create_layout(
     character_id: u64,
     requested: &str,
     elements: BTreeMap<String, SavedElement>,
+    settings: LayoutSettings,
 ) -> Result<ActiveLayout, String> {
     let mut file = read_layout(path)?;
     let active = active_layout_in(&file, character_id)?;
@@ -72,7 +82,14 @@ pub fn create_layout(
         return Err("Layout name is empty or already used".into());
     }
     let name = requested.to_owned();
-    store_layout(&mut file, character_id, &name, &active, elements);
+    store_layout(
+        &mut file,
+        character_id,
+        &name,
+        active.skin,
+        elements,
+        settings,
+    );
     write_layout(path, &file)?;
     active_layout_in(&file, character_id)
 }
