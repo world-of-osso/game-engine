@@ -4,7 +4,9 @@ Verified:2026-10-11 (local date). The user supplies deterministic rotation and u
 
 ## Current POI census
 
-Pinned local DB2 `12.1.0.69933` QuestInfo.Modifiers&256 and the TDB1210 archive agree on4,207 definitions. QuestPOIBlob contains4,312 matching blobs for3,408 quests. QuestPOIPoint supplies ordered world coordinates. Reject incomplete, fewer-than-three-distinct-point and zero-area shapes; never invent a circle around a point.
+Verified 2026-12-08: installed DB2 `12.1.5.70448` selects 3,661 world quests by joining QuestV2CliTask.QuestInfoID to QuestInfo.ID with Modifiers&256. Of these, 199 have no blob, 3,193 have only single-point blobs, and 269 have nondegenerate polygons. All 239 previously imported tasks remain eligible (88.85%). The 30 missing polygon tasks have the following source gaps: 25 lack TDB quest templates and server objective rows despite having client QuestObjective records; 3 lack area-trigger bindings; 2 lack CreatureLabel membership. No nonpolygon task was excluded because of a validator limit. The [server census and importer](../../../../game-server/docs/world-quests.md#installed-70448-coverage-verified-2026-12-08) use the same Retail classification before joining server content.
+
+Historical census (TDB-backed population only): Pinned local DB2 `12.1.0.69933` QuestInfo.Modifiers&256 and the TDB1210 archive agree on4,207 definitions. QuestPOIBlob contains4,312 matching blobs for3,408 quests. QuestPOIPoint supplies ordered world coordinates. Reject incomplete, fewer-than-three-distinct-point and zero-area shapes; never invent a circle around a point.
 
 | Population | Count |
 | --- | ---: |
