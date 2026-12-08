@@ -4,6 +4,21 @@ Run the real Godot client against an owned private game-server, rendering throug
 
 Verified source/record review: 2026-10-06, engine master `2f5f3e79`. Commands below generalise saved October 5 runs; this documentation pass did not launch them. Runtime prerequisites and limits remain in [desktop capability](remote-builds.md#desktop-runtime-capability-boundary); builds follow [warm slots](remote-builds.md#warm-slot-rule).
 
+## Transport-only RTT probe
+
+Use `link_probe` to measure the Lightyear UDP link to an approved endpoint. It checks the protocol fingerprint without logging in, selecting a character, or starting Godot. This does not measure gameplay or render latency. Build from a leased engine slot with protocol sources that match the server:
+
+```sh
+scripts/agent/agent-run prod-link-probe \
+  python3 scripts/engine-build.py --root "$PWD" --fixture link_probe
+scripts/agent/agent-run prod-link-probe \
+  target/debug/examples/link_probe 127.0.0.1:5992 60
+```
+
+The probe logs one RTT estimate per second. It divides the requested sampling time into sessions of at most 25 seconds because the server closes unauthenticated connections after 30 seconds. Setup and teardown are outside the sampling time. The summary excludes the first five seconds of each session and any unavailable estimates. It reports the nearest-rank median and p95, and the maximum, in milliseconds. Success exits 0; a protocol rejection, unexpected disconnect, or empty summary exits nonzero.
+
+For an ICMP comparison, run `ping -n -c 20` against the same host. Use the minimum ICMP RTT as an estimate of the network floor, not as a direct measurement of server tick time. See [what the RTT estimate includes](wiki/investigations/world-latency-path.md#what-goes-into-the-readout).
+
 ## 1. Reserve inputs and owned paths
 
 Set these variables to approved, existing inputs before executing examples. Use a fixed warm client slot; do not create a worktree for a run.
