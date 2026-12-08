@@ -1,3 +1,7 @@
+## Far-terrain liquid draw boundary — 2026-12-08
+
+[ADT format](formats/adt-format.md#far-terrain-lod-liquid) records why the native WDL horizon cannot consume the decoded per-tile MLLD maps.
+
 ## Personal Resource Display visibility — 2026-12-08
 
 [Native HUD Edit Mode](systems/native-hud-edit-mode.md#personal-resource-display-visibility) records the per-layout draft and the live combat-state readback used for Forever.
