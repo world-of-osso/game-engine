@@ -1,3 +1,7 @@
+## Ribbon priority census — 2026-12-08
+
+[The M2 format page](formats/m2-format.md#ribbon-emitter-scalars-2026-10-13) records the signed field, Dark Harvest’s source values, and the native rank mapping.
+
 ## Survival reclamation pressure tracker — 2026-12-08
 
 [Survival story](systems/survival-story.md#state-and-routing) records the existing progress-bar criterion wire path and reclamation visibility rule.
