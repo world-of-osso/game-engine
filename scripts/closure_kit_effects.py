@@ -9,6 +9,7 @@ rows introduce no file request in the current native reader.
 
 from collections import deque
 
+from closure_contract import load_contract
 from closure_spell_seeds import value
 
 EFFECT_TABLES = {
@@ -98,14 +99,7 @@ class KitEffectReferences:
             self.graph.issue("unsupported_spell_kit_effect", reason)
 
     def seed_unit_sounds(self):
-        # Match native spell_visual_voice.rs::VOICE_COLUMNS. Other fields
-        # include selectors, foreign keys and delays, not native voice kit IDs.
-        fields = (
-            "SoundExertionID", "SoundExertionCriticalID", "SpellCastDirectedSoundID",
-            "WindupSoundID", "WindupCriticalSoundID", "ChargeSoundID",
-            "ChargeCriticalSoundID", "BattleShoutSoundID", "BattleShoutCriticalSoundID",
-            "TauntSoundID", "SoundInjuryID", "SoundInjuryCriticalID", "SoundDeathID",
-        )
+        fields = load_contract()["voice_columns"]
         for row in self.catalogs.rows("CreatureSoundData"):
             self.sounds.update(value(row, field) for field in fields)
 

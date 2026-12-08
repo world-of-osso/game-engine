@@ -2,6 +2,8 @@
 
 Run from the engine checkout with `SIBLING_GAME_SERVER` set to the matching server checkout, `GAME_ENGINE_DATA_ROOT` set to the engine data root, and `PYTHONPATH=scripts:scripts/tests`. Do not populate missing historical inputs with newer-build files. Tests fail, not skip, when an exact prerequisite is unavailable. See [test assets](../../docs/test-assets.md).
 
+Closure tests also require the generated [native selector contract](../../docs/wiki/systems/offline-asset-closure.md#native-selector-contract).
+
 ## Recovered fixtures
 
 * Trading Post (`test_trading_post_import`): `fixtures/trading-post-12.1.0.69933/` contains the five raw DB2s (FDIDs 4281310, 4281311, 4281312, 4872513, 5386256) and five DBDs recovered from `/home/osso/.worktrees/logs/retained/trading-post-evidence-2026-10-12/`. The original `schema-receipt.json` pins all ten SHA-256 values, layouts, Retail build 12.1.0.69933, and WoWDBDefs commit `d6f50d4f351193e84226aa62a36faa0f58528afa`. The source was extracted with local CASC (`casc-local`, Retail build key `dcfc90fffd79ba00406ae46f5f657592`); the retained catalog report records one unreadable category. The test checks each retained digest; the receipt does not authenticate extraction-time key availability. The layout-mismatch test needs no key census.

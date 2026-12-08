@@ -45,8 +45,8 @@ pub enum UnitSound {
     Death,
 }
 
-/// `CreatureSoundData` columns of each [`UnitSound`], in `VOICE_COLUMNS` order.
-const VOICE_COLUMNS: [&str; 13] = [
+/// `CreatureSoundData` columns in [`UnitSound::column`] order.
+pub const VOICE_COLUMNS: [&str; 13] = [
     "SoundExertionID",
     "SoundExertionCriticalID",
     "SpellCastDirectedSoundID",

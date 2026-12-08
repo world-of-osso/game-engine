@@ -4,6 +4,18 @@
 
 ## Usage
 
+### Native selector contract
+
+Generate `target/asset-closure-contract.json` in the engine checkout before running the audit or its tests:
+
+```text
+python3 scripts/engine-build.py --build-host native --test -p game-engine-godot --lib export_asset_closure_contract -- --ignored
+```
+
+The Rust test writes the voice columns used to read `CreatureSoundData` and the game-object types accepted by the native render predicate. Do not edit or commit this file. The closure finds it relative to the scripts, checks the recorded Rust source hashes, and refuses to run if the file is missing or stale. Run the same command again after a selector source changes.
+
+### Run the audit
+
 From a checkout, use `agent-run` for agent audit/test/extraction processes; no build lock for these Python jobs (the lock is release-only):
 
 ```text

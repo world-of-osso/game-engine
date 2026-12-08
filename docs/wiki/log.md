@@ -1,3 +1,7 @@
+## Native asset-closure selectors — 2026-12-07
+
+[Offline asset closure](systems/offline-asset-closure.md#native-selector-contract) records how to regenerate the Rust contract that supplies game-object types and unit voice columns.
+
 ## Floating combat-text integer format — 2026-12-07
 
 [Source audit](investigations/floating-combat-text-parity.md#integer-format-and-directional-inputs--december-7-2026) records the Retail grouping default, world heal’s unsigned string, shield-added CVar, and the native inputs for directional text.

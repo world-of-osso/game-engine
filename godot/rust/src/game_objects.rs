@@ -2009,6 +2009,56 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "writes the local asset-closure contract; run with --ignored on the native host"]
+    fn export_asset_closure_contract() -> Result<(), Box<dyn std::error::Error>> {
+        use game_engine_core::spell_visual::VOICE_COLUMNS;
+        use sha2::{Digest, Sha256};
+
+        let sources = [
+            (
+                "godot/core/src/spell_visual_voice.rs",
+                include_bytes!("../../core/src/spell_visual_voice.rs").as_slice(),
+            ),
+            (
+                "godot/rust/src/game_objects.rs",
+                include_bytes!("game_objects.rs").as_slice(),
+            ),
+            (
+                "godot/rust/src/game_objects/transport_wmo.rs",
+                include_bytes!("game_objects/transport_wmo.rs").as_slice(),
+            ),
+            // The workspace patches the protocol crate to this sibling checkout.
+            (
+                "../shared-protocol/src/protocol/interaction_messages.rs",
+                include_bytes!("../../../../shared-protocol/src/protocol/interaction_messages.rs")
+                    .as_slice(),
+            ),
+            (
+                "godot/Cargo.toml",
+                include_bytes!("../../Cargo.toml").as_slice(),
+            ),
+        ];
+        let source_sha256: BTreeMap<_, _> = sources
+            .into_iter()
+            .map(|(path, bytes)| (path, format!("{:x}", Sha256::digest(bytes))))
+            .collect();
+        let renderable_game_object_types: Vec<u8> = (u8::MIN..=u8::MAX)
+            .filter(|&kind| game_object_is_renderable(kind))
+            .collect();
+        let contract = serde_json::json!({
+            "source_sha256": source_sha256,
+            "voice_columns": VOICE_COLUMNS,
+            "renderable_game_object_types": renderable_game_object_types,
+        });
+        let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target");
+        let output = target.join("asset-closure-contract.json");
+        std::fs::create_dir_all(target)?;
+        std::fs::write(&output, serde_json::to_vec_pretty(&contract)?)
+            .map_err(|error| format!("write {}: {error}", output.display()))?;
+        Ok(())
+    }
+
+    #[test]
     fn arena_doors_and_shadow_sight_render_without_manual_use_cursor() {
         for kind in [0, 6, shared::protocol::GAMEOBJECT_TYPE_TRAPDOOR] {
             assert!(game_object_is_renderable(kind));
