@@ -1,3 +1,7 @@
+## Kotmogu and Silvershard ownership HUD — 2026-12-07
+
+[Battlegrounds](systems/battlegrounds.md#kotmogu-and-silvershard-ownership-hud--2026-12-07) records the Retail widget joins, authored atlas and targeted native UI proof.
+
 ## Kotmogu player kill credit — 2026-12-07
 
 [Battlegrounds](systems/battlegrounds.md#kotmogu-player-kill-credit--2026-12-07) records two private Forever spell kills, orb return, the killer and teammate's credit, and the separate melee diagnostic.
