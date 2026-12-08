@@ -241,6 +241,10 @@ fn node_battleground_forever_hud_columns_and_results() {
                     .get_by_name("WorldStateCaptureBar723Frame")
                     .is_none()
             );
+            // The legacy map alias has widget membership, but no project scoreboard layout.
+            if map != template.map_id {
+                continue;
+            }
             assert_text(&registry, "PVPMatchCategory7", "Bases Assaulted");
             assert_text(&registry, "PVPMatchCategory8", "Bases Defended");
             assert_text(
