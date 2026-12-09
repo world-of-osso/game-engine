@@ -1,4 +1,5 @@
 //! Retail RaidInfoFrameSocialView.lua/XML: saved rows, selection and extension.
+use crate::friends_frame_component::{FRAME_POSITION as SOCIAL_POSITION, FRAME_W as SOCIAL_WIDTH};
 use crate::minimal_scroll_bar::{MinimalScrollBar, Unscrollable, pixel_geometry, scroll_list_attr};
 use crate::quest_art::{DynName, flat_panel_chrome, panel_button};
 use crate::ui::strata::FrameStrata;
@@ -223,9 +224,11 @@ pub fn screen(ctx: &SharedContext) -> Element {
         enabled,
         (50.0, 210.0, 245.0, 30.0),
     ));
+    let [social_left, top] = SOCIAL_POSITION;
+    let left = social_left + SOCIAL_WIDTH;
     crate::panel_lifecycle::bind_close(
         rsx! { r#frame { name: "RaidInfoFrame", width:345.0,height:250.0,hidden:hidden,strata:FrameStrata::Dialog,
-        mouse_enabled:true,pos_type:"absolute",left:360.0,top:140.0,{content} } },
+        mouse_enabled:true,pos_type:"absolute",left,top,{content} } },
         "raid_info",
     )
 }

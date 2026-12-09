@@ -19,9 +19,7 @@ use crate::GameClient;
 use crate::frame_error::FrameError;
 use crate::ui::RegistryUi;
 
-use game_engine_ui_model::friends_frame_component::FriendsFrameView;
-
-const DEFAULT_POSITION: [f32; 2] = [16.0, 104.0];
+use game_engine_ui_model::friends_frame_component::{FRAME_POSITION, FriendsFrameView};
 const FRAME_ART: [u32; 10] = [
     131_139, 136_809, 136_810, 374_154, 374_223, 374_224, 374_225, 374_226, 526_421, 341_547,
 ];
@@ -463,7 +461,7 @@ impl GameClient {
         let (error, feedback) = self.friends_frame_status();
         FriendsFrameView {
             visible: self.friends_frame.state.open,
-            position: DEFAULT_POSITION,
+            position: FRAME_POSITION,
             tab: self.friends_frame.state.tab,
             friends: project_friend_rows(self.account.friends.as_ref()),
             selected_friend: self.friends_frame.state.selected_friend.clone(),

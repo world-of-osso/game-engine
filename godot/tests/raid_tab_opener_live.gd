@@ -74,6 +74,10 @@ func check_raid_info(expect_saves: bool) -> bool:
 	await tap(KEY_ENTER)
 	if not await wait_until(func(): return shown(RAID) and shown(INFO), "/raidinfo opens both Raid and Raid Info"):
 		return false
+	var social_rect := control(SOCIAL).get_global_rect()
+	var info_rect := control(INFO).get_global_rect()
+	if info_rect.position.x < social_rect.end.x or not is_equal_approx(info_rect.position.y, social_rect.position.y):
+		return fail("Raid Info must align with the top edge to the right of Social")
 	var output := OS.get_environment("RAID_TAB_SCREENSHOT")
 	if not output.is_empty():
 		await RenderingServer.frame_post_draw
