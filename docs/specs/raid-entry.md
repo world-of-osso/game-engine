@@ -7,7 +7,7 @@ Retail Mainline raid entry uses the [server raid contract](../../../game-server/
 - [x] Raid Info shows authentic map/difficulty names, reset countdown, expired state and extension marker; selection enables Extend/Cancel Extension/Reactivate according to the existing lock and DB2 extension flag.
 - [x] The separate, unbound-by-default Raid keybind opens Social on Raid from a closed window or a different tab. Pressing it with Raid selected closes Social. `O` retains its existing Social action.
 - [x] Raid Info opens beside the Raid tab. Switching tabs or closing Social dismisses Raid Info.
-- [ ] The side panel shows the localized `RAID_INFORMATION` title.
+- [x] The side panel shows the localized `RAID_INFORMATION` title.
 - [ ] The Raid Info button is enabled when the character has saved instances and toggles the panel without closing Social.
 - [x] `/raidinfo` opens Social on Raid and shows Raid Info, including when there are no saves. The Raid Info close button dismisses only Raid Info; Escape keeps the normal close-all behavior.
 - [x] Raid Info requests current saves. Large saved lists remain scrollable.
