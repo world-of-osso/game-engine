@@ -9,7 +9,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 - [x] Hover renders the actual spell tooltip; modified chat-link clicks retain the actual spell identity. Ordinary clicks do not cast perks.
 - [x] Actual guild membership grants the installed spells; leaving/removal revokes them. Login and ordinary class/spec rebuilds reconcile membership without dropping unrelated spell knowledge.
 - [x] Distinguish catalog/known-spell authority from implemented spell effects; never claim a functional buff, mail change or guild chest from its displayed name alone.
-- [ ] In Communities → Benefits, show the current member's reported Guild standing and progress within that tier. On hover show the earned amount, tier size and Guild faction description. Refresh on a new owner reputation snapshot; hide on other tabs, without membership, or without an owner Guild faction entry. Verify in Forever.
+- [x] In Communities → Benefits, show the current member's reported Guild standing and progress within that tier. On hover show the earned amount, tier size and Guild faction description. Refresh on a new owner reputation snapshot; hide on other tabs, without membership, or without an owner Guild faction entry. Verified at the Forever shared-screen boundary; live proof is separate.
 
 ## How it works
 
@@ -35,7 +35,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 - `godot/ui-model/tests/guild_reputation_tests.rs::guild_reputation_forever_displays_only_owner_standing_and_refreshes_on_gain` — Forever standing, hover tooltip, fill, cap, visibility and owner isolation through the shared screen.
 - `chat_draft::tests::guild_perks_real_spell_link_draft_hides_markup_and_preserves_existing_subjects` — real spell identity and visible text coexist with item/achievement links.
 - `godot/tests/guild_perks_live.gd` — real owner spell receipts, source Benefits rows, physical tooltip/modified-link input and fresh-process observation.
-- `godot/tests/guild_reputation_live.gd` — private Forever fixture for quest 332, owner-specific progress in two clients, hover, tab re-open and leaving the guild. A fixture is not live proof until it passes.
+- `godot/tests/guild_reputation_live.gd` — private Forever fixture for quest 332, owner-specific progress in two clients, hover, tab re-open and leaving the guild. Use two fresh `fb_*` members in the same guild. Provision role `a` at level 10 with faction 1168 at 0 and role `b` at 3,000; leave quest 332 untouched. The fixture is not live proof until it passes.
 
 - `godot/network/src/wire_guild_perks_tests.rs` — real UDP5891 held-worker login snapshot, grant, quit revocation, class snapshot and rejoin grant retain channel order.
 
