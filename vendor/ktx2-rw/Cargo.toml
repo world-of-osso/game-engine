@@ -96,6 +96,3 @@ features = ["blocking"]
 
 [build-dependencies.tar]
 version = "0.4"
-
-[build-dependencies.zip]
-version = "5.1"

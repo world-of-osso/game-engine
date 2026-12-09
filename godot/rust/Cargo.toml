@@ -22,7 +22,7 @@ ron = "0.8"
 # Parse quoted multiline descriptions in the Map.csv transfer-error catalog.
 csv = "1.4"
 # Read the existing imported creature display catalog through the shared query.
-rusqlite = { version = "0.35", features = ["bundled"] }
+rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
 # Convert native node rotations into the same quaternion math used by shared movement.
 glam = "0.32.0"
 # Compose masked character-creation icons and resize authored WMO overlays.
