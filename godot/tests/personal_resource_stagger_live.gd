@@ -35,7 +35,8 @@ func run_test() -> void:
 	client.set_world_minutes(720.0)
 	if not await select_brewmaster() or not await enable_option():
 		return
-	if not await wait_until(func(): return visible(ALTERNATE) and not visible(FILL), 5000, "empty Stagger bar"):
+	var empty := func(): return visible("PersonalResourceDisplayHealthBarFill") and visible(ALTERNATE) and not visible(FILL)
+	if not await wait_until(empty, 5000, "live player and empty Stagger bar"):
 		return
 	await capture("01-stagger-empty.png")
 	if not await take_stagger_damage():
@@ -97,6 +98,9 @@ func take_stagger_damage() -> bool:
 	var seen := {}
 	var deadline := Time.get_ticks_msec() + 45000
 	while Time.get_ticks_msec() < deadline:
+		if not visible("PersonalResourceDisplayHealthBarFill"):
+			fail("Player died before a positive Stagger fill was observed")
+			return false
 		if in_combat() and visible(FILL):
 			return true
 		await press(KEY_TAB)
