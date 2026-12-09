@@ -202,7 +202,8 @@ pub fn raid_selection_requests(
 pub fn screen(ctx: &SharedContext) -> Element {
     let state = ctx.get::<RaidInfoState>().expect("Raid Info state");
     let hidden = !state.visible;
-    let mut content = flat_panel_chrome(FRAME, (345.0, 250.0), "", "raid_info:close");
+    let title = crate::global_strings::require("RAID_INFORMATION");
+    let mut content = flat_panel_chrome(FRAME, (345.0, 250.0), title, "raid_info:close");
     content.extend(label(
         "RaidInfoInstance",
         "Instance",

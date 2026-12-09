@@ -1,3 +1,7 @@
+## Social Raid tab — 2026-12-08
+
+[Raid entry](systems/raid-entry.md#forever-social-raid-tab) records the private Forever proof of the Raid binding and the adjacent Raid Info window.
+
 ## Far-terrain liquid draw boundary — 2026-12-08
 
 [ADT format](formats/adt-format.md#far-terrain-lod-liquid) records why the native WDL horizon cannot consume the decoded per-tile MLLD maps.

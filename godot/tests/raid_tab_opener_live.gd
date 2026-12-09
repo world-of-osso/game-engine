@@ -74,6 +74,8 @@ func check_raid_info(expect_saves: bool) -> bool:
 	await tap(KEY_ENTER)
 	if not await wait_until(func(): return shown(RAID) and shown(INFO), "/raidinfo opens both Raid and Raid Info"):
 		return false
+	if text("RaidInfoFrameTitleText") != "Raid Information":
+		return fail("Raid Info must display the Raid Information title")
 	var social_rect := control(SOCIAL).get_global_rect()
 	var info_rect := control(INFO).get_global_rect()
 	if info_rect.position.x < social_rect.end.x or not is_equal_approx(info_rect.position.y, social_rect.position.y):
