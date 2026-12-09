@@ -52,7 +52,7 @@ User clarification2026-10-17: World of Osso has no resurrection guild perk. The 
 
 ## Out of scope
 
-Guild rewards require their separate runtime import and reputation/achievement eligibility; existing62 TDB rows are not a working reward system. Invitation tabards have their own [native proof](../wiki/systems/guilds.md#native-invitation-tabards). Unimplemented perk effects remain named gaps rather than fabricated functionality.
+The server imports 62 TDB1210 guild reward rows and enforces standing and applicable achievement gates at purchase. The native Benefits reward list and reputation bar are absent here; the server cannot unlock rewards that require guild achievement earning. See the [capability matrix](guild-capability-matrix.md) for the proof boundary. Invitation tabards have their own [native proof](../wiki/systems/guilds.md#native-invitation-tabards).
 
 ## Hasty Hearth native effect proof
 
