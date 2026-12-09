@@ -92,7 +92,7 @@ impl Progress {
     }
 
     fn tooltip(&self) -> String {
-        let percent = (self.current * 100).div_ceil(self.maximum);
+        let percent = (self.current * 100 + self.maximum - 1) / self.maximum;
         let current = require("GUILD_EXPERIENCE_CURRENT")
             .replacen("%s", &break_up_large_numbers(self.current.into()), 1)
             .replacen("%s", &break_up_large_numbers(self.maximum.into()), 1)
