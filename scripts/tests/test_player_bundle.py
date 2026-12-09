@@ -186,6 +186,16 @@ class PlayerBundleTest(unittest.TestCase):
                 (data / f'textures/{fdid}.blp').write_bytes(b'BLP2 fixture')
             asset = data / 'textures/12.blp'
             asset.write_bytes(b'asset')
+            retained_los = {
+                'data/los/0/m2/32_32.los', 'data/los/0/m2-solid/32_32.los',
+                'data/los/1/m2/32_32.los', 'data/los/1/m2-solid/32_32.los',
+                'data/los/eye_heights.tsv', 'data/los/player_displays.tsv',
+            }
+            excluded_los = {'data/los/0/32_32.los', 'data/los/1/32_32.los', 'data/los/571/32_32.los'}
+            for name in retained_los | excluded_los:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
             artifacts = root / 'windows'
             artifacts.mkdir()
             for name in ('godot.exe', 'game_engine_godot.dll', 'game-engine-windows-x86_64.exe'):
@@ -200,6 +210,11 @@ class PlayerBundleTest(unittest.TestCase):
             expected = {p.relative_to(staged).as_posix(): p.read_bytes()
                         for p in staged.rglob('*') if p.is_file()}
             self.assertEqual({name: path.read_bytes() for name, path in mapping.items()}, expected)
+            self.assertEqual({name for name in mapping if name.startswith('data/los/')}, retained_los)
+            for name in retained_los:
+                self.assertEqual((staged / name).read_text(), name)
+            for name in excluded_los:
+                self.assertFalse((staged / name).exists())
             asset.unlink()
             self.assertNotIn('data/textures/12.blp', bundle.source_map(root, generated, artifacts))
 

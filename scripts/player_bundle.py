@@ -131,6 +131,9 @@ def data_files(root, additional_files=None):
                 if filename == 'local-listfile-cache.sqlite' or fnmatch.fnmatch(filename, 'community-listfile-*.sqlite'):
                     continue
                 relative = (Path(directory) / filename).relative_to(data)
+                # Spell LOS is server-authoritative; keep the nested movement companions.
+                if name == 'los' and len(relative.parts) == 3 and relative.suffix == '.los':
+                    continue
                 if not filename.endswith(('.missing', '.lock')) and relative not in additional_files:
                     yield relative
     for pattern in DATA_FILE_GLOBS:
