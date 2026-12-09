@@ -19,7 +19,8 @@ use game_engine_ui_model::inworld_unit_frames_component::class_bars::{
     ClassBarAnimator, ClassBarView,
 };
 use game_engine_ui_model::inworld_unit_frames_component::personal_resource_display::{
-    self, DisplayVisibility, PersonalResourceDisplayState,
+    self, DisplayVisibility, EBON_MIGHT_SELF, PersonalResourceDisplayState, ResourceVitals,
+    SPEC_EVOKER_AUGMENTATION,
 };
 use game_engine_ui_model::inworld_unit_frames_component::{
     InWorldUnitFramesState, PetFrameState, PowerBarState, SmallUnitFrameState, UnitFrameMenuState,
@@ -36,7 +37,8 @@ use godot::{
     prelude::*,
 };
 use shared::components::{
-    CreatureClassification, Health, Player, PowerType, UnitLevel, UnitPowers, UnitRunes,
+    CreatureClassification, DerivedStats, Health, Player, PowerType, UnitLevel, UnitPowers,
+    UnitRunes,
 };
 use shared::faction_reaction::FactionTemplateEntry;
 use shared::level_scaling::{LevelScaling, level_for_viewer};
@@ -579,6 +581,7 @@ fn personal_resource_state(
     class_frame: &mut ClassBarAnimator,
     now: f64,
     hovered: Option<&str>,
+    ebon_might_remaining_ms: u32,
 ) -> Option<PersonalResourceDisplayState> {
     let player = class_bar_player(unit, spec)?;
     if !visibility.shown(player.in_combat) {
@@ -590,9 +593,15 @@ fn personal_resource_state(
     let health = unit
         .get::<Health>()
         .map_or((0.0, 0.0), |health| (health.current, health.max));
-    PersonalResourceDisplayState::for_player(
-        visibility, &player, health, &powers, class_bar, hovered,
-    )
+    let vitals = ResourceVitals {
+        health,
+        powers: &powers,
+        stagger_pool: unit
+            .get::<DerivedStats>()
+            .map_or(0.0, |stats| stats.stagger_pool),
+        ebon_might_remaining_ms,
+    };
+    PersonalResourceDisplayState::for_player(visibility, &player, vitals, class_bar, hovered)
 }
 
 /// `TargetOfTargetMixin:Update` (TargetFrame.lua:889-892): the target's own target, a
@@ -912,6 +921,36 @@ impl GameClient {
         .map(|(_, name)| name))
     }
 
+    fn local_personal_resource_state(
+        &mut self,
+        hovered: Option<&str>,
+    ) -> Option<PersonalResourceDisplayState> {
+        let id = self.world.local_player_id()?;
+        let visibility = DisplayVisibility {
+            enabled: self.client_options.hud.personal_resource_display,
+            setting: self.ui_layout.settings.personal_resource_visibility,
+            edit_preview: crate::ui::hud_edit_layout::editor_active(),
+        };
+        if !visibility.enabled && !visibility.edit_preview {
+            return None;
+        }
+        let spec = self.account.spells.spec();
+        let ebon_might_remaining_ms = if spec == Some(SPEC_EVOKER_AUGMENTATION) {
+            self.self_aura_remaining_ms(id, EBON_MIGHT_SELF)
+        } else {
+            0
+        };
+        personal_resource_state(
+            visibility,
+            self.replica.unit(id)?,
+            spec,
+            &mut self.targeting.personal_class_bar,
+            self.targeting.started.elapsed().as_secs_f64(),
+            hovered,
+            ebon_might_remaining_ms,
+        )
+    }
+
     fn sync_unit_frames(&mut self) -> Result<(), String> {
         let texts = BarTexts {
             display: self.client_options.hud.status_text_display,
@@ -1031,24 +1070,7 @@ impl GameClient {
             player.class_bar = Some(class_bar_layout(&live));
             Some(live)
         });
-        let mut personal_resource = self
-            .world
-            .local_player_id()
-            .and_then(|id| self.replica.unit(id))
-            .and_then(|unit| {
-                personal_resource_state(
-                    DisplayVisibility {
-                        enabled: self.client_options.hud.personal_resource_display,
-                        setting: self.ui_layout.settings.personal_resource_visibility,
-                        edit_preview: crate::ui::hud_edit_layout::editor_active(),
-                    },
-                    unit,
-                    self.account.spells.spec(),
-                    &mut self.targeting.personal_class_bar,
-                    self.targeting.started.elapsed().as_secs_f64(),
-                    texts.hovered.as_deref(),
-                )
-            });
+        let mut personal_resource = self.local_personal_resource_state(texts.hovered.as_deref());
         let personal_class_bar = personal_resource.as_mut().and_then(|display| {
             let bar = &mut display.class_frame.as_mut()?.bar;
             let live = bar.take()?;

@@ -5,6 +5,9 @@
 ## Far-terrain liquid draw boundary — 2026-12-08
 
 [ADT format](formats/adt-format.md#far-terrain-lod-liquid) records why the native WDL horizon cannot consume the decoded per-tile MLLD maps.
+## Personal Resource Display alternate bars — 2026-12-08
+
+[Personal Resource Display](systems/personal-resource-display.md) records the Stagger pool's owner-only wire field and the Ebon Might aura clock.
 
 ## Personal Resource Display visibility — 2026-12-08
 
