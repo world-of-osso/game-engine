@@ -121,7 +121,9 @@ func take_stagger_damage() -> bool:
 			fail(error)
 			return false
 		print("FIXTURE PROVOKE ", attacker, " gap=", gap)
-		for _frame in range(180):
+		# Keep the selected attacker through its approach and the full Provoke cooldown.
+		var swing_deadline := Time.get_ticks_msec() + 10000
+		while Time.get_ticks_msec() < swing_deadline and visible("PersonalResourceDisplayHealthBarFill"):
 			await process_frame
 			if in_combat() and visible(FILL):
 				return true
