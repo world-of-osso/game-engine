@@ -6,7 +6,7 @@
 
 use game_engine_ui_model::bank_art::{WHITE, texture};
 use game_engine_ui_model::quest_art::{
-    DynName, HIGHLIGHT_FONT_COLOR, named_atlas_texture, panel_button,
+    DynName, HIGHLIGHT_FONT_COLOR, NORMAL_FONT_COLOR, named_atlas_texture, panel_button,
 };
 use game_engine_ui_model::survival_story::{
     ContributionCardView, ContributionFrameView, LegacyChoiceView, ResetConfirmView,
@@ -88,6 +88,7 @@ const CONTRIBUTION_BUTTON_STATUS_OFFSET: f32 = 24.0;
 const CONTRIBUTION_BUTTON_TOP: f32 =
     CONTRIBUTION_STATUS_TOP + CONTRIBUTION_STATUS_HEIGHT + CONTRIBUTION_BUTTON_STATUS_OFFSET;
 const CONTRIBUTION_BUTTON_ICON_SIZE: f32 = 16.0;
+const CONTRIBUTION_DISABLED_FONT_COLOR: &str = "0.5,0.5,0.5,1.0";
 const CHOICE_WIDTH: f32 = 600.0;
 const CHOICE_HEIGHT: f32 = 544.0;
 const CHOICE_TILE_WIDTH: f32 = 232.0;
@@ -479,7 +480,7 @@ fn build_contribution_button_label(
     let label_color = if card.card.can_contribute {
         HIGHLIGHT_FONT_COLOR
     } else {
-        "0.5,0.5,0.5,1.0"
+        CONTRIBUTION_DISABLED_FONT_COLOR
     };
     let label = rsx! {
         fontstring {
@@ -531,6 +532,12 @@ fn contribution_button(
     let enabled = card.card.can_contribute;
     let disabled = !enabled;
     let action = if enabled { action } else { "" };
+    let requirement = card.requirement_tooltip();
+    let requirement_color = if card.carried_count >= card.card.item_count {
+        NORMAL_FONT_COLOR
+    } else {
+        CONTRIBUTION_DISABLED_FONT_COLOR
+    };
     let (label, icon_left) = build_contribution_button_label(card, &name, (width, height));
     let icon = contribution_button_item_icon(card, &name, icon_left, height);
     rsx! {
@@ -541,6 +548,10 @@ fn contribution_button(
             text: "",
             onclick: action,
             disabled,
+            tooltip_text: {requirement.as_str()},
+            tooltip_text_color: requirement_color,
+            tooltip_anchor: "ANCHOR_RIGHT",
+            motion_scripts_while_disabled: true,
             strata: FrameStrata::High,
             button_template: "UIPanelButtonTemplate",
             pos_type: "absolute",

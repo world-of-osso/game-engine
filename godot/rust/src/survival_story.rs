@@ -136,14 +136,24 @@ impl GameClient {
                         "survival item catalog is still loading".into(),
                     ));
                 };
+                let inventory = &self.merchant.session.inventory;
                 let cards = collector
                     .cards
                     .iter()
                     .map(|card| {
-                        let item_icon_fdid = catalog.icon_fdid(card.item_id).ok_or_else(|| {
-                            format!("story contribution item {} has no icon", card.item_id)
+                        let item_id = card.item_id;
+                        let item = catalog.get(item_id).ok_or_else(|| {
+                            format!("story contribution item {item_id} is not in the item catalog")
                         })?;
-                        Ok(ContributionCardView::new(card.clone(), item_icon_fdid))
+                        let item_icon_fdid = catalog.icon_fdid(item_id).ok_or_else(|| {
+                            format!("story contribution item {item_id} has no icon")
+                        })?;
+                        Ok(ContributionCardView::new(
+                            card.clone(),
+                            item_icon_fdid,
+                            &item.name,
+                            inventory,
+                        ))
                     })
                     .collect::<Result<Vec<_>, String>>()?;
                 Some(ContributionFrameView { viewport, cards })
