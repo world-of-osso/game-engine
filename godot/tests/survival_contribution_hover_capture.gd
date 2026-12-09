@@ -26,26 +26,35 @@ func capture_case(result, directory: String, count: int, name: String) -> bool:
 	if not result.require(collector != null and tooltip != null, "RegistryUi must be available"):
 		return false
 	root.add_child(collector)
-	var error: String = collector.show_forever_contribution_preview(count)
+	var error: String = collector.call("show_forever_contribution_preview", count)
 	if not result.require(error.is_empty(), error):
 		return false
 	await process_frame
 	root.add_child(tooltip)
-	error = tooltip.show_frame_tooltip_preview(collector, BUTTON, Vector2(root.size))
+	error = tooltip.call("show_frame_tooltip_preview", collector, BUTTON, Vector2(root.size))
 	if not result.require(error.is_empty(), error):
-		return false
-	var expected := "You have %d/1 Simple Wood." % count
-	if not result.require(tooltip.frame_text("TooltipTitle") == expected, "Tooltip must show: " + expected):
 		return false
 	# Texture decoding and canvas draw finish asynchronously.
 	for frame in range(24):
 		await process_frame
 		await RenderingServer.frame_post_draw
+	var title := tooltip.find_child("TooltipTitle", true, false) as Label
+	var expected := "You have %d/1 Simple Wood." % count
+	if not result.require(title != null and title.is_visible_in_tree() and title.text == expected, "Tooltip must show: " + expected):
+		return false
+	var button := collector.find_child(BUTTON, true, false) as Button
+	var frame := tooltip.find_child("TooltipFrame", true, false) as Control
+	if not result.require(button != null and frame != null and button.disabled == (count == 0), "Tooltip owner state must match the carried supply"):
+		return false
+	var button_rect := button.get_global_rect()
+	var frame_rect := frame.get_global_rect()
+	if not result.require(is_equal_approx(frame_rect.position.x, button_rect.end.x), "Tooltip must anchor to the button's right edge"):
+		return false
 	var screenshot := root.get_texture().get_image()
 	var path := directory.path_join("forever-" + name + ".png")
 	if not result.require(screenshot.get_size() == Vector2i(1920, 1080) and screenshot.save_png(path) == OK, "Could not save " + path):
 		return false
-	print("CONTRIBUTION_HOVER ", expected, " ", path)
+	print("CONTRIBUTION_HOVER ", expected, " ", path, " button=", button_rect, " tooltip=", frame_rect)
 	tooltip.queue_free()
 	collector.queue_free()
 	await process_frame
