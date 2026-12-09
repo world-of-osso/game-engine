@@ -34,11 +34,15 @@ func run_reputation() -> bool:
 	var error: String = client.connect_account(server, account, PASSWORD, false)
 	if error != "":
 		return fail(error)
-	if not completion.require(str(client.account_state().ui_skin) == "Forever", "Provision Forever in the private client options before starting"):
-		return false
 	if not await enter_world(OS.get_environment("BANK_CHARACTER")):
 		return false
+	if not completion.require(str(client.account_state().ui_skin) == "Forever", "Provision Forever in the private client options before starting"):
+		return false
 	return await prove_benefits()
+
+# Character select uses its own layout. This fixture captures only in-world Forever.
+func entry_diagnostic(_stage: String) -> bool:
+	return true
 
 func prove_benefits() -> bool:
 	var stand := "Neutral" if role == "a" else "Friendly"

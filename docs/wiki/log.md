@@ -1,3 +1,7 @@
+## Guild reputation in Benefits — 2026-12-09
+
+[Guilds](systems/guilds.md#guild-reputation-in-benefits) records the owner snapshot, tier display, and Retail bar sources.
+
 ## Social Raid tab — 2026-12-08
 
 [Raid entry](systems/raid-entry.md#forever-social-raid-tab) records the private Forever proof of the Raid binding and the adjacent Raid Info window.
