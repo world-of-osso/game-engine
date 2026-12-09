@@ -28,7 +28,8 @@ source entry, not vendored. Warm/new-OUT_DIR builds use no network. An explicit
 `KTX_SOFTWARE_ARCHIVE` supplies an offline archive; there is no `/tmp` fallback.
 Bookworm uses its own BuildKit cache and explicit archive, not Arch native artifacts.
 Build dependencies `cc` and `sha2` identify compiler inputs and hash inputs/archive;
-both already exist in the workspace lockfiles.
+both already exist in the workspace lockfiles. The build extracts the pinned tar.gz
+archive with `tar` and `flate2`; the unused `zip` build dependency is removed.
 
 Retire the patch when upstream includes the Windows/bindgen changes and equivalent
 cross-OUT_DIR native caching, and native GNU Windows linking plus concurrent offline
