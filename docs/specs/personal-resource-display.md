@@ -34,4 +34,4 @@ See [Personal Resource Display alternate bars](../wiki/systems/personal-resource
 
 ## Known gaps (current cycle)
 
-- [ ] Devourer Soul Fragments needs phase-specific maximums: Dark Heart's cumulative applications cap and the effective Collapsing Star cost. Aura stacks alone do not supply both maxima.
+- [ ] Devourer Soul Fragments: the aura feed has stacks, and the client spell catalog has the Dark Heart cumulative cap. The in-form maximum still needs the server's effective Collapsing Star fragment cost; that cost comes from a script-adjusted effect, not a published power cost.
