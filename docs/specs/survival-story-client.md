@@ -35,6 +35,7 @@ The client presents the world-shared survival story and prestige decisions from 
 ## Tests asserting this spec
 
 - `godot/ui-survival/tests/story.rs` — layouts, local child coordinates, state colours, selected supply and carried counts on hover, paging and popup actions.
+- `godot/tests/survival_contribution_hover_capture.gd` — Forever hit test and rendered captures of the stocked and missing-supply tooltip.
 - `godot/ui-model/tests/scenarios.rs` — a long Act I criterion stays above the next objective; the Forever Act II tracker changes the granary count from 0/6 through 5/6 to 6/6 and shows the check only at completion; the reclamation bar fills at the authoritative pressure, never shows a completion check, and disappears when absent from the snapshot.
 - `godot/ui-model/src/survival_story.rs` tests — collector identity, approved server radio and offered legacy selection.
 - `godot/rust/src/account_game_modes_tests.rs` — real decoded messages reach the correct client state.
