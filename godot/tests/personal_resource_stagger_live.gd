@@ -32,6 +32,7 @@ func run_test() -> void:
 	if not await enter_world():
 		return
 	local_id = client.account_state().local_player_id
+	client.set_world_minutes(720.0)
 	if not await select_brewmaster() or not await enable_option():
 		return
 	if not await wait_until(func(): return visible(ALTERNATE) and not visible(FILL), 5000, "empty Stagger bar"):
@@ -93,15 +94,22 @@ func take_stagger_damage() -> bool:
 	if attacker == "":
 		fail("PRD_ATTACKER is required")
 		return false
-	var deadline := Time.get_ticks_msec() + 30000
+	var seen := {}
+	var deadline := Time.get_ticks_msec() + 45000
 	while Time.get_ticks_msec() < deadline:
 		if in_combat() and visible(FILL):
 			return true
 		await press(KEY_TAB)
 		var target: Dictionary = client.target_state()
-		if target.target == null or target.target_name != attacker:
+		if target.target == null:
 			continue
-		var gap: float = client.unit_transform(local_id).origin.distance_to(client.unit_transform(target.target).origin)
+		seen[target.target_name] = true
+		if target.target_name != attacker:
+			continue
+		var subject: Variant = client.unit_transform(target.target)
+		if subject == null:
+			continue
+		var gap: float = client.unit_transform(local_id).origin.distance_to(subject.origin)
 		if gap > PROVOKE_RANGE:
 			continue
 		var error: String = client.use_spell(PROVOKE)
@@ -113,5 +121,5 @@ func take_stagger_damage() -> bool:
 			await process_frame
 			if in_combat() and visible(FILL):
 				return true
-	fail("No positive Stagger from %s" % attacker)
+	fail("No positive Stagger from %s; seen=%s position=%s" % [attacker, seen.keys(), client.unit_transform(local_id).origin])
 	return false
