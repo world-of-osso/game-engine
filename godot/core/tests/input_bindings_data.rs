@@ -158,11 +158,10 @@ fn complete_token_grammar_round_trips_and_rejects_unsupported() {
 #[test]
 fn inventory_defaults_and_sections_are_exact() {
     let bindings = InputBindingsData::default();
-    assert_eq!(InputAction::ALL.len(), 158);
-    // 320ba9496 added HOUSING_TOGGLEEDITOR to the Housing section.
+    assert_eq!(InputAction::ALL.len(), 159);
     assert_eq!(
         BindingSection::ALL.map(|s| actions_for_section(s).len()),
-        [8, 6, 14, 22, 12, 12, 12, 12, 1, 31, 7, 21]
+        [8, 6, 14, 22, 12, 12, 12, 12, 1, 32, 7, 21]
     );
     assert_eq!(
         actions_for_section(BindingSection::Bags),
