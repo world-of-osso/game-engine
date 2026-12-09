@@ -162,6 +162,12 @@ Actual UDP invitations/acceptance, online officer removal, rejoin and ordinary q
 | Mobile Banking83958 | Script77 dispatches installed88304/88306 → Alliance206602/Horde206603,type34,300000ms | User decision2026-10-17: MOBILE_BANKING_COOLDOWN_2H overrides DB2 recovery3600000ms. Guild members may cast without Friendly; chest users require current membership and Friendly1168. Server6/6 and tooltip1/1 GREEN; all consumer code landed through425/425b/455e. [Native proof and remaining acceptance](#native-mobile-banking-proof). |
 | Guild Mail83951 | Source dummy aura; mail send checks actual same guild | Existing `mail::send` sets attached-mail delay to zero for same-guild members; retain separate behavioral control. |
 
+### Guild reputation in Benefits
+
+`GameClient` projects faction 1168 from the active owner's existing `ReputationStateUpdate` snapshot. The shared Benefits screen shows the current tier and, on hover, the amount earned within it, the tier size, and the installed Guild faction description. The display uses the shared standard thresholds and the character's actual value; a missing owner entry does not create Neutral data. The bar does not implement guild reward rows or purchase rules.
+
+Sources: installed `Faction.csv` row 1168; Retail `Blizzard_Communities/CommunitiesFrame.xml:30–50`, `GuildRewards.xml:68–134` and `GuildRewards.lua:168–249`. See the [guild capability matrix](../../specs/guild-capability-matrix.md) for proof by skin.
+
 ### Native Mobile Banking proof
 
 | Boundary | Evidence |

@@ -19,6 +19,8 @@ mod guild_context_whisper_tests;
 mod guild_disband_tests;
 #[path = "guild_numeric_sort_tests.rs"]
 mod guild_numeric_sort_tests;
+#[path = "guild_reputation_tests.rs"]
+mod guild_reputation_tests;
 #[path = "guild_zone_sort_tests.rs"]
 mod guild_zone_sort_tests;
 

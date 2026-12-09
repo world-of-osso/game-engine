@@ -1,6 +1,9 @@
 ## Active Mythic+ affix tracker — 2026-12-09
 
 [Active run affixes](systems/mythic-plus.md#active-run-affixes) records the boundary between the active key, weekly page and world effects.
+## Guild reputation in Benefits — 2026-12-09
+
+[Guilds](systems/guilds.md#guild-reputation-in-benefits) records the owner snapshot, tier display, and Retail bar sources.
 
 ## Social Raid tab — 2026-12-08
 
