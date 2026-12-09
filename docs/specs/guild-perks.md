@@ -35,6 +35,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 - `godot/ui-model/tests/guild_reputation_tests.rs::guild_reputation_forever_displays_only_owner_standing_and_refreshes_on_gain` — Forever standing, hover tooltip, fill, cap, visibility and owner isolation through the shared screen.
 - `chat_draft::tests::guild_perks_real_spell_link_draft_hides_markup_and_preserves_existing_subjects` — real spell identity and visible text coexist with item/achievement links.
 - `godot/tests/guild_perks_live.gd` — real owner spell receipts, source Benefits rows, physical tooltip/modified-link input and fresh-process observation.
+- `godot/tests/guild_reputation_live.gd` — private Forever fixture for quest 332, owner-specific progress in two clients, hover, tab re-open and leaving the guild. A fixture is not live proof until it passes.
 
 - `godot/network/src/wire_guild_perks_tests.rs` — real UDP5891 held-worker login snapshot, grant, quit revocation, class snapshot and rejoin grant retain channel order.
 
