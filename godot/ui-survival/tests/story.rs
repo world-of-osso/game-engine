@@ -112,7 +112,7 @@ fn contribution_hover_follows_the_selected_supply_and_carried_bags() {
             ],
             vec![
                 carried_stack(4470, 3, Retail),
-                carried_stack(2589, 7, Retail),
+                carried_stack(4359, 7, Retail),
             ],
         ],
         bank_slots: vec![vec![carried_stack(4470, 20, Retail)]],
@@ -136,7 +136,7 @@ fn contribution_hover_follows_the_selected_supply_and_carried_bags() {
         contribution_hover(&registry)
     };
 
-    let (enabled, stocked) = hover(supply.clone(), 133_124, "Simple Wood", &inventory);
+    let (enabled, stocked) = hover(supply.clone(), 135_435, "Simple Wood", &inventory);
     assert!(enabled);
     assert_eq!(stocked.content.title, "You have 5/2 Simple Wood.");
     assert_eq!(stocked.content.title_color, [1.0, 0.82, 0.0, 1.0]);
@@ -144,17 +144,20 @@ fn contribution_hover_follows_the_selected_supply_and_carried_bags() {
     inventory.slots[0][0] = InventorySlot::default();
     inventory.slots[1][0] = InventorySlot::default();
     supply.can_contribute = false;
-    let (enabled, missing) = hover(supply.clone(), 133_124, "Simple Wood", &inventory);
+    let (enabled, missing) = hover(supply.clone(), 135_435, "Simple Wood", &inventory);
     assert!(!enabled);
     assert_eq!(missing.content.title, "You have 0/2 Simple Wood.");
     assert_eq!(missing.content.title_color, [0.5, 0.5, 0.5, 1.0]);
 
-    supply.item_id = 2589;
-    supply.item_count = 3;
+    supply.item_id = 4359;
+    supply.item_count = 5;
     supply.can_contribute = true;
-    let (enabled, changed) = hover(supply, 132_889, "Linen Cloth", &inventory);
+    let (enabled, changed) = hover(supply, 134_068, "Handful of Copper Bolts", &inventory);
     assert!(enabled);
-    assert_eq!(changed.content.title, "You have 7/3 Linen Cloth.");
+    assert_eq!(
+        changed.content.title,
+        "You have 7/5 Handful of Copper Bolts."
+    );
     assert!(changed.content.lines.is_empty());
 }
 

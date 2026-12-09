@@ -68,7 +68,7 @@ mod preview {
                 viewport,
                 cards: vec![ContributionCardView::new(
                     card,
-                    133_124,
+                    135_435,
                     "Simple Wood",
                     &inventory,
                 )],
