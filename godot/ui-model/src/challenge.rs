@@ -1,5 +1,7 @@
 //! Mainline ChallengesKeystoneFrame (398x548) and challenge/scenario objective data.
-use crate::objective_tracker_component::{DungeonBlock, ObjectiveLine, ObjectiveLineStyle};
+use crate::objective_tracker_component::{
+    ChallengeAffix, DungeonBlock, ObjectiveLine, ObjectiveLineStyle,
+};
 use shared::protocol::{ChallengePhase, ChallengeRequest, ChallengeRun, ChallengeSnapshot};
 
 pub fn clock(ms: u64) -> String {
@@ -63,15 +65,83 @@ pub fn tracker_block(run: &ChallengeRun) -> Option<DungeonBlock> {
     if let Some(rating) = run.rating {
         add(format!("Rating: {rating}"), false);
     }
-    if !run.key.affixes.is_empty() {
-        add(format!("Affixes: {:?}", run.key.affixes), false);
-    }
     Some(DungeonBlock {
         challenge: true,
         name: format!("{} +{}", run.name, run.key.level),
         bosses: lines,
+        affixes: active_affixes(run),
     })
 }
+
+fn active_affixes(run: &ChallengeRun) -> Vec<ChallengeAffix> {
+    if !matches!(
+        run.phase,
+        ChallengePhase::Countdown | ChallengePhase::Running
+    ) {
+        return Vec::new();
+    }
+    run.key
+        .affixes
+        .iter()
+        .copied()
+        .filter_map(affix_art)
+        .collect()
+}
+
+/// Art metadata for the eight scheduled Midnight S2 affixes, from
+/// `data/db2/12.1.5.70448/KeystoneAffix.csv:10–11,37–38,41,43–45`.
+/// The server, not this projection, selects the active IDs and their order.
+fn affix_art(id: u32) -> Option<ChallengeAffix> {
+    let (name, description, icon_fdid) = match id {
+        9 => (
+            "Tyrannical",
+            "Bosses have 25% more health. Bosses and their minions inflict up to 15% increased damage.",
+            236_401,
+        ),
+        10 => (
+            "Fortified",
+            "Non-boss enemies have 20% more health and inflict up to 20% increased damage.",
+            463_829,
+        ),
+        147 => (
+            "Xal'atath's Guile",
+            "Xal'atath betrays players, revoking her bargains while making deaths subtract 15 seconds from time remaining.",
+            1_723_989,
+        ),
+        148 => (
+            "Xal'atath's Bargain: Ascendant",
+            "While in combat, Xal'atath rains down orbs of cosmic energy that empower enemies or players.",
+            5_976_939,
+        ),
+        158 => (
+            "Xal'atath's Bargain: Voidbound",
+            "While in combat, Xal'atath summons a Voidbound Emissary that empowers nearby enemies.",
+            4_913_234,
+        ),
+        160 => (
+            "Xal'atath's Bargain: Devour",
+            "While in combat, Xal'atath tears open rifts that devour the essence of players.",
+            5_927_657,
+        ),
+        162 => (
+            "Xal'atath's Bargain: Pulsar",
+            "While in combat, Xal'atath summons pulsars that orbit players.",
+            4_914_669,
+        ),
+        165 => (
+            "Lindormi's Guidance",
+            "Lindormi guides players, highlighting and weakening specific non-boss enemies. Defeating these enemies will complete the enemy forces requirement. In addition, player deaths no longer reduce time remaining.",
+            4_630_413,
+        ),
+        _ => return None,
+    };
+    Some(ChallengeAffix {
+        name,
+        description,
+        icon_fdid,
+    })
+}
+
 pub fn slot_cursor(snapshot: &ChallengeSnapshot, guid: u64) -> Option<ChallengeRequest> {
     let font = snapshot.font?;
     snapshot
@@ -86,9 +156,15 @@ pub fn slot_cursor(snapshot: &ChallengeSnapshot, guid: u64) -> Option<ChallengeR
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn mythic_challenge_tracker_displays_authored_time_forces_and_summary_without_rating() {
-        let run = ChallengeRun {
+    use crate::objective_tracker_component::{ObjectiveTrackerState, objective_tracker_screen};
+    use ui_toolkit::atlas::{ActiveSkin, set_thread_skin};
+    use ui_toolkit::frame::WidgetData;
+    use ui_toolkit::registry::FrameRegistry;
+    use ui_toolkit::screen::{Screen, SharedContext};
+    use ui_toolkit::widgets::texture::TextureSource;
+
+    fn running_key() -> ChallengeRun {
+        ChallengeRun {
             run_id: 1,
             map_id: 2515,
             instance_id: 7,
@@ -112,7 +188,12 @@ mod tests {
             upgrade_levels: 0,
             resulting_level: None,
             rating: None,
-        };
+        }
+    }
+
+    #[test]
+    fn mythic_challenge_tracker_displays_authored_time_forces_and_summary_without_rating() {
+        let run = running_key();
         let block = tracker_block(&run).expect("running tracker");
         assert!(block.bosses.iter().any(|line| line.text.contains("36:25")));
         assert!(
@@ -158,6 +239,107 @@ mod tests {
                 .iter()
                 .any(|line| line.text.contains("+11"))
         );
+    }
+
+    #[test]
+    fn mythic_challenge_tracker_renders_plus15_affixes_in_active_key_order_in_both_skins() {
+        let mut run = running_key();
+        run.key.level = 15;
+        run.key.affixes = vec![10, 9, 147];
+        let expected = [
+            (
+                463_829,
+                "Fortified",
+                "Non-boss enemies have 20% more health and inflict up to 20% increased damage.",
+            ),
+            (
+                236_401,
+                "Tyrannical",
+                "Bosses have 25% more health. Bosses and their minions inflict up to 15% increased damage.",
+            ),
+            (
+                1_723_989,
+                "Xal'atath's Guile",
+                "Xal'atath betrays players, revoking her bargains while making deaths subtract 15 seconds from time remaining.",
+            ),
+        ];
+        for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+            let tracker = render_tracker(&run, skin);
+            for (index, (fdid, title, description)) in expected.into_iter().enumerate() {
+                let name = format!("ChallengeModeAffix{}", index + 1);
+                let tooltip = tracker
+                    .get(tracker.get_by_name(&name).expect(&name))
+                    .and_then(|frame| frame.tooltip.as_ref())
+                    .expect("visible affix has a tooltip");
+                assert_eq!(tooltip.title.as_deref(), Some(title));
+                assert_eq!(tooltip.text.as_deref(), Some(description));
+                assert_eq!(
+                    texture_source(&tracker, &format!("{name}Portrait")),
+                    &TextureSource::FileDataId(fdid)
+                );
+                assert_eq!(
+                    texture_source(&tracker, &format!("{name}Border")),
+                    &TextureSource::FileDataId(1_336_637)
+                );
+            }
+            assert!(tracker.get_by_name("ChallengeModeAffix4").is_none());
+        }
+    }
+
+    #[test]
+    fn mythic_challenge_tracker_renders_lower_key_affixes_only_while_active() {
+        let mut run = running_key();
+        run.key.level = 5;
+        run.phase = ChallengePhase::Countdown;
+        for (bargain, icon) in [
+            (148, 5_976_939),
+            (158, 4_913_234),
+            (160, 5_927_657),
+            (162, 4_914_669),
+        ] {
+            run.key.affixes = vec![165, bargain];
+            let tracker = render_tracker(&run, ActiveSkin::Modern);
+            assert_eq!(
+                texture_source(&tracker, "ChallengeModeAffix1Portrait"),
+                &TextureSource::FileDataId(4_630_413)
+            );
+            assert_eq!(
+                texture_source(&tracker, "ChallengeModeAffix2Portrait"),
+                &TextureSource::FileDataId(icon)
+            );
+            assert!(tracker.get_by_name("ChallengeModeAffix3").is_none());
+        }
+        run.phase = ChallengePhase::Completed;
+        let tracker = render_tracker(&run, ActiveSkin::Modern);
+        assert!(tracker.get_by_name("ChallengeModeFrame").is_some());
+        assert!(tracker.get_by_name("ChallengeModeAffix1").is_none());
+    }
+
+    fn render_tracker(run: &ChallengeRun, skin: ActiveSkin) -> FrameRegistry {
+        crate::paths::set_data_root(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+        )
+        .unwrap();
+        set_thread_skin(skin);
+        let mut context = SharedContext::new();
+        context.insert(skin);
+        context.insert(ObjectiveTrackerState {
+            dungeon: tracker_block(run),
+            ..Default::default()
+        });
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(objective_tracker_screen).sync(&context, &mut registry);
+        registry
+    }
+
+    fn texture_source<'a>(registry: &'a FrameRegistry, name: &str) -> &'a TextureSource {
+        let frame = registry
+            .get(registry.get_by_name(name).expect(name))
+            .unwrap();
+        let Some(WidgetData::Texture(texture)) = &frame.widget_data else {
+            panic!("{name} is not a texture");
+        };
+        &texture.source
     }
 }
 

@@ -1,3 +1,7 @@
+## Active Mythic+ affix tracker — 2026-12-09
+
+[Active run affixes](systems/mythic-plus.md#active-run-affixes) records the boundary between the active key, weekly page and world effects.
+
 ## Social Raid tab — 2026-12-08
 
 [Raid entry](systems/raid-entry.md#forever-social-raid-tab) records the private Forever proof of the Raid binding and the adjacent Raid Info window.

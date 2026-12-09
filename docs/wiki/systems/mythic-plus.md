@@ -18,6 +18,10 @@ Two native defects were reproduced during live proof: a rendered Font did not ro
 
 **VERIFIED, SOURCE GEOMETRY:** The audited Retail `Blizzard_ChallengesUI.xml/.lua` values match the engine layout: inset `(4,20)` at `555×404`, WeeklyInfo `(6,12)` at `550×392`, affix icons `52×52` with `10` spacing, and the dungeon row's width-based size formula, `2` spacing and `5` bottom offset. No clipping or overlap is visible in the audited areas. **UNVERIFIED, PIXEL DIFF:** No Retail raster capture was available, so this is not a pixel-by-pixel screenshot comparison.
 
+## Active run affixes
+
+The tracker uses the affix IDs in `ChallengeRun` in server order, not the Group Finder's weekly snapshot. The client projects the eight local Midnight Season 2 `KeystoneAffix` rows to icon, name and description. Both skins use the same tracker with the authored `ChallengeMode-AffixRing-Sm` member. The Adventure Guide shows the same active names in its text summary. This presentation does not change affix policy or world effects.
+
 ## Sources
 
 - [UI model](../../../godot/ui-model/src/challenge.rs), [Group Finder page model](../../../godot/ui-model/src/mythic_plus_page_component.rs), [native host](../../../godot/rust/src/challenge.rs), [right-click dispatch](../../../godot/rust/src/merchant.rs).

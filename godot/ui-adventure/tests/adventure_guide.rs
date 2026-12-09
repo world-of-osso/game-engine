@@ -279,7 +279,7 @@ fn journal_shows_authoritative_keystone_only_for_its_dungeon() {
             item_id: 180653,
             challenge_id: 401,
             level: 8,
-            affixes: vec![],
+            affixes: vec![160, 10],
         },
         phase: ChallengePhase::Running,
         countdown_ms: 0,
@@ -298,6 +298,7 @@ fn journal_shows_authoritative_keystone_only_for_its_dungeon() {
     assert!(text.contains("The Azure Vault +8"));
     assert!(text.contains("36:25"));
     assert!(text.contains("205 / 410"));
+    assert!(text.contains("Affixes: Xal'atath's Bargain: Devour, Fortified"));
     assert!(!text.contains("Rating"));
     view.instance = Some(67);
     assert!(view.challenge_text().is_none());

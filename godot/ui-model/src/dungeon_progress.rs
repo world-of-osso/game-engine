@@ -28,6 +28,7 @@ impl DungeonObjectives {
         self.block = (!snapshot.encounters.is_empty()).then(|| DungeonBlock {
             challenge: false,
             name,
+            affixes: Vec::new(),
             bosses: snapshot
                 .encounters
                 .into_iter()
