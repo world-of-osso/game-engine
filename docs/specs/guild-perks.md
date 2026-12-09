@@ -9,7 +9,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 - [x] Hover renders the actual spell tooltip; modified chat-link clicks retain the actual spell identity. Ordinary clicks do not cast perks.
 - [x] Actual guild membership grants the installed spells; leaving/removal revokes them. Login and ordinary class/spec rebuilds reconcile membership without dropping unrelated spell knowledge.
 - [x] Distinguish catalog/known-spell authority from implemented spell effects; never claim a functional buff, mail change or guild chest from its displayed name alone.
-- [x] In Communities → Benefits, show the current member's reported Guild standing and progress within that tier. On hover show the earned amount, tier size and Guild faction description. Refresh on a new owner reputation snapshot; hide on other tabs, without membership, or without an owner Guild faction entry. Verified at the Forever shared-screen boundary; live proof is separate.
+- [x] In Communities → Benefits, show the current member's reported Guild standing and progress within that tier. On hover show the earned amount, tier size and Guild faction description. Refresh on a new owner reputation snapshot; hide on other tabs, without membership, or without an owner Guild faction entry. Verified at the Forever shared-screen and private live boundaries.
 
 ## How it works
 
@@ -35,7 +35,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 - `godot/ui-model/tests/guild_reputation_tests.rs::guild_reputation_forever_displays_only_owner_standing_and_refreshes_on_gain` — Forever standing, hover tooltip, fill, cap, visibility and owner isolation through the shared screen.
 - `chat_draft::tests::guild_perks_real_spell_link_draft_hides_markup_and_preserves_existing_subjects` — real spell identity and visible text coexist with item/achievement links.
 - `godot/tests/guild_perks_live.gd` — real owner spell receipts, source Benefits rows, physical tooltip/modified-link input and fresh-process observation.
-- `godot/tests/guild_reputation_live.gd` — private Forever fixture for quest 332, owner-specific progress in two clients, hover, tab re-open and leaving the guild. Use two fresh `fb_*` members in the same guild. Provision role `a` at level 10 with faction 1168 at 0 and role `b` at 3,000; leave quest 332 untouched. The fixture is not live proof until it passes.
+- `godot/tests/guild_reputation_live.gd` — private Forever fixture for quest 332, owner-specific progress in two clients, hover, tab re-open and leaving the guild. Use two fresh `fb_*` members in the same guild. Provision role `a` at level 10 with faction 1168 at 0 and role `b` at 3,000; leave quest 332 untouched. See the [Forever result](#forever-guild-reputation-proof).
 
 - `godot/network/src/wire_guild_perks_tests.rs` — real UDP5891 held-worker login snapshot, grant, quit revocation, class snapshot and rejoin grant retain channel order.
 
@@ -57,6 +57,12 @@ User clarification2026-10-17: World of Osso has no resurrection guild perk. The 
 ## Out of scope
 
 The server imports 62 TDB1210 guild reward rows and enforces standing and applicable achievement gates at purchase. The native Benefits reward list is out of scope; the server cannot unlock rewards that require guild achievement earning. See the [capability matrix](guild-capability-matrix.md) for the proof boundary. Invitation tabards have their own [native proof](../wiki/systems/guilds.md#native-invitation-tabards).
+
+## Forever guild reputation proof
+
+Private loopback 5899, engine `9c6012590`, server `3b1f544e14`. Role `a` accepted and turned in **Wine Shop Advert** (332), earned 166 Guild reputation, and displayed `166 / 3,000` (`6%`) on hover. Role `b` stayed at Friendly `0 / 6,000`. Both roles checked the standing label and tab close/re-open; role `b` verified the bar disappeared after `/gquit`. Both fixtures passed. This does not prove a live Guild Champion multiplier or the native guild reward list.
+
+Evidence under `/home/osso/.worktrees/logs/guild-perks/`: `live-forever-a.log:3565,3568`, `live-forever-b.log:3859,3862`, `native-artifacts.sha256`, and the two inspected 1920×1080 screenshots `forever-a/forever-a-reputation.png` and `forever-b/forever-b-reputation.png`. Both logs also contain Vulkan swap-chain `VkResult error -13`; the captured frames contain the expected rendered bars and tooltips. Modern was not tested or captured.
 
 ## Hasty Hearth native effect proof
 
