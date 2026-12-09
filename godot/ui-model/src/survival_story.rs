@@ -3,6 +3,7 @@
 //! the Retail ContributionCollectionFrame, PlayerChoiceFrame and StaticPopup shapes; this
 //! state holds only what the server sent and the choice the survivor made.
 
+use crate::bag_data::InventoryState;
 use crate::item_catalog::ItemCatalog;
 use crate::minimap::{BlipKind, MinimapBlip};
 use crate::survival_horde::RADIO_TEXTURE_KIT;
@@ -17,11 +18,13 @@ use shared::protocol::{
     SurvivalStoryChapterEnded, SurvivalStoryPoi, SurvivalStoryPois,
 };
 
-/// One Retail ContributionTemplate card, with the item icon used by its contribute button.
+/// One Retail ContributionTemplate card and the supply shown by its contribute button.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContributionCardView {
     pub card: SurvivalContributionCard,
     pub item_icon_fdid: u32,
+    pub carried_count: u32,
+    item_name: String,
     /// Retail ContributionStyle.StateName, e.g. "Under Construction".
     pub state_text: &'static str,
     pub state_color: [f32; 4],
@@ -32,7 +35,12 @@ pub struct ContributionCardView {
 }
 
 impl ContributionCardView {
-    pub fn new(card: SurvivalContributionCard, item_icon_fdid: u32) -> Self {
+    pub fn new(
+        card: SurvivalContributionCard,
+        item_icon_fdid: u32,
+        item_name: &str,
+        inventory: &InventoryState,
+    ) -> Self {
         use shared::protocol::SurvivalContributionState as State;
         let (state_icon_atlas, state_border_atlas, state_banner_atlas, state_bar_atlas) =
             match card.state {
@@ -65,6 +73,8 @@ impl ContributionCardView {
         Self {
             state_text: contribution_state_text(card.state),
             state_color: contribution_state_color(card.state),
+            carried_count: count_carried_supply(inventory, card.item_id),
+            item_name: item_name.to_owned(),
             card,
             item_icon_fdid,
             state_icon_atlas,
@@ -73,6 +83,28 @@ impl ContributionCardView {
             state_bar_atlas,
         }
     }
+
+    pub fn requirement_tooltip(&self) -> String {
+        if self.card.state != shared::protocol::SurvivalContributionState::Building {
+            return String::new();
+        }
+        let amount = game_engine_core::status_text_data::break_up_large_numbers;
+        crate::global_strings::require("CONTRIBUTION_TOOLTIP_PLAYER_ITEM_AMOUNT")
+            .replace("%1$s", &amount(self.carried_count.into()))
+            .replace("%2$s", &amount(self.card.item_count.into()))
+            .replace("%3$s", &self.item_name)
+    }
+}
+
+fn count_carried_supply(inventory: &InventoryState, item_id: u32) -> u32 {
+    use shared::item_data::ItemDefinitionSource::Retail;
+    inventory
+        .slots
+        .iter()
+        .flatten()
+        .filter(|slot| slot.item_id == item_id && slot.definition_source == Retail)
+        .map(|slot| slot.count)
+        .sum()
 }
 
 pub fn contribution_state_text(state: shared::protocol::SurvivalContributionState) -> &'static str {

@@ -1,6 +1,8 @@
 //! Story and prestige frame trees follow the authored Retail XML sizes and use the
 //! approved story text sent by the server.
 
+use game_engine_ui_model::bag_data::{InventorySlot, InventoryState};
+use game_engine_ui_model::game_tooltip::GameTooltip;
 use game_engine_ui_model::survival_story::{
     ContributionCardView, ContributionFrameView, LegacyChoiceView, ResetConfirmView,
     StoryChapterToastView, SurvivalStoryView,
@@ -10,6 +12,7 @@ use game_engine_ui_survival::story_component::{
     PLAYER_CHOICE_FRAME, RESET_CANCEL, RESET_CONFIRM, RESET_CONFIRM_FRAME, STORY_TOAST_FRAME,
     survival_story_screen,
 };
+use shared::item_data::ItemDefinitionSource;
 use shared::protocol::{
     SurvivalContributionCard, SurvivalContributionState, SurvivalLegacyChoice,
     SurvivalPrestigeOffer,
@@ -20,6 +23,7 @@ use ui_toolkit::layout_values::Val;
 use ui_toolkit::registry::FrameRegistry;
 use ui_toolkit::screen::{Screen, SharedContext};
 use ui_toolkit::strata::FrameStrata;
+use ui_toolkit::widgets::button::ButtonState;
 use ui_toolkit::widgets::texture::TextureSource;
 
 #[test]
@@ -78,7 +82,96 @@ fn card(id: u32, can_contribute: bool) -> ContributionCardView {
         mine: 2,
         group: 5,
     };
-    ContributionCardView::new(card, 133_124)
+    ContributionCardView::new(card, 133_124, "Simple Wood", &InventoryState::default())
+}
+
+fn carried_stack(
+    item_id: u32,
+    count: u32,
+    definition_source: ItemDefinitionSource,
+) -> InventorySlot {
+    InventorySlot {
+        item_id,
+        count,
+        definition_source,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn contribution_hover_follows_the_selected_supply_and_carried_bags() {
+    use ItemDefinitionSource::{Forever70205, Retail};
+
+    set_thread_skin(ActiveSkin::Forever);
+    data_root();
+    let mut inventory = InventoryState {
+        slots: vec![
+            vec![
+                carried_stack(4470, 2, Retail),
+                carried_stack(4470, 50, Forever70205),
+            ],
+            vec![
+                carried_stack(4470, 3, Retail),
+                carried_stack(4359, 7, Retail),
+            ],
+        ],
+        bank_slots: vec![vec![carried_stack(4470, 20, Retail)]],
+        ..Default::default()
+    };
+    let mut supply = card(102, true).card;
+    supply.item_count = 2;
+    let mut shared = SharedContext::new();
+    let mut registry = FrameRegistry::new(1920.0, 1080.0);
+    let mut screen = Screen::new(survival_story_screen);
+    let mut hover = |supply, icon, name: &str, inventory: &InventoryState| {
+        shared.insert(SurvivalStoryView {
+            viewport: [1920., 1080.],
+            collector: Some(ContributionFrameView {
+                viewport: [1920., 1080.],
+                cards: vec![ContributionCardView::new(supply, icon, name, inventory)],
+            }),
+            ..Default::default()
+        });
+        screen.sync(&shared, &mut registry);
+        contribution_hover(&registry)
+    };
+
+    let (enabled, stocked) = hover(supply.clone(), 135_435, "Simple Wood", &inventory);
+    assert!(enabled);
+    assert_eq!(stocked.content.title, "You have 5/2 Simple Wood.");
+    assert_eq!(stocked.content.title_color, [1.0, 0.82, 0.0, 1.0]);
+
+    inventory.slots[0][0] = InventorySlot::default();
+    inventory.slots[1][0] = InventorySlot::default();
+    supply.can_contribute = false;
+    let (enabled, missing) = hover(supply.clone(), 135_435, "Simple Wood", &inventory);
+    assert!(!enabled);
+    assert_eq!(missing.content.title, "You have 0/2 Simple Wood.");
+    assert_eq!(missing.content.title_color, [0.5, 0.5, 0.5, 1.0]);
+
+    supply.item_id = 4359;
+    supply.item_count = 5;
+    supply.can_contribute = true;
+    let (enabled, changed) = hover(supply, 134_068, "Handful of Copper Bolts", &inventory);
+    assert!(enabled);
+    assert_eq!(
+        changed.content.title,
+        "You have 7/5 Handful of Copper Bolts."
+    );
+    assert!(changed.content.lines.is_empty());
+}
+
+fn contribution_hover(registry: &FrameRegistry) -> (bool, GameTooltip) {
+    let button_id = registry.get_by_name("Contribution0Contribute").unwrap();
+    let frame = registry.get(button_id).unwrap();
+    let Some(WidgetData::Button(button)) = &frame.widget_data else {
+        panic!("Contribution tooltip owner is not a button");
+    };
+    let enabled = button.state != ButtonState::Disabled;
+    let binding = frame.tooltip.as_ref().expect("Contribute tooltip binding");
+    let tooltip = GameTooltip::from_binding(binding, enabled, [40.0, 60.0, 169.0, 24.0])
+        .expect("Contribute hover must display the supply");
+    (enabled, tooltip)
 }
 
 fn offer() -> SurvivalPrestigeOffer {
@@ -278,7 +371,12 @@ fn a_contribution_without_a_state_hides_unavailable_atlas_art() {
         viewport: [1920.0, 1080.0],
         collector: Some(ContributionFrameView {
             viewport: [1920.0, 1080.0],
-            cards: vec![ContributionCardView::new(data, 133_124)],
+            cards: vec![ContributionCardView::new(
+                data,
+                133_124,
+                "Simple Wood",
+                &InventoryState::default(),
+            )],
         }),
         ..Default::default()
     });
