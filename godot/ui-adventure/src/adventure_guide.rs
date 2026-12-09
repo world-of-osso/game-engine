@@ -179,12 +179,17 @@ impl View {
             .as_ref()
             .filter(|run| run.map_id == instance.map)?;
         let block = game_engine_ui_model::challenge::tracker_block(run)?;
-        Some(
-            std::iter::once(block.name)
-                .chain(block.bosses.into_iter().map(|line| line.text))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        )
+        let mut lines = vec![block.name];
+        lines.extend(block.bosses.into_iter().map(|line| line.text));
+        if !block.affixes.is_empty() {
+            let names = block
+                .affixes
+                .iter()
+                .map(|affix| affix.name)
+                .collect::<Vec<_>>();
+            lines.push(format!("Affixes: {}", names.join(", ")));
+        }
+        Some(lines.join("\n"))
     }
     pub fn set_member(&self, frame_name: &str) -> Option<(&ItemSet, &Item)> {
         let (set, item) = frame_name.strip_prefix("JournalSet")?.split_once("Item")?;

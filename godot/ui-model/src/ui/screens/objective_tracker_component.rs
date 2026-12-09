@@ -51,6 +51,11 @@ const HEADER_FONT: f32 = 14.0;
 /// Width of `QUEST_DASH` ("- ") in the line font.
 const DASH_W: f32 = 9.0;
 const POI_SIZE: f32 = 20.0;
+/// `ScenarioChallengeModeAffixTemplate` and `SetUpAffixes` in the Retail tracker.
+const AFFIX_SIZE: f32 = 22.0;
+const AFFIX_PORTRAIT_SIZE: f32 = 20.0;
+const AFFIX_GAP: f32 = 4.0;
+const AFFIX_RIGHT_INSET: f32 = 28.0;
 
 /// `NORMAL_FONT_COLOR` for the container and module headers.
 const HEADER_COLOR: &str = "1.0,0.82,0.0,1.0";
@@ -91,11 +96,19 @@ pub struct TrackedQuest {
     pub lines: Vec<ObjectiveLine>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChallengeAffix {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub icon_fdid: u32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct DungeonBlock {
     pub challenge: bool,
     pub name: String,
     pub bosses: Vec<ObjectiveLine>,
+    pub affixes: Vec<ChallengeAffix>,
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -674,6 +687,7 @@ fn dungeon_module(dungeon: &DungeonBlock, height: &mut f32, scale: f32) -> Eleme
         scale,
     ));
     let mut y = top + MODULE_HEADER_HEIGHT + FROM_HEADER_OFFSET_Y;
+    elements.extend(challenge_affix_row(&dungeon.affixes, &mut y, scale));
     for (index, boss) in dungeon.bosses.iter().enumerate() {
         let name = format!("DungeonBoss{index}");
         elements.extend(scenario_objective_line(&name, boss, &mut y, scale));
@@ -683,6 +697,61 @@ fn dungeon_module(dungeon: &DungeonBlock, height: &mut f32, scale: f32) -> Eleme
         rsx! { r#frame { name: "ChallengeModeFrame", width: {TRACKER_W * scale}, height: {y * scale}, pos_type: "absolute", left: 0.0, top: 0.0, {elements} } }
     } else {
         elements
+    }
+}
+
+fn challenge_affix_row(affixes: &[ChallengeAffix], top: &mut f32, scale: f32) -> Element {
+    if affixes.is_empty() {
+        return Vec::new();
+    }
+    let step = AFFIX_SIZE + AFFIX_GAP;
+    let width = step * affixes.len() as f32 - AFFIX_GAP;
+    let left = TRACKER_W - AFFIX_RIGHT_INSET - width;
+    let row_top = *top;
+    *top += step;
+    affixes
+        .iter()
+        .enumerate()
+        .flat_map(|(index, affix)| {
+            challenge_affix(affix, index, left + step * index as f32, row_top, scale)
+        })
+        .collect()
+}
+
+fn challenge_affix(
+    affix: &ChallengeAffix,
+    index: usize,
+    left: f32,
+    top: f32,
+    scale: f32,
+) -> Element {
+    use crate::bank_art::{WHITE, texture};
+    use crate::quest_art::named_atlas_texture;
+
+    let name = format!("ChallengeModeAffix{}", index + 1);
+    let inset = (AFFIX_SIZE - AFFIX_PORTRAIT_SIZE) / 2.0;
+    let mut art = texture(
+        format!("{name}Portrait"),
+        affix.icon_fdid,
+        scaled(
+            (inset, inset, AFFIX_PORTRAIT_SIZE, AFFIX_PORTRAIT_SIZE),
+            scale,
+        ),
+        WHITE,
+    );
+    art.extend(named_atlas_texture(
+        format!("{name}Border"),
+        "ChallengeMode-AffixRing-Sm",
+        scaled((0.0, 0.0, AFFIX_SIZE, AFFIX_SIZE), scale),
+    ));
+    rsx! {
+        r#frame {
+            name: {DynName(name)}, width: {AFFIX_SIZE * scale}, height: {AFFIX_SIZE * scale},
+            pos_type: "absolute", left: {left * scale}, top: {top * scale}, mouse_enabled: true,
+            tooltip_title: {affix.name}, tooltip_text: {affix.description},
+            tooltip_anchor: "ANCHOR_RIGHT", tooltip_wrap: true,
+            {art}
+        }
     }
 }
 
