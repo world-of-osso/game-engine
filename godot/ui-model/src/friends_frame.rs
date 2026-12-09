@@ -82,18 +82,17 @@ pub struct FriendsFrameState {
 }
 
 impl FriendsFrameState {
-    /// `ToggleFriendsFrame`: opening starts on Friends; the same action closes any selected tab.
-    pub fn toggle(&mut self) -> bool {
-        self.open = !self.open;
-        self.add_friend_open = false;
-        self.add_friend_name.clear();
-        self.context_menu_open = false;
-        if self.open {
-            self.tab = FriendsTab::Friends;
+    pub fn is_open_to(&self, tab: FriendsTab) -> bool {
+        self.open && self.tab == tab
+    }
+
+    pub fn open_to(&mut self, tab: FriendsTab) {
+        if !self.open {
             self.selected_friend = None;
             self.selected_who = None;
         }
-        self.open
+        self.open = true;
+        self.select_tab(tab);
     }
 
     pub fn close(&mut self) -> bool {
@@ -233,15 +232,21 @@ mod tests {
     };
 
     #[test]
-    fn social_toggle_opens_on_friends_then_closes_the_current_tab() {
+    fn opening_raid_from_who_clears_the_old_selection_and_reopens_on_raid() {
         let mut state = FriendsFrameState::default();
-        assert!(state.toggle());
-        assert_eq!(state.tab, FriendsTab::Friends);
-        state.select_tab(FriendsTab::Who);
-        assert!(!state.toggle());
-        assert!(!state.open);
-        assert!(state.toggle());
-        assert_eq!(state.tab, FriendsTab::Friends);
+        state.open_to(FriendsTab::Who);
+        state.selected_who = Some("Jaina".into());
+        state.context_menu_open = true;
+
+        state.open_to(FriendsTab::Raid);
+        assert!(state.is_open_to(FriendsTab::Raid));
+        assert_eq!(state.selected_who, None);
+        assert!(!state.context_menu_open);
+
+        assert!(state.close());
+        assert!(!state.is_open_to(FriendsTab::Raid));
+        state.open_to(FriendsTab::Raid);
+        assert!(state.is_open_to(FriendsTab::Raid));
     }
 
     #[test]

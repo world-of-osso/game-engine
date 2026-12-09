@@ -308,6 +308,7 @@ pub enum InputAction {
     ToggleWorldStateScores,
     ToggleGuildTab,
     ToggleSocial,
+    ToggleRaidTab,
     ToggleGroupFinder,
     ToggleDungeonsAndRaids,
     ToggleCharacterPvp,
@@ -471,7 +472,7 @@ impl InputAction {
         Self::HousingExpertNextAxis,
     ];
 
-    pub const ALL: [Self; 158] = [
+    pub const ALL: [Self; 159] = [
         Self::MoveForward,
         Self::MoveBackward,
         Self::StrafeLeft,
@@ -588,6 +589,7 @@ impl InputAction {
         Self::ToggleWorldStateScores,
         Self::ToggleGuildTab,
         Self::ToggleSocial,
+        Self::ToggleRaidTab,
         Self::ToggleGroupFinder,
         Self::ToggleDungeonsAndRaids,
         Self::ToggleCharacterPvp,
@@ -849,6 +851,7 @@ impl InputAction {
                 Some(keyboard(BindingKey::KeyJ)),
             ),
             Self::ToggleSocial => ("toggle_social", "Social", Some(keyboard(BindingKey::KeyO))),
+            Self::ToggleRaidTab => ("toggle_raid_tab", "Raid", None),
             // Retail `TOGGLEGROUPFINDER` (`Bindings_Standard.xml`), I.
             Self::ToggleGroupFinder => (
                 "toggle_group_finder",
@@ -1041,6 +1044,7 @@ impl InputAction {
             | Self::ToggleWorldStateScores
             | Self::ToggleGuildTab
             | Self::ToggleSocial
+            | Self::ToggleRaidTab
             | Self::ToggleGroupFinder
             | Self::ToggleDungeonsAndRaids
             | Self::ToggleCharacterPvp
@@ -1806,6 +1810,7 @@ fn interface_action_from_key(key: &str) -> Option<InputAction> {
         "toggle_world_state_scores" => InputAction::ToggleWorldStateScores,
         "toggle_guild_tab" => InputAction::ToggleGuildTab,
         "toggle_social" => InputAction::ToggleSocial,
+        "toggle_raid_tab" => InputAction::ToggleRaidTab,
         "toggle_group_finder" => InputAction::ToggleGroupFinder,
         "toggle_dungeons_and_raids" => InputAction::ToggleDungeonsAndRaids,
         "toggle_character_pvp" => InputAction::ToggleCharacterPvp,
@@ -1980,6 +1985,7 @@ fn interface_section_actions() -> &'static [InputAction] {
         InputAction::ToggleWorldStateScores,
         InputAction::ToggleGuildTab,
         InputAction::ToggleSocial,
+        InputAction::ToggleRaidTab,
         InputAction::ToggleGroupFinder,
         InputAction::ToggleDungeonsAndRaids,
         InputAction::ToggleCharacterPvp,

@@ -1,6 +1,7 @@
 //! Native Retail saved-instance frame; both skins share rows and actions.
 use crate::{GameClient, background_load::BackgroundLoad, frame_error::FrameError, ui::RegistryUi};
 use game_engine_session::SessionScreen;
+use game_engine_ui_model::friends_frame::FriendsTab;
 use game_engine_ui_model::raid_info::{RaidCatalog, RaidInfoState, snapshot_reached_expiry};
 use godot::prelude::*;
 use std::time::Instant;
@@ -61,14 +62,27 @@ impl GameClient {
     }
 
     pub(super) fn close_raid_info(&mut self) -> bool {
-        let visible = self.raid_info.state.visible;
+        if !self.raid_info.state.visible {
+            return false;
+        }
         self.raid_info.reset();
-        visible
+        true
     }
     pub(super) fn open_raid_info(&mut self) -> Result<(), FrameError> {
-        self.account.send_request_raid_info()?;
+        if self.friends_frame.state.is_open_to(FriendsTab::Raid) {
+            self.account.send_request_raid_info()?;
+        } else {
+            self.open_friends_tab(FriendsTab::Raid)?;
+        }
         self.raid_info.state.visible = true;
         Ok(())
+    }
+
+    pub(super) fn toggle_raid_info(&mut self) -> Result<(), FrameError> {
+        if self.close_raid_info() {
+            return Ok(());
+        }
+        self.open_raid_info()
     }
     pub(super) fn update_raid_info(&mut self, _delta: f32) -> Result<(), FrameError> {
         self.raid_info.catalog.poll();

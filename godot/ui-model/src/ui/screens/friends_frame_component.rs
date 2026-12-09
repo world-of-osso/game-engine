@@ -23,6 +23,7 @@ use crate::{
 };
 
 pub const FRAME_NAME: &str = "FriendsFrame";
+pub const FRAME_POSITION: [f32; 2] = [16.0, 104.0];
 pub const FRAME_W: f32 = 385.0;
 pub const FRAME_H: f32 = 424.0;
 pub const FRIEND_ROW_H: f32 = 34.0;

@@ -54,6 +54,36 @@ fn retail_primary_and_legacy_size_selection_preserves_heroic_and_disables_mythic
     );
 }
 #[test]
+fn raid_info_displays_the_localized_title_in_both_skins() {
+    use ui_toolkit::{
+        atlas::{ActiveSkin, set_thread_skin},
+        frame::WidgetData,
+        registry::FrameRegistry,
+        screen::{Screen, SharedContext},
+    };
+    game_engine_ui_model::paths::set_data_root(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    )
+    .unwrap();
+    for skin in [ActiveSkin::Modern, ActiveSkin::Forever] {
+        set_thread_skin(skin);
+        let mut shared = SharedContext::new();
+        shared.insert(skin);
+        shared.insert(RaidInfoState {
+            visible: true,
+            ..Default::default()
+        });
+        let mut registry = FrameRegistry::new(1920.0, 1080.0);
+        Screen::new(screen).sync(&shared, &mut registry);
+        let id = registry.get_by_name("RaidInfoFrameTitleText").unwrap();
+        let title = registry.get(id).unwrap();
+        assert!(
+            matches!(&title.widget_data, Some(WidgetData::FontString(label)) if label.text == "Raid Information")
+        );
+    }
+}
+
+#[test]
 fn raid_info_retail_scrollbox_geometry_and_scroll_reaches_eighth_saved_instance() {
     use ui_toolkit::{
         atlas::{ActiveSkin, set_thread_skin},
