@@ -130,6 +130,7 @@ Follow the workflow in `SCHEMA.md`: check existing pages first (update > create)
 - Before every `wait_agent`, compare running implement lanes with `capacity.sh` headroom. With headroom and an unowned open PLAN.md item, spawn a lane on it first.
 - A periodic audit's `FILL THE LANES: N` line is an order: start N lanes in the same turn.
 - `wait_agent` is allowed only when every slot is full or no unowned PLAN item is left; say which.
+- Ask the user with `blocking: false` while any lane, landing or PLAN item can continue; `blocking: true` only when nothing can proceed without the answer.
 
 ## Related
 
