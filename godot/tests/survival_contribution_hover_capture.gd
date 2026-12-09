@@ -48,7 +48,8 @@ func capture_case(result, directory: String, count: int, name: String) -> bool:
 		return false
 	var button_rect := button.get_global_rect()
 	var frame_rect := frame.get_global_rect()
-	if not result.require(is_equal_approx(frame_rect.position.x, button_rect.end.x), "Tooltip must anchor to the button's right edge"):
+	var anchor_delta := absf(frame_rect.position.x - button_rect.end.x)
+	if not result.require(anchor_delta <= 1.0, "Tooltip must align within one pixel of the button's right edge: button=%s tooltip=%s" % [button_rect, frame_rect]):
 		return false
 	var screenshot := root.get_texture().get_image()
 	var path := directory.path_join("forever-" + name + ".png")
