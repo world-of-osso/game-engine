@@ -125,6 +125,12 @@ After completing work that produces knowledge worth preserving, update the wiki:
 
 Follow the workflow in `SCHEMA.md`: check existing pages first (update > create), maintain cross-references, update `index.md` and `log.md`. Skip wiki updates for routine bug fixes, config tweaks, and cosmetic changes.
 
+## Lead Loop
+
+- Before every `wait_agent`, compare running implement lanes with `capacity.sh` headroom. With headroom and an unowned open PLAN.md item, spawn a lane on it first.
+- A periodic audit's `FILL THE LANES: N` line is an order: start N lanes in the same turn.
+- `wait_agent` is allowed only when every slot is full or no unowned PLAN item is left; say which.
+
 ## Related
 
 - asset-resolver: `../asset-resolver` — CASC extraction via cascette-rs (`casc-local`, `casc_refresh`). Resolution tables at `data/casc/root.bin` + `encoding.bin`.
