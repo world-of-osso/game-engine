@@ -77,6 +77,9 @@ pub fn shell(session: &GuildRanksSession, shared: &SharedContext) -> Element {
         }
         CommunitiesTab::Benefits => {
             children.extend(crate::guild_perks::frame(session, shared));
+            if session.profile.is_some() {
+                children.extend(crate::guild_reputation::frame(session.guild_reputation));
+            }
         }
     }
     children

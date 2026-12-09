@@ -77,6 +77,7 @@ pub struct GuildRanksSession {
     /// Chat edit-box prefill requested by roster Whisper; the host opens chat once.
     pub chat_open: Option<String>,
     pub communities_tab: CommunitiesTab,
+    pub guild_reputation: crate::guild_reputation::GuildReputationView,
     pub chat: crate::guild_chat::GuildChatSession,
     pub roster_sort: Option<GuildRosterSort>,
     pub roster_sort_descending: bool,

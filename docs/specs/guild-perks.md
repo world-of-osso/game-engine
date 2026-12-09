@@ -9,6 +9,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 - [x] Hover renders the actual spell tooltip; modified chat-link clicks retain the actual spell identity. Ordinary clicks do not cast perks.
 - [x] Actual guild membership grants the installed spells; leaving/removal revokes them. Login and ordinary class/spec rebuilds reconcile membership without dropping unrelated spell knowledge.
 - [x] Distinguish catalog/known-spell authority from implemented spell effects; never claim a functional buff, mail change or guild chest from its displayed name alone.
+- [ ] In Communities → Benefits, show the current member's reported Guild standing and progress within that tier. On hover show the earned amount, tier size and Guild faction description. Refresh on a new owner reputation snapshot; hide on other tabs, without membership, or without an owner Guild faction entry. Verify in Forever.
 
 ## How it works
 
@@ -21,6 +22,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 | `godot/network/src/lib.rs` | Ordered owner spell snapshots/deltas alongside TalentChannel specialization/config replies |
 | `godot/ui-model/src/guild_communities.rs` | Benefits composition |
 | `godot/ui-model/src/guild_perks.rs` | Actual installed catalog and source perk list |
+| `godot/ui-model/src/guild_reputation.rs` | Guild standing display from the existing owner reputation snapshot |
 | `godot/rust/src/guild_ranks.rs` | Catalog readiness and modified row input |
 | `godot/ui-model/src/chat_draft.rs` | Real spell/item/achievement identities behind editable labels |
 | `godot/ui-model/src/ui/chat_frame.rs` | Labeled received spell links, source color and tooltip identity |
@@ -30,6 +32,7 @@ Retail Mainline Benefits perks in Modern and Forever. Definitions: installed `db
 ## Tests asserting this spec
 
 - `godot/ui-model/tests/guild_rank_widgets.rs::guild_perks_benefits_lists_the_five_installed_perk_spells_both_skins` — actual Benefits output in both skins.
+- `godot/ui-model/tests/guild_reputation_tests.rs::guild_reputation_forever_displays_only_owner_standing_and_refreshes_on_gain` — Forever standing, hover tooltip, fill, cap, visibility and owner isolation through the shared screen.
 - `chat_draft::tests::guild_perks_real_spell_link_draft_hides_markup_and_preserves_existing_subjects` — real spell identity and visible text coexist with item/achievement links.
 - `godot/tests/guild_perks_live.gd` — real owner spell receipts, source Benefits rows, physical tooltip/modified-link input and fresh-process observation.
 
@@ -52,7 +55,7 @@ User clarification2026-10-17: World of Osso has no resurrection guild perk. The 
 
 ## Out of scope
 
-The server imports 62 TDB1210 guild reward rows and enforces standing and applicable achievement gates at purchase. The native Benefits reward list and reputation bar are absent here; the server cannot unlock rewards that require guild achievement earning. See the [capability matrix](guild-capability-matrix.md) for the proof boundary. Invitation tabards have their own [native proof](../wiki/systems/guilds.md#native-invitation-tabards).
+The server imports 62 TDB1210 guild reward rows and enforces standing and applicable achievement gates at purchase. The native Benefits reward list is out of scope; the server cannot unlock rewards that require guild achievement earning. See the [capability matrix](guild-capability-matrix.md) for the proof boundary. Invitation tabards have their own [native proof](../wiki/systems/guilds.md#native-invitation-tabards).
 
 ## Hasty Hearth native effect proof
 

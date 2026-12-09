@@ -4,7 +4,8 @@ use game_engine_core::input_bindings_data::InputAction;
 use game_engine_session::SessionScreen;
 use game_engine_ui_model::bank::InputTexts;
 use game_engine_ui_model::guild_rank_frame::{GOLD_BOX, INVITE_BOX, PROFILE_BOX};
-use game_engine_ui_model::guild_ranks::{GuildCommand, GuildRanksSession};
+use game_engine_ui_model::guild_ranks::{CommunitiesTab, GuildCommand, GuildRanksSession};
+use game_engine_ui_model::guild_reputation::{self, GuildReputationView};
 use godot::prelude::*;
 use shared::protocol::{GuildRankRequest, GuildRanksState};
 
@@ -556,11 +557,10 @@ impl GameClient {
     }
 
     fn sync_guild_ranks(&mut self) -> Result<(), String> {
-        if self.guild_ranks.session.communities_tab
-            == game_engine_ui_model::guild_ranks::CommunitiesTab::Benefits
-        {
+        if self.guild_ranks.session.communities_tab == CommunitiesTab::Benefits {
             game_engine_ui_model::guild_perks::load_catalog()?;
         }
+        self.guild_ranks.session.guild_reputation = self.project_guild_reputation()?;
         let scale = self.effective_ui_scale();
         let state = self.guild_ranks.session.clone();
         if self.guild_ranks.ui.is_none() {
@@ -594,6 +594,30 @@ impl GameClient {
                 .set_line_edit_enabled(game_engine_ui_model::guild_chat::EDITOR, enabled)?;
         }
         Ok(())
+    }
+
+    fn project_guild_reputation(&mut self) -> Result<GuildReputationView, String> {
+        let session = &self.guild_ranks.session;
+        if session.communities_tab != CommunitiesTab::Benefits || session.profile.is_none() {
+            return Ok(GuildReputationView::default());
+        }
+        let hovered = self.hovered_ui_frame()?.is_some_and(|hit| {
+            if self.guild_ranks.ui.as_ref() != Some(&hit.ui) {
+                return false;
+            }
+            let ui = hit.ui.bind();
+            ui.registry().is_some_and(|registry| {
+                crate::tooltips::named_ancestor(registry, hit.frame, |frame| {
+                    (frame.name.as_deref() == Some(guild_reputation::BAR)).then_some(())
+                })
+                .is_some()
+            })
+        });
+        guild_reputation::description()?;
+        Ok(GuildReputationView::from_owner(
+            self.reputation.as_ref(),
+            hovered,
+        ))
     }
 }
 fn read_inputs(ui: &mut Gd<RegistryUi>, session: &GuildRanksSession) -> InputTexts {
